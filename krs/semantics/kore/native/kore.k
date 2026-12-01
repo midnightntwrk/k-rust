@@ -1530,10 +1530,16 @@ module KORE-NATIVE
   // (1)(e)) and each longer one at a binary head as its chain ((1)(a)-(d), ASSOCSTR), by kind, then
   // the step from the start, read so too.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
+  // Ax is the theory k-rust-a8's ruling of 2026-12-01 (2) names: the axioms of $MODULE and of its
+  // transitive import closure (visit, importsOf, section 1), after the errata (keptAxioms, judge),
+  // and no claim (a claim sentence answers ticketClaim before this verdict, readSentence). The
+  // census of MInt literals reads the same closure plus the input evaluated, here the start; kore.k
+  // has no prove entry, and one would pass the claim under proof where P stands.
   rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start (mintLitXs, section 16)
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
@@ -19354,7 +19360,7 @@ module KORE-NATIVE
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
     => silentBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))   // the fact at the instance (PARAM6: before, F's own, which no instance's sentence gives)
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule silentAt(_, _, _, argNone) => vals(.List)
   rule silentAt(_, _, _, argStop(E)) => E
@@ -19391,13 +19397,17 @@ module KORE-NATIVE
   // pick where no literal reaches it (t800, decided by-name), as at a declaration without sort
   // parameters (MINTHOST). LIST's getMInt and updateMInt are read at an instance by PARAM2, below.
   // LIST.sizeMInt is read at an instance by PARAM3, beside PARAM2.
-  // Not read here, each keeping the gate's ticketParam: a MINT hook the table does not read, an instance that fails the test, and the symbol in a left side.
+  // An instance with a MInt place of no width is not read here: PARAM5 and PARAM6 read it (noWidthApp,
+  // below). Not read anywhere, each keeping the gate's ticketParam: a MINT hook the table does not
+  // read, an instance that fails the test at places that each write a width (two widths written,
+  // kk:t207-hook-result-sort (7)'s point), and the symbol in a left side.
   syntax Bool ::= mintParamApp(Map, Map, KorePattern)                       [function, total, symbol(mintParamApp)]
                 | mintParamSig(HookSig)                                     [function, total, symbol(mintParamSig)]
                 | mintParamDecl(Map, HookSig, SymDecl, KoreSorts)           [function, total, symbol(mintParamDecl)]
                 | mintParamInst(Map, HookSig, Inst, KoreSorts, KoreSort)    [function, total, symbol(mintParamInst)]
   rule mintParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
     => mintParamSig(hookSig(hookOf(At, F))) andBool mintParamDecl(At, hookSig(hookOf(At, F)), {Sy:Map [ F ]}:>SymDecl, Ss)
+       andBool notBool noWidthApp(Sy, At, `kore'App`(F, Ss, .KorePatterns))   // an instance of no width: PARAM5's and PARAM6's, below
     requires F in_keys(Sy)
   rule mintParamApp(_, _, _) => false [owise]
   rule mintParamSig(msig(_, _)) => true
@@ -19480,6 +19490,7 @@ module KORE-NATIVE
                 | listMIntParamInst(Map, Map, String, Inst, KoreSorts, KoreSort) [function, total, symbol(listMIntParamInst)]
   rule listMIntParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
     => listMIntParamHook(hookOf(At, F)) andBool listMIntParamDecl(Sy, At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl, Ss)
+       andBool notBool noWidthApp(Sy, At, `kore'App`(F, Ss, .KorePatterns))   // an instance of no width: PARAM5's and PARAM6's, below
     requires F in_keys(Sy)
   rule listMIntParamApp(_, _, _) => false [owise]
   rule listMIntParamHook(H) => H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt" orBool H ==String "LIST.sizeMInt"   // sizeMInt since PARAM3
@@ -19512,21 +19523,214 @@ module KORE-NATIVE
     requires F in_keys(cxSy(Cx))
   rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) => collAt(H, Cx, Sg, Stk, Th, F, Ps) [owise]
 
+  // ---------------------------------------------------------------- PARAM5, PARAM6: a MINT hook at an instance of no width
+  //
+  // PARAM5 reads t823's three hooks, below; PARAM6 the others the table reads at one width and LIST's
+  // MInt variants (the paragraph "PARAM6" further down, by the general existence test, not t823).
+  // kk:t823-mint-no-width (settled), at MINT.integer, MINT.round and MINT.bitwidth declared with sort
+  // parameters, as the library declares Int2MInt, roundMInt and bitwidthMInt at {Width} and {Width1,
+  // Width2}. Each instance is the symbol a declaration without sort parameters at its sorts is
+  // (kk:t454-sort-parametric-hook-signature (1)), and passes or fails t405 [ruling.kore] (2)'s test at
+  // its sorts (t454 [ruling.kore] (2)). Where a place the library holds MInt{Width} at is SortMInt{X},
+  // SortMInt hooked MINT.MInt, and X writes no width, the instance fails it (t823 (2)), and K's text
+  // states no value there and no absence of one (t823 (3)): the hook adds no sentence, under each
+  // reading of kk:t207-hook-result-sort (7) and by every route (t823 (4)). What the text states there is
+  // its written one-value sentence alone: an application at such an instance whose one value the text
+  // writes has exactly one value, and no sentence names it (t823 (5)): the unnamed application, written
+  // with its sort arguments (rule t823-no-width-unnamed). The reading no-value (the library states its
+  // values at widths only) is no reading of the text (t823 (6)); its mutant is t823-no-value-taken.
+  // X writes no width where it has none of the three marks t823 (2) names (kk:t454 reason (6);
+  // kk:t800-mint-kore-width (2), (3a)): its name is no numeral after Sort (nameWidth, rwNone: a numeral
+  // with a leading zero is t800 (8)'s unruled spelling, which keeps ticketMIntWidth), its declaration
+  // carries no nat{}(..), and no MInt literal is written at SortMInt{X} (a \dv at a sort hooked MINT.MInt
+  // whose parameter is X) in the theory's axioms or the start (mintLitXs, over every pattern form by
+  // subPatterns; an axiom carrying simplification, a claim, is skipped: rule t823-census-no-claim,
+  // PARAM7). A width any of the three writes keeps the instance where MINTWIDTH reads it.
+  // Where the one value is not written (no one-value sentence at the instance, no functional{}()), the
+  // text does not declare the application total: the hook, which K's text describes nowhere at that
+  // signature, is read as kk:t405-hook-attribute (14) rules such a hook, and whether the function has
+  // a value is kk:t468-rand-uuid-results's point, decided rest (registry parameter
+  // random-and-uuid-results): the application stays a residual of unknown definedness (rule
+  // t468-no-width-rest), as at section 11's undescribed hooks (t468-undescribed-rest).
+  // An instance whose every MInt place writes a width is MINTWIDTH's (mintParamApp excludes these), and
+  // a declaration without sort parameters is section 11's, so neither moves. Not read here, keeping
+  // the gate's ticketParam: the symbol in a left side.
+  // The census is taken once, where the theory is held (the verdict rule, section 2), and kept in the
+  // attribute map under mintLitsKey, a key no KORE name is, as cellsKey (section 12): a Set of sorts,
+  // so the configuration holds no second copy of the text.
+  syntax KItem ::= "mintLitsKey" [symbol(mintLitsKey)]
+  syntax Set ::= mintLits(Map) [function, total, symbol(mintLits)]   // each X with an MInt literal at SortMInt{X}
+  rule mintLits(At) => {At:Map [ mintLitsKey ]}:>Set requires mintLitsKey in_keys(At)
+  rule mintLits(_) => .Set [owise]
+  syntax Set ::= mintLitXs(Map, List)        [function, total, symbol(mintLitXs)]   // each X with an MInt literal at SortMInt{X}
+               | mintLitX(Map, KorePattern)  [function, total, symbol(mintLitX)]
+  rule mintLitXs(_, .List) => .Set
+  // PARAM7 (k-rust-a8's ruling of 2026-12-01 for PARAM7 (2)): an axiom carrying simplification is a
+  // claim and states nothing (kk:t217-simp-ens; kk:t399-inj-coherence-convention (2)), so a literal written inside it writes no
+  // width; the census skips it (rule t823-census-no-claim). The input evaluated still counts.
+  rule mintLitXs(At, ListItem(axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, ListItem(P)) |Set mintLitXs(At, L)
+    requires notBool hasNamed(attrList(As), #token("simplification", "KoreId"))
+  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, L)
+    requires hasNamed(attrList(As), #token("simplification", "KoreId"))
+  rule mintLitXs(At, ListItem(P:KorePattern) L:List) => mintLitX(At, P) |Set mintLitXs(At, subPatterns(P)) |Set mintLitXs(At, L)
+  rule mintLitXs(At, ListItem(_) L:List) => mintLitXs(At, L) [owise]
+  rule mintLitX(At, \dv { `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)) } ( _:KoreString )) => SetItem(X)
+    requires hookIs(At, N, "MINT.MInt")
+  rule mintLitX(_, _) => .Set [owise]
+  syntax Bool ::= noWidthX(Map, KoreSort)   [function, total, symbol(noWidthX)]
+                | natCarried(Map, KoreId)   [function, total, symbol(natCarried)]
+                | natIn(List)               [function, total, symbol(natIn)]
+  rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
+    => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)
+       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLits(At)
+  rule noWidthX(_, _) => false [owise]   // a sort variable, or a sort with arguments: no name t800 reads
+  rule natCarried(At, X:KoreId) => natIn({At:Map [ X ]}:>List) requires X in_keys(At)
+  rule natCarried(_, _) => false [owise]
+  rule natIn(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L:List) => F ==K #token("nat", "KoreId") orBool natIn(L)
+  rule natIn(_) => false [owise]
+  // PARAM6: the other hooks the table reads at one width (msig: the MINT hooks and BYTES's MInt
+  // variants, MINTWIDTH's), and LIST's three MInt variants (PARAM2, PARAM3), at an instance of no
+  // width, by the general existence test (k-rust-a8's ruling of 2026-12-01 for PARAM7 (1); t823 (9)
+  // leaves these hooks unruled by t823 and points to their own entries, so t823 (4), (5) are not read
+  // for them). Each instance is the symbol at its sorts (t454 (1)); where a place the library holds
+  // MInt{Width} at is SortMInt{X} of no width (MINT.eq and MINT.ne too: their signature carries
+  // MInt{Width}), the signature test fails, so the hook states nothing at the instance
+  // (kk:t405-hook-attribute [ruling.kore] (2); t454 [ruling.kore] (2), (4)). What is stated there is
+  // then the evaluated text's own declaration. A written one-value sentence (oneValueAt: a sentence at
+  // the instance, a schema of which it is an instance, PARAM6, or functional{}() under
+  // kk:t397-functional-attribute-alone's decided reading, rule t397-functional-instance) gives one value no sentence names,
+  // kk:t296-total-silent-hook (1), (3), (4) (rule t296-no-width-unnamed: its One flag, noWidthValue's
+  // second argument, is oneValueAt's noWhy: that written sentence, or functional{}() under t397's
+  // decided reading, or an injection's value (injValAt), which no MINT or LIST hook is; t823Hook only
+  // separates the citation from t823's own hooks). Otherwise the declaration states function{}() alone, as the library declares
+  // LIST.getMInt, updateMInt, sizeMInt, BYTES.getMInt and the MINT hooks without total, so
+  // kk:t405-hook-attribute (14) routes the application to kk:t468-rand-uuid-results's point, decided
+  // rest (rule t468-no-width-rest).
+  // Mixed widths: an instance of a text's own declaration at which one MInt place writes a width and
+  // another writes none fails the test at the place of no width as an instance of one width does, so
+  // the test here is each place by its sort hook (msig read as hsig, noWidthSigOf), without msig's one
+  // MInt sort, and noWidthPlaces asks for one place of no width. Two places at two widths written is
+  // kk:t207-hook-result-sort (7)'s point (no place of no width), and keeps ticketParam.
+  syntax Bool ::= noWidthApp(Map, Map, KorePattern)                   [function, total, symbol(noWidthApp)]
+                | noWidthHook(String)                                 [function, total, symbol(noWidthHook)]
+                | t823Hook(String)                                    [function, total, symbol(t823Hook)]
+                | noWidthDecl(Map, Map, String, SymDecl, KoreSorts)   [function, total, symbol(noWidthDecl)]
+                | noWidthInst(Map, Map, String, Inst, KoreSorts, KoreSort) [function, total, symbol(noWidthInst)]
+                | noWidthTest(Map, Map, String, SymDecl)              [function, total, symbol(noWidthTest)]
+                | noWidthPlaces(Map, KoreSorts)                       [function, total, symbol(noWidthPlaces)]
+  syntax HookSig ::= noWidthSig(String)      [function, total, symbol(noWidthSig)]
+                   | noWidthSigOf(HookSig)   [function, total, symbol(noWidthSigOf)]
+  rule noWidthApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => noWidthHook(hookOf(At, F)) andBool noWidthDecl(Sy, At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule noWidthApp(_, _, _) => false [owise]
+  rule t823Hook(H) => H ==String "MINT.integer" orBool H ==String "MINT.round" orBool H ==String "MINT.bitwidth"
+  rule noWidthHook(H) => t823Hook(H) orBool mintParamSig(hookSig(H)) orBool listMIntParamHook(H)   // PARAM6: msig's hooks and LIST's MInt variants
+  // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt (Int) : MInt{Width}, which the
+  // section 11 table does not read, and roundMInt and bitwidthMInt as section 11 reads them.
+  rule noWidthSig("MINT.integer") => hsig(ListItem("INT.Int"), "MINT.MInt")
+  rule noWidthSig(H) => noWidthSigOf(hookSig(H)) [owise]
+  rule noWidthSigOf(msig(Ds:List, D:String)) => hsig(Ds, D)
+  rule noWidthSigOf(G) => G [owise]
+  rule noWidthDecl(Sy, At, H, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
+    => noWidthInst(Sy, At, H, instOf(`kore'SortVars`(V, Vs), Ss, .Map), As, R)
+  rule noWidthDecl(_, _, _, _, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
+  rule [t823-no-width-instance]: noWidthInst(Sy, At, H, theta(Th), As:KoreSorts, R:KoreSort)
+    => noWidthTest(Sy, At, H, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false))
+       andBool noWidthPlaces(At, `kore'Sorts`(substSort(Th, R), substSorts(Th, As)))
+  rule noWidthInst(_, _, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  // LIST's variants by section 12's test (c1Sig at cSigOf's csig, PARAM2's), the others by their sort hooks.
+  rule noWidthTest(Sy, At, H, D:SymDecl) => c1Sig(Sy, At, D, cSigOf(H)) requires listMIntParamHook(H)
+  rule noWidthTest(_, At, H, D:SymDecl) => sigPasses(At, D, noWidthSig(H)) requires notBool listMIntParamHook(H)
+  rule noWidthPlaces(_, .KoreSorts) => false
+  rule noWidthPlaces(At, `kore'Sorts`(`kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), Ss:KoreSorts))
+    => (hookIs(At, N, "MINT.MInt") andBool noWidthX(At, X)) orBool noWidthPlaces(At, Ss)
+  rule noWidthPlaces(At, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => noWidthPlaces(At, Ss) [owise]
+  // The value: the hook's value is none the text states, so the arguments are read only for having
+  // one value each (valuesInAll), and the application's one value is its written one-value fact at
+  // the instance (oneValueAt, as mintParamAt's unnTotal reads it). A sentence applying F keeps
+  // eqTicket, as at hookBy.
+  syntax EvRes ::= noWidthAt(Ctx, Map, KorePattern, EvArgs)     [function, total, symbol(noWidthAt)]
+                 | noWidthBy(Bool, String, KoreSort, Bool, Why) [function, total, symbol(noWidthBy)]
+  syntax HVal ::= noWidthValue(String, Bool) [function, total, symbol(noWidthValue)]
+                | noWidthOne(String)         [function, total, symbol(noWidthOne)]
+  rule noWidthAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule noWidthAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => mintParamBy(`kore'App`(F, Ss, Vs), noWidthBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
+              oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, valuesInAll(cxFa(Cx), Vs)))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  rule noWidthAt(_, _, _, argNone) => vals(.List)
+  rule noWidthAt(_, _, _, argStop(E)) => E
+  rule noWidthAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: noWidthApp admits none
+  rule noWidthBy(false, H, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule noWidthBy(true, _, _, _, why(A:Answer)) => evStop(A)
+  rule noWidthBy(true, H, R:KoreSort, One:Bool, noWhy) => encodeH(R, noWidthValue(H, One))
+  rule noWidthValue(H, true) => noWidthOne(H)
+  rule [t468-no-width-rest]: noWidthValue(_, false) => hRest
+  rule [t823-no-width-unnamed]: noWidthOne(H) => hUnnamed requires t823Hook(H)
+  rule [t296-no-width-unnamed]: noWidthOne(H) => hUnnamed requires notBool t823Hook(H)   // PARAM6/PARAM7: the other hooks at their written one-value sentence (t296 (1), (3), (4); t405 (2), (14); t823 (9) the pointer)
+  // The gate and the value, beside the blocks above, disjoint from each by its condition.
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool notBool listMIntParamApp(Sy, At, P)
+             andBool noWidthApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool notBool listMIntParamApp(Sy, At, P)
+             andBool noWidthApp(Sy, At, P)
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => noWidthAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
+             andBool notBool substApp(cxSy(Cx), cxAt(Cx), P) andBool notBool mintParamApp(cxSy(Cx), cxAt(Cx), P) andBool notBool listMIntParamApp(cxSy(Cx), cxAt(Cx), P)
+             andBool noWidthApp(cxSy(Cx), cxAt(Cx), P)
+
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
+  // PARAM6 (k-rust-a8's ruling of 2026-12-01 (1)): a sentence whose sort arguments hold a sort
+  // variable is a schema, stated of every instance of the sort variables its axiom binds
+  // (kk:t454-sort-parametric-hook-signature [ruling.kore] (3), "an axiom being stated of every
+  // instance of the sort variables it binds"; kk:t195-ite-other-sort [ruling.kore], of ite's
+  // functional axiom{R, SortSort}: "it is stated of every instance"; kk:t823-mint-no-width (5)). A
+  // sort variable in a valid axiom's pattern is one its axiom binds (kore-syntax.md:145-153), so the
+  // written axiom{R, W} ... f{W}(..) gives f's one-value fact at every ground W. factInst keeps the
+  // sentence as written, inst(F, Ss) with the variables, and where Ss holds one also lists Ss among
+  // F's schemas, in the attribute map under schemaKey(F), a key no KORE name is (as mintLitsKey,
+  // PARAM7: a List, so no Set is walked); oneValueAt matches them at an instance (instHeld, rule
+  // t454-schema-one-value).
   syntax Inst  ::= inst(KoreSymbolId, KoreSorts) [symbol(inst)]
+  syntax KItem ::= schemaKey(KoreSymbolId) [symbol(schemaKey)]
   syntax Facts ::= factInst(Facts, KorePattern) [function, total, symbol(factInst)]
   rule factInst(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) ) ))
-    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, schemaAt(At, F, `kore'Sorts`(S1, Ss)), Sy)
     requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
   rule factInst(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
-    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, schemaAt(At, F, `kore'Sorts`(S1, Ss)), Sy)
     requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
   rule factInst(Fa, _) => Fa [owise]
+  syntax Map  ::= schemaAt(Map, KoreSymbolId, KoreSorts) [function, total, symbol(schemaAt)]
+  syntax List ::= schemasOf(Map, KoreSymbolId)           [function, total, symbol(schemasOf)]
+  syntax Bool ::= sortsHoldVar(KoreSorts)             [function, total, symbol(sortsHoldVar)]
+                | instHeld(Set, Map, KoreSymbolId, KoreSorts)  [function, total, symbol(instHeld)]
+                | instSchemaIn(List, KoreSorts)                [function, total, symbol(instSchemaIn)]
+  rule schemaAt(At:Map, F:KoreSymbolId, Ss:KoreSorts) => At:Map [ schemaKey(F) <- schemasOf(At, F) ListItem(Ss) ] requires sortsHoldVar(Ss)
+  rule schemaAt(At:Map, _, _) => At [owise]
+  rule schemasOf(At:Map, F:KoreSymbolId) => {At:Map [ schemaKey(F) ]}:>List requires schemaKey(F) in_keys(At)
+  rule schemasOf(_, _) => .List [owise]
+  rule sortsHoldVar(.KoreSorts) => false
+  rule sortsHoldVar(`kore'Sorts`(_:KoreId, _:KoreSorts)) => true
+  rule sortsHoldVar(`kore'Sorts`(`kore'Sort'App`(_:KoreId, Ts:KoreSorts), Ss:KoreSorts)) => sortsHoldVar(Ts) orBool sortsHoldVar(Ss)
+  // F's one-value sentence at the instance Ss: written at Ss, or a schema of which Ss is an instance
+  // (matchSorts: a replacement of the sentence's sort variables at which its sorts are Ss).
+  rule instHeld(Fu, _, F:KoreSymbolId, Ss:KoreSorts) => true requires inst(F, Ss) in Fu
+  rule [t454-schema-one-value]: instHeld(Fu, At, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(schemasOf(At, F), Ss)
+    requires notBool inst(F, Ss) in Fu
+  rule instSchemaIn(.List, _) => false
+  rule instSchemaIn(ListItem(Ts:KoreSorts) L, Ss:KoreSorts) => (matchSorts(Ts, Ss, .Map) =/=K noSortMatch) orBool instSchemaIn(L, Ss)
+  rule instSchemaIn(ListItem(_) L, Ss:KoreSorts) => instSchemaIn(L, Ss) [owise]
 
   // F an injection at a written pair of the relation: its one-value sentence at those sorts.
   syntax Bool ::= injAt(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(injAt)]
@@ -19642,12 +19846,12 @@ module KORE-NATIVE
     requires notBool injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))
+    requires instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))   // written at Ss or a schema (PARAM6)
   rule [t397-functional-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+    requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool symHas(At, F, #token("functional", "KoreId"))
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
-    requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+    requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool notBool symHas(At, F, #token("functional", "KoreId"))
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))

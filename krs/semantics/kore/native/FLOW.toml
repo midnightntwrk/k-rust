@@ -1064,6 +1064,17 @@ cites = "kk:t495-bytes-foreign-enum-value"
 ticket = "KK-WAVE0-S2-BYTES-ENUM"
 reason = "under t790's decided by-id le is no BYTES constant, and t495's decided described treats it as LE or BE, the text not saying which; 257's two low-order bytes are equal, so i2b(2, 257, le) is <01 01> under both (t180) and the default end is c(\\dv{SortB{}}(\"\\x01\\x01\")) (t835; gap G10); no kore.k rule computes described, nor reads where its two treatments agree, and it answers t495's ticket"
 
+# PARAM8 (2026-12-01): c4082, BYTES.getMInt at an instance of no width, its Bytes built by int2bytes (a
+# \dv of Bytes is not read, KK-WAVE0-S2-DV). `reaches` is kore.k's answer by desktop krust krun of
+# kdparam4's kore.k (98db484acc's) on the control, read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4082-param7-t468-bytes-getmint-no-width/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t468-rand-uuid-results"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "the end is open on t468, and c(gb{SortW}(i2b(3, 6382179, BE), Int2MInt{SortW}(1))), the residual, under t468's decided default rest and t03's applied-blocks; the residual's first argument is the three bytes 97, 98, 99, a Bytes value, which kore.k carries in its internal spelling and does not write in an end (gap G10), so it answers the Bytes-end ticket; the end's i2b(..) is the text's own pattern for that value, pending G10's written form, as at c1430"
+
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's
 # end, and kore.k's unnamed application there is a waiver under KK-UNNAMED-DATA (TICKETS.toml), never
