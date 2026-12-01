@@ -2375,6 +2375,34 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
     }
 }
 
+/// c323-floatslice-host-format: `go => c(abs(1.5p20x8))`, a Float of the format p20x8, 20 bits
+/// of precision and 8 of exponent (domains.md:1484-1490). 3/2 is `1.1` in binary, a datum of
+/// every format of precision at least 2, so the literal's value is 3/2 and `absFloat` of it is
+/// 3/2 (domains.md:1578), a number, which reads no Float open point: both modes end in the one
+/// final `c` of 3/2 in p20x8, written in kore.k's one spelling. krust computes the exact
+/// operations at every format whose fields are at least 2, so this is the end end.toml's argument
+/// names for a host that computes the format; end.toml still states the ticket kore.k's run
+/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+#[test]
+fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
+    let control = "c323-floatslice-host-format";
+    let expected = vec![compact(r#"Lblc{}(\dv{SortF{}}("1.5p20x8"))"#)];
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = control_record(control, mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), expected, "{control} {mode:?}");
+            }
+            other => panic!("{control} {mode:?}: {other:?}"),
+        }
+        assert!(
+            !record.readings.iter().any(|taken| taken.contains("float")),
+            "{control} {mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
 /// (`llvm_wrap::normalize_llvm_end`), which keys an above-range literal by its format and exact
 /// rational, the element it names under both readings of kk:t90-float-literal-forms's
