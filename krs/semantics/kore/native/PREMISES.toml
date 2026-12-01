@@ -741,6 +741,9 @@ hook-eq-coll-assoc-places-unchecked = ["hooks"]
 # HOOKEQ4: two list values inside a hook's sentence compared whatever the order, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-list-values-order-free-taken = ["hooks"]
+# HOOKEQ5: LIST.size inside a hook's sentence counting distinct items, against
+# kk:t34-collection-values [ruling] (an item may occur more than once).
+t34-list-size-items-once-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
