@@ -389,7 +389,7 @@ use k_rust::{
     backend::{
         BACKEND_SCHEMA_VERSION, Backend, BackendError, IncompleteSearchOutput,
         KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput, SearchPatternRequest,
-        SearchTypeArg,
+        SearchStateOutput, SearchTypeArg,
     },
     definition::{
         AttributeKey, Attributes, Definition, FlatImport, FlatModule, ResolvedDefinition,
@@ -417,8 +417,9 @@ use kink_native::{
     exclusion::{DefinitionExclusions, Exclusion, state_references_implementation_chosen},
     execution::{
         DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
-        ResultRun, RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
-        admitted_start, reading_id, start_reading_args, start_readings, undecided_reading,
+        ResultRun, RunFacts, RunStart, SolverProfile, StateMatchRequest,
+        UndecidedMatchReasonOutput, reading_id, start_reading_args, start_readings,
+        undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1320,6 +1321,16 @@ impl Lowering {
         if !compiled.token_shadowing_variables.is_empty() {
             return Err(token_shadowing_refusal(&compiled.token_shadowing_variables));
         }
+        // A flow's pattern carries no list of readings, so one that is its text's only under a
+        // macro rule's reading is refused rather than matched under it unrecorded.
+        if let Some(reading) = compiled.readings.first() {
+            return Err(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, and a flow's pattern records no reading: it is refused rather than \
+                 matched under that reading unrecorded",
+                reading.parameter, reading.reading
+            ));
+        }
         admit_target(definition, &compiled.pattern).map_err(|refusal| {
             let outside = self.outside_the_compile(imports);
             if outside.is_empty() {
@@ -1988,30 +1999,35 @@ impl Searcher {
     /// (module docs, "The start"): where `state` is an application of the definition's top cell
     /// initializer, the start a run of it begins at, admitted in kink's reading mode
     /// (kink-native `admitted_start`, [`READING_MODE`]), with the readings of its content as
-    /// admission gives them (`AdmittedStart::content_readings`); every other state (a state a run
-    /// reached, an end) as given, resting on none. A search passes them to k-rust as its request's
-    /// `start_readings` (kink-native `start_reading_args`); a run route rests its answer on them
-    /// as a leaf lists them (kink-native `start_readings`, [`run_rests_on_start`]).
+    /// admission gives them (`AdmittedStart::content_readings`), the readings the program's
+    /// assembly took among them (kink-native `RunStart::readings`, the test's
+    /// `start_readings`); every other state (a state a run reached, an end) as given, resting
+    /// on the readings it is given with, none for a reached state. A search passes them to k-rust
+    /// as its request's `start_readings` (kink-native `start_reading_args`); a run route rests its
+    /// answer on them as a leaf lists them (kink-native `start_readings`, [`run_rests_on_start`]).
     ///
     /// # Errors
     ///
     /// Admission's refusal, as a run's is (kink-native `ExecutionAdapterFailure::InvalidState`):
     /// a variable an initializer looks up that `state` does not bind. In default mode a start
     /// whose constructor pattern cannot be built is not refused: it is the application, which the
-    /// search evaluates, resting on no content reading.
+    /// search evaluates, resting on the readings its assembly took only.
     fn start(
         &self,
-        state: &Pattern,
+        state: RunStart<'_>,
     ) -> Result<(Pattern, Vec<k_rust::kompile::ContentReading>), String> {
-        match admitted_start(&self.definition, state, READING_MODE) {
-            Ok(Some(start)) => Ok((start.pattern, start.content_readings)),
-            Ok(None) => Ok((state.clone(), Vec::new())),
-            Err(error) => Err(error.to_string()),
-        }
+        state
+            .admitted(&self.definition, READING_MODE)
+            .map_err(|error| error.to_string())
     }
 
     /// One search (module docs) and its wall time.
-    pub fn search(&mut self, initial: &Pattern, lowered: &LoweredPattern) -> (SearchOutcome, u64) {
+    pub fn search<'s>(
+        &mut self,
+        initial: impl Into<RunStart<'s>>,
+        lowered: &LoweredPattern,
+    ) -> (SearchOutcome, u64) {
+        let initial = initial.into();
         let started = Instant::now();
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The search starts where the program's run starts (module docs, "The start").
@@ -2041,7 +2057,7 @@ impl Searcher {
         };
         let time = Duration::from_millis(self.budget.time_ms);
         let listed = self.backend.capabilities().short_circuit_readings;
-        let ground = initial.free_variables().is_empty();
+        let ground = initial.state.free_variables().is_empty();
         // The search's undecided solver answers are read from its operation record (module docs).
         let ((result, record), fired) = watchdog(time, || {
             with_operation_record(|| self.backend.search_pattern_kore(request))
@@ -2058,7 +2074,7 @@ impl Searcher {
             &|state| defined_state(definition, state),
             &|readings| {
                 readings_cause(exclusions, readings, listed, ground, &|| {
-                    exclusions.state_depends_on_short_circuit(definition, initial)
+                    exclusions.state_depends_on_short_circuit(definition, initial.state)
                 })
             },
         );
@@ -2080,7 +2096,7 @@ impl Searcher {
         refutable: bool,
     ) -> SearchOutcome {
         // An end is a state a run reached, which admission leaves as given ([`Self::start`]).
-        let (state, content) = match self.start(end) {
+        let (state, content) = match self.start(end.into()) {
             Ok(start) => start,
             Err(error) => return not_admitted(&error),
         };
@@ -2138,11 +2154,11 @@ impl Searcher {
     /// exclusion of the initial state read with the run's lists (kink-native
     /// `DefinitionExclusions::state_exclusion`, as the baseline runner reads it), and its wall
     /// time. `exclusions` are the definition exclusions the run is judged with.
-    pub fn run_stopped(
+    pub fn run_stopped<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         lowered: &LoweredPattern,
         exclusions: &DefinitionExclusions,
     ) -> (SearchOutcome, Option<Exclusion>, u64) {
@@ -2150,6 +2166,7 @@ impl Searcher {
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The run starts where a search does (module docs, "The start"); its answer rests on that
         // start's readings ([`run_rests_on_start`]).
+        let initial = initial.into();
         let start = match self.start(initial) {
             Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
@@ -2182,7 +2199,7 @@ impl Searcher {
             ),
             Ok(matched) => {
                 let state = matched.execution.as_ref().and_then(|execution| {
-                    exclusions.state_exclusion(&self.definition, initial, execution.facts())
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
                 });
                 let outcome = match &matched.answer {
                     // The reach rests on the readings its path and match took; the start's are
@@ -2221,6 +2238,9 @@ impl Searcher {
     /// depth and state as the run reported them, `rules` null, and the bindings of an unconditional match
     /// of the pattern against the reached state ([`Self::stopped_bindings`]).
     fn stopped_witness(&mut self, reach: &MatchedState, lowered: &LoweredPattern) -> Value {
+        // A hit is never a reach k-rust marks `unwritable` (kink-campaign `MatchUnknown::
+        // Unwritable`), so the state printed and matched again here is the state.
+        debug_assert!(reach.unwritable.is_none(), "a marked reach is no hit");
         let bindings = self.stopped_bindings(&reach.state, lowered);
         json!({
             "depth": reach.depth,
@@ -2241,11 +2261,11 @@ impl Searcher {
     /// takes no `baseline_max_polls`: `work` is its bound of polls, derived from baseline runs
     /// that `baseline_max_polls` bounds, and a chain run is no baseline run.
     #[allow(clippy::too_many_arguments)]
-    pub fn run_chain(
+    pub fn run_chain<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         chain: &LoweredChain,
         partial_cap: usize,
         work: ChainWork,
@@ -2255,6 +2275,7 @@ impl Searcher {
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The run starts where a search does, and its answer rests on that start's readings, as
         // the stopped route's does.
+        let initial = initial.into();
         let start = match self.start(initial) {
             Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
@@ -2283,7 +2304,7 @@ impl Searcher {
             ),
             Ok(matched) => {
                 let state = matched.execution.as_ref().and_then(|execution| {
-                    exclusions.state_exclusion(&self.definition, initial, execution.facts())
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
                 });
                 let outcome = match &matched.answer {
                     // The completion rests on the readings its path's steps took (a chain's
@@ -2343,7 +2364,7 @@ impl Searcher {
     /// search's does, so it states its start truly; in default mode they change no binding.
     fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> Value {
         let absent = |reason: String| json!({ "absent": reason });
-        let (state, content) = match self.start(state) {
+        let (state, content) = match self.start(state.into()) {
             Ok(start) => start,
             Err(error) => {
                 return absent(format!(
@@ -2385,7 +2406,20 @@ impl Searcher {
                                 .to_owned(),
                         )
                     },
-                    |found| witness(found, lowered, &self.rule_names)["bindings"].take(),
+                    // A binding is written with the matched state's symbols, so where the
+                    // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
+                    // The converse does not hold: a match may bind a value the state does not
+                    // hold as such (a list's rest), which may have no writing in a state that
+                    // has one, and k-rust's search matches carry no mark of their bindings
+                    // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
+                    // The bindings are for the reader only (no answer reads them).
+                    |found| match unwritable(&found.state) {
+                        Some(why) => absent(format!(
+                            "matching the reached state against the pattern again gave a match \
+                             whose state has no writing: {why}"
+                        )),
+                        None => witness(found, lowered, &self.rule_names)["bindings"].take(),
+                    },
                 ),
         }
     }
@@ -2427,6 +2461,15 @@ fn chain_witness(
     completion: &kink_native::execution::ChainCompletion,
     chain: &LoweredChain,
 ) -> Value {
+    // A hit is never a completion with a step state or binding k-rust marks `unwritable`
+    // (kink-campaign `MatchUnknown::Unwritable`), so each state and value printed here is its own.
+    debug_assert!(
+        completion
+            .steps
+            .iter()
+            .all(|step| step.unwritable_step().is_none()),
+        "a marked completion is no hit"
+    );
     let mut all = Vec::new();
     let mut seen = BTreeSet::new();
     let steps = completion
@@ -2792,6 +2835,12 @@ fn run_cause<R: Reach>(
              matcher may read a value the definition leaves open without the run recording it"
         ),
         MatchUnknown::Exclusion(exclusion) => exclusion_cause(*exclusion, would),
+        MatchUnknown::Unwritable(why) => format!(
+            "{}: a state its answer would be read from is not its KORE ({name}): {why}, so \
+             neither a witness printed from that state nor a refutation resting on it is of the \
+             run",
+            words.run
+        ),
         MatchUnknown::MatcherStackStop(stops) => format!(
             "{would}: the matcher stopped {stops} time(s) for lack of native stack ({name}), \
              which leaves its match undecided"
@@ -3135,6 +3184,15 @@ fn outcome(
              configurations: {why}, nor which successors the hook's value would give"
         ));
     }
+    // A `no` is of the states' values; a state whose KORE is not its writing ([`unwritable`])
+    // is not shown by that KORE, so no `no` rests on a response holding one. Here every state
+    // the response carries is a match or an incomplete entry's, both answered above, so this
+    // refuses only a state a later wire carries elsewhere.
+    if let Some(why) = unwritable_in(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "the exploration found no match, but {why}, and that state's value may match"
+        ));
+    }
     // kink27 R3-CENSUS-RUNLEVEL (gap G1): k-rust's classes are judged per run, not by the census.
     // A search lists every class value it took, on any branch, a vanished candidate and the
     // pattern's matching included, and only a search whose list is empty has the same results and
@@ -3279,6 +3337,13 @@ fn end_outcome(
         } else {
             SearchOutcome::Incomplete(cause)
         };
+    }
+    // The `DepthBound` entry left out above holds the end as k-rust holds it; where its KORE is
+    // not its writing ([`unwritable`]), the end's value is not the one written, and it may match.
+    if let Some(why) = unwritable_in(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but {why}, and the end's value may match"
+        ));
     }
     if let Some(why) = unevaluated {
         return SearchOutcome::Incomplete(format!(
@@ -3440,8 +3505,51 @@ fn unevaluated(response: &KorePatternSearchResponse) -> Option<String> {
     })
 }
 
-/// Why a match is not a decided hit, or `Ok`.
+/// Why `state`'s KORE is not the state, or `None`: k-rust's `unwritable` mark
+/// ([`SearchStateOutput::unwritable`]) says the state holds a collection value whose writing
+/// needs a role of its sort that no symbol of the signature plays, since a symbol plays a role
+/// only by the role's hook (the mark's entry, kk:t794-collection-sort-keys). The KORE writes that
+/// value with the plain symbol the sort's key names for the role, which states another value, so
+/// the term is a wrong writing: a match read from it, a witness printed from it and a value
+/// compared with it are all of that other value. A state without the mark is its KORE.
+/// The words are kink-native's [`unwritable_reason`], which an execute state's mark is read by.
+fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
+    state
+        .unwritable
+        .as_ref()
+        .map(kink_native::execution::unwritable_reason)
+}
+
+/// Why some state `response` carries is not its KORE ([`unwritable`]), the first in the order the
+/// response lists them (its matches, then its incomplete entries), or `None`.
+fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
+    use IncompleteSearchOutput as I;
+    let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
+        I::DepthBound { state }
+        | I::Indeterminate { state, .. }
+        | I::Cancelled { state }
+        | I::Simplification { state, .. }
+        | I::Match { state, .. }
+        | I::PlacementBound { state, .. }
+        | I::Smt { state, .. } => std::slice::from_ref(state),
+        I::BreadthBound { states } => states.as_slice(),
+        I::ResultBound => &[],
+    });
+    response
+        .matches
+        .iter()
+        .map(|found| &found.state)
+        .chain(incomplete)
+        .find_map(unwritable)
+}
+
+/// Why a match is not a decided hit, or `Ok`. A state whose KORE is not its writing
+/// ([`unwritable`]) is refused before anything reads that KORE: its definedness, its free
+/// variables and the witness kink records would all be of another value.
 fn decided(found: &SearchMatchOutput<Pattern>) -> Result<(), String> {
+    if let Some(why) = unwritable(&found.state) {
+        return Err(why);
+    }
     if !found.constraints.is_empty() {
         return Err("it holds under a condition k-rust did not decide".to_owned());
     }
@@ -3761,10 +3869,15 @@ mod tests {
     //! The outcome of hand-built k-rust search responses (F-18 fix 1): what makes a match a
     //! decided hit and an exploration complete, one condition at a time.
     use super::*;
+    use k_rust::backend::CollectionRoleOutput;
+
+    /// The name a refused state's cause carries (kink-native `unwritable_reason`).
+    const UNWRITABLE: &str = "unwritable";
     use k_rust::{
         backend::{
             BackendDiagnosticOutput, BudgetSubjectOutput, ChosenValueOutput, ObservedInOutput,
-            ReadingOutcomeOutput, ResultModalityOutput, SearchStateOutput, UnevaluatedHookOutput,
+            ReadingOutcomeOutput, ResultModalityOutput, SearchStateOutput, UNWRITABLE_ENTRY,
+            UnevaluatedHookOutput, UnwritableOutput,
         },
         kore::{codec::from_value, parser::parse_pattern},
     };
@@ -3800,6 +3913,7 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: None,
         }
     }
 
@@ -4244,6 +4358,7 @@ mod tests {
         let record = || UnevaluatedHookOutput {
             hook: "FOO.bar".into(),
             reason: "unsupported".into(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         };
         let lists: [fn(&mut KorePatternSearchResponse) -> &mut Vec<UnevaluatedHookOutput>; 2] = [
@@ -4268,6 +4383,75 @@ mod tests {
             run(response(vec![], vec![]), &always),
             SearchOutcome::Complete { smt_unknowns: 0 }
         );
+    }
+
+    /// SEARCHUNWRIT: a state k-rust marks `unwritable` is not its KORE (kk:t794: the KORE writes
+    /// a value no symbol of the signature can write with a plain symbol that states another
+    /// value), so a match of it is no hit on either route even where its printed term would
+    /// match, and an end the response holds so marked gives no `no`, since its value may match.
+    /// The same responses without the mark keep their hit and their `no`.
+    #[test]
+    fn a_state_whose_kore_is_not_its_writing_gives_no_answer() {
+        let mark = || UnwritableOutput {
+            sort: "SortMap{}".into(),
+            role: CollectionRoleOutput::Unit,
+            entry: UNWRITABLE_ENTRY.into(),
+        };
+        let marked = |mut state: SearchStateOutput<Pattern>| {
+            state.unwritable = Some(mark());
+            state
+        };
+        let mut found = decided_match();
+        found.state = marked(found.state);
+        let end_run = |response: KorePatternSearchResponse| {
+            end_outcome(
+                Ok(response),
+                0,
+                false,
+                Budget::default(),
+                &lowered(),
+                &configuration(),
+                (&BTreeSet::new(), true),
+                &|_| None,
+            )
+        };
+        // The search route: the first match is refused, naming the mark and its entry.
+        let outcome = run(response(vec![found.clone()], vec![]), &always);
+        incomplete(&outcome, UNWRITABLE);
+        incomplete(&outcome, UNWRITABLE_ENTRY);
+        incomplete(&outcome, "SortMap{}");
+        assert!(matches!(
+            run(response(vec![decided_match()], vec![]), &always),
+            SearchOutcome::Hit(_)
+        ));
+        // The end route: a marked match is refused, and the end k-rust holds marked at the
+        // depth bound leaves the `no` open.
+        incomplete(&end_run(response(vec![found], vec![])), UNWRITABLE);
+        assert!(matches!(
+            end_run(response(vec![decided_match()], vec![])),
+            SearchOutcome::Hit(_)
+        ));
+        let bound = |state| IncompleteSearchOutput::DepthBound { state };
+        let outcome = end_run(response(
+            vec![],
+            vec![bound(marked(reached(configuration(), 0)))],
+        ));
+        incomplete(&outcome, UNWRITABLE);
+        incomplete(&outcome, "the end's value may match");
+        assert_eq!(
+            end_run(response(vec![], vec![bound(reached(configuration(), 0))])),
+            SearchOutcome::Complete { smt_unknowns: 0 }
+        );
+        // Every state a response carries is read for the mark, a breadth bound's frontier
+        // included.
+        let frontier = IncompleteSearchOutput::BreadthBound {
+            states: vec![
+                reached(configuration(), 1),
+                marked(reached(configuration(), 1)),
+            ],
+        };
+        assert!(unwritable_in(&response(vec![], vec![frontier])).is_some());
+        assert!(unwritable_in(&response(vec![decided_match()], vec![])).is_none());
     }
 
     /// kink27 R3-CENSUS-RUNLEVEL (gap G1): a completed exploration whose response lists a value

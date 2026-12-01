@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3682-floatnan2-exponent-nan-not-total.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2310-libhook-t405-foreign-defined's, with expo declared with hook{}("FLOAT.exponent") at
+#   (F) : N, F a sort hooked FLOAT.Float and N one hooked INT.Int, function{}() and no total{}(), and no
+#   one-value axiom written for it (K's text declares exponentFloat total, domains.md:1527; this text does
+#   not); go => c(expo(NaN)) and c(X) => d, NaN a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of expo,
+#   so "no one-value fact is written" stands of expo.
+#   The value of expo(NaN). No sentence of K's text states exponentFloat's value at a NaN:
+#   kk:t728-float-exponent (6) lists a NaN as not ruled under either reading, and the sentence (1524)
+#   names none (k-rust-a8's ruling of 2026-11-30). So only the declaration's attributes constrain the
+#   application, as at a hook described nowhere (t405 reason (14)): expo is a function, so expo(NaN) is
+#   one integer or nothing, the same at every occurrence; no one-value fact is written. Whether it has a
+#   value is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no
+#   stated value (t405 (14)), with its readings closure-none, any-member and rest.
+#   The steps, per interpretation. Where expo(NaN) is one integer v, go's rule gives go the one successor
+#   c(v), one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d
+#   (d is apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals are
+#   {d}. Where expo(NaN) is none, go's right side denotes nothing (kk:t10-fn-innermost), and whether go is
+#   final is kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies and gives no
+#   successor, and go is no final configuration (t06), so no state is final; under
+#   undefined-rhs-does-not-block go is final.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears"): the end is open on kk:t468-rand-uuid-results and
+#   kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml)
+#   and rule-blocks-with-undefined-result's applied-blocks: in every model the finals are exactly what d
+#   conjoined with the predicate \ceil(expo(NaN)) denotes; d does not hold expo(NaN), so the condition is
+#   not absorbed (../SCHEMA.md 2.3, CONDNF): the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblexpo{}(\dv{SortF{}}("NaN")))), as at c2310.
+#   The count of d (as at c2310): under kk:t400-ctor-functional's at-least-one d may denote two elements,
+#   so t400 joins the open set; under one-value, the registry's decided default, the end is the one above.
+#   What this control tells. Read as if every text declared expo as K does (t468-any-member-taken-exponent:
+#   the unnamed application whatever the declaration) the run gives {d}, which is not this end; c3489,
+#   whose text writes expo's one-value fact, ends {c(expo(NaN))} by kk:t296-total-silent-hook.
+
+[inputs]
+DEF = { "$file" = "c3682-floatnan2-exponent-nan-not-total.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3682-FLOATNAN2-EXPONENT-NAN-NOT-TOTAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblexpo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

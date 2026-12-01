@@ -176,6 +176,7 @@ fn search_jobs(
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(dir.join(list).with_extension("lock")),
             locked: false,
+            from: Vec::new(),
         },
         mode,
     )

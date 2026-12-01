@@ -35,8 +35,8 @@
 #   alone in the other, satisfy every sentence, with finals {c(|f1|)} and {c(|f2|)}, while every
 #   pattern without \next, \rewrites or \mu denotes one set in both (t423 (7)'s pair). No reading of
 #   t03 fixes a list (the single test, a8 2026-11-30), and t423 (7) rules that no other form holds.
-#   kore.k answers KK-WAVE0-L3-UNSTATED there (rule t423-held-dv-one-value-unstated), under a FLOW.toml
-#   expectation waiver. The readings part, so the strict end is t815's
+#   kore.k answers the default end there (rule t423-held-dv-undetermined, section 5a, L3COND). The
+#   readings part, so the strict end is t815's
 #   open point; the registry decides no-sentence (row dv-outside-domain), the [default_end] below
 #   (KDADDLIT; before it kore.k answered KK-WAVE0-S2-HOOK-LIT here).
 

@@ -32,4 +32,4 @@ MODULE = "C3422-HOOKEQ1-T340-INT-LE-GROUND-FALSE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

@@ -1,0 +1,31 @@
+[]
+module C3970-SMALLI2-T495-B2I-ORDER-AGREE
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E and G are plain sorts. BE and Unsigned
+  // carry their ids and keywords as kompile writes them; le carries LE's keyword and an id, Lblle,
+  // that names none of BYTES' constants; sg likewise with Signed's keyword
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  sort SortG{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  symbol Lblle{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes")]
+  symbol LblunsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("unsignedBytes")]
+  symbol Lblsg{}() : SortG{} [constructor{}(), symbol'Kywd'{}("signedBytes")]
+  // i2b and b2i are BYTES.int2bytes and BYTES.bytes2int, by their hooks (domains.md:2082-2083)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  hooked-symbol Lblb2i{}(SortB{}, SortE{}, SortG{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.bytes2int")]
+  // go, every c-term and the four constants denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblle{}())) []
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblunsignedBytes{}())) []
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, Lblsg{}())) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of the bytes <01 01> = i2b(2, 257, BE) read unsigned in le's order
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("257"), LblbigEndianBytes{}()), Lblle{}(), LblunsignedBytes{}()))) []
+endmodule []

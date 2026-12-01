@@ -1,0 +1,18 @@
+[]
+module C3680-FLOATNAN-FLOATFORMAT-NAN
+  sort SortS{} []
+  // F is Float's domain and T String's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // Float2String(Float, format), by its hook attribute, a function not total, as K's text declares it (domains.md:1814)
+  hooked-symbol Lblff{}(SortF{}, SortT{}) : SortT{} [function{}(), hook{}("STRING.floatFormat")]
+  // go steps to c of ff at binary64's NaN literal and the format %Rf, and at binary32's and the format %RE
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblff{}(\dv{SortF{}}("NaN"), \dv{SortT{}}("%Rf")), Lblff{}(\dv{SortF{}}("NaNf"), \dv{SortT{}}("%RE")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}, X1:SortT{}), Lblc{}(Y0:SortT{}, Y1:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, Lblc{}(X0:SortT{}, X1:SortT{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

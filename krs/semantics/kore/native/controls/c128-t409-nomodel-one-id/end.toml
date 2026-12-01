@@ -36,16 +36,21 @@ both hold at a and both state b: one value, f(a) = b. So under every reading the
 restricted, state f(a) = b, and q states f(a) = c. b and c are two elements, so no model makes the
 two values equal: "where it and an equation axiom of f, restricted, state values of one application
 that no model makes equal, the text has no model there" (t12 [ruling.kore], 3rd bullet, citing
-kk:t401-inj-ctor-distinct [ruling.kore] (7)). The run reaches f(a) at d: no model, ruled by
-kk:t12-eq-priority-owise, under every reading.
+kk:t401-inj-ctor-distinct [ruling.kore] (7)). The entry that states that no model is
+kk:t836-written-facts-no-denotation: an applying equation against an applying \equals, written value
+facts at one application that no set satisfies (its clause (e), on e5-entries3;
+k-rust-a8's ruling of 2026-12-01, NOMODELSET: the end names the entry that states the no model, t12
+giving the restriction it rests on). The run reaches f(a) at d: no model, ruled by
+kk:t836-written-facts-no-denotation, under every reading.
 The end. Every class ends in no model, so no interpretation of any number is a model, and the text
 has none there (rule t409-unstated-ends: every class without a model). Every class reaches no
-model under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id (k-rust-a8's
-ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
+model under the one settled id kk:t836-written-facts-no-denotation, so the end is nomodel of that id
+(k-rust-a8's ruling (a), 2026-11-25, case 1): nomodel("kk:t836-written-facts-no-denotation").
+Before NOMODELSET it named kk:t12-eq-priority-owise.
 What this control tells. A fork whose classes all reach no model under one settled id keeps that
 id, whichever class ran first; under the mutation open-wherever-a-parameter-forks it answers
 open("kk:t409-priority-not-numeral") (KDROWS3's scratch run).
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t836-written-facts-no-denotation"]

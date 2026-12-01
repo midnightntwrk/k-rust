@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3680-floatnan-floatformat-nan.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1007-string-floatformat-binary's shape: sorts F and T declared with hook{}("FLOAT.Float")
+#   and hook{}("STRING.String"); ff at (F, T) : T declared with hook{}("STRING.floatFormat"), function and
+#   not total, as K's text declares Float2String(Float, format) (domains.md:1814); constructors go and c of
+#   two arguments, K-shaped; and the one rewrite axiom go => c(ff(NaN, "%Rf"), ff(NaNf, "%RE")), the
+#   literals \dv of F and T. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. NaN names one NaN of binary64 and NaNf one of binary32 (kk:t90-float-literal-forms (3)).
+#   Their sign is t90's point nan-literal-sign, decided one-positive-nan (registry
+#   float-nan-literal-identity): each is a NaN whose sign is positive.
+#   The two strings. "%Rf" and "%RE" are formats of one conversion of type R, f and E, with no flag, width,
+#   precision or rounding field (kk:t472-floatformat-mpfr-precision (3)). t472 (4)(d), settled for the
+#   version read: a value that is not real is written nan at a, b, e, f and g and NAN at A, E, F and G, with
+#   a minus sign before it where the value's sign is negative and nothing more with no flag; (5)(a): no
+#   width, no padding. So at a positive NaN the strings are "nan" and "NAN" (rule
+#   t90-nan-literal-sign-floatformat, lane CLOSE3, which c2346 controls at binary64; this control adds a
+#   NaN of binary32 and an upper-case letter). ff is not total, but t472 states its value here, so each
+#   application has that one value. c is a constructor and nothing applies to c-terms: the default end
+#   {c("nan", "NAN")}.
+#   The strict end. Under nan-literal-sign's reading rest the sign is the interpretation's, so each string
+#   is "nan" or "-nan" ("NAN" or "-NAN"), the text naming neither (t472 (4)(d): "which sign the NaN
+#   literal's value has is not stated"). So the strict end is open on kk:t90-float-literal-forms, and the
+#   default end follows from the registry's decided reading.
+#   What this control tells. Before lanes CLOSE3 and FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here.
+#   Under t90-nan-literal-sign-floatformat-rest-taken, c of the two unnamed applications. (kore.k writes
+#   the sign at floatFormat by its own rule, not through signFloat, so t90's negative-nan and rest mutants
+#   at signFloat do not reach this control.)
+
+[inputs]
+DEF = { "$file" = "c3680-floatnan-floatformat-nan.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3680-FLOATNAN-FLOATFORMAT-NAN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"nan\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NAN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

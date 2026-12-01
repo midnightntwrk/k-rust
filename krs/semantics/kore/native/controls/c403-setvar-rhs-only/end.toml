@@ -17,12 +17,25 @@ holds at every valuation of @X. At @X = V r states that a's element has a succes
 with V. At V = {} that set is empty, so r states that a's element has a successor in no set: no
 interpretation satisfies r, and the text has no model. That end is a test of the theory over every
 valuation of @X, the empty set included, which kore.k does not make.
+Why no point parts it. A sentence with a set variable holds at every assignment of a set of
+elements of the variable's sort to it, the empty set among them (kk:t91-set-variable-lemmas,
+settled; native/controls/c3621-rename2-setvar-eq-arg reads an equation so). r is such a sentence
+under both readings of kk:t411-rewrite-free-set-variable: model-condition makes it a rule of the
+step, and outside-step makes it no rule of K's step while the axiom still holds (t411's readings
+part the closure, not whether the written axiom holds). At @X = {}, \and(b, @X) denotes nothing, and
+r, a => \next of it (introduction-to-matching-logic.tex:1965-1970), asks every element of a to have a
+successor in the empty set; a denotes one element by its written axiom, and at least one under each
+reading of kk:t400-ctor-functional, so no interpretation satisfies r. The text has no model whatever
+the readings, and no open point bears: the end is nomodel, naming the settled entry that states the
+set variable's range, kk:t91-set-variable-lemmas.
 What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
 variable only passes beside the left side; a set variable free in a right side is not read, and
 the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-native/TICKETS.toml). This control keeps that ticket from being read as "the right side is the rule
-of its other conjunct", the left side's reading carried over, which would end {b}.
+native/TICKETS.toml), under a native/FLOW.toml expectation waiver. Until the end was stated by
+meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
+ticket. A reader that took the right side as the rule of its other conjunct, the left side's reading
+carried over, would end {b}.
 '''
 
 [[end]]
-unsupported = "KK-SETVAR-RHS"
+nomodel = ["kk:t91-set-variable-lemmas"]

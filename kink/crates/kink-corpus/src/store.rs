@@ -1,7 +1,7 @@
 //! Atomic store writes and content-addressed corpus locations.
 
 use crate::{
-    LoadedSource, ProgramSource, assemble_input_with,
+    LoadedSource, ProgramSource, assemble_input_start_with,
     manifest::{CorpusInput, CorpusManifest, DefinitionSpec},
     resolver::read_under_root,
 };
@@ -241,7 +241,7 @@ impl Store {
                         String::from_utf8(bytes).map_err(|e| StoreError::Invalid(e.to_string()))
                     })
                     .transpose()?;
-                let initial_state = match &test.input {
+                let (initial_state, start_readings) = match &test.input {
                     CorpusInput::Program(spec) => {
                         let mut spec = spec.clone();
                         if let Some(text) = text {
@@ -254,20 +254,23 @@ impl Store {
                             })
                             .as_ref()
                             .map_err(|e| StoreError::Invalid(e.to_string()))?;
-                        assemble_input_with(&loaded, Some(side), &spec)
+                        assemble_input_start_with(&loaded, Some(side), &spec)
+                            .map(|start| (start.pattern, start.content_readings))
                             .map_err(|e| StoreError::Invalid(e.to_string()))?
                     }
                     CorpusInput::KoreState { .. } => {
                         let value = parse_json(&text.expect("file-backed input"))
                             .map_err(|e| StoreError::Invalid(e.to_string()))?;
-                        k_rust::kore::codec::from_value(&value)
-                            .map_err(|e| StoreError::Invalid(e.to_string()))?
+                        let state = k_rust::kore::codec::from_value(&value)
+                            .map_err(|e| StoreError::Invalid(e.to_string()))?;
+                        (state, Vec::new())
                     }
                 };
                 if !initial_state.free_variables().is_empty() {
                     return Err(StoreError::Invalid("stored input is not concrete".into()));
                 }
                 Ok(TestCase {
+                    start_readings,
                     id: test.id.clone(),
                     initial_state,
                     oracles: test.oracles.clone(),

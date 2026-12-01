@@ -24,15 +24,57 @@ At g(f(c)). Whether a rule applies there is asked of each rule (kk:t02-step-succ
     on both in turn and answers a conditioned list of finals).
   - g(b) => a: whether the element is g(b)'s rests on whether f(c)'s element is b's, the unnamed
     value: unsupported("KK-EQ-SILENT") where it is not split on.
-The end, an interim. One of the two undecided verdicts is not one kore.k splits on, so neither is
-split (kore.k section 5b, splitCount): splitting the other alone would end each branch with the
-remaining ticket, not the combination. Both verdicts are unsupported, and each ticket is true of
-the run. kore.k names one ticket, the lesser in String order, whatever the order of the rules
-(README.md, "Combining answers"): "KK-EQ-SILENT" before "KK-WAVE0-L3-UNSTATED". The rule whose
-verdict needs the missing fact comes first in the text, so a combination that kept the first
-verdict would answer the other ticket (mutation match-keeps-first-ticket; c26-t14-inspected showed
-this until KDC26 gave it a conditioned end).
+The end by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end; the purpose this
+control had, which of two tickets kore.k names first, goes with it). Write T for g(f(c)) and H for
+\exists X. h(X), the union of h's instances. T is one element, and g(b) is one element and H is
+ground once its variable is bound, so in each model T is g(b)'s element or shares none with it, and
+T is within H or shares no element with it, each independently of the other: the predicates
+Pg = \ceil(\and(g(b), T)) and Ph = \ceil(\and(T, H)) each hold or not
+(kk:t423-unstated-fact-conditional-end (6)(ii), (7)). The run goes on from T under each combination
+(../SCHEMA.md 2.3, CONDNF), as at c26-t14-inspected with m's ground left side replaced by H:
+  - neither: no rule applies, T is final, cut by both left sides (W1, H's variable bound by \exists):
+    \and(T, \not(g(b)), \not(H));
+  - Pg alone, Ph alone, or both: T steps to a by the rule or rules that apply; the cut of a rule that
+    does not apply stands beside the successor as the predicate that T shares no element with its
+    left side (W1's cut carried past a step; CUTVAR for H), with the predicates of the rules that do
+    (W2).
+At a. a is apart from d; whether a is g(b)'s element, and whether it is some h-term's, is not
+written (unlike c26, where m is stated apart from a), so a splits on both: where neither holds no
+rule applies and a is final, cut by g(b) and by H; where either holds a steps to a, the same state
+under the same predicates, endlessly, and adds no final.
+The end: four finals, one list in every model while the elements vary: T cut by g(b) and H, and a
+cut by g(b) and H under each of Pg and \not(Ph), Ph and \not(Pg), Pg and Ph, written in CONDNF's
+normal form, the bound variable renamed at comparison (VarAlpha0).
+t400's point (T400SWEEP, k-rust-a8's open-set test of 2026-11-30), as at c26. a, b, c, d, g and h
+carry no attribute and are declared by symbol sentences at S, so kk:t400-ctor-functional's reader's
+test selects each ([ruling.kore] (3)); f carries function{}() and is left out, its written one-value
+axiom a sentence all the same. Under its default one-value (parameter constructor-term-value-count)
+each constant and each g-term is one element, and the end is the four finals above. Under
+at-least-one c may be two elements and T two elements though f has one value at each: c26's two
+models, with h(x) = {10} at every x in place of m = {10}, give the finals {7} and {8} from d while
+every pattern without \next or \rewrites denotes the same set in both (kk:t423-unstated-fact-
+conditional-end (7)'s limit). So t400's point bears, and the strict end is open on it; in default
+mode the end is the four finals, the [default_end] below.
+What kore.k reaches. One of the two undecided verdicts is a left side with a variable, which kore.k
+splits on only where it is the one open verdict (k-rust-a8's ruling of 2026-11-30,
+[t423-condnf-var-alone]), so neither is split (kore.k section 5b, splitCount), and kore.k answers the
+lesser ticket in String order, unsupported("KK-EQ-SILENT") (README.md, "Combining answers"), under a
+native/FLOW.toml expectation waiver. Until the end was stated by meaning this control expected that
+ticket, and pinned that the lesser is named whatever the rules' order (mutation
+match-keeps-first-ticket) and that the split is all or none (mutations t14-condnf-each-some-split-taken
+and t423-condnf-var-several-taken); the last, which splits on both verdicts in turn and answers a
+conditioned list of finals here (krust krun of the mutant's own kcompile and answer.ts, CONDEND2,
+re-measured at CUTVAR), now answers the kind of end this control states.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))))',
+  '\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblb{}()), Lblg{}(Lblf{}(Lblc{}())))))',
+  '\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblb{}()), Lblg{}(Lblf{}(Lblc{}()))))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{})))))',
+  '\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblb{}()), Lblg{}(Lblf{}(Lblc{}())))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{})))))',
+]
