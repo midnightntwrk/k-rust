@@ -643,6 +643,23 @@ pub enum RewriteResult {
     },
 }
 
+/// Where a strict run's stop at an open point stands ([`IndeterminateReason::OpenPoint::at`];
+/// ruling a8, 2026-12-02, T400-END (C)).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+pub enum OpenPointAt {
+    /// At a step: the step's successors depend on the point, so it gives none. Every stop in a
+    /// rule's attempt, and the ask a step makes of the count its one successor owes before the
+    /// step is taken (`execute`'s single-successor ask under `StopAtBranch` or a stop rule).
+    #[default]
+    Step,
+    /// At an end: the state is reached by its path and reported (a final or bound leaf, a
+    /// terminal, cut-point or branch leaf, a search's result, bound entry or witness), and the
+    /// claim that each element of its pattern is a reached state rests on the count its path owes
+    /// (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
+    /// where the path stops anyway, and only the claim about the state is open.
+    End,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IndeterminateReason {
     /// A preprocessing symbol survived into an executable backend term.
@@ -678,9 +695,13 @@ pub enum IndeterminateReason {
     /// the configuration's successors may differ between the parameter's readings, so the step
     /// gives none and names it. A rule holding a machine-integer literal its width cannot
     /// hold answers `mint-literal-out-of-range` (`crate::literal`).
+    ///
+    /// `at` tells where the stop stands ([`OpenPointAt`]): at a step, which then gives no
+    /// successors, or at an end, whose state's claim to be reached rests on the point.
     OpenPoint {
         rule_id: String,
         point: crate::open_point::OpenPoint,
+        at: OpenPointAt,
     },
     /// The rule's match needs a fact of a symbol that no sentence of the definition states
     /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
@@ -1022,9 +1043,6 @@ pub enum TraceKind {
     Remainder,
 }
 
-// `Branch` grew past the lint's bound when it gained `open` (ruling a8, 2026-12-02); whether to
-// box its remainder or its `open` is left to review (a halt reason is made once per leaf).
-#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HaltReason {
     /// The state's step, or the request, stopped before the step produced its answer: the leaf
@@ -1077,10 +1095,11 @@ pub enum HaltReason {
     /// owes (`step::ask_owed_count`), so it is an end. `open` is the open point a strict run
     /// stopped that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the
     /// request asked for, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes
-    /// nothing or a reading answered it.
+    /// nothing or a reading answered it. The remainder is boxed: it is the variant's bulk, and
+    /// every other halt reason would otherwise be as large.
     Branch {
         branches: Vec<AppliedRule>,
-        remainder: Option<RemainderBranch>,
+        remainder: Option<Box<RemainderBranch>>,
         open: Option<IndeterminateReason>,
     },
     /// The path arrived at a cut-point rule the request selected: the leaf is the state the rule

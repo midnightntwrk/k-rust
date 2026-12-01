@@ -344,7 +344,20 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 }
                 write!(formatter, "):{}", predicate_lines(predicates, self.sort))
             }
-            IndeterminateReason::OpenPoint { rule_id, point } => write!(
+            // At an end the state is reached and kept; only its claim to be reached is open.
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                point,
+                at: crate::rewrite::OpenPointAt::End,
+            } => write!(
+                formatter,
+                "the state reached through rule {rule_id} is claimed reached only by reading {point}, taking no reading of it (open-point halt open({point})), so the run does not claim it"
+            ),
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                point,
+                at: crate::rewrite::OpenPointAt::Step,
+            } => write!(
                 formatter,
                 "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
             ),

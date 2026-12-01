@@ -6668,6 +6668,7 @@ mod tests {
         let undecided = IndeterminateReason::OpenPoint {
             rule_id: "drop".into(),
             point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            at: crate::rewrite::OpenPointAt::Step,
         };
         let trivial = HaltReason::Trivial {
             depth: 1,

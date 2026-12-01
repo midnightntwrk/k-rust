@@ -180,6 +180,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
+                        // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
+                        // are ends, asking the count their path owes, a strict run's point
+                        // carried on the leaf). Its unset line is left out: the pinned leaves of
+                        // T2, T15 (Branch, at depth 0) and T16 (CutPointRule, TerminalRule) owe
+                        // no count or record its reading, so they carry no point, and their
+                        // digests are the ones taken before the field.
+                        | "open: None,"
                 )
         })
         .collect::<Vec<_>>()
@@ -840,7 +848,7 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
                             && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
@@ -4941,7 +4949,8 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
 /// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them. Re-taken when
 /// `HaltReason::CutPointRule` gained `open` (ruling a8, 2026-12-02: a cut-point leaf is an end):
 /// its rendering adds `open: None`, nothing being owed (no reading is recorded anywhere in the
-/// result), and nothing else moved.
+/// result), and nothing else moved; that line is now left out of every capture
+/// ([`assert_be08_capture`]), which gives back the digest taken before the field.
 #[test]
 fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     let definition = be08_portable_definition(
@@ -4993,7 +5002,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "b18a69707ae59f9907dcfa68b76b60db6ea62dbc234cef3df922e724874237dc",
+        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -6471,11 +6480,29 @@ fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector(
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(leaf.depth, 1);
-    assert_eq!(leaf.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
 }
+
+/// The readings a stuck leaf of [`growing_equation_definition`] records for the count its path
+/// owes (T400-END: a stuck leaf is an end, its state claimed reached). Each rule's right side
+/// writes an application of a `functional{}()` constructor (`held(..)`, `b()`), so a default run
+/// records the pair, t400's `one-value` and t397's `functional-axiom`, at each leaf's end. They
+/// are facts of the leaf's own path, beside the budget's diagnostic, never in its place.
+const END_COUNT: [BackendDiagnostic; 2] = [
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+    BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+];
 
 /// Only the path that reaches the exhausting equation carries its diagnostic: the sibling that
 /// rewrote to a constructor shares the parent state, which emitted nothing, and no later state.
+/// Each leaf records the count of its own end ([`END_COUNT`]).
 #[test]
 fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_equation_definition(true);
@@ -6486,9 +6513,16 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let exhausted = leaf_ending_in(&result, "held");
     let normal = leaf_ending_in(&result, "b");
     assert_eq!(exhausted.halt_reason, HaltReason::Stuck);
-    assert_eq!(exhausted.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        exhausted.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
     assert_eq!(normal.halt_reason, HaltReason::Stuck);
-    assert_eq!(normal.diagnostics, []);
+    assert_eq!(normal.diagnostics, END_COUNT);
 }
 
 /// A caller collecting around the whole execution, as a same-thread adapter does, still receives
@@ -6505,9 +6539,13 @@ fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     assert_eq!(diagnostics, COLLECTED_AROUND_GROWING_BRANCHES);
     assert_eq!(
         leaf_ending_in(&result, "held").diagnostics,
-        [term_budget_exhausted(3)]
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
     );
-    assert_eq!(leaf_ending_in(&result, "b").diagnostics, []);
+    assert_eq!(leaf_ending_in(&result, "b").diagnostics, END_COUNT);
 }
 
 const COLLECTED_AROUND_GROWING_BRANCHES: &[BackendDiagnostic] = &[
@@ -9311,14 +9349,16 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
-    // The path through `norm` decides its condition over constructor terms `search_definition`
-    // writes with their one-value sentences (form F1), so it records `one-value` (ruling a8
-    // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
-    // and the absorbing leaf holds the reading once.
+    // Each path ends at `c`, a stuck leaf at depth 1 and a depth-bound one at 2, and each end
+    // asks the count its path owes (T400-END): the steps wrote applications of `functional{}()`
+    // constructors, so each records the pair, t400's `one-value` and t397's `functional-axiom`,
+    // first, beside the `norm` path's exhausted condition; the absorbing leaf holds each once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(BackendDiagnostic::ParameterReading(
-            crate::support::ONE_VALUE,
-        ))
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ]
+        .into_iter()
         .chain(diagnostics.iter().cloned())
         .collect::<Vec<_>>()
     };
@@ -9326,7 +9366,7 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
-            (1, HaltReason::Stuck, Vec::new()),
+            (1, HaltReason::Stuck, counted(&[])),
             (
                 2,
                 HaltReason::DepthBound { open: None },
@@ -9364,12 +9404,15 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         };
         let c = internal_term(&definition, "c{}()");
         // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
-        // step introduced), each written with its one-value sentence (form F1), so every path
-        // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
+        // step introduced), each `functional{}()`, so every path's end at `c` asks the count it
+        // owes (T400-END: a stuck leaf is an end) and records the pair, t400's `one-value` and
+        // t397's `functional-axiom`, first; the merged leaf holds each once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(BackendDiagnostic::ParameterReading(
-                crate::support::ONE_VALUE,
-            ))
+            [
+                BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+                BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            ]
+            .into_iter()
             .chain(diagnostics.iter().cloned())
             .collect::<Vec<_>>()
         };

@@ -612,7 +612,11 @@ impl UndecidedCause {
     /// ([`IndeterminateReason::Smt`]).
     pub(crate) fn reason(self, rule_id: String) -> super::IndeterminateReason {
         match self {
-            Self::Point(point) => super::IndeterminateReason::OpenPoint { rule_id, point },
+            Self::Point(point) => super::IndeterminateReason::OpenPoint {
+                rule_id,
+                point,
+                at: super::OpenPointAt::Step,
+            },
             Self::Solver(error) => super::IndeterminateReason::Smt { rule_id, error },
         }
     }

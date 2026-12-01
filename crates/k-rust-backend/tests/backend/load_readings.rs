@@ -361,7 +361,7 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "go" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
@@ -382,7 +382,7 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert!(
         matches!(
             &avoiding.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "other" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{avoiding:#?}"
@@ -427,7 +427,7 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "late" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
@@ -479,7 +479,7 @@ fn stops_at_go_before_its_first_step(
         incomplete,
         [IncompleteSearch::Indeterminate {
             state,
-            reason: IndeterminateReason::OpenPoint { rule_id, point },
+            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
         }] if rule_id == "go"
             && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             && state.pattern == start(definition)
@@ -808,13 +808,17 @@ fn a_step_using_a_functional_alone_one_value_records_it_and_a_strict_run_stops_t
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == "ask-j" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
             ),
             "{j}: {strict:#?}"
         );
         let strict_elsewhere = run_from(&alone, "qt{}()", ReadingMode::Strict);
-        assert_eq!(trace(&strict_elsewhere), ["ask-t"], "{j}: {strict_elsewhere:#?}");
+        assert_eq!(
+            trace(&strict_elsewhere),
+            ["ask-t"],
+            "{j}: {strict_elsewhere:#?}"
+        );
     }
     for contrast in [
         attribute_definition_with(t, "functional{}()", J_ONE_VALUE),
@@ -1021,7 +1025,7 @@ fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == "deny" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             ),
             "{attributes}: {strict:#?}"
@@ -1189,7 +1193,7 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "twice" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{strict:#?}"
@@ -1201,7 +1205,12 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     let stated = value_count_definition("", M_ONE_VALUE);
     for (definition, subject, steps, stop) in [
         (&open, "dup{}(yes{}())", vec!["twice", "same"], "twice"),
-        (&stated, "pair{}(m{}(z{}()), m{}(z{}()))", vec!["same"], "same"),
+        (
+            &stated,
+            "pair{}(m{}(z{}()), m{}(z{}()))",
+            vec!["same"],
+            "same",
+        ),
         (&stated, "dup{}(m{}(z{}()))", vec!["twice", "same"], "twice"),
     ] {
         let default = run_from(definition, subject, ReadingMode::Default);
@@ -1212,7 +1221,7 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == stop && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
             ),
             "{subject}: {strict:#?}"
@@ -1243,7 +1252,7 @@ fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_va
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "twice" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{strict:#?}"

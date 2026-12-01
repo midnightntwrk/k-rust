@@ -12,7 +12,9 @@ use k_rust_backend::{
     definition::BackendDefinition,
     matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
     open_point::{OpenPoint, ReadingMode, ReadingScope},
-    rewrite::{ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute},
+    rewrite::{
+        ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute,
+    },
     rule::{Predicate, applicable_rewrite_groups, subject_index},
     simplify::{SimplificationError, SimplificationOptions},
     smt::NoSolver,
@@ -107,8 +109,9 @@ fn matched(definition: &BackendDefinition, pattern: &str, subject: &str) -> Matc
 fn the_matcher_separates_the_two_zero_tokens_only_under_written_sign() {
     let definition = definition();
     let zero_pattern = at("0.0");
-    let (result, readings, opened) =
-        in_scope(Scope::Default, || matched(&definition, &zero_pattern, &at("-0.0")));
+    let (result, readings, opened) = in_scope(Scope::Default, || {
+        matched(&definition, &zero_pattern, &at("-0.0"))
+    });
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
     assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None));
     for (scope, stopped) in [(Scope::Strict, Some(POINT)), (Scope::Withholding, None)] {
@@ -123,11 +126,17 @@ fn the_matcher_separates_the_two_zero_tokens_only_under_written_sign() {
     for scope in SCOPES {
         let (result, readings, opened) =
             in_scope(scope, || matched(&definition, &zero_pattern, &zero_pattern));
-        assert!(matches!(result, MatchResult::Success(_)), "{scope:?}: {result:?}");
+        assert!(
+            matches!(result, MatchResult::Success(_)),
+            "{scope:?}: {result:?}"
+        );
         assert_eq!((readings, opened), (vec![], None), "{scope:?}: equal");
         let (result, readings, opened) =
             in_scope(scope, || matched(&definition, &zero_pattern, &at("1.0")));
-        assert!(matches!(result, MatchResult::Failed(_)), "{scope:?}: {result:?}");
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{scope:?}: {result:?}"
+        );
         assert_eq!((readings, opened), (vec![], None), "{scope:?}: nonzero");
     }
 }
@@ -146,7 +155,11 @@ fn the_unifier_keeps_the_equation_of_the_two_zero_tokens_for_the_predicate_layer
         internal_term(&definition, &float("-0.0")),
     );
     let unify = |left: &Term, right: &Term| {
-        unify_term_pairs(&definition, Substitution::new(), [(left.clone(), right.clone())])
+        unify_term_pairs(
+            &definition,
+            Substitution::new(),
+            [(left.clone(), right.clone())],
+        )
     };
     for scope in SCOPES {
         let (unified, readings, opened) = in_scope(scope, || unify(&zero, &negative_zero));
@@ -167,9 +180,13 @@ fn the_unifier_keeps_the_equation_of_the_two_zero_tokens_for_the_predicate_layer
             "{scope:?}: {unified:?}"
         );
         assert_eq!((readings, opened), (vec![], None), "{scope:?}: equal");
-        let (unified, readings, opened) =
-            in_scope(scope, || unify(&zero, &internal_term(&definition, &float("1.0"))));
-        assert!(matches!(unified, UnificationResult::Bottom(_)), "{scope:?}: {unified:?}");
+        let (unified, readings, opened) = in_scope(scope, || {
+            unify(&zero, &internal_term(&definition, &float("1.0")))
+        });
+        assert!(
+            matches!(unified, UnificationResult::Bottom(_)),
+            "{scope:?}: {unified:?}"
+        );
         assert_eq!((readings, opened), (vec![], None), "{scope:?}: nonzero");
     }
     let equation = Predicate::Equals(zero.clone(), negative_zero.clone());
@@ -243,7 +260,10 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
 /// The rule index keys a zero token without its text, so the rule `zero` (`atF(0.0)`) is a
 /// candidate for the subject `atF(-0.0)`. The step then answers the point: a strict run stops at
 /// `atF(-0.0)`, and a default-mode run records `written-sign` and is stuck there, no rule
-/// applying. `atF(0.0)` steps to `done()`, and `atF(2.0)` is stuck, in both modes with no reading.
+/// applying. `atF(0.0)` steps to `done()`, and `atF(2.0)` is stuck, in both modes with no reading
+/// of the point. The end `done()`, a constructor the rule wrote, rests on its count (T400-END):
+/// a default-mode run records `one-value` there, and a strict one stops there, at the end, naming
+/// constructor-term-value-count. `atF(2.0)` is reached by no step and owes nothing.
 #[test]
 fn the_rule_index_keeps_a_rule_apart_from_the_subject_only_at_the_zero_sign() {
     let definition = definition();
@@ -267,12 +287,25 @@ fn the_rule_index_keeps_a_rule_apart_from_the_subject_only_at_the_zero_sign() {
         run(&definition, &negative, ReadingMode::Default),
         [(printed(&definition, &negative), vec![WRITTEN_SIGN], None)]
     );
+    assert_eq!(
+        run(&definition, &at("0.0"), ReadingMode::Strict),
+        [(
+            printed(&definition, "done{}()"),
+            vec![],
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        )],
+        "strict: equal"
+    );
+    assert_eq!(
+        run(&definition, &at("0.0"), ReadingMode::Default),
+        [(
+            printed(&definition, "done{}()"),
+            vec![("constructor-term-value-count", "one-value")],
+            None
+        )],
+        "default: equal"
+    );
     for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        assert_eq!(
-            run(&definition, &at("0.0"), mode),
-            [(printed(&definition, "done{}()"), vec![], None)],
-            "{mode:?}: equal"
-        );
         assert_eq!(
             run(&definition, &at("2.0"), mode),
             [(printed(&definition, &at("2.0")), vec![], None)],
@@ -368,7 +401,11 @@ fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
             assert_eq!((readings, opened), (vec![], stopped), "{keys:?} {scope:?}");
         }
     }
-    for keys in [&["0.0", "1.0"][..], &["-0.0"], &["1.0", "0.0", "2.0", "3.0"]] {
+    for keys in [
+        &["0.0", "1.0"][..],
+        &["-0.0"],
+        &["1.0", "0.0", "2.0", "3.0"],
+    ] {
         let predicate = ceil(keys);
         for scope in SCOPES {
             let (result, readings, opened) = simplified(scope, &predicate);
@@ -412,8 +449,14 @@ fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
 fn a_zero_key_is_absent_from_a_map_of_the_other_zero_only_under_written_sign() {
     let definition = map_definition();
     let map = map_of(&["0.0"]);
-    let in_keys = |key: &str| internal_term(&definition, &format!("inKeys{{}}({}, {map})", float_key(key)));
-    let boolean = |value: bool| internal_term(&definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#));
+    let in_keys = |key: &str| {
+        internal_term(
+            &definition,
+            &format!("inKeys{{}}({}, {map})", float_key(key)),
+        )
+    };
+    let boolean =
+        |value: bool| internal_term(&definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#));
     let simplified = |scope, term: &Term| {
         in_scope(scope, || {
             unstopped::simplify(&definition, term, SimplificationOptions::default())
