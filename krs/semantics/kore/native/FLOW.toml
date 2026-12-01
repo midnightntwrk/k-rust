@@ -1068,16 +1068,10 @@ reason = "under t790's decided by-id le is no BYTES constant, and t495's decided
 # the text settles a value through which data an unnamed value can be, the control states the text's
 # end, and kore.k's unnamed application there is a waiver under KK-UNNAMED-DATA (TICKETS.toml), never
 # the decided end. c980: (--Float NaN) ==K 1.0. neg-nan, decided, makes --Float NaN a NaN of binary64,
-# and isNaN parts every NaN from the number 1, so ==K is false; kore.k's matcher leaves the unnamed NaN
-# against the \dv undecided and rule t296-keq-unnamed writes the application. `reaches` is kore.k's
-# answer by krust krun of main's kompiled kore.k at 5c7f85ba78 (2026-11-29), read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c980-kdweaker-keq-neg-nan-number/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbleqk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
-cites = "kk:t143-float-special-operands"
-ticket = "KK-UNNAMED-DATA"
-reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which NaN not said; isNaN, a total function, is true at every NaN and false at 1.0, a number (t90 (2)), so the two are two elements and ==K is false under every choice nan-sign-after-negation's rest leaves: the end is c(false); kore.k answers the unnamed application of ==K (rule t296-keq-unnamed), not reading which data the unnamed NaN can be"
+# and isNaN parts every NaN from the number 1, so ==K is false. Since lane UNNAMEDDATA (2026-11-30) the
+# matcher reads the unnamed NaN's class against the \dv (rule t143-unnamed-nan-class-apart): c980
+# equals its default end {c(false)} (krust krun of kore.k at kdunnamed, answer.ts --expect), and its
+# waiver is gone.
 
 # Batch 1 (e5's n1 case plan, c1000-c1065): 21 controls whose end the entries' rulings state and
 # kore.k does not reach yet; each answers a construct ticket of the gate (TICKETS.toml). A hook no

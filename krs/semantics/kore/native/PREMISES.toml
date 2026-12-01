@@ -789,6 +789,41 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# UNNAMEDDATA: an unnamed NaN or zero read without its class against a number literal (isNaN, ==Float);
+# an unnamed value whose class leaves the match open taken apart, its inspecting step dropped.
+t143-unnamed-nan-class-unread = ["hooks"]
+t143-unnamed-zero-class-unread = ["hooks"]
+t423-unnamed-inspected-apart-taken = ["silent"]
+# FLOATNAN: exponentFloat at a NaN as the all-ones field (a probe against t296) and as unnamed whatever
+# the declaration (t468's any-member); a total hook's silent point given no value (t296's rejected
+# reading); t468's closure-none and any-member at log/tan/asin/acos, atan2, max and min at a NaN;
+# floorFloat at a NaN taken as a NaN (a probe); String2Float at a NaN literal's string taken as some
+# NaN, not the literal's element (a probe).
+t296-exponent-nan-field-taken = ["silent"]
+t468-any-member-taken-exponent = ["defaults"]
+t296-declared-none-unread = ["hooks"]
+t468-closure-none-taken-declared = ["defaults"]
+t468-any-member-taken-fpart = ["defaults"]
+t468-any-member-taken-atan2 = ["defaults"]
+t468-any-member-taken-maxmin = ["defaults"]
+t296-round-integral-nan-of-format-taken = ["silent"]
+t470-string2float-nan-some-nan-taken = ["hooks"]
+# FLOATNAN3/FLOATNAN4: +Float and ^Float at a NaN read by the declaration, or (+Float) as no value, and
+# ^Float's unit pairs as 1.0, against kk:t837's decided nan-propagates; t468's any-member at roundFloat and rootFloat at a NaN; t809's nan-operand-no-value;
+# String2Float of Float2String at a NaN taken as some NaN (a probe); expFloat at a NaN read from K's
+# declaration rather than the text's own (atan2's quarter turn read so is equivalent by meaning, dropped
+# by FLOATNAN5).
+t837-arith-declaration-taken = ["defaults"]
+t837-arith-nan-no-value-taken = ["defaults"]
+t468-any-member-taken-round = ["defaults"]
+t468-any-member-taken-root = ["defaults"]
+t837-pow-declaration-taken = ["defaults"]
+t837-unit-power-one-taken = ["defaults"]
+t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
+t471-round-trip-nan-some-nan-taken = ["hooks"]
+t725-nan-builtin-total-taken = ["hooks"]
+# FLOATNAN4: expFloat at a finite nonzero datum read from K's declaration rather than the text's own.
+t725-total-builtin-total-taken = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.

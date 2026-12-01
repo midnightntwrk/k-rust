@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3939-floatnan4-pow-nan-unit-pair.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3487-unnamed-nan-other-format's shape: c one-way, go, c-terms and e pairwise apart, each one
+#   element; pw declared with hook{}("FLOAT.pow") at (F, F) : F, function{}() and no total{}(), as K's text
+#   declares ^Float (domains.md:1563), with no one-value axiom; go => c(pw(NaN, 0.0)) and c(1.0) => e,
+#   NaN, 0.0 and 1.0 \dv's of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+#   (3)).
+#   The value of pw(NaN, 0.0). NaN ^Float 0.0 is a unit pair of ^Float (kk:t837-float-arith-nan-operand
+#   (4)), two operands of one format: t837's point. Its readings:
+#     - nan-propagates, the registry's decided default (parameter float-arith-nan-operand), which holds at
+#       the unit pairs too: pw(NaN, 0.0) is a NaN of binary64, which datum not said. go steps to
+#       c(pw(NaN, 0.0)). The rule c(1.0) => e meets that state exactly where pw(NaN, 0.0) is 1.0's element
+#       (c's one-way axiom). A NaN of binary64 is not 1.0's element: 1.0 is a number, a NaN is
+#       Not-a-Number (1541), whichever NaN it is. So the rule does not meet the state, and c(pw(NaN, 0.0))
+#       is final (kk:t06-final-configuration): {c(pw(NaN, 0.0))}, every member of the value's class giving
+#       that one verdict.
+#     - unit-power-one: pw(NaN, 0.0) is 1.0 of binary64, c(1.0) => e meets the state: {e}.
+#     - nan-no-value: pw(NaN, 0.0) denotes nothing, go's right side is undefined, and under
+#       kk:t03-applied-rule-blocks's applied-blocks go has no successor: {}; under
+#       undefined-rhs-does-not-block, {go}.
+#   So the end is open on t837 and t03, and the end under the default is {c(pw(NaN, 0.0))}, 0.0 written
+#   as kore.k spells its datum of binary64 (c1560's convention).
+#   What this control tells. It kills t837-unit-power-one-taken by value ({e}).
+
+[inputs]
+DEF = { "$file" = "c3939-floatnan4-pow-nan-unit-pair.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3939-FLOATNAN4-POW-NAN-UNIT-PAIR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblpw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
