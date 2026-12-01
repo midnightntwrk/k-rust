@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c4134-keysorder5-two-injections-overload (README.md,
+# "Controls"; KEYSORDER5, k-rust-a8's ruling of 2026-12-01: two sortInjection{}() symbols, no
+# first-met injection): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD"
+argument = '''
+The text: c380-ovl-covered-lower's, with a second symbol inj2{From, To}(From) : To declared with
+sortInjection{}() before inj, and the rewrite axiom's left side writing the injection: r =
+sumEE(X, inj(Y)) => c. kk:t197-overload-ctor's family at sorts SortE{} and SortV{} below it
+(inj{SortV{}, SortE{}}, the subsort axiom): sumEE at (SortE, SortE), kompile's spelling of the
+general production (anywhere, functional, injective, no constructor{}()), and sumEI at (SortE,
+SortV), its more specific overload (constructor, functional, injective); the constants a and c of
+SortE and v of SortV, each one element; a and c apart, sumEE and c apart; t197's two written
+sentences, the no-confusion of sumEE and sumEI at all arguments (its kore.txt:78) and the overload
+axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) with symbol-overload{}(sumEE(), sumEI()) (its kore.txt:90).
+inj2 occurs in no sentence. The start is sumEI(a, v).
+The point. As at c380: KCore's registry decides kk:t407-overload-uncovered (policy
+meet-closed-family) and kk:t197-overload-ctor (overload-equal at covered arguments); this two-member
+family is meet-closed, the start is at covered arguments, and the pick is overload-equal. By the
+overload axiom as written, sumEI(a, v) is the element sumEE(a, inj(v)), with inj, the symbol the
+axiom itself writes; the written kore.txt:78 sentence is false there under the restriction. inj2 is
+a declared symbol of no sentence: nothing equates its terms with inj's, and nothing read here needs
+it.
+The end. r's left side sumEE(X, inj(Y)) holds that element at X = a, Y = v: r applies, and the
+successor is c, one element. c is apart from sumEE (written), so r does not apply to it, and the end
+is the finals {c}. Under kk:t197-overload-ctor#distinct sumEI(a, v) is apart from every sumEE term
+and the end is {sumEI(a, v)}; under as-written the theory has no model at that pair. So the strict
+end is open on both entries, and the default end {c} follows from the registry's decided readings,
+as at c380.
+What kore.k reaches. Its injection symbol (injSymIn, section 3b) is read only where the text
+declares exactly one sortInjection{}() symbol: kk:t399-inj-coherence-convention [ruling.kore] (4)
+leaves a text declaring several unruled, and no entry says which of several writes an injected
+term. Here two are declared, so the overload match answers KK-WAVE0-S2-SEVERAL-INJECTIONS
+(ovlUpMatch at severalSyms), never a value, under FLOW.toml's expectation waiver until an entry rules
+the construct. Before KEYSORDER5 kore.k took the injection keys_list(At) met first, an order no entry
+fixes: with inj it wrote the start sumEE(a, inj(v)) and answered {c}; with inj2 it would write
+sumEE(a, inj2(v)), which r's inj(Y) does not match by any fact kore.k reads.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ["Lblc{}()"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

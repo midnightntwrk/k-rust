@@ -2809,6 +2809,16 @@ module KORE-NATIVE
   rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A1) requires whyRank(why(A1)) >Int whyRank(why(A2))
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A2) requires whyRank(why(A1)) <Int whyRank(why(A2))
+  // The rule below is the equal-rank case of two Whys neither unsupported (rank 3) nor openAt (rank
+  // 1), which the four rules above take: both of rank 0, why(A) with A of another form. It is not
+  // reached from the matcher's merges (KEYSORDER5, k-rust-a8's ruling of 2026-12-01: mergeSub and
+  // merged at equal rank must be commutative). Their Whys come from a match's undecided(A) and from
+  // valuesIn's facts, and every Why and undecided the matcher builds is written why(openAt(..)),
+  // why(unsupported(..)), undecided(unsupported(..)) or with silentAnswer(), itself unsupported(..);
+  // every other why(A) or undecided(A) carries an A taken from one of those (worse, mAdd, headsApart,
+  // argsDone, andDone, collDone, litMatch, fnBoundSome, substHead, rmGuardBy keep or pass one on).
+  // So at equal rank the merges meet two unsupported answers (the lesser ticket) or two open sets
+  // (their union), each commutative, never this rule.
   rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketUnbuilt())) #fi [owise]
 
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
@@ -3391,15 +3401,34 @@ module KORE-NATIVE
     => ovlCons(U, ovlDown(At, PSs, QSs, Ts))
     requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))
   rule ovlDown(_, _, _, _) => noOvlArgs [owise]
-  // The injection symbol: a key of the attributes that carries sortInjection{}(). Where the overload
-  // axiom was read, one exists (ovlArg); a text declaring two answers the one keys_list meets first,
-  // never reached by a valid text of one injection.
+  // The injection symbol: the symbol the text declares with sortInjection{}(), read where exactly
+  // one is declared (someSym). Where the overload axiom was read, one exists (ovlArg). The callers
+  // pass symIds(At) (section 2: every declared symbol name once, in the text's order), and the
+  // answer is the set of those carrying the attribute, so it reads no visit order. A text that
+  // declares two or more (nothing in KORE forbids it) is not ruled: kk:t399-inj-coherence-convention
+  // [ruling.kore] (4) keys its conventions by "a text declaring one such symbol; one that declares
+  // none or several is not ruled there", and no entry says which of several writes an injected
+  // term (two such symbols denote two functions unless a sentence equates them). So no first-met
+  // symbol is taken (KEYSORDER5, k-rust-a8's ruling of 2026-12-01): severalSyms, which every caller
+  // answers with the ticket KK-WAVE0-S2-SEVERAL-INJECTIONS (ticketSeveralInj; control c4134). noSym
+  // where none is declared.
   syntax MaybeSym ::= someSym(KoreSymbolId) [symbol(someSym)]
                     | "noSym"               [symbol(noSym)]
-  syntax MaybeSym ::= injSymIn(Map, List) [function, total, symbol(injSymIn)]
-  rule injSymIn(_, .List) => noSym
-  rule injSymIn(At, ListItem(I:KoreSymbolId) L) => #if symHasNamed(At, I, #token("sortInjection", "KoreId")) #then someSym(I) #else injSymIn(At, L) #fi
-  rule injSymIn(At, ListItem(_) L) => injSymIn(At, L) [owise]
+                    | "severalSyms"         [symbol(severalSyms)]
+  syntax MaybeSym ::= injSymIn(Map, List)  [function, total, symbol(injSymIn)]   // attributes, the declared symbols
+                    | injSymOne(List)      [function, total, symbol(injSymOne)]   // the declared injections
+  syntax List ::= injSymsIn(Map, List)     [function, total, symbol(injSymsIn)]
+  rule injSymIn(At, Ns) => injSymOne(injSymsIn(At, Ns))
+  rule injSymsIn(_, .List) => .List
+  rule injSymsIn(At, ListItem(I:KoreSymbolId) L) => ListItem(I) injSymsIn(At, L)
+    requires symHasNamed(At, I, #token("sortInjection", "KoreId"))
+  rule injSymsIn(At, ListItem(_) L) => injSymsIn(At, L) [owise]
+  rule injSymOne(.List) => noSym
+  rule injSymOne(ListItem(I:KoreSymbolId)) => someSym(I)
+  rule injSymOne(L) => severalSyms requires size(L) >Int 1
+  rule injSymOne(_) => noSym [owise]   // one item that is no symbol name: injSymsIn lists none
+  syntax String ::= ticketSeveralInj() [function, total, symbol(ticketSeveralInj)]
+  rule ticketSeveralInj() => "KK-WAVE0-S2-SEVERAL-INJECTIONS"
 
   // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
   //
@@ -3894,10 +3923,15 @@ module KORE-NATIVE
   //     one); the argument carriers are not empty, so each such term has an element;
   //   - a set of heads pairwise apart (apartWhy: written, or kk:t396-ctor-attribute-alone's
   //     constructors-unless-equated default, rule t396-apart): their terms share no element, so
-  //     the elements each gives are distinct from every other's. The set is the largest of those
-  //     built greedily from each head in turn (finBest, finPick): under t396's default the heads
-  //     that head no equation are pairwise apart and one that heads an equation is apart from none,
-  //     so starting from each head finds the set of those that head none;
+  //     the elements each gives are distinct from every other's. Any such set gives a lower bound
+  //     on the elements S must have, so the count is the largest over all of them (KEYSORDER5,
+  //     k-rust-a8's ruling of 2026-12-01: exact, never greedy), capped at Cap (finBest below: an
+  //     exhaustive search of the sets of pairwise apart heads, each set met once, cut only where it
+  //     cannot exceed the best found or the best has reached Cap). Its answer is a maximum over every
+  //     such set, so it reads no visit order; the heads are listed in the text's order (symIds).
+  //     A greedy set built from each head in turn (KEYSORDER5's control c4132: x, y, z pairwise apart
+  //     and px, py, pz each apart from one of them only, declared px, py, pz first) may find two
+  //     where three exist;
   //   - each head gives one element (finWeight), or, where it is one way (oneWayWhy: t396's
   //     no confusion with itself, written or by its default; a nullary symbol trivially), one
   //     element per tuple of distinct argument elements (an element of c(x) and of c(x') is in
@@ -3979,7 +4013,6 @@ module KORE-NATIVE
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
                 | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
                 | finHookedDecl(Map, SymDecl, String)           [function, total, symbol(finHookedDecl)]
-                | finApartAll(Facts, KoreSymbolId, List)        [function, total, symbol(finApartAll)]
                 | finBaseAny(Facts)                             [function, total, symbol(finBaseAny)]
                 | finBaseIn(Facts, List)                        [function, total, symbol(finBaseIn)]
                 | finNoBase(Facts, KoreSymbolId)                [function, total, symbol(finNoBase)]
@@ -4004,7 +4037,7 @@ module KORE-NATIVE
                 | finInjInto(Set, KoreSorts, List)              [function, total, symbol(finInjInto)]
                 | finBelowAny(Set, KoreSort, List)              [function, total, symbol(finBelowAny)]
   syntax List ::= finHeads(Facts, KoreSort, List)               [function, total, symbol(finHeads)]
-                | finPick(Facts, List, List)                    [function, total, symbol(finPick)]
+                | finPick(Facts, KoreSymbolId, List)            [function, total, symbol(finPick)]
                 | finBoolSorts(Map, Map, List, List)            [function, total, symbol(finBoolSorts)]
                 | finAddSorts(Map, KoreSorts, List)             [function, total, symbol(finAddSorts)]
   syntax KoreSorts ::= finDeclSorts(SymDecl)                    [function, total, symbol(finDeclSorts)]
@@ -4012,7 +4045,8 @@ module KORE-NATIVE
   syntax Bool ::= finCountAt(Facts, KoreSort, Int)              [function, total, symbol(finCountAt)]
   syntax Int ::= finCount(Facts, KoreSort, Int)                 [function, total, symbol(finCount)]
                | finCountOf(Facts, List, Int)                   [function, total, symbol(finCountOf)]
-               | finBest(Facts, List, List, Int, Int)           [function, total, symbol(finBest)]
+               | finBest(Facts, List, Int, Int, Int)            [function, total, symbol(finBest)]   // heads left, the chosen set's count, best so far, Cap
+               | finBestAt(Bool, Facts, KoreSymbolId, List, Int, Int, Int) [function, total, symbol(finBestAt)]
                | finSum(Facts, List, Int)                       [function, total, symbol(finSum)]
                | finWeight(Facts, KoreSymbolId, Int)            [function, total, symbol(finWeight)]
                | finProd(Map, KoreSorts, Int)                   [function, total, symbol(finProd)]
@@ -4041,24 +4075,35 @@ module KORE-NATIVE
   rule finHookedCtor(_, _, _, _) => false [owise]
   rule finHookedDecl(At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _), H:String) => domainSort(At, S, H)
   rule finHookedDecl(_, _, _) => false [owise]
-  rule finCount(facts(Fu, Di, In, At, Sy), S:KoreSort, Cap:Int) => finCountOf(facts(Fu, Di, In, At, Sy), finHeads(facts(Fu, Di, In, At, Sy), S, keys_list(Sy)), Cap)
-  rule finCountOf(Fa, Hs, Cap:Int) => finBest(Fa, Hs, Hs, 0, Cap)
+  rule finCount(facts(Fu, Di, In, At, Sy), S:KoreSort, Cap:Int) => finCountOf(facts(Fu, Di, In, At, Sy), finHeads(facts(Fu, Di, In, At, Sy), S, keysAmong(symIds(At), Sy)), Cap)
+  rule finCountOf(Fa, Hs, Cap:Int) => finBest(Fa, Hs, 0, 0, Cap)
   rule finHeads(_, _, .List) => .List
   rule finHeads(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(D:KoreSymbolId) L) => ListItem(D) finHeads(facts(Fu, Di, In, At, Sy), S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
   rule finHeads(Fa, S:KoreSort, ListItem(_) L) => finHeads(Fa, S, L) [owise]
-  // The best so far once no head is left, or once it reaches the cap (Bool-dispatched on B against Cap).
-  rule finBest(_, .List, _, B:Int, _) => B
-  rule finBest(_, _:List, _, B:Int, Cap:Int) => B requires B >=Int Cap
-  rule finBest(Fa, ListItem(D) L, Hs, B:Int, Cap:Int) => finBest(Fa, L, Hs, maxInt(B, finSum(Fa, finPick(Fa, Hs, ListItem(D)), Cap)), Cap)
-    requires B <Int Cap
-  rule finPick(_, .List, Ch) => Ch
-  rule finPick(Fa, ListItem(E:KoreSymbolId) L, Ch) => finPick(Fa, L, Ch ListItem(E))
-    requires notBool E in Ch andBool finApartAll(Fa, E, Ch)
-  rule finPick(Fa, ListItem(_) L, Ch) => finPick(Fa, L, Ch) [owise]
-  rule finApartAll(_, _, .List) => true
-  rule finApartAll(Fa, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => apartWhy(Fa, E, D) ==K noWhy andBool finApartAll(Fa, E, L)
-  rule finApartAll(_, _, _) => false [owise]
+  // finBest(Fa, P, Sum, B, Cap): the largest count of a set of pairwise apart heads (capped at Cap)
+  // that extends a set already chosen, Sum that set's count, P the heads after the chosen ones in
+  // the list that are apart from every chosen one, B the best found so far; the answer is the
+  // larger of B and that largest count, or B where B has reached Cap. At the first head D of P the
+  // search takes both branches: the sets with D (P narrowed to the heads after D apart from D,
+  // finPick, Sum plus D's elements) and those without (the rest of P). Each set of pairwise apart
+  // heads is met once, along the list. A branch is cut (finBestAt false) only where Sum plus every
+  // head left in P cannot exceed B (no set below it counts more), or where B has reached Cap: so
+  // the search is exact up to Cap, and its answer is a maximum over all the sets, one for every
+  // order of the list. apartWhy is symmetric (dpair is recorded both ways, section 3; ctorApart and
+  // ovlBoth test both symbols alike), so testing D against each later head reads the pair once.
+  rule finBest(_, .List, Sum:Int, B:Int, _) => maxInt(Sum, B)
+  rule finBest(Fa, ListItem(D:KoreSymbolId) L, Sum:Int, B:Int, Cap:Int)
+    => finBestAt(B <Int Cap andBool finCap(Sum +Int finSum(Fa, ListItem(D) L, Cap), Cap) >Int B, Fa, D, L, Sum, B, Cap)
+  rule finBest(Fa, ListItem(_) L, Sum:Int, B:Int, Cap:Int) => finBest(Fa, L, Sum, B, Cap) [owise]
+  rule finBestAt(false, _, _, _, Sum:Int, B:Int, _) => maxInt(Sum, B)
+  rule finBestAt(true, Fa, D:KoreSymbolId, L, Sum:Int, B:Int, Cap:Int)
+    => finBest(Fa, L, Sum, finBest(Fa, finPick(Fa, D, L), finCap(Sum +Int finWeight(Fa, D, Cap), Cap), B, Cap), Cap)
+  // The heads of L apart from D, in L's order.
+  rule finPick(_, _, .List) => .List
+  rule finPick(Fa, D:KoreSymbolId, ListItem(E:KoreSymbolId) L) => ListItem(E) finPick(Fa, D, L)
+    requires apartWhy(Fa, D, E) ==K noWhy
+  rule finPick(Fa, D:KoreSymbolId, ListItem(_) L) => finPick(Fa, D, L) [owise]
   rule finSum(_, .List, _) => 0
   rule finSum(Fa, ListItem(D:KoreSymbolId) L, Cap:Int) => finCap(finWeight(Fa, D, Cap) +Int finSum(Fa, L, Cap), Cap)
   rule finSum(Fa, ListItem(_) L, Cap:Int) => finSum(Fa, L, Cap) [owise]
@@ -4408,7 +4453,7 @@ module KORE-NATIVE
   // distinct (the restriction dropped: apart, t197-distinct-taken), as-written (both the
   // restriction and the written no-confusion hold: no model at the pair, t197-as-written-taken).
   rule [t197-overload-equal]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
-    => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
+    => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
   // A P-pattern against a Q-term: the Q-term is P's term where each covered position holds its
   // injection (ovlDown); otherwise the term may still be P's at arguments not written as the
@@ -4435,10 +4480,19 @@ module KORE-NATIVE
   rule ovlUpMatch(Fa, L:KorePattern, Q:KoreSymbolId, someSym(I:KoreSymbolId), PSs:KoreSorts, QSs:KoreSorts, Ts:KorePatterns)
     => match(Fa, L, `kore'App`(Q, .KoreSorts, ovlUp(I, PSs, QSs, Ts)))
   rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
+  // Two or more injection symbols declared: which writes P's argument under Q is not ruled
+  // (injSymIn's note, section 3b).
+  rule ovlUpMatch(_, _, _, severalSyms, _, _, _) => undecided(unsupported(ticketSeveralInj()))
   rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, _:KoreSymbolId, _:KorePatterns, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
-  rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs)
-    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
-                      ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
+  rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs) => ovlDownBy(Fa, P, Q, Ts, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
+  // The uncovered test reads the injected elements of P's argument sorts, written by the text's
+  // one injection symbol; where it declares several, the same ticket as ovlUpMatch's.
+  syntax Match ::= ovlDownBy(Facts, KoreSymbolId, KoreSymbolId, KorePatterns, MaybeSym) [function, total, symbol(ovlDownBy)]
+  rule ovlDownBy(_, _, _, _, severalSyms) => undecided(unsupported(ticketSeveralInj()))
+  rule ovlDownBy(Fa, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, M:MaybeSym)
+    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, M, ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
+                      ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, M, ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
+    requires M =/=K severalSyms
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
@@ -6499,8 +6553,8 @@ module KORE-NATIVE
   //     being empty, not from being too small: with a, b and c valued and pairwise apart and
   //     \or{S}(a, b, \bottom{S}()), c's element is a's or b's, which its apartness denies (c3573:
   //     the read apartness needs three, the generators supply at most two). A count of pairwise
-  //     apart valued symbols, as FINCOUNT's finCount takes it (a greedy set, of constructor{}()
-  //     carriers only, so not of c3573's a, b and c), is a lower bound of that need: it can refute a
+  //     apart valued symbols, as FINCOUNT's finCount takes it (the largest pairwise apart set, of
+  //     constructor{}() carriers only, so not of c3573's a, b and c), is a lower bound of that need: it can refute a
   //     model but never establish one (five valued constants apart around a cycle need three though
   //     no three are pairwise apart, and an equation may fold a generator's image). So no count is
   //     computed here. What kore.k establishes is the case where no count can exceed the supply
@@ -16206,7 +16260,8 @@ module KORE-NATIVE
   //     ranges, each written as a KItem by the text's own injection symbol (the one declared with
   //     sortInjection{}(), injSymIn) from the range constructor's result sort to SortKItem{}
   //     (rmInjRange; rule [t736-keys]); where the text declares no such injection at those sorts
-  //     (injLink), KK-WAVE0-S2-COLL-UNWRITTEN.
+  //     (injLink), KK-WAVE0-S2-COLL-UNWRITTEN; where it declares two or more sortInjection{}()
+  //     symbols, KK-WAVE0-S2-SEVERAL-INJECTIONS (KEYSORDER5; injSymIn's note, section 3b).
   //   - keys_list(M) and values(M) (kk:t566-rangemap-keys-list-values, settled, over the same merged
   //     pairs): at none or one pair the list of them, .List or the one item; values where every value
   //     is one element with the first (sameAll, the matcher's verdict) is that value once per pair, the
@@ -16233,7 +16288,7 @@ module KORE-NATIVE
                  | rmValuesOut(Ctx, KoreSort, KeyV, List)               [function, total, symbol(rmValuesOut)]
                  | rmChoiceBy(Ctx, Dec)                                 [function, total, symbol(rmChoiceBy)]
   syntax MaybeSym ::= rmInjSym(Ctx) [function, total, symbol(rmInjSym)]
-  rule rmInjSym(Cx) => injSymIn(cxAt(Cx), keys_list(cxAt(Cx)))
+  rule rmInjSym(Cx) => injSymIn(cxAt(Cx), symIds(cxAt(Cx)))
   rule [t736-keys]: rmListBy("RANGEMAP.keys", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collSet, R, rmInjSym(Cx), L)
   rule [t566-keys-list]: rmListBy("RANGEMAP.keys_list", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collList, R, rmInjSym(Cx), L)
     requires size(L) <=Int 1
@@ -16241,8 +16296,12 @@ module KORE-NATIVE
   rule rmListBy("RANGEMAP.values", Cx, R:KoreSort, decItems(L)) => rmValuesOut(Cx, R, sameAll(cxFa(Cx), rmVals(L)), rmVals(L))
   rule rmListBy(_, _, _, D) => rmDecEnd(D) [owise]   // decNone or decStop; rmOnBy's three hooks
   rule rmRangesOut(Cx, K, R:KoreSort, someSym(I:KoreSymbolId), L) => collOut(Cx, K, R, rmInjAll(Cx, I, L)) requires rmInjOk(Cx, I, L)
+  // Two or more injection symbols declared: which writes a range as a KItem is not ruled (injSymIn's
+  // note, section 3b); under two, the two writings are two terms no sentence equates.
+  rule rmRangesOut(_, _, _, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))
   rule rmRangesOut(_, _, _, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
   rule rmRangeOne(Cx, someSym(I:KoreSymbolId), X:RItem) => vals(ListItem(rmInjRange(Cx, I, X))) requires rmInjOk(Cx, I, ListItem(X))
+  rule rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))
   rule rmRangeOne(_, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
   rule [t566-values]: rmValuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
   rule [t566-values-unnamed]: rmValuesOut(_, _, kApart, _) => evRangeUnnamed
