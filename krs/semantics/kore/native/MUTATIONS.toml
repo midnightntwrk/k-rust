@@ -5943,4 +5943,4 @@ misunderstanding = "UNSTG1: the rule t192-nojunk-apart-term is removed: a writte
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))'''
-  replace = '''    => false'''
+  replace = '''    => false andBool njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))'''
