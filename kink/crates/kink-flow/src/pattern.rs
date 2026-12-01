@@ -3525,14 +3525,14 @@ fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
 fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
     use IncompleteSearchOutput as I;
     let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
-        I::DepthBound { state }
+        I::DepthBound { state, .. }
         | I::Indeterminate { state, .. }
         | I::Cancelled { state }
         | I::Simplification { state, .. }
         | I::Match { state, .. }
         | I::PlacementBound { state, .. }
         | I::Smt { state, .. } => std::slice::from_ref(state),
-        I::BreadthBound { states } => states.as_slice(),
+        I::BreadthBound { states, .. } => states.as_slice(),
         I::ResultBound => &[],
     });
     response
@@ -4431,7 +4431,7 @@ mod tests {
             end_run(response(vec![decided_match()], vec![])),
             SearchOutcome::Hit(_)
         ));
-        let bound = |state| IncompleteSearchOutput::DepthBound { state };
+        let bound = |state| IncompleteSearchOutput::DepthBound { state, open: None };
         let outcome = end_run(response(
             vec![],
             vec![bound(marked(reached(configuration(), 0)))],
@@ -4445,6 +4445,7 @@ mod tests {
         // Every state a response carries is read for the mark, a breadth bound's frontier
         // included.
         let frontier = IncompleteSearchOutput::BreadthBound {
+            open: Vec::new(),
             states: vec![
                 reached(configuration(), 1),
                 marked(reached(configuration(), 1)),
@@ -4526,6 +4527,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 3,
@@ -4549,6 +4551,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 &always,

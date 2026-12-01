@@ -236,46 +236,125 @@ pub(crate) struct WrittenSelectedCount {
     pub(crate) functional_axiom: bool,
     /// Some application's count rests on kk:t400's `one-value`.
     pub(crate) one_value: bool,
+    /// Some application's count rests on kk:t400's `one-value` or kk:t397's `functional-axiom`,
+    /// either sufficing: a selected symbol written `functional{}()` (ruling a8, 2026-12-02,
+    /// from KRS's T400K survey). Under t400's `at-least-one` its F1 sentence, if written, states
+    /// its at-least part alone, and the attribute, of which no sentence states anything more,
+    /// is t397's, which under `functional-axiom` reads it as `∀x̄ ∃y. f(x̄) = y`, exactly one
+    /// value. So the application denotes more than one element only where both readings fail,
+    /// and the count rests on the pair (`open_point::written_successor_count_stop`). The point
+    /// a strict stop names, the stop naming one point though the open set is both
+    /// (`rewrite::IndeterminateReason::OpenPoint`), is the one
+    /// `open_point::value_count_reading` chooses at the symbol: t400's where an F1 sentence is
+    /// written ([`Self::either_at_one_value`]), t397's where none is
+    /// ([`Self::either_at_functional_axiom`]).
+    pub(crate) either_at_functional_axiom: bool,
+    /// [`Self::either_at_functional_axiom`]'s pair at a symbol with a written F1 sentence.
+    pub(crate) either_at_one_value: bool,
 }
 
 impl WrittenSelectedCount {
     /// The count of one application of `symbol`, `None` where the reader's test does not select
     /// it.
     fn of(symbol: &Symbol) -> Option<Self> {
-        use crate::open_point::ValueCountReading;
         if !symbol.attributes.t400_selected {
             return None;
         }
-        let reading = symbol.attributes.value_count_reading();
-        Some(Self {
-            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
-            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
-        })
+        let (reading, pair) = symbol.attributes.value_count_ask();
+        Some(Self::of_reading(reading, pair))
+    }
+
+    /// The count one application rests on whose symbol's chosen reading is `reading`
+    /// (`open_point::value_count_reading`), `pair` where it rests on the pair of t400's
+    /// `one-value` and t397's `functional-axiom` instead (`open_point::value_count_pair`).
+    #[must_use]
+    pub(crate) fn of_reading(
+        reading: Option<crate::open_point::ValueCountReading>,
+        pair: bool,
+    ) -> Self {
+        use crate::open_point::ValueCountReading;
+        Self {
+            functional_axiom: !pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: !pair && reading == Some(ValueCountReading::ConstructorOneValue),
+            either_at_functional_axiom: pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            either_at_one_value: pair && reading == Some(ValueCountReading::ConstructorOneValue),
+        }
+    }
+
+    /// Each ask the count owes, as (the reading chosen at the symbols, whether they rest on the
+    /// pair): the single readings first, then the pairs, `functional-axiom` first in each
+    /// (`open_point::value_count_answer_at`).
+    pub(crate) fn asks(self) -> impl Iterator<Item = (crate::open_point::ValueCountReading, bool)> {
+        use crate::open_point::ValueCountReading;
+        [
+            (
+                self.functional_axiom,
+                ValueCountReading::FunctionalAxiom,
+                false,
+            ),
+            (
+                self.one_value,
+                ValueCountReading::ConstructorOneValue,
+                false,
+            ),
+            (
+                self.either_at_functional_axiom,
+                ValueCountReading::FunctionalAxiom,
+                true,
+            ),
+            (
+                self.either_at_one_value,
+                ValueCountReading::ConstructorOneValue,
+                true,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(owed, reading, pair)| owed.then_some((reading, pair)))
     }
 
     /// The count of the applications counted by `count` and by `found`.
-    fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
+    pub(crate) fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
         match (count, found) {
-            (Some(count), Some(found)) => Some(Self {
-                functional_axiom: count.functional_axiom || found.functional_axiom,
-                one_value: count.one_value || found.one_value,
-            }),
+            (Some(count), Some(found)) => Some(count.or(found)),
             (count, None) => count,
             (None, found) => found,
         }
     }
 
-    /// The readings the count rests on, `functional-axiom` first.
-    pub(crate) fn readings(self) -> impl Iterator<Item = crate::open_point::ValueCountReading> {
-        use crate::open_point::ValueCountReading;
-        [
-            self.functional_axiom
-                .then_some(ValueCountReading::FunctionalAxiom),
-            self.one_value
-                .then_some(ValueCountReading::ConstructorOneValue),
-        ]
-        .into_iter()
-        .flatten()
+    /// Each reading either count rests on.
+    #[must_use]
+    pub(crate) const fn or(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+            one_value: self.one_value || other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                || other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value || other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` rests on too.
+    #[must_use]
+    pub(crate) const fn and(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && other.functional_axiom,
+            one_value: self.one_value && other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` does not rest on.
+    #[must_use]
+    pub(crate) const fn without(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && !other.functional_axiom,
+            one_value: self.one_value && !other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && !other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && !other.either_at_one_value,
+        }
     }
 }
 
@@ -287,12 +366,14 @@ impl WrittenSelectedCount {
 /// effect, a budget. A decline relies on nothing, so it records nothing and never stops a
 /// strict run. The walk gathers what it owes here and the site asks it ([`Self::read`]) only
 /// where it takes the answer that rests on one value.
+///
+/// A symbol written `functional{}()` in t400's reach owes the pair of t400's `one-value` and
+/// t397's `functional-axiom`, either sufficing (`open_point::value_count_pair`; ruling a8,
+/// 2026-12-02), asked after the single readings.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ConstructorCountAsks {
-    /// Some application's at most one value rests on kk:t397's `functional-axiom`.
-    functional_axiom: bool,
-    /// Some application's at most one value rests on kk:t400's `one-value`.
-    one_value: bool,
+    /// The readings owed, single and paired ([`WrittenSelectedCount::asks`]).
+    owed: WrittenSelectedCount,
 }
 
 impl ConstructorCountAsks {
@@ -300,72 +381,71 @@ impl ConstructorCountAsks {
     /// its at most one value rests on no constructor reading.
     #[must_use]
     pub(crate) fn of_symbol(symbol: &SymbolAttributes) -> Self {
-        use crate::open_point::ValueCountReading;
-        let reading = symbol.constructor_count_reading();
+        let (_, pair) = symbol.value_count_ask();
         Self {
-            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
-            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
+            owed: WrittenSelectedCount::of_reading(symbol.constructor_count_reading(), pair),
         }
     }
 
     /// Whether nothing is owed.
     #[must_use]
     pub(crate) fn owes_nothing(self) -> bool {
-        !self.functional_axiom && !self.one_value
+        self.owed_count().is_none()
     }
 
     /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
-    /// `functional-axiom`, a reading of another parameter.
+    /// `functional-axiom`, a reading of another parameter, alone or as one of a pair (a pair's
+    /// count may rest on `functional-axiom`, which is not `one-value`'s).
     #[must_use]
     pub(crate) fn owes_one_value_alone(self) -> bool {
-        self.one_value && !self.functional_axiom
+        let WrittenSelectedCount {
+            functional_axiom,
+            one_value,
+            either_at_functional_axiom,
+            either_at_one_value,
+        } = self.owed;
+        one_value && !functional_axiom && !either_at_functional_axiom && !either_at_one_value
     }
 
     /// What both owe.
     #[must_use]
     pub(crate) fn join(self, other: Self) -> Self {
         Self {
-            functional_axiom: self.functional_axiom || other.functional_axiom,
-            one_value: self.one_value || other.one_value,
+            owed: self.owed.or(other.owed),
         }
     }
 
-    /// Asks each reading owed, `functional-axiom` first, as
+    /// The readings owed, as the count a state carries to where a claim rests on it
+    /// (`rewrite::OwedCount`); `None` where nothing is owed.
+    #[must_use]
+    pub(crate) fn owed_count(self) -> Option<WrittenSelectedCount> {
+        (self.owed != WrittenSelectedCount::default()).then_some(self.owed)
+    }
+
+    /// Asks each reading owed, the single readings first, `functional-axiom` first, as
     /// [`SymbolAttributes::constructor_one_value_read`] asks it of one symbol: a default-mode
     /// run takes and records it, a strict run stops at the first it does not name, and work
     /// that must hold in every reading answers no. True, asking nothing, where nothing is owed.
     /// Called only where the site takes the answer that rests on one value.
     #[must_use]
     pub(crate) fn read(self) -> bool {
-        use crate::open_point::{Answer, ValueCountReading, constructor_one_value_answer};
-        [
-            self.functional_axiom
-                .then_some(ValueCountReading::FunctionalAxiom),
-            self.one_value
-                .then_some(ValueCountReading::ConstructorOneValue),
-        ]
-        .into_iter()
-        .flatten()
-        .all(|reading| constructor_one_value_answer(reading) == Answer::Read)
+        use crate::open_point::{Answer, constructor_one_value_answer};
+        self.owed
+            .asks()
+            .all(|(reading, pair)| constructor_one_value_answer(reading, pair) == Answer::Read)
     }
 
     /// [`Self::read`] at a site whose weaker statement holds in every reading of the count
-    /// (`open_point::value_count_decides_symbolically`): a default-mode scope takes and records
-    /// each reading owed, and anywhere else (strict, work no run answers with, a named
-    /// `at-least-one`) the answer is no without stopping, the site keeping its weaker statement.
-    /// True, asking nothing, where nothing is owed.
+    /// (`open_point::value_count_decides_symbolically_at`): a default-mode scope takes and
+    /// records each reading owed, and anywhere else (strict, work no run answers with, a named
+    /// `at-least-one` where it leaves no reading to decide) the answer is no without stopping,
+    /// the site keeping its weaker statement. True, asking nothing, where nothing is owed.
     #[must_use]
     pub(crate) fn read_symbolically(self) -> bool {
-        use crate::open_point::{ValueCountReading, value_count_decides_symbolically};
-        [
-            self.functional_axiom
-                .then_some(ValueCountReading::FunctionalAxiom),
-            self.one_value
-                .then_some(ValueCountReading::ConstructorOneValue),
-        ]
-        .into_iter()
-        .flatten()
-        .all(value_count_decides_symbolically)
+        use crate::open_point::value_count_decides_symbolically_at;
+        self.owed
+            .asks()
+            .all(|(reading, pair)| value_count_decides_symbolically_at(reading, pair))
     }
 }
 
@@ -1057,19 +1137,35 @@ impl SymbolAttributes {
     /// asked), for a caller that reports a stop apart from a withheld decision.
     #[must_use]
     pub(crate) fn constructor_one_value_answer(&self) -> crate::open_point::Answer {
+        let pair = self.value_count_ask().1;
         self.constructor_count_reading()
             .map_or(crate::open_point::Answer::Read, |reading| {
-                crate::open_point::constructor_one_value_answer(reading)
+                crate::open_point::constructor_one_value_answer(reading, pair)
             })
     }
 
     /// The point a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
-    /// kk:t400's where none is chosen.
+    /// or at a pair the one the run's named readings leave to decide it
+    /// (`open_point::value_count_stop_point`); kk:t400's where none is chosen.
     #[must_use]
     pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoint {
+        let pair = self.value_count_ask().1;
         self.constructor_count_reading().map_or(
             crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-            crate::open_point::ValueCountReading::point,
+            |reading| crate::open_point::value_count_stop_point(reading, pair),
+        )
+    }
+
+    /// How a decision that uses this symbol's at most one value asks it: the reading
+    /// [`Self::value_count_reading`] chooses, and whether it rests on the pair of t400's
+    /// `one-value` and t397's `functional-axiom` instead (`open_point::value_count_pair`). Two
+    /// symbols ask alike only where both agree.
+    #[must_use]
+    pub(crate) fn value_count_ask(&self) -> (Option<crate::open_point::ValueCountReading>, bool) {
+        let facts = self.written_count_facts();
+        (
+            crate::open_point::value_count_reading(facts),
+            crate::open_point::value_count_pair(facts),
         )
     }
 
@@ -4062,7 +4158,9 @@ fn held_below(
     if let Some((held, rest)) = held {
         return held || rest.as_ref().is_some_and(|rest| node(rest.attributes()));
     }
-    fold_children(kind, false, |found, child| found || node(child.attributes()))
+    fold_children(kind, false, |found, child| {
+        found || node(child.attributes())
+    })
 }
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
@@ -4779,9 +4877,8 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
-                        READING_PAIR.set(Some(
-                            READING_PAIR.get().map_or(pair, |met| met.min(pair)),
-                        ));
+                        READING_PAIR
+                            .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
                     ApartStep::Undecided
                 },
@@ -7177,7 +7274,11 @@ mod tests {
             Sort::simple("Pair"),
         ));
         let pair_of = |left: &str, right: &str| {
-            Term::application(Arc::clone(&pair), Vec::new(), vec![float(left), float(right)])
+            Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![float(left), float(right)],
+            )
         };
         let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
         let apart = |left: &Term, right: &Term| left.apart_with(right, &undecided).is_some();
@@ -7553,12 +7654,14 @@ mod tests {
         assert!(wrap.rigid_normal_forms_under_functional_axiom());
         assert!(!wrap.has_rigid_normal_forms());
         {
-            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
             assert!(wrap.has_rigid_normal_forms());
             assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
         }
         {
-            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let strict =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
@@ -7612,8 +7715,7 @@ mod tests {
         let term = |source: &str| {
             definition
                 .internalize_term(
-                    &k_rust_kore::kore::parser::parse_pattern(source)
-                        .expect("term should parse"),
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("term should parse"),
                     &[],
                 )
                 .expect("term should internalize")

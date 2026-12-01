@@ -5210,12 +5210,16 @@ fn halt_reason(
         HaltReason::Vacuous { .. } => (HaltReasonOutput::Vacuous, None),
         HaltReason::Branch { .. } => (HaltReasonOutput::Branch, detail()),
         HaltReason::CutPointRule { .. } => (HaltReasonOutput::CutPoint, detail()),
+        // The user's stop; the detail names the rule and any open point the state's claim rests
+        // on.
         HaltReason::TerminalRule { .. } => (HaltReasonOutput::Terminal, detail()),
         HaltReason::StopUndecided { .. } => (HaltReasonOutput::StopUndecided, detail()),
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
         HaltReason::ProbeDone { .. } => (HaltReasonOutput::ProbeDone, detail()),
         HaltReason::ProbeMark { .. } => (HaltReasonOutput::ProbeMark, detail()),
-        HaltReason::DepthBound => (HaltReasonOutput::DepthBound, None),
+        HaltReason::DepthBound { open: None } => (HaltReasonOutput::DepthBound, None),
+        // The user's limit; the detail names the open point the state's claim rests on.
+        HaltReason::DepthBound { open: Some(_) } => (HaltReasonOutput::DepthBound, detail()),
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
         HaltReason::Indeterminate(_) => (HaltReasonOutput::Indeterminate, detail()),
@@ -6923,8 +6927,17 @@ mod tests {
             IncompleteSearchOutput::ResultBound,
             IncompleteSearchOutput::DepthBound {
                 state: state.clone(),
+                open: None,
+            },
+            IncompleteSearchOutput::DepthBound {
+                state: state.clone(),
+                open: Some(SearchFailureOutput::Requires {
+                    rule: "rule-id".into(),
+                    predicates: Vec::new(),
+                }),
             },
             IncompleteSearchOutput::BreadthBound {
+                open: Vec::new(),
                 states: vec![state.clone()],
             },
             IncompleteSearchOutput::Indeterminate {
@@ -7316,6 +7329,67 @@ mod tests {
         );
     }
 
+    /// A strict stop at constructor-term-value-count serializes where it stands (ruling a8,
+    /// 2026-12-02, T400-END (C)): from `go()` through `go() => out(b())`, exploring all branches
+    /// the path ends stuck at `out(b())`, whose claim to be reached rests on the count, and the
+    /// cause carries `"at": "end"`; stopping at branches the run asks the count before the step,
+    /// whose one successor it would take, and the cause has no `at`, as a step's stop always had.
+    #[test]
+    fn a_strict_count_stop_marks_an_end_and_leaves_a_step_unmarked() {
+        let mut backend = Backend::new(
+            r#"[]
+            module MAIN
+              sort SortS{} []
+              sort SortK{} []
+              symbol b{}() : SortS{} [constructor{}()]
+              symbol go{}() : SortK{} [constructor{}()]
+              symbol out{}(SortS{}) : SortK{} [constructor{}()]
+              axiom{} \rewrites{SortK{}}(\and{SortK{}}(go{}(), \top{SortK{}}()), \and{SortK{}}(out{}(b{}()), \top{SortK{}}())) [UNIQUE'Unds'ID{}("go-out")]
+            endmodule []"#,
+            "MAIN",
+            BackendOptions::DEFAULT,
+        )
+        .unwrap();
+        let mut cause = |stop_at_branch: bool| {
+            let result = backend
+                .execute_kore(ExecuteRequest {
+                    stop_at_branch,
+                    reading_mode: wire::ReadingModeArg::Strict,
+                    ..ExecuteRequest::new(kore("go{}()"))
+                })
+                .unwrap();
+            let value = serde_json::to_value(result).unwrap();
+            let [leaf] = value["leaves"].as_array().unwrap().as_slice() else {
+                panic!("one leaf: {value:#}");
+            };
+            assert_eq!(leaf["reason"], "indeterminate", "{value:#}");
+            (leaf["depth"].clone(), leaf["cause"].clone())
+        };
+        assert_eq!(
+            cause(false),
+            (
+                serde_json::json!(1),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out",
+                    "at": "end"
+                })
+            )
+        );
+        assert_eq!(
+            cause(true),
+            (
+                serde_json::json!(0),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out"
+                })
+            )
+        );
+    }
+
     /// rewrite-free-set-variable (decided, default `model-condition`), stopping at branches:
     /// from `a(c())` through `a(@X) => b(@X)` the run takes the diagonal step and goes on to
     /// `b(c())`, its last leaf, recording the reading; the open alternative, further successors
@@ -7371,7 +7445,18 @@ mod tests {
             "b{}(c{}())"
         );
         assert!(path.get("candidates").is_none(), "{value:#}");
-        assert_eq!(path["readings"], model_condition, "{value:#}");
+        // T400-END: the path's leaf `b(c())` is an end at the `functional{}()` constructor `b`
+        // the rule wrote, so it also records that count's pair; the open leaf, the start, is no
+        // end and records the set-variable reading alone.
+        assert_eq!(
+            path["readings"],
+            serde_json::json!([
+                {"parameter": "constructor-term-value-count", "reading": "one-value"},
+                {"parameter": "functional-attribute-meaning", "reading": "functional-axiom"},
+                {"parameter": "rewrite-free-set-variable", "reading": "model-condition"}
+            ]),
+            "{value:#}"
+        );
     }
 
     #[test]

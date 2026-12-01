@@ -180,6 +180,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
+                        // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
+                        // are ends, asking the count their path owes, a strict run's point
+                        // carried on the leaf). Its unset line is left out: the pinned leaves of
+                        // T2, T15 (Branch, at depth 0) and T16 (CutPointRule, TerminalRule) owe
+                        // no count or record its reading, so they carry no point, and their
+                        // digests are the ones taken before the field.
+                        | "open: None,"
                 )
         })
         .collect::<Vec<_>>()
@@ -844,7 +852,7 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
                             && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
@@ -2322,7 +2330,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             defined.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 ..
             }]
         ),
@@ -2355,7 +2363,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             undecided.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 depth: 0,
                 ..
             }]
@@ -4215,6 +4223,7 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4283,6 +4292,7 @@ fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4317,6 +4327,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4369,6 +4380,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4427,6 +4439,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4564,6 +4577,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with an indeterminate remainder: {result:#?}");
@@ -4708,6 +4722,7 @@ fn cascade_continues_where_a_reattempt_would_have_been_indeterminate() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4935,7 +4950,11 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
 /// `\bottom` through `dead`'s equation, so the instances `X <Int 0`, where it applies and blocks
 /// `stop`, are its `Trivial` leaf at depth 0 (one more satisfiability query, the leaf's), before
 /// the stop rule's leaf; and again when the stop rule's leaf came to stand only for `stop`'s own
-/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them.
+/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them. Re-taken when
+/// `HaltReason::CutPointRule` gained `open` (ruling a8, 2026-12-02: a cut-point leaf is an end):
+/// its rendering adds `open: None`, nothing being owed (no reading is recorded anywhere in the
+/// result), and nothing else moved; that line is now left out of every capture
+/// ([`assert_be08_capture`]), which gives back the digest taken before the field.
 #[test]
 fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     let definition = be08_portable_definition(
@@ -5007,7 +5026,10 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     };
     assert!(undefined_step(trivial), "{cut:#?}");
     assert_eq!(cut_leaf.depth, 0);
-    let HaltReason::CutPointRule { rule, next_states } = &cut_leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &cut_leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", cut_leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -5023,7 +5045,8 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     assert_eq!(
         terminal_leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(terminal_leaf.pattern, proposed.pattern);
@@ -6461,11 +6484,29 @@ fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector(
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(leaf.depth, 1);
-    assert_eq!(leaf.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
 }
+
+/// The readings a stuck leaf of [`growing_equation_definition`] records for the count its path
+/// owes (T400-END: a stuck leaf is an end, its state claimed reached). Each rule's right side
+/// writes an application of a `functional{}()` constructor (`held(..)`, `b()`), so a default run
+/// records the pair, t400's `one-value` and t397's `functional-axiom`, at each leaf's end. They
+/// are facts of the leaf's own path, beside the budget's diagnostic, never in its place.
+const END_COUNT: [BackendDiagnostic; 2] = [
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+    BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+];
 
 /// Only the path that reaches the exhausting equation carries its diagnostic: the sibling that
 /// rewrote to a constructor shares the parent state, which emitted nothing, and no later state.
+/// Each leaf records the count of its own end ([`END_COUNT`]).
 #[test]
 fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_equation_definition(true);
@@ -6476,9 +6517,16 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let exhausted = leaf_ending_in(&result, "held");
     let normal = leaf_ending_in(&result, "b");
     assert_eq!(exhausted.halt_reason, HaltReason::Stuck);
-    assert_eq!(exhausted.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        exhausted.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
     assert_eq!(normal.halt_reason, HaltReason::Stuck);
-    assert_eq!(normal.diagnostics, []);
+    assert_eq!(normal.diagnostics, END_COUNT);
 }
 
 /// A caller collecting around the whole execution, as a same-thread adapter does, still receives
@@ -6495,9 +6543,13 @@ fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     assert_eq!(diagnostics, COLLECTED_AROUND_GROWING_BRANCHES);
     assert_eq!(
         leaf_ending_in(&result, "held").diagnostics,
-        [term_budget_exhausted(3)]
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
     );
-    assert_eq!(leaf_ending_in(&result, "b").diagnostics, []);
+    assert_eq!(leaf_ending_in(&result, "b").diagnostics, END_COUNT);
 }
 
 const COLLECTED_AROUND_GROWING_BRANCHES: &[BackendDiagnostic] = &[
@@ -6744,6 +6796,7 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch without a remainder: {leaf:#?}");
@@ -6826,6 +6879,7 @@ fn remainder_work_is_attributed_to_the_remainder_path() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with a remainder: {leaf:#?}");
@@ -8952,7 +9006,10 @@ fn stops_exactly_at_the_requested_depth_bound() {
     assert_eq!(result.leaves.len(), 1);
     assert_eq!(result.leaves[0].depth, 3);
     assert_eq!(result.leaves[0].trace.len(), 3);
-    assert_eq!(result.leaves[0].halt_reason, HaltReason::DepthBound);
+    assert_eq!(
+        result.leaves[0].halt_reason,
+        HaltReason::DepthBound { open: None }
+    );
 }
 
 #[test]
@@ -8999,7 +9056,7 @@ fn stuck_branch_and_depth_bounded_branch_are_both_results() {
         .find(|leaf| leaf.pattern == subject(&definition, "loop"))
         .expect("the branch stopped at the bound is a result");
     assert_eq!(looping.depth, 2);
-    assert_eq!(looping.halt_reason, HaltReason::DepthBound);
+    assert_eq!(looping.halt_reason, HaltReason::DepthBound { open: None });
 }
 
 fn stop_rule_definition() -> BackendDefinition {
@@ -9041,7 +9098,10 @@ fn stops_before_applying_a_cut_point_rule() {
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.pattern, subject(&definition, "middle"));
     assert_eq!(leaf.trace.len(), 1);
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt, found {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -9076,7 +9136,8 @@ fn stops_after_applying_a_terminal_rule() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
 }
@@ -9222,7 +9283,10 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     for (rules, expected) in [
         (
             [through_b.as_str(), direct.as_str()].concat(),
-            vec![(2, HaltReason::DepthBound), (1, HaltReason::Stuck)],
+            vec![
+                (2, HaltReason::DepthBound { open: None }),
+                (1, HaltReason::Stuck),
+            ],
         ),
         (
             [direct.as_str(), through_b.as_str()].concat(),
@@ -9289,21 +9353,29 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
-    // The path through `norm` decides its condition over constructor terms `search_definition`
-    // writes with their one-value sentences (form F1), so it records `one-value` (ruling a8
-    // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
-    // and the absorbing leaf holds the reading once.
+    // Each path ends at `c`, a stuck leaf at depth 1 and a depth-bound one at 2, and each end
+    // asks the count its path owes (T400-END): the steps wrote applications of `functional{}()`
+    // constructors, so each records the pair, t400's `one-value` and t397's `functional-axiom`,
+    // first, beside the `norm` path's exhausted condition; the absorbing leaf holds each once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-            .chain(diagnostics.iter().cloned())
-            .collect::<Vec<_>>()
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ]
+        .into_iter()
+        .chain(diagnostics.iter().cloned())
+        .collect::<Vec<_>>()
     };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
-            (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, counted(&condition)),
+            (1, HaltReason::Stuck, counted(&[])),
+            (
+                2,
+                HaltReason::DepthBound { open: None },
+                counted(&condition)
+            ),
         ]
     );
     let state_set = run(ResultModality::StateSet);
@@ -9336,12 +9408,17 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         };
         let c = internal_term(&definition, "c{}()");
         // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
-        // step introduced), each written with its one-value sentence (form F1), so every path
-        // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
+        // step introduced), each `functional{}()`, so every path's end at `c` asks the count it
+        // owes (T400-END: a stuck leaf is an end) and records the pair, t400's `one-value` and
+        // t397's `functional-axiom`, first; the merged leaf holds each once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-                .chain(diagnostics.iter().cloned())
-                .collect::<Vec<_>>()
+            [
+                BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+                BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            ]
+            .into_iter()
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
         };
         let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
@@ -9455,6 +9532,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
     };
     let terminal = || HaltReason::TerminalRule {
         rule: "a-to-c".to_owned(),
+        open: None,
     };
 
     for modality in [ResultModality::PathSet, ResultModality::StateSet] {
@@ -9462,7 +9540,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
             run(2, modality),
             [
                 ("c".to_owned(), 1, terminal()),
-                ("c".to_owned(), 2, HaltReason::DepthBound)
+                ("c".to_owned(), 2, HaltReason::DepthBound { open: None })
             ],
             "{modality:?}"
         );
@@ -10122,7 +10200,18 @@ fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_wo
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    assert!(leaf.diagnostics.is_empty(), "{:?}", leaf.diagnostics);
+    // The leaf carries none of the candidate's work; it records only the count its own state
+    // owes, the cut-point leaf being an end at functional{}() constructors (kk:t400 and kk:t397
+    // asked at an end, ruling a8, 2026-12-02; re-recorded from no diagnostics).
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ],
+        "{:?}",
+        leaf.diagnostics
+    );
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
     assert!(leaf.branch.is_empty());
     assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
@@ -10227,7 +10316,10 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     };
     assert_eq!(leaf.depth, 0);
     assert_eq!(leaf.pattern.term, internal_term(&definition, "start{}()"));
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "to-g");
@@ -10293,17 +10385,21 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "to-g".into()
+            rule: "to-g".into(),
+            open: None
         }
     );
     assert_eq!(leaf.depth, 1);
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
-    // the contradiction rests on, in place of the ground contradiction's record.
+    // the contradiction rests on, in place of the ground contradiction's record. The terminal
+    // leaf is an end, so it also records the count the step that introduced its constructors
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
     assert_eq!(
         leaf.diagnostics,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
-            term_budget_exhausted(3)
+            term_budget_exhausted(3),
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
     );
     assert_observations_anchor_into_branch(leaf);
@@ -10334,6 +10430,7 @@ fn without_observations(mut result: ExecutionResult) -> ExecutionResult {
             HaltReason::Branch {
                 branches,
                 remainder,
+                ..
             } => {
                 for applied in branches {
                     applied.observations.clear();
@@ -10475,6 +10572,7 @@ fn branch_halt_candidates_carry_their_own_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch halt: {:?}", leaf.halt_reason);
@@ -10531,6 +10629,7 @@ fn a_single_surviving_remainder_keeps_its_normalization_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!(
@@ -10564,7 +10663,10 @@ fn depth_bound_leaf_anchors_its_normalization_at_its_branch_length() {
     let [leaf] = result.leaves.as_slice() else {
         panic!("expected one depth-bound leaf: {:?}", result.leaves);
     };
-    assert!(matches!(leaf.halt_reason, HaltReason::DepthBound));
+    assert!(matches!(
+        leaf.halt_reason,
+        HaltReason::DepthBound { open: None }
+    ));
     assert_eq!(
         observed(leaf),
         [
@@ -11587,7 +11689,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11614,7 +11716,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
             state.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11657,7 +11759,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11683,7 +11785,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
             witness.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11996,6 +12098,7 @@ fn stops_at_a_rewrite_branch_when_requested() {
     let HaltReason::Branch {
         branches,
         remainder,
+        ..
     } = &result.leaves[0].halt_reason
     else {
         panic!("expected an unconditional branch point");
@@ -13459,7 +13562,10 @@ fn console_cut_point_keeps_candidate_output_out_of_the_parent_transcript() {
         panic!("expected one cut-point leaf: {result:#?}");
     };
     assert!(leaf.io.transcript().is_empty());
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {leaf:#?}");
     };
     assert_eq!(rule, "stop");
@@ -13529,7 +13635,8 @@ fn console_terminal_rule_commits_the_selected_transition_output() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(leaf.io.transcript().len(), 1);
@@ -13870,7 +13977,7 @@ fn explore_all_covers_the_distinct_final_states_of_generated_reachability_graphs
                     assert_eq!(leaf.pattern, subject(&definition, &node));
                     let bounded = match leaf.halt_reason {
                         HaltReason::Stuck => false,
-                        HaltReason::DepthBound => true,
+                        HaltReason::DepthBound { open: None } => true,
                         ref other => panic!("unexpected halt reason: {other:?}"),
                     };
                     let labels = leaf
@@ -15631,7 +15738,7 @@ fn updating_a_map_value_beside_an_opaque_rest_keeps_the_absence_obligation() {
             result.leaves
         );
     };
-    assert_eq!(leaf.halt_reason, HaltReason::DepthBound);
+    assert_eq!(leaf.halt_reason, HaltReason::DepthBound { open: None });
     assert_eq!(leaf.depth, 20);
     assert_eq!(
         leaf.pattern.constraints,
@@ -15732,7 +15839,7 @@ fn a_consumed_map_split_by_unification_is_charged_as_the_binding_builds_it() {
             result.leaves
         );
     };
-    assert_eq!(frame.halt_reason, HaltReason::DepthBound);
+    assert_eq!(frame.halt_reason, HaltReason::DepthBound { open: None });
     // `R = (K |-> V) F`, `a` distinct from `K`, and `a` absent from `F`; `K` absent from `F` is
     // the binding's own consequence.
     assert_eq!(
@@ -16184,7 +16291,7 @@ fn a_depth_bounded_leaf_is_externalised_in_the_simplifier_normal_form() {
             ..ExecutionOptions::default()
         },
         &NoSolver,
-        |halt_reason| matches!(halt_reason, HaltReason::DepthBound),
+        |halt_reason| matches!(halt_reason, HaltReason::DepthBound { open: None }),
     );
 }
 
@@ -16448,6 +16555,7 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
         let HaltReason::Branch {
             branches,
             remainder,
+            ..
         } = &leaf.halt_reason
         else {
             panic!("expected a branch leaf, found {:?}", leaf.halt_reason);

@@ -3189,18 +3189,23 @@ pub(crate) struct WrittenCountFacts {
 
 /// Which reading a decision that uses an application's at most one value records, read from the
 /// symbol's written facts alone (ruling a8, which entry governs): the one choice every site
-/// that concludes from such a count makes, the rewrite step's successor count
-/// (`rewrite::step::with_successor_count`), the collection hooks, unification and matching
+/// that concludes from such a count makes, the count a rewrite step's successor owes
+/// (`rewrite::step::introduced_count`), the collection hooks, unification and matching
 /// (`term::SymbolAttributes::constructor_one_value_answer`), so that a strict run that names
 /// one reading passes or stops at each of them alike.
 ///
 /// - A symbol the reader's test selects with a written F1 sentence: [`ONE_VALUE`]. Under
 ///   `at-least-one` that sentence states its at-least part alone ([ruling.kore] (1), (4)), so
-///   the at most one value is t400's point, whatever `functional{}()` says: kk:t397 covers the
-///   attribute only on a symbol of which no sentence speaks.
+///   the at most one value is t400's point.
 /// - A symbol in t400's reach (selected, or a declared constructor) written `functional{}()`
-///   with no F1 sentence: [`FUNCTIONAL_AXIOM`] alone. No sentence speaks of it, so the attribute
-///   is kk:t397's, which reads it as the sentence `∀x̄ ∃y. f(x̄) = y`, exactly one value.
+///   with no F1 sentence: [`FUNCTIONAL_AXIOM`]. No sentence speaks of it, so the attribute is
+///   kk:t397's, which reads it as the sentence `∀x̄ ∃y. f(x̄) = y`, exactly one value.
+///
+/// Where the symbol is in t400's reach and written `functional{}()` (either of the first two),
+/// the reading chosen here is not asked alone: t400's `one-value` and t397's `functional-axiom`
+/// each give the at most one value, so the decision rests on the pair, either sufficing
+/// ([`value_count_pair`]; ruling a8, 2026-12-02, at every site that asks t400's at-most part).
+/// The reading chosen here is then the point a strict stop names.
 /// - A symbol in t400's reach written neither: [`ONE_VALUE`]. Nothing written states its count
 ///   but t400's reading.
 /// - Otherwise `None` (reading-free): a written F1 sentence states the count of a constructor
@@ -3339,21 +3344,92 @@ pub(crate) fn rests_on_congruence_apart() -> bool {
 /// collection hook, unification, matching, simplification), counting an answer that took no
 /// reading with its point, which a hook's evaluation reads as a withheld decision of its own
 /// ([`constructor_unread_since`]).
-pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer {
-    let read = value_count_answer(reading);
+///
+/// `pair` holds where the symbol rests on the pair ([`value_count_pair`]): the answer is then
+/// [`either_count_answer`]'s, and the point counted is the one that answer stops at
+/// ([`value_count_stop_point`]).
+pub(crate) fn constructor_one_value_answer(reading: ValueCountReading, pair: bool) -> Answer {
+    let read = value_count_answer_at(reading, pair);
     if read != Answer::Read {
         CONSTRUCTOR_UNREAD.set((
             CONSTRUCTOR_UNREAD.get().0.wrapping_add(1),
-            Some(reading.point()),
+            Some(value_count_stop_point(reading, pair)),
         ));
     }
     read
 }
 
-/// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
-/// reader's test selects answers the count of its successor, asked once the step's answer is
-/// settled (`rewrite::step::with_successor_count`): `None` where it takes the successor as
-/// built, the point it stops at where it does not. `count` holds the readings
+/// Whether an application of a symbol with these written facts denotes at most one element by
+/// either of two readings, t400's `one-value` and t397's `functional-axiom`: the symbol is in
+/// t400's reach ([`value_count_reading`] chooses a reading) and written `functional{}()`. Under
+/// t400's `at-least-one` an F1 sentence, if written, states its at-least part alone, and the
+/// attribute, of which no sentence states anything more, is t397's, which under
+/// `functional-axiom` reads it as `∀x̄ ∃y. f(x̄) = y`, exactly one value. So the application
+/// denotes more than one element only where both readings fail, and a decision that uses its at
+/// most one value rests on the pair, either sufficing (ruling a8, 2026-12-02: the pair comes from
+/// the symbol, at every site that asks t400's at-most part). An unselected declared constructor
+/// written `functional{}()` is in t400's reach through kk:t396-ctor-attribute-alone (5), so it
+/// rests on the pair too.
+#[must_use]
+pub(crate) fn value_count_pair(facts: WrittenCountFacts) -> bool {
+    facts.functional_written && value_count_reading(facts).is_some()
+}
+
+/// [`value_count_answer`] of `reading`, or, where the symbol rests on the pair (`pair`,
+/// [`value_count_pair`]), [`either_count_answer`] with `reading` the point it names.
+#[must_use]
+pub(crate) fn value_count_answer_at(reading: ValueCountReading, pair: bool) -> Answer {
+    if pair {
+        either_count_answer(reading)
+    } else {
+        value_count_answer(reading)
+    }
+}
+
+/// The point a strict stop at [`value_count_answer_at`] names: `reading`'s, or, at a pair, the
+/// one reading the run's named readings leave to decide it ([`either_count_reading`]), `reading`'s
+/// where both are asked together.
+#[must_use]
+pub(crate) fn value_count_stop_point(reading: ValueCountReading, pair: bool) -> OpenPoint {
+    if pair {
+        either_count_reading().unwrap_or(reading).point()
+    } else {
+        reading.point()
+    }
+}
+
+/// [`value_count_decides_symbolically`] of `reading`, or, where the symbol rests on the pair
+/// (`pair`), its pair's: the one reading the run's named readings leave to decide it
+/// ([`either_count_reading`]) decides as alone; elsewhere a default-mode scope takes and records
+/// both, and anywhere else the answer is no without stopping, the site keeping its weaker
+/// statement.
+#[must_use]
+pub(crate) fn value_count_decides_symbolically_at(reading: ValueCountReading, pair: bool) -> bool {
+    if !pair {
+        return value_count_decides_symbolically(reading);
+    }
+    if let Some(alone) = either_count_reading() {
+        return value_count_decides_symbolically(alone);
+    }
+    if reads_in_default_mode() {
+        answer(
+            reading.point(),
+            &[
+                ValueCountReading::FunctionalAxiom.reading(),
+                ValueCountReading::ConstructorOneValue.reading(),
+            ],
+        ) == Answer::Read
+    } else {
+        holds_in_every_reading();
+        false
+    }
+}
+
+/// How a run answers the count a rewrite step's successor owes, where the step's right side as
+/// written applies symbols kk:t400-ctor-functional's reader's test selects, asked where a
+/// decision rests on it: an end leaf that holds the applications, or the successor taken as its
+/// state's one successor (`rewrite::execute`'s owed count, `rewrite::step::introduced_count`).
+/// `None` where it takes the successor as built, the point it stops at where it does not. `count` holds the readings
 /// [`value_count_reading`] chooses at those applications' symbols
 /// (`term::WrittenSelectedCount`).
 ///
@@ -3368,12 +3444,71 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 /// not name. Work no run answers with (no scope, or a withholding one) takes the step as built,
 /// the weaker statement holding in every reading. `injective{}()` states no value count
 /// (kk:t493's `injectivity-unless-equated`), so it fixes nothing here.
+///
+/// An application of a selected symbol written `functional{}()` denotes exactly one element
+/// under t400's `one-value` or t397's `functional-axiom`, either sufficing
+/// (`term::WrittenSelectedCount::either_at_functional_axiom`; ruling a8, 2026-12-02): its pair
+/// is asked after the single readings, by [`either_count_answer`].
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
 ) -> Option<OpenPoint> {
+    count.asks().find_map(|(reading, pair)| {
+        (value_count_answer_at(reading, pair) == Answer::Open)
+            .then(|| value_count_stop_point(reading, pair))
+    })
+}
+
+/// Whether work reads `count` where an answer of its own rests on it, each chosen reading asked
+/// as [`written_successor_count_stop`] asks it: every one taken. Work that answers apart from a
+/// run in its mode (a state match, [`read_apart`]) withholds where a run would stop, and its
+/// answer is then left undecided, not taken as built: the claim it would make (a state counted
+/// as one reached state) is the one that rests on the count.
+pub(crate) fn written_successor_count_read(count: crate::term::WrittenSelectedCount) -> bool {
     count
-        .readings()
-        .find_map(|reading| (value_count_answer(reading) == Answer::Open).then(|| reading.point()))
+        .asks()
+        .all(|(reading, pair)| value_count_answer_at(reading, pair) == Answer::Read)
+}
+
+/// How a run answers an application's exactly one element where t400's `one-value` and t397's
+/// `functional-axiom` each suffice ([`written_successor_count_stop`]): where the run names one
+/// of the two (or `rest` at its point), that one is taken, and the pair rests on it alone;
+/// where it names the other parameter at another reading (t400's `at-least-one`), the pair
+/// rests on the remaining one alone, asked as at any site; elsewhere both are asked together,
+/// so a default-mode run records both, the answer resting on the pair, and a strict one stops.
+///
+/// Known gap: the open set of that stop is both points, but a stop names one
+/// (`rewrite::IndeterminateReason::OpenPoint::point`, the scope's record of its first stop,
+/// [`answer`] taking one point): it names `stop`'s, the point
+/// [`value_count_reading`] chooses at the symbol, one of the two.
+fn either_count_answer(stop: ValueCountReading) -> Answer {
+    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+    match either_count_reading() {
+        Some(reading) => value_count_answer(reading),
+        None => answer(
+            stop.point(),
+            &[FunctionalAxiom.reading(), ConstructorOneValue.reading()],
+        ),
+    }
+}
+
+/// The one reading of the pair a run's named readings leave to decide it
+/// ([`either_count_answer`]): a named one of the two (or `rest` at its point), else the
+/// remaining one where the other parameter is named at another reading; `None` where neither is
+/// named, both being asked together.
+fn either_count_reading() -> Option<ValueCountReading> {
+    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+    let named = |reading: ValueCountReading| named_reading(reading.point());
+    for reading in [ConstructorOneValue, FunctionalAxiom] {
+        if named(reading).is_some_and(|named| named == reading.reading().reading || named == REST) {
+            return Some(reading);
+        }
+    }
+    [
+        (ConstructorOneValue, FunctionalAxiom),
+        (FunctionalAxiom, ConstructorOneValue),
+    ]
+    .into_iter()
+    .find_map(|(reading, other)| named(reading).is_some().then_some(other))
 }
 
 thread_local! {
@@ -5435,5 +5570,64 @@ mod tests {
             [TOTAL_ALONE_STATES_NOTHING]
         );
         assert_eq!(run.opened(), None);
+    }
+
+    /// A symbol in t400's reach written `functional{}()` has at most one value under t400's
+    /// `one-value` or t397's `functional-axiom`, either sufficing, so every site asking t400's
+    /// at-most part asks the pair (ruling a8, 2026-12-02): the collection hooks, unification and
+    /// matching through [`constructor_one_value_answer`], the symbolic deciders through
+    /// [`value_count_decides_symbolically_at`]. Default records both; strict stops at the point
+    /// the symbol's chosen reading names; a strict run naming either alone reads that one alone;
+    /// a symbolic decider in strict mode answers no without stopping (t400's `at-least-one` has
+    /// no code path, so no run names it and that case is not reached here). The contrast, a reading asked
+    /// alone (no `functional{}()`), stays open where the other reading of the pair is named.
+    #[test]
+    fn a_functional_symbol_in_t400s_reach_rests_on_either_reading_of_the_pair() {
+        use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+        let named = |id: &str| NamedReadings::from_ids(&[id]).unwrap();
+        for stop in [FunctionalAxiom, ConstructorOneValue] {
+            {
+                let run = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Read);
+                let readings = run.readings();
+                assert!(
+                    readings.contains(&FUNCTIONAL_AXIOM) && readings.contains(&ONE_VALUE),
+                    "{stop:?}: {readings:?}"
+                );
+            }
+            {
+                let run = ReadingScope::enter(ReadingMode::Strict);
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Open);
+                assert_eq!(run.opened(), Some(stop.point()), "{stop:?}");
+                assert_eq!(value_count_stop_point(stop, true), stop.point());
+            }
+            for (id, reading) in [
+                ("kk:t400-ctor-functional#one-value", ONE_VALUE),
+                (
+                    "kk:t397-functional-attribute-alone#functional-axiom",
+                    FUNCTIONAL_AXIOM,
+                ),
+            ] {
+                let run = ReadingScope::enter_named(ReadingMode::Strict, named(id));
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Read);
+                assert!(value_count_decides_symbolically_at(stop, true));
+                assert_eq!(run.readings(), [reading], "{stop:?} {id}");
+                assert_eq!(run.opened(), None);
+            }
+            {
+                let run = ReadingScope::enter(ReadingMode::Strict);
+                assert!(!value_count_decides_symbolically_at(stop, true));
+                assert_eq!(run.opened(), None);
+            }
+        }
+        let run = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            named("kk:t397-functional-attribute-alone#functional-axiom"),
+        );
+        assert_eq!(
+            constructor_one_value_answer(ConstructorOneValue, false),
+            Answer::Open
+        );
+        assert_eq!(run.opened(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT));
     }
 }

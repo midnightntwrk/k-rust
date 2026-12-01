@@ -2261,7 +2261,7 @@ impl LeafEnd {
             | HaltReason::TerminalRule { .. }
             | HaltReason::Trivial { .. } => Self::End,
             HaltReason::Vacuous { .. } => Self::Vacuous,
-            HaltReason::DepthBound | HaltReason::WorkBound | HaltReason::BreadthBound => {
+            HaltReason::DepthBound { .. } | HaltReason::WorkBound | HaltReason::BreadthBound => {
                 Self::Open(Opened::new(Opening::Bound, "the path was cut by a bound"))
             }
             other => Self::Open(Opened::new(

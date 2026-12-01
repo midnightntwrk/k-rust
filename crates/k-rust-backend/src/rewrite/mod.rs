@@ -73,6 +73,9 @@ pub use state_match::{
 };
 #[cfg(test)]
 pub(crate) use step::rewrite_step_all_first_group_for_tests;
+pub(crate) use step::{
+    OwedCount, WrittenSuccessor, ask_owed_count, carry_owed_count, written_successor,
+};
 use step::{rewrite_step_all, rewrite_step_any};
 pub use stop_condition::{
     Arrival as StopArrival, Candidate as SuccessorCandidate, InProcess, StopCondition,
@@ -237,9 +240,17 @@ pub struct AppliedRule {
     pub(crate) instance_head: Option<crate::term::Name>,
     /// What fixes the count of the applications the rule's right side as written makes of
     /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
-    /// `None` where it makes none: the step asks it once its answer is settled
-    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    /// `None` where it makes none: the run carries it to the end or the single successor that
+    /// rests on it (`step::introduced_count`). `Debug` leaves it out: it is read of the rule
+    /// alone.
     pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// What fixes the count of the constructors in the bindings of variables the rule's right
+    /// side writes more than once and no predicate of it uses
+    /// (`matching::repeated_binding_count`), `None` where there are none: the built term holds
+    /// each successor in every reading, and the run carries the count to the claims that rest
+    /// on it, as it carries `written_count`. `Debug` leaves it out: it is read of the
+    /// `substitution`.
+    pub(crate) repeated_count: Option<crate::term::WrittenSelectedCount>,
     /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
     /// count only of the applications its successor holds that the match did not bind
     /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.
@@ -642,6 +653,23 @@ pub enum RewriteResult {
     },
 }
 
+/// Where a strict run's stop at an open point stands ([`IndeterminateReason::OpenPoint::at`];
+/// ruling a8, 2026-12-02, T400-END (C)).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+pub enum OpenPointAt {
+    /// At a step: the step's successors depend on the point, so it gives none. Every stop in a
+    /// rule's attempt, and the ask a step makes of the count its one successor owes before the
+    /// step is taken (`execute`'s single-successor ask under `StopAtBranch` or a stop rule).
+    #[default]
+    Step,
+    /// At an end: the state is reached by its path and reported (a final or bound leaf, a
+    /// terminal, cut-point or branch leaf, a search's result, bound entry or witness), and the
+    /// claim that each element of its pattern is a reached state rests on the count its path owes
+    /// (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
+    /// where the path stops anyway, and only the claim about the state is open.
+    End,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IndeterminateReason {
     /// A preprocessing symbol survived into an executable backend term.
@@ -677,9 +705,13 @@ pub enum IndeterminateReason {
     /// the configuration's successors may differ between the parameter's readings, so the step
     /// gives none and names it. A rule holding a machine-integer literal its width cannot
     /// hold answers `mint-literal-out-of-range` (`crate::literal`).
+    ///
+    /// `at` tells where the stop stands ([`OpenPointAt`]): at a step, which then gives no
+    /// successors, or at an end, whose state's claim to be reached rests on the point.
     OpenPoint {
         rule_id: String,
         point: crate::open_point::OpenPoint,
+        at: OpenPointAt,
     },
     /// The rule's match needs a fact of a symbol that no sentence of the definition states
     /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
@@ -1066,16 +1098,44 @@ pub enum HaltReason {
         /// `total` symbol reduced an application of it to bottom.
         contradicted_total: Option<Box<ContradictedTotal>>,
     },
+    /// The step branches where the request stops at branches (`ExecutionBranchMode::StopAtBranch`):
+    /// the leaf is the state at the branch point, with the step's candidates in `branches` and
+    /// its undecided remainder in `remainder`. The leaf reports that state as reached, each
+    /// element of its pattern claimed a reached state, which rests on the count the path to it
+    /// owes (`step::ask_owed_count`), so it is an end. `open` is the open point a strict run
+    /// stopped that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the
+    /// request asked for, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes
+    /// nothing or a reading answered it. The remainder is boxed: it is the variant's bulk, and
+    /// every other halt reason would otherwise be as large.
     Branch {
         branches: Vec<AppliedRule>,
-        remainder: Option<RemainderBranch>,
+        remainder: Option<Box<RemainderBranch>>,
+        open: Option<IndeterminateReason>,
     },
+    /// The path arrived at a cut-point rule the request selected: the leaf is the state the rule
+    /// applies to, where the user asked the path to stop, with the rule's proposed successor in
+    /// `next_states`. It is the user's stop whatever the state's claim rests on. The leaf
+    /// reports that state as reached: each element of its pattern is claimed a reached state,
+    /// which rests on the count the path to it owes (`step::ask_owed_count`), so it is an end.
+    /// `open` is the open point a strict run stopped that claim at, as for
+    /// [`Self::TerminalRule`]: the leaf is still the state the user's stop made, carrying the
+    /// point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a reading answered
+    /// it.
     CutPointRule {
         rule: String,
         next_states: Vec<AppliedRule>,
+        open: Option<IndeterminateReason>,
     },
+    /// The path arrived at a terminal rule the request selected: the leaf is the normalized
+    /// successor of the rule's step, where the user asked the path to stop. It is the user's stop
+    /// whatever the state's claim rests on. `open` is the open point a strict run stopped that
+    /// claim at (each element of the state's pattern is a reached state, which rests on the count
+    /// the path owes: `step::ask_owed_count`), as for [`Self::DepthBound`]: the leaf is still the
+    /// state the user's stop made, carrying the point (ruling a8, 2026-12-02). `None` where the
+    /// claim owes nothing or a reading answered it.
     TerminalRule {
         rule: String,
+        open: Option<IndeterminateReason>,
     },
     /// The path's arrival at a stop of `rule` where the stop condition was left undecided
     /// (`stop_condition`, [`StopDecision::Undecided`]): continuing would run past a possible
@@ -1094,20 +1154,27 @@ pub enum HaltReason {
     /// to an earlier state (`probe`, "Cycles", [`Probe::cycled`]), `rule` is the rule whose step
     /// reached the state, by its label or else its `UNIQUE_ID`, `side` is after, and the leaf is
     /// that state. It is no end of the system, only a request with a probe has it, and it is never
-    /// merged with another leaf.
+    /// merged with another leaf. It is an end of the run all the same: the leaf reports its state
+    /// as reached, each element of its pattern claimed a reached state, which rests on the count
+    /// the path to it owes (`step::ask_owed_count`). `open` is the open point a strict run stopped
+    /// that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the probe's answer
+    /// made, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a
+    /// reading answered it.
     ProbeDifference {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
     /// An in-process probe answered that it needs nothing more of the path at a point of `rule`
     /// on `side` (`probe`, [`ProbeDecision::Done`]): the path ended there. The leaf is the
     /// point's observed state, or the state of a return, as for [`Self::ProbeDifference`]. It is
     /// no end of the system, only a request with a probe has it, and it is never merged with
-    /// another leaf.
+    /// another leaf. Its state's claim, and `open`, are as for [`Self::ProbeDifference`].
     ProbeDone {
         rule: String,
         side: StopSide,
+        open: Option<IndeterminateReason>,
     },
     /// The halt of a mark (`probe`, [`ProbeDecision::Latch`], [`ProbeMark`]): an in-process probe
     /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.
@@ -1119,7 +1186,16 @@ pub enum HaltReason {
         side: StopSide,
         reason: String,
     },
-    DepthBound,
+    /// The path reached the depth bound the request asked for: the leaf is the state there, not
+    /// stepped. It is the user's limit whatever the state's claim rests on. `open` is the open
+    /// point a strict run stopped that claim at (each element of the state's pattern is a reached
+    /// state, which rests on the count the path owes: `step::ask_owed_count`), taking no reading
+    /// of it: the state is still the one the bound stopped at, and the leaf carries the point so
+    /// that a reader of the state learns its claim is open there. `None` where the claim owes
+    /// nothing or a reading answered it.
+    DepthBound {
+        open: Option<IndeterminateReason>,
+    },
     BreadthBound,
     /// The request's `ExecutionOptions::max_work` was reached before this state was visited: the
     /// leaf's pattern is the state where exploration stopped, as it was taken from the worklist,

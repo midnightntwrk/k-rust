@@ -2455,7 +2455,7 @@ impl ProofState {
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            | HaltReason::DepthBound
+            | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound
             | HaltReason::Simplification(_) => (None, None, None, ProofLeafOutcome::Trivial),
@@ -6708,6 +6708,7 @@ mod tests {
         let undecided = IndeterminateReason::OpenPoint {
             rule_id: "drop".into(),
             point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            at: crate::rewrite::OpenPointAt::Step,
         };
         let trivial = HaltReason::Trivial {
             depth: 1,

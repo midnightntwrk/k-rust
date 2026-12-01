@@ -348,8 +348,9 @@ fn every_run_over_the_definition_takes_its_load_readings() {
 /// Strict mode takes no reading of the definition's load, and a step that rests on it halts
 /// `open(anywhere-production-value)`: the step by `go`, whose definedness the load discharged
 /// through `is-value`, is the run's halt, on `start`, naming `go` and the parameter. A strict run
-/// from `begin` steps by `other`, whose discharge rested on nothing, and ends on `m(z)` without
-/// an open point. A default run from `start` steps by `go` and records the reading.
+/// from `begin` steps by `other`, whose discharge rested on nothing, and halts at the leaf `m(z)`
+/// by rule `other`, at the count its end claims, not at `anywhere-production-value`. A default run
+/// from `start` steps by `go` and records the reading.
 #[test]
 fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     let marked = definition(PLAIN_VALUE_PRODUCTION);
@@ -360,7 +361,7 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "go" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
@@ -375,10 +376,14 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
         internal_term(&marked, "m{}(z{}())"),
         "{avoiding:#?}"
     );
+    // It halts at the leaf `m(z)`, past the step by `other`, at the count of `m(z)`'s constructor
+    // its end claims (kk:t400-ctor-functional, asked at an end, ruling a8): no step on its path
+    // rested on `anywhere-production-value`. Re-recorded (ruling a8): the end asks the count.
     assert!(
-        !matches!(
+        matches!(
             &avoiding.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { .. })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
+                if rule_id == "other" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{avoiding:#?}"
     );
@@ -422,7 +427,7 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "late" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
@@ -438,15 +443,19 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
 }
 
 /// The pattern search of `definition` from `subject` for any configuration (`X:SortS`) in `mode`,
-/// over its final states, as [`search_graph`]'s default search is.
+/// over its final states, as [`search_graph`]'s default search is, naming the readings `named`
+/// (`SearchOptions::named_readings`).
 fn pattern_search(
     definition: &BackendDefinition,
     subject: &str,
     mode: ReadingMode,
+    named: &[&str],
 ) -> (PatternSearchResult, PatternPathSearchResult) {
     let target = from(definition, "X:SortS{}");
     let options = SearchOptions {
         reading_mode: mode,
+        named_readings: k_rust_backend::open_point::NamedReadings::from_ids(named)
+            .expect("the named readings are ones krust takes"),
         ..SearchOptions::default()
     };
     (
@@ -470,7 +479,7 @@ fn stops_at_go_before_its_first_step(
         incomplete,
         [IncompleteSearch::Indeterminate {
             state,
-            reason: IndeterminateReason::OpenPoint { rule_id, point },
+            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
         }] if rule_id == "go"
             && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             && state.pattern == start(definition)
@@ -485,34 +494,39 @@ fn stops_at_go_before_its_first_step(
 /// `kk:t491-anywhere-production-value#is-value`, a match that rests on nothing else included
 /// (from `begin`, by `other`, to `m(z)`); from `start` the state the step by `go` reaches is
 /// reported undecided with the reading. In strict mode it takes none: from `begin` the match by
-/// `other` lists nothing, and from `start` the search stops before its first step, at the step by
+/// `other` lists only the `one-value` the search names (its count as a result), and from `start`
+/// the search stops before its first step, at the step by
 /// `go`, whose definedness the load discharged through the reading, naming the parameter.
 #[test]
 fn a_pattern_search_takes_the_load_readings_as_a_search_does() {
     let marked = definition(PLAIN_VALUE_PRODUCTION);
     let m_z = internal_term(&marked, "m{}(z{}())");
 
-    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Default);
-    assert_eq!(states.readings, [IS_VALUE], "{states:#?}");
+    // The match `m(z)` is a result: it claims each element of its term reached, which rests on
+    // the count of `m(z)`'s constructor (kk:t400-ctor-functional, asked at a search's result,
+    // ruling a8), so a default search also records `one-value` there. Re-recorded (ruling a8).
+    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Default, &[]);
+    assert_eq!(states.readings, [IS_VALUE, ONE_VALUE], "{states:#?}");
     assert!(
         matches!(
             states.matches.as_slice(),
-            [found] if found.state.pattern.term == m_z && found.state.readings() == [IS_VALUE]
+            [found] if found.state.pattern.term == m_z
+                && found.state.readings() == [IS_VALUE, ONE_VALUE]
         ),
         "{states:#?}"
     );
-    assert_eq!(paths.readings, [IS_VALUE], "{paths:#?}");
+    assert_eq!(paths.readings, [IS_VALUE, ONE_VALUE], "{paths:#?}");
     assert!(
         matches!(
             paths.matches.as_slice(),
             [found] if found.witness.pattern.term == m_z
                 && k_rust_backend::diagnostic::parameter_readings(&found.witness.diagnostics)
-                    == [IS_VALUE]
+                    == [IS_VALUE, ONE_VALUE]
         ),
         "{paths:#?}"
     );
 
-    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Default);
+    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Default, &[]);
     assert_eq!(states.readings, [IS_VALUE], "{states:#?}");
     assert!(
         states.matches.is_empty()
@@ -525,27 +539,30 @@ fn a_pattern_search_takes_the_load_readings_as_a_search_does() {
     );
     assert_eq!(paths.readings, [IS_VALUE], "{paths:#?}");
 
-    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Strict);
-    assert_eq!(states.readings, [], "{states:#?}");
+    // The strict search names `one-value`, which the match's count rests on, so the match stands
+    // and lists that reading alone: no load reading is taken.
+    let one_value = ["kk:t400-ctor-functional#one-value"];
+    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Strict, &one_value);
+    assert_eq!(states.readings, [ONE_VALUE], "{states:#?}");
     assert!(
         matches!(
             states.matches.as_slice(),
-            [found] if found.state.pattern.term == m_z && found.state.readings().is_empty()
+            [found] if found.state.pattern.term == m_z && found.state.readings() == [ONE_VALUE]
         ),
         "{states:#?}"
     );
-    assert_eq!(paths.readings, [], "{paths:#?}");
+    assert_eq!(paths.readings, [ONE_VALUE], "{paths:#?}");
     assert!(
         matches!(
             paths.matches.as_slice(),
             [found] if found.witness.pattern.term == m_z
                 && k_rust_backend::diagnostic::parameter_readings(&found.witness.diagnostics)
-                    .is_empty()
+                    == [ONE_VALUE]
         ),
         "{paths:#?}"
     );
 
-    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Strict);
+    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Strict, &[]);
     assert_eq!(states.readings, [], "{states:#?}");
     assert!(states.matches.is_empty(), "{states:#?}");
     assert!(
@@ -680,8 +697,11 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
         !strict.is_empty() && strict.iter().all(|leaf| leaf.readings().is_empty()),
         "{strict:#?}"
     );
+    // The contrast takes no attribute reading; its end `m(z)` asks the count of its constructor
+    // (kk:t400-ctor-functional, asked at an end, ruling a8), which is no load reading.
+    // Re-recorded (ruling a8).
     let contrast = run_from(&stated, "qt{}()", ReadingMode::Default);
-    assert_eq!(contrast.readings(), [], "{contrast:#?}");
+    assert_eq!(contrast.readings(), [ONE_VALUE], "{contrast:#?}");
 }
 
 /// `kk:t493-injective-attribute-alone`'s default `injectivity-unless-equated` (ruling a8,
@@ -761,39 +781,58 @@ fn a_step_using_a_functional_alone_one_value_records_it_and_a_strict_run_stops_t
         "total{}(), functional{}()",
     ] {
         let alone = attribute_definition(t, j);
+        // Every default leaf here, an end at `m(..)`, also records the count of its constructor
+        // (kk:t400-ctor-functional, asked at an end, ruling a8): `one-value`, whatever `j` is.
+        // Re-recorded (ruling a8).
         let default = run_from(&alone, "qj{}()", ReadingMode::Default);
         assert_eq!(trace(&default), ["ask-j"], "{j}: {default:#?}");
-        assert_eq!(default.readings(), [FUNCTIONAL_AXIOM], "{j}: {default:#?}");
+        assert_eq!(
+            default.readings(),
+            [ONE_VALUE, FUNCTIONAL_AXIOM],
+            "{j}: {default:#?}"
+        );
         assert_eq!(
             default.readings().iter().map(id).collect::<Vec<_>>(),
-            ["kk:t397-functional-attribute-alone#functional-axiom"],
+            [
+                "kk:t400-ctor-functional#one-value",
+                "kk:t397-functional-attribute-alone#functional-axiom"
+            ],
             "{j}"
         );
         let elsewhere = run_from(&alone, "qt{}()", ReadingMode::Default);
         assert_eq!(trace(&elsewhere), ["ask-t"], "{j}: {elsewhere:#?}");
-        assert_eq!(elsewhere.readings(), [], "{j}: {elsewhere:#?}");
+        assert_eq!(elsewhere.readings(), [ONE_VALUE], "{j}: {elsewhere:#?}");
         let strict = run_from(&alone, "qj{}()", ReadingMode::Strict);
         assert_eq!(strict.readings(), [], "{j}: {strict:#?}");
         assert_eq!(trace(&strict), Vec::<&str>::new(), "{j}: {strict:#?}");
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == "ask-j" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
             ),
             "{j}: {strict:#?}"
         );
         let strict_elsewhere = run_from(&alone, "qt{}()", ReadingMode::Strict);
-        assert_eq!(trace(&strict_elsewhere), ["ask-t"], "{j}: {strict_elsewhere:#?}");
+        assert_eq!(
+            trace(&strict_elsewhere),
+            ["ask-t"],
+            "{j}: {strict_elsewhere:#?}"
+        );
     }
     for contrast in [
         attribute_definition_with(t, "functional{}()", J_ONE_VALUE),
         attribute_definition(t, "function{}(), total{}(), functional{}()"),
     ] {
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        // No reading of the functional attribute in either mode; default records the end's
+        // `one-value` (above), and a strict run takes none.
+        for (mode, readings) in [
+            (ReadingMode::Default, &[ONE_VALUE][..]),
+            (ReadingMode::Strict, &[]),
+        ] {
             let leaf = run_from(&contrast, "qj{}()", mode);
             assert_eq!(trace(&leaf), ["ask-j"], "{leaf:#?}");
-            assert_eq!(leaf.readings(), [], "{leaf:#?}");
+            assert_eq!(leaf.readings(), readings, "{leaf:#?}");
         }
     }
 }
@@ -962,11 +1001,19 @@ endmodule []"#
 /// (orchestrator ruling 2026-11-27), whose reading discharges nothing.
 #[test]
 fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
-    for (attributes, recorded) in [
-        (PLAIN_VALUE_PRODUCTION, vec![IS_VALUE]),
+    // The default leaf `m(s(z))`, an end, also records the count of its constructor
+    // (kk:t400-ctor-functional, asked at an end, ruling a8), no load reading: `ran`.
+    // Re-recorded (ruling a8).
+    for (attributes, recorded, ran) in [
+        (
+            PLAIN_VALUE_PRODUCTION,
+            vec![IS_VALUE],
+            vec![IS_VALUE, ONE_VALUE],
+        ),
         (
             "total{}(), anywhere{}(), value-production{}()",
             vec![IS_VALUE, STATES_NOTHING],
+            vec![IS_VALUE, ONE_VALUE, STATES_NOTHING],
         ),
     ] {
         let definition = withheld_definition(attributes);
@@ -978,14 +1025,14 @@ fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == "deny" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             ),
             "{attributes}: {strict:#?}"
         );
 
         let default = run_from(&definition, "probe{}()", ReadingMode::Default);
-        assert_eq!(default.readings(), recorded, "{default:#?}");
+        assert_eq!(default.readings(), ran, "{default:#?}");
         assert_eq!(trace(&default), ["allow"], "{default:#?}");
         assert_eq!(
             default.pattern.term,
@@ -1146,7 +1193,7 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "twice" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{strict:#?}"
@@ -1158,7 +1205,12 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     let stated = value_count_definition("", M_ONE_VALUE);
     for (definition, subject, steps, stop) in [
         (&open, "dup{}(yes{}())", vec!["twice", "same"], "twice"),
-        (&stated, "pair{}(m{}(z{}()), m{}(z{}()))", vec!["same"], "same"),
+        (
+            &stated,
+            "pair{}(m{}(z{}()), m{}(z{}()))",
+            vec!["same"],
+            "same",
+        ),
         (&stated, "dup{}(m{}(z{}()))", vec!["twice", "same"], "twice"),
     ] {
         let default = run_from(definition, subject, ReadingMode::Default);
@@ -1169,7 +1221,7 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                     if rule_id == stop && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
             ),
             "{subject}: {strict:#?}"
@@ -1200,7 +1252,7 @@ fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_va
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
                 if rule_id == "twice" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{strict:#?}"

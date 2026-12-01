@@ -514,6 +514,7 @@ fn set_variable_answer(
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         point,
+        at: super::OpenPointAt::Step,
     }))
 }
 
@@ -536,6 +537,7 @@ fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     Some(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         point,
+        at: super::OpenPointAt::Step,
     })
 }
 
@@ -554,6 +556,7 @@ fn axiom_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
             Some(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 point,
+                at: super::OpenPointAt::Step,
             })
         }
     }
@@ -637,6 +640,7 @@ pub(super) fn apply_rule_reporting(
         RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
             rule_id: rule.attributes.unique_id.clone(),
             point,
+            at: super::OpenPointAt::Step,
         })
     };
     Ok(
@@ -994,6 +998,7 @@ pub(super) fn apply_rule_with_match(
             return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 point: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+                at: super::OpenPointAt::Step,
             }));
         }
     }
@@ -1151,6 +1156,7 @@ fn apply_rule_phases(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1168,15 +1174,20 @@ fn apply_rule_phases(
             },
         )))
     };
-    let owed = match crate::matching::instance_one_value_owing(context.rule, &substitution) {
+    // A binding the right side writes more than once and no predicate uses owes the step none
+    // of its constructors' readings: the term built with it holds every successor in every
+    // reading, and the count is carried to the claims that rest on it
+    // (`matching::repeated_in_right_side_alone`, `AppliedRule::repeated_count`).
+    let owed = match crate::matching::step_instance_one_value_owing(context.rule, &substitution) {
         Ok(owed) => owed,
         Err(fact) => return withheld(fact),
     };
     // One that uses a variable bound to a term holding a constructor whose at most one value
-    // only kk:t400-ctor-functional's `one-value` gives more than once reads both copies as one
-    // element too: under `at-least-one` the copies may name different elements, and the result
-    // built would hold states no step reaches. Read here, where the step rests on it, so that a
-    // strict run stops naming the point before the general check below withholds.
+    // only kk:t400-ctor-functional's `one-value` gives in a predicate and once more reads both
+    // copies as one element too: under `at-least-one` the copies may name different elements,
+    // and whether the rule applies would be decided of another instance. Read here, where the
+    // step rests on it, so that a strict run stops naming the point before the general check
+    // below withholds.
     if let Some(symbol) = repeated_constructor_resting_on_one_value(context.rule, &substitution)
         && !symbol.attributes.constructor_one_value_read()
     {
@@ -1184,6 +1195,7 @@ fn apply_rule_phases(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 point: symbol.attributes.constructor_count_point(),
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1259,14 +1271,18 @@ pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitu
 
 /// The first constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
 /// (`Term::constructor_resting_on_one_value`) in the binding of a variable the rule uses more
-/// than once outside its left side (`hookless::repeated_variables`).
+/// than once outside its left side (`hookless::repeated_variables`), a predicate of the rule
+/// among the uses. One the right side's terms alone repeat owes the step nothing
+/// (`matching::repeated_in_right_side_alone`).
 fn repeated_constructor_resting_on_one_value<'a>(
     rule: &RewriteRule,
     substitution: &'a Substitution,
 ) -> Option<&'a Arc<crate::term::Symbol>> {
+    let carried = crate::matching::repeated_in_right_side_alone(rule);
     rule.computed_attributes
         .hookless_repeated
         .iter()
+        .filter(|variable| !carried.contains(*variable))
         .find_map(|variable| {
             substitution
                 .get(variable)
@@ -1422,6 +1438,7 @@ fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Opti
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: context.rule.attributes.unique_id.clone(),
         point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+        at: super::OpenPointAt::Step,
     }))
 }
 
@@ -3255,10 +3272,14 @@ fn apply_rhs_alternative(
     // The step gives a successor here. Whether it reaches every element the built term denotes
     // rests on the count of the applications the right side as written makes of symbols
     // kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`), which is
-    // read here, asking nothing, and asked only where the step's answer is settled
-    // (`step::with_successor_count`): an attempt refused or stopped after this point, or a step
-    // that another rule leaves undecided, gives no successor, so nothing rests on the count.
+    // read here, asking nothing, and asked only where a decision rests on it: an end the
+    // successor reaches, or the successor taken as its state's one successor (`execute`'s owed
+    // count, `step::introduced_count`). An attempt refused or stopped after this point, or a
+    // step that another rule leaves undecided, gives no successor, so nothing rests on the count.
     let written_count = rhs_term.written_selected_count();
+    // So does the count of the constructors in a binding the right side writes more than once
+    // (`matching::repeated_binding_count`), read here too, asking nothing.
+    let repeated_count = crate::matching::repeated_binding_count(rule, substitution);
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());
     crate::coverage::note_applied(&rule.attributes.unique_id);
@@ -3301,6 +3322,7 @@ fn apply_rhs_alternative(
             // (`mark_instance`).
             instance_head: None,
             written_count,
+            repeated_count,
             written_right_side: super::WrittenRightSide(
                 written_count.is_some().then(|| rhs_term.clone()),
             ),

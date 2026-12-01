@@ -1095,8 +1095,8 @@ pub fn search_answer_under<K: Clone>(
     }
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }
@@ -1223,8 +1223,25 @@ pub fn search_answer_under<K: Clone>(
 fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
     match entry {
         IncompleteSearchOutput::ResultBound => "the result bound".to_owned(),
-        IncompleteSearchOutput::DepthBound { .. } => "the depth bound".to_owned(),
-        IncompleteSearchOutput::BreadthBound { .. } => "the breadth bound".to_owned(),
+        IncompleteSearchOutput::DepthBound { open: None, .. } => "the depth bound".to_owned(),
+        // The user's limit, its state's term resting on an open point a strict search stopped
+        // its claim at.
+        IncompleteSearchOutput::DepthBound {
+            open: Some(reason), ..
+        } => format!(
+            "the depth bound, the term its state reached resting on {}",
+            failure_cause(reason)
+        ),
+        IncompleteSearchOutput::BreadthBound { open, .. } if open.is_empty() => {
+            "the breadth bound".to_owned()
+        }
+        IncompleteSearchOutput::BreadthBound { open, .. } => format!(
+            "the breadth bound, terms its frontier reached resting on {}",
+            open.iter()
+                .map(|(_, reason)| failure_cause(reason))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
         IncompleteSearchOutput::PlacementBound { bound, .. } => {
             format!("the placement bound {bound}")
         }
@@ -1392,8 +1409,8 @@ pub fn picks<K>(response: &SearchResponse<K>) -> Vec<PickOutput> {
 fn recorded_readings<K>(response: &SearchResponse<K>) -> impl Iterator<Item = &ReadingOutput> {
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }

@@ -145,8 +145,9 @@ mod retention;
 
 pub use retention::{BreadthExceeded, Exhausted, FurtherResult, Truncation, UnexploredWork};
 use retention::{
-    Remaining, StateRetention, WitnessRetention, breadth_exceeded, pop_or_exhausted, remaining,
-    retain_pattern_match, retain_state_result, retain_witness, union_path_facts,
+    Remaining, StateRetention, WitnessRetention, breadth_exceeded, depth_bound_entry,
+    pop_or_exhausted, remaining, retain_pattern_match, retain_state_result, retain_witness,
+    union_path_facts,
 };
 
 pub use crate::transition::{PatternDigest, TransitionId};
@@ -162,7 +163,9 @@ pub enum SearchType {
     /// A depth bound `N` is part of that system: a configuration reached at depth `N` takes no
     /// step, so it is a normal form of the bounded search and is reported as a result, without
     /// a rewrite attempt. It is also reported as an [`IncompleteSearch::DepthBound`] entry,
-    /// since it may still have successors without the bound, so the result is not complete.
+    /// since it may still have successors without the bound, so the result is not complete
+    /// (where the count its path owes stops a strict search, as an `Indeterminate` entry alone,
+    /// `retention::depth_bound_entry`).
     Final,
     /// Every reachable configuration, including the initial configuration.
     Star,
@@ -338,8 +341,24 @@ impl SearchState {
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IncompleteSearch {
-    DepthBound(SearchState),
-    BreadthBound(Vec<SearchState>),
+    /// A state the depth bound stopped, a limit the user asked for. The entry reports the term
+    /// the state reached, so it claims that after its depth's steps the configuration is that
+    /// term's elements, which rests on the count of kk:t400-ctor-functional its path owes
+    /// (`rewrite::OwedCount`). `open` is the open point a strict search with no named reading
+    /// stopped that claim at, `None` where it rests on none open (ruling a8, 2026-12-02: the
+    /// entry stays the user's limit, carrying the open point, never a failure of its own).
+    DepthBound {
+        state: SearchState,
+        open: Option<IndeterminateReason>,
+    },
+    /// The frontier a breadth bound left unexplored. Each state reports the term it reached and
+    /// asks the count its path owes as a depth-bound entry does: `open` lists, by their index in
+    /// `states`, those whose claim a strict search stopped at an open point (ruling a8,
+    /// 2026-12-02).
+    BreadthBound {
+        states: Vec<SearchState>,
+        open: Vec<(usize, IndeterminateReason)>,
+    },
     Indeterminate {
         state: SearchState,
         reason: IndeterminateReason,
@@ -382,8 +401,8 @@ impl IncompleteSearch {
     /// The states the entry reports.
     fn states_mut(&mut self) -> Vec<&mut SearchState> {
         match self {
-            Self::BreadthBound(states) => states.iter_mut().collect(),
-            Self::DepthBound(state)
+            Self::BreadthBound { states, .. } => states.iter_mut().collect(),
+            Self::DepthBound { state, .. }
             | Self::Indeterminate { state, .. }
             | Self::Stopped { state, .. }
             | Self::Simplification { state, .. }
@@ -1137,6 +1156,7 @@ fn search_graph_collecting(
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let request_readings = match &request_readings {
@@ -1165,7 +1185,7 @@ fn search_graph_collecting(
     if options.max_breadth == Some(0)
         && let Some(exceeded) =
             pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                work.materialize(&observation_log)
+                work.materialize_unexplored(definition, &observation_log)
             })
     {
         return SearchResult {
@@ -1242,6 +1262,7 @@ fn search_graph_collecting(
             kind,
             rule,
             normalization: step_normalization,
+            owed,
             // Taken by `inherit` above.
             parent: _,
         } = work;
@@ -1421,6 +1442,8 @@ fn search_graph_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed = owed.settle(definition, rule.as_ref(), &state.pattern);
         // An initial state whose own definedness is refuted is skipped for the same reason: it
         // has no instance either. Otherwise its decided definedness restricts its step.
         let defined_where = match initial_state_definedness(
@@ -1481,8 +1504,11 @@ fn search_graph_collecting(
         };
         current = Some((Rc::clone(&kept), incomplete.len()));
         let at_depth_bound = state.depth >= options.max_depth;
-        let is_result = selects_reachable_state(options.search_type, state.depth)
-            || (options.search_type == SearchType::Final && at_depth_bound);
+        // A result only the depth bound selects claims what its depth-bound entry claims.
+        let by_bound = !selects_reachable_state(options.search_type, state.depth)
+            && options.search_type == SearchType::Final
+            && at_depth_bound;
+        let is_result = selects_reachable_state(options.search_type, state.depth) || by_bound;
         let retention = if is_result {
             match externalise_result(
                 definition,
@@ -1502,12 +1528,15 @@ fn search_graph_collecting(
                     let (retention, held_by) = retain_state_result(
                         &mut states,
                         &mut retained,
+                        &mut incomplete,
                         fresh_counter.request(),
                         result,
+                        owed.as_ref(),
+                        by_bound,
                         options.max_results,
                         &mut pattern_bound_reached,
                     );
-                    kept.results.borrow_mut().push(held_by);
+                    kept.results.borrow_mut().extend(held_by);
                     retention
                 }
                 Ok(None) => StateRetention::Continue,
@@ -1551,12 +1580,15 @@ fn search_graph_collecting(
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(materialize_search_state(
-                with_trace(state, trace),
-                observation_head,
-                &diagnostics,
-                &observation_log,
-            )));
+            incomplete.push(depth_bound_entry(
+                materialize_search_state(
+                    with_trace(state, trace),
+                    observation_head,
+                    &diagnostics,
+                    &observation_log,
+                ),
+                owed.as_ref(),
+            ));
             continue;
         }
 
@@ -1613,12 +1645,15 @@ fn search_graph_collecting(
                         let (retention, held_by) = retain_state_result(
                             &mut states,
                             &mut retained,
+                            &mut incomplete,
                             fresh_counter.request(),
                             result,
+                            owed.as_ref(),
+                            false,
                             options.max_results,
                             &mut pattern_bound_reached,
                         );
-                        kept.results.borrow_mut().push(held_by);
+                        kept.results.borrow_mut().extend(held_by);
                         retention
                     }
                     Ok(None) => StateRetention::Continue,
@@ -1676,6 +1711,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         applied,
                         &mut observation_log,
                         observation,
@@ -1683,7 +1719,7 @@ fn search_graph_collecting(
                 });
                 if let Some(exceeded) =
                     pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                        work.materialize(&observation_log)
+                        work.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -1706,6 +1742,7 @@ fn search_graph_collecting(
                             observation_head,
                             diagnostics.clone(),
                             state.written.clone(),
+                            owed.clone(),
                             applied,
                             &mut observation_log,
                             observation,
@@ -1726,6 +1763,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         state.pattern,
                         remainder,
                         &mut observation_log,
@@ -1738,7 +1776,7 @@ fn search_graph_collecting(
                 }
                 if let Some(exceeded) =
                     pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                        work.materialize(&observation_log)
+                        work.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -1813,7 +1851,7 @@ impl SearchFrontier {
         &mut self,
         incomplete: &mut Vec<IncompleteSearch>,
         max_breadth: Option<usize>,
-        materialize: impl FnMut(SearchWorkState) -> SearchState,
+        materialize: impl FnMut(SearchWorkState) -> (SearchState, Option<crate::rewrite::OwedCount>),
     ) -> Option<BreadthExceeded> {
         let exceeded = breadth_exceeded(&mut self.pending, incomplete, max_breadth, materialize);
         if exceeded.is_some() {
@@ -1956,6 +1994,9 @@ struct SearchWorkState {
     /// for it (`SuccessorNormalization::search_phases`); `None` for an initial state and a
     /// remainder, and where the step did none.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the state owes on kk:t400-ctor-functional's count, carried from its path's steps
+    /// ([`OwedState`]).
+    owed: OwedState,
     /// The state this one was derived from by a step, as the deduplication kept it
     /// ([`KeptState`]): the path facts of the duplicates dropped for it are on this state's path
     /// too. `None` for an initial state.
@@ -2049,7 +2090,94 @@ enum QueuedStateKind {
     Remaining(Option<UndecidedStep>),
 }
 
+/// What a queued state owes on kk:t400-ctor-functional's `constructor-term-value-count`
+/// (`rewrite::OwedCount`), as an execution's state does: what its path owed before the step that
+/// built it, and that step's rule's right side as written with its match, read beside the
+/// state's term once its normalization settles it ([`Self::settle`]). A remainder carries its
+/// state's term, so it owes what its state owed; an initial state owes nothing.
+///
+/// A step owes nothing on the count: its successors lie among the elements of the term it built
+/// under `one-value` and `at-least-one` alike. A search's result claims that the reached states
+/// that match are its pattern's elements, `=>*`, `=>+` and `=>1` results as much as `=>!` ones,
+/// and its result bound counts them as states: those claims rest on the count, and it is asked
+/// there (`retention::retain_state_result`, `retention::retain_witness`; ruling a8, which sites
+/// ask t400). A depth-bound entry reports the term its state reached, the claim a result makes,
+/// and asks too (`retention::depth_bound_entry`).
+#[derive(Clone, Default)]
+struct OwedState {
+    owed: Option<crate::rewrite::OwedCount>,
+    written: Option<crate::rewrite::WrittenSuccessor>,
+}
+
+impl OwedState {
+    /// What the successor `applied` builds from a state owing `owed` owes, before its
+    /// normalization.
+    fn after_step(owed: Option<crate::rewrite::OwedCount>, applied: &AppliedRule) -> Self {
+        Self {
+            owed,
+            written: crate::rewrite::written_successor(applied),
+        }
+    }
+
+    /// What a remainder of a state owing `owed` owes: the state's own term, no step's.
+    const fn remainder(owed: Option<crate::rewrite::OwedCount>) -> Self {
+        Self {
+            owed,
+            written: None,
+        }
+    }
+
+    /// What the state whose normalization settled `pattern` owes, `rule` the rule whose step
+    /// built it (`None` for an initial state and a remainder, which no step built)
+    /// (`rewrite::carry_owed_count`).
+    fn settle(
+        self,
+        definition: &BackendDefinition,
+        rule: Option<&crate::path_facts::ObservingRule>,
+        pattern: &Pattern,
+    ) -> Option<crate::rewrite::OwedCount> {
+        match rule {
+            Some(rule) => crate::rewrite::carry_owed_count(
+                definition,
+                self.owed,
+                pattern,
+                self.written.as_ref(),
+                &rule.unique_id,
+            ),
+            None => self.owed,
+        }
+    }
+}
+
+/// What a queued state a breadth bound leaves unexplored owes, read beside its term as the
+/// bound's entry reports it, which no normalization of the state settled
+/// (`retention::breadth_exceeded`).
+fn unexplored_owed(
+    definition: &BackendDefinition,
+    owed: OwedState,
+    rule: Option<&crate::path_facts::ObservingRule>,
+    pattern: &Pattern,
+) -> Option<crate::rewrite::OwedCount> {
+    owed.settle(definition, rule, pattern)
+}
+
 impl SearchWorkState {
+    /// [`Self::materialize`] with the count its path owes ([`unexplored_owed`]), for a breadth
+    /// bound's entry.
+    fn materialize_unexplored(
+        mut self,
+        definition: &BackendDefinition,
+        observation_log: &ObservationLog,
+    ) -> (SearchState, Option<crate::rewrite::OwedCount>) {
+        let owed = unexplored_owed(
+            definition,
+            std::mem::take(&mut self.owed),
+            self.rule.as_ref(),
+            &self.state.pattern,
+        );
+        (self.materialize(observation_log), owed)
+    }
+
     /// Take the path facts of the duplicates dropped for the state this one was derived from
     /// ([`KeptState`]) onto this state's path.
     fn inherit(&mut self) {
@@ -2320,11 +2448,13 @@ fn next_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     applied: AppliedRule,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
 ) -> SearchWorkState {
     diagnostics.extend(&applied.diagnostics);
+    let owed = OwedState::after_step(owed, &applied);
     let mut observation = observation;
     for simplification in &applied.remainder_simplifications {
         observation = observation_log.append_simplification(
@@ -2354,6 +2484,7 @@ fn next_search_work_state(
         kind: QueuedStateKind::Rewritable,
         rule,
         normalization,
+        owed,
         parent: None,
     }
 }
@@ -2397,6 +2528,7 @@ fn remaining_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     before: Pattern,
     remainder: RemainderBranch,
     observation_log: &mut ObservationLog,
@@ -2425,6 +2557,7 @@ fn remaining_search_work_state(
         kind,
         rule: None,
         normalization: None,
+        owed: OwedState::remainder(owed),
         parent: None,
     }
 }
@@ -2580,6 +2713,7 @@ fn search_paths_collecting(
         kind: QueuedStateKind::Rewritable,
         rule: None,
         normalization: None,
+        owed: OwedState::default(),
     };
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
@@ -2607,7 +2741,7 @@ fn search_paths_collecting(
     if options.max_breadth == Some(0)
         && let Some(exceeded) =
             breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                path.materialize_state(&observation_log)
+                path.materialize_unexplored(definition, &observation_log)
             })
     {
         return PathSearchResult {
@@ -2810,6 +2944,10 @@ fn search_paths_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed =
+            std::mem::take(&mut path.owed).settle(definition, rule.as_ref(), &path.state.pattern);
+        path.owed = OwedState::remainder(owed);
         let defined_where = match initial_state_definedness(
             definition,
             &path.state,
@@ -2844,13 +2982,17 @@ fn search_paths_collecting(
         }
 
         let at_depth_bound = path.state.depth >= options.max_depth;
-        let is_result = selects_reachable_state(options.search_type, path.state.depth)
-            || (options.search_type == SearchType::Final && at_depth_bound);
+        // A witness only the depth bound selects claims what its depth-bound entry claims.
+        let by_bound = !selects_reachable_state(options.search_type, path.state.depth)
+            && options.search_type == SearchType::Final
+            && at_depth_bound;
+        let is_result = selects_reachable_state(options.search_type, path.state.depth) || by_bound;
         let retention = is_result.then(|| {
             retain_witness(
                 definition,
                 &mut witnesses,
                 &path,
+                by_bound,
                 &options,
                 solver,
                 &mut effects,
@@ -2892,14 +3034,17 @@ fn search_paths_collecting(
                     Remaining::Exhausted(_) => {}
                 }
             }
-            Some(WitnessRetention::Continue) | None => {}
+            // The witness's open claim is reported; the path's extensions can still be explored.
+            Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
         }
         if options.search_type == SearchType::One && path.state.depth == 1 {
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(
+            let owed = path.owed.owed.clone();
+            incomplete.push(depth_bound_entry(
                 path.materialize_state(&observation_log),
+                owed.as_ref(),
             ));
             continue;
         }
@@ -2933,6 +3078,7 @@ fn search_paths_collecting(
                         definition,
                         &mut witnesses,
                         &path,
+                        false,
                         &options,
                         solver,
                         &mut effects,
@@ -2957,7 +3103,7 @@ fn search_paths_collecting(
                         }
                         Remaining::Exhausted(_) => {}
                     },
-                    Some(WitnessRetention::Continue) | None => {}
+                    Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
                 }
             }
             RewriteResult::Trivial(_, _) | RewriteResult::Vacuous(_) => {}
@@ -2992,7 +3138,7 @@ fn search_paths_collecting(
                 ));
                 if let Some(exceeded) =
                     breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                        path.materialize_state(&observation_log)
+                        path.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -3032,7 +3178,7 @@ fn search_paths_collecting(
                 }
                 if let Some(exceeded) =
                     breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                        path.materialize_state(&observation_log)
+                        path.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -3075,9 +3221,27 @@ struct PathSearchState {
     rule: Option<crate::path_facts::ObservingRule>,
     /// The step's normalization of this state, as for `SearchWorkState::normalization`.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the path's state owes, as for `SearchWorkState::owed`.
+    owed: OwedState,
 }
 
 impl PathSearchState {
+    /// [`Self::materialize_state`] with the count its path owes ([`unexplored_owed`]), for a
+    /// breadth bound's entry.
+    fn materialize_unexplored(
+        mut self,
+        definition: &BackendDefinition,
+        observation_log: &ObservationLog,
+    ) -> (SearchState, Option<crate::rewrite::OwedCount>) {
+        let owed = unexplored_owed(
+            definition,
+            std::mem::take(&mut self.owed),
+            self.rule.as_ref(),
+            &self.state.pattern,
+        );
+        (self.materialize_state(observation_log), owed)
+    }
+
     fn materialize_state(self, observation_log: &ObservationLog) -> SearchState {
         materialize_search_state(
             with_trace(self.state, self.trace),
@@ -3115,6 +3279,7 @@ fn next_path_state(
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
     path.normalization = applied.normalized.0.clone();
+    path.owed = OwedState::after_step(path.owed.owed.take(), &applied);
     let written = std::mem::take(&mut path.state.written);
     path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
@@ -3147,6 +3312,7 @@ fn remaining_path_state(
     path.kind = kind;
     path.rule = None;
     path.normalization = None;
+    path.owed = OwedState::remainder(path.owed.owed.take());
     path
 }
 
@@ -5201,10 +5367,10 @@ mod tests {
             prop_assert!(names(&bounded).is_subset(&selected_names));
             for marker in &bounded.incomplete {
                 match marker {
-                    IncompleteSearch::DepthBound(state) => {
+                    IncompleteSearch::DepthBound { state, .. } => {
                         prop_assert!(closure_names.contains(&state_name(state)));
                     }
-                    IncompleteSearch::BreadthBound(states) => {
+                    IncompleteSearch::BreadthBound { states, .. } => {
                         for state in states {
                             prop_assert!(closure_names.contains(&state_name(state)));
                         }
@@ -5929,7 +6095,7 @@ mod tests {
                 .states
                 .iter()
                 .chain(states.incomplete.iter().filter_map(|entry| match entry {
-                    IncompleteSearch::DepthBound(state) => Some(state),
+                    IncompleteSearch::DepthBound { state, .. } => Some(state),
                     _ => None,
                 }))
                 .collect::<Vec<_>>();
@@ -5968,8 +6134,10 @@ mod tests {
             result.states.iter_mut().for_each(clear);
             for entry in &mut result.incomplete {
                 match entry {
-                    IncompleteSearch::BreadthBound(states) => states.iter_mut().for_each(clear),
-                    IncompleteSearch::DepthBound(state)
+                    IncompleteSearch::BreadthBound { states, .. } => {
+                        states.iter_mut().for_each(clear)
+                    }
+                    IncompleteSearch::DepthBound { state, .. }
                     | IncompleteSearch::Indeterminate { state, .. }
                     | IncompleteSearch::Stopped { state, .. }
                     | IncompleteSearch::Simplification { state, .. }
@@ -6230,6 +6398,7 @@ mod tests {
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let mut frontier = SearchFrontier::with_capacity(4);
@@ -6328,7 +6497,7 @@ mod tests {
         assert!(
             matches!(
                 result.incomplete.as_slice(),
-                [IncompleteSearch::DepthBound(_)]
+                [IncompleteSearch::DepthBound { .. }]
             ),
             "{:?}",
             result.incomplete
@@ -6628,7 +6797,12 @@ mod tests {
         );
 
         assert!(result.states.is_empty());
-        let [IncompleteSearch::BreadthBound(frontier)] = result.incomplete.as_slice() else {
+        let [
+            IncompleteSearch::BreadthBound {
+                states: frontier, ..
+            },
+        ] = result.incomplete.as_slice()
+        else {
             panic!(
                 "expected a breadth-bound frontier, found {:?}",
                 result.incomplete
@@ -6664,7 +6838,12 @@ mod tests {
         );
 
         assert!(result.states.is_empty());
-        let [IncompleteSearch::BreadthBound(frontier)] = result.incomplete.as_slice() else {
+        let [
+            IncompleteSearch::BreadthBound {
+                states: frontier, ..
+            },
+        ] = result.incomplete.as_slice()
+        else {
             panic!(
                 "expected a breadth-bound frontier, found {:?}",
                 result.incomplete
@@ -6704,7 +6883,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );
@@ -6731,7 +6910,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );
@@ -6753,7 +6932,7 @@ mod tests {
         assert_eq!(names(&result), BTreeSet::from(["initial".into()]));
         assert!(matches!(
             result.incomplete.as_slice(),
-            [IncompleteSearch::DepthBound(state)] if state.depth == 0
+            [IncompleteSearch::DepthBound { state, .. }] if state.depth == 0
         ));
     }
 
@@ -6779,7 +6958,7 @@ mod tests {
                 result
                     .incomplete
                     .iter()
-                    .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                    .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                     .count(),
                 1,
                 "depth {max_depth}"
@@ -6804,7 +6983,7 @@ mod tests {
         assert_eq!(names(&result), BTreeSet::from(["initial".into()]));
         assert!(matches!(
             result.incomplete.as_slice(),
-            [IncompleteSearch::DepthBound(_)]
+            [IncompleteSearch::DepthBound { .. }]
         ));
     }
 
@@ -6863,7 +7042,7 @@ mod tests {
             .incomplete
             .iter()
             .map(|entry| match entry {
-                IncompleteSearch::DepthBound(state) => &state.pattern.term,
+                IncompleteSearch::DepthBound { state, .. } => &state.pattern.term,
                 other => panic!("expected a depth-bound report, found {other:?}"),
             })
             .collect::<Vec<_>>();
@@ -6921,7 +7100,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );

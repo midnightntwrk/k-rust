@@ -866,7 +866,11 @@ fn depth_zero_named(
 /// (`kseq`, whose one value no sentence states) twice or in a predicate
 /// (kk:t400-ctor-functional): a default-mode run records `hookless-token-literal`,
 /// `constructor-term-value-count` and, as `kseq` is declared `functional{}()`,
-/// `functional-attribute-meaning`, and a strict run stops at the first point it meets.
+/// `functional-attribute-meaning`, and a strict run stops at the first point it meets: the keys'
+/// `hookless-token-literal`, met while the application is evaluated. The count of the bound
+/// `kseq` is owed at the end, which a run stopped at a step does not reach (end site C1, ruling
+/// a8, 2026-12-02; moved: the count was asked at the step, before the keys, and the strict run
+/// stopped at `constructor-term-value-count`).
 ///
 /// That first point is `hookless-token-literal`, at `initTCell(Init)`: its equation writes `Init`,
 /// bound to the map of `KConfigVar` keys, four times, and those four copies are that instance
