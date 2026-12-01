@@ -10,7 +10,9 @@ this text declares less. go => c(ex(NaN)) and c(X) => d, NaN a \dv of F. No name
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of ex.
 The value of ex(NaN). kk:t725-float-exp-sin-cos-atan (5): no sentence names a value at a NaN, and the
-one value it reads there comes from K's declaration, total. The evaluated text's own declaration is
+one value it reads there comes from K's declaration, total. Its open point, the value at a finite
+nonzero operand ((4), (6)), is not met: a NaN is no number, so nearest-even has no real value to
+round, and (5) holds under both readings. The evaluated text's own declaration is
 what constrains the application (k-rust-a8's ruling (b) of 2026-12-01; t405 reason (14)): ex is a
 function and not total here, so ex(NaN) is one Float or nothing, and whether it has a value is
 kk:t468-rand-uuid-results's point.

@@ -179,6 +179,7 @@ fn counter_campaign<'a>(
         module: "COUNTER",
         observation: specs,
         classify: &normal,
+        tickets: None,
         tests,
         budget,
     }
@@ -699,6 +700,7 @@ mod kink_tier {
                 module: "COVEQ",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -1066,6 +1068,7 @@ mod kink_tier {
                 module: "SYMPARTIAL",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
