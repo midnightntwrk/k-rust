@@ -7765,9 +7765,15 @@ module KORE-NATIVE
   //     alternative stated-laws-only (mutation t397-stated-laws-only-taken) the attribute states
   //     nothing, and f is read as if it did not carry it. (Before KDEFAULTS this answered
   //     openAt of t397.);
-  //   - f carries total{}() and no fact is written: f carries the function attribute too (fnAttr),
-  //     so it is kk:t465-total-with-function's case, exactly one value, which kore.k does not yet
-  //     read from the attributes (KK-EQ-TOTAL-ATTR);
+  //   - f carries total{}() and no fact is written: f carries the function attribute too (fnAttr,
+  //     every symbol uncovered is entered at being fnSym's), so it is kk:t465-total-with-function's
+  //     case, settled: f(Vs) is exactly one element and no sentence names it (t465 [ruling], the
+  //     pattern equation of a total function). So the value is the unnamed application, as at
+  //     t14's silent point (rule [t465-total-with-function]; KK-EQ-TOTAL-ATTR until T465). fnSym
+  //     excludes a hooked symbol, so a hook's result is never decided here: it stays under
+  //     kk:t495's existence ruling (a written functional axiom, else t468's rest; a8, 2026-11-30).
+  //     The alternative closure-none (no value: mutation t465-no-value-taken) is the reading that
+  //     total{}() beside function{}() adds nothing and f(Vs) denotes nothing;
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
   //     kk:t13-fn-no-equation's point, which the registry decides (rule [t13-rest], below).
   // kk:t13-fn-no-equation's decided default (KDEFAULTS, KD-DECIDE4; k-rust-a8's ruling (A) of
@@ -7793,7 +7799,7 @@ module KORE-NATIVE
   rule uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, true, _, _) => unnamedValue(F, Vs)
   rule [t397-functional-uncovered]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, true, T:Bool)
     => uncoveredBy(F, Vs, false, false, false, T)
-  rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
+  rule [t465-total-with-function]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, true) => unnamedValue(F, Vs)
   rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)
 
   // ---- premises
