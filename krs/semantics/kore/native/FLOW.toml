@@ -1161,7 +1161,7 @@ program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, not measured then; FLOATSUP measured it with krust 77629ddb59 on mac-worker, answer.ts: the run answers -RAT2FLOAT's, the lesser ticket, and the waiver names it). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, not measured then; FLOATSUP measured it with krust 77629ddb59 on mac-worker, answer.ts: the run answers -RAT2FLOAT's, the lesser ticket, and the waiver names it; under the krust pin 48414cea98, which does not evaluate FLOAT.pow, the run halts at that hook, not comparable, so the waiver stands for a pin of 7c1849b94d or later). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
 
 # FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
 # shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
@@ -1190,7 +1190,12 @@ reason = "t537 makes Rat2Float the one float of the format nearest the rational,
 # binary32 and binary64) under waivers on KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk). FLOATHOSTK's fFmtTk admits
 # every format of fields >= 2, which krust computes since krust-float-format, and FLOATSUP measured
 # c4090-c4093 and c323 equal to their ends (krust 77629ddb59 krun of kore.k at kdfloatsup on mac-worker,
-# answer.ts --expect): their waivers are gone.
+# answer.ts --expect): their waivers are gone. Under the krust pin 48414cea98 (FLOATSUP2, desktop krust
+# krun of kore.k at kdfloatsup 24acd75ed2) c4091 equals its end too, while c323, c4090, c4092 and c4093
+# halt at the host's FLOAT.div or FLOAT.mul at their format, which that krust does not evaluate
+# (unsupported hook, krust-float-arbitrary-format-arithmetic): no answer, so no ticket to waive, and a
+# baseline run with an unsupported hook is not comparable (kink-flow README, unsupported-hook), never
+# does-not-hold. They hold at a krust pin of 7c1849b94d or later, which carries FLOATFORMAT (0f5d7ba40e).
 
 # FLOATROUND (k-rust-a8's ruling of 2026-12-02): a computed irrational result of logFloat, expFloat,
 # sinFloat, cosFloat, atanFloat and atan2Float is the nearest datum (decided nearest-even at t824, t725
@@ -1274,6 +1279,11 @@ reason = "plus carries function and total, so t465 gives it exactly one value at
 # c1565 (t826, ^Float at a negative base) equals its end c(-8.0) since FLOATHOSTK (fGapDom reads t826,
 # fPowAt applies FLOAT.pow): measured by FLOATSUP (krust 77629ddb59 on mac-worker, answer.ts --expect),
 # and its waiver is gone. c1567 (t827) reads its domain since FLOATSUP and answers the host ticket.
+# Under the krust pin 48414cea98 (FLOATSUP2) c1565, c4094 and c1002 halt at the host's FLOAT.pow, which
+# that krust does not evaluate (unsupported hook): no answer, not comparable, never does-not-hold; c1565
+# and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
+# (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
+# their waivers state.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
