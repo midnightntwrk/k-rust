@@ -90,6 +90,10 @@ value = "not-a-value"
 implementation = "kcore"
 text = "KCore's distUncItem for an overloaded constructor against an injection, and its constructor-against-constructor items guarded at uncovered arguments (closures that meet), are the statements of kk:t407-overload-uncovered#overload-equal: while this entry is unsettled they enter a theorem only as that named hypothesis. Its unguarded items between an overloaded constructor and a constructor outside its closure hold under #overload-equal and #distinct, not under #overload-equal-covered-only. Its fnOvl items (a family with a function production) are outside this entry; no entry rules them."
 
+[[note]]
+implementation = "haskell"
+text = "The backend's design document on overloaded constructors (haskell-backend/docs/2019-08-27-Unification-modulo-overloaded-constructors.md:85-91, a proposal) says that overloaded constructors, though \"not proper constructors\" (:72-74), \"behave as such in most instances: they are injective, so no-confusion-same-constructor applies naturally, but also they are subject to most no-confusion-different-constructors rules\", and that under its SingleOverloadPerSort restriction (:38-44, at most one production of a result sort per label, marked there \"TODO: check that the above restriction holds\") \"the only confusion possible for an oveloaded operation is that with an injection operation as given by the overloading axioms\". That is the uncovered-arguments point stated as kk:t407-overload-uncovered#overload-equal states it: the terms are apart except where an overload axiom (the covered direction) equates them. It is one implementation's stated design, evidence for that reading and not a source of this ruling: it hedges (\"most\"), its Decision 1 (:93-98) describes how the backend's unification treats such symbols, and it does not speak of families that are not closed under meets ([default] reason). Read 2026-12-01 with the owner's leave via a8; the backend's code was not read or run here."
+
 [default]
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
