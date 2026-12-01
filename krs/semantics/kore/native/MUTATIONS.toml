@@ -1482,6 +1482,14 @@ misunderstanding = "a tie of applying equations of one number whose one-element 
   replace = "rule [t836-apart-tie-no-model]: apartTieBy(true, evNoModel, _) => evNoModelAt(SetItem(\"kk:t12-eq-priority-owise\"))"
 
 [[mutation]]
+id = "t836-tie-nonexec-not-axiom-taken"
+misunderstanding = "an equation axiom carrying non-executable{}() is read as no sentence of the theory, so it is no member of the tie at its number and the other member's value stands (against k-rust-a8's ruling of 2026-12-01, NOMODELSET2: an apart tie with a non-executable member that is an axiom is still kk:t836-written-facts-no-denotation's no model; non-executable{}() is about a backend's use and no sentence gives it meaning in the theory, kk:t214-eq-nonexec-owise's registry reason; kore.k rule t836-tie-nonexec-axiom). The edit judges only the executable equations at each number (execOnly). native/controls/c4180-nomodelset2-t836-tie-nonexec-axiom kills it by value: e1 f(a) = b and e2 f(a) = c, e2 non-executable, both of 50, b and c apart; its end is nomodel(kk:t836-written-facts-no-denotation), and the mutant answers the finals {b} (d steps to f(a), read as b by e1 alone)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds))"
+  replace = "judgeLevel(Cx, Sg, Stk, Vs, execOnly(eqsNumbered(Es, Sg, N)), lv(.List, jHolds))"
+
+[[mutation]]
 id = "t836-equality-named-t12"
 misunderstanding = "an applying equation against an applying equality that is no equation axiom, the two values apart, is named by kk:t12-eq-priority-owise (its 3rd bullet, which makes the equality a sentence of the theory and the equation restricted) rather than by kk:t836-written-facts-no-denotation, the entry that states the no model (clause (e), on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET). native/controls/c22-bare-equals-conflict kills it by value (f(a) = b an equation axiom beside the bare f(a) = c, b and c apart: its end nomodel(kk:t836-written-facts-no-denotation); the mutant nomodel(kk:t12-eq-priority-owise)), as do c128-t409-nomodel-one-id and c129-t409-nomodel-ids-differ's class below 50"
   [[mutation.edit]]

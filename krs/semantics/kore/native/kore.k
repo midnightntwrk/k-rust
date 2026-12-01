@@ -6013,7 +6013,8 @@ module KORE-NATIVE
   // KK-WAVE0-L3-UNSTATED: heldWhy noWhy at U means no marked residual stands in U (heldWhyBy(true)
   // answers silentAnswer) and every head and \dv of U has its fact but the held \dvs, and stepValuesIn
   // walks U as heldWhy does except at a held \dv, where it reads valuesIn, litWhy(dvLitNone), the
-  // ticket; T's walk is noWhy and T holds no residual of unknown definedness ((2)), so residsKeptWhy
+  // ticket, and at an INT.tdiv head over a nonzero literal divisor, where heldWhy reads the hook's
+  // one-value fact (heldHeadAt, below) and stepValuesIn the head's ticket; T's walk is noWhy and T holds no residual of unknown definedness ((2)), so residsKeptWhy
   // is noWhy; and steppedWhy is not noWhy, so U holds a held \dv. worse of that one ticket is the
   // ticket. So heldEnd's Bool, which (3)-(5) narrow, chooses between undetermined and the ticket,
   // and a ticket is no kill (a8's OVERASK). Where a test fails the end by meaning need not be
@@ -6059,7 +6060,32 @@ module KORE-NATIVE
                | heldWhyAll(Facts, Map, KorePatterns)           [function, total, symbol(heldWhyAll)]
   rule heldWhy(Fa, Sg, P:KorePattern) => heldWhyBy(pResid(P) in_keys(Sg), Fa, Sg, P)
   rule heldWhyBy(true, _, _, _) => why(silentAnswer())
-  rule heldWhyBy(false, Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), heldWhyAll(Fa, Sg, Ps))
+  rule heldWhyBy(false, Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(heldHeadAt(Fa, F, Ss, Ps), heldWhyAll(Fa, Sg, Ps))
+  // (2) at an INT.tdiv head (L3COND3; k-rust-a8's ruling of 2026-12-01 for L3COND3 (1), c51 stands, and
+  // of 23:50, existence basis (b)). INT.tdiv's sentences state one value, t-division's quotient, at
+  // every integer dividend when the divisor is nonzero (domains.md:1256-1258; kk:t31-int-division):
+  // a hook-domain sentence stating a value at every argument of its domain, so a one-value fact of
+  // the head wherever the divisor is a nonzero Int literal, the dividend whatever element it is
+  // (HOOK-PLAN.md 6.2 (a)). It is read where the symbol's hook is INT.tdiv and its declaration passes
+  // INT.tdiv's signature (kk:t405-hook-attribute [ruling.kore] (2), sigPasses as h1Sym reads it),
+  // and the divisor is a \dv whose literal is a nonzero integer (litOf, dvLitInt). At a held \dv
+  // dividend the head is then one element at each element the \dv denotes, so test (2) holds
+  // (native/controls/c51-h2-int-hook-lit: undetermined, t423 (7)). Every other head reads
+  // headValueAt as before. No catalogue reading is the alternative (t31 is settled and states the
+  // value), so no mutant: dropping the fact gives back the ticket KK-WAVE0-L3-UNSTATED at c51, no
+  // kill (a8's OVERASK), as for tests (3)-(5) above.
+  syntax Why ::= heldHeadAt(Facts, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(heldHeadAt)]
+  syntax Bool ::= tdivNonzeroAt(Facts, KoreSymbolId, KorePatterns) [function, total, symbol(tdivNonzeroAt)]
+                | nonzeroIntLit(DvLit)                             [function, total, symbol(nonzeroIntLit)]
+  rule [t31-tdiv-one-value-nonzero-divisor]: heldHeadAt(Fa, F:KoreSymbolId, .KoreSorts, Ps:KorePatterns) => noWhy
+    requires tdivNonzeroAt(Fa, F, Ps)
+  rule heldHeadAt(Fa, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => headValueAt(Fa, F, Ss, Ps) [owise]
+  rule tdivNonzeroAt(facts(_, _, _, At, Sy), F:KoreSymbolId, `kore'Patterns`(_:KorePattern, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+    => hookOf(At, F) ==String "INT.tdiv" andBool sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig("INT.tdiv")) andBool nonzeroIntLit(litOf(At, S, L))
+    requires F in_keys(Sy)
+  rule tdivNonzeroAt(_, _, _) => false [owise]
+  rule nonzeroIntLit(dvLitInt(I:Int)) => I =/=Int 0
+  rule nonzeroIntLit(_) => false [owise]
   rule heldWhyBy(false, Fa, _, \dv { S:KoreSort } ( L:KoreString ))
     => #if heldDv(cxAtOf(Fa), S, L) #then noWhy #else valuesIn(Fa, \dv { S } ( L )) #fi
   rule heldWhyBy(false, Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
@@ -8417,33 +8443,48 @@ module KORE-NATIVE
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
-    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(noneNonExec(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms))))
+    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms))))
     requires Ms =/=K .List
   // A tie of apart values (NOMODELSET, k-rust-a8's ruling of 2026-12-01 at c129's class at 50):
   // kk:t836-written-facts-no-denotation [ruling], clause (a): "two equations of one priority that
   // both apply at an argument and state two values the text makes apart" leave the application no
   // denotation, and the text has no model there; the end names t836, the entry that states the no
   // model, not kk:t12-eq-priority-owise, which gives the order the tie is read in. Where the
-  // members of the least number are two or more, none of the equations at that number is
-  // non-executable (noneNonExec: a tie that needs the reading of non-executable{}() is
-  // kk:t214-eq-nonexec-owise's point, which t836 (4a') narrows away), each member states exactly
+  // members of the least number are two or more (a non-executable member among them: tieMembersRead,
+  // below), each member states exactly
   // one element (eachOneElement: a member's own right side of two values or none is t836's (b) or
   // (a') form, which kore.k does not name yet), and oneOf gives evNoModel (the elements apart,
   // twoValues), the no model is t836's: evNoModelAt(SetItem(kk:t836-written-facts-no-denotation)).
   // It reads the result of the owise tie below, so a tie of owise equations alone is t210's
   // (owiseTie names it first, and the result is then no value set); every other tie keeps its
   // value, and oneOf reads it after the walk as before.
+  // A non-executable member (NOMODELSET2, k-rust-a8's ruling of 2026-12-01, late batch: "an apart tie
+  // with a non-executable member: an axiom => still nomodel(t836)"; control
+  // native/controls/c4180-nomodelset2-t836-tie-nonexec-axiom). non-executable{}() is an attribute
+  // about a backend's use and no sentence gives it meaning in the theory (kk:t214-eq-nonexec-owise's
+  // registry reason; kore-syntax.md:223-228), so an equation axiom that carries it is a sentence of
+  // the theory as written, and a member of the tie at its number as any other. kk:t214's point bears
+  // only on whether an owise equation's premise waits on a non-executable one. Under its decided
+  // in-order (nonExecInOrder) a non-executable equation restricts and is restricted by its number
+  // as any other (t12 [ruling.kore]), so two members that both apply at one number are a tie under
+  // that reading; under outside-order (ordered(false, ..)) the walk holds no non-executable
+  // equation at all. So no tie this rule reads is formed by t214's other reading. (Before NOMODELSET2 the guard noneNonExec kept every
+  // tie with a non-executable equation at its number out of this rule, and the tie's evNoModel
+  // answered the interim KK-EQ-NO-MODEL.) A simplification axiom is a claim (kk:t217-simp-ens) and
+  // never an equation axiom, so it is no member and makes no tie (c4181). The alternative, a
+  // non-executable equation read as no sentence of the theory, is t836-tie-nonexec-not-axiom-taken
+  // (an edit of walkAt's judgeLevel, which then judges execOnly's members alone), killed by value at
+  // c4180 ({b} against nomodel({kk:t836-written-facts-no-denotation})). kk:t836's [ruling] "Narrowed"
+  // paragraph still says neither member is non-executable (reported to e5, RULINGS2).
   syntax EvRes ::= apartTie(Bool, Ctx, Map, List, List, EvRes) [function, total, symbol(apartTie)]
                  | apartTieBy(Bool, EvRes, EvRes)              [function, total, symbol(apartTieBy)]
-  syntax Bool ::= noneNonExec(List) [function, total, symbol(noneNonExec)]
+  syntax Bool ::= tieMembersRead(List) [function, total, symbol(tieMembersRead)]
   rule apartTie(true, Cx, Sg, Stk, Ms:List, vals(L:List)) => apartTieBy(eachOneElement(Cx, Sg, Stk, Ms), oneOf(Cx, vals(L)), vals(L))
     requires size(L:List) >=Int 2
   rule apartTie(_, _, _, _, _, E) => E [owise]
   rule [t836-apart-tie-no-model]: apartTieBy(true, evNoModel, _) => evNoModelAt(SetItem(writtenFactsNoDen()))
   rule apartTieBy(_, _, E) => E [owise]
-  rule noneNonExec(.List) => true
-  rule noneNonExec(ListItem(E:EqAx) L) => notBool isNonExec(E) andBool noneNonExec(L)
-  rule noneNonExec(_) => false [owise]
+  rule [t836-tie-nonexec-axiom]: tieMembersRead(_) => true
   // An owise tie that disagrees (NOMODELSET, for k-rust-a8's ruling of 2026-12-01 at c129):
   // kk:t210-eq-several-owise [ruling] (settled): "Two [owise] equations that both apply at an
   // argument state both their right sides there, so a text whose [owise] equations disagree where
