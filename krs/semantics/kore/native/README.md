@@ -112,7 +112,7 @@ The answer is one term of sort `Answer` (kore.k's head), each constructor a symb
 | --- | --- |
 | `done(Fs)` | `Fs` a K `Set` (`.Set`, `SetItem`, `_Set_`) of `KorePattern` terms, the final configurations |
 | `open(S)` | `S` a K `Set` of `String`s, each a full catalogue id |
-| `nomodel(Id)` | `Id` a `String`, the settled entry's full id |
+| `nomodel(S)` | `S` a K `Set` of `String`s, each a settled entry's full id (or a taken reading's id), one or several: `nomodel(SetItem("kk:<id>"))` for one; several where t409's classes all reach no model under different entries, their union (NOMODELSET, k-rust-a8's ruling of 2026-12-01; `../SCHEMA.md` 2.3, `nomodel`) |
 | `refused(Id)` | `Id` a `String`, the full id of the entry that rules the text invalid, or that refuses a request a valid text cannot answer (`../SCHEMA.md` 2.3, `refused`, widened by k-rust-a8's MAINMOD ruling (a); `kk:t462-requested-module-absent`, `kk:t463-start-not-valid-pattern`) |
 | `unsupported(T)` | `T` a `String`, a ticket name |
 
@@ -215,7 +215,7 @@ The catalogue's ends (`../tools/check.py` `END_KEYS`: finals, open, nomodel, ref
 | --- | --- | --- | --- | --- |
 | `finals` | `done(Fs)` | `answerFinished` | `final`, `cells.answer` the content | coverage |
 | `open` | `open(S)` | `answerFinished` | `final` | coverage (a named silence) |
-| `nomodel` | `nomodel(Id)` | `answerFinished` | `final` | coverage |
+| `nomodel` | `nomodel(S)` | `answerFinished` | `final` | coverage |
 | `refused` | `refused(Id)` | `answerRefused`, reason `answerReason` = Id | `rejected`, `refused = {end = "answerRefused", reason = Id}` | coverage (a ruled refusal) |
 | `unsupported` | `unsupported(T)` | `answerUnsupported`, reason `answerReason` = T | `rejected`, `refused = {end = "answerUnsupported", reason = T}` | open, never coverage |
 | `exhausted` | none: the run took its whole budget | none | `exhausted`, with its reason | no verdict (kink: unanswered where the view is required) |
