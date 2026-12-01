@@ -2594,11 +2594,15 @@ fn nan_operand_gives_a_nan(reading: &str) -> Option<bool> {
 /// A hook of [`NAN_OPERAND_HOOKS`] over `operands` (each beside the argument it is read from),
 /// two operands of one format with a NaN among them ([`at_a_nan_operand`]): the point
 /// float-arith-nan-operand, read as `super::at_open_point` says. A default-mode run takes the
-/// registry's default `nan-propagates`, records it and gives the format's NaN; a strict run
-/// stops at the application; work in no scope withholds. `unit` is 1.0 of the format at a unit
-/// pair of `^Float` ([`unit_pair_power`]), which `unit-power-one` gives there in place of the
-/// NaN. Neither answer rests on which zero a zero-token operand names (a NaN is the same datum
-/// at both, and 1.0 is the power at both zero exponents), so no zero's sign is read.
+/// registry's default `nan-propagates`, records it, and gives a NaN of the operands' format
+/// whose datum the reading does not name ("Which NaN datum is not said",
+/// kk:t837-float-arith-nan-operand's `nan-propagates`). The canonical NaN token names one
+/// datum, a pick no row makes, so krust writes no term: the application is left unevaluated,
+/// defined wherever its arguments are (a8's ruling on NaN data, 2026-12-01). A strict run stops
+/// at the application; work in no scope withholds. `unit` is 1.0 of the format at a unit pair
+/// of `^Float` ([`unit_pair_power`]), which `unit-power-one` gives there in place of the NaN, a
+/// datum it names. Neither answer rests on which zero a zero-token operand names (some NaN at
+/// both, and 1.0 is the power at both zero exponents), so no zero's sign is read.
 fn nan_operand_at_one_format<V: Datum>(
     operands: &[(V, &Term); 2],
     unit: Option<V>,
@@ -2614,7 +2618,16 @@ fn nan_operand_at_one_format<V: Datum>(
             {
                 BuiltinResult::Value(datum_term(one))
             } else if nan_operand_gives_a_nan(reading)? {
-                BuiltinResult::Value(datum_term(&operands[0].0.nan_of()))
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    detail: format!(
+                        "the application has a NaN operand, the open point {point}, whose \
+                         reading {reading} gives a NaN of the operands' format and names no \
+                         datum (kk:t837-float-arith-nan-operand)"
+                    ),
+                    defined: super::arguments_defined(),
+                    defined_at_defined_arguments: true,
+                    point: Some(point),
+                })
             } else {
                 BuiltinResult::Bottom(super::Undefinedness::Stated)
             },
@@ -4369,9 +4382,11 @@ mod tests {
     /// operand, two operands of one format, whatever the other operand (the entry's (5)), in
     /// binary64, binary32 and a format held exactly (p20x4), are the point
     /// float-arith-nan-operand. A default-mode run takes the registry's default
-    /// `nan-propagates`, records it and gives the format's NaN, reading no zero's sign; a strict
-    /// run stops there; work in no scope withholds. Before, the NaN was computed with no reading
-    /// in every mode (a silent pick).
+    /// `nan-propagates`, records it and gives a NaN of the format whose datum it does not name
+    /// ([`assert_unnamed_nan`]), reading no zero's sign; a strict run stops there; work in no
+    /// scope withholds. Before, the NaN was computed with no reading in every mode (a silent
+    /// pick), and then, with the reading, as the canonical NaN token (a pick of the datum, which
+    /// the reading does not make: a8's ruling on NaN data, 2026-12-01).
     #[test]
     fn arithmetic_at_a_nan_operand_reads_float_arith_nan_operand() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -4399,12 +4414,12 @@ mod tests {
             for (left, right, nan) in cases {
                 let arguments = [float(left), float(right)];
                 let evaluation = || evaluate(hook, &arguments);
+                let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                    .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+                assert_unnamed_nan(&result, nan, &format!("{hook}({left}, {right})"));
                 assert_eq!(
-                    in_mode(ReadingMode::Default, evaluation),
-                    Ok((
-                        datum(nan),
-                        vec![ParameterReading::of(point, NAN_PROPAGATES)]
-                    )),
+                    readings,
+                    [ParameterReading::of(point, NAN_PROPAGATES)],
                     "{hook}({left}, {right}) default"
                 );
                 assert_eq!(
@@ -4422,6 +4437,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// What `nan-propagates` of kk:t837-float-arith-nan-operand gives at a NaN operand of one
+    /// format: a NaN of the format whose datum the reading does not name ("Which NaN datum is
+    /// not said"), left unevaluated, defined at defined arguments and naming the point; never
+    /// `nan`, the format's canonical NaN token, which names one datum.
+    fn assert_unnamed_nan(result: &BuiltinResult, nan: &str, label: &str) {
+        assert_ne!(result, &datum(nan), "{label}");
+        assert!(
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    point: Some(found),
+                    ..
+                }) if *found == OpenPoint::FLOAT_ARITH_NAN_OPERAND
+            ),
+            "{label}: {result:?}"
+        );
     }
 
     /// The contrasts of `arithmetic_at_a_nan_operand_reads_float_arith_nan_operand`, each
@@ -4496,7 +4530,8 @@ mod tests {
 
     /// `^Float` with a NaN operand, two operands of one format, is the point
     /// float-arith-nan-operand (kk:t837-float-arith-nan-operand names `^Float`): a default-mode
-    /// run takes `nan-propagates`, records it and gives the format's NaN, at the unit pairs
+    /// run takes `nan-propagates`, records it and gives a NaN of the format whose datum it does
+    /// not name ([`assert_unnamed_nan`]), at the unit pairs
     /// `NaN ^Float 0.0`, `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason: the
     /// default holds there); a strict run stops there; work in no scope withholds. Before, the
     /// application was left `NotImplemented`, a refusal no registry row names. Contrasts, each
@@ -4522,12 +4557,12 @@ mod tests {
         ] {
             let arguments = [float(base), float(exponent)];
             let evaluation = || evaluate("FLOAT.pow", &arguments);
+            let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{base} ^Float {exponent} stopped at {stop}"));
+            assert_unnamed_nan(&result, nan, &format!("{base} ^Float {exponent}"));
             assert_eq!(
-                in_mode(ReadingMode::Default, evaluation),
-                Ok((
-                    datum(nan),
-                    vec![ParameterReading::of(point, NAN_PROPAGATES)]
-                )),
+                readings,
+                [ParameterReading::of(point, NAN_PROPAGATES)],
                 "{base} ^Float {exponent} default"
             );
             assert_eq!(

@@ -11189,14 +11189,11 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
         // zero-divisor, a reading only a run records, so the fold leaves them as written; a NaN
-        // dividend and a finite binary32 quotient stand in. `NaN /Float 2.0` is the point
-        // float-arith-nan-operand (kk:t837), a reading only a run records too ([`FOLD_LEAVES`]).
-        &[
-            &["1.0", "3.0"],
-            &["NaN", "2.0"],
-            &["-1.0", "4.0"],
-            &["1.0f", "4.0f"],
-        ],
+        // dividend and a finite binary32 quotient stand in. `NaN /Float 2.0`, the point
+        // float-arith-nan-operand (kk:t837), is no case: a run gives it a NaN whose datum the
+        // reading does not name, no domain value, so it is pinned where the fold leaves it
+        // (kompile_passes.rs, `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`).
+        &[&["1.0", "3.0"], &["-1.0", "4.0"], &["1.0f", "4.0f"]],
     ),
     (
         "FLOAT.eq",
@@ -11677,12 +11674,6 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.0", "3.0"],
         Some("float-inexact-arithmetic-rounding=nearest-even"),
         r#"\dv{SortFloat{}}("3.3333333333333331e-01p53x11")"#,
-    ),
-    (
-        "FLOAT.div",
-        &["NaN", "2.0"],
-        Some("float-arith-nan-operand=nan-propagates"),
-        r#"\dv{SortFloat{}}("NaNp53x11")"#,
     ),
     (
         "FLOAT.mul",

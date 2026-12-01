@@ -4591,7 +4591,9 @@ module MAIN
 /// binary64 operand and the sign of a NaN (values only an execution chooses), `Float2Int` of
 /// a NaN (a value the definition does not determine), and `%Float` at a zero remainder and at a
 /// zero divisor (the rows float-rem-zero-result-sign and float-rem-zero-divisor of
-/// kk:t809-float-rem-special-operands, which only a run reads).
+/// kk:t809-float-rem-special-operands, which only a run reads), and `/Float` and `^Float` at a
+/// NaN operand (row float-arith-nan-operand, whose `nan-propagates` names no NaN datum; moved
+/// from cli.rs's `FOLD_LEAVES`, where a run's value had to be a domain value).
 /// Execution does not compute them either outside a run, so a fold evaluated in the execution
 /// mode, which would write k-rust's choices, fails here.
 ///
@@ -4634,6 +4636,8 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "1.0f +Float 2.0",
         "signFloat(NaN)",
         "Float2Int(NaN)",
+        "NaN /Float 2.0",
+        "NaN ^Float 2.0",
     ];
     let rules = applications
         .iter()
