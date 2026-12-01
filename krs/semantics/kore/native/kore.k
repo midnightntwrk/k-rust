@@ -6555,7 +6555,7 @@ module KORE-NATIVE
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
-       <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), Sg, FL)) </namesNoDatum>
+       <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
@@ -7293,8 +7293,10 @@ module KORE-NATIVE
   // A state under conditions: its conditions are the readings' pCond while it is judged. A term the
   // search holds bare while a run holds conditions (a fork's term explored again, stepAt) is the
   // current state's; it is queued, never seen, bare (the states seen are cst's, condSeen).
+  // The readings it is judged under are its branch's: the forks' marks made in another branch are
+  // dropped (branchSg, section 8, [presid-branch-scope]).
   rule <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
-        => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
+        => judging(Cx, Rs, branchSg(Sg, C), T, judgeReqs(Cx, branchSg(Sg, C), condResults(Cx, branchSg(Sg, C), Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires freeVars(T, .Set) ==K .Set
   // A state under conditions that holds the start's free variables (section 4b: the split of
   // [ng-split-verdict-varies], or a successor of one of its branches): its verdicts under its
@@ -7303,7 +7305,7 @@ module KORE-NATIVE
   // names, condAlpha), only where its step is the same at every valuation the conditions leave;
   // split again where [ng-split-verdict-varies] takes the one open verdict; else the ticket.
   rule [ng-cond-state-guarded]: <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
-        => ngJudged(Cx, Rs, Sg [ pCond <- C ], T, condResults(Cx, Sg [ pCond <- C ], Rs, T), Q, Seen, Fs, FL) ... </k>
+        => ngJudged(Cx, Rs, branchSg(Sg, C), T, condResults(Cx, branchSg(Sg, C), Rs, T), Q, Seen, Fs, FL) ... </k>
     requires freeVars(T, .Set) =/=K .Set
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(cst(T, condsOf(Sg))) Q, Seen, Fs, FL) ... </k>
@@ -8243,11 +8245,11 @@ module KORE-NATIVE
   // its \not over their \and in SCHEMA 2.3's order (condAnd): one spelling, condPremAt, for writer
   // and reader, so the written order of the conjuncts does not reach the end (c27 and c28 have one
   // end). Where the probe finds no such premise (another answer, or the premise known already),
-  // silentAnswer stands. The branch under P is queued first (EQSILENT3, measured at c27): under
-  // \not{S}(P), f(Vs) is t13's residual, and its mark (pResid, a fork's reading, section 8) holds for
-  // the rest of the run, so a branch under P run after it would read f(Vs) by that mark and not by e,
-  // writing k(a) cut by d under P at c27 where e gives b (one set in every model, not the end's
-  // spelling). That a fork's mark outlives the branch that made it is section 8's, not this rule's.
+  // silentAnswer stands. The two branches are queued as [t14-condreq-split]'s, \not{S}(P) first:
+  // under \not{S}(P), f(Vs) is t13's residual and a fork marks it (pResid, section 8), but that mark
+  // is its branch's alone (branchSg, [presid-branch-scope]), so the branch under P reads f(Vs) by e
+  // whichever runs first (PRESID; EQSILENT3 had queued P first because the mark then outlived its
+  // branch, writing k(a) cut by d under P at c27).
   syntax Param ::= "pEqProbe" [symbol(pEqProbe)]   // the right side evaluated once more to name the undecided premise (evCondOn)
   syntax Split ::= splitEq(List, KoreSort) [symbol(splitEq)]   // the premise's equalities at the end's sort, the end's sort
   syntax KItem ::= eqCondAt(Split, Ctx, List, Map, KorePattern, List, Set, Set, List) [symbol(eqCondAt)]
@@ -8260,8 +8262,8 @@ module KORE-NATIVE
      andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
   rule eqCondBy(_, _, _, _) => noSplit [owise]
   rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))
-                               ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer())) condQueue(S, silentAnswer(), Q),
+        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),
                    condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
                      SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>
   rule <k> eqCondAt(noSplit, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
@@ -8894,7 +8896,7 @@ module KORE-NATIVE
     requires notBool markStepGo(Cx, Sg, St, E) andBool rhsSplitOf(Cx, Sg, St, succsOf(E)) ==K noRhsSplit
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
-  // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
+  // the end. The reading is a mark of the state's branch only (branchSg, [presid-branch-scope]). Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
   // classesLive's pNarrow, section 7, each with one reading), so branch's readings left and the
   // ends before it are always none (.List), and the state it holds is not read again: the rule that
   // ran a second reading was reached by no run and was deleted (KDRESID4). The end is written with
@@ -11191,8 +11193,9 @@ module KORE-NATIVE
   //
   // An open point is open only where its readings give different ends (../SCHEMA.md 2.3,
   // `open`). The run forks on no open point's readings: a fork (fork, branch) is of one reading,
-  // a mark the rest of the run is under (pResid, pNarrow; evNeeds is made by these alone, section
-  // 7), and its end is the end (endsOf).
+  // a mark the rest of its branch is under (pResid, pNarrow; evNeeds is made by these alone, section
+  // 7; a branch of a split, section 5b, drops the marks of the others, branchSg below), and its end
+  // is the end (endsOf).
   // The parameters:
   //   pNum(I, Id): the number of the equation axiom at place I, whose marks leave it open:
   //     Id kk:t409-priority-not-numeral (a priority attribute of another form; its readings
@@ -11247,8 +11250,65 @@ module KORE-NATIVE
   rule entryOf(pNarrow(_, Id, _)) => Id
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
-  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
-  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, withParam(Sg, Pm, R), Q, Seen, Fs, FL)
+  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, markLogged(withParam(Sg, Pm, R), Pm, R, condsOf(Sg)), P)
+  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, markLogged(withParam(Sg, Pm, R), Pm, R, condsOf(Sg)), Q, Seen, Fs, FL)
+
+  // A fork's mark is its branch's (k-rust-a8's ruling of 2026-12-02, SOUNDNESS, lane PRESID). The
+  // readings Sg are one Map for the whole search, and a fork's state is explore(.., T Q, ..): the
+  // queue Q holds the states of the other branches of a split (section 5b: a state under conditions,
+  // cst, stands for the models where its conditions hold). A mark (pResid's, a residual's
+  // definedness; pNarrow's, the live classes of an open number, kept as pLive) is made by evaluating
+  // a ground application under the state's conditions, and the evaluation reads the conditions only
+  // through their predicates (an equation's premise, premCondAt; a residual's \ceil, ceilHeld): what
+  // it records is true in every model of those predicates, and only there. At c27 (rule
+  // [t423-eq-premise-split]) k(a) is t13's residual under \not(P) and b under P: a mark made under
+  // \not(P), acting under P, applies a fact where it is false. So each mark is logged with the
+  // predicates of the state it was made under (markLogged; a mark made before any split, under no
+  // condition, with none), and where the search takes up a state under conditions C (the two rules of
+  // section 5b that read a cst, branchSg) the logged marks are dropped and only those whose
+  // predicates C's include are set again (markHolds): a mark made in a state is set in that state
+  // (the fork explores it again) and in every state reached from it, whose predicates carry its own
+  // (condSuccs, condCarry, dropCeils, condUnder, condsWith only add), and in no sibling branch, whose
+  // predicates carry the split's other side. The marks are listed, never read off the Map's keys, so
+  // no order of keys is read. pAnyNum, which a hypothesis's pNum also writes, is not dropped: a
+  // second open number anywhere in the run stays KK-EQ-S1 (a ticket, never a value).
+  syntax Param ::= "pMarkLog" [symbol(pMarkLog)]   // the marks the forks made, in order, each with its predicates
+  syntax KItem ::= markAt(Param, KItem, List) [symbol(markAt)]   // the fork's parameter, its reading, the predicates it was made under
+  syntax List ::= markLog(Map)      [function, total, symbol(markLog)]
+                | predsOf(CondSet)  [function, total, symbol(predsOf)]
+  syntax Param ::= markKey(Param)   [function, total, symbol(markKey)]
+  syntax Bool ::= markHolds(List, List) [function, total, symbol(markHolds)]
+  syntax Map ::= markLogged(Map, Param, KItem, CondSet) [function, total, symbol(markLogged)]
+               | branchSg(Map, CondSet)                 [function, total, symbol(branchSg)]
+               | marksDropped(Map, List)                [function, total, symbol(marksDropped)]
+               | marksKept(Map, List, List)             [function, total, symbol(marksKept)]
+               | marksAll(Map)                          [function, total, symbol(marksAll)]
+               | marksAllBy(Map, List)                  [function, total, symbol(marksAllBy)]
+               | markKept(Bool, Map, Param, KItem)      [function, total, symbol(markKept)]
+  rule markLog(Sg) => {Sg [ pMarkLog ] orDefault .List}:>List
+  rule predsOf(conds(_, Ps, _, _)) => Ps
+  rule predsOf(_) => .List [owise]
+  rule markKey(pNarrow(I, Id, _)) => pLive(I, Id)   // the key withParam writes the reading under
+  rule markKey(Pm) => Pm [owise]
+  rule markLogged(Sg, Pm, R, C) => Sg:Map [ pMarkLog <- markLog(Sg) ListItem(markAt(Pm, R, predsOf(C))) ]
+  // [presid-branch-scope]: a mark holds in a state whose predicates include those it was made under.
+  rule [presid-branch-scope]: markHolds(Ps, Ps0) => listHasAll(Ps, Ps0)
+  rule branchSg(Sg, C) => marksKept(marksDropped(Sg:Map [ pCond <- C ], markLog(Sg)), markLog(Sg), predsOf(C))
+  rule marksDropped(Sg, .List) => Sg
+  rule marksDropped(Sg, ListItem(markAt(Pm, _, _)) L) => marksDropped(removeAll(Sg, SetItem(markKey(Pm))), L)
+  rule marksDropped(Sg, ListItem(_) L) => marksDropped(Sg, L) [owise]
+  rule marksKept(Sg, .List, _) => Sg
+  rule marksKept(Sg, ListItem(markAt(Pm, R, Ps0)) L, Ps) => marksKept(markKept(markHolds(Ps, Ps0), Sg, Pm, R), L, Ps)
+  rule marksKept(Sg, ListItem(_) L, Ps) => marksKept(Sg, L, Ps) [owise]
+  rule markKept(true, Sg, Pm, R) => Sg:Map [ markKey(Pm) <- R ]
+  rule markKept(false, Sg, _, _) => Sg
+  // Every mark of every branch, as the readings held them before PRESID: read only where the run
+  // ends with its finals (names-no-datum, an observation that decides no end), whose finals are
+  // every branch's, each holding only its own branch's residuals.
+  rule marksAll(Sg) => marksAllBy(Sg, markLog(Sg))
+  rule marksAllBy(Sg, .List) => Sg
+  rule marksAllBy(Sg, ListItem(markAt(Pm, R, _)) L) => marksAllBy(markKept(true, Sg, Pm, R), L)
+  rule marksAllBy(Sg, ListItem(_) L) => marksAllBy(Sg, L) [owise]
 
   // The numbers an equation's open number may have, as far as they part the run. The value of f
   // reads an equation's number only through its order against the numbers of f's other equation
