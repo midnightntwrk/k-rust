@@ -1264,9 +1264,9 @@ mod kink_tier {
         let equality_steps = run_steps(&side, "MYSTR", &equality_state);
         // The sort's hook says what its values are: `MyStr [hook(STRING.String)]` is the finite
         // sequences of code points, one value per string and different strings different values
-        // (kk:t405-hook-attribute D). So `chrM`, `+M` and `==M`, hooked STRING.chr, concat and eq,
-        // have their STRING values at MyStr, and k-rust evaluates them there since 599988d350
-        // (FLOATBATCH, d8946b7fab). `chrM(937)` is "Ω", one code point; `chrM(206) +M chrM(169)`
+        // (kk:t405-hook-attribute D). k-rust reads the sort so since 599988d350 (FLOATBATCH,
+        // d8946b7fab): the STRING readers key on the hook, so `chrM`, `+M` and `==M`, hooked
+        // STRING.chr, concat and eq, are evaluated at MyStr as at String. `chrM(937)` is "Ω", one code point; `chrM(206) +M chrM(169)`
         // is "Î©", two code points, whose numbers are the bytes of Ω's UTF-8. Two different
         // strings: `done` holds two different values and `==M` is false.
         //
@@ -1298,9 +1298,9 @@ mod kink_tier {
             );
         }
         // kink's side is unchanged by the evaluation: the `done(X, X)` probe against
-        // `done("Ω", "Î©")`, and the relations between the two payloads' storages, stay undecided
-        // (kink decides no identity at a sort the solver abstracts). Undecided is sound; a decided
-        // equality of the two would be E-13 again, on kink's side.
+        // `done("Ω", "Î©")`, and the relations between the two payloads' storages, stay undecided,
+        // as before the evaluation. Undecided is sound (not decided absent); a decided equality of
+        // the two would be E-13 again, on kink's side.
         let path = paths_for(&side, &side, "MYSTR", &state, vec![]).remove(0);
         let spec = StepEventSpec {
             constructor: "probe".into(),
