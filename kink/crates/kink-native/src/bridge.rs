@@ -3400,7 +3400,8 @@ mod tests {
         let open = || {
             let mut leaf = leaf(H::Indeterminate, GROUND, U, 1);
             leaf.cause = Some(SearchFailureOutput::OpenPoint {
-                parameter: "bytes-negative-start".into(),
+                parameter: Some("bytes-negative-start".into()),
+                parameters: None,
                 rule: None,
                 term: None,
             });

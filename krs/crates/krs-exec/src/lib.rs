@@ -3532,14 +3532,19 @@ impl Semantics {
             None
         };
         let (state, resume) = self.reported(reached, start_readings, proposal, options.end_kast)?;
-        let open_point = match &leaf.cause {
-            Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
-                Some(parameter.clone())
-            }
-            _ => None,
+        let (open_point, open_points) = match &leaf.cause {
+            Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter,
+                parameters,
+                ..
+            }) => (parameter.clone(), parameters.clone()),
+            _ => (None, None),
         };
-        let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, open_point.is_some());
+        let reading_mode = ReadingModeReport::of(
+            options.reading_mode,
+            &readings,
+            open_point.is_some() || open_points.is_some(),
+        );
         Ok(RunReport {
             halt,
             steps: taken_steps,
@@ -3551,6 +3556,7 @@ impl Semantics {
             implementation_chosen_values,
             readings,
             open_point,
+            open_points,
             reading_mode,
             valueless,
             coverage,
@@ -5124,6 +5130,7 @@ fn prove_claim_within(
                 outcome: leaf.outcome.name().to_owned(),
                 detail: leaf.detail,
                 open_point: leaf.open_point,
+                open_points: leaf.open_points,
                 certified: leaf.certified,
                 vacuous: leaf.vacuous,
                 claim_steps: leaf.claim_steps,
@@ -5158,9 +5165,11 @@ fn prove_claim_within(
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
     let readings = readings.into_iter().collect::<Vec<_>>();
+    // Every parameter a leaf stopped open at, a leaf open at several together naming each.
     let open_points = leaves
         .iter()
-        .filter_map(|leaf| leaf.open_point.clone())
+        .flat_map(ProofLeaf::stopped_open_at)
+        .map(str::to_owned)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
@@ -5182,23 +5191,35 @@ fn prove_claim_within(
 
 /// The parameters at which states of a search stopped at a step depending on them, taking no
 /// reading of them (`incomplete`, the search's incomplete entries whose cause is
-/// `open-point`), sorted and each once ([`SearchReport::open_points`]).
+/// `open-point`; a stop open at several together names each), sorted and each once
+/// ([`SearchReport::open_points`]).
 fn search_open_points(
     incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
 ) -> Vec<String> {
     incomplete
         .iter()
-        .filter_map(|entry| match entry {
+        .flat_map(|entry| match entry {
             k_rust::backend::IncompleteSearchOutput::Indeterminate {
-                reason: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                reason:
+                    k_rust::backend::SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
             }
             | k_rust::backend::IncompleteSearchOutput::Simplification {
-                error: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                error:
+                    k_rust::backend::SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
-            } => Some(parameter.clone()),
-            _ => None,
+            } => k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref()),
+            _ => Vec::new(),
         })
+        .map(str::to_owned)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()

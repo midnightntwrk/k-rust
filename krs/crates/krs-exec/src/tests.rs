@@ -823,8 +823,14 @@ fn a_start_a_macro_expands_carries_the_macro_rules_readings_into_the_run() {
                 assert!(
                     matches!(
                         &leaf.cause,
-                        Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. })
-                            if parameter == PARAMETER
+                        Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                            parameter,
+                            parameters,
+                            ..
+                        }) if k_rust::backend::OpenPointNames::read(
+                            parameter.as_ref(),
+                            parameters.as_ref(),
+                        ) == [PARAMETER]
                     ),
                     "{program}: {:?}",
                     leaf.cause
@@ -1821,7 +1827,8 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
         unwritable: None,
     };
     let open = |parameter: &str| SearchFailureOutput::OpenPoint {
-        parameter: parameter.to_owned(),
+        parameter: Some(parameter.to_owned()),
+        parameters: None,
         rule: None,
         term: None,
     };

@@ -3828,13 +3828,27 @@ fn incomplete_cause(
                 budget.time_ms
             ),
             I::Indeterminate {
-                reason: SearchFailureOutput::OpenPoint { parameter, .. },
+                reason:
+                    SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
             }
             | I::Simplification {
-                error: SearchFailureOutput::OpenPoint { parameter, .. },
+                error:
+                    SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
-            } => format!("a step depending on {parameter}, taking no reading of it (open-point)"),
+            } => format!(
+                "a step depending on {}, taking no reading of it (open-point)",
+                k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                    .join(", ")
+            ),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {
                 error: SearchFailureOutput::StackExhausted,
@@ -4020,7 +4034,8 @@ mod tests {
         let stopped = IncompleteSearchOutput::Simplification {
             state: reached(configuration(), 0),
             error: SearchFailureOutput::OpenPoint {
-                parameter: "start-counter".into(),
+                parameter: Some("start-counter".into()),
+                parameters: None,
                 rule: None,
                 term: None,
             },
@@ -4586,7 +4601,8 @@ mod tests {
         // A strict search that stopped at an open point, at a step or in a state's
         // simplification, names the parameter it took no reading of.
         let open = || SearchFailureOutput::OpenPoint {
-            parameter: "mint-literal-out-of-range".into(),
+            parameter: Some("mint-literal-out-of-range".into()),
+            parameters: None,
             rule: None,
             term: None,
         };

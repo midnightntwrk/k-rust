@@ -4874,7 +4874,7 @@ fn a_base2string_rule_records_the_decided_letter_case() {
             assert_eq!(
                 open_points(&execution),
                 if reads {
-                    vec![(true, Some("base2string-letter-case"))]
+                    vec![(true, Some(vec!["base2string-letter-case"]))]
                 } else {
                     vec![(false, None)]
                 },
@@ -5126,7 +5126,7 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
 
 /// Of each leaf of `execution`, whether it stopped at an open point
 /// (`kink_native::bridge::open_point_leaf`) and the parameter its `open(<parameter>)` cause names.
-fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
+fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<Vec<&str>>)> {
     execution
         .leaves()
         .iter()
@@ -5134,9 +5134,14 @@ fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
             (
                 kink_native::bridge::open_point_leaf(leaf),
                 match &leaf.cause {
-                    Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
-                        Some(parameter.as_str())
-                    }
+                    Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    }) => Some(k_rust::backend::OpenPointNames::read(
+                        parameter.as_ref(),
+                        parameters.as_ref(),
+                    )),
                     _ => None,
                 },
             )

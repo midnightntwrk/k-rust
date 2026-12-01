@@ -928,9 +928,16 @@ pub struct RunReport {
     /// The parameter P where the run's path stopped at a step depending on P, taking no reading
     /// of it (strict mode, or an undecided parameter); the end may or may not differ between P's
     /// readings. Its `halt` is then `indeterminate` or `simplification-error` (krust's
-    /// `open(<parameter>)`). One path stops at one step, so one parameter. Omitted otherwise.
+    /// `open(<parameter>)`). One path stops at one step; a step open at several parameters
+    /// together names them in [`Self::open_points`] instead (k-rust's `OpenPointNames`).
+    /// Omitted otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_point: Option<String>,
+    /// The parameters, in the registry's row order, where the run's path stopped at a step open
+    /// at all of them together (it parts only where every one takes another reading than the one
+    /// that restores it), taking no reading of any (krust's `open(P, Q)`). Omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_points: Option<Vec<String>>,
     /// The reading mode and registry of a run that took a reading or stopped at such a step
     /// ([`ReadingModeReport`]), whose document is of a readings version ([`Self::schema`]);
     /// omitted otherwise.
@@ -1245,9 +1252,33 @@ pub struct ProofLeaf {
     pub detail: Option<String>,
     /// The parameter P of an `indeterminate` leaf that stopped at a step depending on P, taking
     /// no reading of it (k-rust's `ProofLeafOutput::open_point`); the leaf's end may or may not
-    /// differ between P's readings. Omitted on every other leaf.
+    /// differ between P's readings. Omitted on every other leaf, and on a leaf open at several
+    /// parameters together, which names them in [`Self::open_points`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_point: Option<String>,
+    /// The parameters, in the registry's row order, of an `indeterminate` leaf that stopped at a
+    /// step open at all of them together, taking no reading of any (k-rust's
+    /// `ProofLeafOutput::open_points`). Omitted on every other leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_points: Option<Vec<String>>,
+}
+
+impl ProofLeaf {
+    /// The parameters the leaf stopped open at, in the registry's row order: none, its one
+    /// `open_point`, or its several `open_points`.
+    #[must_use]
+    pub fn stopped_open_at(&self) -> Vec<&str> {
+        k_rust::backend::OpenPointNames::read(self.open_point.as_ref(), self.open_points.as_ref())
+    }
+}
+
+impl RunReport {
+    /// The parameters the run's path stopped open at, in the registry's row order: none, its one
+    /// `open_point`, or its several `open_points`.
+    #[must_use]
+    pub fn stopped_open_at(&self) -> Vec<&str> {
+        k_rust::backend::OpenPointNames::read(self.open_point.as_ref(), self.open_points.as_ref())
+    }
 }
 
 /// One provided hook of the definition a claim was proved in, and whether the claim's proof

@@ -968,7 +968,8 @@ impl AdaptedLeaf {
             Some(reading) => (
                 HaltClass::Indeterminate,
                 Some(SearchFailureOutput::OpenPoint {
-                    parameter: reading.parameter.clone(),
+                    parameter: Some(reading.parameter.clone()),
+                    parameters: None,
                     rule: None,
                     term: None,
                 }),
@@ -4717,7 +4718,8 @@ mod tests {
         assert_eq!(
             open.cause,
             Some(SearchFailureOutput::OpenPoint {
-                parameter: "int-pow-negative".to_owned(),
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
                 rule: None,
                 term: None,
             })
