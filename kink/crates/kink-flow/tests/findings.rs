@@ -174,6 +174,7 @@ fn search(dir: &Path) -> (Value, bool) {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     )
 }
