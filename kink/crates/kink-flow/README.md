@@ -2242,7 +2242,7 @@ Each text is quoted as Rust's `{:?}` prints it, which a TOML basic string holds 
 A search longer than 16 million cells (characters of `find` times characters searched) is not made, and the detail says so.
 The detail is the document's free text: a lock and the `verdicts` rendering keep the reason alone, so neither changes with it.
 
-## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]`
+## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked] [--cache DIR] | kink-flow run FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]`
 
 Runs the kill search: for each mutation of the list (in file order; with `--only`, only the named ones),
 is there a program of the corpus whose result the mutation changes?
@@ -2526,6 +2526,16 @@ A projection judged per program ("Kills under each projection") reads only the s
 ### The killer record, compile workers and memos
 
 `--lock FILE` names the corpus record, whose `[run]` section is the killer record: one recorded killer per killed mutation, kept while it still kills, which the search tries first ("The corpus record", which states the killer rule, when the section is written and what `--locked` compares).
+
+**The lock of a list run in parts (`run FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked]`).**
+A run of `--only` never writes the lock, since it judged only its selection.
+A list measured in parts (several `--only` runs, on one host or several) gets its lock from their documents, without running anything: `--from` builds the run of the whole list where the lock reads it (every mutation's row, in list order, with the parts' header and program rows) and settles `FILE` with it by the writer a whole run uses, clock rule included, so the section is the bytes `run --lock FILE` writes after a run of the whole list from the same record (`tests/lock.rs`, two halves against one whole run); with `--locked` it compares instead.
+A row is a function of its own mutation's resolution and of the run's inputs, not of what else `--only` selected, so parts compose where they share those inputs.
+Each run of `--only` records what composing needs (`selection`: the ids `--only` named, `list_sha256`, the identity of the written list, and `list`, every id the run judged, generated rows included, in list order); a document without it (one written before it) is refused.
+`--from` refuses, exit 2 and `FILE` untouched, with a reason naming the document and member or the mutation, unless every document is a run of `--only` of the list given (its `list_sha256`, and the same `list` in each), not stopped, not narrowed by `--program`, with an admitted specification and no `--verify` mismatch; agrees with the first on the specification (`spec.digest`, `spec.files`, `spec.execution_digest`), `kink`, `k_rust_revision`, `result_schema_version`, `profile`, `z3`, `work_factor`, `schedule`, `projections`, `projection_domains` and `definition`, and on each program's expectation verdict and whether the clock stopped its baseline; and the documents together hold every mutation of the list, a mutation two of them hold having the same verdict in each (status, reason, horizon, killer, `killed_by`, projection entries, the clock-stopped runs on the mutant).
+`kink_build` may differ between documents and each is printed: the section states no kink build, and the solver build it does state (`z3_version`, `z3_library_sha256`) is compared.
+Run the parts against the record `FILE` holds: each part tries the recorded killers first, so parts run against another record may name another killing program (still a lock the next run keeps, but not the whole run's bytes).
+The rules no mutation targets are not in the lock, and the output's `not_checked.untargeted_rules` says the parts did not compute them.
 
 **What it costs.** With a lock, a killed mutation whose cached outcomes are gone (a fresh checkout, a specification edit) costs one cell, its recorded killer's run; a survivor costs every program, with or without a lock.
 Adding a case runs, warm, only the new case for each survivor and nothing for a killed mutation, whose recorded killer still kills; with the full rendering as the lock, every mutation would run the new case.

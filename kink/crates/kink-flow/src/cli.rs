@@ -74,7 +74,8 @@ macro_rules! usage_line {
          [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
          [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
          FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
-         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow report \
+         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow run \
+         FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked] [--cache DIR] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
@@ -739,6 +740,13 @@ const RUN_OPTIONS: &[VerbOption] = &[
     option(
         "--locked",
         "with --lock: leave FILE unwritten, and exit 1 when the run would change it",
+    ),
+    option(
+        "--from DOCUMENT",
+        "with --lock: run nothing, and write FILE as a run of the whole list would, from the \
+         rows of these run documents of --only (repeatable): runs of the list's parts, on one \
+         host or several, of one specification, list, kink and budget, that together hold every \
+         mutation of the list; refused, FILE untouched, where they do not",
     ),
     option(
         "--compile-workers N",
@@ -2065,6 +2073,16 @@ pub fn run_command(
                 let status = completed(run_status(&document), ok);
                 return (document, status);
             }
+            // `--from`: compose the lock from runs of the list's parts, running nothing.
+            if !options.from.is_empty() {
+                let (document, ok) = crate::compose::command(manifest, mutations, options);
+                let status = if document["refused"].is_string() {
+                    EXIT_UNASKED
+                } else {
+                    completed(lock_status(&document), ok)
+                };
+                return (document, status);
+            }
             // `run_front` annotates every document it writes and returns.
             return match MutationList::read(mutations)
                 .and_then(|list| list.check_flow(manifest).map(|()| list))
@@ -2940,6 +2958,10 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--from" => {
+                let file = args.next().ok_or("--from needs a run document")?;
+                options.from.push(PathBuf::from(file));
+            }
             "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
             "--memory-reserve" if options.memory_reserve_kib.is_none() => {
                 options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
@@ -2954,6 +2976,27 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
         return Err(
             "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
         );
+    }
+    // `--from` runs nothing: it settles the lock with the parts' rows, so it needs a lock, and
+    // takes no option that chooses or runs work.
+    if !options.from.is_empty() {
+        if options.lock.is_none() {
+            return Err("--from writes the lock the documents decide: give --lock FILE".to_owned());
+        }
+        let conflict = [
+            (mode != RunMode::Search, "--verify or --baselines-only"),
+            (!options.only.is_empty(), "--only"),
+            (options.schedule != ScheduleMode::FirstKill, "--full"),
+            (options.selects_programs(), "--program or --programs-from"),
+            (output == Some(OutputFormat::Verdicts), "--output verdicts"),
+        ]
+        .into_iter()
+        .find_map(|(given, option)| given.then_some(option));
+        if let Some(option) = conflict {
+            return Err(format!(
+                "--from runs nothing and composes the lock from the documents' rows: drop {option}"
+            ));
+        }
     }
     if mode == RunMode::BaselinesOnly {
         if let Some(conflict) = crate::search::baselines_only_conflict(&options) {
