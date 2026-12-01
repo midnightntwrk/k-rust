@@ -1060,7 +1060,8 @@ labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 # read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
 # t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
 # Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both rules answer a residual
-# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1.
+# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
+# T525MUT); c1337-float-maxvalue-t525-p1x1 gives the same answer under both readings.
 [[default]]
 entry = "kk:t525-float-bounds-no-positive-datum"
 parameter = "float-thin-format-finite-data"
