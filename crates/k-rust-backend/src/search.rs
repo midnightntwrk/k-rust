@@ -125,9 +125,10 @@ use crate::{
     open_point::OpenPoint,
     rewrite::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
-        RewriteResult, TraceEntry, TraceKind, Truth, UndecidedStep, initial_definedness,
-        note_undefined_result, path_trace::PathTrace, predicates_truth, rewrite_step_restricted,
-        rewrite_step_with_options, simplify_result_pattern, stuck,
+        RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
+        UndecidedStep, initial_definedness, note_undefined_result, path_trace::PathTrace,
+        predicates_truth, rewrite_step_restricted, rewrite_step_with_options,
+        simplify_result_pattern, stuck,
     },
     rule::Predicate,
     simplify::{
@@ -1135,6 +1136,7 @@ fn search_graph_collecting(
             diagnostics: request_diagnostics.empty_like(),
             kind: QueuedStateKind::Rewritable,
             rule: None,
+            normalization: None,
             parent: None,
         };
         let request_readings = match &request_readings {
@@ -1239,6 +1241,7 @@ fn search_graph_collecting(
             mut diagnostics,
             kind,
             rule,
+            normalization: step_normalization,
             // Taken by `inherit` above.
             parent: _,
         } = work;
@@ -1259,22 +1262,30 @@ fn search_graph_collecting(
         // incomplete entry and successor derived from this state carries it. It is the work of
         // the rule that produced the state: a contradicted claim it observes names that rule.
         // One normalization in two phases: what a record the term phase observes rests on is
-        // asked from the constraints' phase on (`crate::path_facts::observed_from`).
+        // asked from the constraints' phase on (`crate::path_facts::observed_from`). Where the
+        // step that produced the state normalized it already, the state takes those phases, as
+        // an execution's successor does, instead of doing the work twice ([`step_phases`]).
+        let mut phases = step_phases(step_normalization.as_deref(), &state.pattern, definition);
         let normalization = crate::path_facts::marker();
-        let (simplified_constraints, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-            crate::path_facts::observed_by(
-                || rule.clone(),
-                || {
-                    simplify_predicates_with_solver(
-                        definition,
-                        &state.pattern.constraints,
-                        &[],
-                        SimplificationOptions::keep_partial(options.max_simplification_iterations),
-                        solver,
-                    )
-                },
-            )
-        });
+        let (simplified_constraints, emitted) = match phases.as_mut() {
+            Some(phases) => step_constraint_phase(phases),
+            None => crate::path_facts::collect_with_diagnostics(|| {
+                crate::path_facts::observed_by(
+                    || rule.clone(),
+                    || {
+                        simplify_predicates_with_solver(
+                            definition,
+                            &state.pattern.constraints,
+                            &[],
+                            SimplificationOptions::keep_partial(
+                                options.max_simplification_iterations,
+                            ),
+                            solver,
+                        )
+                    },
+                )
+            }),
+        };
         diagnostics.extend(&emitted);
         match simplified_constraints {
             Ok(Ok(constraints)) => state.pattern.constraints = constraints,
@@ -1301,30 +1312,35 @@ fn search_graph_collecting(
             ),
         }
         let pattern_before_simplification = state.pattern.clone();
-        let (simplified_term, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-            crate::path_facts::observed_from(
-                normalization,
-                || rule.clone(),
-                || {
-                    let simplified = simplify_with_solver(
-                        definition,
-                        &state.pattern.term,
-                        &state.pattern.constraints,
-                        SimplificationOptions::keep_partial(options.max_simplification_iterations),
-                        solver,
-                    );
-                    // A successor's term is the result term its step built.
-                    if let Ok(Ok(simplified)) = &simplified {
-                        note_undefined_result(
+        let (simplified_term, emitted) = match phases.and_then(|phases| phases.term) {
+            Some((simplified, emitted)) => (Ok(Ok(simplified)), emitted),
+            None => crate::path_facts::collect_with_diagnostics(|| {
+                crate::path_facts::observed_from(
+                    normalization,
+                    || rule.clone(),
+                    || {
+                        let simplified = simplify_with_solver(
+                            definition,
                             &state.pattern.term,
                             &state.pattern.constraints,
-                            simplified,
+                            SimplificationOptions::keep_partial(
+                                options.max_simplification_iterations,
+                            ),
+                            solver,
                         );
-                    }
-                    simplified
-                },
-            )
-        });
+                        // A successor's term is the result term its step built.
+                        if let Ok(Ok(simplified)) = &simplified {
+                            note_undefined_result(
+                                &state.pattern.term,
+                                &state.pattern.constraints,
+                                simplified,
+                            );
+                        }
+                        simplified
+                    },
+                )
+            }),
+        };
         diagnostics.extend(&emitted);
         match simplified_term {
             Ok(Ok(simplified)) => {
@@ -1918,6 +1934,11 @@ struct SearchWorkState {
     /// state's normalization is that rule's work, so a contradicted claim it observes names it
     /// (`crate::path_facts::observed_by`).
     rule: Option<crate::path_facts::ObservingRule>,
+    /// The normalization the step that produced this state did of it
+    /// (`AppliedRule::normalized`), which the state's own normalization takes where it stands
+    /// for it (`SuccessorNormalization::search_phases`); `None` for an initial state and a
+    /// remainder, and where the step did none.
+    normalization: Option<Arc<SuccessorNormalization>>,
     /// The state this one was derived from by a step, as the deduplication kept it
     /// ([`KeptState`]): the path facts of the duplicates dropped for it are on this state's path
     /// too. `None` for an initial state.
@@ -2286,6 +2307,7 @@ fn next_search_work_state(
     }
     let observation = observation_log.append_applied(observation, &applied, observation_options);
     let rule = Some(applied.observing_rule());
+    let normalization = applied.normalized.0.clone();
     let state = next_state(
         depth,
         &mut RetainedTrace::new(&mut trace, retain_trace),
@@ -2299,8 +2321,39 @@ fn next_search_work_state(
         diagnostics,
         kind: QueuedStateKind::Rewritable,
         rule,
+        normalization,
         parent: None,
     }
+}
+
+/// The phases of the normalization `normalization`, the one the step that produced a state did
+/// of it (`AppliedRule::normalized`), that the state's own normalization in a search takes
+/// instead of doing them again: the step's work stands for the state's where it ran on the input
+/// the state's would (`SuccessorNormalization::search_phases`), as an execution's successor
+/// takes it (`Producer::normalization`). Its diagnostics are the state's, emitted once, by the
+/// step, as an execution's successor's are; so is a contradicted claim it observed, under the
+/// rule that produced the state (the step's normalization is that rule's work, as the state's
+/// is). `None` where the step did none, or one of another pattern.
+fn step_phases(
+    normalization: Option<&SuccessorNormalization>,
+    pattern: &Pattern,
+    definition: &BackendDefinition,
+) -> Option<SearchPhases> {
+    normalization?.search_phases(pattern, definition.sort_graph())
+}
+
+/// The constraint phase of `phases`, in the form a search's own constraint simplification
+/// returns it, leaving its term phase.
+fn step_constraint_phase(
+    phases: &mut SearchPhases,
+) -> (
+    Stoppable<Result<Vec<Predicate>, SimplificationError>>,
+    Vec<BackendDiagnostic>,
+) {
+    (
+        Ok(Ok(std::mem::take(&mut phases.constraints))),
+        std::mem::take(&mut phases.constraint_diagnostics),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2339,6 +2392,7 @@ fn remaining_search_work_state(
         diagnostics,
         kind,
         rule: None,
+        normalization: None,
         parent: None,
     }
 }
@@ -2493,6 +2547,7 @@ fn search_paths_collecting(
         diagnostics: PathDiagnostics::new_request(),
         kind: QueuedStateKind::Rewritable,
         rule: None,
+        normalization: None,
     };
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
@@ -2593,22 +2648,33 @@ fn search_paths_collecting(
         // produced the state, as in the state-set search.
         let rule = path.rule.clone();
         // One normalization in two phases: what a record the term phase observes rests on is
-        // asked from the constraints' phase on (`crate::path_facts::observed_from`).
+        // asked from the constraints' phase on (`crate::path_facts::observed_from`). The step's
+        // normalization of the state stands for it where it can, as in the state-set search.
+        let mut phases = step_phases(
+            path.normalization.take().as_deref(),
+            &path.state.pattern,
+            definition,
+        );
         let normalization = crate::path_facts::marker();
-        let (simplified_constraints, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-            crate::path_facts::observed_by(
-                || rule.clone(),
-                || {
-                    simplify_predicates_with_solver(
-                        definition,
-                        &path.state.pattern.constraints,
-                        &[],
-                        SimplificationOptions::keep_partial(options.max_simplification_iterations),
-                        solver,
-                    )
-                },
-            )
-        });
+        let (simplified_constraints, emitted) = match phases.as_mut() {
+            Some(phases) => step_constraint_phase(phases),
+            None => crate::path_facts::collect_with_diagnostics(|| {
+                crate::path_facts::observed_by(
+                    || rule.clone(),
+                    || {
+                        simplify_predicates_with_solver(
+                            definition,
+                            &path.state.pattern.constraints,
+                            &[],
+                            SimplificationOptions::keep_partial(
+                                options.max_simplification_iterations,
+                            ),
+                            solver,
+                        )
+                    },
+                )
+            }),
+        };
         path.diagnostics.extend(&emitted);
         match simplified_constraints {
             Ok(Ok(constraints)) => path.state.pattern.constraints = constraints,
@@ -2622,30 +2688,35 @@ fn search_paths_collecting(
             Err(stop) => publish_stop!(stop),
         }
         let pattern_before_simplification = path.state.pattern.clone();
-        let (simplified_term, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-            crate::path_facts::observed_from(
-                normalization,
-                || rule.clone(),
-                || {
-                    let simplified = simplify_with_solver(
-                        definition,
-                        &path.state.pattern.term,
-                        &path.state.pattern.constraints,
-                        SimplificationOptions::keep_partial(options.max_simplification_iterations),
-                        solver,
-                    );
-                    // A successor's term is the result term its step built.
-                    if let Ok(Ok(simplified)) = &simplified {
-                        note_undefined_result(
+        let (simplified_term, emitted) = match phases.and_then(|phases| phases.term) {
+            Some((simplified, emitted)) => (Ok(Ok(simplified)), emitted),
+            None => crate::path_facts::collect_with_diagnostics(|| {
+                crate::path_facts::observed_from(
+                    normalization,
+                    || rule.clone(),
+                    || {
+                        let simplified = simplify_with_solver(
+                            definition,
                             &path.state.pattern.term,
                             &path.state.pattern.constraints,
-                            simplified,
+                            SimplificationOptions::keep_partial(
+                                options.max_simplification_iterations,
+                            ),
+                            solver,
                         );
-                    }
-                    simplified
-                },
-            )
-        });
+                        // A successor's term is the result term its step built.
+                        if let Ok(Ok(simplified)) = &simplified {
+                            note_undefined_result(
+                                &path.state.pattern.term,
+                                &path.state.pattern.constraints,
+                                simplified,
+                            );
+                        }
+                        simplified
+                    },
+                )
+            }),
+        };
         path.diagnostics.extend(&emitted);
         match simplified_term {
             Ok(Ok(simplified)) => {
@@ -2957,6 +3028,8 @@ struct PathSearchState {
     kind: QueuedStateKind,
     /// The rule whose step produced this state, as for `SearchWorkState::rule`.
     rule: Option<crate::path_facts::ObservingRule>,
+    /// The step's normalization of this state, as for `SearchWorkState::normalization`.
+    normalization: Option<Arc<SuccessorNormalization>>,
 }
 
 impl PathSearchState {
@@ -2996,6 +3069,7 @@ fn next_path_state(
     path.observation =
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
+    path.normalization = applied.normalized.0.clone();
     let written = std::mem::take(&mut path.state.written);
     path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
@@ -3027,6 +3101,7 @@ fn remaining_path_state(
     path.state = remaining_state(path.state.depth, &mut path.trace, written, remainder);
     path.kind = kind;
     path.rule = None;
+    path.normalization = None;
     path
 }
 
@@ -6080,6 +6155,7 @@ mod tests {
             diagnostics: PathDiagnostics::new_request(),
             kind: QueuedStateKind::Rewritable,
             rule: None,
+            normalization: None,
             parent: None,
         };
         let mut frontier = SearchFrontier::with_capacity(4);

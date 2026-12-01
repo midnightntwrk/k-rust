@@ -1296,6 +1296,21 @@ impl StackStopCount {
                 .map_or_else(OperationRecord::default, Cell::get)
         })
     }
+
+    /// Closes the count, adding to the enclosing record what it recorded but its stops for lack
+    /// of native stack (a hook module's host-dependent exhaustion among them): for work set aside whose stops the work that replaces it meets again and
+    /// counts there (`step::successor_introduced_count`, whose successor normalizes itself), so
+    /// that each is counted once.
+    pub(crate) fn withdraw(self) {
+        REGISTRY.with(|registry| {
+            if let Some(record) = &registry.borrow().record {
+                record.set(OperationRecord {
+                    stack_stops: 0,
+                    ..record.get()
+                });
+            }
+        });
+    }
 }
 
 impl Drop for StackStopCount {

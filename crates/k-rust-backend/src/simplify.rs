@@ -9987,7 +9987,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        point: symbol.attributes.constructor_count_point(),
                         term: term.clone(),
                     }
                     .into());
@@ -11965,7 +11965,8 @@ fn instances_to_scan<'r>(
         (EquationRule<'r>, Vec<Instance>, SetAsideRequires),
     >,
 > {
-    let (rule, instances) = equation_instances(definition, rule, term, known_predicates);
+    let (rule, instances) =
+        equation_instances_counting(definition, rule, term, known_predicates, CountsAsked::Used);
     if !matches!(instances, EquationInstances::NotMatched(_)) {
         // The left-hand side matched, or its matching is undecided: whatever the scan then
         // decides, the equation competed at this application (`crate::coverage`).
@@ -12163,7 +12164,13 @@ fn apply_literal_equation_instance(
             ConditionIndeterminacy::ImplicationIndeterminate,
         ));
     }
-    match classify_equation_instance(rule, term, substitution, Bindings::Forced) {
+    match classify_equation_instance(
+        rule,
+        term,
+        substitution,
+        Bindings::Forced,
+        CountsAsked::Matched,
+    ) {
         Instance::Usable(substitution) => {
             if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
                 return attempt;
@@ -12183,6 +12190,7 @@ fn apply_literal_equation_instance(
                 rule,
                 term,
                 instance,
+                crate::matching::OwedCounts::none(),
                 known_predicates,
                 options,
                 active_conditions,
@@ -12359,7 +12367,8 @@ pub(crate) enum Instance {
     /// (`matching::instance_missing_one_value`, constructor-term-value-count in a strict run):
     /// every use of the equation stops there, naming the point, at the subject, as
     /// [`hookless_equation_attempt`] stops at a hookless literal. Work that withholds the point
-    /// reads [`Self::NonFunctionalBinding`] instead.
+    /// reads [`Self::NonFunctionalBinding`] instead. The function scan asks a constructor's count
+    /// not here but where the instance's outcome rests on it ([`owed_counts_verdict`]).
     Open {
         point: crate::open_point::OpenPoint,
         term: Term,
@@ -12416,6 +12425,33 @@ pub(crate) fn equation_instances<'r>(
     rule: &'r RewriteRule,
     term: &Term,
     known_predicates: &[Predicate],
+) -> (EquationRule<'r>, EquationInstances) {
+    equation_instances_counting(
+        definition,
+        rule,
+        term,
+        known_predicates,
+        CountsAsked::Matched,
+    )
+}
+
+/// Where an instance's constructor counts (`matching::instance_one_value_owing`) are asked.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CountsAsked {
+    /// Where the instance is classified, before anything is decided of it.
+    Matched,
+    /// Where its outcome rests on them, once its `requires` is decided
+    /// ([`apply_equation_instance`]): the function scan's.
+    Used,
+}
+
+/// [`equation_instances`], asking the instances' constructor counts as `counts` says.
+fn equation_instances_counting<'r>(
+    definition: &BackendDefinition,
+    rule: &'r RewriteRule,
+    term: &Term,
+    known_predicates: &[Predicate],
+    counts: CountsAsked,
 ) -> (EquationRule<'r>, EquationInstances) {
     let rule = match rename_apart(rule, &term.attributes().variables, known_predicates) {
         Some((renamed, _)) => EquationRule::Renamed(Box::new(renamed)),
@@ -12480,7 +12516,13 @@ pub(crate) fn equation_instances<'r>(
     let instances = substitutions
         .into_iter()
         .map(|(substitution, collection_bindings)| {
-            classify_equation_instance(&rule, term, substitution, bindings.max(collection_bindings))
+            classify_equation_instance(
+                &rule,
+                term,
+                substitution,
+                bindings.max(collection_bindings),
+                counts,
+            )
         })
         .chain(undecided.then_some(Instance::Undecided))
         .collect();
@@ -12493,6 +12535,7 @@ fn classify_equation_instance(
     term: &Term,
     substitution: Substitution,
     bindings: Bindings,
+    counts: CountsAsked,
 ) -> Instance {
     if substitution
         .keys()
@@ -12523,9 +12566,19 @@ fn classify_equation_instance(
         // evaluator would use: the instance uses a binding twice or in a predicate, and is the
         // equation's instance with the bound pattern written in place of the variable only
         // where that pattern denotes at most one element. Where the run's scope stopped at the
-        // fact, taking no reading, the instance stops there ([`Instance::Open`]).
+        // fact, taking no reading, the instance stops there ([`Instance::Open`]). Where the
+        // counts are asked once the instance is decided ([`CountsAsked::Used`]), only a fact
+        // missing whatever a constructor's reading says is asked here.
         let stops = crate::open_point::stops();
-        if crate::matching::instance_missing_one_value(rule, &substitution).is_none() {
+        let missing = match counts {
+            CountsAsked::Matched => {
+                crate::matching::instance_missing_one_value(rule, &substitution)
+            }
+            CountsAsked::Used => {
+                crate::matching::instance_one_value_owing(rule, &substitution).err()
+            }
+        };
+        if missing.is_none() {
             Instance::Usable(substitution)
         } else if let Some(point) = crate::open_point::stopped_since(&stops) {
             Instance::Open {
@@ -12557,17 +12610,62 @@ fn apply_equation_instance(
     if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
         return attempt;
     }
+    // The constructor counts the instance owes, asked where its outcome rests on them
+    // ([`owed_counts_verdict`]). The classification asked a fact missing whatever their readings
+    // say ([`CountsAsked::Used`]).
+    let owed = crate::matching::instance_counts_owed(rule, &substitution)
+        .unwrap_or_else(|_| crate::matching::OwedCounts::none());
     let instance = equation_instance(definition, rule, term, substitution)?;
     apply_prepared_equation_instance(
         definition,
         rule,
         term,
         instance,
+        owed,
         known_predicates,
         options,
         active_conditions,
         solver,
     )
+}
+
+/// How the verdict of an instance's `requires` answers the constructor counts the instance owes
+/// (`owed`, [`crate::matching::instance_counts_owed`]): a verdict that it holds uses the
+/// instance, and a refutation where `owed.refutation_rests` rests on them, so each asks them: read,
+/// the verdict is kept; a strict run stops at the first not taken, naming `term`; and work that
+/// withholds the point leaves the binding unjustified
+/// ([`ConditionIndeterminacy::NonFunctionalBinding`]). Any other verdict asks nothing: a
+/// refutation that carries to every element of the bound patterns holds in every reading of
+/// their counts, and an undecided verdict decides nothing (ruling a8, the equation-instance site
+/// of kk:t400-ctor-functional).
+#[inline(never)]
+fn owed_counts_verdict(
+    owed: crate::matching::OwedCounts,
+    term: &Term,
+    verdict: EquationCondition,
+) -> SimplifyResult<EquationCondition> {
+    let rests = match verdict {
+        EquationCondition::Satisfied(_) => true,
+        EquationCondition::Refuted => owed.refutation_rests,
+        EquationCondition::Indeterminate(_) => false,
+    };
+    if !rests || owed.resting.is_empty() {
+        return Ok(verdict);
+    }
+    let stops = crate::open_point::stops();
+    if crate::matching::missing_constructor_one_value(&owed.resting).is_none() {
+        Ok(verdict)
+    } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+        Err(SimplificationError::OpenPoint {
+            point,
+            term: term.clone(),
+        }
+        .into())
+    } else {
+        Ok(EquationCondition::Indeterminate(
+            ConditionIndeterminacy::NonFunctionalBinding,
+        ))
+    }
 }
 
 /// The attempt of the equation `rule` at `term` under `substitution` where the instance rests on
@@ -12716,6 +12814,7 @@ fn apply_prepared_equation_instance(
     rule: &RewriteRule,
     term: &Term,
     instance: EquationInstance,
+    owed: crate::matching::OwedCounts,
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
@@ -12741,6 +12840,7 @@ fn apply_prepared_equation_instance(
         active_conditions,
         solver,
     )?;
+    let verdict = owed_counts_verdict(owed, term, verdict)?;
     let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::ContextDependent),

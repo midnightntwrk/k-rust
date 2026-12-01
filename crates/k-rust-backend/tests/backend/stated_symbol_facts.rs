@@ -39,11 +39,13 @@ fn internalize(source: &str) -> Result<BackendDefinition, DefinitionError> {
 }
 
 /// A kompiled text writes the one-value sentence (form F1) of every symbol it declares
-/// `constructor{}()` but the prelude's `kseq` and `dotk`, so kk:t400-ctor-functional's reading
-/// `one-value` is asked only at those two
-/// (`SymbolAttributes::one_value_rests_on_constructor_reading`): the premise of recording
-/// `constructor-term-value-count` where a step uses a constructor's at most one value and
-/// nowhere else. Checked on a committed kompiled text, every declaration read from its syntax.
+/// `constructor{}()` but the prelude's `kseq` and `dotk`. The written sentence exempts no
+/// constructor kk:t400-ctor-functional's reader's test selects from that row's `one-value`
+/// (ruling a8 (ii): under `at-least-one` it states its at-least part alone), so a step that
+/// uses a constructor's at most one value asks the reading at every selected constructor and
+/// at those two, which no sentence states it of
+/// (`SymbolAttributes::one_value_rests_on_constructor_reading`). Checked on a committed
+/// kompiled text, every declaration read from its syntax.
 #[test]
 fn a_kompiled_text_states_the_one_value_of_every_constructor_but_kseq_and_dotk() {
     let text = include_str!(

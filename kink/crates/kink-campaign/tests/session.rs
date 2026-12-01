@@ -222,6 +222,7 @@ impl<'a> Inputs<'a> {
             module: self.module,
             observation: self.observation,
             classify: self.classify,
+            tickets: None,
             tests: self.tests,
             budget: self.budget,
         }

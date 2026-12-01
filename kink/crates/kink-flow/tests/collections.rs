@@ -68,6 +68,7 @@ fn campaigns(name: &str, rows: &[Row]) {
             module: &module,
             observation: &[],
             classify: &all_normal,
+            tickets: None,
             tests: &tests,
             budget: execution_budget(manifest.budget),
         };

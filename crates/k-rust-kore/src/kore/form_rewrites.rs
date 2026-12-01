@@ -592,10 +592,19 @@ const EVALUATED_MARKS: [&str; 11] = [
 /// `functional` (each application denotes one element, as a constructor's does), `injective`
 /// (which freeness implies), and attributes that say how the symbol is written or where it came
 /// from and state nothing of its interpretation.
-const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
+///
+/// `cell` is among the latter: it marks the symbol as that of a configuration's cell and states
+/// no sentence of the theory; what a cell symbol is, a constructor or otherwise, is stated by its
+/// other attributes and the text's axioms (kk:t759-cell-attribute [ruling]). It carries the
+/// cell-collection convention, which is keyed on the mark's presence alone
+/// (kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, kk:t446-cell-collection-nojunk-erratum
+/// [ruling.kore] (1)); a rewrite here adds marks and removes none, so the convention reads the
+/// text written as it read the input.
+const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 18] = [
     "total",
     "functional",
     "injective",
+    CELL,
     "klabel",
     "symbol'Kywd'",
     "format",
@@ -626,7 +635,7 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
 /// - the `hooked-symbol` keyword, or an attribute of [`EVALUATED_MARKS`]: left as it is and
 ///   reported in `left`, since its applications are evaluated and it is no free constructor;
 /// - otherwise, where every attribute is one a free constructor is consistent with (`total`,
-///   `functional`, `injective`, and attributes about how the symbol is written): marked.
+///   `functional`, `injective`, `cell`, and attributes about how the symbol is written): marked.
 ///
 /// # Errors
 ///
@@ -907,6 +916,7 @@ const ANYWHERE: &str = "anywhere";
 const UNIT: &str = "unit";
 const IDEM: &str = "idem";
 const ASSOC: &str = "assoc";
+const CELL: &str = "cell";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
 /// declarations, as far as its constructors and total functions go: every byte of the input kept,
@@ -2254,7 +2264,8 @@ fn subsort_closure(
 /// about how the symbol is written or where it came from (t197-overload-ctor sentence 135;
 /// k2lean/tests/fixtures/overload, module OVERLOAD, sentences 284 and 285). So neither
 /// `constructor{}()` nor `total{}()`, which kompile does not write on one, nor `function{}()` or
-/// another mark of evaluation.
+/// another mark of evaluation. Nor `cell{}()`: no text read here declares an anywhere symbol a
+/// cell's, so that declaration is not one kompile is shown to write.
 fn is_kompile_anywhere(hooked: bool, attributes: &Attributes) -> bool {
     !hooked
         && [ANYWHERE, FUNCTIONAL, INJECTIVE]
@@ -2263,7 +2274,10 @@ fn is_kompile_anywhere(hooked: bool, attributes: &Attributes) -> bool {
         && attributes.0.iter().all(|pattern| match pattern {
             Pattern::Application { symbol, .. } => {
                 let name = symbol.name.as_str();
-                name == ANYWHERE || (name != TOTAL && CONSTRUCTOR_CONSISTENT_MARKS.contains(&name))
+                name == ANYWHERE
+                    || (name != TOTAL
+                        && name != CELL
+                        && CONSTRUCTOR_CONSISTENT_MARKS.contains(&name))
             }
             _ => false,
         })
@@ -3286,7 +3300,8 @@ pub fn terminate_equation_arguments(
 /// The rewrite rests on the matching-logic law, not on a measurement. For an element variable
 /// `X`, `\and{S}(P, X)` denotes `P ∩ {X}`, so `X ∈ P ∩ {X}` exactly where `X ∈ P`. The empirical
 /// check a8's card asks for, a backend answering the original and the rewritten text alike, is
-/// weak at the two controls this reaches (c24, c840). The Haskell leg refuses both texts alike
+/// weak at the two controls it was made at (c24, c840; the controls this reaches now are pinned
+/// in k-rust-napi's tests/form_rewrites.rs). The Haskell leg refuses both texts alike
 /// (it cannot hold a constrained final), so the agreement compares two refusals. A comparison of
 /// the raw solutions is owed once that leg can hold a constrained final.
 ///
@@ -4316,6 +4331,50 @@ mod tests {
             }) => {
                 assert_eq!(sentence, 1);
                 assert!(reason.contains("carries memo{}()"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    /// `cell{}()` states nothing of the symbol (kk:t759-cell-attribute): a symbol carrying it alone
+    /// is marked, the mark kept; the same declaration with an attribute the classification does
+    /// not know in its place is refused. An anywhere symbol carrying it is not kompile's.
+    #[test]
+    fn a_cell_mark_states_nothing_of_the_symbol_and_an_unknown_one_in_its_place_refuses() {
+        let cell = module("  sort S{} []\n  symbol y{}(S{}) : S{} [cell{}()]\n");
+        let first = marked(&cell);
+        assert_eq!(
+            first.text,
+            module(
+                "  sort S{} []\n  symbol y{}(S{}) : S{} [cell{}(), constructor{}(), \
+                 functional{}(), injective{}()]\n"
+            )
+        );
+        assert_eq!(first.hypothesis, Some(FREE_CONSTRUCTOR_HYPOTHESIS));
+        assert!(first.left.is_empty());
+        let other = module("  sort S{} []\n  symbol y{}(S{}) : S{} [cellName{}()]\n");
+        match mark_free_constructors(&other) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 1);
+                assert!(reason.contains("carries cellName{}()"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        let anywhere = |extra: &str| {
+            module(&format!(
+                "  sort S{{}} []\n  symbol g{{}}() : S{{}} [anywhere{{}}(), functional{{}}(), \
+                 injective{{}}(){extra}]\n"
+            ))
+        };
+        assert!(kompile_shape(&anywhere("")).is_ok());
+        match kompile_shape(&anywhere(", cell{}()")) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 1);
+                assert!(reason.contains("not declared as kompile declares an anywhere symbol"));
             }
             other => panic!("expected a refusal, got {other:?}"),
         }

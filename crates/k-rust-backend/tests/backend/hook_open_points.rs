@@ -6658,11 +6658,20 @@ mod cell_set_overlap {
 
     const HOOK_CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
     const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+    /// kk:t400-ctor-functional's `one-value`. The join of `<x> 1 </x>` with itself has no value
+    /// under `hook-carries` only because its two occurrences are read as one element: that
+    /// identity between occurrences holds where `<x> 1 </x>` denotes at most one element, and
+    /// `<x>` is a constructor the reader's test selects, its one-value sentence (form F1) written,
+    /// so the concatenation's check of equal instances rests on t400's `one-value` (ruling a8:
+    /// a site asks the count where its answer turns on identity between occurrences). At
+    /// `two(1, 2)` the instances differ by their values, which reads no count.
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
     /// `fallback` at `join`'s priority. At `two(1, 1)` the join of `<x> 1 </x>` with itself has
     /// no value under `hook-carries`, so `join` gives no successor, and `fallback`, which
     /// applies beside it, gives `done`: a default-mode run ends at `done` with the collection
-    /// empty, recording the reading; a strict run stops at the step, at `two(1, 1)`, naming the
+    /// empty, recording the reading beside [`ONE_VALUE`]; a strict run stops at the step, at
+    /// `two(1, 1)`, naming the
     /// point. At `two(1, 2)` the instances differ and `join` steps in both modes beside
     /// `fallback`, taking no reading.
     #[test]
@@ -6671,7 +6680,7 @@ mod cell_set_overlap {
         let done = printed(&definition, &top("done{}()", &[]));
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Default),
-            [(done.clone(), vec![HOOK_CARRIES], Halt::Other)]
+            [(done.clone(), vec![ONE_VALUE, HOOK_CARRIES], Halt::Other)]
         );
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Strict),
@@ -6699,7 +6708,8 @@ mod cell_set_overlap {
     /// its right side has no value under `hook-carries`; under `applied-blocks`, the registry's
     /// default for rule-blocks-with-undefined-result, the applied `join` still blocks
     /// `fallback`, so the configuration has no successor: a default-mode run ends there, at
-    /// `join`'s step with no successor, recording both readings; a strict run stops at the step,
+    /// `join`'s step with no successor, recording both readings beside [`ONE_VALUE`]; a strict
+    /// run stops at the step,
     /// naming hook-at-declared-sort. At `two(1, 2)` `join` steps and blocks `fallback` in both
     /// modes, taking no reading.
     #[test]
@@ -6710,7 +6720,7 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Default),
             [(
                 start.clone(),
-                vec![HOOK_CARRIES, APPLIED_BLOCKS],
+                vec![ONE_VALUE, HOOK_CARRIES, APPLIED_BLOCKS],
                 Halt::Undefined(Some("join".to_owned()))
             )]
         );
