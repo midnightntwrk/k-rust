@@ -16068,10 +16068,7 @@ module KORE-NATIVE
   // symbol is none of Range's constructors (kk:t761's foreign element, KK-WAVE0-S2-RANGE-ARG).
   // Alternatives: by-kywd, t790-by-kywd-taken-range (the constructor where symbol'Kywd' names it);
   // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part
-  // rmParted, which only that mutant reaches: rest's statement gives the hooks' applications at such
-  // a range no stated value, so a range read there is the marker evRangeRest, and the application
-  // that reads it stays, a residual of unknown definedness (rmStand, rmRestBy, rmOn; lane COLLRESID2;
-  // before it, KK-WAVE0-S2-RANGE-MARKS)).
+  // rmParted, KK-WAVE0-S2-RANGE-MARKS, which only that mutant reaches).
   syntax RMark ::= "rmIsRange" [symbol(rmIsRange)] | "rmNotRange" [symbol(rmNotRange)] | "rmParted" [symbol(rmParted)]
   syntax RMark ::= rangeMark(Ctx, KoreSymbolId) [function, total, symbol(rangeMark)]
                  | rmMarks(Bool, Bool)         [function, total, symbol(rmMarks)]
@@ -16119,7 +16116,7 @@ module KORE-NATIVE
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRangeAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), V:KorePattern)
     => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
-  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evRangeRest)   // t790's rest: the applications at it have no stated value (lane COLLRESID2)
+  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evStop(unsupported(ticketRangeMarks())))
   rule rmRangeAt(_, _, _, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
   rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
@@ -16238,7 +16235,7 @@ module KORE-NATIVE
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
-  rule rmRngAt(rmParted, _, _, _) => rrStop(evRangeRest)   // as rmRangeAt's (lane COLLRESID2)
+  rule rmRngAt(rmParted, _, _, _) => rrStop(evStop(unsupported(ticketRangeMarks())))
   rule rmRngAt(_, _, _, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
   rule rmRngBy(rkStop(E), _, rk(_), _, _) => rrStop(E)
