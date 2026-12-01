@@ -11189,7 +11189,8 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
         // zero-divisor, a reading only a run records, so the fold leaves them as written; a NaN
-        // dividend and a finite binary32 quotient stand in.
+        // dividend and a finite binary32 quotient stand in. `NaN /Float 2.0` is the point
+        // float-arith-nan-operand (kk:t837), a reading only a run records too ([`FOLD_LEAVES`]).
         &[
             &["1.0", "3.0"],
             &["NaN", "2.0"],
@@ -11676,6 +11677,12 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.0", "3.0"],
         Some("float-inexact-arithmetic-rounding=nearest-even"),
         r#"\dv{SortFloat{}}("3.3333333333333331e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.div",
+        &["NaN", "2.0"],
+        Some("float-arith-nan-operand=nan-propagates"),
+        r#"\dv{SortFloat{}}("NaNp53x11")"#,
     ),
     (
         "FLOAT.mul",

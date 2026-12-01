@@ -3617,6 +3617,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
         OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
         OpenPoint::FLOAT_REM_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_NAN_OPERAND,
         OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,

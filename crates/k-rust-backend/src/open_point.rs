@@ -536,6 +536,16 @@ open_points! {
     /// format's NaN.
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
 
+    /// kk:t837-float-arith-nan-operand: `+Float`, `-Float`, `*Float` and `/Float` with a NaN
+    /// operand, two operands of one format, but `NaN /Float 0.0` and `NaN /Float -0.0`, which
+    /// stay [`Self::FLOAT_ZERO_DIVISOR`]'s (the entry's (5)) (`builtin::float`). No sentence
+    /// names a value there or writes its absence: [`NAN_PROPAGATES`], the registry's default,
+    /// gives a NaN of the operands' format, [`NAN_NO_VALUE`] no value. At two formats the
+    /// application reads this point and then [`Self::FLOAT_ARITH_MIXED_FORMATS`] for the
+    /// result's format (a8's ruling, 2026-12-01), at `^Float` too; `^Float` at one format has no
+    /// evaluator, so no step reads the point there.
+    pub const FLOAT_ARITH_NAN_OPERAND: Self = Self::at("float-arith-nan-operand");
+
     /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
     /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
     /// format, nor says have no value (`builtin::float`). The registry decides the row's default
@@ -1377,6 +1387,16 @@ pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
 /// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
 /// operand is a NaN of the operands' format".
 pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t837-float-arith-nan-operand's reading `nan-propagates`, the registry's default at
+/// float-arith-nan-operand: at a NaN operand, two operands of one format, `+Float`, `-Float`,
+/// `*Float`, `/Float` and `^Float` give "a NaN of the operands' format", which NaN datum not said.
+pub(crate) const NAN_PROPAGATES: &str = "nan-propagates";
+/// kk:t837-float-arith-nan-operand's reading `nan-no-value`: at a NaN operand the five
+/// "denote nothing".
+pub(crate) const NAN_NO_VALUE: &str = "nan-no-value";
+/// kk:t837-float-arith-nan-operand's reading `unit-power-one`: as [`NAN_PROPAGATES`] but at the
+/// unit pairs of `^Float`, so a NaN at `+Float`, `-Float`, `*Float` and `/Float`.
+pub(crate) const UNIT_POWER_ONE: &str = "unit-power-one";
 /// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
 /// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
 /// other operations kk:t145-float-arith-two-formats names) over two
@@ -4033,6 +4053,9 @@ mod tests {
             INFINITE_DIVISOR_DIVIDEND,
             NAN_OPERAND_NO_VALUE,
             NAN_OPERAND_NAN,
+            NAN_PROPAGATES,
+            NAN_NO_VALUE,
+            UNIT_POWER_ONE,
             SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,

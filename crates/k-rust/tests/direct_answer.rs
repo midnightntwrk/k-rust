@@ -2563,6 +2563,38 @@ fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
     }
 }
 
+/// c3930's `add(NaN, 1.0)` is the point of kk:t837-float-arith-nan-operand, its end open on
+/// that entry and kk:t03-applied-rule-blocks (end.toml). A default-mode run takes the registry's
+/// default `nan-propagates`, records it, and ends in end.toml's `[default_end]`, `{d}`; a strict
+/// run stops at float-arith-nan-operand. Before, krust computed the NaN with no reading in both
+/// modes, so the strict run ended in `{d}` too (a silent pick).
+#[test]
+fn a_nan_operand_of_float_addition_reads_float_arith_nan_operand() {
+    let control = "c3930-floatnan3-add-nan-rest";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken == "kk:t837-float-arith-nan-operand#nan-propagates"),
+        "{:?}",
+        record.readings
+    );
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(cause.contains("float-arith-nan-operand"), "{control}: {cause}");
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// The native RANGEMAP controls whose ends are open on a reading of the RANGEMAP hooks main
 /// evaluates. Each declares `N` with `INT.Int`'s sort hook and `B` with `BOOL.Bool`'s, and no
 /// `SortInt` or `SortBool`: a key or a bound `\dv{SortN{}}("3")` is the integer 3
