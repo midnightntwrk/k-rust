@@ -252,11 +252,16 @@ open_points! {
 
     /// kk:t525-float-bounds-no-positive-datum, point min-no-positive-datum: `minValueFloat(1, 1)`,
     /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
-    /// (`builtin::float`). Also read, as the row of the entry whose premise (3) gives the data
-    /// of the formats with a field of 1, beside the row an arithmetic hook at two formats reads
-    /// where only such a format holding both operands lacks the one-format result
-    /// (`builtin::float`'s `EveryHoldingFormat::NotAtAThinFormat`).
+    /// (`builtin::float`).
     pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self::at("float-min-value-off-domain");
+
+    /// kk:t525-float-bounds-no-positive-datum, point thin-format-finite-data: which finite data
+    /// a format with a field of 1 has, the encoding premise of (3). Read by a two-format
+    /// arithmetic hook wherever a least format with a field of 1 holding both operands takes part
+    /// in finding the one-format result a datum of every format holding both
+    /// (`builtin::float`'s `EveryHoldingFormat::through_a_thin_format`; a8's rulings (1) and (2),
+    /// 2026-12-02).
+    pub const FLOAT_THIN_FORMAT_FINITE_DATA: Self = Self::at("float-thin-format-finite-data");
 
     /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
     /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
@@ -1402,6 +1407,11 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 /// - float-atan2-irrational-rounding (kk:t532-float-atan2, point irrational-angle): `atan2Float`
 ///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t525-float-bounds-no-positive-datum's reading `ieee-encoding`, the registry's default at
+/// float-thin-format-finite-data: a thin format's finite data are those of IEEE 754's binary
+/// encoding at its widths (p1x1's its zeros, p2x1's its zeros and ±1).
+#[cfg(test)]
+pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
 /// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
 /// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
@@ -3361,9 +3371,9 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
 ) -> Option<OpenPoint> {
-    count.readings().find_map(|reading| {
-        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
-    })
+    count
+        .readings()
+        .find_map(|reading| (value_count_answer(reading) == Answer::Open).then(|| reading.point()))
 }
 
 thread_local! {
@@ -4304,7 +4314,10 @@ mod tests {
                 assert_eq!(facts(false, true, true, functional), None);
             }
             assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
-            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+            assert_eq!(
+                facts(true, constructor, false, false),
+                Some(ConstructorOneValue)
+            );
         }
         assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
         assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));

@@ -3249,25 +3249,70 @@ fn at_open_point(
     at_open_points(point, &readings, at, outcome)
 }
 
+/// Whether an existence basis of its declaration gives the hook application under evaluation on
+/// this thread exactly one value at defined arguments, at an instance no sentence describes
+/// (a8's ruling, 2026-12-02, existence bases (a)-(e)). The declaration's bases, read from the
+/// application's [`Totality`] ([`declared_total`]):
+///
+/// - (a) a written functional (one-value) sentence, form F1, in the import closure;
+/// - (e) `function{}()` beside `total{}()`, written, a hooked symbol's included
+///   (kk:t465);
+/// - (d) `functional{}()` alone, under kk:t397-functional-attribute-alone's reading
+///   `functional-axiom` only: a default-mode run takes and records it; a strict run not granted
+///   it stops at t397's point, and this answers that stop (`Err`, at `at`), so that a caller
+///   asks nothing of the point it would read next (kk:t468-rand-uuid-results's).
+///
+/// The other two bases are the site's: (b) a hook-domain sentence stating a value at every
+/// argument (kk:t140-float-ieee-references (7)) and (c) a decided reading stating existence (a
+/// strict run stopping there). A site where one holds states the value and never asks this.
+/// `Ok(false)` where no basis holds: the application has at most one value, and whether it has
+/// one is t468's point. Every declaration reading asks it here: [`declaration_reading`], the
+/// two-format one of `FLOAT`, and `MINT`'s at a sort that names no width.
+pub(crate) fn declared_existence(at: &Term) -> HookResult<bool> {
+    existence_basis(DECLARED_TOTAL.get(), at)
+}
+
+/// [`declared_existence`] of an application whose totality is `total`, the one its dispatch
+/// entered ([`Application`]); a totality resting on `functional{}()` alone is asked through
+/// the application's scope ([`declared_total`]), so its other sites read the same answer.
+pub(crate) fn existence_basis(total: Totality, at: &Term) -> HookResult<bool> {
+    let stops = crate::open_point::stops();
+    let total = match total {
+        Totality::Stated(total) => total,
+        Totality::RestsOnFunctionalAttribute => declared_total(),
+    };
+    if !total && let Some(point) = crate::open_point::stopped_since(&stops) {
+        return Err(BuiltinError::OpenPoint {
+            point,
+            term: at.clone(),
+        }
+        .into());
+    }
+    Ok(total)
+}
+
 /// The declaration reading of a hook application at arguments where no sentence of K's text and
 /// no decided row states a value, so that only the applied symbol's declaration constrains it
 /// (kk:t405-hook-attribute (14)). `at` holds the application, `detail` says why no sentence
 /// reaches it.
 ///
-/// - Declared `total` ([`declared_total`]): the declaration states exactly one value, which no
-///   sentence names (kk:t296-total-silent-hook (1), (3)). The application left unevaluated is
-///   that value, defined wherever every argument is ([`arguments_defined`]). Nothing is open, so
-///   no reading is taken or recorded and nothing stops, in every mode.
+/// - An existence basis of the declaration holds ([`declared_existence`]): the declaration
+///   states exactly one value, which no sentence names (kk:t296-total-silent-hook (1), (3)).
+///   The application left unevaluated is that value, defined wherever every argument is
+///   ([`arguments_defined`]). Nothing is open, so no reading is taken or recorded and nothing
+///   stops, in every mode.
 /// - Otherwise the symbol is a function, so the application has at most one value, and whether
 ///   it has one is kk:t468-rand-uuid-results's point, decided `rest`
 ///   ([`crate::open_point::OpenPoint::RANDOM_AND_UUID_RESULTS`]), read as [`at_open_point`]
 ///   says: a default-mode run records `rest` and leaves the application unevaluated, its
-///   definedness unknown; a strict run stops; work in no scope withholds.
+///   definedness unknown; a strict run stops; work in no scope withholds. Where the one value
+///   rests on `functional{}()` alone and a strict run takes no reading of
+///   kk:t397-functional-attribute-alone, it stops at t397's point and asks nothing of t468.
 ///
 /// A row that states a value at such arguments is no declaration reading: there the hook's
 /// evaluator owes that value, and an evaluator krust lacks is its ticket, never this.
 pub(crate) fn declaration_reading(at: &Term, detail: &str) -> HookResult<BuiltinResult> {
-    if declared_total() {
+    if declared_existence(at)? {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(

@@ -55,15 +55,23 @@ enum Operand<'a> {
     },
 }
 
-/// The NaN operand of `maxFloat` or `minFloat` (`hook`) where one is a NaN the evaluator reads
-/// and the other is a datum it reads ([`nan_operand`]; of any format, two included). The
-/// sentences name the larger and the smaller of two values (domains.md:1590-1591), and a NaN is
-/// no number (1541) and compares unequal to every value (1636-1638), so they have no referent
-/// there; kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7) and
-/// kk:t821-float-max-min-formats (7) leave a NaN unruled, and no decided row reads it. Only the
-/// declaration constrains the application ([`super::declaration_reading`]). `None` elsewhere,
-/// and at an arity other than 2, which [`binary`] answers.
-fn max_min_nan<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a Term>> {
+/// The operand of `maxFloat` or `minFloat` (`hook`) at which no sentence states the value, where
+/// both are data the evaluator reads (of any format, two included): a NaN ([`nan_operand`]),
+/// else an infinity. The sentences name the larger and the smaller of two values
+/// (domains.md:1590-1591). A NaN is no number (1541) and compares unequal to every value
+/// (1636-1638), so they have no referent there. An infinite operand, the tokens `Infinity` and
+/// `-Infinity` included, is left unruled by kk:t523-float-max-min (5), whose (2) reads the
+/// maximum of finite floats by their real values, and by kk:t814-float-max-min-zero (7) and
+/// kk:t821-float-max-min-formats (7); no entry of the catalogue states a value there, and the
+/// `smt-hook`s `fp.min` and `fp.max` state none (t523 (4); kk:t140-float-ieee-references (6)),
+/// so IEEE 754's value is no text's. No decided row reads either. Only the declaration
+/// constrains the application ([`super::declaration_reading`]: kk:t468-rand-uuid-results's `rest`
+/// unless an existence basis holds), at one format and at two alike, kk:t145-float-arith-two-
+/// formats not naming these hooks (a8's ruling (3), 2026-12-02, one format settled first). That
+/// holds at one term twice too (`maxFloat(Infinity, Infinity)`): t523 (2)'s one datum twice is
+/// said of finite floats, and (5) leaves the infinities out. `None` elsewhere, and at an arity
+/// other than 2, which [`binary`] answers.
+fn max_min_unruled<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a Term>> {
     let [left, right] = arguments else {
         return Ok(None);
     };
@@ -76,9 +84,18 @@ fn max_min_nan<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a T
     {
         return Ok(None);
     }
+    let infinite = |operand: &Operand<'_>| match operand {
+        Operand::Computed(value) => value.infinite(),
+        Operand::Generic { value, .. } => value.infinite(),
+        Operand::Uncomputed { .. } => false,
+    };
     Ok(if nan_operand(&left_value) {
         Some(left)
     } else if nan_operand(&right_value) {
+        Some(right)
+    } else if infinite(&left_value) {
+        Some(left)
+    } else if infinite(&right_value) {
         Some(right)
     } else {
         None
@@ -641,14 +658,11 @@ impl BinaryOperation {
 ///   format): one of the two data, the text naming neither (t821 (4)): no open point and no
 ///   value to compute, so the application is left unevaluated, defined, in every mode, as
 ///   `maxValueFloat(1, 1)` is (kk:t525-float-bounds-no-positive-datum (5)).
-/// - An infinite operand: no sentence states the value (kk:t523-float-max-min (5) and t821 (7)
-///   leave it unruled). The application is left unevaluated as at a hook point no sentence
-///   describes (kk:t405-hook-attribute (14)): at a symbol declared `total`, one value no
-///   sentence names (kk:t296-total-silent-hook), defined at defined arguments; otherwise its
-///   definedness unknown, which every reading of kk:t468-rand-uuid-results allows, so no
-///   reading is taken or recorded. (A NaN operand, unruled too, never reaches here: it takes
-///   the declaration reading first, [`max_min_nan`], which reads t468's `rest` at a symbol not
-///   declared `total`; whether an infinity should read it so as well is open.)
+///
+/// A NaN or an infinite operand never reaches here: no sentence states the value there
+/// (kk:t523-float-max-min (5), t821 (7)), and it takes the declaration reading first
+/// ([`max_min_unruled`]), as at one format (a8's ruling (3), 2026-12-02; before, an infinity
+/// here was left unevaluated reading nothing, while one format computed IEEE 754's value).
 fn min_max_two_formats(
     hook: &str,
     minimum: bool,
@@ -666,18 +680,10 @@ fn min_max_two_formats(
         )
     };
     let (low, high) = (left.as_f64(), right.as_f64());
-    if !low.is_finite() || !high.is_finite() {
-        return BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: format!(
-                "{}, one an infinity: no sentence states its value \
-                 (kk:t523-float-max-min (5), kk:t821-float-max-min-formats (7))",
-                formats()
-            ),
-            defined: super::total_at_defined_arguments(),
-            defined_at_defined_arguments: super::declared_total(),
-            point: None,
-        });
-    }
+    debug_assert!(
+        low.is_finite() && high.is_finite(),
+        "a NaN or an infinite operand takes the declaration reading first"
+    );
     let smaller_first = if low < high {
         true
     } else if high < low {
@@ -1267,10 +1273,11 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
         // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
         "FLOAT.root" => root(hook, arguments),
-        "FLOAT.min" | "FLOAT.max" => match max_min_nan(hook, arguments)? {
+        "FLOAT.min" | "FLOAT.max" => match max_min_unruled(hook, arguments)? {
             Some(at) => super::declaration_reading(
                 at,
-                "maxFloat or minFloat with a NaN operand, at which no sentence states a value",
+                "maxFloat or minFloat with a NaN or an infinite operand, at which no sentence \
+                 states a value",
             ),
             None => {
                 let operation = BinaryOperation::of(hook).expect("a binary Float operation");
@@ -2594,14 +2601,16 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// Two operands of different formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says where the
 /// power is ruled at one format at every format of which both values are data, the formats the
-/// unnamed result format ranges over ([`exact_power_at_two_formats`]; `4.0f ^Float 0.5`); with
+/// unnamed result format ranges over ([`exact_power_at_two_formats`]; `9.0f ^Float 0.5`); with
 /// a NaN operand they read float-arith-nan-operand after it ([`at_two_formats`]), which needs no
 /// power computed; where the power is unruled at some format holding both (`2.0f ^Float 3.0`, 8
 /// no datum of p2x2; `3.0f ^Float 20.0`; an irrational power; no rounding row decides a power:
 /// kk:t804-float-inexact-arithmetic's covers `+Float`, `-Float`, `*Float` and `/Float` only), the
-/// declaration's reading after it ([`declaration_reading_at_two_formats`]), with t525's
-/// float-min-value-off-domain where only a format with a field of 1 lacks the power (a8's
-/// corrected ruling, 2026-12-02). At one format a NaN operand is that row's point too
+/// declaration's reading after it ([`declaration_reading_at_two_formats`]). Where a format with
+/// a field of 1 decides whether the power is a datum of every format holding both, it lacking
+/// the power or holding it (`4.0f ^Float 0.5`, 2 a datum of p1x3), the answer rests on
+/// kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data
+/// ([`thin_format_data`]; a8's rulings (1) and (2), 2026-12-02). At one format a NaN operand is that row's point too
 /// (kk:t837-float-arith-nan-operand), read as [`nan_operand_at_one_format`] says: under the
 /// default `nan-propagates` the power is a NaN of the format, its datum unnamed, at the unit
 /// pairs `NaN ^Float 0.0`,
@@ -2636,6 +2645,17 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                 // Ruled at every format holding both (kk:t535-float-pow-exact,
                 // kk:t826-float-pow-negative-base): that value with its format unnamed.
                 Some(EveryHoldingFormat::Every) => {}
+                // Ruled at every format holding both, a thin one among the least deciding it
+                // (t525 (3)): that value, resting on thin-format-finite-data.
+                Some(EveryHoldingFormat::EveryThroughAThinFormat) => {
+                    return at_two_formats(
+                        hook,
+                        &base.format(),
+                        &exponent.format(),
+                        &arguments[1],
+                        Some(OneFormatAnswer::stated_through_a_thin_format()),
+                    );
+                }
                 // Unruled at some format holding both: there the declaration allows some value
                 // or none, so the readings part (a8's ruling, 2026-12-02).
                 Some(verdict) => {
@@ -2644,7 +2664,7 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                         &base.format(),
                         &exponent.format(),
                         &arguments[1],
-                        verdict == EveryHoldingFormat::NotAtAThinFormat,
+                        verdict.through_a_thin_format(),
                     );
                 }
                 None => {
@@ -2914,14 +2934,17 @@ fn exact_power_at_two_formats(
         .fold(2, u64::max);
     match power_value(base, exponent, Some(precision)) {
         ExactPower::Value {
+            negative,
             significand,
             quantum,
-            ..
         } => Some(at_every_format_holding(
-            Some(&Dyadic {
-                significand,
-                quantum,
-            }),
+            Some((
+                negative,
+                &Dyadic {
+                    significand,
+                    quantum,
+                },
+            )),
             [base, exponent],
         )),
         ExactPower::Unruled => Some(EveryHoldingFormat::NotAtAWideFormat),
@@ -2941,10 +2964,9 @@ fn exact_power_at_two_formats(
 /// strict run stops at float-arith-mixed-formats. Two formats create no value where one format
 /// states none (a8's ruling, 2026-12-02). Where the definition declares the symbol `total`, its
 /// one value (kk:t296-total-silent-hook) is a value at one format, which two formats keep with
-/// its format unnamed ([`mixed_formats`]). `thin` where the one-format application is unruled
-/// only at a format with a field of 1 holding both operands, which rests on
-/// kk:t525-float-bounds-no-positive-datum's premise (3): float-min-value-off-domain's reading is
-/// read after the declaration's ([`thin_format_data_reading`]).
+/// its format unnamed ([`mixed_formats`]). `thin` where a format with a field of 1 holding both
+/// operands takes part in the verdict, which rests on kk:t525-float-bounds-no-positive-datum
+/// (3)'s point thin-format-finite-data, read after the declaration's ([`thin_format_data`]).
 fn declaration_reading_at_two_formats(
     hook: &str,
     left: &FloatFormat,
@@ -2952,7 +2974,8 @@ fn declaration_reading_at_two_formats(
     at: &Term,
     thin: bool,
 ) -> HookResult<BuiltinResult> {
-    if super::declared_total() {
+    // The declaration's existence bases, as the one-format declaration reading asks them.
+    if super::declared_existence(at)? {
         return mixed_formats(hook, left, right, at);
     }
     let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
@@ -2966,7 +2989,7 @@ fn declaration_reading_at_two_formats(
             point: Some((point, reading)),
             sign: None,
             order: None,
-            thin: thin.then(thin_format_data_reading),
+            thin,
             gives_a_value: None,
             nan: false,
         }),
@@ -3219,7 +3242,7 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                 point: Some((rounding, reading)),
                 sign: None,
                 order,
-                thin: None,
+                thin: false,
                 // `nearest-even` gives a value; `rest` states none at one format, which
                 // two formats keep.
                 gives_a_value: reading
@@ -3272,8 +3295,10 @@ fn mixed_formats(
 /// format, which is unnamed here under every rounding reading. So `+Float`, `-Float`, `*Float`
 /// and `/Float` whose exact result is not a datum of every format holding both operands read
 /// float-inexact-arithmetic-rounding ([`exact_result_at_every_format`]), whose `rest` gives some
-/// Float or none, and t525's float-min-value-off-domain beside it where only a format with a
-/// field of 1 lacks the result (`thin`); and `atan2Float` at two positive values reads kk:t532-float-atan2's rows,
+/// Float or none, with kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data
+/// beside it where only a format with a field of 1 lacks the result (`thin`), and that point
+/// alone where such a format takes part in finding the result a datum of every one (a8's
+/// ruling (2), 2026-12-02); and `atan2Float` at two positive values reads kk:t532-float-atan2's rows,
 /// float-atan2-irrational-rounding and, where the values differ, atan2-argument-order, as at one
 /// format: there the rounding row decides whether the one-format application has a value at
 /// all, an irrational angle having none the sentence names. No datum is built either: the
@@ -3288,9 +3313,10 @@ struct OneFormatAnswer {
     /// atan2-argument-order's reading where the value rests on which operand is the ordinate
     /// (`atan2Float` at two positive values that differ, [`irrational_angle_rows`]).
     order: Option<Option<&'static str>>,
-    /// float-min-value-off-domain's reading where the answer rests on the data of a format with
-    /// a field of 1 ([`EveryHoldingFormat::NotAtAThinFormat`], [`thin_format_data_reading`]).
-    thin: Option<Option<&'static str>>,
+    /// Whether the answer rests on the data of a format with a field of 1
+    /// ([`EveryHoldingFormat::through_a_thin_format`]): t525 (3)'s point thin-format-finite-data,
+    /// read as [`thin_format_data`] says.
+    thin: bool,
     gives_a_value: Option<bool>,
     /// Whether the value those readings give is a NaN: at two formats a NaN of a format the text
     /// does not name ([`some_nan`]).
@@ -3322,9 +3348,24 @@ impl OneFormatAnswer {
             point: Some((point, reading)),
             sign,
             order: None,
-            thin: None,
+            thin: false,
             gives_a_value: answer.map(|value| value.is_some()),
             nan,
+        }
+    }
+
+    /// A value the one-format sentences state at every format holding both operands, a format
+    /// with a field of 1 among the least deciding it
+    /// ([`EveryHoldingFormat::EveryThroughAThinFormat`]): at no open point of the one-format
+    /// operation, resting on t525 (3)'s point thin-format-finite-data alone.
+    fn stated_through_a_thin_format() -> Self {
+        Self {
+            point: None,
+            sign: None,
+            order: None,
+            thin: true,
+            gives_a_value: Some(true),
+            nan: false,
         }
     }
 
@@ -3340,22 +3381,8 @@ impl OneFormatAnswer {
                 self.order
                     .map(|order| (OpenPoint::ATAN2_ARGUMENT_ORDER, order)),
             )
-            .chain(
-                self.thin
-                    .map(|thin| (OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, thin)),
-            )
+            .chain(self.thin.then(thin_format_data))
     }
-}
-
-/// The reading of kk:t525-float-bounds-no-positive-datum's row, float-min-value-off-domain,
-/// that a two-format answer resting on the data of a format with a field of 1 records beside the
-/// row it reads ([`EveryHoldingFormat::NotAtAThinFormat`]): those data are what t525's premise
-/// (3) gives, a premise every reading of its one point shares and the step its (7) calls most
-/// open to reversal, and the entry is unsettled. The row's point, whether `minValueFloat(1, 1)`
-/// has a value, is not what such an answer asks; the row is read as the entry that carries the
-/// premise, so that a default-mode run names it and a strict run not granted it stops there.
-fn thin_format_data_reading() -> Option<&'static str> {
-    crate::open_point::chosen_reading(OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, false)
 }
 
 /// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats `left`
@@ -3471,11 +3498,16 @@ fn at_a_nan_operand<V: Datum>(hook: &str, left: &V, right: &V) -> bool {
 ///   number, is float-inexact-arithmetic-rounding's ([`exact_result_at_every_format`]):
 ///   `nearest-even` gives a value, of a format unnamed here, `rest` some value or none, so the
 ///   readings part on existence and the row is read (`0.1f +Float 0.2`, `1.0f /Float 3.0`),
-///   with t525's float-min-value-off-domain after it where that format has a field of 1
-///   (`1.0f +Float 1.0`, 2 no datum of p2x1).
+///   with kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data after it
+///   where that format has a field of 1 (`1.0f +Float 1.0`, 2 no datum of p2x1);
+/// - else an exact result found a datum of every format holding both operands at a least one
+///   with a field of 1 (`2.0f /Float 2.0`, 1 a datum of p2x1 and of p1x2; `-1.0f *Float 2.0`)
+///   is stated, resting on that point alone ([`OneFormatAnswer::stated_through_a_thin_format`];
+///   a8's ruling (2), 2026-12-02).
 ///
-/// `None` elsewhere: an exact result that is a datum of every format holding both operands
-/// (`1.0f *Float 2.0`, `0.1f +Float 0.0`), an infinity or a zero (`Infinityf +Float 1.0`,
+/// `None` elsewhere: an exact result that is a datum of every format holding both operands,
+/// found so without a thin format's data (`1.0f *Float 2.0` and `0.1f +Float 0.0`, an operand's
+/// own value; `6.0f /Float 3.0`), an infinity or a zero (`Infinityf +Float 1.0`,
 /// `1.0f /Float Infinity`), or a NaN. An operand the backend does not
 /// read (a format with a field of 1, a text beyond the bound) leaves the application to
 /// [`mixed_formats`] alone.
@@ -3504,7 +3536,7 @@ fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option
             point: Some((point, reading)),
             sign: None,
             order: None,
-            thin: None,
+            thin: false,
             gives_a_value: reading.and_then(nan_operand_gives_a_nan),
             nan: reading
                 .is_some_and(|reading| nan_operand_names_a_nan(hook, reading, &left, &right)),
@@ -3521,15 +3553,18 @@ fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option
                 false,
             )),
             order: None,
-            thin: None,
+            thin: false,
             gives_a_value: Some(true),
             nan: zero.not_a_number(),
         });
     }
     let thin = match exact_result_at_every_format(hook, &left, &right)? {
         EveryHoldingFormat::Every => return None,
-        EveryHoldingFormat::NotAtAWideFormat => None,
-        EveryHoldingFormat::NotAtAThinFormat => Some(thin_format_data_reading()),
+        EveryHoldingFormat::EveryThroughAThinFormat => {
+            return Some(OneFormatAnswer::stated_through_a_thin_format());
+        }
+        EveryHoldingFormat::NotAtAWideFormat => false,
+        EveryHoldingFormat::NotAtAThinFormat => true,
     };
     let point = OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING;
     let reading = crate::open_point::chosen_reading(point, false);
@@ -3546,7 +3581,7 @@ fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option
 /// A nonzero dyadic rational `±significand * 2^quantum`, `significand` odd, its sign aside: the
 /// value of every nonzero finite datum of every format, and the exact result the two-format
 /// predicate ([`at_every_format_holding`]) asks about.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Dyadic {
     significand: num_bigint::BigUint,
     quantum: BigInt,
@@ -3661,15 +3696,42 @@ fn least_formats_holding(held: &[Dyadic], least_field: u64) -> Vec<(BigInt, u64)
 /// formats that hold both operands ([`at_every_format_holding`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum EveryHoldingFormat {
-    /// A datum of every format holding both operands.
+    /// A datum of every format holding both operands, decided without the data of a thin format:
+    /// no least format holding both has a field of 1, or the result is an operand's own value
+    /// (the same signed datum), a datum of every format holding that operand whatever its data.
     Every,
+    /// A datum of every format holding both operands, decided at a least format holding both
+    /// with a field of 1 (`2.0f /Float 2.0`: 1 a datum of p2x1 and of p1x2): the verdict rests
+    /// on the data of a thin format, kk:t525-float-bounds-no-positive-datum (3)'s point
+    /// thin-format-finite-data ([`thin_format_data`]; a8's ruling (2), 2026-12-02).
+    EveryThroughAThinFormat,
     /// No datum of some format with both fields at least 2 holding both: decided by formats
     /// whose data K's text gives (domains.md:1478-1490), thin formats aside.
     NotAtAWideFormat,
     /// A datum of every format with both fields at least 2 holding both, and no datum of some
-    /// format with a field of 1 holding both: decided by the data of a thin format, which rest
-    /// on kk:t525-float-bounds-no-positive-datum's premise (3).
+    /// format with a field of 1 holding both: decided by the data of a thin format, t525 (3)'s
+    /// point thin-format-finite-data ([`thin_format_data`]).
     NotAtAThinFormat,
+}
+
+impl EveryHoldingFormat {
+    /// Whether the verdict rests on the data of a thin format (t525 (3)).
+    fn through_a_thin_format(self) -> bool {
+        matches!(self, Self::EveryThroughAThinFormat | Self::NotAtAThinFormat)
+    }
+}
+
+/// kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data, which finite data
+/// a format with a field of 1 has, and the reading its row's choice takes, for
+/// [`OneFormatAnswer`]'s readings: row float-thin-format-finite-data, decided `ieee-encoding`
+/// (the binary encoding at the format's widths, which [`Dyadic::datum_of`] computes). A
+/// default-mode run records it, beside t804's float-inexact-arithmetic-rounding where rounding
+/// decides whether there is a value; a strict run not granted it stops there (a8's rulings (1)
+/// and (2), 2026-12-02). It is not float-min-value-off-domain, whose point is
+/// `minValueFloat(1, 1)` alone.
+fn thin_format_data() -> (OpenPoint, Option<&'static str>) {
+    let point = OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA;
+    (point, crate::open_point::chosen_reading(point, false))
 }
 
 /// Whether `result` (`None` where the exact result is no dyadic rational, so no datum of any
@@ -3691,16 +3753,29 @@ enum EveryHoldingFormat {
 /// and their data are the step that rests on kk:t525-float-bounds-no-positive-datum's premise
 /// (3), "represented like an IEEE754 floating-point type" read as the binary encoding at one
 /// bit of precision or one bit of exponent, the step t525 (7) calls most open to reversal and
-/// its (8) leaves unruled at p1x2, p2x1 and the like: [`EveryHoldingFormat::NotAtAThinFormat`]
-/// names that, and only that, case as resting on t525. Where the thin formats agree with the
-/// wider ones, the answer is the wider ones' and t525 is not read.
+/// its (8) leaves unruled at p1x2, p2x1 and the like: the point thin-format-finite-data. Every
+/// verdict a least format with a field of 1 takes part in rests on that point (a8's ruling (2),
+/// 2026-12-02): [`EveryHoldingFormat::NotAtAThinFormat`] where such a format lacks the result,
+/// [`EveryHoldingFormat::EveryThroughAThinFormat`] where each holds it (`2.0f /Float 2.0`, 1 a
+/// datum of p2x1 and of p1x2 on the encoding). A result that is an operand's own value, sign
+/// included (`1.0f *Float 1.0`, `0.1f +Float 0.0`), is a datum of every format holding both
+/// whatever data a thin format has, so its verdict reads no format's data and is `Every`; the
+/// negated value of an operand is not (that a thin format's data are closed under negation is
+/// the encoding's sign bit, part of the point). `result` is the exact result's sign (`true`
+/// negative) and magnitude.
 fn at_every_format_holding(
-    result: Option<&Dyadic>,
+    result: Option<(bool, &Dyadic)>,
     operands: [&FloatValue; 2],
 ) -> EveryHoldingFormat {
-    let Some(result) = result else {
+    let Some((negative, result)) = result else {
         return EveryHoldingFormat::NotAtAWideFormat;
     };
+    if operands
+        .iter()
+        .any(|operand| operand.negative == negative && Dyadic::of(operand).as_ref() == Some(result))
+    {
+        return EveryHoldingFormat::Every;
+    }
     let held: Vec<Dyadic> = operands.into_iter().filter_map(Dyadic::of).collect();
     let at_every = |least_field| {
         least_formats_holding(&held, least_field)
@@ -3711,6 +3786,11 @@ fn at_every_format_holding(
         EveryHoldingFormat::NotAtAWideFormat
     } else if !at_every(1) {
         EveryHoldingFormat::NotAtAThinFormat
+    } else if least_formats_holding(&held, 1)
+        .iter()
+        .any(|(precision, exponent_bits)| *precision == BigInt::from(1) || *exponent_bits == 1)
+    {
+        EveryHoldingFormat::EveryThroughAThinFormat
     } else {
         EveryHoldingFormat::Every
     }
@@ -3749,13 +3829,17 @@ fn exact_result_at_every_format(
         return None;
     }
     let (left_dyadic, right_dyadic) = (Dyadic::of(left), Dyadic::of(right));
+    let quotient_sign = left.negative != right.negative;
     let result = match hook {
         "FLOAT.mul" => {
             let (left_dyadic, right_dyadic) = (left_dyadic?, right_dyadic?);
-            Some(Dyadic {
-                significand: &left_dyadic.significand * &right_dyadic.significand,
-                quantum: &left_dyadic.quantum + &right_dyadic.quantum,
-            })
+            Some((
+                quotient_sign,
+                Dyadic {
+                    significand: &left_dyadic.significand * &right_dyadic.significand,
+                    quantum: &left_dyadic.quantum + &right_dyadic.quantum,
+                },
+            ))
         }
         "FLOAT.div" => {
             let (left_dyadic, right_dyadic) = (left_dyadic?, right_dyadic?);
@@ -3764,6 +3848,7 @@ fn exact_result_at_every_format(
                 &right_dyadic.significand,
                 right_dyadic.quantum - left_dyadic.quantum,
             )
+            .map(|quotient| (quotient_sign, quotient))
         }
         "FLOAT.add" | "FLOAT.sub" => {
             let negate_right = (hook == "FLOAT.sub") != right.negative;
@@ -3790,14 +3875,20 @@ fn exact_result_at_every_format(
                 })
                 .sum();
             let twos = sum.trailing_zeros()?;
-            Some(Dyadic {
-                significand: sum.magnitude() >> twos,
-                quantum: low + BigInt::from(twos),
-            })
+            Some((
+                sum.is_negative(),
+                Dyadic {
+                    significand: sum.magnitude() >> twos,
+                    quantum: low + BigInt::from(twos),
+                },
+            ))
         }
         _ => return None,
     };
-    Some(at_every_format_holding(result.as_ref(), [left, right]))
+    Some(at_every_format_holding(
+        result.as_ref().map(|(negative, value)| (*negative, value)),
+        [left, right],
+    ))
 }
 
 /// The value the reading of [`special_values_point`]'s case gives at `left` and `right`, values
@@ -4067,8 +4158,10 @@ fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     if MIXED_FORMAT_HOOKS.contains(&hook) && format != right.format() {
         let one = match (left.exact(), right.exact()) {
             (Some(dividend), Some(divisor)) => {
+                let mut thin = false;
                 if remainder_special_point(&dividend, &divisor).is_none() {
                     let (numerator, denominator) = exact_remainder(&dividend, &divisor);
+                    let negative = numerator.is_negative() != denominator.is_negative();
                     let remainder = (!numerator.is_zero()).then(|| {
                         let twos = denominator.trailing_zeros().unwrap_or(0);
                         Dyadic::of_ratio(
@@ -4077,19 +4170,42 @@ fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                             BigInt::from(twos),
                         )
                     });
-                    if let Some(remainder) = remainder
-                        && at_every_format_holding(remainder.as_ref(), [&dividend, &divisor])
-                            != EveryHoldingFormat::Every
-                    {
-                        // No datum of some format holding both: kk:t536-float-rem-non-tie
-                        // states a value there only where one is, as at one format.
-                        return Ok(remainder_undecided(format!(
-                            "{hook}: the remainder is no datum of some format holding both \
-                             operands"
-                        )));
+                    if let Some(remainder) = remainder {
+                        match at_every_format_holding(
+                            remainder.as_ref().map(|value| (negative, value)),
+                            [&dividend, &divisor],
+                        ) {
+                            EveryHoldingFormat::Every => {}
+                            // A datum of every format holding both, a thin one among the least
+                            // deciding it: the stated remainder rests on t525 (3)'s point
+                            // thin-format-finite-data (a8's ruling (2), 2026-12-02).
+                            EveryHoldingFormat::EveryThroughAThinFormat => thin = true,
+                            // No datum of some format holding both: kk:t536-float-rem-non-tie
+                            // states a value there only where one is, as at one format.
+                            EveryHoldingFormat::NotAtAWideFormat
+                            | EveryHoldingFormat::NotAtAThinFormat => {
+                                return Ok(remainder_undecided(format!(
+                                    "{hook}: the remainder is no datum of some format holding \
+                                     both operands"
+                                )));
+                            }
+                        }
                     }
                 }
-                remainder_one_format_answer(&[(dividend, &arguments[0]), (divisor, &arguments[1])])
+                let one = remainder_one_format_answer(&[
+                    (dividend, &arguments[0]),
+                    (divisor, &arguments[1]),
+                ]);
+                // A nonzero remainder at no point of t809 has no one-format row of its own.
+                if thin {
+                    Some(
+                        one.map_or_else(OneFormatAnswer::stated_through_a_thin_format, |one| {
+                            OneFormatAnswer { thin: true, ..one }
+                        }),
+                    )
+                } else {
+                    one
+                }
             }
             _ => None,
         };
@@ -4839,7 +4955,7 @@ fn invalid_token(hook: &str, token: &str) -> BuiltinError {
 
 /// `minFloat` over two values of binary32: the operand of smaller value, or the other operand
 /// beside a NaN (never reached so from `minFloat`, whose NaN operand takes the declaration
-/// reading first, [`max_min_nan`]), or `left` where the two are one value. Never reached at the format's two zeros
+/// reading first, [`max_min_unruled`]), or `left` where the two are one value. Never reached at the format's two zeros
 /// ([`opposite_zeros`]), of which the text names neither (kk:t814-float-max-min-zero (4)); at
 /// any other pair of one value the two operands are one datum.
 fn minimum_f32(left: f32, right: f32) -> f32 {
@@ -5798,18 +5914,20 @@ mod tests {
     /// kk:t837-float-arith-nan-operand's (`+Float`, `-Float`, `*Float`, `/Float`, `^Float`) and
     /// t809's (`%Float`); a sum of the pairs of 1s here, 2, is a datum of every format with both
     /// fields at least 2 holding 1 and of no datum of p2x1, which holds 1, so it reads
-    /// float-inexact-arithmetic-rounding and, the thin format deciding, t525's
-    /// float-min-value-off-domain ([`exact_result_at_every_format`]). Every other pair here,
-    /// `0.1f +Float 0.0`, `0.1f -Float 0.0`, the products and quotients of 1s and `atan2Float`,
-    /// reads none: its result is an operand's value, a datum of every format holding both.
+    /// float-inexact-arithmetic-rounding and, the thin format deciding,
+    /// kk:t525-float-bounds-no-positive-datum (3)'s float-thin-format-finite-data
+    /// ([`exact_result_at_every_format`]). Every other pair here, `0.1f +Float 0.0`,
+    /// `0.1f -Float 0.0`, the products and quotients of 1s and `atan2Float`, reads none: its
+    /// result is an operand's value, a datum of every format holding both whatever a thin
+    /// format's data are.
     fn one_format_rows(
         hook: &str,
         left: &str,
         right: &str,
     ) -> Vec<crate::open_point::ParameterReading> {
         use crate::open_point::{
-            DIVIDEND_SIGN, NAN_OPERAND_NAN, NAN_PROPAGATES, NEAREST_EVEN, NO_VALUE, SIGNED_LIMITS,
-            WRITTEN_SIGN, ZERO_DIVISOR_NAN,
+            DIVIDEND_SIGN, IEEE_ENCODING, NAN_OPERAND_NAN, NAN_PROPAGATES, NEAREST_EVEN,
+            SIGNED_LIMITS, WRITTEN_SIGN, ZERO_DIVISOR_NAN,
         };
         let of = crate::open_point::ParameterReading::of;
         let sign = of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
@@ -5832,7 +5950,7 @@ mod tests {
             // p1x2, but not of p2x1, whose finite data are its zeros and ±1.
             ("FLOAT.add", _, right) if right != "0.0" => vec![
                 of(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING, NEAREST_EVEN),
-                of(OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, NO_VALUE),
+                of(OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA, IEEE_ENCODING),
             ],
             _ => vec![],
         }
@@ -5858,7 +5976,9 @@ mod tests {
     /// 2026-12-02, float-inexact-arithmetic-rounding read unless the exact result is a datum of
     /// every format holding both operands, [`exact_result_at_every_format`]): the sums of 1s
     /// (`1.0f +Float 1.0`, `1.0p2x2 +Float 1.0p3x2`), 2 being no datum of p2x1, read that row
-    /// and t525's float-min-value-off-domain after the format's; the other pairs with a nonzero
+    /// and t525 (3)'s float-thin-format-finite-data after the format's (re-pinned, cause: a8's
+    /// ruling (1), 2026-12-02, and the row's landing at 806129a38a; it read
+    /// float-min-value-off-domain, a mislabel); the other pairs with a nonzero
     /// result (`0.1f +Float 0.0`, `1.0p2x2 *Float 1.0p3x2`), an operand's value, read the
     /// format's row alone, as before the ruling's first form (which read the rounding row at
     /// every nonzero result, no nonzero number being a datum of p1x1). The contrasts in the
@@ -5974,9 +6094,13 @@ mod tests {
     /// float-arith-mixed-formats. The unruled pairs: `2.0f ^Float 0.5` (an irrational power),
     /// `0.1f ^Float 0.0` (a zero exponent), `Infinityf ^Float Infinity`; `atan2Float` at
     /// infinities, a negative operand, the origin and a NaN operand (kk:t532-float-atan2 (3),
-    /// (6)). Contrasts differing in the ruling alone: `4.0f ^Float 0.5`, 2, whose power t535
-    /// states at every format holding 4 and 0.5, is a value of an unnamed format, defined,
-    /// reading the format's row alone; `atan2Float(NaN, 1.0)` at one format reads `rest` alone.
+    /// (6)). Contrasts differing in the ruling alone: `9.0f ^Float 0.5`, 3, whose power t535
+    /// states at every format holding 9 and 0.5, is a value of an unnamed format, defined,
+    /// reading the format's row alone; `4.0f ^Float 0.5`, 2, stated at every format holding 4
+    /// and 0.5 too, p1x3 among the least of them, reads kk:t525-float-bounds-no-positive-datum
+    /// (3)'s float-thin-format-finite-data after it (re-pinned, cause: a8's ruling (2),
+    /// 2026-12-02; it read the format's row alone); `atan2Float(NaN, 1.0)` at one format reads
+    /// `rest` alone.
     /// A power that is no datum of some format holding both operands reads the same two rows,
     /// the one-format application being unruled there, where the declaration allows some value
     /// or none (kk:t145-float-arith-two-formats, a8's corrected ruling 2026-12-02,
@@ -6037,7 +6161,16 @@ mod tests {
             );
         }
         // Ruled at every format holding both operands: a value, its format unnamed.
-        assert_mixed_formats_at_two_formats_only("FLOAT.pow", ["4.0f", "0.5"], &[], ["2.0", "3.0"]);
+        assert_mixed_formats_at_two_formats_only("FLOAT.pow", ["9.0f", "0.5"], &[], ["2.0", "3.0"]);
+        assert_mixed_formats_at_two_formats_only(
+            "FLOAT.pow",
+            ["4.0f", "0.5"],
+            &[ParameterReading::of(
+                OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
+                crate::open_point::IEEE_ENCODING,
+            )],
+            ["2.0", "3.0"],
+        );
         // The declaration's reading alone at one format.
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(
@@ -6105,17 +6238,22 @@ mod tests {
     /// are no datum of a format with both fields at least 2 holding both, and read the format's
     /// row and then the rounding row, a value of an unnamed format under `nearest-even`.
     /// `1.0f +Float 1.0` and `1.0f /Float 2.0` are data of every such format, and not of a thin
-    /// one holding both (2 of p2x1, 0.5 of p1x2), so they read t525's
-    /// float-min-value-off-domain too, the data of thin formats being t525's premise (3); so does
-    /// `1.0p300000x20 +Float 1.0`, whose rounding at its precision is past the arithmetic's size
-    /// bound, the predicate needing no rounding. A strict run granted the format's `some-value`
-    /// alone stops at the rounding row at every one of these (t804's `rest` is no reading a run
-    /// can name: krust admits only the row's default); granted `nearest-even` too, it has the
-    /// value at `0.1f +Float 0.2` and stops at float-min-value-off-domain at `1.0f +Float 1.0`.
-    /// Moved (cause: a8's corrected ruling 2026-12-02, the formats holding both operands, not
-    /// every format): `-1.0f *Float 2.0`, -2, a datum of every format holding 1 and 2, reads the
-    /// format's row alone (it read the rounding row too, no nonzero number being a datum of
-    /// p1x1); `1.0f +Float 1.0` reads float-min-value-off-domain beside the rounding row.
+    /// one holding both (2 of p2x1, 0.5 of p1x2), so they read
+    /// kk:t525-float-bounds-no-positive-datum (3)'s float-thin-format-finite-data too, the data
+    /// of thin formats being that point's; so does `1.0p300000x20 +Float 1.0`, whose rounding at
+    /// its precision is past the arithmetic's size bound, the predicate needing no rounding. A
+    /// strict run granted the format's `some-value` alone stops at the rounding row at every one
+    /// of these (t804's `rest` is no reading a run can name: krust admits only the row's
+    /// default); granted `nearest-even` too, it has the value at `0.1f +Float 0.2` and stops at
+    /// float-thin-format-finite-data at `1.0f +Float 1.0`; granted `ieee-encoding` as well, it
+    /// has the value there too. Every verdict a least format with a field of 1 takes part in reads
+    /// that point (a8's ruling (2), 2026-12-02): `-1.0f *Float 2.0` and `2.0f /Float 2.0`, -2 and
+    /// 1 data of every format holding both, p1x2 among the least, read it alone, and a strict run
+    /// granted only the format's `some-value` stops there; `6.0f /Float 3.0`, whose least
+    /// formats holding both have both fields at least 2, and `1.0f *Float 1.0`, an operand's own
+    /// value, read the format's row alone, and that run has their values. Re-pinned (cause: a8's
+    /// rulings (1) and (2), 2026-12-02, and the row's landing at 806129a38a): the thin cases read
+    /// float-min-value-off-domain, a mislabel, and `-1.0f *Float 2.0` the format's row alone.
     /// Contrasts differing in the cause alone: `-1.0f *Float 2.0` and `1.0f +Float 1.0`, one
     /// operand pair's formats; `Infinityf +Float 1.0` and `-1.0f *Float Infinity`, an infinity,
     /// and `1.0f /Float Infinity`, a zero, are data of every format and read the format's row
@@ -6128,7 +6266,7 @@ mod tests {
     fn two_formats_read_the_zero_literal_sign_and_a_rounding_row_that_parts_existence() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
-            NAN_AND_NEGATIVE_ZERO, NEAREST_EVEN, NO_VALUE, NamedReadings, ParameterReading,
+            IEEE_ENCODING, NAN_AND_NEGATIVE_ZERO, NEAREST_EVEN, NamedReadings, ParameterReading,
             ReadingMode, ReadingScope, SIGNED_LIMITS, SOME_VALUE, WRITTEN_SIGN,
         };
         let of = ParameterReading::of;
@@ -6137,13 +6275,16 @@ mod tests {
         let positive = of(OpenPoint::FLOAT_ZERO_RESULT_SIGN, SIGNED_LIMITS);
         let negative = of(OpenPoint::FLOAT_ZERO_RESULT_SIGN, NAN_AND_NEGATIVE_ZERO);
         let rounding = of(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING, NEAREST_EVEN);
-        let thin = of(OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, NO_VALUE);
+        let thin = of(OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA, IEEE_ENCODING);
         for (hook, left, right, mut expected) in [
             ("FLOAT.sub", "0.0f", "0.0", vec![format, positive, sign]),
             ("FLOAT.sub", "0.0", "0.0f", vec![format, positive, sign]),
             ("FLOAT.sub", "-0.0f", "0.0", vec![format, negative, sign]),
             ("FLOAT.mul", "-0.0f", "2.0", vec![format, sign]),
-            ("FLOAT.mul", "-1.0f", "2.0", vec![format]),
+            ("FLOAT.mul", "-1.0f", "2.0", vec![format, thin]),
+            ("FLOAT.div", "2.0f", "2.0", vec![format, thin]),
+            ("FLOAT.div", "6.0f", "3.0", vec![format]),
+            ("FLOAT.mul", "1.0f", "1.0", vec![format]),
             ("FLOAT.add", "1.0f", "1.0", vec![format, rounding, thin]),
             ("FLOAT.div", "1.0f", "2.0", vec![format, rounding, thin]),
             ("FLOAT.add", "0.1f", "0.2", vec![format, rounding]),
@@ -6183,8 +6324,8 @@ mod tests {
         }
         // A strict run granted the format's `some-value` and t804's `nearest-even`, differing in
         // the cause alone: where only a thin format lacks the exact result it stops at
-        // float-min-value-off-domain, the row it was not granted; where a wider one lacks it, it
-        // has the value of an unnamed format.
+        // float-thin-format-finite-data, the row it was not granted; where a wider one lacks it,
+        // it has the value of an unnamed format.
         let granted = NamedReadings::from_ids(&[
             "kk:t145-float-arith-two-formats#some-value",
             "kk:t804-float-inexact-arithmetic#nearest-even",
@@ -6194,7 +6335,7 @@ mod tests {
         let arguments = [float("1.0f"), float("1.0")];
         assert_eq!(
             in_mode(ReadingMode::Strict, || evaluate("FLOAT.add", &arguments)).err(),
-            Some(OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN),
+            Some(OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA),
             "1.0f +Float 1.0 granted some-value and nearest-even"
         );
         let arguments = [float("0.1f"), float("0.2")];
@@ -6204,6 +6345,48 @@ mod tests {
         let mut expected = vec![format, rounding];
         expected.sort();
         assert_eq!(readings, expected, "0.1f +Float 0.2 granted");
+        drop(run);
+        // Granted the thin point's `ieee-encoding` as well, the same run has the value at
+        // `1.0f +Float 1.0`, the three readings recorded.
+        let granted = NamedReadings::from_ids(&[
+            "kk:t145-float-arith-two-formats#some-value",
+            "kk:t804-float-inexact-arithmetic#nearest-even",
+            "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding",
+        ])
+        .unwrap();
+        let run = ReadingScope::enter_named(ReadingMode::Strict, granted);
+        let arguments = [float("1.0f"), float("1.0")];
+        let (_, mut readings) = in_mode(ReadingMode::Strict, || evaluate("FLOAT.add", &arguments))
+            .unwrap_or_else(|stop| panic!("1.0f +Float 1.0 granted all stopped at {stop}"));
+        readings.sort();
+        let mut expected = vec![format, rounding, thin];
+        expected.sort();
+        assert_eq!(readings, expected, "1.0f +Float 1.0 granted all three");
+        drop(run);
+        // Granted only the format's `some-value`, differing in the cause alone: a datum of every
+        // format holding both found so at a least format with a field of 1 stops at the thin
+        // point; found so at wider formats, or an operand's own value, it has the value.
+        let granted =
+            NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
+        let run = ReadingScope::enter_named(ReadingMode::Strict, granted);
+        for (hook, left, right) in [("FLOAT.mul", "-1.0f", "2.0"), ("FLOAT.div", "2.0f", "2.0")] {
+            let arguments = [float(left), float(right)];
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)).err(),
+                Some(OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA),
+                "{hook}({left}, {right}) granted some-value"
+            );
+        }
+        for (hook, left, right) in [("FLOAT.div", "6.0f", "3.0"), ("FLOAT.mul", "1.0f", "1.0")] {
+            let arguments = [float(left), float(right)];
+            let (_, readings) = in_mode(ReadingMode::Strict, || evaluate(hook, &arguments))
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) granted stopped at {stop}"));
+            assert_eq!(
+                readings,
+                [format],
+                "{hook}({left}, {right}) granted some-value"
+            );
+        }
         drop(run);
         // A strict run granted only the format's `some-value` (no rounding reading taken),
         // differing in the cause alone: where the exact result is no datum of some format
@@ -6351,19 +6534,21 @@ mod tests {
     /// float-zero-literal-sign's `written-sign` too. Re-pinned (cause: a8's corrected ruling
     /// 2026-12-02, [`exact_result_at_every_format`]): `1.0f /Float 2.0`, 0.5, a datum of every
     /// format with both fields at least 2 holding 1 and 2 and of no datum of p1x2, which holds
-    /// both, reads float-inexact-arithmetic-rounding and t525's float-min-value-off-domain after
-    /// the format's row (under the ruling's first form, the rounding row alone).
+    /// both, reads float-inexact-arithmetic-rounding and t525 (3)'s
+    /// float-thin-format-finite-data after the format's row (under the ruling's first form, the
+    /// rounding row alone; re-pinned, cause: a8's ruling (1) 2026-12-02, from
+    /// float-min-value-off-domain, a mislabel).
     #[test]
     fn division_at_two_formats_reads_float_arith_mixed_formats() {
         use crate::open_point::{
-            NEAREST_EVEN, NO_VALUE, ParameterReading, SIGNED_LIMITS, WRITTEN_SIGN,
+            IEEE_ENCODING, NEAREST_EVEN, ParameterReading, SIGNED_LIMITS, WRITTEN_SIGN,
         };
         assert_mixed_formats_at_two_formats_only(
             "FLOAT.div",
             ["1.0f", "2.0"],
             &[
                 ParameterReading::of(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING, NEAREST_EVEN),
-                ParameterReading::of(OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, NO_VALUE),
+                ParameterReading::of(OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA, IEEE_ENCODING),
             ],
             ["1.0f", "2.0f"],
         );
@@ -6751,8 +6936,9 @@ mod tests {
     /// row it was not granted (before, the stop named float-arith-mixed-formats, which it had
     /// taken). Contrasts: `Infinityf +Float 2.0`, no NaN, reads float-arith-mixed-formats alone
     /// (re-pinned from `1.0f +Float 2.0`, which reads float-inexact-arithmetic-rounding and
-    /// float-min-value-off-domain too, its 3 no datum of p1x2, which holds 1 and 2: a8's
-    /// corrected ruling 2026-12-02, [`exact_result_at_every_format`]);
+    /// kk:t525-float-bounds-no-positive-datum (3)'s float-thin-format-finite-data too, its 3 no
+    /// datum of p1x2, which holds 1 and 2: a8's corrected ruling 2026-12-02,
+    /// [`exact_result_at_every_format`]);
     /// `NaN /Float 0.0f`, a zero divisor, is no point of kk:t837-float-arith-nan-operand but
     /// kk:t143-float-special-operands's zero-divisor, whose case picks `nan-and-negative-zero`, a
     /// NaN at either zero, so no zero sign is read; `NaN %Float 1.0f` is
@@ -8553,12 +8739,9 @@ mod tests {
     /// - (4) One finite value (`1.0f` beside `1.0`, a zero beside a zero of the other format):
     ///   one of the two data, unnamed, so unevaluated, defined, resting on no point. (Moved:
     ///   class float-destination, k-rust's binary64 operand in an execution.)
-    /// - An infinite operand, which t523 (5) and t821 (7) leave unruled: unevaluated, resting on
-    ///   no point, defined only where the symbol is declared `total`
-    ///   (kk:t296-total-silent-hook), so not under the context-free evaluation, which reads no
-    ///   declaration. (Moved: the other operand, or k-rust's binary64 pick.)
-    /// - A NaN operand, two NaNs included, unruled too: the declaration reading
-    ///   ([`max_min_nan`], `super::declaration_reading`), at one format as at two: under no
+    /// - A NaN or an infinite operand, two included, which t523 (5) and t821 (7) leave unruled:
+    ///   the declaration reading ([`max_min_unruled`], `super::declaration_reading`), at one
+    ///   format as at two (an infinity re-pinned, a8's ruling (3), 2026-12-02): under no
     ///   declaration kk:t468-rand-uuid-results's `rest`, recorded by a default-mode run, a stop
     ///   in a strict one. (Re-pinned at the FLOATMERGE-6 merge: main's two-format reading named
     ///   no point here; the branch's declaration reading reaches a NaN before the formats are
@@ -8631,18 +8814,14 @@ mod tests {
             for (left, right) in [("0.0f", "-0.0"), ("-0.0f", "0.0"), ("0.0", "0.0f")] {
                 unevaluated(hook, left, right, true);
             }
-            // Unruled: an infinity at two formats.
-            for (left, right) in [
-                ("Infinityf", "1.0"),
-                ("-Infinity", "1.0f"),
-                ("Infinityf", "Infinity"),
-                ("-Infinity", "-Infinityf"),
-            ] {
-                unevaluated(hook, left, right, false);
-                unevaluated(hook, right, left, false);
-            }
         }
-        // A NaN, at two formats and, the contrast, at one: the declaration reading, t468's point.
+        // A NaN or an infinity, at two formats and, the contrast, at one: the declaration
+        // reading, t468's point. The infinities re-pinned (cause: a8's ruling (3), 2026-12-02,
+        // one format first: no catalogue entry states min or max at an infinity, t523 (5), t814
+        // (7), t821 (7)): at two formats they were left unevaluated reading nothing, at one
+        // format IEEE 754's value (`maxFloat(Infinity, 1.0)` was `Infinity`); one term twice
+        // (`maxFloat(Infinity, Infinity)`) too, t523 (2)'s one datum twice being said of finite
+        // floats.
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::ReadingMode;
         let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
@@ -8652,6 +8831,15 @@ mod tests {
             ("FLOAT.max", "NaNf", "NaN"),
             ("FLOAT.max", "1.0f", "NaNf"),
             ("FLOAT.min", "NaN", "1.0"),
+            ("FLOAT.max", "Infinityf", "1.0"),
+            ("FLOAT.min", "1.0f", "-Infinity"),
+            ("FLOAT.max", "Infinityf", "Infinity"),
+            ("FLOAT.min", "-Infinity", "-Infinityf"),
+            ("FLOAT.max", "Infinity", "1.0"),
+            ("FLOAT.min", "-Infinity", "1.0"),
+            ("FLOAT.max", "Infinity", "Infinity"),
+            ("FLOAT.min", "-Infinityf", "-Infinityf"),
+            ("FLOAT.max", "Infinityp20x4", "1.0p20x4"),
         ] {
             let arguments = [float(left), float(right)];
             match in_mode(ReadingMode::Default, || evaluate(hook, &arguments)) {
@@ -8669,6 +8857,67 @@ mod tests {
                 "{hook}({left}, {right}) strict"
             );
         }
+    }
+
+    /// The declaration reading asks the declaration's existence bases first
+    /// (`super::declared_existence`, a8's ruling 2026-12-02, one helper with `MINT`'s): where the
+    /// one value rests on `functional{}()` alone, a strict run not granted
+    /// kk:t397-functional-attribute-alone's `functional-axiom` stops at t397's point and asks
+    /// nothing of kk:t468-rand-uuid-results, as `MINT` at a sort that names no width does
+    /// (`a_functional_attribute_alone_is_read_only_where_the_machine_integer_answer_depends_on_it`).
+    /// Re-pinned (cause: that ruling): the `FLOAT` declaration reading stopped at t468's point
+    /// there, t397's stop recorded first. Contrasts differing in the cause alone: a totality
+    /// stated `false` stops at t468's point, and one stated `true` leaves the application
+    /// unevaluated, defined, reading nothing.
+    #[test]
+    fn the_declaration_reading_asks_the_existence_bases_first() {
+        use crate::builtin::{Application, Totality};
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
+        let arguments = [float("NaN"), float("1.0")];
+        let run = |total: Totality| {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = {
+                let _application = Application::enter(total, &arguments);
+                evaluate("FLOAT.max", &arguments)
+            };
+            (result, scope.opened())
+        };
+        let stopped_at = |result: &HookResult<BuiltinResult>| match result {
+            Err(Unwind::Fail(error)) => match &**error {
+                BuiltinError::OpenPoint { point, .. } => Some(*point),
+                _ => None,
+            },
+            _ => None,
+        };
+        let (result, opened) = run(Totality::RestsOnFunctionalAttribute);
+        assert_eq!(
+            stopped_at(&result),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+            "{result:?}"
+        );
+        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING));
+        let (result, _) = run(Totality::Stated(false));
+        assert_eq!(
+            stopped_at(&result),
+            Some(OpenPoint::RANDOM_AND_UUID_RESULTS),
+            "{result:?}"
+        );
+        let (result, opened) = run(Totality::Stated(true));
+        assert!(
+            matches!(
+                result,
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        point: None,
+                        ..
+                    }
+                ))
+            ),
+            "{result:?}"
+        );
+        assert_eq!(opened, None);
     }
 
     /// kk:t814-float-max-min-zero (4): `minFloat` and `maxFloat` of a format's two zeros, in
@@ -8909,7 +9158,7 @@ mod tests {
             ("FLOAT.div", ["1.0p113x15", "4.0p113x15"], "0.25p113x15"),
             // Moved: a NaN operand of maxFloat and minFloat gave the other operand, IEEE 754's
             // value, which no sentence states; it takes the declaration reading now
-            // (`max_min_nan`; backend test
+            // (`max_min_unruled`; backend test
             // a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading).
             // minFloat and maxFloat of two values that differ are below.
         ];
