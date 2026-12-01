@@ -1394,7 +1394,7 @@ id = "c1-keys-by-spelling"
 misunderstanding = "two keys of a map are one key where they are written alike and two keys where they are written differently (against HOOK-PLAN.md section 5 (a) and kk:t405-hook-attribute [ruling.kore] (3): two keys are one where they are literals of one value, two only where an apart fact says so; a syntactic difference decides nothing). native/controls/c66-c1-map-key-undecided kills it (a and b, with no apart fact, read as two keys: the mutant ends c(a) where the missing fact's answer is due). c65-c1-map-key-one-value does not: kore.k writes each Int literal in its one spelling before the keys are compared, so \"07\" and \"7\" are one term there"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))"
+  find = "rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(condMatch(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))"
   replace = "rule keyBy(_, K1:KorePattern, K2:KorePattern) => #if K1 ==K K2 #then kSame #else kApart #fi"
 
 [[mutation]]
