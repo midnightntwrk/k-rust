@@ -55,7 +55,8 @@ use std::io::BufRead;
 /// The protocol of the call conversation (module documentation); in every call record's key.
 pub const CALLS_PROTOCOL: &str = "kink-implementation-calls/1";
 /// The format of a call record: its key `{version, protocol, identity_sha256, session_sha256,
-/// request_sha256}`, whose digest names it, and `raw`, the backend's reply, no part of the key.
+/// earlier_sha256, request_sha256}`, whose digest names it, and `raw`, the backend's reply, no
+/// part of the key.
 pub const IMPLEMENTATION_CALL_VERSION: &str = "kink-flow/implementation-call/v1";
 /// The format of an answer note: its key `{version, protocol, identity_sha256, request_sha256,
 /// calls}` (`calls` the names of the sequence's call records, in order) and `answer`, the answer

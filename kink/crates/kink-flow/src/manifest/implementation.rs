@@ -64,8 +64,9 @@ pub struct ImplementationSection {
     pub answers: Option<String>,
     /// `calls = { identity = { .. } }`: the implementation's backend calls are memoized
     /// (`crate::compare::staged`): its command states each call it would make, and kink serves it
-    /// from its record, keyed by the call's bytes, its session's bytes and this identity (the
-    /// run-side code and the toolchain's pin), or has it made under `compare --fill`. `None`: the
+    /// from its record, keyed by the call's bytes, its session's bytes, the session's earlier
+    /// requests and this identity (the run-side code and the toolchain's pin), or has it made
+    /// under `compare --fill` (or, kept nowhere, for a candidate). `None`: the
     /// command answers by itself, as it always did. Decoding requires `answers`, where the call
     /// records are kept.
     pub calls: Option<CallsSection>,
