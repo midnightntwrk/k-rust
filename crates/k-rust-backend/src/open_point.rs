@@ -553,7 +553,7 @@ open_points! {
     /// (kk:t405-hook-attribute (14), the point the entry's default reason extends to every such
     /// hook), decided `rest`: one value or none, as each interpretation gives. krust meets it
     /// where a `FLOAT` hook's sentence has no referent at the operands (a NaN is no number,
-    /// `domains.md`:1541; an irrational result with no rounding named), so that only the
+    /// `domains.md`:1541), so that only the
     /// declaration constrains the application (`builtin::declaration_reading`): a default-mode
     /// run records `rest` and leaves the application unevaluated, its definedness unknown; a
     /// strict run stops. At a symbol declared `total` the point is not met: the application has

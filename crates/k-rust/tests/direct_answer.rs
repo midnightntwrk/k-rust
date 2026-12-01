@@ -2649,8 +2649,8 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 }
 
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
-/// decided row states a value (a NaN; `expFloat` of a finite nonzero number; atan2's quarter
-/// turn) reach end.toml's ends: only the declaration constrains the application
+/// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
+/// application
 /// (`builtin::declaration_reading`). Declared total with its one-value axiom written, it is one
 /// Float no sentence names (kk:t296-total-silent-hook), the end decided in both modes. Declared a
 /// function alone, it is kk:t468-rand-uuid-results's point: a default-mode run records `rest`
@@ -2661,7 +2661,10 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 /// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
 /// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
 /// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, row
-/// float-rem-nan-operand, whose NaN krust names); c3935 (Float2String's spelling).
+/// float-rem-nan-operand, whose NaN krust names); c3935 (Float2String's spelling); c3937 and
+/// c3938 (atan2's quarter turn, `expFloat(1.0)`), which row float-transcendental-rounding decides
+/// since a8's widening of 2026-12-01, krust lacking the evaluator (`KK-KRUST-L3-HOOK`), their
+/// end.toml still the declaration reading until e5 updates them.
 #[test]
 fn floatnan_controls_reach_their_declaration_readings() {
     for control in [
@@ -2675,8 +2678,6 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3931-floatnan3-round-nan-rest",
         "c3932-floatnan3-root-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
-        "c3937-floatnan3-atan2-quarter-turn-total",
-        "c3938-floatnan4-exp-number-not-total",
     ] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);

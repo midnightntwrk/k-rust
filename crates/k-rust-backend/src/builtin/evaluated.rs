@@ -30,7 +30,7 @@ use crate::{
 /// open point float-arith-mixed-formats, which gives no value either, so no equation at its
 /// symbol is an axiom about a builtin's values; `float::arctangent`. It and the nine unary
 /// `FLOAT` hooks listed (exp, sin, cos, atan, log, tan, asin, acos, exponent) also read a NaN
-/// operand, and some a finite one, where no sentence states a value, and answer the declaration
+/// operand, where no sentence states a value, and answer the declaration
 /// reading there, the application left unevaluated, which gives no value either;
 /// `float::undescribed_unary`, `builtin::declaration_reading`. `FLOAT.pow` is not listed:
 /// at one format it takes the step kk:t535-float-pow-exact states, `float::power`.)

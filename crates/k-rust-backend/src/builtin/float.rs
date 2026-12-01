@@ -2458,21 +2458,18 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
 /// application ([`super::declaration_reading`]); `NotImplemented` everywhere else, where a value
 /// is stated and krust computes none (its ticket), and at an arity other than 1.
 ///
-/// - A NaN, at all nine: a NaN is no number (domains.md:1541), so "the exponential", "the
-///   logarithm" and the rest name nothing there, and no decided row reads it
-///   (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos (6),
-///   kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
-///   exponent no NaN has.
-/// - A finite nonzero datum, at `expFloat`, `sinFloat`, `cosFloat` and `atanFloat` only: the
-///   real value there is irrational, the value of no datum of any binary format (a datum's value
-///   is rational, domains.md:1478-1490), and no sentence names a rounding
-///   (kk:t725-float-exp-sin-cos-atan (4)), so no format premise is needed. The four of
-///   `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` are not: row
-///   float-transcendental-rounding decides the nearest datum, ties to even, at their finite
-///   operands in their domain, a value krust lacks the evaluator for.
+/// That operand is a NaN, at all nine: a NaN is no number (domains.md:1541), so "the
+/// exponential", "the logarithm" and the rest name nothing there, and no decided row reads it
+/// (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos (6),
+/// kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
+/// exponent no NaN has.
 ///
-/// A zero (exp and cos 1.0, sin and atan a zero of binary64 whose sign no sentence names, by
-/// kk:t725-float-exp-sin-cos-atan (3)) and an infinity are stated or unruled: the ticket.
+/// A finite operand is not: row float-transcendental-rounding decides the nearest datum, ties to
+/// even, at every finite operand in the eight's domains (a8's widening of 2026-12-01 adds
+/// `expFloat`, `sinFloat`, `cosFloat` and `atanFloat`, whose real value at a nonzero datum is
+/// irrational), and kk:t725-float-exp-sin-cos-atan (3) states the value at a zero. A value is
+/// stated there and krust lacks the evaluator: the ticket, never the declaration reading. An
+/// infinity stays the ticket too.
 fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
@@ -2485,28 +2482,8 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
     let Ok(Some(value)) = read_float(hook, operand) else {
         return not_implemented();
     };
-    let (nan, finite_nonzero) = match &value {
-        Operand::Computed(value) => (
-            value.not_a_number(),
-            !value.not_a_number() && !value.infinite() && !value.zero(),
-        ),
-        Operand::Generic { value, .. } => (
-            value.not_a_number(),
-            !value.not_a_number() && !value.infinite() && !value.zero(),
-        ),
-        Operand::Uncomputed { .. } => return not_implemented(),
-    };
-    let irrational = matches!(hook, "FLOAT.exp" | "FLOAT.sin" | "FLOAT.cos" | "FLOAT.atan");
-    if nan {
+    if nan_operand(&value) {
         super::declaration_reading(operand, &format!("{hook} of a NaN, which is no number"))
-    } else if finite_nonzero && irrational {
-        super::declaration_reading(
-            operand,
-            &format!(
-                "{hook} of a finite nonzero number, whose value is irrational, no datum, with no \
-                 rounding named"
-            ),
-        )
     } else {
         not_implemented()
     }
@@ -2547,41 +2524,11 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
         return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
     }
-    if quarter_turn(&left, &right) && super::declared_total() {
-        // The quarter turn at one format of any width, declared total: under ordinate-first
-        // (row atan2-argument-order) the angle of (0, Y), Y > 0, is pi/2, irrational, no datum
-        // of any binary format (domains.md:1478-1490), with no rounding named; under
-        // abscissa-first the angle of (Y, 0) is 0, a zero of the format no sentence names
-        // (kk:t532-float-atan2). Under both the total declaration gives one Float none names, so
-        // the answer reads no reading of the row. Not declared total, the two readings part
-        // (some-or-none against one zero), and krust does not read that row: the ticket.
-        return super::declaration_reading(&arguments[0], "atan2Float at a quarter turn");
-    }
+    // Two finite operands of one format: row float-transcendental-rounding (a8's widening of
+    // 2026-12-01) gives an irrational angle, the quarter turn among them, the nearest datum under
+    // row atan2-argument-order's ordinate-first, a value krust lacks the evaluator for: the
+    // ticket, never the declaration reading.
     not_implemented()
-}
-
-/// Whether `ordinate` and `abscissa`, two operands of one format the evaluator reads, are a
-/// quarter turn: the first a finite positive number, the second a zero of either sign (both
-/// zeros have the value 0, kk:t144-float-comparisons (2), so the point lies on the positive
-/// ordinate axis whichever zero the token names).
-fn quarter_turn(ordinate: &Operand<'_>, abscissa: &Operand<'_>) -> bool {
-    fn positive_finite(value: &impl Datum) -> bool {
-        !value.not_a_number() && !value.infinite() && !value.zero() && !value.sign_negative()
-    }
-    match (ordinate, abscissa) {
-        (Operand::Computed(ordinate), Operand::Computed(abscissa)) => {
-            ordinate.format() == abscissa.format() && positive_finite(ordinate) && abscissa.zero()
-        }
-        (
-            Operand::Generic {
-                value: ordinate, ..
-            },
-            Operand::Generic {
-                value: abscissa, ..
-            },
-        ) => ordinate.format == abscissa.format && positive_finite(ordinate) && abscissa.zero(),
-        _ => false,
-    }
 }
 
 /// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats

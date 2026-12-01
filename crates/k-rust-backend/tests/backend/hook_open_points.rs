@@ -4252,8 +4252,7 @@ fn float_to_int_of_a_non_finite_operand_is_krusts_pick_unspecified() {
 }
 
 /// The `FLOAT` hooks at operands where no sentence of K's text and no decided row states a
-/// value (a NaN; a finite nonzero operand of `expFloat`, whose value is irrational with no
-/// rounding named; atan2's quarter turn), each declared once `total` and once a function alone.
+/// value (a NaN), each declared once `total` and once a function alone.
 const DECLARATION_READINGS: &str = r#"
   hooked-symbol totalFloor{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.floor")]
   hooked-symbol partialFloor{}(SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.floor")]
@@ -4280,9 +4279,9 @@ const DECLARATION_READINGS: &str = r#"
 /// The contrasts, each differing in the cause: a number operand of `floorFloat` has the value
 /// the sentence states, reading nothing; `logFloat(2.0)` has the value row
 /// float-transcendental-rounding decides, which krust lacks the evaluator for, so it stays the
-/// unsupported hook and reads no point; `expFloat(0.0)` is 1.0 by kk:t725-float-exp-sin-cos-atan
-/// (3), likewise; atan2's quarter turn declared a function alone parts row atan2-argument-order's
-/// readings, which krust does not read, so it stays the unsupported hook too.
+/// unsupported hook and reads no point; so do `expFloat(1.0)` and atan2's quarter turn, which the
+/// same row decides since a8's widening of 2026-12-01, at either declaration; `expFloat(0.0)` is
+/// 1.0 by kk:t725-float-exp-sin-cos-atan (3), likewise.
 #[test]
 fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading() {
     let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
@@ -4297,13 +4296,8 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("totalFloor{{}}({})", float("NaN")),
         format!("totalFloor{{}}({})", float("NaNp20x4")),
         format!("totalExp{{}}({})", float("NaNf")),
-        format!("totalExp{{}}({})", float("1.0p20x4")),
         format!("totalMin{{}}({}, {})", float("2.0"), float("NaN")),
-        format!(
-            "totalAtan2{{}}({}, {})",
-            float("1.0p20x4"),
-            float("0.0p20x4")
-        ),
+        format!("totalAtan2{{}}({}, {})", float("NaN"), float("0.0")),
     ];
     for application in &total {
         let definition = definition_of(application);
@@ -4325,7 +4319,6 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             format!("partialFloor{{}}({})", float("NaN")),
         ),
         ("partialExp", format!("partialExp{{}}({})", float("NaNf"))),
-        ("partialExp", format!("partialExp{{}}({})", float("1.0"))),
         ("partialLog", format!("partialLog{{}}({})", float("NaN"))),
         (
             "partialRound",
@@ -4398,6 +4391,16 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     for (hook, application) in [
         ("FLOAT.log", format!("partialLog{{}}({})", float("2.0"))),
         ("FLOAT.exp", format!("totalExp{{}}({})", float("0.0"))),
+        ("FLOAT.exp", format!("partialExp{{}}({})", float("1.0"))),
+        ("FLOAT.exp", format!("totalExp{{}}({})", float("1.0p20x4"))),
+        (
+            "FLOAT.atan2",
+            format!(
+                "totalAtan2{{}}({}, {})",
+                float("1.0p20x4"),
+                float("0.0p20x4")
+            ),
+        ),
         (
             "FLOAT.atan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
