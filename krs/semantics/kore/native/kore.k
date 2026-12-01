@@ -6656,7 +6656,10 @@ module KORE-NATIVE
   //       gate of section 5b, splitWhere, whose ground is that both kinds of model exist). Every
   //       held \dv of U is read at the same witness index (two held \dvs denote two subsets, each
   //       may hold both witnesses, and the result set holds every combination).
-  // At a sort with no witnesses here (a bare sort under t815, MInt, Bytes) the ticket stays: a
+  // MInt at a width its sort's name writes has witnesses (rule t423-held-dv-mint-wits): its first
+  // instance a literal of another suffix, no literal of the sort under
+  // kk:t829-mint-literal-suffix-against-marks's decided marks-width (rule t829-marks-width-no-literal).
+  // At a sort with no witnesses here (a bare sort under t815, MInt of no named width, Bytes) the ticket stays: a
   // sentence that never names D may bound the carrier there. The alternative reading, the held \dv
   // taken as one element, is t423-held-dv-one-value-taken (killed by value at
   // native/controls/c30-h0-int-not-literal: undetermined against plain finals).
@@ -6809,7 +6812,23 @@ module KORE-NATIVE
     => #if domainSort(At, S, "INT.Int") #then intWits()
        #else #if domainSort(At, S, "BOOL.Bool") #then boolWits()
        #else #if domainSort(At, S, "FLOAT.Float") #then floatWits()
-       #else .List #fi #fi #fi
+       #else #if domainSort(At, S, "MINT.MInt") #then mintWits(resultWidth(S))
+       #else .List #fi #fi #fi #fi
+  // MINT.MInt at a sort SortMInt{X} whose X's name writes the width W (t800's by-name, read as
+  // resultWidth reads it, rule t800-result-width-by-name): its carrier is the machine integers of W
+  // bits (kk:t427-mint-literal-width (1)), which the hook fixes as INT.Int's fixes the integers, so
+  // no sentence that never names D bounds it. The witnesses are literals of that sort, in range
+  // under every reading of t427's point (0 <= v, 2v < 2^W), so no reading of it is leaned on: 0p<W>
+  // and 1p<W> from W = 2, and 2p<W> and 3p<W> too from W = 3. A sort whose width no name writes
+  // (a literal's width, (3a), or t800 (8)'s unruled spelling), or of width 1, has none here, and the
+  // ticket stays.
+  syntax List ::= mintWits(WidthRd) [function, total, symbol(mintWits)]
+  syntax String ::= mintWit(Int, Int) [function, total, symbol(mintWit)]   // the width, the value
+  rule mintWit(W, U) => "\"" +String Int2String(U) +String "p" +String Int2String(W) +String "\""
+  rule [t423-held-dv-mint-wits]: mintWits(rwN(W)) => ListItem(mintWit(W, 0)) ListItem(mintWit(W, 1)) ListItem(mintWit(W, 2)) ListItem(mintWit(W, 3))
+    requires W >=Int 3
+  rule mintWits(rwN(W)) => ListItem(mintWit(W, 0)) ListItem(mintWit(W, 1)) requires W ==Int 2
+  rule mintWits(_) => .List [owise]
   rule intWits() => ListItem("\"0\"") ListItem("\"1\"") ListItem("\"2\"") ListItem("\"-1\"")
   rule boolWits() => ListItem("\"true\"") ListItem("\"false\"")
   rule floatWits() => ListItem("\"0.0\"") ListItem("\"1.0\"") ListItem("\"2.0\"") ListItem("\"-1.0\"")
@@ -12083,8 +12102,10 @@ module KORE-NATIVE
   // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
   // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
   // that no literal marks writes is kk:t800-mint-kore-width's point, decided by-name. A literal at a
-  // sort whose name writes another numeral is t800 (8)'s unruled \dv, and answers ticketMIntWidth
-  // (rules t800-mint-marks-part and t800-mint-width-by-name, below).
+  // sort whose name writes another numeral is kk:t829-mint-literal-suffix-against-marks's point,
+  // decided marks-width: no literal of the sort (rules t829-marks-width-no-literal and
+  // t800-mint-width-by-name, below); at a name t800 (8) leaves unruled (Sort08) it answers
+  // ticketMIntWidth (rule t800-mint-marks-part).
   //
   // The values (t427 (1)): MInt{N}'s values are the machine integers of N bits, each read as one
   // unsigned and one signed integer (MInt2Unsigned, MInt2Signed; domains.md:2911-2915). A value is held
@@ -12104,8 +12125,9 @@ module KORE-NATIVE
   // The facts (t427 (2): each literal one machine integer): a literal is one element; two literals of
   // one width are one element where their residues agree and apart where they differ (dvMatch,
   // litMatch). Two literals of different widths at one sort are t427 (4)'s unruled point (a \dv whose
-  // suffix differs from its sort's width): ticketMIntWidth (widthsPart); so is one whose suffix
-  // differs from a numeral the sort's own marks write (t800 (8); t800-mint-marks-part).
+  // suffix differs from its sort's width): ticketMIntWidth (widthsPart). One whose suffix differs
+  // from the width the sort's own marks write is no literal of the sort (t829's marks-width;
+  // t829-marks-width-no-literal), save at t800 (8)'s unruled spelling (t800-mint-marks-part).
   // The way back writes one spelling per value: "<U>p<N>", U's decimal numeral and a lowercase p
   // (mintDv); any spelling of the value is a literal of it.
   syntax DvLit ::= dvLitMInt(Int, Int)  [symbol(dvLitMInt)]    // the width N, the unsigned reading U
@@ -12139,11 +12161,19 @@ module KORE-NATIVE
   // registry decides t800's point, mint-kore-width, at by-name (rel33b): X writes its name's numeral,
   // and nat writes none (rule t800-mint-width-by-name). Where X's name is Sort followed by a numeral
   // other than the literal's width N in its one spelling (Int2String(N)), the literal's suffix
-  // differs from the width X writes, the \dv t800 (8) and t427 (4) leave unruled; so no value of it
-  // is stated, and it answers ticketMIntWidth as a
-  // hook's argument (litArg), a fact (litWhy), a match (litMatch) and an MInt index (mIdxLit) (rule
-  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A name
-  // spelled with leading zeros (Sort08) is (8)'s unruled spelling, and answers the same. A sort whose
+  // differs from the width X writes: kk:t829-mint-literal-suffix-against-marks's point, decided by
+  // the registry (parameter mint-literal-suffix-against-marks, default marks-width): the sort is
+  // MInt at the width its marks write, and the literal, of MInt{N} by K's text (t829 (2)), is no
+  // literal of it, so its string lies outside the sort's literal language, kk:t815-dv-outside-domain's
+  // case (a) (t829 (5)). It is read as any other text that is no literal of its sort (dvLitNone),
+  // which t815's decided no-sentence holds as a pattern only the text's own sentences constrain
+  // (rule t815-no-sentence-held, section 11; a hook's argument, rule t815-hook-held; at the step's
+  // result, section 5a, L3COND, with the sort's witnesses, rule t423-held-dv-mint-wits) (rule
+  // t829-marks-width-no-literal). A name spelled with a leading zero or the numeral 0 (Sort08,
+  // Sort0) is t800 (8)'s unruled spelling: whether its marks write a width at all is not ruled, so
+  // t829's point is not reached there, no value of the \dv is stated, and it answers ticketMIntWidth
+  // as a hook's argument (litArg), a fact (litWhy) and an MInt index (mIdxLit) (rule
+  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A sort whose
   // name is no numeral after Sort (SortEight{} [], SortW{} [nat{}("64")]) is marked by its literals
   // alone (t800 (3a)).
   syntax DvLit ::= mintMarked(Map, KoreSort, DvLit) [function, total, symbol(mintMarked)]
@@ -12153,10 +12183,20 @@ module KORE-NATIVE
                 | natMarkPart(Map, KoreId, Int)     [function, total, symbol(natMarkPart)]
                 | natMarksPart(List, Int)           [function, total, symbol(natMarksPart)]
                 | natAttrPart(KoreApp, Int)         [function, total, symbol(natAttrPart)]
+  // mint-literal-suffix-against-marks's pick (kk:t829-mint-literal-suffix-against-marks#marks-width):
+  // where X's name writes a width (by-name: a positive numeral with no leading zero) other than the
+  // suffix, the \dv is no literal of the sort, t815 (a): dvLitNone.
+  rule [t829-marks-width-no-literal]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
+    => dvLitNone
+    requires marksPart(At, X, N) andBool notBool markUnruled(X)
+  // t800 (8)'s unruled spelling (Sort08, Sort0): t829's point is not reached; the ticket.
   rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
     => dvLitTicket(ticketMIntWidth())
-    requires marksPart(At, X, N)
+    requires marksPart(At, X, N) andBool markUnruled(X)
   rule mintMarked(_, _, D) => D [owise]
+  syntax Bool ::= markUnruled(KoreSort) [function, total, symbol(markUnruled)]   // X's name is t800 (8)'s unruled spelling of a numeral
+  rule markUnruled(`kore'Sort'App`(X:KoreId, .KoreSorts)) => nameWidth(idString(X)) ==K rwUnruled
+  rule markUnruled(_) => false [owise]
   // mint-kore-width's pick (kk:t800-mint-kore-width#by-name): the width X writes is its name's
   // numeral, whatever its declaration's attributes; nat is a hint that makes X no other sort, so it
   // parts from no literal (natMarkPart is read by the mutants t800-by-nat-taken and t800-rest-taken).
@@ -12282,9 +12322,12 @@ module KORE-NATIVE
   // The guards, each before any host call (rule 2): two values of different widths at one sort, \dv
   // at one sort whose suffixes differ, which t427 (4) leaves unruled (ticketMIntWidth); the four divisions at a zero divisor are
   // kk:t441-mint-division-by-zero's point, the registry's decided default (mintDivZero, below), so no
-  // host division is applied at 0; /sMInt and %sMInt at a negative operand are t441's "not ruled
-  // here", the rounding and the sign (ticketMIntSignedNeg), so the host's signed division is applied
-  // only where both signed readings, the host's MInt2Signed, are at least 0.
+  // host division is applied at 0; /sMInt and %sMInt at a negative operand are
+  // kk:t828-mint-signed-division-negative's (settled: t-division, the residue past the range),
+  // computed on Int before any host call (rule t828-mint-signed-division-negative, mintOp), so the
+  // host's signed division is applied only where both signed readings are at least 0. The
+  // per-width ticketMIntSignedNeg rules below are no longer reached (mint2 never receives a
+  // negative signed operand of /sMInt or %sMInt) and stay as a backstop.
   // +MInt, -MInt, *MInt, ~MInt, --MInt and the three shifts are applied on the host since HOOK
   // (2026-12-01; their rows follow the min/max's, below); Int2MInt is not read yet and answers the
   // gate's ticketHook. ^MInt, the min/max, roundMInt and MInt2Bytes are
@@ -12440,9 +12483,32 @@ module KORE-NATIVE
   rule mintBin(_, ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(ticketMIntWidth()) requires N =/=Int M
   rule mintBin(_, _) => hNone [owise]
   rule mintOp(H, N, X, Y) => mintDivZero(H, N, X) requires isMintDiv(H) andBool Y ==Int 0
-  rule mintOp(H, N, X, Y) => mint2(H, N, X, Y) requires notBool (isMintDiv(H) andBool Y ==Int 0)
+  // /sMInt and %sMInt at a nonzero divisor and an operand whose signed reading is negative
+  // (2U >= 2^N): kk:t828-mint-signed-division-negative (settled). The operands are read signed
+  // (mintSigned, the 2's complement reading, domains.md:2911-2915); the sentences' signs / and %
+  // carry t-division, as INT's /Int and %Int item names it (t828 (3); kk:t31-int-division), so the
+  // quotient is s(m) /Int s(n), rounded towards zero, and the modulus s(m) %Int s(n), 0 or of the
+  // dividend's sign (t828 (4)); the value is the machine integer of N bits whose unsigned reading is
+  // the integer's residue modulo 2^N (t828 (5)): at every argument but one that is the machine
+  // integer whose signed reading is the integer, and at the least value by -1, whose quotient
+  // 2^(N-1) no signed value of N bits is, the least value itself (t828 (5), kk:t499-mint-result-outside-width).
+  // Width-generic: no host MInt call, so no width written as a sort is needed.
+  rule [t828-mint-signed-division-negative]: mintOp(H, N, X, Y) => mintSDivNeg(H, N, mintSigned(N, X), mintSigned(N, Y))
+    requires isMintSDiv(H) andBool Y =/=Int 0 andBool mintSignedNeg(N, X, Y)
+  rule mintOp(H, N, X, Y) => mint2(H, N, X, Y) requires notBool (isMintDiv(H) andBool Y ==Int 0) andBool notBool (isMintSDiv(H) andBool mintSignedNeg(N, X, Y))
   syntax Bool ::= isMintDiv(String) [function, total, symbol(isMintDiv)]
+                | isMintSDiv(String) [function, total, symbol(isMintSDiv)]
+                | mintSignedNeg(Int, Int, Int) [function, total, symbol(mintSignedNeg)]   // the width, the two unsigned readings
   rule isMintDiv(H) => H ==String "MINT.udiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
+  rule isMintSDiv(H) => H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
+  rule mintSignedNeg(N, X, Y) => 2 *Int X >=Int 2 ^Int N orBool 2 *Int Y >=Int 2 ^Int N
+  syntax Int ::= mintSigned(Int, Int) [function, total, symbol(mintSigned)]   // the width, the unsigned reading: the signed reading
+  rule mintSigned(N, U) => U requires 2 *Int U <Int 2 ^Int N
+  rule mintSigned(N, U) => U -Int 2 ^Int N requires 2 *Int U >=Int 2 ^Int N
+  syntax HVal ::= mintSDivNeg(String, Int, Int, Int) [function, total, symbol(mintSDivNeg)]   // the hook, the width, the two signed readings
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A %Int B) modInt (2 ^Int N)) requires H ==String "MINT.srem" andBool B =/=Int 0
+  rule mintSDivNeg(_, _, _, _) => hNone [owise]
 
   // The instances: Int2MInt at each width kore.k writes as a sort (the bridge, above), and each
   // operation applied there. A width written as no sort here, or a bridge that does not give the held

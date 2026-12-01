@@ -5764,16 +5764,42 @@ misunderstanding = "A probe, no reading: a MINT hook declared with sort paramete
     => sigPasses(At, sym(.KoreSortVars, As, R, false), msig(Ds, D))'''
 
 [[mutation]]
-id = "t800-marks-part-unchecked"
-misunderstanding = "An MInt literal is read at its suffix's width whatever the sort's own marks write, as if the literal's sentence alone gave its sort's width, though kk:t800-mint-kore-width (3a) gives the literal its sort's width only where the sort's own marks write no other width, and (8), with kk:t427-mint-literal-width (4), leaves unruled a \\dv whose suffix differs from the width its sort's marks write (\\dv{SortMInt{Sort64{}}}(\"0p8\")). The edit makes rule t800-mint-marks-part (mintMarked, kore.k section 11, MINTSLICE) keep the literal where a mark of the sort is another numeral. native/controls/c1582-mintwidth-t800-marks-slice kills it (uv(\\dv{M{Sort64}}(\"5p8\")) at a declaration without sort parameters, Sort64 [nat{}(\"64\")]: KK-WAVE0-S2-MINT-WIDTH; taken, {c(5)}), as do c1583-mintwidth-t800-marks-instance (the same at uv{Sort64}, an instance of a {W} declaration, MINTWIDTH) and c1584-mintwidth-t800-marks-binary (and(5p8, 6p8) at M{Sort64}, two arguments: taken, {c(4p8)}) (krust krun of the mutant's own kcompile)"
+id = "t829-literal-width-taken"
+misunderstanding = "kk:t829-mint-literal-suffix-against-marks's reading literal-width, against the registry's decided marks-width (parameter mint-literal-suffix-against-marks): an MInt literal is read at its suffix's width whatever the sort's own marks write, as if the literal's sentence alone gave its sort's width, though t829's default keeps the sort at the width its marks write, so that a literal of another suffix is no literal of the sort (t829 (5); kk:t815-dv-outside-domain (a)) and is held under t815's no-sentence. The edit makes rule t829-marks-width-no-literal (mintMarked, kore.k section 11, MINTSLICE; MINTWIDTH2 lane, 2026-12-02) keep the literal where the sort's name writes another numeral (named t800-marks-part-unchecked while the rule answered t800 (8)'s ticket; renamed by the name rule, kk:<entry>#<reading> -> <tNNN>-<reading>-taken). native/controls/c1582-mintwidth-t800-marks-slice kills it by value (uv(\\dv{M{Sort64}}(\"5p8\")) at a declaration without sort parameters, Sort64 [nat{}(\"64\")]: undetermined, kk:t423-unstated-fact-conditional-end (7); taken, {c(5)}), as do c1583-mintwidth-t800-marks-instance (the same at uv{Sort64}, an instance of a {W} declaration, MINTWIDTH) and c1584-mintwidth-t800-marks-binary (and(5p8, 6p8) at M{Sort64}, two arguments: taken, {c(4p8)}) (krust krun of the mutant's own kcompile; re-measured MINTWIDTH2 2026-12-02: krust 48414cea98, scratch m-mintwidth2-a at ff9d7ef5ea on mac-worker, answer.ts --expect: c1582 and c1583 done({c(5)}), c1584 done({c(4p8)}), each differing from the end undetermined by value)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
-    => dvLitTicket(ticketMIntWidth())
-    requires marksPart(At, X, N)'''
-  replace = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, U))
+  find = '''rule [t829-marks-width-no-literal]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
+    => dvLitNone
+    requires marksPart(At, X, N) andBool notBool markUnruled(X)'''
+  replace = '''rule [t829-marks-width-no-literal]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, U))
     => dvLitMInt(N, U)
-    requires marksPart(At, X, N)'''
+    requires marksPart(At, X, N) andBool notBool markUnruled(X)'''
+
+[[mutation]]
+id = "t423-held-dv-mint-wits-dropped"
+misunderstanding = "MInt at a width its sort's name writes is read as a sort whose carrier no hook fixes, so a \\dv the text leaves unconstrained there (a literal of another suffix under kk:t829-mint-literal-suffix-against-marks's marks-width, or any text no literal of the sort) gets no witnesses and the step's t423 (7) pair is not shown, though MINT.MInt's carrier at width W is the 2^W machine integers (kk:t427-mint-literal-width (1)), fixed by the hook as INT.Int's is. The edit makes rule t423-held-dv-mint-wits (mintWits, kore.k section 5a, L3COND) give no witnesses. Expected killer native/controls/c1582-mintwidth-t800-marks-slice (undetermined; taken, KK-WAVE0-L3-UNSTATED): a ticket, so no kill by a8's OVERASK: survivor, needs killer (MINTWIDTH2, 2026-12-02; measured once: krust 48414cea98 krun of the mutant's kcompile, scratch m-mintwidth2-b at 947e2be480 on mac-worker, answer.ts: c1582 KK-WAVE0-L3-UNSTATED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t423-held-dv-mint-wits]: mintWits(rwN(W)) => ListItem(mintWit(W, 0)) ListItem(mintWit(W, 1)) ListItem(mintWit(W, 2)) ListItem(mintWit(W, 3))
+    requires W >=Int 3'''
+  replace = '''rule [t423-held-dv-mint-wits]: mintWits(rwN(W)) => .List
+    requires W >=Int 3'''
+
+[[mutation]]
+id = "t828-floor-division-taken"
+misunderstanding = "/sMInt at an operand whose signed reading is negative is read as floor division (the quotient rounded towards minus infinity), against kk:t828-mint-signed-division-negative (settled): the signs / and % carry t-division in K's text, as INT's /Int and %Int item names it (t828 (3); kk:t31-int-division), so -7 by 2 is -3. The edit makes rule t828-mint-signed-division-negative's quotient (mintSDivNeg, kore.k section 11, MINTSLICE) divInt. native/controls/c348-mintslice-signed-neg kills it by value (sdiv(-7p8, 2p8): {c(253p8)}; taken, {c(252p8)}) (MINTWIDTH2, 2026-12-02; measured: krust 48414cea98 krun of the mutant's kcompile, scratch m-mintwidth2-a at ff9d7ef5ea on mac-worker, answer.ts --expect: c348 differs, done({c(252p8)}))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0'''
+  replace = '''rule mintSDivNeg(H, N, A, B) => hMInt(N, (A divInt B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0'''
+
+[[mutation]]
+id = "t828-signed-division-unread"
+misunderstanding = "/sMInt and %sMInt at an operand whose signed reading is negative are read as unruled (kk:t441-mint-division-by-zero's former \"not ruled here\"), against kk:t828-mint-signed-division-negative (settled), which states them. The edit makes rule t828-mint-signed-division-negative (mintOp, kore.k section 11, MINTSLICE) answer KK-WAVE0-S2-MINT-SIGNED-NEG. Expected killer native/controls/c348-mintslice-signed-neg ({c(253p8)}; taken, the ticket): a ticket, so no kill by a8's OVERASK: survivor, needs killer; t828-floor-division-taken is the rule's reading killed by value (MINTWIDTH2, 2026-12-02; measured once: scratch m-mintwidth2-b at 947e2be480 on mac-worker, c348 KK-WAVE0-S2-MINT-SIGNED-NEG)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t828-mint-signed-division-negative]: mintOp(H, N, X, Y) => mintSDivNeg(H, N, mintSigned(N, X), mintSigned(N, Y))'''
+  replace = '''rule [t828-mint-signed-division-negative]: mintOp(H, N, X, Y) => hTicket(ticketMIntSignedNeg())'''
 
 [[mutation]]
 id = "t800-by-nat-taken"

@@ -2,7 +2,7 @@
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
 # beside it from this file, from [default_end]. It is a control of the mutant
-# t800-marks-part-unchecked (MUTATIONS.toml) at a hook of two MInt arguments (c1582 and c1583 are
+# t829-literal-width-taken (MUTATIONS.toml) at a hook of two MInt arguments (c1582 and c1583 are
 # unary).
 module = "C1584-MINTWIDTH-T800-MARKS-BINARY"
 argument = '''
@@ -49,9 +49,10 @@ reading in play fixes a list, and the end is undetermined, naming
 kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3).
 The strict end. t829, t815 (under marks-width) and t400 (under literal-width) each part it: open on
 the three. Under the registry's defaults the end is undetermined, the [default_end] below. kore.k
-answers KK-WAVE0-S2-MINT-WIDTH there today, under a FLOW.toml expectation waiver. Before t829 was
-decided this control's end was that ticket; a ticket is never an end.
-What this control tells. The mutant t800-marks-part-unchecked takes literal-width and gives
+answers it since kdmintwidth2, as at c1582 (and's one value by function{}() with total{}(), basis
+(e)). Before t829 was decided this control's end was the ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is
+never an end.
+What this control tells. The mutant t829-literal-width-taken takes literal-width and gives
 {c(4p8)}.
 '''
 

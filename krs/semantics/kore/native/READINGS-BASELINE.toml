@@ -580,10 +580,11 @@ strict = false
 "kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-# kk:t829-mint-literal-suffix-against-marks (2026-12-01): waits on its KCore row; kore.k answers
-# KK-WAVE0-S2-MINT-WIDTH there (controls c1582, c1583, c1584).
-"kk:t829-mint-literal-suffix-against-marks#literal-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
-"kk:t829-mint-literal-suffix-against-marks#marks-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "no-citing-rule"] }
+# kk:t829-mint-literal-suffix-against-marks (2026-12-01): decided marks-width (rule
+# t829-marks-width-no-literal, kdmintwidth2); literal-width is t829-literal-width-taken, killed by
+# value at c1582, c1583, c1584 (measured 2026-12-02), its kink.lock record owed.
+"kk:t829-mint-literal-suffix-against-marks#literal-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
+"kk:t829-mint-literal-suffix-against-marks#marks-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 # kk:t834-json2string-object-non-entry (2026-12-01): waits on its KCore row; kore.k answers KK-WAVE0-S2-JSON-ARG there.
 "kk:t834-json2string-object-non-entry#converted" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t834-json2string-object-non-entry#syntax" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
