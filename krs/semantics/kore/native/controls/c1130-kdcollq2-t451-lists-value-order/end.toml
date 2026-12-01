@@ -1,7 +1,8 @@
 # The end the native kore.k must give the control c1130-kdcollq2-t451-lists-value-order (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
-# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file.
+# rulings; the apartness of k(1) and k(2) that argument 3 needs is stated under every reading of
+# kk:t396-ctor-attribute-alone (its reason (4)), so the end is strict. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C1130-KDCOLLQ2-T451-LISTS-VALUE-ORDER"
 argument = '''
 Lanes KDCOLLQ2 and KKCOLLQ2b: MAP.keys_list, MAP.values and SET.set2list where no order is reached
@@ -14,21 +15,34 @@ SortKItem{}); T with SET.Set's, its element el at (SortKItem{}); L with LIST.Lis
 (SortKItem{}). merge, bind, empty, cat, el, nil, lcat, li and lnil are the units, elements and
 concatenations of M, T and L by their hooks; kl at (M) : L (MAP.keys_list), vals at (M) : L
 (MAP.values) and s2l at (T) : L (SET.set2list), each declared as K's text declares its operation
-(domains.md:349, 365, 1069), so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k
-are constructors, so k(1), k(2) and k(5) are three elements, pairwise apart (t405 [ruling] (D);
-kk:t396-ctor-attribute-alone's decided default). The Map concatenation written joins maps with no key
-in common (kk:t36-map-concat not reached).
+(domains.md:349, 365, 1069), so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. r and k
+carry constructor{}() and the text writes no axiom. 1, 2 and 5 are three elements of N (t405 [ruling]
+(D)), so k(1), k(2) and k(5) are pairwise apart where k is injective, which every reading states
+(below).
 The start is r(kl(bind(k(1), k(5))), kl(empty), vals(merge(bind(k(1), k(5)), bind(k(2), k(5)))),
 vals(empty), s2l(el(k(1))), s2l(nil)).
 What every reading states (kk:t451-collection-member-order (1), (3); kk:t206-collection-order-choice
 (2)). keys_list lists each key once, values the value of each binding once per key, so a value two
-keys share twice, and Set2List each member once, a list whose set is S, total. So the arguments are
-ListItem(k(1)), .List, ListItem(k(5)) ListItem(k(5)), .List, ListItem(k(1)), .List under every
-reading of t451 and under every interpretation of each: no order is reached at one member or none,
-and the two values of argument 3 are one element, so both orders of the keys give one list. No
-reading of an unsettled entry parts the end, which is settled at the KORE level (../SCHEMA.md 2.3,
-"Which end"; as c420-nd-choice-one at a set of one). r of those values is one value, final
-(kk:t06-final-configuration), its Lists in SCHEMA 2.3's normal form.
+keys share twice, and Set2List each member once, a list whose set is S, total. No order is reached at
+one member or none, and the two values of argument 3 are one element, so both orders of the keys give
+one list: t451 parts nothing here (as c420-nd-choice-one at a set of one).
+With k(1) and k(2) apart, then, the arguments are ListItem(k(1)), .List, ListItem(k(5))
+ListItem(k(5)), .List, ListItem(k(1)), .List, and r of those values is one value, final
+(kk:t06-final-configuration), its Lists in SCHEMA 2.3's normal form: the finals below.
+The apartness. Arguments 1, 2, 4, 5 and 6 need none; argument 3 does.
+merge(bind(k(1), k(5)), bind(k(2), k(5))) is a map of two keys only where k(1) and k(2) are two
+elements; were they one, its two bindings would share their key, and merge would have no value there
+(kk:t36-map-concat, settled: no value where the maps have a key in common), nor would values of it or
+the start, and the finals above, which denote a state, would not be the end. No sentence of the text
+writes the two apart; constructor{}() states it. The text has no axiom, and no convention adds a
+sentence that equates a k-term with another k-term (k heads no equation, written or added, and no
+sentence makes a k-term the value of another), so kk:t396-ctor-attribute-alone reason (4) applies:
+where no sentence of the theory equates two c-terms, the attribute states under every reading that c
+is injective. Its readings part only on no junk and at symbols whose terms such a sentence equates,
+and neither bears here: no point of this run asks whether an element of KItem is a k-term. So under
+every reading of t396 k(1) and k(2) are two elements, the derivation uses only what every reading
+states, and the end is the finals below, strict and default alike. k also carries injective{}()
+(kk:t493-injective-attribute-alone); the end needs no reading of it.
 It kills the mutant t451-values-refuses-when-one-value, which refuses at values whatever the values
 are: taken, refused("kk:t451-collection-member-order") at argument 3.
 '''
