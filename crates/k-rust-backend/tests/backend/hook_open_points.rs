@@ -1608,10 +1608,9 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
                         // ruling a8).
                         let taken = match (expected, mode) {
                             (_, ReadingMode::Strict) => vec![],
-                            (WritingMatch::AppliesUnderMerged, _) => vec![
-                                END_COUNT,
-                                ("rangemap-contiguous-split-writing", "merged"),
-                            ],
+                            (WritingMatch::AppliesUnderMerged, _) => {
+                                vec![END_COUNT, ("rangemap-contiguous-split-writing", "merged")]
+                            }
                             _ => vec![END_COUNT],
                         };
                         assert_eq!(readings, taken, "{at}");
@@ -3449,7 +3448,11 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
     for mode in MODES {
         assert_eq!(
             leaves(&execution(&definition, "go{}()", mode)),
-            [ended_at(printed(&format!("doneI{{}}({})", int(7))), mode, &[])],
+            [ended_at(
+                printed(&format!("doneI{{}}({})", int(7))),
+                mode,
+                &[]
+            )],
             "{mode:?}"
         );
     }
