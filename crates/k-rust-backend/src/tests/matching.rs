@@ -3287,9 +3287,11 @@ fn rule_application_does_not_scan_lists() {
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
 /// free constructor (kk:t396 constructors-unless-equated, kk:t400 one-value) and a sort injection
 /// (injection injectivity) are still compared by their arguments. No sentence of this text
-/// states `c`'s injectivity or `a` apart from `b`, so refuting `c(a)` against `c(b)` rests on
-/// `constructor{}()` alone: it holds in a default scope, which records
-/// `constructors-unless-equated`.
+/// equates `c`, `a` or `b`, so `c`'s injectivity and `a` apart from `b` hold in every reading of
+/// kk:t396-ctor-attribute-alone (t396 (4)): `c(a)` against `c(b)` is refuted reading nothing.
+/// Where the decomposition is of `u`, a constructor carrying `unit{}()`, the default
+/// `constructors-unless-equated` states no injectivity (t396 (11), ruling a8), so the same
+/// clash below it refutes nothing after a default scope records that reading.
 #[test]
 fn a_declared_injective_function_is_not_matched_by_its_arguments() {
     let syntax = parse_definition(
@@ -3304,6 +3306,8 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
             symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
             symbol f{}(SortS{}) : SortS{} [function{}(), total{}(), injective{}()]
             symbol g{}(SortS{}) : SortS{} [function{}(), total{}()]
+            symbol u{}(SortS{}, SortS{}) : SortS{}
+                [constructor{}(), functional{}(), unit{}(a{}())]
             axiom{R} \exists{R}(Value:SortS{},
                 \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
                 [subsort{SortSub{}, SortS{}}()]
@@ -3353,6 +3357,16 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
         );
         let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(run(mode, "c{}(a{}())", "c{}(b{}())").refutation().is_some());
+        assert!(
+            scope.readings().is_empty(),
+            "{mode:?}: {:?}",
+            scope.readings()
+        );
+        let under_unit = run(mode, "u{}(b{}(), b{}())", "u{}(c{}(b{}()), b{}())");
+        assert!(
+            under_unit.refutation().is_none(),
+            "{mode:?}: {under_unit:?}"
+        );
         assert_eq!(
             scope.readings(),
             [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED],

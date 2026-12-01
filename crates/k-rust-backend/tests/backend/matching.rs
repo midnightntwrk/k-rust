@@ -2307,23 +2307,21 @@ fn a_set_holding_an_element_twice_matches_nothing() {
         ],
     );
     // `pair` is a hand-built constructor with no written injectivity: `X` is bound to `element`
-    // by decomposing it, which only `constructor{}()` states (without it `X = b` gives an equal
-    // set). A default scope takes `constructors-unless-equated` and records it.
+    // by decomposing it (without it `X = b` gives an equal set). No sentence equates `pair`, so
+    // its injectivity holds in every reading of kk:t396-ctor-attribute-alone (t396 (4)), and a
+    // strict scope refutes the match reading nothing. Where a constructor's injectivity rests
+    // on a reading, the matcher asks it (`src/tests/matching.rs`,
+    // `a_declared_injective_function_is_not_matched_by_its_arguments`, at `u` carrying
+    // `unit{}()`).
     let scope = k_rust_backend::open_point::ReadingScope::enter(
-        k_rust_backend::open_point::ReadingMode::Default,
+        k_rust_backend::open_point::ReadingMode::Strict,
     );
     assert!(matches!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
         MatchResult::Failed(FailReason::DuplicateKeys(..))
     ));
-    assert_eq!(
-        scope
-            .readings()
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>(),
-        [("constructor-attribute-meaning", "constructors-unless-equated")]
-    );
+    assert!(scope.readings().is_empty());
+    assert_eq!(scope.opened(), None);
 }
 
 /// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an

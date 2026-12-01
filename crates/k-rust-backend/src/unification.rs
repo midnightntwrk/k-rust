@@ -905,6 +905,26 @@ mod tests {
         Term::application(Arc::new(symbol), Vec::new(), arguments)
     }
 
+    /// [`constructor`]'s application of a constructor a written equation of the theory equates
+    /// with a variable of its sort (`X = c(...)`), heading no equation's left side: by
+    /// kk:t396-ctor-attribute-alone (4) its injectivity and its distinctness from the sort's
+    /// other constructors hold only under the default `constructors-unless-equated`
+    /// (`ConstructorGround::AttributeOnly`).
+    fn equated_constructor(name: &str, arguments: Vec<Term>) -> Term {
+        let sorts = vec![sort(); arguments.len()];
+        let mut symbol = Symbol::constructor(name, sorts, sort());
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
+        symbol.attributes.equated_with_variable = true;
+        Term::application(Arc::new(symbol), Vec::new(), arguments)
+    }
+
     /// A constructor's application whose no confusion written sentences state as kompiled
     /// texts state it: one value (F1), one way (F3), and apart from each of `apart` (F2).
     fn written_constructor(name: &str, arguments: Vec<Term>, apart: &[&str]) -> Term {
@@ -921,11 +941,13 @@ mod tests {
         Term::application(Arc::new(symbol), Vec::new(), arguments)
     }
 
-    /// `a = b` and `f(X, a) = f(Y, b)` over constructors no written sentence states apart or
-    /// one way rest on kk:t396-ctor-attribute-alone (ruling a8): a default-mode run refutes them
+    /// `a = b` and `f(X, a) = f(Y, b)` over constructors a written equation equates with a
+    /// variable rest on kk:t396-ctor-attribute-alone (4): no written sentence states them apart
+    /// or one way, and the readings part there (ruling a8), so a default-mode run refutes them
     /// and records `constructors-unless-equated`, a strict run stops there, and work no run
     /// answers with withholds the problem, returned unsolved. Written sentences refute the same
-    /// pairs reading nothing.
+    /// pairs reading nothing, and so do constructors no sentence equates, whose no confusion
+    /// holds in every reading (t396 (4)): the equating is the cause.
     #[test]
     fn a_clash_on_the_constructor_attribute_alone_reads_constructors_unless_equated() {
         use crate::open_point::{
@@ -933,10 +955,13 @@ mod tests {
         };
         let definition = definition();
         let attribute_only = [
-            (constructor("a", Vec::new()), constructor("b", Vec::new())),
             (
-                constructor("f", vec![var("X"), constructor("a", Vec::new())]),
-                constructor("f", vec![var("Y"), constructor("b", Vec::new())]),
+                equated_constructor("a", Vec::new()),
+                equated_constructor("b", Vec::new()),
+            ),
+            (
+                equated_constructor("f", vec![var("X"), constructor("a", Vec::new())]),
+                equated_constructor("f", vec![var("Y"), constructor("b", Vec::new())]),
             ),
         ];
         for (left, right) in attribute_only {
@@ -988,6 +1013,11 @@ mod tests {
                 written_constructor("f", vec![var("X"), a], &[]),
                 written_constructor("f", vec![var("Y"), b], &[]),
             ),
+            (constructor("a", Vec::new()), constructor("b", Vec::new())),
+            (
+                constructor("f", vec![var("X"), constructor("a", Vec::new())]),
+                constructor("f", vec![var("Y"), constructor("b", Vec::new())]),
+            ),
         ];
         for (left, right) in written {
             let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -1005,11 +1035,13 @@ mod tests {
     }
 
     /// `f(X) = f(a)` is solved by `X := a` only by `f`'s injectivity: where no written sentence
-    /// states `f` one way, only `constructor{}()`'s reading `constructors-unless-equated` gives
-    /// it (kk:t396-ctor-attribute-alone, ruling a8), so the solution is asked there as a
-    /// refutation would be: a default-mode run records it and keeps the solution, a strict run
-    /// stops there, and work no run answers with withholds the problem, returned unsolved. The
-    /// same problem over an `f` a written sentence states one way is solved reading nothing.
+    /// states `f` one way and one equates it with a variable, only `constructor{}()`'s reading
+    /// `constructors-unless-equated` gives it (kk:t396-ctor-attribute-alone (4), ruling a8), so
+    /// the solution is asked there as a refutation would be: a default-mode run records it and
+    /// keeps the solution, a strict run stops there, and work no run answers with withholds
+    /// the problem, returned unsolved. The same problem over an `f` a written sentence states
+    /// one way, or over one no sentence equates (injective in every reading, t396 (4)), is
+    /// solved reading nothing.
     #[test]
     fn a_solution_past_a_decomposition_on_the_attribute_alone_reads_constructors_unless_equated() {
         use crate::open_point::{
@@ -1025,8 +1057,8 @@ mod tests {
                         && substitution.get(&variable("X")) == Some(&a())
             )
         };
-        let left = constructor("f", vec![var("X")]);
-        let right = constructor("f", vec![a()]);
+        let left = equated_constructor("f", vec![var("X")]);
+        let right = equated_constructor("f", vec![a()]);
         let unify = || {
             unify_term_pairs(
                 &definition,
@@ -1059,18 +1091,22 @@ mod tests {
             assert!(solved(&result), "{result:?}");
             assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
         }
-        let scope = ReadingScope::enter(ReadingMode::Strict);
-        let result = unify_term_pairs(
-            &definition,
-            Substitution::new(),
-            [(
+        for (left, right) in [
+            (
                 written_constructor("f", vec![var("X")], &[]),
                 written_constructor("f", vec![a()], &[]),
-            )],
-        );
-        assert!(solved(&result), "{result:?}");
-        assert!(scope.readings().is_empty());
-        assert_eq!(scope.opened(), None);
+            ),
+            (
+                constructor("f", vec![var("X")]),
+                constructor("f", vec![a()]),
+            ),
+        ] {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = unify_term_pairs(&definition, Substitution::new(), [(left, right)]);
+            assert!(solved(&result), "{result:?}");
+            assert!(scope.readings().is_empty());
+            assert_eq!(scope.opened(), None);
+        }
     }
 
     /// `X = dotk`, `dotk` a constructor no written sentence states one value of: the binding
@@ -1861,26 +1897,35 @@ mod tests {
 
     #[test]
     fn rejects_distinct_constructors() {
-        // No written sentence states `left` and `right` apart: kk:t396's reading does, which a
-        // default-mode run takes and records.
-        let scope =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
-        let left = constructor("left", Vec::new());
-        let right = constructor("right", Vec::new());
+        // No written sentence states `left` and `right` apart, and none equates them, so they
+        // are apart in every reading of kk:t396 (t396 (4)) and nothing is read. Where one of
+        // them is equated with a variable, the readings part there: a default-mode run takes
+        // `constructors-unless-equated` and records it.
+        for (equated, readings) in [
+            (false, Vec::new()),
+            (true, vec![crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]),
+        ] {
+            let scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let left = constructor("left", Vec::new());
+            let right = if equated {
+                equated_constructor("right", Vec::new())
+            } else {
+                constructor("right", Vec::new())
+            };
 
-        let result = unify_term_pairs(
-            &definition(),
-            Substitution::new(),
-            [(left.clone(), right.clone())],
-        );
-        let UnificationResult::Bottom(UnificationFailure::DifferentSymbols(clash)) = result else {
-            panic!("two free constructors with different names clash: {result:?}");
-        };
-        assert_eq!(clash.into_terms(), (left, right));
-        assert_eq!(
-            scope.readings(),
-            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]
-        );
+            let result = unify_term_pairs(
+                &definition(),
+                Substitution::new(),
+                [(left.clone(), right.clone())],
+            );
+            let UnificationResult::Bottom(UnificationFailure::DifferentSymbols(clash)) = result
+            else {
+                panic!("two free constructors with different names clash: {result:?}");
+            };
+            assert_eq!(clash.into_terms(), (left, right));
+            assert_eq!(scope.readings(), readings, "{equated}");
+        }
     }
 
     /// Two applications of one free constructor with different numbers of arguments are an

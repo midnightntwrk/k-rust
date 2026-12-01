@@ -409,11 +409,15 @@ fn filtering_keeps_priority_and_declaration_order() {
     );
 }
 
-/// The recording path of the index pre-filter. In [`bare_definition_with`] the rule `B-only` is
-/// apart from a subject whose `<k>` head is `A` by `constructor{}()` alone (no F2 for `A`, `B`),
-/// so the index keeps it and the matcher decides it: a strict scope stops at kk:t396, a default
-/// scope records `constructors-unless-equated` and fails the match. With kompile's F2 the index
-/// drops it.
+/// The recording path of the index pre-filter. The rule `B-only` is apart from a subject whose
+/// `<k>` head is `A` in every reading of kk:t396-ctor-attribute-alone: by kompile's F2, and in
+/// [`bare_definition_with`] (no F2 for `A`, `B`) because no sentence equates them (t396 (4)),
+/// so the index drops it in both. The contrast is the cause: the rule `cell-only`, whose head
+/// `cell(B, B)` is of a constructor carrying `unit{}()`, is apart from `A` only under
+/// `no-confusion`, which the default `constructors-unless-equated` does not state (t396 (11),
+/// ruling a8), so the index keeps it and the matcher decides it: a strict scope stops at
+/// kk:t396, a default scope records `constructors-unless-equated` and leaves the match
+/// undecided.
 #[test]
 fn the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribute() {
     use k_rust_backend::{
@@ -424,13 +428,31 @@ fn the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribu
         candidate_ids(definition, &indexed(definition, "A{}()"))
     };
     assert_eq!(ids(&definition()), ["A-first", "A-second", "wild"]);
-    let definition = bare_definition_with("");
-    assert_eq!(ids(&definition), ["A-first", "B-only", "A-second", "wild"]);
+    assert_eq!(
+        ids(&bare_definition_with("")),
+        ["A-first", "A-second", "wild"]
+    );
+    let definition = bare_definition_with(
+        r#"
+          symbol cell{}(SortKItem{}, SortKItem{}) : SortKItem{} [constructor{}(), unit{}(A{}())]
+          axiom{} \rewrites{SortGeneratedTopCell{}}(
+            \and{SortGeneratedTopCell{}}(
+              top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(cell{}(B{}(), B{}()), dotk{}()))),
+              \top{SortGeneratedTopCell{}}()
+            ),
+            top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(A{}(), dotk{}())))
+          ) [label{}("cell-only"), priority{}("50")]
+        "#,
+    );
+    assert_eq!(
+        ids(&definition),
+        ["A-first", "A-second", "wild", "cell-only"]
+    );
     let subject = indexed(&definition, "A{}()");
     let b_only = old_candidates(&definition, &TermIndex::Symbol(Name::from("top")))
         .into_iter()
-        .find(|stored| stored.attributes.label.as_deref() == Some("B-only"))
-        .expect("B-only is stored")
+        .find(|stored| stored.attributes.label.as_deref() == Some("cell-only"))
+        .expect("cell-only is stored")
         .rule
         .clone();
     {
@@ -448,7 +470,13 @@ fn the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribu
     }
     let scope = ReadingScope::enter(ReadingMode::Default);
     let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &b_only.lhs, &subject);
-    assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+    assert!(
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+        ),
+        "{result:?}"
+    );
     let readings = scope
         .readings()
         .iter()
@@ -923,7 +951,11 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
         std::collections::BTreeMap::new(),
         "the separations a kompiled text's index keeps, by ground"
     );
-    // Written F3 on the path only: heads apart by the attribute alone are kept.
+    // Written F3 on the path only: the heads have no written F2, but no sentence equates them,
+    // so they are apart in every reading of kk:t396 (t396 (4)) and the index drops them too,
+    // keeping none for the attribute. A head the default states nothing of is kept and left to
+    // the matcher
+    // (`the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribute`).
     let path_only = BackendDefinition::internalize(
         &with_constructor_axioms_of(shape_syntax(), |name| {
             matches!(name, "top" | "Lbl'-LT-'k'-GT-'")
@@ -932,7 +964,8 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     )
     .expect("shape definition should internalize");
     let (dropped, attribute_kept) = item_shape_drops(&path_only);
-    assert!(dropped > 0 && attribute_kept > 0, "{dropped} dropped, {attribute_kept} kept");
+    assert!(dropped > 1000, "only {dropped} dropped candidates");
+    assert_eq!(attribute_kept, 0, "{dropped} dropped");
 }
 
 /// The separations the index keeps over every pair of item shapes where the keys alone would
