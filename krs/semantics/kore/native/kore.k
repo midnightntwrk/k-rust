@@ -7958,7 +7958,7 @@ module KORE-NATIVE
   // states:
   //   - a ground equation A = B between applications of unhooked, unparameterised symbols, bare,
   //     under \implies(\top, ..) (also with AUDIT4's \and(.., \top)), an operand \and(t, \top)
-  //     read as t (ctorSide), or \forall X. X = C -> A = B with C ground and one element
+  //     read as t (andTop, READAND; ctorSide before batch 2), or \forall X. X = C -> A = B with C ground and one element
   //     (valuesIn), which at X = C's element states A = B with C put for X, and at every other X
   //     nothing;
   //   - a one-value axiom \exists V. V = t;
@@ -8035,8 +8035,8 @@ module KORE-NATIVE
   rule ccGround(_) => false [owise]
   rule ccGroundAll(.KorePatterns) => true
   rule ccGroundAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ccGround(P) andBool ccGroundAll(Ps)
-  rule ccEqnOf(A:KorePattern, B:KorePattern) => ccEqn(ctorSide(A), ctorSide(B))
-    requires ccGround(ctorSide(A)) andBool ccGround(ctorSide(B))
+  rule ccEqnOf(A:KorePattern, B:KorePattern) => ccEqn(andTop(A), andTop(B))
+    requires ccGround(andTop(A)) andBool ccGround(andTop(B))
   rule ccEqnOf(_, _) => ccBad [owise]
   rule ccSenOf(_, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => ccEqnOf(A, B)
   rule ccSenOf(_, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => ccEqnOf(A, B)
