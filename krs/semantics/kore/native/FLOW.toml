@@ -730,6 +730,19 @@ cites = "kk:t192-sort-no-constructor"
 ticket = "KK-EQ-OFF-FORM"
 reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (t192 (3)'s union; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
 
+# CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
+# c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
+# main f18493b5e6 already answers KK-EQ-OFF-FORM there (krust 48414cea98 krun at nice 19 on the
+# desktop, answer.ts --expect; WTLAND 2026-12-03), and so does kdwtcount's merged def 8722e9df67, so
+# the ticket is main's state, not WHOLETEXT's.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1615-kdt493ctl-t491-idx-anywhere/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t491-anywhere-production-value"
+ticket = "KK-EQ-OFF-FORM"
+reason = "the step go() => done(idx(a, cons(inj(1), nil))) applies in every model and its right side is final, so the end is that finals (end.toml's argument; t491 [ruling.kore] (2)); beside the text's sentences no reader of kore.k takes, CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM instead of the bare value, as main f18493b5e6 does; closed forward"
+
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
 # elements under every reading, so the text settles the start final. Until T469APART kore.k read no
