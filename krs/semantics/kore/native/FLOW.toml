@@ -673,34 +673,41 @@ cites = "kk:t491-anywhere-production-value"
 ticket = "KK-EQ-OFF-FORM"
 reason = "the step go() => done(idx(a, cons(inj(1), nil))) applies in every model and its right side is final, so the end is that finals (end.toml's argument; t491 [ruling.kore] (2)); beside the text's sentences no reader of kore.k takes, CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM instead of the bare value, as main f18493b5e6 does; closed forward"
 
-# GATEJUDGE (2026-12-03): the two texts kink's base3 at main a7efc85544 found ticketed by the same gate,
-# each judged right by meaning (k-rust-a8's ruling (1) of 2026-12-02: an unread sentence applying a
-# constructor on the end's path answers the ticket, a no-junk sentence listing it aside).
-# t413: the start a() is the end; \equals{SortA{}, R}(inj{SortA{}, SortA{}}(a()), a()) equates a() with
-# another term, and \equals{SortB{}, R}(inj{SortA{}, SortB{}}(a()), b()) applies a too. No reader takes
-# either: ctorEquality reads a side applying a symbol with no sort argument, never an injection's.
-# Support: a reader of an equation between injection applications at a pair no subsort sentence writes,
-# taking it as an equality of that instance of inj (t413 (2)), so that it applies no a.
+# GATEJUDGE (2026-12-03) found t413 and t421 ticketed by CTORPREM3's gate; since GATEREAD2 kore.k reads
+# t413's injection equations (rules [gateread2-inj-eq-same] and [gateread2-inj-eq-basis]) and t421's
+# \next sentence where its rule implies it (rule [gateread2-next-implied]), and both reach their ends,
+# {a()} and {b()} (GATEREAD3: krust 48414cea98 krun of the desktop kcompile of kdgateread 7f61c58283,
+# answer.ts --expect), so their expectation waivers are gone.
+#
+# GATEREAD2's ticketed controls (k-rust-a8's GATEREAD rulings of 2026-12-04), each a ticket against
+# its end, no value. `reaches` by the same krun, answer.ts --expect (GATEREAD3).
+# c4561: t413's remainder bears (a() = \bottom beside b's one-value sentence): no model, ticket.
 [[waiver]]
 check = "expectation"
-program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+program = "native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t413-inj-no-subsort-pair"
 ticket = "KK-EQ-OFF-FORM"
-reason = "no rewrite axiom is written, so the start a() is final and the end is finals {a()} in every model (t413 [ruling] (5)); kore.k reads neither equation of the text, which apply a under inj at a pair no subsort sentence writes, and one of which equates a() with inj{SortA{}, SortA{}}(a()): CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at a(), the start; closed forward"
+reason = "a() = \\bottom makes inj{A, B}(a()) empty whatever inj{A, B} is, so inj{A, B}(a()) = b() makes b() empty against b's one-value sentence: the end is nomodel(kk:t413-inj-no-subsort-pair) (end.toml's argument); a has no written existence basis (function{}() gives at most one value), so rule [gateread2-inj-eq-basis] leaves the sentence unread, no whole-text check decides the remainder, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
 
-# t421: the start a() steps to b(), the end; \implies{SortS{}}(a(), \next{SortS{}}(b())) applies a and b
-# and no reader takes it (formTicket's connective). Such a form can leave a text no model (a \next
-# into a set the rewrite axioms' closure never reaches), so the gate at a() is right.
-# Support: a reader of \implies(P, \next(Q)) that checks, against the closure at P's sort (t02 (2)),
-# that every element of P has a successor in Q (here a => b's), and decides the no model otherwise.
+# c4562: c4561 without a() = \bottom: the text has a model and the end is {a()}, but the remainder is
+# not discharged by a written basis and no whole-text check decides it: ticket.
 [[waiver]]
 check = "expectation"
-program = "texts/t421-next-control/kore-k.toml"
+program = "native/controls/c4562-gateread2-t413-inj-no-basis/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-EQ-OFF-FORM"
+reason = "no rewrite axiom is written, so the start a() is final and the end is {a()} in every model (end.toml's argument); the remainder of inj{A, B}(a()) = b(), b() non-empty implies a() non-empty, has no written existence basis of a to discharge it (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413) and no whole-text check of kore.k decides it, so the sentence stays unread and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(): a value-to-ticket point, no wrong value"
+
+# c4564: Q empty by a written fact (c() = \bottom): no model by the sentence alone, ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4564-gateread2-t421-next-into-empty-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t421-next-control"
 ticket = "KK-EQ-OFF-FORM"
-reason = "a => b gives e_a the one successor e_b, which has none, so the end is finals {b()} in every model (t421 [ruling] (5)-(6)); kore.k does not read the sentence \\implies(a(), \\next(b())), which applies a and b, and CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at a(), the start; closed forward"
+reason = "c() = \\bottom makes \\next(c()) empty, so \\implies(a(), \\next(c())) makes a() empty against a's one-value sentence: the end is nomodel(kk:t421-next-control) (end.toml's argument; k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, no closure used); c() has no value, so rule [gateread2-next-implied] does not read the sentence, the rule a => c() is the sentence's own sides so the closure check gr2NextNoModel finds no head apart, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
 
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two

@@ -6315,6 +6315,7 @@ module KORE-NATIVE
          ListItem(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy))
          ListItem(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()))
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), stepSuccessorsEntry()))   // GATEREAD2: a \next sentence no rule meets (section 6)
+         ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -11227,31 +11228,49 @@ module KORE-NATIVE
   // side holds it, and only into that rule's right side; kk:t421-next-control applies it ((2) there:
   // without the rewrite axiom the text would have no model). So where the sentence \implies{S}(P,
   // \next{S}(Q)) is written (no sort variable, S ground, P and Q ground terms), P denotes a non-empty
-  // set in every model (someIn), and every rewrite axiom that can stand at S (of sort S, or of a sort
-  // that is no ground sort) is ground, a rule by its marks (its number not unreadNum: simplification
-  // and anywhere change an axiom's standing, section 2) and has its left side's head apart from P's
-  // or its right side's head apart from Q's (apartWhy: a written \not(\and(..)), or t396's
-  // constructors' no confusion), no element of P has a successor in Q: P's element is held by no
-  // left side, or each rule that holds it steps outside Q. The guard \not(A_p) only removes steps, so
-  // every rule is taken as applying. Then the sentence makes P empty, and the text has no model,
-  // whatever its start: nomodel(kk:t02-step-successors), a settled entry, so no reading is opened
-  // (gr2NextNoModel, one check of wholeNoModel, section 5). It reads <rules>, which the other
-  // whole-text checks do not: the closure is a sentence about the rules, and every rewrite axiom of
-  // the scope is in <rules>. Any other form (a rule with a variable, a premise, a head not known
-  // apart) is undecided here, and the sentence stays unread: the gates' ticket, never a value. The
-  // alternative (mutation gateread2-next-no-step-unread: rule [gateread2-next-no-step] false) leaves
-  // every such text to the ticket.
+  // set in every model by written sentences alone (gr2Written: each symbol P applies has its written
+  // one-value sentence, so no entry's reading is P's existence basis), and every rewrite axiom that
+  // can stand at S (of sort S, or of a sort that is no ground sort; every one of <rules>, whatever its
+  // priority, an undecided number counting as standing) is ground, a rule by its marks (its number
+  // not unreadNum: simplification and anywhere change an axiom's standing, section 2) and has its
+  // left side's head apart from P's or its right side's head apart from Q's by a written
+  // \not(\and(..)) (gr2Apart: a written pair, so no entry's reading such as t396's constructors' no
+  // confusion is used), no element of P has a successor in Q: P's element is held by no left side,
+  // or each rule that holds it steps outside Q. The guard \not(A_p) only removes steps, so every rule
+  // is taken as applying. kk:t421-next-control [reason] (4) reads the sentence: it holds exactly
+  // where every element of P has a successor in Q. So the sentence makes P empty, and the text has
+  // no model, whatever its start (k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, the union of the
+  // entries the derivation uses): nomodel(kk:t02-step-successors, kk:t421-next-control), two settled
+  // entries, so no reading is opened (gr2NextNoModel, two lines of wholeNoModel, section 5). It
+  // reads <rules>, which the other whole-text checks do not (k-rust-a8's GATEREAD2 ruling (1) of
+  // 2026-12-04): the closure is a sentence about the rules, and every rewrite axiom of the scope is
+  // in <rules>; an item there that it cannot classify gives no no model. A stated sentence holding a
+  // \rewrites (no rewrite axiom by its kind, kk:t421-next-control [reason] (4), but a sentence of
+  // steps) gives none either (gr2RwStated). Any other form (a rule with a variable, a premise, a
+  // head not written apart, P's existence resting on a reading) is undecided here, and the sentence
+  // stays unread: the gates' ticket, never a value. The alternative (mutation
+  // gateread2-next-no-step-unread: rule [gateread2-next-no-step] false) leaves every such text to
+  // the ticket.
   syntax Bool ::= gr2NextNoModel(Facts, List, List)                         [function, total, symbol(gr2NextNoModel)]   // the facts, stated, rules
+                | gr2NextIn(Facts, List, List)                              [function, total, symbol(gr2NextIn)]        // the facts, stated to visit, rules
                 | gr2NextNo(Facts, KoreSortVars, KorePattern, List, List)   [function, total, symbol(gr2NextNo)]        // the facts, the sentence, its attributes, rules
                 | gr2NoStep(Facts, List, KoreSort, KorePattern, KorePattern) [function, total, symbol(gr2NoStep)]       // the facts, rules, S, P, Q
                 | gr2Apart(Facts, KorePattern, KorePattern)                 [function, total, symbol(gr2Apart)]
+                | gr2Written(Facts, KorePattern)                            [function, total, symbol(gr2Written)]
+                | gr2WrittenAll(Facts, KorePatterns)                        [function, total, symbol(gr2WrittenAll)]
+                | gr2RwStated(List)                                         [function, total, symbol(gr2RwStated)]
+                | gr2RwIn(KorePattern)                                      [function, total, symbol(gr2RwIn)]
+                | gr2RwInAll(List)                                          [function, total, symbol(gr2RwInAll)]
   syntax String ::= stepSuccessorsEntry() [function, total, symbol(stepSuccessorsEntry)]
+                  | nextControlEntry()    [function, total, symbol(nextControlEntry)]
   rule stepSuccessorsEntry() => "kk:t02-step-successors"
-  rule gr2NextNoModel(_, .List, _) => false
-  rule gr2NextNoModel(Fa, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, Hs) => gr2NextNo(Fa, Vs, P, As, Hs) orBool gr2NextNoModel(Fa, L, Hs)
-  rule gr2NextNoModel(Fa, ListItem(_) L, Hs) => gr2NextNoModel(Fa, L, Hs) [owise]
+  rule nextControlEntry() => "kk:t421-next-control"
+  rule gr2NextNoModel(Fa, St, Hs) => notBool gr2RwStated(St) andBool gr2NextIn(Fa, St, Hs)
+  rule gr2NextIn(_, .List, _) => false
+  rule gr2NextIn(Fa, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, Hs) => gr2NextNo(Fa, Vs, P, As, Hs) orBool gr2NextIn(Fa, L, Hs)
+  rule gr2NextIn(Fa, ListItem(_) L, Hs) => gr2NextIn(Fa, L, Hs) [owise]
   rule [gateread2-next-no-step]: gr2NextNo(Fa, .KoreSortVars, \implies { S:KoreSort } ( P:KorePattern , \next { S2:KoreSort } ( Q:KorePattern ) ), As, Hs)
-    => someIn(Fa, P) ==K noWhy andBool gr2NoStep(Fa, Hs, S, P, Q)
+    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2NoStep(Fa, Hs, S, P, Q)
     requires notBool gr2Claim(As) andBool S ==K S2 andBool gr2Ground(S) andBool gr2Term(P) andBool gr2Term(Q)
   rule gr2NextNo(_, _, _, _, _) => false [owise]
   rule gr2NoStep(_, .List, _, _, _) => true
@@ -11260,10 +11279,29 @@ module KORE-NATIVE
         orBool (numOf(As) =/=K unreadNum andBool gr2Term(andTop(L)) andBool gr2Term(andTop(R))
                 andBool (gr2Apart(Fa, andTop(L), P) orBool gr2Apart(Fa, andTop(R), Q))))
        andBool gr2NoStep(Fa, Hs, S, P, Q)
-  rule gr2NoStep(Fa, ListItem(_) Hs, S:KoreSort, P:KorePattern, Q:KorePattern) => gr2NoStep(Fa, Hs, S, P, Q) [owise]
-  rule gr2Apart(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
-    => F =/=K G andBool apartWhy(Fa, F, G) ==K noWhy
+  rule gr2NoStep(_, ListItem(_) _, _, _, _) => false [owise]   // an item of <rules> no heldRule: not classified, so no no model
+  rule gr2Apart(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => F =/=K G andBool dpair(F, G) in Di andBool apartWhy(facts(Fu, Di, In, At, Sy), F, G) ==K noWhy
   rule gr2Apart(_, _, _) => false [owise]
+  // P's existence by written sentences alone: each symbol P applies has its written one-value
+  // sentence (factOf's item F in the facts' first Set, which only such a sentence adds as a bare
+  // symbol), whose at-least part stands under every reading (kk:t400-ctor-functional's at-least-one
+  // sets aside only the at-most part).
+  rule gr2Written(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => F in Fu andBool gr2WrittenAll(facts(Fu, Di, In, At, Sy), Ps)
+  rule gr2Written(_, _) => false [owise]
+  rule gr2WrittenAll(_, .KorePatterns) => true
+  rule gr2WrittenAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => gr2Written(Fa, P) andBool gr2WrittenAll(Fa, Ps)
+  // A stated sentence that holds a \rewrites anywhere: no rewrite axiom by its kind as written, so
+  // it is none of the closure's rules, yet it speaks of steps; the check does not judge it.
+  rule gr2RwStated(.List) => false
+  rule gr2RwStated(ListItem(stated(_, P:KorePattern, _)) L) => gr2RwIn(P) orBool gr2RwStated(L)
+  rule gr2RwStated(ListItem(_) _) => true [owise]   // not reached: <stated> holds stated(..) alone
+  rule gr2RwIn(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule gr2RwIn(P:KorePattern) => gr2RwInAll(subPatterns(P)) [owise]
+  rule gr2RwInAll(.List) => false
+  rule gr2RwInAll(ListItem(P:KorePattern) L) => gr2RwIn(P) orBool gr2RwInAll(L)
+  rule gr2RwInAll(ListItem(_) L) => gr2RwInAll(L) [owise]
   rule ctorHold(E, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As)
     => E:Map [ F <- eqsAt(E, F) ListItem(written(eqn(I, F, Ts, P, B, As))) ]
   rule ctorHold(E, _, _, _, _, _) => E [owise]   // not reached: ctorEqForm holds only of an application
