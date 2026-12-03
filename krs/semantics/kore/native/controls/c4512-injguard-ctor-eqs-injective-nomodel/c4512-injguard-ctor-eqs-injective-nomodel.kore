@@ -1,0 +1,26 @@
+[]
+module C4512-INJGUARD-CTOR-EQS-INJECTIVE-NOMODEL
+  sort SortS{} []
+  // no symbol carries an attribute; no overload, no no-junk sentence
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // a, b, c, s and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // a and b are apart; s and c are apart (r does not apply at c)
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lblc{}())) [constructor{}()]
+  // k's no confusion with itself (written injectivity)
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}), Lblk{}(Y0:SortS{})), Lblk{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  // two written equations between constructor terms: k(a) is c, k(b) is c
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lbla{}()), Lblc{}()) []
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lblb{}()), Lblc{}()) []
+  // r: s => k(a)
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lblk{}(Lbla{}())) []
+endmodule []

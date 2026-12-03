@@ -612,6 +612,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "ctorprem3-unread-ctor-ignored" = ["equations"]
 "ctorprem4-nojunk-lists-ctor-counted" = ["equations"]
 "ctorprem4-nojunk-omits-ctor-ignored" = ["equations"]
+# INJGUARD: a written constructor equation's value given beside its head's written no-confusion.
+"injguard-written-no-confusion-ignored" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]

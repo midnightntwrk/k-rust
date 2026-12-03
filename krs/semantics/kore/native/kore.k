@@ -11553,7 +11553,39 @@ module KORE-NATIVE
   rule writtenVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns, .List) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(E:EqAx) Ws) => writtenBy(jdgEq(Cx, Sg, Stk, E, Vs), Cx, Sg, Stk, F, Vs, E, Ws)
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
-  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
+  // A written equation applies at Q(Vs), and Q has a written no-confusion sentence: its injectivity
+  // (factOf's one-way form, Q in the one-way Set) or a written apart pair naming Q, \not(\and(Q(..),
+  // G(..))) (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04). Every written axiom holds at every
+  // valuation, so the equation and the no-confusion both hold, and together with the text's other
+  // written sentences they may leave the text no model: with k's injectivity, k(a) = c and k(b) = c
+  // beside a apart from b, k(a) /\ k(b) is c's element, so by the injectivity a /\ b is not empty,
+  // against the apartness (native/controls/c4512-injguard-ctor-eqs-injective-nomodel,
+  // kk:t836-written-facts-no-denotation (g)). Whether the written sentences together leave a model
+  // kore.k does not decide here (the whole-text check of Q's written equations, a8's ruling 2, is
+  // not written yet), so the equation's value is not the answer: the ticket KK-EQ-CTOR-NOCONF (rule
+  // [injguard-written-no-confusion-holds]), never a value where the text may have none. Where the
+  // text has a model the ticket stands against a value end (native/controls/c4520-injguard-ctor-
+  // eqs-injective-consistent, under a FLOW waiver). A stop or a no model from the right side stands.
+  // The test reads only what is written: the one-way Set and the apart pairs hold only what factOf
+  // reads of written sentences (section 3), so an injectivity or apartness an attribute or a
+  // convention implies (constructor{}(), injective{}(), t493, t801) is in neither, and where Q's
+  // no-confusion is unwritten the equation's value is given as before. The analogue at a
+  // constructor overloading a function is T330FIX's [t330-written-no-confusion-holds] (ctorEqsVal,
+  // above). The alternative, the value given whatever Q's written no-confusion (kore.k before
+  // INJGUARD), is mutation injguard-written-no-confusion-ignored, an edit of rule
+  // [injguard-written-no-confusion-holds]: false.
+  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
+    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th))))
+  syntax Bool ::= ctorEqNoConf()                        [function, total, symbol(ctorEqNoConf)]
+                | ctorConfWritten(Facts, KoreSymbolId)  [function, total, symbol(ctorConfWritten)]
+  syntax EvRes ::= ctorConfVal(Bool, EvRes)             [function, total, symbol(ctorConfVal)]
+  syntax String ::= ticketCtorEqNoConf()                [function, total, symbol(ticketCtorEqNoConf)]
+  rule [injguard-written-no-confusion-holds]: ctorEqNoConf() => true
+  rule ctorConfWritten(facts(_, Di, In, At, _), Q:KoreSymbolId) => Q in In orBool finApartAny(Di, Q, symIds(At))
+  rule ctorConfWritten(_, _) => false [owise]
+  rule ctorConfVal(true, R) => evStop(unsupported(ticketCtorEqNoConf())) requires coveredVal(R)
+  rule ctorConfVal(_, R) => R [owise]
+  rule ticketCtorEqNoConf() => "KK-EQ-CTOR-NOCONF"
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Ws)
     => ctorPremBy(notBool ctorMatchStands(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
