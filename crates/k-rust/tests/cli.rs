@@ -14176,33 +14176,43 @@ endmodule []"#,
 
 /// `\and(ok, \equals(cMap(v), dMap(v))) => cMap(.Map)` over a text without kompile's
 /// no-confusion sentences (F2): `cMap(v)` against `dMap(v)` (`v` a defined singleton map) and
-/// `ok` against `cMap(.Map)` are apart only by what `constructor{}()` states,
-/// kk:t396-ctor-attribute-alone (ruling a8). A default run takes `constructors-unless-equated`:
-/// the antecedent is empty, so the implication is `valid`, and the report lists the reading. A
-/// strict run stops at the row, writing no verdict.
+/// `ok` against `cMap(.Map)` are apart only by what `constructor{}()` states. Where no sentence
+/// of the theory equates their terms, the attribute states that distinctness under every
+/// reading of kk:t396-ctor-attribute-alone (its (4), "Where no sentence stands against it, it
+/// holds"; the corrected ruling a8 of 2026-12-01): the antecedent is empty, so the implication
+/// is `valid` in a strict run as in a default one, and no reading of the row is listed.
+///
+/// A contrast where a written sentence equates `cMap`'s terms is not pinned here: such a
+/// sentence (`X = cMap(M)` over every `X` of `SortR`) collapses the sort, which makes the
+/// implication valid whatever the readings say.
 #[test]
-fn kore_implies_reads_constructors_unless_equated_without_written_no_confusion() {
+fn kore_implies_separates_free_constructors_under_every_reading() {
     let (root, _) = fixture();
     let definition = root.join("definition.kore");
     let antecedent = root.join("antecedent.kore");
     let consequent = root.join("consequent.kore");
     let report = root.join("readings.json");
-    fs::write(
-        &definition,
-        r#"[]
+    let write_definition = |sentence: &str| {
+        fs::write(
+            &definition,
+            format!(
+                r#"[]
 module MAIN
-  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-  hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
-  sort SortR{} []
-  hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-  hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
-  hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(mapUnit{}())]
-  symbol cMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
-  symbol dMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
-  symbol ok{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
-endmodule []"#,
-    )
-    .unwrap();
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortMap{{}} [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
+  sort SortR{{}} []
+  hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
+  hooked-symbol mapItem{{}}(SortInt{{}}, SortInt{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+  hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}} [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}(), unit{{}}(mapUnit{{}}())]
+  symbol cMap{{}}(SortMap{{}}) : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dMap{{}}(SortMap{{}}) : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol ok{{}}() : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  {sentence}
+endmodule []"#
+            ),
+        )
+        .unwrap();
+    };
     fs::write(
         &antecedent,
         r#"\and{SortR{}}(ok{}(), \equals{SortR{}, SortR{}}(cMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))), dMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")))))"#,
@@ -14223,33 +14233,29 @@ endmodule []"#,
             .output()
             .unwrap()
     };
-
-    let strict = implies(&["--strict-readings"]);
-    let stderr = String::from_utf8_lossy(&strict.stderr);
-    assert!(!strict.status.success(), "{stderr}");
-    assert!(
-        stderr.contains("open(constructor-attribute-meaning)"),
-        "{stderr}"
-    );
-    assert!(strict.stdout.is_empty());
-
-    let default = implies(&["--report-readings", report.to_str().unwrap()]);
-    assert!(
-        default.status.success(),
-        "{}",
-        String::from_utf8_lossy(&default.stderr)
-    );
-    let result = serde_json::from_slice::<serde_json::Value>(&default.stdout).unwrap();
-    assert_eq!(result["status"], "valid", "{result:#}");
-    let readings =
-        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap()).unwrap();
-    assert!(
+    let reads_the_row = |readings: &serde_json::Value| {
         readings.as_array().unwrap().iter().any(|row| {
             row["parameter"] == "constructor-attribute-meaning"
                 && row["reading"] == "constructors-unless-equated"
-        }),
-        "{readings:#}"
-    );
+        })
+    };
+    let valid = |output: &std::process::Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let result = serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap();
+        assert_eq!(result["status"], "valid", "{result:#}");
+    };
+
+    write_definition("");
+    valid(&implies(&["--strict-readings"]));
+    let default = implies(&["--report-readings", report.to_str().unwrap()]);
+    valid(&default);
+    let readings =
+        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap()).unwrap();
+    assert!(!reads_the_row(&readings), "{readings:#}");
     fs::remove_dir_all(root).unwrap();
 }
 
