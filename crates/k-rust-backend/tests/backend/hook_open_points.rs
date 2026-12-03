@@ -4750,13 +4750,21 @@ const DECLARATION_READINGS: &str = r#"
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
 /// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
 ///
+/// An infinite operand of `expFloat` (kk:t725-float-exp-sin-cos-atan (5): no sentence names a
+/// value at what is no real number, under both readings of its point) and an operand of
+/// `logFloat` outside its domain (kk:t824-float-log-tan-asin-acos-operands (5),
+/// kk:t820-float-log-zero) are such operands too. Moved (cause: lane FLOAT-STATED, t725 (5),
+/// t824 (5) and t820 applied): they were the unsupported hook, reading nothing.
+///
 /// The contrasts, each differing in the cause: a number operand of `floorFloat` has the value
-/// the sentence states, reading nothing; `logFloat(2.0)` has the value row
-/// float-transcendental-rounding decides, which krust lacks the evaluator for, so it stays the
-/// unsupported hook and reads no point; `expFloat(0.0)` is 1.0 by
-/// kk:t725-float-exp-sin-cos-atan (3), likewise; and so does atan2's quarter turn at a zero
-/// token, whose angle rests on that token's sign, which the evaluator does not read there.
-/// `expFloat(1.0)` and atan2 at two positive operands read their own rounding rows
+/// the sentence states, reading nothing, and so does `expFloat(0.0)`, 1.0 by
+/// kk:t725-float-exp-sin-cos-atan (3), at either declaration (moved, same cause: the
+/// unsupported hook); `logFloat(1.0)` is a zero of binary64 whose sign the text does not state
+/// (kk:t531-float-log-tan-asin-acos (3)), the application kept, defined, reading nothing;
+/// `logFloat(2.0f)`, of a format no entry rules for `logFloat` (t824 (9)), stays the
+/// unsupported hook and reads no point, and so does atan2's quarter turn at a zero token, whose
+/// angle rests on that token's sign, which the evaluator does not read there. `expFloat(1.0)`,
+/// `logFloat(2.0)` and atan2 at two positive operands read their own rounding rows
 /// (`an_irrational_float_value_reads_its_rounding_row`).
 #[test]
 fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading() {
@@ -4774,6 +4782,11 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("totalExp{{}}({})", float("NaNf")),
         format!("totalMin{{}}({}, {})", float("2.0"), float("NaN")),
         format!("totalAtan2{{}}({}, {})", float("NaN"), float("0.0")),
+        format!("totalExp{{}}({})", float("Infinity")),
+        format!("totalExp{{}}({})", float("-Infinityf")),
+        // Not a declaration reading: the zero of binary64 whose sign the text does not state
+        // (kk:t531-float-log-tan-asin-acos (3)), defined at either declaration; the same end.
+        format!("partialLog{{}}({})", float("1.0")),
     ];
     for application in &total {
         let definition = definition_of(application);
@@ -4803,6 +4816,9 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
         format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
         format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
+        format!("partialExp{{}}({})", float("-Infinity")),
+        format!("partialLog{{}}({})", float("-3.0")),
+        format!("partialLog{{}}({})", float("-0.0")),
         // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
         // 2026-12-02; below). Moved: it read the declaration's row alone.
         format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
@@ -4891,9 +4907,25 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             "floor(1.5) {mode:?}"
         );
     }
+    for application in [
+        format!("totalExp{{}}({})", float("0.0")),
+        format!("partialExp{{}}({})", float("-0.0")),
+    ] {
+        let exp = definition_of(&application);
+        let one = format!(
+            "{:?}",
+            internal_term(&exp, &format!("doneF{{}}({})", float("1.0")))
+        );
+        for mode in MODES {
+            assert_eq!(
+                strict_leaves(&run(&exp, "go{}()", mode)),
+                [(one.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
+    }
     for (hook, application) in [
-        ("FLOAT.log", format!("partialLog{{}}({})", float("2.0"))),
-        ("FLOAT.exp", format!("totalExp{{}}({})", float("0.0"))),
+        ("FLOAT.log", format!("partialLog{{}}({})", float("2.0f"))),
         (
             "FLOAT.atan2",
             format!(
@@ -4931,7 +4963,10 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
 }
 
 /// An irrational real value of a `FLOAT` hook reads its rounding row: `expFloat` at a finite
-/// nonzero operand row float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan (4)), and
+/// nonzero operand row float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan (4)),
+/// `logFloat` at a positive binary64 operand other than 1 row float-transcendental-rounding
+/// (kk:t824-float-log-tan-asin-acos-operands (4); moved, cause lane FLOAT-STATED: the
+/// unsupported hook, reading nothing), and
 /// `atan2Float` at two positive operands row float-atan2-irrational-rounding
 /// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ. Both rows
 /// decide `nearest-even`, the datum nearest the value, which krust has no evaluator for: a
@@ -4962,6 +4997,12 @@ fn an_irrational_float_value_reads_its_rounding_row() {
             format!("totalExp{{}}({})", float("1.0p20x4")),
             exp,
             vec![("float-exp-sin-cos-atan-rounding", "nearest-even")],
+        ),
+        (
+            "FLOAT.log",
+            format!("partialLog{{}}({})", float("2.0")),
+            OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
+            vec![("float-transcendental-rounding", "nearest-even")],
         ),
         (
             "FLOAT.atan2",

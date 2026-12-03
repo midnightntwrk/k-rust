@@ -271,7 +271,9 @@ hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and
 # binary64, correctly rounded; FLOAT.rem evaluates f - n*g (n the integer nearest
 # f/g) exactly at one format; FLOAT.pow evaluates the exact power at one format
-# where it is a datum of that format (kk:t535-float-pow-exact).
+# where it is a datum of that format (kk:t535-float-pow-exact). Of the group below,
+# FLOAT.exp and FLOAT.cos give 1.0 at a zero of binary64
+# (kk:t725-float-exp-sin-cos-atan (3)) and compute no other value.
 [[unsupported]]
 reason = "WASM-unused arbitrary-precision, transcendental, and exponent hooks are not implemented"
 hooks = [

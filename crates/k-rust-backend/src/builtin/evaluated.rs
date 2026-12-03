@@ -28,15 +28,18 @@ use crate::{
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
 /// builtin step exists at them. (`FLOAT.atan2` reads its operands first: at two formats it is the
 /// open point float-arith-mixed-formats, which gives no value either, so no equation at its
-/// symbol is an axiom about a builtin's values; `float::arctangent`. It and the nine unary
-/// `FLOAT` hooks listed (exp, sin, cos, atan, log, tan, asin, acos, exponent) also read a NaN
+/// symbol is an axiom about a builtin's values; `float::arctangent`. It and the seven unary
+/// `FLOAT` hooks listed (sin, atan, log, tan, asin, acos, exponent) also read a NaN
 /// operand, where no sentence states a value, and answer the declaration
 /// reading there, the application left unevaluated, which gives no value either;
-/// `float::undescribed_unary`, `builtin::declaration_reading`. At an irrational value exp, sin,
-/// cos, atan and atan2 read their rounding rows, whose `nearest-even` leaves the application
-/// unevaluated with a value krust does not compute (`ValueUncomputed`), no value either.
-/// `FLOAT.pow` is not listed:
-/// at one format it takes the step kk:t535-float-pow-exact states, `float::power`.)
+/// `float::undescribed_unary`, `builtin::declaration_reading`. At an irrational value sin, atan,
+/// log, tan, asin, acos and atan2 read their rounding rows, whose `nearest-even` leaves the
+/// application unevaluated with a value krust does not compute (`ValueUncomputed`), and where
+/// the value is a zero whose sign the text does not state the application is left unevaluated
+/// too: no value either. `FLOAT.pow` is not listed:
+/// at one format it takes the step kk:t535-float-pow-exact states, `float::power`; nor are
+/// `FLOAT.exp` and `FLOAT.cos`, which give 1.0 at a zero of binary64
+/// (kk:t725-float-exp-sin-cos-atan (3)).)
 /// Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
@@ -44,8 +47,6 @@ const NOT_EVALUATED: &[&str] = &[
     "FLOAT.asin",
     "FLOAT.atan",
     "FLOAT.atan2",
-    "FLOAT.cos",
-    "FLOAT.exp",
     "FLOAT.exponent",
     "FLOAT.log",
     "FLOAT.sin",
