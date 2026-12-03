@@ -1317,7 +1317,7 @@ fn an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope() {
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART)),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
                 "{law}"
             );
         } else {
