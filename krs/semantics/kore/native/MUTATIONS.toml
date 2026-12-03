@@ -4628,6 +4628,14 @@ find = "|Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>"
 replace = "|Set injEqOpen(cxFa(Cx), St) </wholeOpen>"
 
 [[mutation]]
+id = "fnmeet-check-dropped"
+misunderstanding = "FNMEET (k-rust-a8's Q63b of 2026-12-04): two sentences of one function symbol f whose values meet (two equation axioms of one number, or an equation axiom and an equality, that both apply at an argument and state values the text writes apart: kk:t836-written-facts-no-denotation (a), (e)) are read only where the run applies f (the walk's apart tie and its equality against the equations, section 7), so a contradiction among sentences no run reaches is no question of the text (kore.k before FNMEET). Against the meaning of a KORE text: every written axiom holds at every valuation, reached or not, and a theory with no model has no final configuration whatever the route. The edit removes the check's item from wholeNoModel's List (fnMeetIds). Killer: native/controls/c4850-fnmeet-ctor-values-unapplied-nomodel (g(a) = a and g(a) = e at one number, a and e written apart, the start s => d applies no g; end nomodel(kk:t836-written-facts-no-denotation)): taken, the value d."
+[[mutation.edit]]
+file = "kore.k"
+find = "         ListItem(fnMeetIds(Cx))                                                      // FNMEET: two sentences of one function symbol whose values meet, t836 (a), (e)\n"
+replace = ""
+
+[[mutation]]
 id = "whole836-empty-unread"
 misunderstanding = "WHOLE836: an equation of f whose right side denotes nothing by its form, beside f's written one-value sentence, is not read at the whole text (only the owise pairs are), as if (c)'s empty value were a fact of the reached application alone; against t836 (c), reason (6), whose sentences hold at every valuation. The edit makes rule whole836-empty-at-point give its accumulator unchanged. Killer: native/controls/c4830-whole836-empty-unapplied-nomodel: taken, the value d against nomodel(kk:t836-written-facts-no-denotation). Not measured yet."
 [[mutation.edit]]

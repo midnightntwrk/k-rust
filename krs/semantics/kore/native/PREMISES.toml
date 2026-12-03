@@ -636,6 +636,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "whole836-owise-point-unread" = ["equations"]
 "whole836-nomodel-ids-dropped" = ["ml-meaning"]
 "whole836-owise-no-point-agrees" = ["equations"]
+# FNMEET: a function symbol's own sentences whose values meet read only where the run applies f.
+"fnmeet-check-dropped" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]

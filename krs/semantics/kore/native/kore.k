@@ -6479,7 +6479,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set fnMeetOpen(Cx) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6495,6 +6495,7 @@ module KORE-NATIVE
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
          ListItem(wholeIf(gr2EmptyNoModel(cxFa(Cx), St, St), writtenFactsNoDen()))    // NEXTEMPTY: a \next sentence into a term written empty, t836 (h) (section 6)
          ListItem(w836Ids(Cx))                                                        // WHOLE836: an empty equation beside a written one value, t836 (c); two owise equations, t210
+         ListItem(fnMeetIds(Cx))                                                      // FNMEET: two sentences of one function symbol whose values meet, t836 (a), (e)
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -6740,6 +6741,117 @@ module KORE-NATIVE
   rule [whole836-undecided]: w836Val(_, R) => w836Und(R) [owise]
   rule w836Und(w836R(Ids:Set, _)) => w836R(Ids, true)
   rule w836Und(R) => R [owise]   // not reached: every caller gives a w836R
+  // A function symbol's own sentences whose values meet, decided at the whole text (FNMEET; k-rust-a8's
+  // Q63b of 2026-12-04). Before FNMEET two sentences of one function symbol f, f(a) = c1 and
+  // f(a) = c2 with c1 and c2 written apart, were read only where a run applies f (the walk's tie, rule
+  // [t836-apart-tie-no-model], and an equality against the equations, rule
+  // [t836-equality-against-equations], section 7), so a start that never reaches f answered a value on
+  // a text with no model (native/controls/c4850-fnmeet-ctor-values-unapplied-nomodel: done({d})).
+  // What is read. f a symbol with no hook{}() (a hook's values are the hook's, and its own sentences
+  // are wtOpenOf's and section 9's) with two or more sentences among its kept equation axioms (wtEqs,
+  // the walk's) and its equalities (wtEqls, section 6: a bare \equals, or one under a premise, f
+  // applied on a side; each held as an eqn of f's arguments, its premise, and the other side). Each
+  // pair of them is read where, in this order (WTCOST: the cheap tests first, the walk last):
+  //   (b) both right sides (through andTop) are ground constructor terms (wieGround) that bear on a
+  //       written no-confusion sentence (wieBear, its head test first: two heads of a written apart
+  //       sentence, or one head with written injectivity, the terms different). Right sides that bear
+  //       on none are not read: no written sentence keeps them apart, so a model may identify them
+  //       and the pair asks nothing of the text (native/controls/c4851-fnmeet-ctor-values-not-apart-value).
+  //   the numbers: two equation axioms of different numbers are no overlap. kk:t12-eq-priority-owise
+  //       [ruling.kore] (settled): an equation axiom enters the theory restricted, its premise P with
+  //       \not(A_p), A_p the applicability of every sibling of a smaller number, and "the written form
+  //       does not enter". Wherever the smaller one applies the larger one's premise as it enters
+  //       fails, so (c) fails on one side at every argument where both written forms apply. A priority
+  //       excuses no sentence: it is part of the sentence's premise, which t12 writes out. An equality
+  //       has no number and restricts nothing (t12's 3rd bullet), so a pair with one is always read.
+  //   owise: two equation axioms each marked owise{}() alone are WHOLE836's t210 form (w836Owise,
+  //       above), decided there, each form by its own reader; not read twice.
+  // The decision, for a pair read. Each sentence's point (w836Point: its arguments ground terms with
+  // written one-value sentences, by its own patterns or by \in conjuncts of its premise) is the one
+  // argument tuple where it can apply, so the two meet, if anywhere, at the point of either that has
+  // one. The pair is decided by the walk at that point, as a run takes a reached f(v) (w836At: ev at no
+  // valuation, no readings and no stack). There (a) whether both apply (the patterns matched), (c)
+  // whether both premises hold, t12's restriction, and (b) whether their values are apart are judged
+  // by the reached case's own rules, which name the no model kk:t836-written-facts-no-denotation
+  // (clause (a), two equation axioms of one number: rule [t836-apart-tie-no-model]; clause (e), an
+  // equation axiom against an equality: rule [t836-equality-against-equations]). So a reached and an
+  // unreached run give one id. Sound by WHOLE836's argument above: v's terms each denote exactly one
+  // element, every written axiom holds at every valuation, and each no model the walk names at v is a
+  // contradiction among the theory's sentences at that tuple, so no model whatever the start.
+  //   - evNoModelAt(Ids): no model, Ids (rule [whole836-nomodel]).
+  //   - vals(_): nothing; the pair agrees at its only common argument, or does not meet there
+  //     (native/controls/c4852-fnmeet-requires-differ-value: a premise false at the point).
+  //   - anything else, or neither sentence with a point (both apply at a variable tuple, or at
+  //     arguments no written one-value sentence grounds): undecided, the ticket
+  //     KK-WHOLETEXT-FN-MEET-UNDECIDED (fnMeetOpen at rule [nomodelset-whole-model]; rule
+  //     a8-wholetext-ticket: a value end becomes the ticket). A premise about a hook's value is judged
+  //     only by the walk at a point, as a reached run judges it; this check adds no premise of its own.
+  // Not read (left as before): right sides that are not ground constructor terms (a variable, a \dv,
+  // a function symbol's application: f(X) = Q(X) beside f(a) = Q(b)), whose apartness the head test
+  // cannot see; ticketing every such pair would answer the ticket at each pair of one number with
+  // complementary requires, which is a8's call. Two bare equalities with no equation axiom at a point
+  // are read, but there the walk's own answer is the bare evNoModel (rule agreed(jFails, _, false), no
+  // named entry), which WHOLE836's mapping leaves undecided, so they answer the ticket.
+  // The alternative (MUTATIONS.toml): fnmeet-check-dropped (the List item removed: kore.k before
+  // FNMEET; c4850 answers the value d).
+  syntax FmS ::= fmS(Bool, EqAx)                                   [symbol(fmS)]   // an equation axiom (true) or an equality, the sentence
+  syntax W836R ::= fmOf(Ctx)                                       [function, total, symbol(fmOf)]
+                 | fmIn(Ctx, List, W836R)                          [function, total, symbol(fmIn)]   // .., the symbols to visit, ..
+                 | fmKey(Ctx, KoreSymbolId, Bool, W836R)           [function, total, symbol(fmKey)]   // .., f, its shape, ..
+                 | fmPairs(Ctx, KoreSymbolId, List, W836R)         [function, total, symbol(fmPairs)]
+                 | fmWith(Ctx, KoreSymbolId, FmS, List, W836R)     [function, total, symbol(fmWith)]
+                 | fmPair(Bool, Ctx, KoreSymbolId, FmS, FmS, W836R) [function, total, symbol(fmPair)]   // read, ..
+                 | fmPts(Ctx, KoreSymbolId, W836P, W836P, W836R)   [function, total, symbol(fmPts)]
+  syntax List ::= fmTag(List, Bool)                                [function, total, symbol(fmTag)]
+  syntax Bool ::= fmRead(Facts, FmS, FmS)                          [function, total, symbol(fmRead)]
+                | fmBear(Facts, KorePattern, KorePattern)          [function, total, symbol(fmBear)]
+                | fmNum(Bool, EqAx, EqAx)                          [function, total, symbol(fmNum)]   // both equation axioms, ..
+  syntax Set ::= fnMeetIds(Ctx)                                    [function, total, symbol(fnMeetIds)]
+               | fnMeetOpen(Ctx)                                   [function, total, symbol(fnMeetOpen)]
+  syntax String ::= ticketWtFnMeet()                               [function, total, symbol(ticketWtFnMeet)]
+  rule ticketWtFnMeet() => "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+  rule fnMeetIds(Cx) => w836IdsOf(fmOf(Cx))
+  rule fnMeetOpen(Cx) => #if w836OpenOf(fmOf(Cx)) =/=K .Set #then SetItem(ticketWtFnMeet()) #else .Set #fi
+  rule fmOf(Cx) => fmIn(Cx, symIds(cxAt(Cx)), w836R(.Set, false))
+  rule fmIn(_, .List, R) => R
+  rule fmIn(Cx, ListItem(F:KoreSymbolId) Ks, R)
+    => fmIn(Cx, Ks, fmKey(Cx, F, size(eqsAt(wtEqs(Cx), F)) +Int size(eqsAt(wtEqls(Cx), F)) >=Int 2 andThenBool notBool symHas(cxAt(Cx), F, #token("hook", "KoreId")), R))
+  rule fmIn(Cx, ListItem(_) Ks, R) => fmIn(Cx, Ks, R) [owise]
+  rule fmKey(_, _, false, R) => R
+  rule fmKey(Cx, F:KoreSymbolId, true, R) => fmPairs(Cx, F, fmTag(eqsAt(wtEqs(Cx), F), true) fmTag(eqsAt(wtEqls(Cx), F), false), R)
+  rule fmTag(.List, _) => .List
+  rule fmTag(ListItem(E:EqAx) L, B:Bool) => ListItem(fmS(B, E)) fmTag(L, B)
+  rule fmTag(ListItem(_) L, B:Bool) => fmTag(L, B) [owise]
+  // each sentence against every later one
+  rule fmPairs(_, _, .List, R) => R
+  rule fmPairs(Cx, F:KoreSymbolId, ListItem(S:FmS) L, R) => fmPairs(Cx, F, L, fmWith(Cx, F, S, L, R))
+  rule fmPairs(Cx, F:KoreSymbolId, ListItem(_) L, R) => fmPairs(Cx, F, L, R) [owise]
+  rule fmWith(_, _, _, .List, R) => R
+  rule fmWith(Cx, F:KoreSymbolId, S1:FmS, ListItem(S2:FmS) L, R) => fmWith(Cx, F, S1, L, fmPair(fmRead(cxFa(Cx), S1, S2), Cx, F, S1, S2, R))
+  rule fmWith(Cx, F:KoreSymbolId, S1:FmS, ListItem(_) L, R) => fmWith(Cx, F, S1, L, R) [owise]
+  // (b) first, then the numbers and owise
+  rule fmRead(Fa, fmS(B1:Bool, eqn(I1:Int, G1:KoreSymbolId, Ts1:KorePatterns, P1:KorePattern, Q1:KorePattern, As1:List)),
+                  fmS(B2:Bool, eqn(I2:Int, G2:KoreSymbolId, Ts2:KorePatterns, P2:KorePattern, Q2:KorePattern, As2:List)))
+    => fmBear(Fa, andTop(Q1), andTop(Q2))
+       andThenBool fmNum(B1 andBool B2, eqn(I1, G1, Ts1, P1, Q1, As1), eqn(I2, G2, Ts2, P2, Q2, As2))
+  rule fmRead(_, _, _) => false [owise]
+  rule fmBear(facts(Fu, Di, In, At, Sy), Q1:KorePattern, Q2:KorePattern)
+    => wieBear(facts(Fu, Di, In, At, Sy), Q1, Q2) andThenBool (wieGround(Sy, At, Q1) andBool wieGround(Sy, At, Q2))
+  rule fmBear(_, _, _) => false [owise]
+  rule fmNum(false, _, _) => true
+  rule fmNum(true, E1:EqAx, E2:EqAx) => eqNumber(E1, .Map) ==Int eqNumber(E2, .Map) andBool notBool (owiseOnly(E1) andBool owiseOnly(E2))
+  rule fmPair(false, _, _, _, _, R) => R
+  rule [fnmeet-pair-at-point]: fmPair(true, Cx, F:KoreSymbolId, fmS(_, eqn(_, _, Ts1:KorePatterns, P1:KorePattern, _, _)), fmS(_, eqn(_, _, Ts2:KorePatterns, P2:KorePattern, _, _)), R)
+    => fmPts(Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
+  rule fmPair(true, _, _, _, _, R) => R [owise]   // not reached: fmRead holds of eqn items only
+  rule fmPts(Cx, F:KoreSymbolId, w836Pt(V1:KorePatterns), w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V1), R)
+    requires V1 ==K V2
+  rule fmPts(Cx, F:KoreSymbolId, w836Pt(V1:KorePatterns), w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V2), w836At(Cx, F, w836Pt(V1), R))
+    requires V1 =/=K V2
+  rule fmPts(Cx, F:KoreSymbolId, w836Pt(V1:KorePatterns), w836NoPt, R) => w836At(Cx, F, w836Pt(V1), R)
+  rule fmPts(Cx, F:KoreSymbolId, w836NoPt, w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V2), R)
+  rule [fnmeet-no-point]: fmPts(_, _, w836NoPt, w836NoPt, R) => w836Und(R)
+  rule fmPts(_, _, _, _, R) => R [owise]   // not reached: w836Point ends at w836Pt or w836NoPt
   // A written no-confusion sentence beside written equations, decided at the whole text (WHOLEINJ;
   // k-rust-a8's ruling 2 of 2026-12-04, binding: a whole-text check, not an accepted limit). In a
   // KORE text every written axiom holds at every valuation, and no reading of an attribute or a
@@ -6825,9 +6937,10 @@ module KORE-NATIVE
   // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
   // "consistent" decides only the pairs above, not that the text has a model, so it does not lift
   // the guard. Reached and unreached runs alike: the check reads only <stated> and the facts, never
-  // <rules> or the start. Not read here (left as before): a function symbol's own sentences whose
-  // values meet (f(x) = Q(a) beside f(x) = Q(b), unreached), sentences of no equality form (\in, a
-  // \forall prefix), and an apartness of arguments that is derived rather than written.
+  // <rules> or the start. Not read here: a function symbol's own sentences whose values meet
+  // (f(x) = Q(a) beside f(x) = Q(b), unreached), which FNMEET's check reads (fnMeetIds and fnMeetOpen,
+  // above, where both right sides are ground constructor terms: decided at a point, else its ticket); and (left as before) sentences of no equality
+  // form (\in, a \forall prefix), and an apartness of arguments that is derived rather than written.
   // The verdicts are items of a Set (wieVerdicts): wieNm, some pair gives the no model; wieUnd,
   // some pair or sentence is left open. The List item reads wieNm (injEqNoModel); the open set
   // reads wieUnd (injEqOpen, at rule [nomodelset-whole-model]), so each reader reads its own
@@ -7032,7 +7145,7 @@ module KORE-NATIVE
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
-  rule wtTicket(Ts) => wtPick(ListItem(ticketWtEqForm()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
+  rule wtTicket(Ts) => wtPick(ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
                               ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
