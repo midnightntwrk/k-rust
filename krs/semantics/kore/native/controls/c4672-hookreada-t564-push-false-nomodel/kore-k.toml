@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4672-hookreada-t564-push-false-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4670-hookreada-t564-push-ground-true's, its three sentences replaced by the one ground
+#   equality \equals(push(1, elem(2)), concat(elem(2), elem(1))). The start is a(concat(elem(1), elem(2))).
+#   No name is read.
+#   The values, as at c4670: T's elements the finite sequences of KItem's elements, elem the one of one item,
+#   concat their concatenation (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling],
+#   [ruling.kore] (2)-(3)); push(K, L) the list of K followed by L's items in order (kk:t564-list-push,
+#   settled, form hook-value).
+#   The sentence. Its left side is the list 1, 2 and its right side the list 2, 1: two lists, since the
+#   order counts (kk:t34-collection-values [ruling]; [ruling.kore] (2)(c)). push is a function, total, so
+#   its application at (1, elem(2)) has exactly one value, and the sentence states a second one: the text
+#   has no model (kk:t340-hook-eq-values, settled, form no-model; kk:t193-hook-eq-user (3)).
+#   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+#   kore.k reads the ground sentence by the hooks (hbKeep, section 9: hbList's values, rule
+#   t564-hook-eq-list-push, HOOKREADA; compared item by item in order, rule t34-hook-eq-list-values) and
+#   finds it false. Before HOOKREADA push had no reader and the whole text answered the ticket
+#   KK-WHOLETEXT-HOOK-UNREAD: a ticket, never a value. This control guards that no reading of push gives
+#   this text a value.
+#   What this control kills. hookreada-list-push-at-back (MUTATIONS.toml) puts K after L's items: the
+#   left side is then the list 2, 1, the sentence holds and is dropped, and the run goes on to the final
+#   b(1, elem(2)), a value where the text has no model.
+
+[inputs]
+DEF = { "$file" = "c4672-hookreada-t564-push-false-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4672-HOOKREADA-T564-PUSH-FALSE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

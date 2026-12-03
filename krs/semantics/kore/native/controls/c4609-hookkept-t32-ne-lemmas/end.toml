@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4609-hookkept-t32-ne-lemmas (README.md,
+# "Controls"). Written by hand (lane HOOKKEPT3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. plTab's INT.ne and KEQUAL.ne rows: domains.md:1453 and 2355
+# beside go => done. (BOOL.ne's row is not here: hbKeep's valuations over Bool's two elements decide its
+# sentence without the row; its guard is c4604.)
+module = "C4609-HOOKKEPT-T32-NE-LEMMAS"
+argument = '''
+The text: Bool hooked BOOL.Bool, Int hooked INT.Int, K unhooked; _==Int_, _=/=Int_, _==K_, _=/=K_ and
+notBool hooked INT.eq, INT.ne, KEQUAL.eq, KEQUAL.ne and BOOL.not at their hooks' signatures
+(kk:t405-hook-attribute [ruling.kore] (2)); constructors go and done at S with their one-value axioms and
+the apart axiom; the rewrite axiom go => done; and domains.md:1453 and 2355 as kompile writes equations
+(kk:t11-eq-applies, kk:t15-eq-ensures): I1 =/=Int I2 equals notBool (I1 ==Int I2), and K1 =/=K K2 equals
+notBool (K1 ==K K2), each under \top. No name is read.
+Each sentence is an equation of a hooked symbol, beside the value the hook gives it
+(kk:t405-hook-attribute A); its one possible effect is no model where false (kk:t340-hook-eq-values).
+Each is true at every valuation: A =/=K B is notBool (A ==K B) (kk:t32-keq-ite); =/=Int is true exactly
+where ==Int is false, at every two integers (domains.md:1453's own lemma and the INT prose), so each ne
+is the negation of its eq. So the text has models; go steps to done and to nothing else
+(kk:t02-step-successors), and done is final (kk:t06-final-configuration). The end: done alone, open on
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional as in c4600 (T400-END), done under their
+decided defaults.
+What this control isolates. The end is a value only through both plTab rows: Int's and K's carriers are
+infinite, no hook reader decides either sentence, and without either row that sentence stays kept and the
+text answers KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by
+value here).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lbldone{}()''']

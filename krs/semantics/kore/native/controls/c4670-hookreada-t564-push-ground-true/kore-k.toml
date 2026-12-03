@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4670-hookreada-t564-push-ground-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4330-hookeq4-t34-list-ground-permuted's, with push declared by hook{}("LIST.push") at
+#   (KItem, T) : T (the library's signature, domains.md:954, which passes kk:t405-hook-attribute
+#   [ruling.kore] (2)'s test), function, functional and total, with its one-value axiom, and the one
+#   sentence replaced by three ground equalities: \equals(push(1, elem(2)), concat(elem(1), elem(2))),
+#   \equals(push(1, elem(1)), concat(elem(1), elem(1))) and \equals(push(1, unit), elem(1)). The start is
+#   a(concat(elem(1), elem(2))). No name is read.
+#   The values. By the hook attributes, T's elements are the finite sequences of KItem's elements, unit the
+#   empty one, elem the one of one item and concat their concatenation (kk:t405-hook-attribute A and D;
+#   kk:t34-collection-values [ruling], reason (3), [ruling.kore] (2)-(3)); 1 and 2 are two integers
+#   (kk:t405-hook-attribute [ruling.kore] (3)). push(K, L) is the list of K followed by L's items in their
+#   order, ListItem(K) L, at every K and L, an item already in L added once more
+#   (kk:t564-list-push, settled, form hook-value; its points pushList(1, .List) = ListItem(1) and
+#   pushList(1, ListItem(1)) = ListItem(1) ListItem(1)).
+#   The sentences. The first: both sides the list 1, 2. The second: both sides the list 1, 1. The third: both
+#   sides the list 1 (.List the unit of the concatenation). Each states no value beside the hooks' and is
+#   true of them (kk:t193-hook-eq-user (3)). No other sentence bears on push, concat, elem or unit.
+#   The run. a(concat(elem(1), elem(2))): the hooks give the argument the list 1, 2, which the rewrite
+#   axiom's left side matches with X = 1 and F = elem(2) (kk:t38-collection-patterns), giving b(1, elem(2)),
+#   to which no rewrite axiom applies (a b-term is no a-term). One final (kk:t02-step-successors,
+#   kk:t06-final-configuration). No unsettled entry bears.
+#   kore.k reads each ground sentence by the hooks (hbKeep, section 9: hbList's values, rule
+#   t564-hook-eq-list-push, HOOKREADA) and finds it true, so it is dropped; before HOOKREADA push had no
+#   reader and the whole text answered KK-WHOLETEXT-HOOK-UNREAD.
+#   What this control kills. hookreada-list-push-at-back (MUTATIONS.toml) puts K after L's items: the first
+#   sentence's left side is then the list 2, 1, two values of one application, and the text is taken to have
+#   no model, nomodel(kk:t340-hook-eq-values), where it has the final b(1, elem(2)).
+
+[inputs]
+DEF = { "$file" = "c4670-hookreada-t564-push-ground-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4670-HOOKREADA-T564-PUSH-GROUND-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,0 +1,48 @@
+[]
+module C4581-NJCOUNT-WORLD-LIST-COMMUTE-NOMODEL
+  sort SortS{} []
+  // a plain sort named KItem, the element sort of the List below, a plain sort K of w's arguments and a
+  // plain sort T of p's values
+  sort SortKItem{} []
+  sort SortK{} []
+  sort SortT{} []
+  hooked-sort SortList{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of KItem's no-junk sentence; k1 and k2, constants of K; b and c, constants of
+  // T; none carries an attribute
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblk1{}() : SortK{} []
+  symbol Lblk2{}() : SortK{} []
+  symbol Lblb{}() : SortT{} []
+  symbol Lblc{}() : SortT{} []
+  // w, a function of K into List hooked UNIFICATION.variables, a world hook (kk:t789-unification-world-results)
+  hooked-symbol Lblw{}(SortK{}) : SortList{} [function{}(), hook{}("UNIFICATION.variables")]
+  // p, a function of List that no hook gives
+  symbol Lblp{}(SortList{}) : SortT{} [function{}()]
+  // the List's unit, element and concatenation, as kompile writes them
+  hooked-symbol Lblunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // go, d, a, k1, k2, b and c denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk1{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk2{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  // w is one element at every argument, as kompile writes a functional symbol's axiom
+  axiom{R} \exists{R} (Val:SortList{}, \equals{SortList{}, R} (Val:SortList{}, Lblw{}(K0:SortK{}))) []
+  // b and c are apart
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) []
+  // p's two equation axioms, as kompile writes a function's rules: p at w(k1) w(k2) is b, p at w(k2) w(k1) is c
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblw{}(Lblk1{}()), Lblw{}(Lblk2{}()))), \top{R} ())), \equals{SortT{}, R} (Lblp{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblw{}(Lblk2{}()), Lblw{}(Lblk1{}()))), \top{R} ())), \equals{SortT{}, R} (Lblp{}(X0:SortList{}), \and{SortT{}} (Lblc{}(), \top{SortT{}} ()))) []
+  // every element of KItem is a's
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []

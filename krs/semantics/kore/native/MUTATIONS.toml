@@ -2952,7 +2952,7 @@ misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken a
 
 [[mutation]]
 id = "t356-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it by value (L[2] at a list of two items: done of the empty set under the default; taken, the one final r(nil, get(cat(el(k(1)), el(k(2))), 2), 0), the residual held), and so does c244-collslice-t356-update-from-back (the residual update held in its final) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, each control reaching its own point alone; answer.ts --expect)"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it by value (L[2] at a list of two items: done of the empty set under the default; taken, the one final r(nil, get(cat(el(k(1)), el(k(2))), 2), 0), the residual held), and so does c244-collslice-t356-update-from-back (the residual update held in its final) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, each control reaching its own point alone; answer.ts --expect). RESULT, MULTISORT5 (2026-12-04): killed by value at both, re-measured once on the mutant's own kcompile (scratch commit 0fe93f500d, its three edits alone over main 974608ba5f, whose kore.k is kdmultisort's 75039bd310; desktop krust 48414cea98; answer.ts --expect): c243 done({r(nil, get(cat(el(k(1)), el(k(2))), 2), 0)}) and c244 done({r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0)}), the residual held, against the pinned done of the empty set, which main's kcompile answers at both. The KK-WHOLETEXT-NOJUNK-COUNT ticket STALEROWS measured there (READINGS-BASELINE.toml [code_mutant]) no longer fires: the multi-sort whole-text check (MULTISORT) decides both texts"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
@@ -6058,7 +6058,7 @@ misunderstanding = "^Float is read with the right operand as the base, X ^Float 
 
 [[mutation]]
 id = "t536-zero-divisor-unchecked"
-misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile). Since FLOATSUP4 c1566's end is t809's decided zero-divisor-nan, the unnamed NaN, which kore.k gives (rule t809-zero-divisor-nan); under this mutant the zero divisor enters the domain, where fRemExact finds no integer quotient by a zero and the host ticket answers: a ticket against a value, no kill by meaning (derived from the rules, not measured). Survivor, needs killer"
+misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile). Since FLOATSUP4 c1566's end is t809's decided zero-divisor-nan, the unnamed NaN, which kore.k gives (rule t809-zero-divisor-nan); under this mutant the zero divisor enters the domain, where fRemExact finds no integer quotient by a zero and the host ticket answers: a ticket against a value, no kill by meaning (derived from the rules, not measured). Since FLOATSUP5 the nonzero-remainder path asks the host at a non-tie (rule t536-rem-non-tie-host), and fRemTieQ finds no tie at a zero divisor, so under this mutant the host is asked at f %Float 0.0: krust's value there is t809's NaN (its row float-rem-zero-divisor), which kore.k's writer does not carry (floatDvBy: KK-WAVE0-S2-FLOAT-NAN), or no value where krust declines; either way a ticket against c1566's and c4521's NaN ends, never another value (derived, not measured). No control can kill it by value while every path of a zero divisor ends in the NaN or a ticket: the edit only moves the decided NaN onto the host. FLOATSUP6 checked the one other way a value could leave: an enclosing hook over the application (FLOAT.sign, FLOAT.isNaN, a comparison) receives the inner value through hookBy, which writes every hook value by encodeH before the outer hook reads it, so the host's NaN meets floatDvBy's NaN arm and stops the run at KK-WAVE0-S2-FLOAT-NAN; the unnamed reads take no hFloat: unnamedThrough asks isUnnHVal, which hFloat is not, and readsUnn's raw read (unnReadAll, headHVal, hookHValBy) keeps a value only where unnReadAs has a rule, at hZeroAny, hNaNAny and hF2s, so at hFloat it is hNoRead and the argument is the written one (hbIntVal, the other raw read, is the Int division hooks'). So the difference is a ticket wherever it shows, at one format and a finite dividend over either zero (two formats and the infinities and NaNs never reach fGapDom's test). Not retired (a8's FLOATSUP5 ruling (1)): the edit is no support removal alone, its mutant side passes through the host's value at f %Float 0.0 and the writer's NaN guard, so the argument rests on those two and is on S/gaps/END-LIST.md. Survivor, needs killer (none possible by value while the writer's NaN guard stands; FLOATSUP5, FLOATSUP6; derived, not measured)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0'''
@@ -6066,15 +6066,71 @@ misunderstanding = "%Float's ruled domain is read without its nonzero divisor, t
 
 [[mutation]]
 id = "t827-canonical-denominator-only-taken"
-misunderstanding = "#Rat2Float is read as stated at RAT's canonical pairs alone, the pairs Rat2Float's equations pass (rat.md:227-228), whose denominator is positive, so a negative denominator is a point no entry rules, the reading kk:t827-rat2float-nonpositive-denominator (3) rejects: RAT's pair stands for the quotient of its two integers (rat.md:8-9, 100) at every nonzero denominator, and the equations tell where RAT applies the hook, not what it is elsewhere. The edits are at rule t827-rat2float-nonzero-denominator and its zero-denominator sibling (kore.k, FLOATSUP), restoring the positive-denominator domain FLOATHOST read (formerly mutation t537-denominator-sign-unchecked, the other way round). Expected killer native/controls/c1567-float-rat2float-negative-denominator, end c(-0.5): taken, KK-WAVE0-S2-FLOAT-POINT-UNREAD; under kore.k the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, a ticket too, so no kill yet (a8's OVERASK). Survivor, needs killer: c1567 kills it by value once kore.k applies FLOAT.rat2float on the host (the krust-side host lane), where kore.k gives -0.5 and the mutant the ticket"
+misunderstanding = "#Rat2Float is read as stated at RAT's canonical pairs alone, the pairs Rat2Float's equations pass (rat.md:227-228), whose denominator is positive, so a negative denominator is a point no entry rules, the reading kk:t827-rat2float-nonpositive-denominator (3) rejects: RAT's pair stands for the quotient of its two integers (rat.md:8-9, 100) at every nonzero denominator, and the equations tell where RAT applies the hook, not what it is elsewhere. The edits are at the three fldHost rules of fR2f (kore.k, FLOATSUP5: rule t827-rat2float-nonzero-denominator, rule t537-rat2float-zero-positive and the zero-denominator rule), restoring the positive-denominator domain FLOATHOST read (formerly mutation t537-denominator-sign-unchecked, the other way round): a negative denominator answers KK-WAVE0-S2-FLOAT-POINT-UNREAD. Expected answer at native/controls/c1567-float-rat2float-negative-denominator, end c(-0.5): taken, the ticket; and at c4641-floatsup5-r2f-zero-negative-denominator, end c(0.0p53x11, 0.0p24x8): taken, the ticket. A ticket is no kill (a8's OVERASK), and the reading gives no value at a negative denominator, so no control kills it by value; t827-denominator-sign-dropped carries the value kill of a misread negative denominator. Survivor (FLOATSUP5: edits moved to the new sites; derived, not measured)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
-  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
+  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D >Int 0'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
-  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D >Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, _, D, _, _) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+  replace = '''rule fR2f(fldHost, _, D, _, _) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+
+# --- FLOATSUP5 (2026-12-03): #Rat2Float on the host (fR2f) and %Float at a nonzero remainder (fRemNz),
+# the ports of R2FHOST's and T146REM's mutants to main's sites. Each edit is new text (not identical
+# to the old branches' as TOML data), so no recorded kill carries over: each is measured anew.
+
+[[mutation]]
+id = "t827-overflow-sign-numerator-only"
+misunderstanding = "Past #Rat2Float's threshold the infinity takes the numerator's sign alone, the denominator's sign dropped, against kk:t827-rat2float-nonpositive-denominator (settled): the pair stands for its quotient Num / Dem at every nonzero Dem, so 2^128 over -1 is -2^128 and its infinity, under the decided overflow-to-infinity (kk:t537-rat2float-nearest, row rat2float-above-range), the negative one. The edit is at fR2fAt's past-the-range rule (kore.k, FLOATSUP4). native/controls/c4524-floatsup4-t537-rat2float-above-range kills it by value: c(Infinityp24x8, -Infinityp24x8); taken, c(Infinityp24x8, Infinityp24x8); and c4640-floatsup5-r2f-threshold-sign: c(Infinityp24x8, -Infinityp24x8, Infinityp24x8); taken, c(Infinityp24x8, Infinityp24x8, -Infinityp24x8), the 2^128 / -1 and -2^128 / -1 slots (a positive numerator over a negative denominator, and both negative). Killed by value at both (FLOATSUP5, 2026-12-03): the mutant answers done of those two c-terms against the pinned ends, which the lane head 4bda4c573e answers; grouped scratch mutant m-fsup5-A ec3f002ed9 (this edit with t827-zero-sign-from-denominator and t146-tie-odd-integer over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers: the zero rule is not met past the range, and %Float applies no #Rat2Float), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)'''
+  replace = '''rule fR2fAt(true, N, _, P, E) => fAboveRange(N <Int 0, P, E)'''
+
+[[mutation]]
+id = "t537-zero-sign-unnamed"
+misunderstanding = "#Rat2Float at the rational 0 is read as a zero of the format whose sign no sentence names, against kk:t537-rat2float-nearest (4) (a8, 2026-11-30, stated under both readings of its open point): the result takes the sign of the exact rational, and 0 has none, so the positive zero, as IEEE 754 converts an exact zero. The edit is at rule t537-rat2float-zero-positive (kore.k, FLOATSUP5, fR2f). native/controls/c4641-floatsup5-r2f-zero-negative-denominator kills it by value: c(0.0p53x11, 0.0p24x8); taken, a zero of unnamed sign at each place; c1313-float-rat2float-zero too, at 0 over 1. Killed by value at both (FLOATSUP5, 2026-12-03): the mutant answers done of c(r2f(0, -2, 53, 11), r2f(0, -1, 24, 8)) at c4641 and of c(r2f(0, 1, 53, 11), r2f(0, 1, 24, 8)) at c1313, each zero written as the unnamed application, against the pinned positive zeros, which the lane head 4bda4c573e answers; grouped scratch mutant m-fsup5-B 4d9738c914 (this edit with t827-denominator-sign-dropped and t146-tie-interpretation-rest over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers: the zero rule and the nonzero-numerator rule have disjoint requires, and %Float applies no #Rat2Float), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hZeroAny(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t827-zero-sign-from-denominator"
+misunderstanding = "#Rat2Float at a zero numerator over a negative denominator is read as the negative zero, the denominator's sign taken for the rational's, against kk:t827-rat2float-nonpositive-denominator (4) (settled): 0 / -2 is the rational 0, which has no sign, so the positive zero (kk:t537-rat2float-nearest (4)), 0.0 and not -0.0. The edit is at rule t537-rat2float-zero-positive (kore.k, FLOATSUP5, fR2f). native/controls/c4641-floatsup5-r2f-zero-negative-denominator kills it by value: c(0.0p53x11, 0.0p24x8); taken, c(-0.0p53x11, -0.0p24x8). Killed by value (FLOATSUP5, 2026-12-03): the mutant answers done of c(-0.0p53x11, -0.0p24x8) against the pinned end, which the lane head 4bda4c573e answers; grouped scratch mutant m-fsup5-A ec3f002ed9 (this edit with t827-overflow-sign-numerator-only and t146-tie-odd-integer over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => fZeroOf(D <Int 0, P, E) requires N ==Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t827-denominator-sign-dropped"
+misunderstanding = "#Rat2Float at a negative denominator is read at the rational of the denominator's magnitude, 1 over -2 taken for 1/2, against kk:t827-rat2float-nonpositive-denominator (settled): the pair stands for its quotient whatever the denominator's sign, so #Rat2Float(1, -2, 53, 11) is -0.5. The edit is at rule t827-rat2float-nonzero-denominator (kore.k, FLOATSUP5, fR2f), the host asked at |Dem|. native/controls/c1567-float-rat2float-negative-denominator kills it by value: c(-0.5p53x11); taken, c(0.5p53x11). Killed by value (FLOATSUP5, 2026-12-03): the mutant answers done of c(0.5p53x11) against the pinned end, which the lane head 4bda4c573e answers; grouped scratch mutant m-fsup5-B 4d9738c914 (this edit with t537-zero-sign-unnamed and t146-tie-interpretation-rest over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, absInt(D), P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t146-tie-odd-integer"
+misunderstanding = "A probe (kk:t146-float-rem-tie (5), an alternative no sentence reads): at a quotient halfway between two integers %Float computes the remainder from the odd one, against t146's settled statement, the even one (5.0 %Float 2.0 is 1.0, n = 2). The edit is at rule t146-rem-tie-quotient-2 (kore.k, FLOATSUP5, fRemTie), which then takes k + 1 where M mod 4 = 1 and k elsewhere. native/controls/c4642-floatsup5-t146-rem-tie kills it by value: c(1.0p53x11, -1.0p53x11, -1.0p53x11, -0.5p24x8); taken, c(-1.0p53x11, 1.0p53x11, 1.0p53x11, 0.5p24x8). Killed by value (FLOATSUP5, 2026-12-03): the mutant answers done of that c-term against the pinned end, which the lane head 4bda4c573e answers; grouped scratch mutant m-fsup5-A ec3f002ed9 (this edit with t827-overflow-sign-numerator-only and t827-zero-sign-from-denominator over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)'''
+  replace = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 3, Y)'''
+
+[[mutation]]
+id = "t146-tie-interpretation-rest"
+misunderstanding = "A probe (kk:t146-float-rem-tie (5)): at a quotient halfway between two integers each interpretation chooses its own integer, so the application is a residual of unknown definedness, against t146's settled statement, the even integer. The edit is at rule t146-rem-tie-quotient-2 (kore.k, FLOATSUP5, fRemTie), which then answers hRest. native/controls/c4642-floatsup5-t146-rem-tie kills it by value: c(1.0p53x11, -1.0p53x11, -1.0p53x11, -0.5p24x8); taken, the residual c of the four rem applications. Killed by value (FLOATSUP5, 2026-12-03): the mutant answers done of the residual c(rem(5.0p53x11, 2.0p53x11), rem(7.0p53x11, 2.0p53x11), rem(-5.0p53x11, 2.0p53x11), rem(1.5p24x8, 1.0p24x8)) against the pinned end, which the lane head 4bda4c573e answers (a residual done is a value kill, as at t170-rest-taken's c204); grouped scratch mutant m-fsup5-B 4d9738c914 (this edit with t537-zero-sign-unnamed and t827-denominator-sign-dropped over kdfloatsup5 4bda4c573e, three edits mutually unreached at each other's killers), its own desktop kcompile, krust at main f9e2574b24, answer.ts --expect"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)'''
+  replace = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, _, _) => hRest'''
 
 [[mutation]]
 id = "t454-mint-instance-unread"
@@ -7526,6 +7582,14 @@ misunderstanding = "Another unread no-junk sentence Q at a no-junk sentence P's 
   replace = '''andBool notBool (false andBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q)),'''
 
 [[mutation]]
+id = "singlewit-nojunk-read-witnessed-dropped"
+misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold when a no-junk sentence's sort S is cut to its generators' image, as 5b took them before SINGLEWIT. Against rule singlewit-nojunk-read-witnessed (kore.k section 5b; k-rust-a8's NJALONE review, its CONDITION, on the single-sort path): the cut keeps every term's value, and the one-value sentence's existential is witnessed by a term; an existential over S inside an equation's premise is not, and \\not(\\exists X:T. h(X) = e2) turns from false to true when T's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes every sentence as witnessed (orBool true, every variable still used). Expected killer: native/controls/c4660-singlewit-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d (main at 9d214cd2c3 answered it). Second killer, the multi-sort path: native/controls/c4661-singlewit-multisort-read-exists-nomodel (end nomodel; A and B on a cycle, so msReads' njReadForms decides): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na). Killed by value at both (SINGLEWIT2, 2026-12-03): at c4660 the mutant answers done of {d} and at c4661 done of {c(na)}, each against the end nomodel {t745, t836}, where the lane head answers a ticket; scratch mutant 94db0cf6c8 (the edit alone over kdsinglewit b11a03a2db), krust 48414cea98 krun at nice 19 on the desktop, answer.ts --expect."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P)'''
+  replace = '''rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P) orBool true'''
+
+[[mutation]]
 id = "wtbase2-nojunk-at-sort-var-dropped"
 misunderstanding = "A sentence with a sort variable in some element's sort is taken to be at every no-junk sentence's sort S, even where no instance of that element sort can be S (a sort application of another head, MInt{W} at a plain S), as kore.k's no-junk readers took it before WTBASE2. Against rule wtbase2-nojunk-at-sort-var (kore.k section 5b): a sentence with sort variables holds where each instance holds, an instance of a sort application keeps its head, so no instance of such a sentence has an element at S and restricting S's carrier leaves each instance's truth as it was. The edit restores the old test beside the new one (orBool termSortVars(P) =/=K .Set). Expected killer: native/controls/c3653-param6-t296-no-width-schema (MINT's one-value schemas at MInt{W} beside S's no-junk sentence): kore.k answers its value end d, the mutant KK-WHOLETEXT-NOJUNK-READS. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): a ticket in place of a value, never another value. Not run (ruling 2)."
   [[mutation.edit]]
@@ -7564,6 +7628,33 @@ misunderstanding = "A symbol D of result S that is no generator of S's no-junk s
   file = "kore.k"
   find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
   replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
+
+# NJCOUNT (2026-12-03): hooked symbols at S or at a collection sort over S that are no over-count in
+# the whole-text check (kore.k rule njcount-kept-hook; the lane's argument, scratch gaps/NJCOUNT).
+[[mutation]]
+id = "njcount-kept-dropped"
+misunderstanding = "An item-preserving LIST, MAP or SET hook at its library signature, or a world hook of UNIFICATION or IO.open, tell, getc, accept, mkstemp, whose result is S or a collection sort over S and which no sentence but its one-value sentence at element variables applies, is taken as an over-count of S's no-junk sentence, as before NJCOUNT. Against the construction of rule njcount-kept-hook: from any model of the other sentences, giving such a symbol its value where that lies in the restricted carrier and otherwise a value there exactly where it has one is admissible under every reading of its hook (the library's value is built of the arguments' items; a world hook's value is unnamed), and changes no other sentence's truth. Expected killer: native/controls/c4580-njcount-world-list-unapplied-consistent (kore.k its value end d, the mutant KK-WHOLETEXT-NOJUNK-COUNT); also the family's c1060, c290. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): it moves kore.k from a value to a ticket only."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+  replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => false andBool wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+
+[[mutation]]
+id = "njcount-kept-sentences-unasked"
+misunderstanding = "A hook rule njcount-kept-hook admits is admitted whatever sentences apply it, as if re-choosing its values within the generators' carrier kept every sentence. Only a sentence that does not mention the symbol, or its one-value sentence at element variables, survives the re-choice: an equation of another function whose premise holds the symbol may hold only of values outside the generators' image. Killer: native/controls/c4581-njcount-world-list-commute-nomodel (KItem's no-junk sentence of one generator, a world hook w : K -> List with its one-value sentence, p's equations at cat(w(k1), w(k2)) and cat(w(k2), w(k1)) apart: no model {t34, t836}); kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there, the mutant is expected to reach the run's value d. The edit makes the guard's conjunct true (true orBool it, every variable still used). Killed by value: at c4581 the mutant answers done({d}) against the end nomodel {t34, t836}; c4580 equals its end {d} under it (krust 48414cea98 krun of the mutant's own desktop kcompile of 24ff66519d, nice 19, answer.ts --expect; NJCOUNT2, 2026-12-04)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+  replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool (true orBool wtOneValOnly(D, All))'''
+
+# NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)).
+[[mutation]]
+id = "njcount-io-form-unasked"
+misunderstanding = "An IO hook (IO.open, tell, getc, accept, mkstemp) rule njcount-kept-hook admits is kept at S whatever S's generators build, as if any element of the generators' image C could stand for its re-chosen value. kk:t771-io-world-hooks (3), (6) state the forms an IO hook's value takes (the success value, the IOError of a failure, #EOF); where C holds none, under the reading any-member (kk:t787-io-world-results (4)) no re-choice in C is admissible, and the text may have no model there. The edit makes rule njcount-io-form's test true (true orBool it). native/controls/c4582-njcount-io-no-error-form tells it apart: kore.k answers KK-WHOLETEXT-NOJUNK-COUNT, the mutant reaches {d}, which is that control's default end under the reading rest: a ticket against the default end's value, no kill. Survivor, needs killer: a control read under any-member, whose end is then no model (NJCOUNT2, not run)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool wtIoHook(hookOf(At, D))'''
+  replace = '''    => true orBool notBool wtIoHook(hookOf(At, D))'''
 
 # OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
 # generator, admitted only where every written subsort pair below S is covered by one.
@@ -7813,15 +7904,44 @@ misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is 
 # MULTISORT (kore.k, the wtMulti block after wtFlatL; k-rust-a8's rulings of 2026-12-04 00:xx, H2
 # accepted with its condition, C6 withdrawn): the multi-sort whole-text no-junk check. One mutant per
 # labelled rule that carries the argument's load. RESULTs measured by MULTISORT4 (2026-12-04): two
-# killed by value (coll-count-free-symbol, h2-related), three survivors needing a killer.
+# killed by value (coll-count-free-symbol, h2-related), three survivors needing a killer, of which
+# MULTISORT5 retired r-per-sort by construction (below); inhabited-other-sort and h1-update-any-hook
+# stay survivors.
 
-[[mutation]]
-id = "multisort-r-per-sort"
-misunderstanding = "The multi-sort restriction is taken to need only the sentence's own sort S and the collection sorts over it, as the single-sort set-aside restricts S alone: R is not closed under the generators' argument sorts. Against the construction (kore.k, MULTISORT; k-rust-a8's ruling: a simultaneous least fixpoint): where JSON's Object takes JSONs and JSONs' cons takes JSON, restricting JSON alone changes the domain of JSONs' generators, so JSONs' no-junk sentence is no longer one the fixpoint makes true, and must be either restricted with it (in R) or count as an unread sentence meeting R (msAlone, which since MULTISORT3 excepts only the sentences of U at sorts of R). The edit makes rule multisort-r-generator add no sort. A stricter check: kore.k with the edit answers KK-WHOLETEXT-NOJUNK-ALONE where kore.k reaches a value end. Expected killer native/controls/c4571-multisort-json-cycle-value (end d; JSONs' sentence meets JSON and is not in R, so msAlone refuses), with the JSON programs that move at ALONE (c1320, c1532, c4170, c4319) and the LIST programs whose S joins R through q or r (c4572). Survivor, needs killer (MULTISORT4, 2026-12-04, measured once: scratch commit 1b89a14d42, the edit alone over kdmultisort 9805988f08, its own desktop kcompile, krust 48414cea98, answer.ts --expect): at c4571 the mutant answers the ticket KK-WHOLETEXT-NOJUNK-ALONE, as argued, where kore.k answers the end d; a ticket is no kill. Whether a smaller R can ever skip a test kore.k makes at a sort that joins R only through the generator rule, and so give a value, is not derived; if it cannot, no killer by value exists (for k-rust-a8) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''    => msIf(intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
-  replace = '''    => msIf(false andBool intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
+# multisort-r-per-sort is retired by construction (MULTISORT5, 2026-12-04, k-rust-a8's MULTISORT4
+#   answer (4): retire it if the smaller R can only turn a value into a ticket). Its edit made rule
+#   multisort-r-generator add no sort (msIf(false andBool ...)), so R was the least set holding S and
+#   closed under rule multisort-r-collection alone, R' say; its one measured answer, c4571's
+#   KK-WHOLETEXT-NOJUNK-ALONE against kore.k's end d (MULTISORT4, scratch 1b89a14d42), was a ticket.
+#   Read against kore.k at main 974608ba5f, rule by rule:
+#   (i) Where the edit reaches. msAddNj is read only by msR, and msR only by msWith; everything else
+#   msDecide reads (msU, U's sorts, the facts, the List) is computed without R. So where R' = R the
+#   mutant's msDecide gets kore.k's arguments and gives its answer.
+#   (ii) R' is a subset of R: both are least fixpoints from {S}, and the mutant's pass applies a
+#   subset of kore.k's clauses, each monotone in R (msCollIn tests intersectSet(..., Rs) =/=K .Set).
+#   Where R' differs from R, take kore.k's first pass that adds a sort T outside R'; every sort added
+#   before is in R'. T is no msAddColl sort: msCollIn would hold at R' too, and R' is closed under
+#   msAddColl (msRBy stops only at a pass that adds nothing). So T is added by
+#   multisort-r-generator: an item msNj(T, Pf, P) of U, P a stated item of the List, with an
+#   \exists X:T' at the head of a disjunct of Pf (msDisjVars), T' in R'.
+#   (iii) The mutant then answers false. If size(Rl) < size(R') or msShape fails, msDecide is false
+#   already; otherwise every sort of R' is in Rl and is a ground sort of no arguments (msShape asks
+#   msCollSort or finPlainSort, each of a sort applied to no sorts). In multisort-alone, P is not in
+#   msWritten(U, R'), since msU gives a written P one item, at wtFlat(P)'s sort T, outside R'. P
+#   bears at T' (msBears): Pf's disjuncts are subpatterns of P (wtFlat only unnests \or of one sort,
+#   and subPatterns descends through \or and \exists), sortsHere of the \exists gives T', which
+#   noVarSorts keeps as it is ground, so T' is in elemFactSorts(Sy, P) and njAtS holds; and the
+#   exception does not apply, as njFormOk has no rule for a top \or (njAt(wtFlat(P)) holds, so P is an
+#   \or) and so gives false. So msAlone is false, and so is msDecide, the conjunction.
+#   (iv) What the answer reaches. wtMulti is read only by wtMultiOr (rule a8-wholetext-nojunk-count)
+#   and wtMultiAfter (wtNjB), which give .Set where it is true and the single-sort set
+#   ({KK-WHOLETEXT-NOJUNK-COUNT}, or wtNjC's READS or ALONE set, never empty there) where it is false.
+#   That set joins wtOpenOf, read only into <wholeOpen>, read only by rule a8-wholetext-ticket at
+#   the run's end, which turns a value end into unsupported(wtTicket(Ts)) and leaves nomodel,
+#   unsupported and refused as they are; the three tickets are in wtTicket's list.
+#   So every mutant-side difference is a ticket: a value end of kore.k turns into the single-sort
+#   ticket, or a ticket end of kore.k (another whole-text form open) may name another whole-text
+#   ticket; nothing else moves. No control can kill it by value. Its PREMISES.toml row went with it.
 
 [[mutation]]
 id = "multisort-inhabited-other-sort"
@@ -7933,11 +8053,28 @@ misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\to
 
 [[mutation]]
 id = "hookkept-table-false-form"
-misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a false form: BOOL.ne's entry reads ne = eq (T's skeleton BOOL.eq(v0,v1)) instead of ne = not(eq) (BOOL.not(BOOL.eq(v0,v1))), as if the lemma the library writes were B1 =/=Bool B2 => B1 ==Bool B2. A sentence of that false form is dropped as proven (plKeep, before hbKeep), so a text whose equation of ne is false at B1 = B2 = true (kk:t340-hook-eq-values: no model) is read with models and answers a value. Killer native/controls/c4604-hookkept-false-ne-lemma-nomodel (end nomodel(kk:t340-hook-eq-values); under the mutant done({done}), a value against a no model). The true form, domains.md:1170 in native/controls/c4600-hookkept-prelude-lemmas, is no longer in the table under the mutant and stays to hbKeep, whose BOOL valuations decide it true, so c4600 keeps its end."
+misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a false form: BOOL.ne's entry reads ne = eq (T's skeleton BOOL.eq(v0,v1)) instead of ne = not(eq) (BOOL.not(BOOL.eq(v0,v1))), as if the lemma the library writes were B1 =/=Bool B2 => B1 ==Bool B2. A sentence of that false form is dropped as proven (plKeep, before hbKeep), so a text whose equation of ne is false at B1 = B2 = true (kk:t340-hook-eq-values: no model) is read with models and answers a value. Killer native/controls/c4604-hookkept-false-ne-lemma-nomodel (end nomodel(kk:t340-hook-eq-values); under the mutant done({done}), a value against a no model). The true form, domains.md:1170 in native/controls/c4600-hookkept-prelude-lemmas, is no longer in the table under the mutant and stays to hbKeep, whose BOOL valuations decide it true, so c4600 keeps its end. Killed (measured, HOOKKEPT3): the mutant's own desktop kcompile (krust 48414cea98, mutant commit 673b6613aa over main f9e58f6a13) answers c4604 done({done}), a value against its nomodel(kk:t340-hook-eq-values) (answer.ts --expect: differs)."
   [[mutation.edit]]
   file = "kore.k"
   find = '''andBool T ==String "BOOL.not(BOOL.eq(v0,v1))")'''
   replace = '''andBool T ==String "BOOL.eq(v0,v1)")'''
+
+# HOOKREADA (2026-12-03): the hook readers of LIST.push and SET.union (kore.k section 9, hbList).
+[[mutation]]
+id = "hookreada-list-push-at-back"
+misunderstanding = "HOOKREADA: pushList(K, L) puts K after L's items, L ListItem(K), against kk:t564-list-push (settled, form hook-value): pushList(K, L) is ListItem(K) L, K first and L's items after it in order (domains.md:951, 955). The edit is at rule [t564-hook-eq-list-push] (kore.k section 9, hbList at an integer item). Expected killers, by value: native/controls/c4672-hookreada-t564-push-false-nomodel (the sentence push(1, elem(2)) = concat(elem(2), elem(1)); end nomodel(kk:t340-hook-eq-values); taken, the sentence holds and the run ends at the final b(1, elem(2)), a value against the no model) and native/controls/c4670-hookreada-t564-push-ground-true (end the final b(1, elem(2)); taken, push(1, elem(2)) is the list 2, 1 against concat(elem(1), elem(2)), nomodel(kk:t340-hook-eq-values)). Killed by value at both (desk-kc of scratch d551389a7c over ca8c451e3e, krust 48414cea98): c4672 answers done({b(1, elem(2))}) against nomodel(kk:t340-hook-eq-values), and c4670 answers nomodel(kk:t340-hook-eq-values) against its final."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(ListItem(hInt(I)) B:List)'''
+  replace = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(B:List ListItem(hInt(I)))'''
+
+[[mutation]]
+id = "hookreada-set-union-as-concat"
+misunderstanding = "HOOKREADA: S1 |Set S2 is the concatenation of the two sets, with no value where they have an item in common (kk:t35-set-concat-overlap's reading of SET.concat), against kk:t503-set-difference-intersection (settled, form hook-value) (3u): the union is the set of the items of either, each once, with a value at every two sets, those with an item in common included (the declaration is total, domains.md:748; domains.md:705-709 names |Set as the operation for adding an element that may already be present). The edit is at rule [t503-hook-eq-set-union] (kore.k section 9, hbList): the value is hsConcat's. Expected killer, by value: native/controls/c4671-hookreada-t503-union-ground-true (end the finals b(1, elem(2)) and b(2, elem(1)); taken, union(elem(1), elem(1)) has no value against elem(1)'s one, nomodel(kk:t35-set-concat-overlap)). At native/controls/c4673-hookreada-t503-union-false-nomodel (two sets with no item in common) the mutant keeps the end. Killed by value (desk-kc of scratch f496243619 over ca8c451e3e, krust 48414cea98): c4671 answers nomodel(kk:t35-set-concat-overlap) against its two finals; c4673 keeps its end nomodel(kk:t340-hook-eq-values), as expected."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hSet(A:List hsNotIn(B, listSet(A)))'''
+  replace = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)'''
 
 # GATEREAD2 (2026-12-04): the closure's no model of a \next sentence undecided (kore.k section 6, gr2NextNoModel).
 [[mutation]]
