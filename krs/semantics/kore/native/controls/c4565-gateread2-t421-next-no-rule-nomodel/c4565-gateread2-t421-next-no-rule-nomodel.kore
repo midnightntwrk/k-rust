@@ -1,0 +1,17 @@
+[]
+module C4565-GATEREAD2-T421-NEXT-NO-RULE-NOMODEL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // a, b and c each denote exactly one element, and no two of them share one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // every element of a has a successor in b, but the one rule sends a to c
+  axiom{} \implies{SortS{}} (Lbla{}(), \next{SortS{}} (Lblb{}())) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) []
+endmodule []

@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c4562-gateread2-t413-inj-no-basis (README.md, "Controls";
+# GATEREAD2): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4562-GATEREAD2-T413-INJ-NO-BASIS"
+argument = '''
+The text: c4561's without the sentence a() = \bottom: inj declared with sortInjection{}() alone; a of
+SortA declared with function{}(), b of SortB with no attribute; no subsort attribute anywhere; b's
+one-value sentence and inj{A, B}(a()) = b(). No rewrite axiom stands. The start is a().
+The end. No rewrite axiom is written, so no state has a successor (kk:t02-step-successors
+[ruling.kore] (2), the closure with no disjunct), each state a() denotes is final
+(kk:t06-final-configuration), and the end is {a()} in every model, however many elements a() denotes.
+The theory has a model: b() one element f, a() one element e (function{}() allows at most one), and
+inj{A, B} giving e the set {f} (kk:t413-inj-no-subsort-pair [ruling] (2): a relation the text
+constrains by this sentence alone). In every model b() is non-empty, so inj{A, B}(a()) is, and so a()
+is: a() is exactly one element. The end {a()} is strict.
+What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413). The remainder "b()
+non-empty implies a() non-empty" is not discharged by a written existence basis of a, and kore.k has
+no whole-text check that decides it: kore.k leaves the sentence unread and answers the ticket
+KK-EQ-OFF-FORM (FLOW.toml's expectation waiver), no value.
+'''
+
+[[end]]
+finals = ['Lbla{}()']

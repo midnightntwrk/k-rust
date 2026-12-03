@@ -1,0 +1,13 @@
+[]
+module C4560-GATEREAD2-T413-INJ-BASIS-WRITTEN
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  // no sentence carries subsort{SortA{}, SortB{}}() or subsort{SortA{}, SortA{}}()
+  // a's written one-value sentence: a() denotes exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \equals{SortB{}, R} (inj{SortA{}, SortB{}}(Lbla{}()), Lblb{}()) []
+  axiom{R} \equals{SortA{}, R} (inj{SortA{}, SortA{}}(Lbla{}()), Lbla{}()) []
+endmodule []
