@@ -251,6 +251,21 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
+# T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-04): c4537's text writes a constructor overload
+# family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
+# element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
+# bound of constructor{}(), kk:t396-ctor-attribute-alone; the strict end open on both, the default end
+# no model). kore.k reads the element only from a written one-value sentence and answers the ticket
+# KK-WHOLETEXT-OVL-NOCONF (ovlConfOpen), never a value. `reaches` by krust krun of kore.k at bd5c75b699
+# (T197WRITTEN3, desk-kc) plus answer.ts: unsupported("KK-WHOLETEXT-OVL-NOCONF").
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-OVL-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t397-functional-attribute-alone"
+ticket = "KK-WHOLETEXT-OVL-NOCONF"
+reason = "the written no-confusion and overload axiom make p(v) empty; whether p(v) has an element rests on functional{}() and constructor{}() alone (t397's and t396's points, whose defaults give it: no model), which kore.k does not read as the element at this form, so the value end is held at the ticket"
+
 # INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
 # answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
 # t841-range-key-int-unstated and t841-range-key-non-int-unstated give the RANGEMAP residual), and its
