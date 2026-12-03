@@ -3171,8 +3171,14 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((lifted_pattern, lifted_subject, covered, lifts_written)) =
-            self.resolve_overloads(&pattern, &subject)
+        // Two least productions of a family closed under meets, both free constructors, are not
+        // lifted: they are apart by kk:t396's no confusion as any two free constructors of one
+        // sort are, which the root policy below refutes and the run grounds
+        // ([`crate::open_point::least_members_apart`], k-rust-a8's ruling (2) of 2026-12-04 on
+        // OVERREC-7).
+        if !crate::open_point::least_members_apart(&pattern, &subject)
+            && let Some((lifted_pattern, lifted_subject, covered, lifts_written)) =
+                self.resolve_overloads(&pattern, &subject)
         {
             // Two injections into one sort from sources with no common lower sort are apart by
             // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
@@ -3336,16 +3342,24 @@ impl<'a> Matcher<'a> {
             // point in a strict stop, would name a point the answer does not use (k-rust-a8's
             // ruling (1) of 2026-12-04 on OVERREC-6). Only where the rigidity enters the
             // refutation (the root read without it is not refuted) is the step joint.
-            let unfixed = matches!(policy, RootPolicy::Refute(_))
-                .then(|| {
-                    matcher_root_policy(
-                        self.mode,
-                        classify_pattern(PatternReading::UpToEquations, &pattern),
-                        subject_head,
-                        &facts,
-                    )
-                })
-                .filter(|unfixed| matches!(unfixed, RootPolicy::Refute(_)));
+            // The same holds of every other answer of the roots: where the root read without
+            // the rigidity gives the same policy (a decomposition of two applications of the
+            // pattern's own symbol, or roots that decide nothing), the answer does not rest on
+            // the classification, and its asks are dropped unrecorded (k-rust-a8's ruling (1)
+            // of 2026-12-04 on OVERREC-7: a record holds exactly the readings the answer rests
+            // on, everywhere).
+            let unfixed = matcher_root_policy(
+                self.mode,
+                classify_pattern(PatternReading::UpToEquations, &pattern),
+                subject_head,
+                &facts,
+            );
+            let unfixed = match (policy, unfixed) {
+                (RootPolicy::Refute(_), RootPolicy::Refute(_))
+                | (RootPolicy::Decompose, RootPolicy::Decompose)
+                | (RootPolicy::Undecided, RootPolicy::Undecided) => Some(unfixed),
+                _ => None,
+            };
             if let Some(unfixed) = unfixed {
                 drop(asks);
                 policy = unfixed;
@@ -3582,13 +3596,11 @@ impl<'a> Matcher<'a> {
             {
                 self.defer(pattern, subject)
             }
+            // The pair is left undecided whatever the roots' policy, so the answer rests on no
+            // classification of the pattern root, and its asks are dropped unrecorded (k-rust-a8's
+            // ruling (1) of 2026-12-04 on OVERREC-7).
             (_, _) if self.can_narrow_overload(&pattern, &subject) => {
-                if let Some(asks) = joint_head.take()
-                    && !asks.record()
-                {
-                    let _ =
-                        pattern_head(self.mode, self.definition, &mut self.normal_forms, &pattern);
-                }
+                drop(joint_head.take());
                 self.defer(pattern, subject)
             }
             _ => {
@@ -3685,9 +3697,11 @@ impl<'a> Matcher<'a> {
     /// - In a strict run the step stops once, at the joint set of the points it asked: it needs
     ///   a reading of each, not of any one ([`crate::open_point::PendingReads::stop_jointly`]).
     ///   The pair is left undecided.
-    /// - Where the refutation is the distinct sorts', or that of an overloaded constructor
-    ///   against an `anywhere{}()` symbol's application, no separation is asked; the
-    ///   classification's asks are put to the scope as any other arm puts them.
+    /// - Where the refutation is the distinct sorts', it rests on the sorts alone: nothing is
+    ///   asked, and the classification's asks are dropped.
+    /// - Where it is that of an overloaded constructor against an `anywhere{}()` symbol's
+    ///   application, no separation is asked; the classification's asks are put to the scope as
+    ///   any other arm puts them.
     /// - Elsewhere (an ask the work left undecided, a withholding scope) nothing is asked, and
     ///   the caller classifies the root again in the scope, which asks each point as it meets it.
     fn refutes_roots_jointly(
@@ -3700,9 +3714,14 @@ impl<'a> Matcher<'a> {
         let RootPolicy::Refute(clash) = policy else {
             return Self::settled(head);
         };
-        if sort_relation(&pattern.sort(), &subject.sort()) == SortRelation::Distinct
-            || crate::term::head::overloaded_constructor_against_anywhere_symbol(pattern, subject)
-        {
+        // Two roots of distinct sorts are refuted by the sorts alone, whatever the roots are
+        // ([`Matcher::conclude_roots`]): the refutation does not rest on the classification,
+        // whose asks are dropped unrecorded (k-rust-a8's ruling (1) of 2026-12-04 on OVERREC-7).
+        if sort_relation(&pattern.sort(), &subject.sort()) == SortRelation::Distinct {
+            drop(head);
+            return JointRefutation::Settled;
+        }
+        if crate::term::head::overloaded_constructor_against_anywhere_symbol(pattern, subject) {
             return Self::settled(head);
         }
         let (separates, separation) =

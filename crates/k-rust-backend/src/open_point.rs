@@ -5220,6 +5220,72 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
 /// apartness: no written step gives it, so it is never a written decomposition (k-rust-a8's
 /// rulings Q48 (a), Q57 of 2026-12-04).
 pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
+    if let [left, right] = terms
+        && least_members_apart(left, right)
+    {
+        return None;
+    }
+    ruled_overload_family_of(terms)
+}
+
+/// Whether `left` and `right` are applications of two different least productions of ruled
+/// overload families, both free constructors (`HeadRole::FreeConstructor`) of one sort, whose
+/// separation is kk:t396-ctor-attribute-alone's no confusion and not kk:t407-overload-uncovered's
+/// row (k-rust-a8's ruling (2) of 2026-12-04 on OVERREC-7).
+///
+/// A free constructor carries `constructor{}()` and heads the left side of no equation of the
+/// theory (`SymbolAttributes::constructor_equated`), overload axioms included, which put the more
+/// general production on their left: a family's least productions, which no overload axiom
+/// narrows. Of two such symbols of one result sort every reading of kk:t396 states that no
+/// element is both, its pairwise test finding no sentence that equates a term of one with a term
+/// of the other (t396 reason (4), "Where no sentence stands against it, it holds", and the four
+/// readings' statements): the separation is the clash of two free constructors, grounded as any
+/// other ([`crate::term::head::ConstructorGround::of_differing_roots`]: nothing asked where the
+/// readings agree, the reading asked where only the default gives it). A production that heads
+/// an overload axiom's left side is no free constructor, and its separation stays the row's, as
+/// does a least production's against an injection (t407 (5), carrying kk:t401-inj-ctor-distinct
+/// (3)), which is no application. A least production against a free constructor outside every
+/// family is left to the row too (t407#overload-equal names that pair; open: raised to
+/// k-rust-a8 with OVERREC-7).
+///
+/// Only where the families crossed are closed under meets: in one that is not, two least
+/// productions may share a lower bound no production covers (`l(Int, Exp)` and `r(Exp, Int)`
+/// under `q(Exp, Exp)`), and the written overload axioms make `l(i, inj(j))` and `r(inj(i), j)`
+/// one term through `q`, so the readings' distinctness would leave the text no model; the pair is
+/// left to the row, whose default states nothing there (open: raised to k-rust-a8 with
+/// OVERREC-7). In a family closed under meets two least productions have no common lower bound
+/// (a production at the meet would be below both), so no overload axiom relates their terms.
+pub(crate) fn least_members_apart(left: &crate::term::Term, right: &crate::term::Term) -> bool {
+    use crate::term::{HeadRole, TermKind};
+    let (
+        TermKind::Application {
+            symbol: left_symbol,
+            ..
+        },
+        TermKind::Application {
+            symbol: right_symbol,
+            ..
+        },
+    ) = (left.kind(), right.kind())
+    else {
+        return false;
+    };
+    let least = |symbol: &crate::term::Symbol| {
+        symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && matches!(
+                symbol.attributes.overload_family,
+                Some(crate::definition::FamilyClosure::MeetClosed)
+            )
+    };
+    left_symbol.name != right_symbol.name
+        && least(left_symbol)
+        && least(right_symbol)
+        && crate::matching::sort_relation(&left.sort(), &right.sort())
+            == crate::matching::SortRelation::Equal
+}
+
+/// [`ruled_overload_family`] read from the roots alone, with no exemption.
+fn ruled_overload_family_of(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
     use crate::definition::FamilyClosure;
     use crate::term::{OverloadStepsWritten, TermKind};
     let mut ruled: Option<(OverloadSteps, &crate::term::Symbol)> = None;
