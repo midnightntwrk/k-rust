@@ -7510,6 +7510,33 @@ misunderstanding = "A symbol D of result S that is no generator of S's no-junk s
   find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
   replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
 
+# COUNT2 (2026-12-03): three more symbols at S that are no over-count in the whole-text check
+# (kore.k, rules wt-nojunk-count-free, wt-nojunk-count-ite, wt-nojunk-count-alias). Support
+# removals: retired-by-construction (k-rust-a8's ruling 2 of 2026-12-02 06:25).
+[[mutation]]
+id = "count2-free-dropped"
+misunderstanding = "An FFI.free symbol of result S (no sort parameter, a function, S not K or dotk among S's generators) is taken as an over-count of S's no-junk sentence, though every reading of its value is dotk's element, none, or the interpretation's choice, each within the generators' carrier (kore.k rule wt-nojunk-count-free). Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Run once (COUNT3, 2026-12-03, krust 48414cea98 krun of each def's own kcompile on mac-worker, answer.ts --expect): native/controls/c3581-ffifree-t405-free-arity-total-unnamed and c3579-ffifree-t207-free-below-kitem-unit are at their value ends at a181851298 and answer KK-WHOLETEXT-NOJUNK-COUNT under the mutant, the support-removal shape (a ticket, no other value; no kill under the OVERASK ruling)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''                                   orBool wtFreeOk(At, Sy, S, Gs, D))'''
+  replace = '''                                   orBool (false andBool wtFreeOk(At, Sy, S, Gs, D)))'''
+
+[[mutation]]
+id = "count2-ite-dropped"
+misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. Its killer is c620 once the read forms take ite's one-value sentence. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''        orBool (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
+
+[[mutation]]
+id = "count2-alias-dropped"
+misunderstanding = "An alias of result S that no sentence applies is taken as an over-count of S's no-junk sentence, though an alias is a notation the model does not interpret (kore.k rule wt-nojunk-count-alias). Survivor, needs killer (COUNT3, 2026-12-03): the expected killer c95 does not reach its end at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): its whole-text check is empty there, and it answers its waived KK-VALIDITY-UNDECIDED-4C (the fixpoint's sort, unread), so no control yet reaches this rule at a value end; the mutant was not built. COUNT4 (2026-12-03, kdcount2 merged with main 95d9342db7, whose kdbatch4 decides 4C; mac-worker kcompile of 831951b0d8, krust 48414cea98, answer.ts --expect): c95 reaches its end {b}, its unapplied alias fix the one COUNT2 form its text has, so c95 is this rule's control at a value end; under the mutant it would answer KK-WHOLETEXT-NOJUNK-COUNT, the support-removal shape (a ticket, no other value; no kill under the OVERASK ruling); still not built. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
 # ruling 2 of 2026-12-02 06:25); the two guards' mutants survive, needing a killer.
