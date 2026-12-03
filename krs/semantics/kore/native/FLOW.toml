@@ -974,23 +974,6 @@ cites = "kk:t296-total-silent-hook"
 ticket = "KK-WAVE0-S2-ADD-EQ"
 reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
 
-# c3634 (KDHOURS3, k-rust-a8's soundness ruling of 2026-11-30 on rule t405-int-ctor-unnamed): the
-# equation 5 = c() names c's value with c on its right side, so c() is 5 in every model and the end is
-# {k(6)}, strict. kore.k does not read what this sentence says of c. From KDHOURS3 it answered
-# KK-WAVE0-S2-ADD-ARG at plus's argument; since CTORPREM3 the constructor gate meets c() first, the
-# sentence being unread (ctorEquality reads no \dv side) and applying c on the step's right side,
-# and answers KK-EQ-OFF-FORM (GATEJUDGE 2026-12-03, kink base3 at main a7efc85544; the gate is right:
-# the sentence equates c() with another term, a8's ruling (1) of 2026-12-02). Support: a reader of an
-# equation \dv = c() at a hooked sort that gives c() the \dv's value, which would also lift the
-# argument ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-EQ-OFF-FORM"
-reason = "the equation 5 = c() gives c() the one integer 5 in every model, whatever t400's reading, so plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what a sentence that mentions c says of c's value, and CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at c(), which that unread sentence applies"
-
 # c3635 (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an
 # attribute that adds a sentence is mentioned): hadd, hooked INT.add, carries unit{}(e()), and the
 # unit convention's law hadd(K, e()) = K makes e() the integer 0 in every model, so the end is {k(1)},
@@ -1020,21 +1003,23 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
 
-# The kills of t405-int-ctor-lhs-only-taken (c3634, c3635) and t405-int-ctor-unit-unmentioned-taken
-# (c3635) count by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each
-# mutant answers a value, {k(plus(c(), 1))} or {k(plus(e(), 1))}, that differs by meaning from the
-# control's end, {k(6)} or {k(1)}, where kore.k answers a ticket under the control's expectation
-# waiver (krust krun of each mutant's own kcompile and answer.ts --expect: KDHOURS3 at c3634, KDHOURS4
-# at c3635 for the unit mutant; the lhs-only mutant at c3635 by the rules, not built).
+# The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
+# the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
+# value, {k(plus(e(), 1))}, that differs by meaning from the control's end, {k(1)}, where kore.k
+# answers a ticket under the control's expectation waiver (krust krun of the unit mutant's own
+# kcompile and answer.ts --expect, KDHOURS4 at c3635; the lhs-only mutant at c3635 by the rules, not
+# built). c3634 is no longer one of them: since GATEREAD kore.k reads 5 = c() (rule
+# [gateread-dv-ctor-hold]) and reaches c3634's end {k(6)} (GATEREAD2, desktop krust kcompile of
+# kdgateread fac5aead76, answer.ts --expect), so its expectation waiver is gone.
 # kink-flow counts a waived program towards no kill, so each mutation waiver stands while its
 # controls' expectation waivers do (`while_waived`) and lapses into their kill when they go.
 [[waiver]]
 check = "mutation"
 mutation = "t405-int-ctor-lhs-only-taken"
-while_waived = ["native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml", "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
+while_waived = ["native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
 cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3634 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, 5 = c() naming c() with c off an equation's left side, where kore.k answered KK-WAVE0-S2-ADD-ARG under c3634's expectation waiver (KDHOURS3, before CTORPREM3; since CTORPREM3 the gate at c() answers KK-EQ-OFF-FORM there, and the mutant's answer at c3634 is not re-measured: GATEJUDGE 2026-12-03); c3635 the same against {k(1)}; kink-flow counts a waived program towards no kill, so this waiver stands while those expectation waivers do, and lapses into their kill when kore.k reads what the sentence says of c"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c3635 alone: there the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e. c3634 kills it no longer: since GATEREAD kore.k reads 5 = c() and holds it as c's written equation (rule [gateread-dv-ctor-hold]), so c() evaluates to 5 before the unnamed-argument test is asked, and under the mutant too, which edits that test only; the mutant gives k(6) at c3634, its end (by the rules, not built)"
 
 [[waiver]]
 check = "mutation"
