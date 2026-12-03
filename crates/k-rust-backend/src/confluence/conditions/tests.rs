@@ -847,6 +847,67 @@ fn negated_literals_refute_only_where_their_terms_are_exactly_one_element() {
     }
 }
 
+/// A positive ML `\equals(a, b)` is equality of the sets `a` and `b` denote, not of one valuation
+/// of their atoms: `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where `A` and `B` denote
+/// all of Int, and where both are empty (application is pointwise, so `∅ +Int 1` is empty). The
+/// linear integer arithmetic reads it as `A + 1 - B = 0` only where every atom on both sides has
+/// exactly one element: over the variables `X` and `Y` it is refuted asking nothing; over
+/// `f(c)` and `q(c)`, both defined (`ceil_free`) and at most one element only under
+/// kk:t400-ctor-functional's `one-value`, the check withholding it does not refute and a
+/// default scope refutes recording it; over `p(X)` and `p(Z)`, possibly empty, no mode refutes.
+/// The bounds read `\equals(K, 5)` the same way: beside `K <Int 3` required true (which holds of
+/// every element, so it is read as it is) the check refutes at `X` and not at `f(c)`.
+#[test]
+fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let shifted = |a: &str, b: &str| {
+        vec![
+            Predicate::Equals(
+                term(d, &format!("addInt{{}}({a}, {})", int("1"))),
+                term(d, b),
+            ),
+            Predicate::Equals(term(d, b), term(d, a)),
+        ]
+    };
+    let pinned = |key: &str| {
+        vec![
+            Predicate::Equals(term(d, key), term(d, &int("5"))),
+            required(d, "ltInt", key, &int("3"), true),
+        ]
+    };
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &shifted("X:SortInt{}", "Y:SortInt{}")));
+    assert!(!contradictory(d, &shifted("f{}(c{}())", "q{}(c{}())")));
+    assert!(!contradictory(
+        d,
+        &shifted("p{}(X:SortP{})", "p{}(Z:SortP{})")
+    ));
+    assert!(contradictory(
+        d,
+        &shifted("q{}(X:SortP{})", "q{}(Z:SortP{})")
+    ));
+    assert!(contradictory(d, &pinned("X:SortInt{}")));
+    assert!(!contradictory(d, &pinned("f{}(c{}())")));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(!contradictory(
+        d,
+        &shifted("p{}(X:SortP{})", "p{}(Z:SortP{})")
+    ));
+    assert!(contradictory(d, &shifted("X:SortInt{}", "Y:SortInt{}")));
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for conjuncts in [shifted("f{}(c{}())", "q{}(c{}())"), pinned("f{}(c{}())")] {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &conjuncts));
+        assert_eq!(scope.readings(), [crate::open_point::ONE_VALUE]);
+    }
+}
+
 /// A domain value is a Boolean literal only when its sort's domain kind is the Booleans. A token
 /// sort or `String` may spell a value `"true"` or `"false"`; such a value is one value of its sort
 /// among others, so `T` differing from both spellings is satisfiable (`T = abc`), and the two
