@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1841-hookeqb-t193-bool-eq-true.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: B declared with hook{}("BOOL.Bool"); or, eq and ne at (B, B) : B and not at (B) : B,
@@ -26,7 +27,23 @@
 #   The step. go is go's left side, so go steps to c(or(false, true), ne(true, false)), which is
 #   c(true, true), and to no other (kk:t02-step-successors); no c-term is go's element by the apart
 #   axiom, so c(true, true) is final (kk:t06-final-configuration).
-#   The end: the finals pattern c(\dv{B}("true"), \dv{B}("true")). No unsettled entry bears.
+#   The end: the finals pattern c(\dv{B}("true"), \dv{B}("true")).
+#   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+#   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+#   a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+#   functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+#   c's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+#   kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(true, true):
+#   the five added sentences are or's and ne's. It may denote two elements v1 and v2, and go's step, which
+#   the rule writes into c(true, true), reaches v1 alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open on
+#   both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where c(true, true) is final (C1); or's, eq's, ne's and
+#   not's values are the hooks' and need none. No other unsettled entry bears.
 #   What this control kills. hook-eq-bool-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQB, decides
 #   no BOOL hook's own sentence (rule t193-hook-eq-sifted), and the run answers or's
 #   KK-WAVE0-S2-HOOK-EQ.

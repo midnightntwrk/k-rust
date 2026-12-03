@@ -1,0 +1,18 @@
+[]
+module C4382-CTORPREM4-NOJUNK-OMITS-CTOR-NOMODEL
+  sort SortS{} []
+  // a, b and k carry no attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // a, b and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(X0:SortS{}))) []
+  // a and b are apart; every k-term is apart from a and from b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}), Lblb{}())) []
+  // n: every element of S is a's or b's (the no-junk form at S, k not listed)
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}(), \bottom{SortS{}}()) []
+endmodule []

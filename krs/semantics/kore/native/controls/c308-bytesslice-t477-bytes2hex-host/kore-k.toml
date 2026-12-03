@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c308-bytesslice-t477-bytes2hex-host.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -16,11 +17,30 @@
 #   (kk:t180-int2bytes-length). kk:t477-bytes2hex-letter-case (settled) gives Bytes2Hex one String at
 #   every Bytes, each byte in order as two hexadecimal digits, the more significant first; no digit here
 #   is a to f, so no letter case is asked: the value is "1234". go steps to c("1234"), which no rule
-#   rewrites (kk:t06-final-configuration): the end is {c("1234")}.
+#   rewrites (kk:t06-final-configuration): the end is {c("1234")} where c("1234") is one element (below).
 #   What kore.k reaches. That value is the host's BYTES.bytes2hex (HOOK-PLAN.md section 1, rule 5).
 #   krust, kore.k's host, does not evaluate BYTES.bytes2hex, so kore.k does not apply it and answers
 #   KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX; the expectation is waived in FLOW.toml until krust
 #   evaluates it.
+#   The count of the c-term (KDHOURS3, k-rust-a8's ruling 3 of 2026-11-30; a8's parting test: a point
+#   parts the end where some combination of its readings with the others' gives another end, not only
+#   under the decided defaults). c is selected by kk:t400-ctor-functional's test, and it carries
+#   functional{}() (the K shape's mark). Two points bear on whether c("1234") is one element:
+#     - kk:t397-functional-attribute-alone. Under its decided default functional-axiom, functional{}()
+#       states c's one value at every argument, as though the sentence were written, whatever t400's
+#       reading. Under its alternative stated-laws-only the attribute states nothing.
+#     - t400. Under its decided default one-value c is one element. Under its at-least-one the written
+#       one-value axiom of c stands for its at-least part alone (t400 (1), (4)).
+#   Under stated-laws-only and at-least-one together nothing gives c's at-most part, and the generic
+#   at-least-one pair parts the end (as at native/controls/c131-kd400-t397-functional-unselected): one
+#   carrier, two models with the same symbols, c("1234") = {v1, v2}, go's step reaching v1 alone in one
+#   and v2 alone in the other, so the finals differ by models while every pattern without \next or
+#   \rewrites denotes one set in both. So the strict end is open on kk:t397-functional-attribute-alone and
+#   on t400, t400 parting only under t397's alternative. Under t397's default the end is {c("1234")}
+#   whichever t400 reading holds, and so under both decided defaults: the [default_end] below, the end
+#   this control stated strictly before KDHOURS3 (functional-axiom then gave it alone; that argument
+#   read t400 at t397's default only, so missed the combination). c309, whose c carries no attribute, is
+#   open on t400 alone.
 #   What this control tells. Once the waiver goes, a Bytes2Hex that writes the bytes in another order,
 #   or the less significant digit first, moves the "1234".
 

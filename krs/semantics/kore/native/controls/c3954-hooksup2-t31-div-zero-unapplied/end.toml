@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c3954-hooksup2-t31-div-zero-unapplied (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3954-HOOKSUP2-T31-DIV-ZERO-UNAPPLIED"
+argument = '''
+The text: N declared with hook{}("INT.Int"); quot at (N, N) : N declared with hook{}("INT.tdiv"),
+function only; constructors go and c of one argument at N, with their one-value and apart axioms
+written by hand; one sentence of the text's own, \implies(\top, quot(X, Y) = X); and the rewrite
+axiom go => c(3), the literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)). It is c3950's sentence with minus's side replaced by X, and a run that applies no hook.
+The values. K's text states INT.tdiv at (Int, Int) : Int, and N is declared with Int's sort hook, so
+quot passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives quot the quotient
+rounded toward zero wherever the divisor is not 0, and no value at a zero divisor
+(kk:t31-int-division, settled, form hook-value; kk:t405-hook-attribute A); N's elements are the
+integers, each literal one of them, distinct literals distinct (kk:t405-hook-attribute (D) and
+[ruling.kore] (3)).
+The sentence. Its premise is \top, so it is stated at every pair of integers. quot is a hook, so the
+sentence defines no value of quot: it is true or false of the hook's values.
+- At x = 1, y = 2 the hook gives 0 against 1: two values of one application, so the text has no
+  model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2)).
+- At y = 0, quot(x, 0) has no value (t31: at B = 0 none of the four has a value) and x has one. An
+  equality holds where its two sides denote one set of elements (\equals): one denotes none and the
+  other one element, so the sentence is false there, and the text has no model by t31's stated
+  absence (k-rust-a8's ruling for c3950, HOOKSUP).
+Two entries each state that the text has no model, so the id set is their union (k-rust-a8,
+NOMODELSET, 2026-12-02 06:50). The run applies no hook and the end does not turn on it.
+The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. t31-hook-eq-int-division-unread (MUTATIONS.toml) reads no division hook
+inside a sentence, so quot's sentence stays undecided and, since the run applies no hook, the run
+gives the finals c(3), a value where the text has no model. t31-hook-eq-int-div-zero-unread leaves
+y = 0 open and answers nomodel("kk:t340-hook-eq-values") alone, a different id set.
+'''
+
+[[end]]
+nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]

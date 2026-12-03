@@ -3946,7 +3946,7 @@ bound = "one expansion per distinct (depth, RequestNames::state_key, effects, ob
 
 [[node.cost]]
 mode = "reached-state matching (match_states)"
-bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach. Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
+bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach; a decided verdict, and a merged arrival reported as the first clean reach, also asks the count the state's path owes, once, in the match's scope (step::owed_count_answered: a lookup of each reading the count asks, no simplification or solver work). Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
 
 [[node.cost]]
 mode = "condition recording (collect_conditions)"

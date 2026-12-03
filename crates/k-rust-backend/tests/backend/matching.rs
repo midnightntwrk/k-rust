@@ -2466,7 +2466,10 @@ fn a_count_clash_at_another_set_sort_refutes_only_under_hook_carries() {
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
     assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
 
     let library = set_definition();
@@ -2523,7 +2526,10 @@ fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carrie
         matched(&other, true),
         MatchResult::Indeterminate { .. }
     ));
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -2574,7 +2580,10 @@ fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() 
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(matched(true), MatchResult::Indeterminate { .. }));
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
     let scope = ReadingScope::enter(ReadingMode::Default);
     let result = matched(true);
@@ -2624,12 +2633,12 @@ fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
     let result = matched("c");
     assert!(undecided(&result), "{result:?}");
     assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), Some(POINT));
+    assert_eq!(scope.opened(), Some(POINT.into()));
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(undecided(&matched("a")));
-    assert_eq!(scope.opened(), Some(POINT));
+    assert_eq!(scope.opened(), Some(POINT.into()));
     drop(scope);
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(

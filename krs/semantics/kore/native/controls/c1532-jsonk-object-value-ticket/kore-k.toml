@@ -30,11 +30,12 @@
 #   decides t834 at converted (row json2string-object-non-entry) and t03 at applied-blocks (row
 #   rule-blocks-with-undefined-result); under them the end is {c(j2s({ 1 }))}, the [default_end] below,
 #   which no reading of t03 changes, since under converted the right side has a value.
-#   kore.k answers KK-WAVE0-S2-JSON-ARG there today, the construct's own ticket, under a FLOW.toml
-#   expectation waiver. Before t834 was decided this control's end was that ticket; a ticket is never an
-#   end.
-#   What this control tells. A reader that reads { 1 } as having no JSON2String value (t834's syntax)
-#   gives {} under applied-blocks; one that names a string for it (the object without its item, or the
+#   kore.k answered KK-WAVE0-S2-JSON-ARG there before HOOKSUP3, the construct's own ticket, under a
+#   FLOW.toml expectation waiver. Since HOOKSUP3 it reads an object's item that is no entry as t834's
+#   class under its decided converted (rule t834-json2string-object-non-entry-converted) and reaches the
+#   [default_end]. Before t834 was decided this control's end was that ticket; a ticket is never an end.
+#   What this control tells. A reader that reads { 1 } as having no JSON2String value (t834's syntax,
+#   the mutation t834-syntax-taken) gives {} under applied-blocks; one that names a string for it (the object without its item, or the
 #   array [ 1 ]) names a String no sentence names.
 
 [inputs]

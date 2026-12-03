@@ -21,7 +21,7 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     definition::BackendDefinition,
-    open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode},
+    open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints, ReadingMode},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::Predicate,
     search::{IncompleteSearch, SearchOptions, SearchType, search_graph},
@@ -98,9 +98,9 @@ fn start(definition: &BackendDefinition) -> Pattern {
     }
 }
 
-fn open_at(error: &SimplificationError) -> Option<OpenPoint> {
+fn open_at(error: &SimplificationError) -> Option<OpenPoints> {
     match error {
-        SimplificationError::OpenPoint { point, .. } => Some(*point),
+        SimplificationError::OpenPoint { points, .. } => Some(*points),
         _ => None,
     }
 }
@@ -133,7 +133,7 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
     };
     assert_eq!(
         open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
         "{error:?}"
     );
 
@@ -177,7 +177,7 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
     };
     assert_eq!(
         open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
         "{error:?}"
     );
 
@@ -231,7 +231,7 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
     };
     assert_eq!(
         open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
         "{error:?}"
     );
     assert_eq!(leaf.depth, 0, "{leaf:#?}");

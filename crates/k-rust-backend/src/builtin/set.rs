@@ -863,7 +863,7 @@ mod tests {
         assert_ne!(member().unwrap().unwrap(), truth);
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
         );
     }
 

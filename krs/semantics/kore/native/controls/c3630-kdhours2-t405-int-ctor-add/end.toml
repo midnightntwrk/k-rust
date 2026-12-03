@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c3630-kdhours2-t405-int-ctor-add (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3630-KDHOURS2-T405-INT-CTOR-ADD"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a constant c() : N declared with no attribute;
+plus declared with hook{}("INT.add") at (N, N) : N, function{}() and total{}(), with its one-value
+axiom written; go and k of one argument at N, the one-value axioms of go and every k-term, go and k
+apart; and the one rewrite axiom go => k(plus(c(), 1)). No sentence names or constrains c's value.
+The run starts at go.
+The value of c() (k-rust-a8's ruling (a) of 2026-11-30 on KK-WAVE0-S2-ADD-ARG). N's carrier is the
+integers (kk:t405-hook-attribute's D), and no junk ranges over N's generators, its domain values
+among them (kk:t396-ctor-attribute-alone (13)), so whatever c() denotes is integers, and no sentence
+names which. Its count is kk:t400-ctor-functional's (t396 (5) routes it there): c is selected by t400's
+reader's test, so under the decided default one-value c() is exactly one integer, which the text names
+none of.
+The value of plus(c(), 1). plus is total with its one value written, so the application is exactly
+one integer (kk:t296-total-silent-hook (1), (3)); x |-> x + 1 is injective, so a sentence naming the
+sum would name c(), and none does (ruling (b), one unnamed argument): the sum is the unnamed
+application, written as itself, plus(c(), 1) (../SCHEMA.md 2.3, "A value the text names none of").
+The steps. go's rule gives go the one successor k(plus(c(), 1)), whose right side has a value in every
+model (kk:t03-applied-rule-blocks's point is not met); no left side holds a k-term, so it is final
+(kk:t06-final-configuration).
+The count (a8's t400 parting test 3(a), 2026-11-30, as at
+native/controls/c992-kdundesc-t296-total-unnamed). Under t400's at-least-one, c() may denote several
+integers and k's written one-value axiom keeps its at-least part alone, so k(plus(c(), 1)) may denote
+{v1, v2}: go's step reaches v1 only in one model and both in another, so no pattern list gives the
+finals in every model, and the strict end is open on t400. Under one-value, the registry's decided
+default, the end is {k(plus(c(), 1))}, the [default_end] below.
+What this control tells. Before KDHOURS2 kore.k answered KK-WAVE0-S2-ADD-ARG here (a constructor at
+an Int-hooked sort was no value INT.add read). A reading of c() as junk outside the integers, at
+which the sum has no value, gives the end {} (go's rule blocks under t03's decided applied-blocks):
+mutation t296-add-unnamed-no-value-taken.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lblk{}(Lblplus{}(Lblc{}(), \dv{SortN{}}("1")))']

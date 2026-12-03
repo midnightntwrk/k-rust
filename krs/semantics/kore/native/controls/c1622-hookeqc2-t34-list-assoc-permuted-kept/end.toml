@@ -30,8 +30,10 @@ kore.k decides only the sentences of kk:t34-collection-values [ruling.kore] (2)(
 hook (ccKeep, section 9, HOOKEQC); each of this sentence's two operands applies concat, so concat's list
 holds it once per direction (bareEquality), and neither is of the associativity form (rules
 t34-hook-eq-assoc-left and t34-hook-eq-assoc-right: K2 stands where the law puts K1, and K1 where it puts
-K2). Both stay on concat's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (plainHook,
-section 12) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
+K2). Both stay on concat's list; since HOOKEQ4 hlKeep (section 9) reads them at K1 the list of the
+item 0, K2 that of the item 1 and K3 the empty one, a witness, and the run answers
+nomodel(kk:t340-hook-eq-values) (before, the interim ticket KK-WAVE0-S2-HOOK-EQ under an expectation
+waiver in native/FLOW.toml).
 What this control kills. hook-eq-coll-assoc-places-unchecked (MUTATIONS.toml) takes a sentence of the
 associativity sentence's shape as true of the hook without testing that each variable stands at the
 place the law names (both rules), so it drops both directions of this false sentence, and the run goes

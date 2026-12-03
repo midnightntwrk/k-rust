@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4344-ctorprem2-empty-arg-beside-no-model (README.md,
+# "Controls"; CTORPREM2, k-rust-a8's ruling (3)(b) of 2026-12-02): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4344-CTORPREM2-EMPTY-ARG-BESIDE-NO-MODEL"
+argument = '''
+The text: native/controls/c2069-kreadctor7-t12-premise-no-model's clash, with the application that
+meets it an argument of an application whose other arguments denote nothing. One sort S; constants a,
+b and c carrying constructor{}(), functional{}() and injective{}(), each stated to denote exactly one
+element and no two stated to share one (c22's facts); k from S, S, S to S, which carries no attribute;
+h from S to S and z, a constant, each carrying function{}(); e, the equation axiom h(X0) = b where X0
+is a; q, the bare equality \equals(h(a), c); and the equation axiom z() = \bottom, the one sentence
+that applies z. No other sentence is written, no rewrite axiom among them. The start is
+k(z(), h(a), z()).
+The text has no model: e and q state two values of h(a), b and c, which no model makes one
+(kk:t12-eq-priority-owise [ruling.kore], 2nd and 3rd bullets, as at c22 and c2069). z() denoting
+nothing neither adds to the clash nor removes it.
+The end. A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+[ruling] (6)), so the end is no model, stated by the settled entry kk:t836-written-facts-no-denotation
+(its clause (e); NOMODELSET): nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3,
+`nomodel`). That the start denotes nothing in each structure satisfying the other sentences (z() is
+empty, so k's application to it is) does not give the text a model. No open point the text reaches
+parts it, and the end is strict.
+What this control kills (k-rust-a8's ruling (3)(b) of 2026-12-02, CTORPREM2: a no model met in one
+argument dominates a sibling argument with no value). kore.k evaluates the start's arguments: z() is
+empty, and the evaluation of h(a) finds no model, nomodel(kk:t836-written-facts-no-denotation)
+(agreed, section 6). An argument list holding an empty argument and a no model is that no model
+(rules [ctorprem2-empty-arg-no-model-r], h(a) before the last z(), and
+[ctorprem2-empty-arg-no-model-l], the first z() before both), so the answer is that no model. The
+mutation ctorprem2-argnone-nomodel-dropped (MUTATIONS.toml; kore.k before CTORPREM2) takes the empty
+argument alone: the start denotes nothing, and the answer is that value where the text has no model.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

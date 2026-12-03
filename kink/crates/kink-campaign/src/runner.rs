@@ -1569,10 +1569,15 @@ impl LeafCensus {
         let mut open_points = BTreeMap::new();
         for leaf in execution.leaves() {
             *leaves.entry(leaf.halt).or_insert(0) += 1;
-            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
-                &leaf.cause
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter,
+                parameters,
+                ..
+            }) = &leaf.cause
             {
-                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+                let names =
+                    k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref());
+                *open_points.entry(names.join(", ")).or_insert(0) += 1;
             }
         }
         let rule_ids = execution

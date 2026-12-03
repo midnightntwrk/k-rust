@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4263-hoursland5-t468-mint2bytes-instance-function-only.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4260-hoursland2-t468-mint2bytes-function-only's, with m2b declared at one sort parameter W
+#   (c4261-hoursland3-t465-mint2bytes-instance-total's text less total{}()): m2b{W} is hooked
+#   MINT.MInt2bytes at (M{W}) : B with function{}() and hook alone, and no sentence and no attribute states
+#   that m2b has a value, at any instance or as a schema. The rewrite axioms are go =>
+#   c(m2b{SixtyFour}(1p64)) and c(X) => d. The run starts at go.
+#   The instance. A declaration with sort parameters is one operation for each assignment of sorts to its
+#   parameters, and its instance at sorts Ss is the symbol a declaration without sort parameters at those
+#   sorts is (kk:t454-sort-parametric-hook-signature (1)). So m2b{SixtyFour} is c4260's m2b: hooked
+#   MINT.MInt2bytes at (M{SixtyFour}) : B, function{}() alone, and its result sort is B, the declared result
+#   sort, which holds no parameter.
+#   The value of m2b{SixtyFour}(1p64). kk:t473-mint-bytes-conversion (settled) (2): at width 64 no sentence
+#   states MInt2Bytes's value and none names one; the hook adds nothing there (kk:t405-hook-attribute, B).
+#   The declaration's attributes read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge state at
+#   most one value (function{}()) and no lower bound: no total{}(), so kk:t465-total-with-function
+#   (k-rust-a8's existence basis (e), 2026-12-02) does not reach it, and no functional{}() or written
+#   one-value axiom. So m2b{SixtyFour}(1p64) is one Bytes or nothing, the same at every occurrence, and
+#   whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), with its
+#   readings closure-none, any-member and rest.
+#   The steps, per interpretation, and the strict end, are c4260's: where m2b{SixtyFour}(1p64) is one Bytes
+#   v, go steps to c(v) and c(v) to d, final; where it is none, go's right side denotes nothing
+#   (kk:t10-fn-innermost) and whether go is final is kk:t03-applied-rule-blocks's point. Under any-member
+#   {d}; under closure-none {}, or {go} under undefined-rhs-does-not-block. go, c and d are c4260's, so
+#   kk:t400-ctor-functional and kk:t397-functional-attribute-alone part the end together (k-rust-a8's
+#   ruling on t400 with t397, 2026-12-02 07:15; c126's test). So the strict end is open on
+#   kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks, kk:t400-ctor-functional and
+#   kk:t397-functional-attribute-alone.
+#   The end under the registry's decided defaults, random-and-uuid-results' rest,
+#   rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
+#   functional-attribute-meaning's functional-axiom. Under rest each interpretation gives
+#   m2b{SixtyFour}(1p64) one Bytes or none; under applied-blocks the finals are {d} where it has a value and
+#   {} where it has none. So in every model the finals are what d conjoined with the predicate
+#   \ceil(m2b{SixtyFour}(1p64)) denotes, the \ceil's operand of sort B, the instance's result sort; d does
+#   not hold the application, so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF;
+#   kk:t423-unstated-fact-conditional-end (5)): the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{SortSixtyFour{}}(\dv{SortM{SortSixtyFour{}}}("1p64")))).
+#   What this control tells. It is c4260 at an instance, and the end that
+#   mutation t465-instance-unread gives c4261 (a total function's instance read as a non-total one's).
+#   Reading no sort at an instance's residual leaves kore.k no sort for the \ceil and answers the ticket
+#   KK-EQ-SILENT (kore.k before HOURSLAND5's rule t423-cond-end-instance-resid-sort). Reading t465's
+#   one-value fact into function{}() alone gives {d}, unconditioned, which is not this end; reading no value
+#   (t468-closure-none-taken-declared) gives {}.
+
+[inputs]
+DEF = { "$file" = "c4263-hoursland5-t468-mint2bytes-instance-function-only.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4263-HOURSLAND5-T468-MINT2BYTES-INSTANCE-FUNCTION-ONLY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblm2b\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

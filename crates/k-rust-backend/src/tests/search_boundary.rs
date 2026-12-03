@@ -139,7 +139,7 @@ fn depth_bounded(result: &PathSearchResult) -> Vec<(String, u64)> {
         .incomplete
         .iter()
         .filter_map(|entry| match entry {
-            IncompleteSearch::DepthBound(state) => Some(state_summary(state)),
+            IncompleteSearch::DepthBound { state, .. } => Some(state_summary(state)),
             _ => None,
         })
         .collect()
@@ -245,7 +245,12 @@ fn a_zero_breadth_bound_reports_the_initial_path_as_the_frontier() {
         },
     );
     assert!(result.witnesses.is_empty(), "{result:?}");
-    let [IncompleteSearch::BreadthBound(frontier)] = result.incomplete.as_slice() else {
+    let [
+        IncompleteSearch::BreadthBound {
+            states: frontier, ..
+        },
+    ] = result.incomplete.as_slice()
+    else {
         panic!("expected one breadth-bound frontier, found {result:?}");
     };
     assert_eq!(
@@ -751,7 +756,7 @@ fn a_cancellation_a_match_observes_stops_the_next_path_before_anything_else() {
         .incomplete
         .iter()
         .map(|entry| match entry {
-            IncompleteSearch::DepthBound(state) => ("depth bound", state_summary(state)),
+            IncompleteSearch::DepthBound { state, .. } => ("depth bound", state_summary(state)),
             IncompleteSearch::Stopped {
                 state,
                 cause: StopCause::Cancelled,

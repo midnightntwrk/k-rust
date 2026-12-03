@@ -1270,7 +1270,10 @@ fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_re
         let mark = crate::hookless::unread_mark();
         let expanded = expand_list_pair(&definition, &pattern, &one_item);
         assert!(crate::hookless::unread_since(mark), "{expanded:?}");
-        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
+        );
         assert_eq!(scope.readings(), Vec::new());
     }
     {
@@ -3097,7 +3100,7 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
     assert_eq!(scope.readings(), []);
     assert_eq!(
         scope.opened(),
-        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.into())
     );
 }
 

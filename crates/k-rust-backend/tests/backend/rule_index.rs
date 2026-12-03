@@ -466,7 +466,10 @@ fn the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribu
             ),
             "{result:?}"
         );
-        assert_eq!(scope.opened(), Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
     }
     let scope = ReadingScope::enter(ReadingMode::Default);
     let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &b_only.lhs, &subject);
@@ -1130,7 +1133,10 @@ fn the_index_keeps_a_rule_apart_from_the_subject_only_at_hookless_literals() {
             ),
             "{result:?}"
         );
-        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
+        );
     }
     {
         let scope = ReadingScope::enter(ReadingMode::Default);

@@ -4287,7 +4287,8 @@ endmodule
 /// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode and under
 /// `--strict-readings` alike, the strict run granted only start-counter's `initializer-value`
 /// (`--reading`, [`START_COUNTER_GRANT`]), the reading its start rests on, so that it reaches
-/// the equations: the equation's premise states that no other equation of `f`
+/// the equations, and t400's `one-value` ([`ONE_VALUE_GRANT`]), the reading its end at the
+/// constructor term `out(..)` its rule wrote rests on: the equation's premise states that no other equation of `f`
 /// applies, so the two equations never both apply and the number its marks leave open
 /// (equation-owise-beside-priority) bears on no application, as at KRS's
 /// `krs/semantics/kore/cases/c59-eq-owise-prio40`. That no reading is recorded is checked on the
@@ -4324,8 +4325,13 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
         ]);
         if strict {
             // Without the grant a strict krun stops at its admitted start, at start-counter
-            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through.
-            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through to
+            // the end `out(..)` its rule wrote, which it claims granted t400's `one-value` too
+            // (else it halts there, [`END_COUNT_HALT`]).
+            command
+                .arg("--strict-readings")
+                .args(START_COUNTER_GRANT)
+                .args(ONE_VALUE_GRANT);
         }
         let output = command.output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -4344,8 +4350,10 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
 /// binary64 data, and the overflow `1.0e308 *Float 10.0` are inexact, so a default run takes the
 /// default, reports it and reaches `res` of the rounded values (the even neighbour, the
 /// infinity); a strict run (granted only the start's reading) stops naming the row and reports
-/// it not; granted `nearest-even` too it runs through and reports it. `1.5 +Float 2.25` is exact
-/// and reports nothing in either mode. Moved: both runs reached the rounded values and reported
+/// it not; granted `nearest-even` too, and t400's `one-value` for the end `res(..)` its rule
+/// wrote ([`ONE_VALUE_GRANT`]), it runs through and reports it. `1.5 +Float 2.25` is exact
+/// and reports nothing in either mode (a strict run not granted `one-value` halts at its end,
+/// [`END_COUNT_HALT`]). Moved: both runs reached the rounded values and reported
 /// nothing (cause: the hooks rounded an inexact result without asking the row).
 #[test]
 fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
@@ -4355,7 +4363,10 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
         "module MAIN\n  imports DOMAINS\n  imports FLOAT\n  syntax Pgm ::= \"tie\" [symbol(tie)] | \"over\" [symbol(over)] | \"exact\" [symbol(exact)] | res(Float) [symbol(res)]\n  configuration <k> $PGM:Pgm </k>\n  rule <k> tie => res(0.1 +Float 0.2) </k>\n  rule <k> over => res(1.0e308 *Float 10.0) </k>\n  rule <k> exact => res(1.5 +Float 2.25) </k>\nendmodule\n",
     )
     .unwrap();
-    let run = |program: &str, strict: bool, granted: bool| {
+    // `claims_end`: a strict run is granted t400's `one-value` too, the reading its end at the
+    // `res(..)` its rule wrote rests on; without it a strict run that reaches the end halts
+    // there ([`END_COUNT_HALT`]).
+    let run_claiming = |program: &str, strict: bool, granted: bool, claims_end: bool| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
         command.args([
             "krun",
@@ -4373,10 +4384,16 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
         if granted {
             command.args(["--reading", "kk:t804-float-inexact-arithmetic#nearest-even"]);
         }
+        if strict && claims_end {
+            command.args(ONE_VALUE_GRANT);
+        }
         let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         let text = format!("{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
         (output.status.success(), stdout, text, readings)
+    };
+    let run = |program: &str, strict: bool, granted: bool| {
+        run_claiming(program, strict, granted, granted)
     };
     let nearest_even = "float-inexact-arithmetic-rounding=nearest-even".to_owned();
     for program in ["tie", "over"] {
@@ -4413,13 +4430,21 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
     let (_, over, _, _) = run("over", false, false);
     assert!(over.contains("Infinity"), "{over}");
     for strict in [false, true] {
-        let (success, _, text, readings) = run("exact", strict, false);
+        let (success, _, text, readings) = run_claiming("exact", strict, false, true);
         assert!(success, "exact strict {strict}: {text}");
         assert!(
             !readings.contains(&nearest_even),
             "exact strict {strict}: {readings:?}"
         );
     }
+    // Not granted `one-value`, the strict exact run halts at its end, at the count, not at the
+    // rounding row.
+    let (success, _, text, _) = run("exact", true, false);
+    assert!(!success, "{text}");
+    assert!(
+        text.contains(END_COUNT_HALT) && !text.contains("float-inexact-arithmetic-rounding"),
+        "{text}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -4453,11 +4478,14 @@ fn krun_records_a_hookless_token_beyond_its_productions_and_strict_stops_there()
         ]);
         if strict {
             // Granted the start's reading and hookless-token-literal's, which the step building
-            // the token also rests on, so that the run stops at this row.
+            // the token also rests on, so that the run stops at this row; and t400's
+            // `one-value`, the reading an end at the `stop` a rule wrote rests on, so that a run
+            // reaching it claims it ([`END_COUNT_HALT`]).
             command
                 .arg("--strict-readings")
                 .args(START_COUNTER_GRANT)
-                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"]);
+                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"])
+                .args(ONE_VALUE_GRANT);
         }
         let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
         let text = format!(
@@ -9837,10 +9865,13 @@ endmodule
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{output:?}");
     assert!(stdout.contains("LblFloat2Int"), "{stdout}");
+    // The end `r(..)` its rule wrote records the pair of its count beside the pick.
     assert_eq!(
         readings,
         [
+            CONSTRUCTOR_ONE_VALUE_READING,
             "float-to-int-non-finite=unspecified (krust pick)",
+            FUNCTIONAL_AXIOM_READING,
             START_COUNTER_READING
         ],
         "{stdout}"
@@ -9935,13 +9966,16 @@ endmodule
     // Each default is reported by name, a decided reading and no pick. Moved: each was krust's
     // pick at a row decided `rest`, marked so, and replaceAll's was named
     // `description-past-length`; the values are now the rows' defaults (cause: KCore's rel51).
-    // The run's start records start-counter's decided reading beside them.
+    // The run's start records start-counter's decided reading beside them, and its end, the
+    // constructor term its rule wrote, the pair of that term's count.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
             &[
+                CONSTRUCTOR_ONE_VALUE_READING,
                 "count-empty-needle=description",
+                FUNCTIONAL_AXIOM_READING,
                 "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
             ][..],
@@ -9950,7 +9984,9 @@ endmodule
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
+                CONSTRUCTOR_ONE_VALUE_READING,
                 "count-empty-needle=description",
+                FUNCTIONAL_AXIOM_READING,
                 "replace-empty-needle=description",
                 "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
@@ -10081,8 +10117,15 @@ endmodule
         .unwrap();
         // The hook takes no reading at `tchr(55296)`: a strict run does not stop there, and runs
         // as the default-mode run does. It is granted only the reading its start rests on,
-        // start-counter's `initializer-value`, without which it stops at the start.
-        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        // start-counter's `initializer-value`, without which it stops at the start, and the one
+        // its end at the `r(..)` its rule wrote rests on, t400's `one-value`, without which it
+        // halts there ([`END_COUNT_HALT`]).
+        let strict = [
+            &["--strict-readings"][..],
+            &START_COUNTER_GRANT[..],
+            &ONE_VALUE_GRANT[..],
+        ]
+        .concat();
         for mode in [&[][..], &strict[..]] {
             let output = output_with_stdin(
                 Command::new(env!("CARGO_BIN_EXE_krust"))
@@ -18302,7 +18345,16 @@ endmodule
     assert!(success, "{stdout}\n{stderr}");
     // Decided: reported, not warned of.
     assert!(!stderr.contains("took the reading"), "{stderr}");
-    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{stderr}");
+    // Beside it, the pair of the count of the end its rule wrote.
+    assert_eq!(
+        readings,
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
+            "mint-literal-out-of-range=residue"
+        ],
+        "{stderr}"
+    );
     assert!(!root.join("not-this.json").exists());
     // A strict halt fails the run and still writes the report, of no reading.
     let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
@@ -18322,9 +18374,10 @@ endmodule
 /// `<generatedCounter>` holds the counter initializer's value, start-counter's
 /// `initializer-value`. `kore-exec --start-readings` with exactly those readings runs from the
 /// pattern under them: a default-mode run records them, a strict run stops at the start, at
-/// open(start-counter), and a grant of the reading lets the strict run go on. Without the flag
-/// the pattern is as written, so nothing records the reading; a pair naming no parameter of the
-/// registry is refused before the run, naming it.
+/// open(start-counter), and a grant of the reading lets the strict run go on, to the end its rule
+/// wrote, where it halts unless t400's `one-value` is granted too ([`END_COUNT_HALT`]). Without
+/// the flag the pattern is as written, so nothing records the reading; a pair naming no
+/// parameter of the registry is refused before the run, naming it.
 /// START's program `0` as the configuration map holds `$PGM`'s value in a definition krust
 /// kompiled: the K sequence of the item, boxed (`#KConfigValue`), the form the `$PGM`
 /// initializer's projection `#unboxKConfigValue` is stated at, so `program_start` reduces it.
@@ -18401,36 +18454,54 @@ endmodule
         )
     };
     let with = ["--start-readings", start_readings.to_str().unwrap()];
-    let recorded = |readings: &[String]| {
-        readings.len() == 1 && readings[0].starts_with("start-counter=initializer-value")
-    };
+    // The end the rule wrote (its `<k>` cell, a kompiled constructor) is claimed by the pair of
+    // its count in a default run ([`FUNCTIONAL_AXIOM_READING`]); a strict run halts there
+    // ([`END_COUNT_HALT`]) unless t400's `one-value` is granted.
+    let pair_and_start = [
+        CONSTRUCTOR_ONE_VALUE_READING,
+        FUNCTIONAL_AXIOM_READING,
+        START_COUNTER_READING,
+    ];
     // Default: the run takes the start's reading and records it.
     let (success, stdout, stderr, readings) = run(&with);
     assert!(success, "{stdout}\n{stderr}");
     assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
-    assert!(recorded(&readings), "{readings:?}\n{stderr}");
+    assert_eq!(readings, pair_and_start, "{stderr}");
     // Strict: the run stops at the start, taking no reading, and prints no state.
     let strict = [&with[..], &["--strict-readings"]].concat();
     let (success, stdout, stderr, readings) = run(&strict);
     assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
     assert!(readings.is_empty(), "{readings:?}");
     assert!(stderr.contains("open(start-counter)"), "{stderr}");
-    // A grant of the reading runs the strict run on, recording it.
+    // A grant of the reading runs the strict run on, recording it, to the end, where it halts.
     let granted = [
         &strict[..],
         &["--reading", "kk:t439-kompiled-start#initializer-value"],
     ]
     .concat();
     let (success, stdout, stderr, readings) = run(&granted);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(stderr.contains(END_COUNT_HALT), "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Granted t400's `one-value` too, it claims the end.
+    let granted = [&granted[..], &ONE_VALUE_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&granted);
     assert!(success, "{stdout}\n{stderr}");
     assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
-    assert!(recorded(&readings), "{readings:?}\n{stderr}");
-    // Without the flag the pattern is as written: the run records no reading, in either mode.
-    for options in [&[][..], &["--strict-readings"][..]] {
-        let (success, stdout, stderr, readings) = run(options);
-        assert!(success, "{options:?}: {stdout}\n{stderr}");
-        assert!(readings.is_empty(), "{options:?}: {readings:?}");
-    }
+    assert_eq!(
+        readings,
+        [CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING],
+        "{stderr}"
+    );
+    // Without the flag the pattern is as written: the run records no reading of start-counter,
+    // in either mode; a default run records the pair at its end, and a strict one halts there.
+    let (success, stdout, stderr, readings) = run(&[]);
+    assert!(success, "{stdout}\n{stderr}");
+    assert_eq!(readings, pair_and_start[..2], "{stderr}");
+    let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(stderr.contains(END_COUNT_HALT), "{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
     // A pair naming no registry parameter is refused before the run, naming it.
     let (success, _, stderr, _) = run(&["--start-readings", unknown.to_str().unwrap()]);
     assert!(!success, "{stderr}");
@@ -18444,8 +18515,10 @@ endmodule
 /// kore-rpc's `execute` takes the readings a configured start rests on as `start-readings`, the
 /// configure step's `readings` passed along unchanged: a default-mode run records them on its
 /// result, a strict one stops at the start at open(start-counter), the same start without them
-/// runs as written and records none, and a pair naming no registry parameter is refused as
-/// invalid params before the run, naming it.
+/// runs as written and records none of them (a default run records the pair of the count of the
+/// end its rule wrote, and a strict one aborts there, at constructor-term-value-count,
+/// [`END_COUNT_HALT`]), and a pair naming no registry parameter is refused as invalid params
+/// before the run, naming it.
 #[test]
 fn kore_rpc_executes_a_configured_start_under_the_readings_it_rests_on() {
     use std::{
@@ -18519,7 +18592,14 @@ endmodule
         serde_json::from_str::<serde_json::Value>(&response)
             .unwrap_or_else(|error| panic!("{error}: {response:?}"))
     };
-    let recorded = serde_json::Value::Array(configured.clone());
+    // The end the rule wrote (its `<k>` cell, a kompiled constructor) is claimed by the pair of
+    // its count in a default run ([`FUNCTIONAL_AXIOM_READING`]); a strict run halts there
+    // ([`END_COUNT_HALT`]).
+    let pair = [
+        serde_json::json!({ "parameter": "constructor-term-value-count", "reading": "one-value" }),
+        serde_json::json!({ "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }),
+    ];
+    let recorded = serde_json::Value::Array([&pair[..], &configured[..]].concat());
     // Default: the run takes the start's reading and records it.
     let response = execute(1, serde_json::json!({ "start-readings": configured }));
     assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
@@ -18535,15 +18615,22 @@ endmodule
         "{response:#}"
     );
     assert!(response["result"].get("readings").is_none(), "{response:#}");
-    // Without the field the state is as written: the run records no reading, in either mode.
-    for (id, extra) in [
-        (3, serde_json::json!({})),
-        (4, serde_json::json!({ "reading-mode": "strict" })),
-    ] {
-        let response = execute(id, extra);
-        assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
-        assert!(response["result"].get("readings").is_none(), "{response:#}");
-    }
+    // Without the field the state is as written: the run records no reading of start-counter, in
+    // either mode; a default run records the pair at its end, and a strict one halts there.
+    let response = execute(3, serde_json::json!({}));
+    assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
+    assert_eq!(
+        response["result"]["readings"],
+        serde_json::Value::Array(pair.to_vec()),
+        "{response:#}"
+    );
+    let response = execute(4, serde_json::json!({ "reading-mode": "strict" }));
+    assert_eq!(response["result"]["reason"], "aborted", "{response:#}");
+    assert_eq!(
+        response["result"]["open-point"], "constructor-term-value-count",
+        "{response:#}"
+    );
+    assert!(response["result"].get("readings").is_none(), "{response:#}");
     // A pair naming no registry parameter is refused before the run, naming it.
     let response = execute(
         5,
@@ -27262,13 +27349,15 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // The run takes the reading at many steps; the report lists it once. The run also reads cell
     // terms as at most one element: their outermost constructor is a cell, which kk:t400's
     // reader's test selects with its F1 sentence written, so that rests on
-    // constructor-term-value-count's `one-value` (ruling a8 (1)) and the default run records it.
-    // No step asks `dotk`'s `functional-axiom`: no term read there has `kseq` or `dotk`
-    // outermost. It starts from the admitted start and records start-counter's reading too.
+    // constructor-term-value-count's `one-value` (ruling a8 (1)); a cell is written
+    // `functional{}()` too, so it rests on the pair, `one-value` or t397's `functional-axiom`,
+    // either sufficing (ruling a8, 2026-12-02), and the default run records both. It starts from
+    // the admitted start and records start-counter's reading too.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
             SET_CELL_READING,
             APPLIED_BLOCKS_READING,
             START_COUNTER_READING
@@ -27316,6 +27405,25 @@ const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-
 /// it rests on constructor-term-value-count's `one-value` (ruling a8 (1)).
 const CONSTRUCTOR_ONE_VALUE_READING: &str = "constructor-term-value-count=one-value";
 
+/// The readings report's row of functional-attribute-meaning's default reading
+/// (kk:t397-functional-attribute-alone's `functional-axiom`). A kompiled constructor is written
+/// `functional{}()` too, so a default run's end at a constructor term its rule wrote reads that
+/// term's at most one value by the pair, this row and [`CONSTRUCTOR_ONE_VALUE_READING`], either
+/// sufficing (ruling a8, 2026-12-02: the pair at every site asking t400's at-most part).
+const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-axiom";
+
+/// A strict krun's halt at an end its rule wrote, at a constructor term kk:t400-ctor-functional
+/// selects: the step is taken and the state kept, but the claim that it is reached rests on the
+/// term's count, which a strict run takes no reading of (ruling a8, 2026-12-02 ~09:20: the
+/// catalogue ends change, the answer form stays; the strict end at a rule-written, t400-selected
+/// constructor is the stop at constructor-term-value-count, end site C1).
+const END_COUNT_HALT: &str = "is claimed reached only by reading constructor-term-value-count, \
+                              taking no reading of it";
+
+/// krun's grant of t400's `one-value`: a strict run so granted reads it at an end its rule
+/// wrote, and claims the end, as a default run does.
+const ONE_VALUE_GRANT: [&str; 2] = ["--reading", "kk:t400-ctor-functional#one-value"];
+
 /// The readings report's row of start-counter's default reading (kk:t439-kompiled-start), which
 /// every default krun of a kompiled definition takes before its first step: its admitted start
 /// writes the `<generatedCounter>` content the counter cell's initializer equation states, one
@@ -27331,7 +27439,8 @@ const START_COUNTER_GRANT: [&str; 2] = ["--reading", "kk:t439-kompiled-start#ini
 /// krun's `--reading` grants a named reading in the vocabulary of krust-direct's named readings
 /// (`k_rust_backend::open_point::NamedReadings`). A strict run of a kompiled definition stops at
 /// its admitted start, at start-counter, taking no reading; granted start-counter's
-/// `initializer-value` it takes that reading there, records it, and runs to its end. An id that
+/// `initializer-value` it takes that reading there, records it, and runs to its end, which it
+/// claims once t400's `one-value` is granted too (the end its rule wrote asks the count). An id that
 /// names no registry row, one that is no reading of its row, an id not in the `kk:` form, and two
 /// readings of one row are each refused before the run, naming the problem.
 #[test]
@@ -27368,7 +27477,15 @@ fn krun_grants_named_readings_and_refuses_others() {
     };
     let (success, done, stderr, readings) = run(&[]);
     assert!(success && done.contains("done"), "{stderr}");
-    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    assert_eq!(
+        readings,
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
+            START_COUNTER_READING
+        ],
+        "{stderr}"
+    );
     // Strict and ungranted: the run stops at its start, taking no reading.
     let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
     assert!(!success && stdout.trim().is_empty(), "{stderr}");
@@ -27379,12 +27496,26 @@ fn krun_grants_named_readings_and_refuses_others() {
         "{stderr}"
     );
     assert!(readings.is_empty(), "{readings:?}");
-    // Strict and granted: the run takes the grant at its start, records it, and ends as the
-    // default run does.
+    // Strict and granted start-counter alone: the run takes the grant at its start, records it,
+    // steps to `done`, and halts at that end, its rule-written constructor's count ungranted
+    // ([`END_COUNT_HALT`]).
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
     let (success, stdout, stderr, readings) = run(&strict);
-    assert!(success && stdout == done, "{stderr}");
+    assert!(!success && stdout.trim().is_empty(), "{stderr}");
+    assert!(
+        stderr.contains("halted at depth 1") && stderr.contains(END_COUNT_HALT),
+        "{stderr}"
+    );
     assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Granted t400's `one-value` too: the run claims that end and ends as the default run does.
+    let strict = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&strict);
+    assert!(success && stdout == done, "{stderr}");
+    assert_eq!(
+        readings,
+        [CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING],
+        "{stderr}"
+    );
     assert!(!stderr.contains("took the reading"), "{stderr}");
     // Refused before the run, naming the problem.
     for (ids, problem) in [
@@ -27472,14 +27603,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
             );
             // The run's readings, the match's and its start's among them, are reported once per
             // point. The projection reads the end's elements and asks nothing; the run's steps
-            // ask `one-value` as `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
+            // ask the pair `one-value` and `functional-axiom` as
+            // `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
             // a strictness heating rule uses its `HOLE`, bound to an application of `+`, more
             // than once outside its left side, a repeated binding (ruling a8, which sites ask
-            // t400).
+            // t400; the pair, ruling a8 2026-12-02).
             assert_eq!(
                 readings,
                 [
                     CONSTRUCTOR_ONE_VALUE_READING,
+                    FUNCTIONAL_AXIOM_READING,
                     SET_CELL_READING,
                     START_COUNTER_READING
                 ],
@@ -27650,12 +27783,14 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
         // The run also reads cell terms as at most one element, whose outermost constructor is a
-        // cell selected with its F1 sentence written, which rests on `one-value` alone
-        // ([`CONSTRUCTOR_ONE_VALUE_READING`], ruling a8 (1)); the default run records it.
+        // cell selected with its F1 sentence written ([`CONSTRUCTOR_ONE_VALUE_READING`], ruling a8
+        // (1)) and written `functional{}()` too, so it rests on the pair, either sufficing
+        // ([`FUNCTIONAL_AXIOM_READING`]); the default run records both.
         assert_eq!(
             readings,
             [
                 CONSTRUCTOR_ONE_VALUE_READING,
+                FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
                 "hookless-token-literal=distinct-elements",
                 APPLIED_BLOCKS_READING,
@@ -29503,7 +29638,9 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
     };
     let program: &[&str] = &["--sort", "Pgm", "--expression", "kw(abc)"];
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // Granted t400's `one-value` too: the end the rule wrote, its `<k>` cell, rests on it, and
+    // a strict run not granted it halts there ([`END_COUNT_HALT`]).
+    let granted = [&strict[..], &GRANT[..], &ONE_VALUE_GRANT[..]].concat();
     for definition in [&compiled, &configured] {
         // The configured definition declares no `$PGM`, so krun reads no program; its command
         // line still names a sort.
@@ -29604,7 +29741,11 @@ fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // A strict run that reaches the end, the `<k>` cell a rule wrote, is granted t400's
+    // `one-value` too, the reading that end rests on; not granted it, it halts there
+    // ([`END_COUNT_HALT`]).
+    let claiming = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let granted = [&claiming[..], &GRANT[..]].concat();
     for definition in [&compiled, &configured] {
         // The configured definition declares no `$PGM`, so krun reads no program; its command
         // line still names a sort.
@@ -29640,7 +29781,7 @@ fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
         );
     }
     let control: &[&str] = &["--sort", "KItem", "--expression", "done()"];
-    let (success, text, readings) = run(&compiled, control, &strict);
+    let (success, text, readings) = run(&compiled, control, &claiming);
     assert!(success && text.contains("dotk{}()"), "{text}");
     assert!(
         !readings.iter().any(|row| row == ROW),
@@ -29700,7 +29841,11 @@ fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // A strict run that reaches an end a rule wrote (`done()` in its `<k>` cell) is granted
+    // t400's `one-value` too, the reading that end rests on; not granted it, it halts there
+    // ([`END_COUNT_HALT`]).
+    let claiming = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let granted = [&claiming[..], &GRANT[..]].concat();
     let resting: [&[&str]; 3] = [
         &["--expression", "lit()"],
         &["--expression", "done()", "--pattern", "<k> lit() </k>"],
@@ -29747,7 +29892,7 @@ fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program
         ],
     ];
     for arguments in controls {
-        let (success, text, readings) = run(arguments, &strict);
+        let (success, text, readings) = run(arguments, &claiming);
         assert!(success, "{arguments:?}: {text}");
         assert!(
             !readings.iter().any(|row| row == ROW),
@@ -29831,7 +29976,10 @@ fn krun_takes_the_literal_reading_a_programs_own_parse_took() {
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // Granted t400's `one-value` too: the end the rule wrote, `done()` in its `<k>` cell, rests on
+    // it, and a strict run not granted it halts there ([`END_COUNT_HALT`]). The control takes no
+    // step, so its end is its start, which no rule wrote.
+    let granted = [&strict[..], &GRANT[..], &ONE_VALUE_GRANT[..]].concat();
     let resting: [&[&str]; 2] = [
         &["--expression", "kw(abc)", "-c", "V=name(cab)"],
         &["--expression", "name(cab)", "-c", "V=kw(abc)"],
@@ -32733,7 +32881,8 @@ endmodule []
 /// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
 /// each beside a rule of the same priority whose result always has a value. (a) At the library
 /// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
-/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading of its own. (b) At
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes reading no hook-at-declared-sort
+/// (the strict run granted `one-value` for the end its rule wrote, at which it halts otherwise). (b) At
 /// the cell collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not
 /// the library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
 /// operation there is the open point hook-at-declared-sort. Default mode takes its default
@@ -32747,7 +32896,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
 {
     let definition = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell/def.k");
-    let run = |program: &str, strict: bool| {
+    let run_with = |program: &str, strict: bool, extra: &[&str]| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
         command
             .args([
@@ -32764,6 +32913,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         if strict {
             command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
+        command.args(extra);
         let (output, readings) = output_with_readings(&mut command);
         (
             output.status.success(),
@@ -32772,25 +32922,54 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
             readings,
         )
     };
+    let run = |program: &str, strict: bool| run_with(program, strict, &[]);
     // The configurations `doneA` and `doneB` start from: each with the collection empty.
     let (_, done_a, _, _) = run("doneA", true);
     let (_, done_b, _, _) = run("doneB", true);
-    for strict in [false, true] {
-        let (success, stdout, stderr, readings) = run("a(SetItem(1))", strict);
+    // (a) reads no hook-at-declared-sort. Its end, the `doneA` its rule wrote, is claimed by the
+    // pair of that constructor term's count in a default run, and by `one-value` in a strict run
+    // granted it ([`ONE_VALUE_GRANT`]); a strict run not granted it halts there
+    // ([`END_COUNT_HALT`]).
+    for (strict, extra, recorded) in [
+        (
+            false,
+            &[][..],
+            &[
+                CONSTRUCTOR_ONE_VALUE_READING,
+                FUNCTIONAL_AXIOM_READING,
+                START_COUNTER_READING,
+            ][..],
+        ),
+        (
+            true,
+            &ONE_VALUE_GRANT[..],
+            &[CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING][..],
+        ),
+    ] {
+        let (success, stdout, stderr, readings) = run_with("a(SetItem(1))", strict, extra);
         assert!(success && stdout == done_a, "{stderr}");
         assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
-        assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+        assert_eq!(readings, recorded, "{stderr}");
     }
+    let (success, stdout, stderr, readings) = run("a(SetItem(1))", true);
+    assert!(!success && stdout.is_empty(), "{stderr}");
+    assert!(
+        stderr.contains(END_COUNT_HALT) && !stderr.contains("hook-at-declared-sort"),
+        "{stderr}"
+    );
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
     // The join decides that the two `<x> 1 </x>` instances are one element, an identity of
     // cell terms whose outermost constructor kk:t400's reader's test selects: it rests on
-    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), and the
-    // default run records it.
+    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), or, the cell
+    // being written `functional{}()` too, on the pair (ruling a8, 2026-12-02), and the default
+    // run records both.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
             "hook-at-declared-sort=hook-carries",
             START_COUNTER_READING
         ],

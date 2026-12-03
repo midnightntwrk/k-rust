@@ -3256,7 +3256,7 @@ mod tests {
         assert!(!stopping.readings().contains(&read));
         assert_eq!(
             stopping.opened(),
-            Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+            Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
         );
         drop(stopping);
 
@@ -3366,7 +3366,7 @@ mod tests {
         assert!(!stopping.readings().contains(&element));
         assert_eq!(
             stopping.opened(),
-            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into())
         );
         drop(stopping);
         assert_eq!(apply_ceil_equation(&definition, &subject), None);
@@ -4039,10 +4039,8 @@ mod tests {
                 &NoSolver,
             )
             .unwrap(),
-            Err(crate::simplify::SimplificationError::OpenPoint {
-                point: crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
-                ..
-            })
+            Err(crate::simplify::SimplificationError::OpenPoint { points, .. })
+                if points == crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT
         ));
         // The absences of `a` and `b` from `T` are `hook-carries`' at this sort: a default-mode
         // scope takes it, recording it. Work that takes no reading leaves the definedness of

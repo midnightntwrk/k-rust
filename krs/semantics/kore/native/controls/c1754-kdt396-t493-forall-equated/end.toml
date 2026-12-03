@@ -26,9 +26,10 @@ stand. It leaves the text a model (carrier {0, 1, 2}, a = {0}, b = {1}, c = {2},
 {2}, k(2) = {0}: k(c) = a, and k one way), and in every model k(a) and k(b) are apart, so k(b) is
 final and the end is the finals k(b). Under injectivity-unless-equated (the registry's default,
 parameter injective-attribute-meaning) the attribute states the same no confusion except where a
-no-claim sentence of the theory has the symbol at the head of an equation's left side, "an axiom,
-not a simplification, whose body, through a top-level \forall prefix, an \implies premise and a
-left-side \and, is \equals(A, B)" (the reading's statement; an axiom's free variables are
+no-claim sentence of the theory has the symbol at the head of an equation's left side, "a no-claim
+axiom, not a simplification, whose body is \equals(A, B) once read through a top-level \forall
+prefix, an \implies premise (\implies(P, φ) read as φ) and an \and whose first operand is the
+\equals" (the reading's statement, at ruling hash 73d462b0; an axiom's free variables are
 universally quantified, so the prefix changes no value the sentence gives). This axiom is one:
 written, no simplification attribute (no claim, kk:t217-simp-ens), its body through the prefix
 \forall X and the premise X = c is \equals(k(X), a), and k heads A. So k's injectivity is stated

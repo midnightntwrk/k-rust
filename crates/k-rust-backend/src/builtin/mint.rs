@@ -953,12 +953,12 @@ mod tests {
                 &result,
                 Err(Unwind::Fail(error)) if matches!(
                     &**error,
-                    BuiltinError::OpenPoint { point, .. }
-                        if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                    BuiltinError::OpenPoint { points, .. }
+                        if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
                 )
             ),
             "{result:?}"
         );
-        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING));
+        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()));
     }
 }

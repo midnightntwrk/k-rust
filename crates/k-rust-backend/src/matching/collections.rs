@@ -4299,7 +4299,7 @@ mod tests {
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
                 assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
-                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.opened(), Some(point.into()));
                 assert_eq!(scope.readings(), Vec::new());
             }
             let withholding = ReadingScope::withholding();
