@@ -874,6 +874,13 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// Then `ground_defined` by FNEQ-2 (a8c970f25a): an owed obligation over a function application
 /// splits over that function's equations where the split is exhaustive, each case owing what its
 /// equation's right side owes. The probes answer as before.
+/// Then by FNEQ-2B and 2D (dc4396ec6e, fc162e3128): a split with no `owise` is covered by hooked
+/// guards or by one-deep constructor cases, resting on a written no-junk axiom where there is one
+/// and on kk:t396 otherwise. The probes answer as before.
+/// Then, over main a893bed552: `ceil_theory_instance` by CEILCLAIM-2/3/4 (a hooked ceil claim's
+/// instance is admitted only where the hook's `HOST_HOOK_DOMAINS` row states its domain exactly),
+/// `ground_defined` by HOOKLAW66, DEFERDEF-6..10 and SHORTCIRC (a discarded operand's ground map or
+/// set decided by its row). The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1148,7 +1155,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "b04e64f080374257697d4163dfef2434dde6c1eca18b772da65bf84c2ab97994"
+                "6938e52760e6b71a0f4a031a251197e6ce85264f1bfba67f85d33da745d236f6"
             ),
             (
                 "only_top",
@@ -1184,7 +1191,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "9371d354056d10b3b45d873c926dd121b9f3967f8f7e736121b459359f3d8296"
+                "7f25a4afec01d2e13d12a80f945aff37d2c33900bd1bc337c9c3d26561b75a7b"
             ),
             (
                 "irreducible_application_is_defined",

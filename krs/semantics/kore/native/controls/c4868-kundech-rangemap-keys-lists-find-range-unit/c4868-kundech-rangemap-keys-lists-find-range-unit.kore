@@ -1,0 +1,37 @@
+[]
+module C4868-KUNDECH-RANGEMAP-KEYS-LISTS-FIND-RANGE-UNIT
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at
+  // (Range, KItem); T is Set's and L List's by theirs
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  hooked-sort SortT{} [concat{}(Lblscat{}()), element{}(Lblsel{}()), hook{}("SET.Set"), unit{}(Lblsnil{}())]
+  hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lbllel{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // r is a constructor
+  symbol Lblr{}(SortT{}, SortT{}, SortL{}, SortL{}, SortRange{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem and runit are RANGEMAP.concat, RANGEMAP.elementRng and RANGEMAP.unit; ks, kl, vs and fr
+  // are RANGEMAP.keys, RANGEMAP.keys_list, RANGEMAP.values and RANGEMAP.find_range, declared as K's
+  // library declares them (keys total, the other three function only); scat, sel, snil and lcat,
+  // lel, lnil are SET's and LIST's concat, element and unit; their names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  hooked-symbol Lblks{}(SortR{}) : SortT{} [function{}(), functional{}(), hook{}("RANGEMAP.keys"), total{}()]
+  hooked-symbol Lblkl{}(SortR{}) : SortL{} [function{}(), hook{}("RANGEMAP.keys_list")]
+  hooked-symbol Lblvs{}(SortR{}) : SortL{} [function{}(), hook{}("RANGEMAP.values")]
+  hooked-symbol Lblfr{}(SortR{}, SortKItem{}) : SortRange{} [function{}(), hook{}("RANGEMAP.find_range")]
+  hooked-symbol Lblscat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblsel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblsnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lbllcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lbllel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  // the subsort pairs N < KItem and Range < KItem; no sort is below N or Range
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortRange{}, SortKItem{}} (From:SortRange{}))) [subsort{SortRange{}, SortKItem{}}()]
+endmodule []

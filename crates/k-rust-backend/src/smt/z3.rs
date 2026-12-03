@@ -3939,6 +3939,10 @@ mod tests {
     ///
     /// Those domains read the open point int-pow-negative (int-powmod-negative): a default-mode
     /// run takes the policy's readings there (kk:t202-int-pow-negative), and so does this test.
+    /// The text writes them as k-rust's own equations, from `krust-builtin://domains.md`, as
+    /// every fixture of AM-12's domains here: the same claims as a definition's own carry
+    /// `simplification` at hooked heads no row decides, and no site applies them
+    /// (`definedness::ceil_claim_gate`).
     #[test]
     fn decides_nothing_from_a_power_where_no_integer_is_its_value() {
         let _scope =
@@ -3972,7 +3976,8 @@ mod tests {
                         bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
                           bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
                             eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
-                        \dv{SortBool{}}("true")), \top{Q}()))) [simplification{}()]
+                        \dv{SortBool{}}("true")), \top{Q}()))) [simplification{}(),
+                        org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
                 axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
                     \ceil{SortInt{}, Q}(powmod{}(I1:SortInt{}, I2:SortInt{}, I3:SortInt{})),
                     \and{Q}(\equals{SortBool{}, Q}(
@@ -3981,7 +3986,8 @@ mod tests {
                         bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
                           bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
                             eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
-                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}()]
+                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}(),
+                        org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
             endmodule []"#,
         )
         .expect("definition should parse");
@@ -4205,6 +4211,10 @@ mod tests {
     /// remainder, so the answers are the solver's reading of the hook.
     #[test]
     fn reads_a_power_remainder_as_the_evaluator_does() {
+        // The domain of `^%Int` is k-rust's own equation (AM-12), read at a symbolic exponent
+        // only where the scope takes int-powmod-negative's reading: a default-mode run does.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -4230,7 +4240,8 @@ mod tests {
                         bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
                           bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
                             eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
-                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}()]
+                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}(),
+                        org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
             endmodule []"#,
         )
         .expect("definition should parse");
@@ -4382,7 +4393,8 @@ mod tests {
                         bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
                           bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
                             eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
-                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}()]
+                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}(),
+                        org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
             endmodule []"#,
         )
         .expect("definition should parse");
@@ -4402,6 +4414,10 @@ mod tests {
     /// read, decides -1 valid and 4 refuted.
     #[test]
     fn decides_no_power_remainder_at_a_negative_exponent() {
+        // The domain of `^%Int` is k-rust's own equation (AM-12), read at a symbolic exponent
+        // only where the scope takes int-powmod-negative's reading: a default-mode run does.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = power_remainder_definition();
         let solver = Z3Solver::new(&definition).unwrap();
         let int = |value: i64| {

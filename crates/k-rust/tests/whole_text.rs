@@ -1441,6 +1441,81 @@ module KEQTWINS
     )
 }
 
+/// `lf` hooked `IO.log` at `(String, String) : K`, `tr` and `tk` hooked `IO.traceTerm` at
+/// `(KItem) : K` and `(K) : K`, `ls` hooked `IO.logString` at `(String) : K`, and `mul` hooked
+/// `INT.mul`, for the value laws at every argument below.
+const VALUE_AT_EVERY_ARGUMENT_HOOKS: &str = r#"  hooked-symbol Lbllf{}(SortString{}, SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.log")]
+  hooked-symbol Lbltr{}(SortKItem{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm")]
+  hooked-symbol Lbltk{}(SortK{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm")]
+  hooked-symbol Lblls{}(SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString")]
+  hooked-symbol Lblmul{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), functional{}(), hook{}("INT.mul")]
+"#;
+
+/// `#logToFile(N, V) = .K`, `#trace(I) = .K` and `#traceK(K) = .K` at symbolic arguments are
+/// decided true by the value kk:t740-io-logtofile-trace-unit states of `IO.log` and
+/// `IO.traceTerm`, `.K` at every argument: none is found. The cause: the same sentence at `ls`,
+/// hooked `IO.logString`, whose value no settled entry states (kk:t524-io-log-string), is still
+/// found, and it alone is.
+#[test]
+fn the_io_log_and_trace_hooks_are_dot_k_at_every_argument() {
+    let unit = |left: &str| simplification("SortK{}", left, "dotk{}()");
+    let extra = [
+        VALUE_AT_EVERY_ARGUMENT_HOOKS.to_owned(),
+        unit("Lbllf{}(VarN:SortString{}, VarV:SortString{})"),
+        unit("Lbltr{}(VarI:SortKItem{})"),
+        unit("Lbltk{}(VarK:SortK{})"),
+        unit("Lblls{}(VarS:SortString{})"),
+    ]
+    .concat();
+    let (never_paired, decided_false) = keq_found(&keq_text(true, &extra));
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblls, hooked IO.logString"),
+        "{never_paired:?}"
+    );
+}
+
+/// `2 *Int K ==Int K' *Int 2 = K ==Int K'` is decided true by the cancellation law of the product
+/// of integers by a factor other than 0 (kk:t237-hook-eq-owed (3): `*Int` is the product; the
+/// integers form an integral domain): it is not found. The cause: the same sentence with a
+/// variable factor `C`, which may be 0, where `0 *Int K ==Int 0 *Int K'` is true at every `K` and
+/// `K'`, is no case of the law. Under a requires that admits `C = 0` (`C ==Int C`) it is still
+/// found, and it alone is; with no requires it is decided false (kk:t340-hook-eq-values: at
+/// `C = 0`, `K = 1`, `K' = 0` the left side is true and the right false), and it alone is.
+#[test]
+fn a_product_by_a_nonzero_literal_cancels_under_int_equality() {
+    let left = |factor: &str| {
+        format!(
+            "Lbleqint{{}}(Lblmul{{}}({factor}, VarK:SortInt{{}}), Lblmul{{}}(VarL:SortInt{{}}, {factor}))"
+        )
+    };
+    let right = "Lbleqint{}(VarK:SortInt{}, VarL:SortInt{})";
+    let admitting_zero = format!(
+        "  axiom{{R}} \\implies{{R}} (\\equals{{SortBool{{}}, R}} (Lbleqint{{}}(VarC:SortInt{{}}, VarC:SortInt{{}}), \\dv{{SortBool{{}}}}(\"true\")), \\equals{{SortBool{{}}, R}} ({}, \\and{{SortBool{{}}}} ({right}, \\top{{SortBool{{}}}}()))) [simplification{{}}()]\n",
+        left("VarC:SortInt{}")
+    );
+    let found = |sentences: &[String]| {
+        keq_found(&keq_text(
+            true,
+            &[VALUE_AT_EVERY_ARGUMENT_HOOKS.to_owned(), sentences.concat()].concat(),
+        ))
+    };
+    let literal = simplification("SortBool{}", &left(r#"\dv{SortInt{}}("2")"#), right);
+    let (never_paired, decided_false) = found(&[literal.clone(), admitting_zero]);
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lbleqint, hooked INT.eq"),
+        "{never_paired:?}"
+    );
+    let unconditional = simplification("SortBool{}", &left("VarC:SortInt{}"), right);
+    let (never_paired, decided_false) = found(&[literal, unconditional]);
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert_eq!(decided_false.len(), 1, "{decided_false:?}");
+    assert!(decided_false[0].contains("Lbleqint"), "{decided_false:?}");
+}
+
 /// `kseq(inj{S, KItem}(X), dotk) ==K kseq(inj{S, KItem}(Y), dotk) = X ==S Y`, kore.k's lemma at
 /// `S` one of `Int`, `String` and `Bool`, with `==S` the hooked symbol `equality`.
 fn keq_twin(sort: &str, equality: &str) -> String {
@@ -1891,9 +1966,20 @@ fn trace_what_existence_decisions_rest_on() {
             {
                 out.push(format!("    cause names {id}"));
             }
+            // A hooked ceil claim the decision applied: it rests on the row that decides the
+            // claim at each instance the walk applied it at, never on the claim itself.
+            let instances = if cause.is_none() {
+                claim_instances_named(&loaded, rule)
+            } else {
+                Vec::new()
+            };
             for id in &applied {
+                // A simplification claim an existing decider proves valid rests on its entries.
+                let proved = loaded
+                    .simplification_proved(id)
+                    .map_or_else(String::new, |entries| format!(" proved by {entries}"));
                 out.push(format!(
-                    "    applied {id} theory [{}]{}",
+                    "    applied {id} theory [{}]{}{proved}",
                     held_in(&loaded, id).join(", "),
                     if axioms.contains(id) {
                         " TRACE_AXIOM"
@@ -1901,6 +1987,9 @@ fn trace_what_existence_decisions_rest_on() {
                         ""
                     }
                 ));
+                for (_, instance) in instances.iter().filter(|(claim, _)| claim == id) {
+                    out.push(format!("      instance {instance}"));
+                }
             }
         }
     }
@@ -1918,7 +2007,11 @@ fn trace_what_existence_decisions_rest_on() {
             if theories.is_empty() {
                 "absent from every theory".to_owned()
             } else {
-                format!("theory [{}]", theories.join(", "))
+                format!(
+                    "theory [{}], proved by {}",
+                    theories.join(", "),
+                    loaded.simplification_proved(&id).unwrap_or("nothing")
+                )
             }
         ));
         // The written axioms by this id, by declaring module, whether or not a theory holds them.
@@ -1941,6 +2034,13 @@ fn trace_what_existence_decisions_rest_on() {
             })
             .collect();
         out.push(format!("    written in [{}]", written.join(", ")));
+        // Each written sentence by this id, every attribute with it, as k-rust's printer gives it.
+        for (_, sentence) in written_axioms(&parsed, &id) {
+            out.push(format!(
+                "    sentence {}",
+                Printer::compact().print_sentence(sentence)
+            ));
+        }
         for (head, origin) in axiom_heads_and_origins(&loaded, &id) {
             out.push(format!(
                 "    head {head} source {} location {}",
@@ -1977,6 +2077,262 @@ fn trace_what_existence_decisions_rest_on() {
     if let Ok(path) = std::env::var("TRACE_OUT") {
         fs::write(path, text).unwrap();
     }
+}
+
+#[test]
+#[ignore = "a diagnostic over one definition, run by hand"]
+fn count_hooked_ceil_equations_existence_decisions_rest_on() {
+    // A count, over the existence equations whose decision gives a value on the loaded
+    // definition, of those whose decision walk applied a ceil equation at an application of a
+    // hooked symbol (which `applied_beyond_axioms` passes), told apart by whether that ceil
+    // equation carries the `simplification` attribute (a claim, kk:t217) or not (an axiom). It
+    // decides nothing.
+    //
+    // CEILCLAIM_DEFINITION=PATH:MODULE, CEILCLAIM_OUT=directory. Writes there rows.tsv (decided
+    // equation, its head, the claim's id, head, hook), plain-rows.tsv (the same for the ceil
+    // equations without the attribute), claims.tsv and plain.tsv (each distinct ceil equation:
+    // id, head, hook, source, location, the hook's row of HOST_HOOK_DOMAINS and whether the
+    // symbol is declared at the row's signature), ceil-equations.txt (each distinct one's written
+    // sentence, every attribute with it, and its loaded sides) and summary.txt.
+    use k_rust::k_rust_backend::builtin::{HOST_HOOK_DOMAINS, HookDomain, host_hook_row};
+    use k_rust::k_rust_backend::externalize;
+    use k_rust::k_rust_backend::rule::RuleRhs;
+    use k_rust::k_rust_backend::term::TermKind;
+    use std::collections::BTreeMap;
+    let definition =
+        std::env::var("CEILCLAIM_DEFINITION").expect("CEILCLAIM_DEFINITION is PATH:MODULE");
+    let (path, module) = definition
+        .rsplit_once(':')
+        .expect("CEILCLAIM_DEFINITION is PATH:MODULE");
+    let out = PathBuf::from(std::env::var("CEILCLAIM_OUT").expect("CEILCLAIM_OUT is a directory"));
+    fs::create_dir_all(&out).unwrap();
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let ceil_rules = |id: &str| {
+        loaded
+            .ceil_theory()
+            .values()
+            .flat_map(BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let print = |term: &k_rust::k_rust_backend::term::Term| {
+        Printer::compact().print_pattern(&externalize::term(term))
+    };
+    let equations = k_rust::whole_text::existence_equation_rules(&parsed, module, &loaded);
+    let mut decided = 0_usize;
+    let mut decided_on = [0_usize; 2]; // [plain, simplification]
+    let mut rows = [Vec::new(), Vec::new()];
+    // Each distinct hooked ceil equation applied by a decision, by whether it is a claim.
+    let mut distinct: [BTreeMap<
+        String,
+        Vec<std::sync::Arc<k_rust::k_rust_backend::rule::RewriteRule>>,
+    >; 2] = [BTreeMap::new(), BTreeMap::new()];
+    // The decisions withheld as a claim: equation, head, the claim's id (no row decides it at
+    // the decision's instances, or it is no ceil claim at a hooked symbol).
+    let mut withheld = vec!["equation\thead\tclaim_id".to_owned()];
+    for rule in &equations {
+        let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+        if let Some(ValueNotShown::SimplificationClaim(id)) = &cause {
+            withheld.push(format!(
+                "{}\t{}\t{id}",
+                rule.attributes.unique_id,
+                term_head(&rule.lhs),
+            ));
+        }
+        if cause.is_some() {
+            continue;
+        }
+        decided += 1;
+        // What a decision through a claim rests on: the row deciding it at each instance.
+        let instances = claim_instances_named(&loaded, rule);
+        let mut on = [false; 2];
+        for id in &applied {
+            let ceil = ceil_rules(id);
+            let hooked: Vec<_> = ceil
+                .iter()
+                .filter_map(|ceil| match ceil.lhs.kind() {
+                    TermKind::Application { symbol, .. } => symbol
+                        .attributes
+                        .hook
+                        .as_deref()
+                        .map(|hook| (ceil, symbol.name.to_string(), hook.to_owned())),
+                    _ => None,
+                })
+                .collect();
+            for (ceil, head, hook) in hooked {
+                let claim = usize::from(ceil.attributes.simplification);
+                on[claim] = true;
+                // What the decision rests on: for a claim, the row deciding it at each instance
+                // the walk applied it at, one line each; for an axiom, the axiom.
+                let rests: Vec<String> = if claim == 1 {
+                    instances
+                        .iter()
+                        .filter(|(claim, _)| claim == id)
+                        .map(|(_, instance)| instance.clone())
+                        .collect()
+                } else {
+                    vec!["the ceil axiom".to_owned()]
+                };
+                for rests in rests {
+                    rows[claim].push(format!(
+                        "{}\t{}\t{id}\t{head}\t{hook}\t{rests}",
+                        rule.attributes.unique_id,
+                        term_head(&rule.lhs),
+                    ));
+                }
+                distinct[claim]
+                    .entry(id.clone())
+                    .or_default()
+                    .push(ceil.clone());
+            }
+        }
+        for (count, on) in decided_on.iter_mut().zip(on) {
+            *count += usize::from(on);
+        }
+    }
+    let mut described = Vec::new();
+    for (claim, file) in [(1, "claims.tsv"), (0, "plain.tsv")] {
+        let mut lines = vec![
+            "id\thead\thook\tsimplification\tsource\tlocation\thost_hook_domains_row\tentry\tat_row_signature"
+                .to_owned(),
+        ];
+        for (id, ceils) in &distinct[claim] {
+            let ceil = &ceils[0];
+            let TermKind::Application { symbol, .. } = ceil.lhs.kind() else {
+                unreachable!("a hooked ceil equation's left side is an application")
+            };
+            let hook = symbol.attributes.hook.as_deref().unwrap_or("-");
+            let row = HOST_HOOK_DOMAINS.iter().find(|row| row.hook == hook);
+            let domain = row.map_or_else(
+                || "-".to_owned(),
+                |row| match row.domain {
+                    HookDomain::Every => "Every (total)".to_owned(),
+                    HookDomain::Exactly(atoms) => format!("Exactly {atoms:?}"),
+                    HookDomain::Includes(atoms) => format!("Includes {atoms:?}"),
+                },
+            );
+            for origin in &ceil.attributes.origins {
+                lines.push(format!(
+                    "{id}\t{}\t{hook}\t{}\t{}\t{}\t{domain}\t{}\t{}",
+                    symbol.name,
+                    ceil.attributes.simplification,
+                    origin.source.as_deref().unwrap_or("-"),
+                    origin.location.as_deref().unwrap_or("-"),
+                    row.map_or("-", |row| row.entry),
+                    host_hook_row(&loaded, symbol).is_some()
+                ));
+            }
+            described.push(format!(
+                "ceil equation {id} ({}) at {} hook {hook}: simplification {}, {} application(s) in decisions",
+                if claim == 1 { "claim" } else { "plain" },
+                symbol.name,
+                ceil.attributes.simplification,
+                ceils.len()
+            ));
+            described.push(format!("  loaded lhs {}", print(&ceil.lhs)));
+            if let RuleRhs::Term(rhs) = &ceil.rhs {
+                described.push(format!("  loaded rhs {}", print(rhs)));
+            }
+            for (module, sentence) in written_axioms(&parsed, id) {
+                described.push(format!(
+                    "  written in {module}: {}",
+                    Printer::compact().print_sentence(sentence)
+                ));
+            }
+        }
+        lines.push(String::new());
+        fs::write(out.join(file), lines.join("\n")).unwrap();
+    }
+    for (claim, file) in [(1, "rows.tsv"), (0, "plain-rows.tsv")] {
+        let mut lines = vec!["equation\thead\tceil_id\tceil_head\tceil_hook\trests_on".to_owned()];
+        lines.extend(rows[claim].iter().cloned());
+        lines.push(String::new());
+        fs::write(out.join(file), lines.join("\n")).unwrap();
+    }
+    let withheld_count = withheld.len() - 1;
+    withheld.push(String::new());
+    fs::write(out.join("simplification-claims.tsv"), withheld.join("\n")).unwrap();
+    described.push(String::new());
+    fs::write(out.join("ceil-equations.txt"), described.join("\n")).unwrap();
+    let summary = format!(
+        "existence equations {}\ndecided (gives a value) {decided}\n\
+         decided resting on a hooked ceil equation carrying simplification {}\n\
+         decided resting on a hooked ceil equation without simplification {}\n\
+         applications: simplification (one per instance) {}, plain {}\n\
+         distinct hooked ceil equations: simplification {}, plain {}\n\
+         undecided {}, of which withheld as a simplification claim {withheld_count}\n",
+        equations.len(),
+        decided_on[1],
+        decided_on[0],
+        rows[1].len(),
+        rows[0].len(),
+        distinct[1].len(),
+        distinct[0].len(),
+        equations.len() - decided
+    );
+    print!("{summary}");
+    fs::write(out.join("summary.txt"), summary).unwrap();
+}
+
+/// The written axiom sentences of `parsed` by the id `id`, each with its declaring module.
+fn written_axioms<'d>(parsed: &'d Definition, id: &str) -> Vec<(&'d str, &'d Sentence)> {
+    parsed
+        .modules
+        .iter()
+        .flat_map(|module| {
+            module
+                .sentences
+                .iter()
+                .filter_map(move |sentence| match sentence {
+                    Sentence::Axiom { attributes, .. }
+                        if attribute_string(attributes, "UNIQUE'Unds'ID") == Some(id) =>
+                    {
+                        Some((module.name.as_str(), sentence))
+                    }
+                    _ => None,
+                })
+        })
+        .collect()
+}
+
+/// The instances at which the decision of the existence equation `rule` applied a ceil claim at
+/// a hooked symbol, each with the row of `HOST_HOOK_DOMAINS` that decides it there
+/// (`BackendDefinition::equation_claim_instances`): a decision through a claim rests on that row
+/// at these instances, never on the claim as written. Each is `id {var := term, ...} rests on
+/// row HOOK (entry)`, or `rests on no row`; the terms are printed by k-rust's printer.
+fn claim_instances_named(
+    loaded: &BackendDefinition,
+    rule: &k_rust::k_rust_backend::rule::RewriteRule,
+) -> Vec<(String, String)> {
+    use k_rust::k_rust_backend::externalize;
+    loaded
+        .equation_claim_instances(rule)
+        .into_iter()
+        .map(|(instance, row)| {
+            let bindings: Vec<String> = instance
+                .bindings
+                .iter()
+                .map(|(variable, value)| {
+                    format!(
+                        "{} := {}",
+                        variable.name,
+                        Printer::compact().print_pattern(&externalize::term(value))
+                    )
+                })
+                .collect();
+            let row = row.map_or_else(
+                || "rests on no row".to_owned(),
+                |row| format!("rests on row {} ({})", row.hook, row.entry),
+            );
+            (
+                instance.id.clone(),
+                format!("{} {{{}}} {row}", instance.id, bindings.join(", ")),
+            )
+        })
+        .collect()
 }
 
 /// The theories of `loaded` that hold an equation by the id `id`, named as

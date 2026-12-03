@@ -131,7 +131,7 @@ const CEIL_DIV_TOP: [&str; 4] = [
 /// `a(X) => b(lh(X))` at priority 40, whose right side the step decides at its instance.
 const TRUSTED_MOD: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(lh{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-mod")]"#;
 
-/// `a(X) => b(X %Int 0)` at priority 40, shown defined by `ceil-mod`.
+/// `a(X) => b(X %Int 0)` at priority 40, which `ceil-mod` would show defined were it applied.
 const TRUSTED_MOD_ZERO: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(modInt{}(X:SortInt{}, \dv{SortInt{}}("0"))))) [priority{}("40"), label{}("trusted-mod-zero")]"#;
 
 /// `a(X) => b(ld(X))` at priority 40, whose right side the step decides at its instance.
@@ -807,15 +807,19 @@ fn a_ceil_lemma_a_division_refutes_records_the_lemma() {
     );
 }
 
-/// A right side the load shows defined by a ceil lemma a builtin refutes: `\ceil(I1 %Int I2) =
-/// \top` shows `b(X %Int 0)` defined, so `a(5)` steps under both readings without the open point,
-/// and only the successor's normalization finds `5 %Int 0` `\bottom`, by the hook: the run
-/// records the lemma contradicted there, as for a lemma an equation refutes.
+/// A right side a ceil lemma a builtin refutes would show defined: `\ceil(I1 %Int I2) = \top`
+/// carries `simplification`, so it is a claim (kk:t217), not a sentence of the theory, and at
+/// `INT.tmod`'s hooked head it is applied only where a host-domain row decides the same condition.
+/// kk:t31's row decides `I2 =/=Int 0`, not `\top`, so the claim is withheld at every site and
+/// the load does not show `b(X %Int 0)` defined. The step at `a(5)` then finds its right side
+/// undefined itself, by the row: the parameter's open point, as with no lemma written. The
+/// claim check still observes the written claim against the hook at `5 %Int 0`, where it is
+/// false, and records it: a diagnostic of the text, on which no step rests.
 #[test]
-fn a_right_side_a_ceil_lemma_a_builtin_refutes_shows_defined_records_the_lemma() {
+fn a_right_side_a_withheld_ceil_lemma_a_builtin_refutes_is_the_open_point_and_records_the_lemma() {
     let mut rules = CEIL_MOD.to_vec();
     rules.extend([TRUSTED_MOD_ZERO, FALLBACK]);
-    records_the_lemma(
+    records_the_lemma_at_the_open_point(
         &rules,
         FIVE,
         "trusted-mod-zero",
