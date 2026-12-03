@@ -2028,6 +2028,57 @@ export interface ModelResult {
   reason?: string
 }
 
+/** A sentence of the text's own that krust decides false of every model. */
+export interface TextFalseSentence {
+  /** The form the sentence was found in (`existence-no-value`, `hook-not-joined`, ...). */
+  form: string
+  /** The catalogue entry whose ruling leaves the text no model by it (`kk:...`). */
+  entry: string
+  /** The sentence, as krust renders it in its message (for display, not to be parsed). */
+  sentence: string
+  /** The valuation at which it is false, as rendered in the message. */
+  witness: string
+}
+
+/** A sentence of the text's own that krust does not decide and whose form refuses. */
+export interface TextUndecidedSentence {
+  form: string
+  /** As rendered in the message (for display, not to be parsed). */
+  sentence: string
+}
+
+/**
+ * The whole text's answer to a request whose answer presumes a model (a final state, a
+ * countermodel, a model of a predicate), as `krun`, `kprove` and the RPC server apply it
+ * (`k_rust::backend::execution::TextAnswer`). `noModel`: a sentence of the text's own is decided
+ * false of every model, so the text has no model under every reading and no such answer stands.
+ * `refused`: no sentence is decided false, but one not decided may deny every model, so every
+ * such answer is refused, unless the run itself decides that the text has no model (a ground
+ * `total` or equation-tie contradicted claim), which stands before the refusal. `none`: the text
+ * answers nothing, and the request's own answer stands. An answer that holds in every model (a
+ * valid implication, a proved claim, a simplification) holds vacuously where there is none and is
+ * not withheld. `message` is the error `krun` prints after `error: `, `exit` its process status
+ * (3 for no model, 6 for the refusal), `ticket` the ticket the message names.
+ */
+export type TextAnswer =
+  | { kind: 'none' }
+  | {
+      kind: 'noModel'
+      ticket: string
+      exit: number
+      message: string
+      /** Never empty, in form order. */
+      sentences: TextFalseSentence[]
+    }
+  | {
+      kind: 'refused'
+      ticket: string
+      exit: number
+      message: string
+      /** The first sentence not decided whose form refuses, in form order. */
+      sentence: TextUndecidedSentence
+    }
+
 export interface ProveOptions {
   moduleName?: string
   /** Claim label, unique id, or zero-based `#index`. Optional when there is exactly one claim. */
@@ -3083,6 +3134,16 @@ export class Backend {
 
   prove(options: ProveOptions = {}): ProofResult {
     return JSON.parse(this.#native.prove(JSON.stringify(options))) as ProofResult
+  }
+
+  /**
+   * The whole text's answer of `moduleName` (the main module when absent) to a request whose
+   * answer presumes a model, as `krun`, `kprove` and the RPC server apply it; see `TextAnswer`.
+   * Read once per module definition. Throws where the backend holds no text of the module: its
+   * sentences are not read, which is not that none stands.
+   */
+  textAnswer(moduleName?: string): TextAnswer {
+    return JSON.parse(this.#native.textAnswer(moduleName)) as TextAnswer
   }
 
   addModule(module: string, options: { nameAsId?: boolean } = {}): string {
