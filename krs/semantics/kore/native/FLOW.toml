@@ -251,6 +251,25 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
+# T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
+# family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
+# element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
+# bound of constructor{}(), kk:t396-ctor-attribute-alone; the strict end open on both, the default end
+# no model). kore.k reads the element only from a written one-value sentence and leaves the text open
+# (ovlConfOpen, KK-WHOLETEXT-OVL-NOCONF), never a value. Since WHOLEINJ the whole-text check of a
+# written no-confusion beside written equalities leaves it open too (injEqOpen: the overload axiom has
+# variables and its sides apply the two heads written apart, case (iv)), and wtTicket names the first
+# of the open tickets in String order, KK-WHOLETEXT-INJ-EQ-UNDECIDED. `reaches` by krust 48414cea98
+# krun of kdwholeinj a839b32833's kore.k (WHOLEINJ2, desk-kc at nice 19) plus answer.ts --expect
+# (KK-WHOLETEXT-OVL-NOCONF at bd5c75b699 before, T197WRITTEN3).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t397-functional-attribute-alone"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "the written no-confusion and overload axiom make p(v) empty; whether p(v) has an element rests on functional{}() and constructor{}() alone (t397's and t396's points, whose defaults give it: no model), which kore.k does not read as the element at this form, so the value end is held at a ticket: both open whole-text forms stand (KK-WHOLETEXT-OVL-NOCONF and KK-WHOLETEXT-INJ-EQ-UNDECIDED), and the answer names the latter, first in String order"
+
 # INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
 # answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
 # t841-range-key-int-unstated and t841-range-key-non-int-unstated give the RANGEMAP residual), and its
@@ -629,21 +648,102 @@ reason = "every element of S is a's or b's (n, the no-junk sentence, which does 
 # injectivity or a written apart pair naming Q), gives no value: kore.k answers KK-EQ-CTOR-NOCONF
 # (rule injguard-written-no-confusion-holds). `reaches` by krust 48414cea98 krun of kdinjguard
 # a6e39d25b0's kore.k at nice 19 on the desktop, read by answer.ts --expect.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4512-injguard-ctor-eqs-injective-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-CTOR-NOCONF"
-reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): k's written injectivity (:20) beside the written equations k(a) = c (:22) and k(b) = c (:23), a and b written apart (:17); the run reaches k(a), where :22 applies, and kore.k does not decide whether k's written sentences leave a model, so it answers the ticket, not :22's value. The end is nomodel(kk:t836-written-facts-no-denotation), clause (g); the ticket stands against it, no value answered. Before INJGUARD kore.k answered done({c}); the mutation injguard-written-no-confusion-ignored answers it again (its killer). Closed by a8's ruling 2's whole-text check, which decides no model here"
-
+# c4512's waiver (KK-EQ-CTOR-NOCONF against its end nomodel(kk:t836-written-facts-no-denotation))
+# went with WHOLEINJ: the whole-text check (kore.k section 5, injEqNoModel) decides the no model
+# there before the run reaches k(a) (WHOLEINJ's desk-kc of 6b7637902b, answer.ts --expect: equal).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4530-injguard-ctor-eqs-injective-consistent/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CTOR-NOCONF"
-reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. Closed by a8's ruling 2's whole-text check, which decides this text consistent (the two equations' arguments apart and their right sides written apart) and returns {c}"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. a8's ruling 2's whole-text check (WHOLEINJ) decides this text's pairs separated (the two equations' arguments apart and their right sides written apart), but separated pairs do not show the text has a model, so the check does not lift the site guard and the ticket stands (WHOLEINJ's desk-kc of 6b7637902b: KK-EQ-CTOR-NOCONF)"
+
+# WHOLEINJ (k-rust-a8's ruling 2 of 2026-12-04: a whole-text check of a written no-confusion
+# sentence beside written equalities, kore.k section 5, injEqNoModel and injEqOpen). Where it
+# neither decides a no model nor separates every pair, a value end becomes the ticket
+# KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket). `reaches` by krust 48414cea98 krun of
+# kdwholeinj 6b7637902b's kore.k at nice 19 on the desktop (desk-kc), read by answer.ts --expect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4542-wholeinj-ctor-eqs-injective-unapplied-undecided/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): k's written injectivity beside k(a) = c and k(b) = c with a and b not written apart; the text has a model (end.toml's), in which the written sentences together force a = b, a fact no single sentence writes. The whole-text check leaves the pair open ((ii): the arguments neither one term nor written apart) and the value end {d} becomes the ticket, never a value where kore.k does not decide what the written sentences imply; closed forward by a check that decides the forced equality"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
+
+# WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
+# a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
+# naming the general member of an overload family (c113's :21, c and Q; each twin's apart sentence of sumEE
+# and c) beside its overload axiom, an equality with variables whose left side applies that member, so
+# the whole-text check leaves the sentence open (case (iv): two valuations of one sentence may equate
+# terms a written no-confusion keeps apart, and the check does not read sentences with variables) and
+# the value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED. Each text has a model (its end.toml's argument),
+# so these are value-to-ticket flips, no value against an end: closed forward by a reading of an
+# overload axiom's valuations against the written apart sentences (a question for k-rust-a8).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c113-t407-not-meet-closed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c and Q written apart (:21) beside the overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1) (:23, :24), equalities with variables a side of which applies Q: the whole-text check leaves them open ((iv)) and the value end {c} becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4531-t197written-twin-covered-lower/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "sumEE and c written apart (:21) beside the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) (:24), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4534-t197written-twin-two-injections/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4134's twin: sumEE and c written apart (:23) beside the overload axiom (:26), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end {c} becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4535-t197written-twin-inj2-term/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4135's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4536-t197written-twin-ovldown-inj2/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+# The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
+# t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
+# (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there
+# as it replaces kore.k's, so by argument (unmeasured, WHOLEINJ2) the twin no longer tells the two
+# apart. Their recorded kills stand (the owner's MUTANTS rule) until kink.lock's re-record; no mutation
+# waiver is written here, since check.py's end-defaults check reads a mutant at kk:t197-overload-ctor
+# for c4532's and c4533's defaults. t407-distinct-taken keeps c4532-t197written-twin-covered-down,
+# which still answers its value {c} (WHOLEINJ2's desk-kc).
+
+[[waiver]]
+check = "mutation"
+mutation = "injguard-written-no-confusion-ignored"
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "survivor, needs killer (WHOLEINJ): its killer was c4512, whose no model the whole-text check (injEqNoModel) now decides before the run reaches k(a), so the head and the mutant both answer nomodel(kk:t836-written-facts-no-denotation) there (the mutant of the whole-text check, wholeinj-check-dropped, answers the site guard's KK-EQ-CTOR-NOCONF at c4512: WHOLEINJ's desk-kc of ab4750190a). Wherever the whole-text check decides a no model it decides it for both; wherever it leaves a pair open, the mutant's value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED, a ticket as the head's is, which no control's end states; where it separates every pair (c4530) the mutant's value is the end. A killer needs a text whose contradiction the whole-text check leaves silent (a written no-confusion beside an equality of a form section 5 does not read, which the run's equation reader takes) while the site guard holds at a reached equation; none is written yet. WHOLEINJ3 (1e7dcb2638's desk-kc): the guard is still reached on a consistent text, c4530 answering KK-EQ-CTOR-NOCONF, whose one source is ctorConfVal at writtenBy(eqHolds); so the guard stays, and c4530 does not kill this mutant (the mutant's {c} is c4530's end)"
 
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
@@ -658,34 +758,62 @@ cites = "kk:t491-anywhere-production-value"
 ticket = "KK-EQ-OFF-FORM"
 reason = "the step go() => done(idx(a, cons(inj(1), nil))) applies in every model and its right side is final, so the end is that finals (end.toml's argument; t491 [ruling.kore] (2)); beside the text's sentences no reader of kore.k takes, CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM instead of the bare value, as main f18493b5e6 does; closed forward"
 
-# GATEJUDGE (2026-12-03): the two texts kink's base3 at main a7efc85544 found ticketed by the same gate,
-# each judged right by meaning (k-rust-a8's ruling (1) of 2026-12-02: an unread sentence applying a
-# constructor on the end's path answers the ticket, a no-junk sentence listing it aside).
-# t413: the start a() is the end; \equals{SortA{}, R}(inj{SortA{}, SortA{}}(a()), a()) equates a() with
-# another term, and \equals{SortB{}, R}(inj{SortA{}, SortB{}}(a()), b()) applies a too. No reader takes
-# either: ctorEquality reads a side applying a symbol with no sort argument, never an injection's.
-# Support: a reader of an equation between injection applications at a pair no subsort sentence writes,
-# taking it as an equality of that instance of inj (t413 (2)), so that it applies no a.
+# GATEJUDGE (2026-12-03) found t413 and t421 ticketed by CTORPREM3's gate; since GATEREAD2 kore.k reads
+# t413's injection equations (rules [gateread2-inj-eq-same] and [gateread2-inj-eq-basis]) and t421's
+# \next sentence where its rule implies it (rule [gateread2-next-implied]), and both reach their ends,
+# {a()} and {b()} (GATEREAD3: krust 48414cea98 krun of the desktop kcompile of kdgateread 7f61c58283,
+# answer.ts --expect), so their expectation waivers are gone.
+#
+# GATEREAD2's ticketed controls (k-rust-a8's GATEREAD rulings of 2026-12-04), each a ticket against
+# its end, no value. `reaches` by the same krun, answer.ts --expect (GATEREAD3).
+# c4561: t413's remainder bears (a() = \bottom beside b's one-value sentence): no model, ticket.
 [[waiver]]
 check = "expectation"
-program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+program = "native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t413-inj-no-subsort-pair"
 ticket = "KK-EQ-OFF-FORM"
-reason = "no rewrite axiom is written, so the start a() is final and the end is finals {a()} in every model (t413 [ruling] (5)); kore.k reads neither equation of the text, which apply a under inj at a pair no subsort sentence writes, and one of which equates a() with inj{SortA{}, SortA{}}(a()): CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at a(), the start; closed forward"
+reason = "a() = \\bottom makes inj{A, B}(a()) empty whatever inj{A, B} is, so inj{A, B}(a()) = b() makes b() empty against b's one-value sentence: the end is nomodel(kk:t413-inj-no-subsort-pair) (end.toml's argument); a has no written existence basis (function{}() gives at most one value), so rule [gateread2-inj-eq-basis] leaves the sentence unread, no whole-text check decides the remainder, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
 
-# t421: the start a() steps to b(), the end; \implies{SortS{}}(a(), \next{SortS{}}(b())) applies a and b
-# and no reader takes it (formTicket's connective). Such a form can leave a text no model (a \next
-# into a set the rewrite axioms' closure never reaches), so the gate at a() is right.
-# Support: a reader of \implies(P, \next(Q)) that checks, against the closure at P's sort (t02 (2)),
-# that every element of P has a successor in Q (here a => b's), and decides the no model otherwise.
+# c4562: c4561 without a() = \bottom: the text has a model and the end is {a()}, but the remainder is
+# not discharged by a written basis and no whole-text check decides it: ticket.
 [[waiver]]
 check = "expectation"
-program = "texts/t421-next-control/kore-k.toml"
+program = "native/controls/c4562-gateread2-t413-inj-no-basis/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-EQ-OFF-FORM"
+reason = "no rewrite axiom is written, so the start a() is final and the end is {a()} in every model (end.toml's argument); the remainder of inj{A, B}(a()) = b(), b() non-empty implies a() non-empty, has no written existence basis of a to discharge it (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413) and no whole-text check of kore.k decides it, so the sentence stays unread and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(): a value-to-ticket point, no wrong value"
+
+# c4564: Q empty by a written fact (c() = \bottom): no model by the sentence alone, ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4564-gateread2-t421-next-into-empty-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t421-next-control"
 ticket = "KK-EQ-OFF-FORM"
-reason = "a => b gives e_a the one successor e_b, which has none, so the end is finals {b()} in every model (t421 [ruling] (5)-(6)); kore.k does not read the sentence \\implies(a(), \\next(b())), which applies a and b, and CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at a(), the start; closed forward"
+reason = "c() = \\bottom makes \\next(c()) empty, so \\implies(a(), \\next(c())) makes a() empty against a's one-value sentence: the end is nomodel(kk:t421-next-control) (end.toml's argument; k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, no closure used); c() has no value, so rule [gateread2-next-implied] does not read the sentence, the rule a => c() is the sentence's own sides so the closure check gr2NextNoModel finds no head apart, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
+
+# The two mutants of gr2Keep that c4561 and c4564 kill by value, each a value where kore.k answers a
+# waived ticket (the waived-kill rule, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1; krust
+# 48414cea98 krun of each mutant's own desktop kcompile, answer.ts --expect, GATEREAD4). kink-flow
+# counts a waived program towards no kill, so each mutation waiver stands while its control's
+# expectation waiver does and lapses into that control's kill when it goes.
+[[waiver]]
+check = "mutation"
+mutation = "gateread2-inj-basis-dropped"
+while_waived = ["native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel/kore-k.toml"]
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-EQ-OFF-FORM"
+reason = "depends on c4561's waived expectation: taken, rule [gateread2-inj-eq-basis] reads inj{A, B}(a()) = b() whatever a's value, a() evaluates to \\bottom and the answer is done of the empty set, a value against c4561's end nomodel(kk:t413-inj-no-subsort-pair) and against kore.k's KK-EQ-OFF-FORM; at c4560 and c4562 the mutant answers as kore.k does, so no unwaived program tells the two apart"
+
+[[waiver]]
+check = "mutation"
+mutation = "gateread2-next-q-unvalued"
+while_waived = ["native/controls/c4564-gateread2-t421-next-into-empty-nomodel/kore-k.toml"]
+cites = "kk:t421-next-control"
+ticket = "KK-EQ-OFF-FORM"
+reason = "depends on c4564's waived expectation: taken, rule [gateread2-next-implied] reads \\implies(a(), \\next(c())) whatever c's value, a() steps into c(), which is \\bottom, and the answer is done of the empty set, a value against c4564's end nomodel(kk:t421-next-control) and against kore.k's KK-EQ-OFF-FORM; at c4563 the mutant answers as kore.k does, so no unwaived program tells the two apart"
 
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
@@ -980,23 +1108,6 @@ cites = "kk:t296-total-silent-hook"
 ticket = "KK-WAVE0-S2-ADD-EQ"
 reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
 
-# c3634 (KDHOURS3, k-rust-a8's soundness ruling of 2026-11-30 on rule t405-int-ctor-unnamed): the
-# equation 5 = c() names c's value with c on its right side, so c() is 5 in every model and the end is
-# {k(6)}, strict. kore.k does not read what this sentence says of c. From KDHOURS3 it answered
-# KK-WAVE0-S2-ADD-ARG at plus's argument; since CTORPREM3 the constructor gate meets c() first, the
-# sentence being unread (ctorEquality reads no \dv side) and applying c on the step's right side,
-# and answers KK-EQ-OFF-FORM (GATEJUDGE 2026-12-03, kink base3 at main a7efc85544; the gate is right:
-# the sentence equates c() with another term, a8's ruling (1) of 2026-12-02). Support: a reader of an
-# equation \dv = c() at a hooked sort that gives c() the \dv's value, which would also lift the
-# argument ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-EQ-OFF-FORM"
-reason = "the equation 5 = c() gives c() the one integer 5 in every model, whatever t400's reading, so plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what a sentence that mentions c says of c's value, and CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM at c(), which that unread sentence applies"
-
 # c3635 (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an
 # attribute that adds a sentence is mentioned): hadd, hooked INT.add, carries unit{}(e()), and the
 # unit convention's law hadd(K, e()) = K makes e() the integer 0 in every model, so the end is {k(1)},
@@ -1026,21 +1137,23 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
 
-# The kills of t405-int-ctor-lhs-only-taken (c3634, c3635) and t405-int-ctor-unit-unmentioned-taken
-# (c3635) count by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each
-# mutant answers a value, {k(plus(c(), 1))} or {k(plus(e(), 1))}, that differs by meaning from the
-# control's end, {k(6)} or {k(1)}, where kore.k answers a ticket under the control's expectation
-# waiver (krust krun of each mutant's own kcompile and answer.ts --expect: KDHOURS3 at c3634, KDHOURS4
-# at c3635 for the unit mutant; the lhs-only mutant at c3635 by the rules, not built).
+# The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
+# the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
+# value, {k(plus(e(), 1))}, that differs by meaning from the control's end, {k(1)}, where kore.k
+# answers a ticket under the control's expectation waiver (krust krun of the unit mutant's own
+# kcompile and answer.ts --expect, KDHOURS4 at c3635; the lhs-only mutant at c3635 by the rules, not
+# built). c3634 is no longer one of them: since GATEREAD kore.k reads 5 = c() (rule
+# [gateread-dv-ctor-hold]) and reaches c3634's end {k(6)} (GATEREAD2, desktop krust kcompile of
+# kdgateread fac5aead76, answer.ts --expect), so its expectation waiver is gone.
 # kink-flow counts a waived program towards no kill, so each mutation waiver stands while its
 # controls' expectation waivers do (`while_waived`) and lapses into their kill when they go.
 [[waiver]]
 check = "mutation"
 mutation = "t405-int-ctor-lhs-only-taken"
-while_waived = ["native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml", "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
+while_waived = ["native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
 cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3634 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, 5 = c() naming c() with c off an equation's left side, where kore.k answered KK-WAVE0-S2-ADD-ARG under c3634's expectation waiver (KDHOURS3, before CTORPREM3; since CTORPREM3 the gate at c() answers KK-EQ-OFF-FORM there, and the mutant's answer at c3634 is not re-measured: GATEJUDGE 2026-12-03); c3635 the same against {k(1)}; kink-flow counts a waived program towards no kill, so this waiver stands while those expectation waivers do, and lapses into their kill when kore.k reads what the sentence says of c"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c3635 alone: there the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e. c3634 kills it no longer: since GATEREAD kore.k reads 5 = c() and holds it as c's written equation (rule [gateread-dv-ctor-hold]), so c() evaluates to 5 before the unnamed-argument test is asked, and under the mutant too, which edits that test only; the mutant gives k(6) at c3634, its end (by the rules, not built)"
 
 [[waiver]]
 check = "mutation"
@@ -1251,7 +1364,7 @@ program = "native/controls/c1311-float-rat2float-overflow/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); kore.k's fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); since FLOATSUP4 kore.k writes those two infinities in K (rule t537-above-range-overflow-to-infinity), but at MAX plus a quarter ulp, inside the range, its fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT, and the run answers that ticket (FLOATSUP4, krust at main f9e2574b24 krun of kore.k at kdfloatsup4, answer.ts --expect)"
 
 [[waiver]]
 check = "expectation"
@@ -1947,14 +2060,23 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # except that every symbol it would mark at a sort whose declaration carries hook{}(..) is left
 # unmarked, whatever its attributes (result-sort-hook, FORMRW-3: the sort hook fixes the sort's
 # elements, kk:t405-hook-attribute D; no attribute of such a symbol states that it generates one,
-# kk:t396-ctor-attribute-alone (13)), and takes no hypothesis; a final's `metrics` counts them. A vacuous start (c08, c10) ends with no final. The binding
+# kk:t396-ctor-attribute-alone (13)), and takes no hypothesis. The declarations it marks or leaves
+# are the binding's (crates/k-rust-napi, form_rewrites; the adapter's header, step 0); an answer
+# whose text it marked nothing in lists no assumes. A final's `metrics` counts the rewrites. A vacuous start (c08, c10) ends with no final. The binding
 # (KORE_K_BINDING, the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built from main
 # 9bca8260cf, which kink's refill at main 2ca4957978 ran all three legs on) makes both rewrites and reads
-# every term. Its identity is the two adapter files,
-# the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
-# KORE_K_KRUST_DEFINITION), so the answer's text is a function of it, and `env` KORE_K_BINDING,
-# whose file kink digests (as krust-direct's row does), so a rebuilt binding is another build of the
-# leg and its answers are asked again; kore.k's own sentences do not enter the answer. time_ms is
+# every term. Its backend calls are memoized one by one (`calls`; kink-flow README, "Memoized backend
+# calls"): the server's start, each simplify and each execute, and each kore-exec search, are each a
+# write-once record in answers-l2/, keyed by `calls.identity` (adapters/reference-k-direct-run.mts,
+# the run side that starts each process and shapes its reply, and the pin), by the bytes of the
+# call's session (DEF as run, MODULE, and the host's memory guard and stack limit, on which a reply
+# depends) and by the bytes of its session's requests up to it. The leg's own work runs live on every
+# compare and derives the answer from those replies. Its `identity`, the two adapter files, the pin
+# and kore-syntax.k, whose grammar reads each final at KorePattern (through KORE_K_KRUST_DEFINITION),
+# keys the answer note kink keeps beside the calls, which lists an answer that moved and decides no
+# status. The binding (KORE_K_BINDING) is in no key: a rebuilt binding derives the answers again from
+# the same records, and a call is made again only where the text run or a request changed; kore.k's
+# own sentences do not enter the answer. time_ms is
 # 300000: a reference run of a kompiled case takes
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
@@ -1969,8 +2091,9 @@ command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 2048
-identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
+calls = { identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
@@ -1997,7 +2120,9 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # re-keys that leg's answers alone. krust-direct.pin describes that build (its features
 # and its Z3) for a reader and keeps no digest. With the two adapter files and kore-syntax.k, whose
 # grammar reads each final at KorePattern (as L2's identity has it).
-# No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
+# Its answers are committed records in answers-krust/ (kink-flow README, "Committed answer
+# records"), keyed by that identity, so a rebuilt binding asks each of them again; krust answers a
+# case in about a second (measured 2026-11-28). time_ms
 # defaults to [budget] time_ms; krust's own depth and breadth bounds (the adapter's DEPTH and
 # BREADTH) stop a run that keeps stepping. Its pair claim with reference-k-kore-k is the [[check]] l3-agrees-with-l1 below.
 # The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
@@ -2022,6 +2147,7 @@ command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
 memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
+answers = "answers-krust/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # The LLVM leg (adapters/llvm-direct.mts; owner's decision, a8 2026-11-29, from kink's bisection on
@@ -2062,13 +2188,20 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site
 # in the matching log, and the arm's shape in DEF as written, read through the binding;
 # MATCHING_REFUSALS: t421, c651, c450-c452, c652, c27, c28, c18, c403, c93, c94, c36, c680); any
-# other matching abort still gives no answer. Its identity is the two adapter files,
-# the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
-# the binding's .node file (the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built
-# from main 9bca8260cf, as KORE_K_BINDING's: kink's refill at main 2ca4957978 ran the leg on it, and
-# it carries e1's identity functions the leg's tests need), apart from KORE_K_BINDING
-# and KRUST_DIRECT_BINDING so that the L2 and L3 identities
-# do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
+# other matching abort still gives no answer. Its backend calls are memoized one by one (`calls`, as
+# L2's): the build (llvm-kompile-matching, then llvm-kompile) and the interpreter's run from the
+# start, one session started from the text built under the host's memory guard and the run's stack
+# limit, are each a write-once record in answers-llvm/, keyed by `calls.identity`
+# (adapters/llvm-direct-run.mts, the run side that starts each process and shapes its reply, and the
+# pin), by the session's bytes and by the bytes of its requests up to the call. The leg's own work
+# runs live on every compare and derives the answer from those replies. Its `identity`, the two
+# adapter files, the pin and kore-syntax.k (as L2's), keys the answer note kink keeps beside the
+# calls. The binding is LLVM_DIRECT_BINDING, this leg's own variable naming the binding's .node file
+# (the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built from main 9bca8260cf, as
+# KORE_K_BINDING's: kink's refill at main 2ca4957978 ran the leg on it, and it carries e1's identity
+# functions the leg's tests need), apart from KORE_K_BINDING and KRUST_DIRECT_BINDING; it is in no
+# key: a rebuilt binding derives the answers again from the same records, and a call is made again
+# only where its rewrites change the text built or the start. Measured 2026-11-29: a control
 # answers in about 3 s (codegen included). memory_mb is 2048, from the same measurement as L2's.
 [[implementation]]
 name = "llvm-direct"
@@ -2076,8 +2209,9 @@ command = ["bun", "adapters/llvm-direct.mts"]
 given = "inputs"
 time_ms = 600000
 memory_mb = 2048
-identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
+identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"] }
 answers = "answers-llvm/"
+calls = { identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal

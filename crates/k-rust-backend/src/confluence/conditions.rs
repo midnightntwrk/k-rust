@@ -16,11 +16,19 @@
 //! - **complementary literals**: a Boolean atom required true by one conjunct and false by another
 //!   (`N >Int M` beside `N <=Int M`, `notBool B` beside `B`). Comparisons are read up to their
 //!   arithmetic identities (`a >Int b` is `b <Int a`, `a <=Int b` is `notBool (b <Int a)`,
-//!   `a =/=Int b` is `notBool (a ==Int b)`), so the conjunction holds on no instance;
+//!   `a =/=Int b` is `notBool (a ==Int b)`), so the conjunction holds on no instance. Two such
+//!   literals both under `\not` (`\not(P)` beside `\not(notBool P)`) state only that the term is
+//!   not exactly `true` and not exactly `false`, which a term of several elements holds: they are
+//!   complements only where the term denotes at most one element, read as for `A ==K A` below;
 //! - **atoms true on every instance where they are defined**: `K in keys(M)` (`SET.in` of
 //!   `MAP.keys`, or `MAP.in_keys`) where `K` is the key of an entry of the map term `M`, and
 //!   `A ==K A`. Required false, such an atom makes the conjunction false wherever it is defined,
-//!   and undefined elsewhere: a condition holds only where it is defined and true;
+//!   and undefined elsewhere: a condition holds only where it is defined and true. Under `\not`
+//!   it is refuted only where the term it reads twice denotes at most one element: application
+//!   is pointwise (kk:t32-keq-ite for `==K`), so over a term of several elements the atom is
+//!   `true` and `false` both, which is not `true`. That rests on kk:t400-ctor-functional's
+//!   `one-value` at a constructor and on kk:t440-hookless-token-dv's sentence (b) at a hookless
+//!   literal, which the check, taking no reading, does not take;
 //! - **integer bounds**: the conjuncts that compare one integer term, the *key*, up to literal
 //!   offsets (`key +Int c`, `c +Int key`, `key -Int c`, nested), with an integer literal state
 //!   that the key lies in an interval with optional ends minus finitely many points. `Int` is the
@@ -73,7 +81,15 @@
 //!   conjunction holds: it is `ceil_free`, another conjunct requires the same atom, or its only
 //!   partial subterms are integer quotients and remainders by divisors another conjunct states
 //!   nonzero (`X /Int Y` beside `\not(\equals(Y, 0))`, the definedness the simplifier states for
-//!   a condition as a sibling conjunct);
+//!   a condition as a sibling conjunct). Defined is not one element: a `\not` of a literal whose
+//!   term denotes several elements holds as well (the term is not exactly `true`), and the
+//!   negated literal read of it is then a claim about one of them. The complementary literals
+//!   and the atoms true wherever defined above ask the term's one element. Known gap: the integer
+//!   bounds and the linear integer arithmetic read a `\not` comparison as the negated comparison
+//!   of one valuation of its atoms without asking it, so `\not(f(c) ==Int f(c))` (the form
+//!   `a - a` cancels) or `\not(A <Int 5)` beside `\not(A >=Int 5)`, over an `A` holding a
+//!   constructor resting on kk:t400-ctor-functional's `one-value` or a hookless literal
+//!   (kk:t440-hookless-token-dv's sentence (b)), is refuted taking neither reading;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -633,7 +649,9 @@ fn literals_contradictory(
     facts: &Definedness,
     conjuncts: &[Predicate],
 ) -> bool {
-    let mut seen = FxHashMap::<Atom, bool>::default();
+    // Each atom with each polarity it is required with, and whether a literal not under `\not`
+    // requires it so.
+    let mut seen = FxHashMap::<(Atom, bool), bool>::default();
     // A literal under `\not` holds also where its term is undefined: it is read only where the
     // term is shown defined wherever the conjunction holds (`Definedness`), or a literal not
     // under `\not` requires the same atom.
@@ -641,33 +659,42 @@ fn literals_contradictory(
         .iter()
         .filter_map(|conjunct| {
             let (term, polarity) = literal(definition, conjunct)?;
-            let defined = !matches!(conjunct, Predicate::Not(_)) || facts.defined(&term);
+            let negated = matches!(conjunct, Predicate::Not(_));
+            let defined = !negated || facts.defined(&term);
             let (atom, polarity) = atom(&term, polarity);
-            Some((atom, polarity, defined))
+            Some((term, atom, polarity, defined, negated))
         })
         .collect::<Vec<_>>();
     let shown = read
         .iter()
-        .filter(|(_, _, defined)| *defined)
-        .map(|(atom, _, _)| atom.clone())
+        .filter(|(_, _, _, defined, _)| *defined)
+        .map(|(_, atom, _, _, _)| atom.clone())
         .collect::<rustc_hash::FxHashSet<_>>();
-    for (atom, polarity, defined) in read {
+    for (term, atom, polarity, defined, negated) in read {
         if !defined && !shown.contains(&atom) {
             continue;
         }
-        if !polarity && holds_where_defined(&atom) {
+        // Asked last, where the literal is otherwise refuted: a refutation not made rests on no
+        // reading.
+        if !polarity && holds_where_defined(&atom) && (!negated || identity_read(&atom)) {
             return true;
         }
         if polarity && fails_where_defined(&atom) {
             return true;
         }
-        match seen.get(&atom) {
-            Some(known) if *known != polarity => return true,
-            Some(_) => {}
-            None => {
-                seen.insert(atom, polarity);
-            }
+        // A literal not under `\not` states its term exactly `true` or exactly `false`, so with
+        // the other polarity required by any literal it is refuted. Two literals under `\not`
+        // state only that the term is not exactly `true` and not exactly `false`, which a term
+        // denoting both holds (application is pointwise, so an operand of several elements gives
+        // one): they are complements only where the term denotes at most one element, asked
+        // last as above. The two terms differ at most in a negation or the comparison identities
+        // ([`atom`]), so they hold the same operands and one is asked for both.
+        if let Some(plain) = seen.get(&(atom.clone(), !polarity))
+            && (*plain || !negated || term.at_most_one_element_read())
+        {
+            return true;
         }
+        *seen.entry((atom, polarity)).or_default() |= !negated;
     }
     false
 }
@@ -2238,7 +2265,13 @@ fn atom(term: &Term, polarity: bool) -> (Atom, bool) {
     }
 }
 
-/// Whether the atom is true on every instance where it is defined.
+/// Whether the atom is true on every instance where it is defined, at least: `true` is among its
+/// values wherever it has one. Each such atom reads one term twice (`A` in `A == A`, `K` in `K in
+/// keys(K |-> V M)`), and a symbol applied to a set of elements is the union of its applications
+/// to each (introduction-to-matching-logic.tex:704-715), so where that term denotes several
+/// elements the atom denotes `true` and `false` both ([`identity_read`]). Its being false
+/// (`\equals(a, false)`, or `notBool a` true) is refuted either way: `{false}` is never its
+/// value. Only its not being true (`\not(a)`) needs it to be exactly `true`.
 fn holds_where_defined(atom: &Atom) -> bool {
     match atom {
         Atom::Equal(left, right) => left == right,
@@ -2253,7 +2286,28 @@ fn holds_where_defined(atom: &Atom) -> bool {
     }
 }
 
-/// Whether the atom is false on every instance where it is defined.
+/// Whether an atom [`holds_where_defined`] is exactly `true` wherever it is defined, asking the
+/// readings that state where it rests on them: the term it reads twice denotes at most one
+/// element (`Term::at_most_one_element_read`), which rests on kk:t400-ctor-functional's
+/// `one-value` at a constructor no written sentence states one value of and on
+/// kk:t440-hookless-token-dv's sentence (b) at a hookless literal (a8 2026-12-02 KEQUAL: `==K`
+/// is pointwise, kk:t32-keq-ite). The check runs in a withholding scope
+/// (`ReadingScope::withholding_outside_runs`), so there a term holding either answers no and the
+/// `\not` of the atom is not refuted, which holds in every reading.
+fn identity_read(atom: &Atom) -> bool {
+    match atom {
+        Atom::Equal(term, _) => term.at_most_one_element_read(),
+        Atom::Other(term) => match hooked(term) {
+            Some(("SET.in" | "MAP.in_keys", [key, _])) => key.at_most_one_element_read(),
+            _ => true,
+        },
+        Atom::Less(..) => true,
+    }
+}
+
+/// Whether the atom is false on every instance where it is defined. `A <Int A` is: whatever
+/// elements `A` denotes, the pair of one element with itself is `false`, so `true` alone is never
+/// its value, and no reading is asked.
 fn fails_where_defined(atom: &Atom) -> bool {
     matches!(atom, Atom::Less(left, right) if left == right)
 }

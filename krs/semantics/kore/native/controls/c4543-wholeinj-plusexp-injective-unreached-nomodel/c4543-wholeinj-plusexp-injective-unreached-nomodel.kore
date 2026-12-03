@@ -1,0 +1,22 @@
+[]
+module C4543-WHOLEINJ-PLUSEXP-INJECTIVE-UNREACHED-NOMODEL
+  // native/controls/c4511-t330fix-plusexp-injective-nomodel's text, line for line (its start differs: inj(5), which applies no plusExp)
+  // so a bare :N is the same line here and in c4511
+  sort SortExp{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  hooked-symbol Lbl'UndsPlus'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), total{}()]
+  // plusExp: anywhere, functional and injective, no function{}() and no constructor{}() (kore.txt:20)
+  symbol LblplusExp{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("plusExp")]
+  symbol LblplusInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), symbol'Kywd'{}("plusInt")]
+  // kore.txt:40, 46
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortInt{}, SortExp{}} (From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'UndsPlus'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  // kore.txt:114, 116: plusExp's functional axiom and its no confusion with itself
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LblplusExp{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (LblplusExp{}(X0:SortExp{}, X1:SortExp{}), LblplusExp{}(Y0:SortExp{}, Y1:SortExp{})), LblplusExp{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // kore.txt:130, the overload axiom
+  axiom{R} \equals{SortExp{}, R} (LblplusExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{}),inj{SortInt{}, SortExp{}} (K1:SortInt{})), inj{SortInt{}, SortExp{}} (LblplusInt{}(K0:SortInt{},K1:SortInt{}))) [symbol-overload{}(LblplusExp{}(),LblplusInt{}())]
+  // kore.txt:315-334, plusInt(I1, I2) => I1 +Int I2
+  axiom{R} \implies{R} (\and{R}(\top{R}(), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarI1:SortInt{}), \and{R} (\in{SortInt{}, R} (X1:SortInt{}, VarI2:SortInt{}), \top{R} ()))), \equals{SortInt{},R} (LblplusInt{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} (Lbl'UndsPlus'Int'Unds'{}(VarI1:SortInt{},VarI2:SortInt{}), \top{SortInt{}}()))) [UNIQUE'Unds'ID{}("1bbad02046862628943cd7e9727d08cf3d04c46fbbf62d9602568ca75e3e5a8d")]
+endmodule []

@@ -2744,12 +2744,7 @@ impl<'a> Matcher<'a> {
                 let overload_row = self.separated_by_overload_row(&reason);
                 let anywhere_production = match &reason {
                     FailReason::DifferentSymbols(clash) if !overload_row => {
-                        if crate::term::head::anywhere_production_clash(clash.left(), clash.right())
-                        {
-                            Some(crate::term::ValueReadings::default())
-                        } else {
-                            self.anywhere_forms_apart(clash.left(), clash.right())
-                        }
+                        self.anywhere_apart(clash.left(), clash.right())
                     }
                     _ => None,
                 };
@@ -2898,6 +2893,20 @@ impl<'a> Matcher<'a> {
             })
         } else {
             None
+        }
+    }
+
+    /// Whether `left` and `right`, roots that differ, are a free constructor's application and
+    /// an anywhere production's that kk:t818-kore-anywhere-apart (7) separates under
+    /// `congruence-apart`: by disjoint classes of side roots
+    /// (`head::anywhere_production_clash`, resting on nothing more) or, in one bounded class, by
+    /// root forms ([`Self::anywhere_forms_apart`]). `Some(readings)` where they are apart,
+    /// `readings` being the value readings the apartness rests on beside `congruence-apart`.
+    fn anywhere_apart(&self, left: &Term, right: &Term) -> Option<crate::term::ValueReadings> {
+        if crate::term::head::anywhere_production_clash(left, right) {
+            Some(crate::term::ValueReadings::default())
+        } else {
+            self.anywhere_forms_apart(left, right)
         }
     }
 
@@ -3191,9 +3200,32 @@ impl<'a> Matcher<'a> {
             }
             return self.defer(pattern, subject);
         }
+        // An implication's subject whose root is fixed as an anywhere production's normal form,
+        // against a free constructor's application: the root policy compares no such subject's
+        // root there (Q7), but the pair is the one kk:t818-kore-anywhere-apart (7) decides, as it
+        // does for a rule's pattern against a fixed root ([`Matcher::run`]) and for a subject whose
+        // root is not fixed (above). Where the two are apart by root classes or by root forms
+        // ([`Matcher::anywhere_apart`]), the pair is held as that clash is, deciding nothing until
+        // the match asks `congruence-apart` (with the value readings the apartness rests on). The
+        // forms close over every step an anywhere equation may take of any instance, so the
+        // apartness relies on nothing the normal-form evidence states. Two sorts no instance
+        // makes one are left to the policy, whose refutation rests on no reading.
+        if self.mode == MatchMode::Implies
+            && is_equation_head(subject_head)
+            && sort_relation(&pattern.sort(), &subject.sort()) != SortRelation::Distinct
+            && let Some(values) = self.anywhere_apart(&pattern, &subject)
+        {
+            self.anywhere_clash.get_or_insert((
+                FailReason::DifferentSymbols(crate::term::head::HeadClash::anywhere_forms(
+                    pattern, subject,
+                )),
+                values,
+            ));
+            return Ok(());
+        }
         let policy = matcher_root_policy(
             self.mode,
-            pattern_head(self.mode, self.definition, &pattern),
+            pattern_head(self.mode, self.definition, &mut self.normal_forms, &pattern),
             subject_head,
             &MatchedPair {
                 definition: self.definition,
@@ -5222,19 +5254,53 @@ fn pattern_reading(mode: MatchMode) -> PatternReading {
 
 /// The classification of a pattern's root that [`matcher_root_policy`] reads. `Evaluate` reads an
 /// equation's left-hand side as the values it denotes: an equation-head application that denotes
-/// one ground term, whose instance-normal token the load recorded, is that normal form, fixed by
-/// the evidence an equal subject would carry ([`RecordedPatterns`]); every other root is read up
-/// to equations. The other modes read the pattern as [`pattern_reading`] says.
+/// one ground term, whose instance-normal token the load recorded or which the matcher's evidence
+/// for an equal subject shows normal, is that normal form, fixed by the evidence an equal subject
+/// carries ([`GroundPatterns`]); every other root is read up to equations. The other modes read
+/// the pattern as [`pattern_reading`] says.
 fn pattern_head<'t>(
     mode: MatchMode,
     definition: Option<&BackendDefinition>,
+    subject_forms: &mut SubjectNormalForms<'_>,
     pattern: &'t Term,
 ) -> Head<'t> {
     match (mode, definition) {
-        (MatchMode::Evaluate, Some(definition)) => {
-            classify_value(pattern, &mut RecordedPatterns(definition))
-        }
+        (MatchMode::Evaluate, Some(definition)) => classify_value(
+            pattern,
+            &mut GroundPatterns {
+                recorded: RecordedPatterns(definition),
+                subject: subject_forms,
+            },
+        ),
         _ => classify_pattern(pattern_reading(mode), pattern),
+    }
+}
+
+/// The evidence for an equation-head application written in an equation's left-hand side:
+/// the load's record ([`RecordedPatterns`]), and past it, for a ground application the record
+/// holds no token of, the matcher's own evidence for an equal subject ([`SubjectNormalForms`]).
+/// A ground term is its own only instance, so what the instance-normal scan shows of an equal
+/// subject is a fact of the one value the pattern denotes, and the two sides of a match read one
+/// ground term alike. The load records tokens taking no reading, so a ground normal form whose
+/// scan rests on one has no token: `seq(b, a)`, where an anywhere side `seq(seq(S1, a), S3)` is
+/// refuted only by the constructor `b` against the production `seq`, kk:t818-kore-anywhere-apart's
+/// `congruence-apart` (its (7)). The run's scan asks that reading in the run's mode (recorded in
+/// default mode, a stop in strict mode, withheld outside a run), as it does for the equal subject.
+/// The critical-pair join (`settled` evidence) reads the record alone.
+struct GroundPatterns<'d, 's, 'a> {
+    recorded: RecordedPatterns<'d>,
+    subject: &'s mut SubjectNormalForms<'a>,
+}
+
+impl NormalForms for GroundPatterns<'_, '_, '_> {
+    fn evidence(&mut self, application: &Term) -> Option<NormalEvidence> {
+        self.recorded.evidence(application).or_else(|| {
+            if self.subject.settled.is_none() && application.attributes().variables.is_empty() {
+                self.subject.evidence(application)
+            } else {
+                None
+            }
+        })
     }
 }
 

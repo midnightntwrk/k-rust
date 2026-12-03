@@ -28,8 +28,8 @@
 // rewrites, which the backend needs to run the text as it is meant (below), stop on a text, the
 // server is still given DEF after the rewrites made before the refused one (each keeps DEF's
 // meaning, and 0c's hypothesis is never among them), only to load it: a refusal is
-// backend-refused, its words first, then the text it was given and step 0's reason (n21, n22,
-// n26 and n31, which k-rust finds invalid and step 0c stops on, ErrorVerify); a load is
+// backend-refused, its words first, then the text it was given and step 0's reason (the test's
+// n21-load-refused, ErrorVerify); a load is
 // could-not-apply adapter-refused with the binding's reason, saying the server loads DEF, so that
 // the rewrite of the adapter's own, not the backend, stops the run. The adapter answers by itself
 // only where it can form no request at all, and then says so, adapter-refused, never as a verdict
@@ -81,6 +81,11 @@
 //      equates: c113-t407-not-meet-closed) stops step 0 as above: the server is given DEF after
 //      0a and 0b, and where it loads, the answer is adapter-refused with the binding's reason,
 //      which names the sentence.
+//      Which declarations the rewrite marks, which it leaves and which texts it refuses are the
+//      binding's, documented with it (crates/k-rust-napi: src/form_rewrites.rs, README.md's
+//      markFreeConstructors, and typescript/index.ts's KoreHypothesisRewrite and KoreSymbolLeft):
+//      the adapter takes the rewrite as the binding gives it, and what it relies on is the
+//      binding's report (`hypothesis`, and `left` with each symbol's mark), as above.
 //      The answer records the rewrites: a final's `metrics` counts them (formMetrics, reported by
 //      kink and compared by no view here), the reason of every other answer given after them ends
 //      with the same counts, and the evidence line (below) holds the lists in full.
@@ -255,9 +260,20 @@
 // `store`): the file it resolves to (realpath) must be the one the pinned store's bin/kore-rpc,
 // resp. bin/kore-exec, resolves to, whatever path names it; so a K_KORE_RPC naming
 // kore-rpc-booster, another build, or another oracle exits 2, so the leg runs one server only. Its
-// identity names one environment variable, KORE_K_BINDING, whose file kink digests: the binding
-// makes step 0's rewrites, so a rebuilt binding is another build of the leg. None found, the pin's K
-// absent, DEF absent, or KORE_K_BINDING / KORE_K_KRUST_DEFINITION unset: {"end": "unavailable"}.
+// binding is the .node file KORE_K_BINDING names, which makes step 0's rewrites and reads every term.
+//
+// Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the server's calls (`open`, each
+// `simplify` and `execute`) are one session started from the text run and MODULE under this
+// host's guard and stack limit (`{backend, module, definition_sha256, guard, stack}`), and each
+// kore-exec search a session of its own (MemoBackend), each call recorded by kink under its
+// session, the session's earlier requests and its own bytes, and the leg's `calls.identity`: the
+// run side (reference-k-direct-run.mts: the tools and the live backend) and reference-k.pin.
+// Everything else (step 0's rewrites, the reading of each reply, the answer) runs live on every
+// compare, so a rebuilt binding re-derives the answer from the same records and makes a call only
+// where its rewrites changed the bytes sent. The tools are found at the first call made live; a
+// tool or the pinned K absent there is no reply (`unavailable`), never recorded. Without memoized
+// calls: none found, the pin's K absent, DEF absent, or KORE_K_BINDING / KORE_K_KRUST_DEFINITION
+// unset: {"end": "unavailable"}; with them, the binding or KORE_K_KRUST_DEFINITION unset.
 //
 // Evidence: with REFERENCE_K_DIRECT_EVIDENCE=FILE, one JSON line per run is appended to FILE: the
 // premise (`definition_sha256`, of DEF's bytes; `init` and `start`, each `{text, sha256}`, the text
@@ -274,27 +290,25 @@
 // a constrained solution's conjunction (step 3), which the binding reads against MODULE.
 
 import { createRequire } from "node:module";
-import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
-import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
+import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
+import type { KoreConstructorMarked, KoreSymbolLeft } from "../../../../../crates/k-rust-napi/typescript/index.ts";
+import {
+  DEPTH, fail, Failure, guardUsed, limits, LiveBackend, memoryHalt, scrubLog, tools, Unavailable,
+  type Backend, type Halt, type Limits, type Opened, type RpcReply, type SearchReply, type Tools,
+} from "./reference-k-direct-run.mts";
+
+export { DEPTH, fail, Failure, LiveBackend, memoryHalt, scrubLog, tools, Unavailable };
+export type { Backend, Halt, Opened, RpcReply, SearchReply };
 
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
-export const DEPTH = 100000; // FLOW.toml's [budget] max_depth: the search's step bound
-const LIFETIME_S = 300; // each reference process's lifetime, the proposed row's time_ms; never an answer
 const SEARCH_VARIABLE = "X";
-const GHCRTS = "-N1 -M8G";
-const SCOPE_MEMORY_MAX = "16G";
-const FALLBACK_VIRTUAL_KIB = 25165824;
-const PORT_WAIT_MS = 120000;
 
-const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const repository = path.resolve(native, "../../../..");
 
 // ---------------------------------------------------------------------------------------------
 // The binding's surface this adapter uses.
@@ -324,10 +338,12 @@ export interface Binding extends FinalsBinding {
 // One side's report: a rewrite reached, at `rewrite` among its axiom's rewrites.
 export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
 export type DomainValuesAdded = { module: string; sentence: number; sort: string };
-// markFreeConstructors' reports: a symbol given constructor{}(), and one left unmarked with the mark
-// that keeps it from the hypothesis (sortInjection, unit, anywhere, idem, ..), as the binding names it.
-export type ConstructorMarked = { module: string; sentence: number; symbol: string; hypothesis: string };
-export type ConstructorLeft = { module: string; sentence: number; symbol: string; mark: string };
+// markFreeConstructors' reports, a declaration marked and one left unmarked, typed as the binding
+// types them (a type-only import, erased at run time): their fields and what each means are the
+// binding's, so a field it adds needs no edit here. The adapter counts both lists and writes them
+// whole to the evidence line, reading no field of either.
+export type ConstructorMarked = KoreConstructorMarked;
+export type ConstructorLeft = KoreSymbolLeft;
 export interface Marks {
   hypothesis: string | null; // the binding's name of the hypothesis, non-null exactly when a symbol was marked
   applied: ConstructorMarked[];
@@ -388,8 +404,7 @@ export function formRewrites(binding: Binding, defText: string): Form | FormRefu
   try {
     marked = JSON.parse(binding.markFreeConstructorsNative(wrapped.text));
   } catch (e) {
-    // The binding's reason names the sentence (an unknown attribute on an unmarked symbol, or a
-    // to-be-marked symbol an axiom's \equals equates: c113-t407-not-meet-closed).
+    // The binding's reason, which names the sentence; when it refuses is the binding's (header, step 0).
     return refused("its unmarked symbols could not be marked free constructors", e, wrapped.text, "after steps 0a and 0b (hasDomainValues, the side wraps)");
   }
   return {
@@ -410,33 +425,6 @@ function recordForm(a: Answer, form: Form | undefined): Answer {
   return { ...a, ...assumes, reason: `${a.reason} (on DEF after its form rewrites: ${said})` };
 }
 
-// ---------------------------------------------------------------------------------------------
-// The backend: what the reference was asked and what it gave. The live backend is the server and
-// kore-exec; a recorded one replays a transcript.
-
-// The GHC heap bound, reached by a reference process.
-export type Halt = { halt: "heap"; detail: string };
-// A JSON-RPC reply, `result` or `error`, as the server sent it.
-export type RpcReply = { result?: any; error?: any };
-// `stderr` scrubbed (scrubLog); `bugReport`: kore-exec wrote its bug-report archive.
-export type SearchReply = { exit: number; output: string | null; stderr: string; bugReport?: boolean };
-export type Opened = { listening: true } | { refused: string } | Halt;
-
-export interface Backend {
-  open(): Promise<Opened>;
-  simplify(stateJson: string): Promise<RpcReply | Halt>;
-  execute(stateJson: string, maxDepth: number): Promise<RpcReply | Halt>;
-  search(startKore: string, patternKore: string): Promise<SearchReply | Halt>;
-  close(): Promise<void>;
-}
-
-// A reference process's log, made the same at every run and free of a host path: it names this
-// run's scratch directory and prefixes each line of its own log with its pid, and both differ
-// between runs, so they are replaced. Only that log prefix and the directory's literal text are
-// touched; the rest is kept as the process wrote it.
-export function scrubLog(log: string, dir: string, executable: "kore-rpc" | "kore-exec"): string {
-  return log.split(dir).join("<workdir>").replace(new RegExp(`^${executable}: \\[\\d+\\] `, "gm"), `${executable}: `);
-}
 
 // kore-exec's own report of an internal error (haskell-backend kore/src/Kore/BugReport.hs,
 // withBugReport): an exception other than an exit, an interrupt or a missing file is printed on
@@ -461,14 +449,6 @@ export function internalError(r: SearchReply): boolean {
 // Only the heap bound is a halt; any other reply is read as the backend's own.
 const isHalt = (x: unknown): x is Halt => typeof x === "object" && x !== null && (x as { halt?: unknown }).halt === "heap";
 
-export class Failure extends Error {
-  constructor(readonly code: number, message: string) {
-    super(message);
-  }
-}
-export function fail(code: number, message: string): never {
-  throw new Failure(code, message);
-}
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
@@ -831,180 +811,53 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
 }
 
 // ---------------------------------------------------------------------------------------------
-// The live backend: kore-rpc and kore-exec under the memory guard's limits.
+// The backend: what the reference was asked and what it gave. The live backend
+// (reference-k-direct-run.mts) is the server and kore-exec; a recorded one replays a transcript; a
+// memoized one states each call to kink, which answers it from its record or has it made live.
 
-interface Tools {
-  rpc: string;
-  exec: string;
-}
-
-export class Unavailable extends Error {}
-
-export function tools(): Tools {
-  const pin = Bun.TOML.parse(fs.readFileSync(path.join(native, "reference-k.pin"), "utf8")) as Record<string, string>;
-  const kompile = process.env.K_KOMPILE || Bun.which("kompile");
-  if (!kompile || !fs.existsSync(kompile)) throw new Unavailable("no reference kompile: K_KOMPILE is unset and kompile is not on PATH");
-  const bin = path.dirname(kompile);
-  const pinned = path.join(pin.store, "bin");
-  if (!fs.existsSync(pinned)) throw new Unavailable(`the pinned K ${pin.store} is not on this host`);
-  const versionFile = path.join(pin.store, "lib", "kframework", "version");
-  if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
-  const rpc = process.env.K_KORE_RPC || path.join(bin, "kore-rpc");
-  const exec = process.env.K_KORE_EXEC || path.join(bin, "kore-exec");
-  // Each tool is the pinned store's executable of its name: the same file, by realpath.
-  for (const [tool, name, variable] of [[rpc, "kore-rpc", "K_KORE_RPC"], [exec, "kore-exec", "K_KORE_EXEC"]] as const) {
-    if (!fs.existsSync(tool)) throw new Unavailable(`missing reference executable ${tool}`);
-    const own = path.join(pinned, name);
-    if (!fs.existsSync(own)) throw new Unavailable(`the pinned K ${pin.store} has no ${name}`);
-    if (fs.realpathSync(tool) !== fs.realpathSync(own)) fail(2, `${variable} ${tool} is not the pinned K's ${name} (${own})`);
-  }
-  return { rpc, exec };
-}
-
-// The shell body that runs "$@" inside the guard and records, under NAME, its pid, exit, wall time
-// and the scope's memory.events (read inside the scope before it ends).
-const body = (name: string) =>
-  'cg=$(sed -n "s/^0:://p" /proc/self/cgroup); start=$(date +%s%N); ' +
-  `nice -n 19 "$@" > ${name}.stdout 2> ${name}.stderr & child=$!; echo $child > ${name}.pid; wait $child; echo $? > ${name}.exit; ` +
-  `echo $(( ($(date +%s%N) - start) / 1000000 )) > ${name}.wall; ` +
-  `if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then cat "/sys/fs/cgroup$cg/memory.events" > ${name}.events; fi`;
-
-const SCOPE = ["--user", "--scope", "--quiet", "--collect", "-p", `MemoryMax=${SCOPE_MEMORY_MAX}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue"];
-
-let guardKind: "systemd-scope" | "rlimit-as" | undefined;
-function guard(): "systemd-scope" | "rlimit-as" {
-  guardKind ??= spawnSync("systemd-run", [...SCOPE, "--", "true"], { stdio: "ignore" }).status === 0 ? "systemd-scope" : "rlimit-as";
-  return guardKind;
-}
-
-// Starts argv under the guard in dir, recording under name; the wrapper's process.
-function startGuarded(dir: string, name: string, argv: string[]) {
-  const env = { ...process.env, GHCRTS };
-  if (guard() === "systemd-scope") {
-    return spawn("systemd-run", [...SCOPE, `--unit=reference-k-direct-${name}-${process.pid}-${Date.now()}`, "--", "bash", "-c", body(name), "_", ...argv], { cwd: dir, env, stdio: "ignore" });
-  }
-  return spawn("bash", ["-c", `ulimit -v ${FALLBACK_VIRTUAL_KIB} || exit 2; ${body(name)}`, "_", ...argv], { cwd: dir, env, stdio: "ignore" });
-}
-
-const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
-
-// The heap bound a recorded process reached, if any; a kill at the scope's MemoryMax fails the run.
-export function memoryHalt(dir: string, name: string): Halt | null {
-  const events = readIn(dir, `${name}.events`);
-  if (events !== null) {
-    for (const line of events.split("\n")) {
-      const [key, value] = line.trim().split(/\s+/);
-      if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
-    }
-  }
-  const log = `${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`;
-  if (log.includes("heap overflow") || log.includes("Heap exhausted")) return { halt: "heap", detail: `the GHC heap bound was reached (GHCRTS=${GHCRTS})` };
-  return null;
-}
-
-const exited = (p: ReturnType<typeof spawn>) =>
-  new Promise<void>((resolve) => (p.exitCode !== null || p.signalCode !== null ? resolve() : p.once("exit", () => resolve())));
-
-export class LiveBackend implements Backend {
-  private server?: ReturnType<typeof spawn>;
-  private port?: number;
-  private nextId = 1;
+// Under kink's memoized calls (calls.mts). The server is one session, started from DEF as run (the
+// sha256 of the text it is given, which stands for those bytes) and MODULE, under this host's limits
+// (reference-k-direct-run.mts limits(): `guard`, the memory guard, and `stack`, the stack limit;
+// a reply's meaning depends on both, so a record made under one is never served under another);
+// its requests are `open`
+// (the start itself, whose reply is whether it listens), then each `simplify` and each `execute`,
+// in order, each the method, its parameters and the state as the leg wrote it, and no JSON-RPC id
+// (an id numbers the server's requests, and no reply depends on it). Each search is a session of
+// its own: a kore-exec process started from DEF as run, MODULE, the start, the pattern, the
+// search's type and depth and the same limits, whose one request is the search; it reaches no server, so its key names
+// none of the server's requests and a replay of the server never runs a search. The live backend
+// is made at the first call kink has made (`start`, which finds the tools then): a host with every
+// call recorded needs no reference tool.
+export class MemoBackend implements Backend {
+  private live?: LiveBackend;
   constructor(
-    private tools: Tools, private dir: string, private definition: string, private module: string,
-    private depth = DEPTH, // the search's bound; another only to record a cut search for the fixtures
+    private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private module: string,
+    private limits: Limits, private depth = DEPTH,
   ) {}
-
-
-  async open(): Promise<Opened> {
-    // Under `timeout` at LIFETIME_S, as kore-exec is: the server's scope is not the adapter's, so a
-    // stop of the adapter by kink's time_ms would otherwise leave it running.
-    this.server = startGuarded(this.dir, "server", [
-      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0",
-    ]);
-    const started = Date.now();
-    for (;;) {
-      if (readIn(this.dir, "server.exit") !== null || this.server.exitCode !== null) {
-        await exited(this.server);
-        const halt = memoryHalt(this.dir, "server");
-        if (halt) return halt;
-        // Scrubbed (scrubLog), so the recorded reason is the same at every run.
-        const log = scrubLog(`${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`, this.dir, "kore-rpc");
-        return { refused: log || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
-      }
-      if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
-      const probe = spawnSync("bash", ["-c", `source "${repository}/scripts/reference-server-port.sh"; reference_server_port ${this.server.pid}`], { encoding: "utf8" });
-      if (probe.status === 0) {
-        this.port = Number(probe.stdout.trim());
-        return { listening: true };
-      }
-      if (probe.status === 2) fail(1, `the reference server listens on several ports: ${probe.stderr}`);
-      await Bun.sleep(100);
-    }
+  private backend(): LiveBackend {
+    return (this.live ??= this.start());
   }
-
-  private async call(method: string, params: unknown): Promise<RpcReply | Halt> {
-    const id = this.nextId++;
-    const reply = await new Promise<string | "closed">((resolve) => {
-      const socket = net.connect(this.port!, "127.0.0.1");
-      const chunks: Buffer[] = [];
-      socket.on("data", (d: Buffer) => {
-        chunks.push(d);
-        if (d.includes(10)) {
-          socket.end();
-          const all = Buffer.concat(chunks);
-          resolve(all.subarray(0, all.indexOf(10)).toString("utf8"));
-        }
-      });
-      socket.on("error", () => resolve("closed"));
-      socket.on("close", () => resolve("closed"));
-      socket.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
-    });
-    if (reply === "closed") {
-      await Promise.race([exited(this.server!), Bun.sleep(2000)]);
-      const halt = memoryHalt(this.dir, "server");
-      if (halt) return halt;
-      fail(1, `the reference server ended during ${method}:\n${(readIn(this.dir, "server.stderr") ?? "").slice(-4000)}`);
-    }
-    const parsed = JSON.parse(reply) as { id?: unknown; result?: unknown; error?: unknown };
-    if (parsed.id !== id) fail(1, `the server answered request ${JSON.stringify(parsed.id)} to request ${id}`);
-    return parsed.error !== undefined ? { error: parsed.error } : { result: parsed.result };
+  private server(): string {
+    return JSON.stringify({ backend: "kore-rpc", module: this.module, definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
-
+  open() {
+    return this.calls.call(this.server(), JSON.stringify({ call: "open" }), () => this.backend().open());
+  }
   simplify(stateJson: string) {
-    return this.call("simplify", { state: JSON.parse(stateJson) });
+    return this.calls.call(this.server(), JSON.stringify({ method: "simplify", state: stateJson }), () => this.backend().simplify(stateJson));
   }
   execute(stateJson: string, maxDepth: number) {
-    return this.call("execute", { state: JSON.parse(stateJson), "max-depth": maxDepth });
+    return this.calls.call(this.server(), JSON.stringify({ method: "execute", "max-depth": maxDepth, state: stateJson }), () => this.backend().execute(stateJson, maxDepth));
   }
-
-  async search(startKore: string, patternKore: string): Promise<SearchReply | Halt> {
-    fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
-    fs.writeFileSync(path.join(this.dir, "search.kore"), patternKore);
-    const run = startGuarded(this.dir, "exec", [
-      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.exec, this.definition, "--module", this.module,
-      "--pattern", "start.kore", "--search", "search.kore", "--searchType", "FINAL", "--depth", String(this.depth), "--output", "final.kore",
-    ]);
-    await exited(run);
-    const exit = readIn(this.dir, "exec.exit");
-    if (exit === null) fail(1, `kore-exec's guard ended before its exit was recorded (${guard()})`);
-    const halt = memoryHalt(this.dir, "exec");
-    if (halt) return halt;
-    if (Number(exit.trim()) === 124) fail(1, `kore-exec's search outlived its lifetime of ${LIFETIME_S} s`);
-    return {
-      exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"),
-      stderr: scrubLog(readIn(this.dir, "exec.stderr") ?? "", this.dir, "kore-exec"),
-      bugReport: fs.existsSync(path.join(this.dir, "kore-exec.tar.gz")),
-    };
+  search(startKore: string, patternKore: string) {
+    const session = JSON.stringify({
+      backend: "kore-exec", module: this.module, definition_sha256: this.definitionSha256,
+      start: startKore, pattern: patternKore, search_type: "FINAL", depth: this.depth, guard: this.limits.guard, stack: this.limits.stack,
+    });
+    return this.calls.call(session, JSON.stringify({ call: "search" }), () => this.backend().search(startKore, patternKore));
   }
-
   async close(): Promise<void> {
-    const pid = readIn(this.dir, "server.pid");
-    if (pid !== null) {
-      try {
-        process.kill(Number(pid.trim()), "SIGTERM");
-      } catch {}
-    }
-    if (this.server) await Promise.race([exited(this.server), Bun.sleep(5000)]);
+    if (this.live) await this.live.close();
   }
 }
 
@@ -1038,12 +891,19 @@ export class RecordingBackend implements Backend {
 // ---------------------------------------------------------------------------------------------
 // The request.
 
-function readRequest(stdin: string): Map<string, string> {
-  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }> };
+// The request's inputs, and its `calls` where the leg's are memoized (calls.mts).
+function readRequest(stdin: string): { inputs: Map<string, string>; calls: { misses: string } | null } {
+  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }>; calls?: { protocol?: unknown; misses?: unknown } };
   try {
     request = JSON.parse(stdin);
   } catch (e) {
     fail(2, `the request is no JSON: ${e}`);
+  }
+  let calls: { misses: string } | null;
+  try {
+    calls = callsOf(request);
+  } catch (e) {
+    fail(2, e instanceof Error ? e.message : String(e));
   }
   if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
   const inputs = new Map<string, string>();
@@ -1052,16 +912,16 @@ function readRequest(stdin: string): Map<string, string> {
     if (typeof text !== "string") fail(2, `the request has no text input ${name}`);
     inputs.set(name, text);
   }
-  return inputs;
+  return { inputs, calls };
 }
 
-async function respond(stdin: string): Promise<Answer> {
-  const inputs = readRequest(stdin);
+async function respond(stdin: string, lines: Lines): Promise<Answer> {
+  const { inputs, calls } = readRequest(stdin);
   const defText = inputs.get("DEF")!;
   const defBytes = Buffer.from(defText, "utf8");
   let object: ObjectDefinition;
   let binding: Binding;
-  let found: Tools;
+  let found: Tools | undefined;
   let form: Form | undefined;
   let formRefused: FormRefusal | undefined;
   try {
@@ -1086,7 +946,8 @@ async function respond(stdin: string): Promise<Answer> {
     const rewritten = formRewrites(binding, defText);
     if ("reason" in rewritten) formRefused = rewritten;
     else form = rewritten;
-    found = tools();
+    // Under memoized calls the tools are found at the first call made live (MemoBackend).
+    if (!calls) found = tools();
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
@@ -1097,8 +958,10 @@ async function respond(stdin: string): Promise<Answer> {
   // given DEF after the rewrites before the refused one, only to load it (runLeg).
   const runText = form?.text ?? formRefused!.text;
   fs.writeFileSync(definition, runText);
-  const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
-  const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
+  const start = () => new LiveBackend(found ?? tools(), dir, definition, inputs.get("MODULE")!);
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(runText, "utf8")), inputs.get("MODULE")!, limits()) : start();
+  const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(used) : used;
+  let stopped = false;
   let premise: Premise | undefined;
   let spelling: Spelling | undefined;
   let answer: Answer | undefined;
@@ -1109,18 +972,22 @@ async function respond(stdin: string): Promise<Answer> {
       premise: (p) => (premise = p), form, formRefused, spelling: (s) => (spelling = s),
     });
     return answer;
+  } catch (e) {
+    stopped = e instanceof Stopped;
+    throw e;
   } finally {
     await backend.close();
     if (backend instanceof RecordingBackend) fs.writeFileSync(process.env.REFERENCE_K_DIRECT_RECORD!, JSON.stringify(backend.transcript, null, 1) + "\n");
     const evidence = process.env.REFERENCE_K_DIRECT_EVIDENCE;
-    if (evidence) {
+    // A run kink stopped (calls.mts) has no end to give evidence of.
+    if (evidence && !stopped) {
       const line = {
         definition_sha256: sha256(defBytes), module: inputs.get("MODULE"), ...premise,
         run_definition_sha256: sha256(Buffer.from(runText, "utf8")),
         form: form ? { domain_values: form.domainValues, sides: form.sides, free_constructors: form.marks } : null,
         form_refused: formRefused ? { after: formRefused.after, reason: formRefused.reason } : null,
         raw_finals: spelling?.raw ?? null, floats: spelling?.floats ?? null, float_spelling_refused: spelling?.refused ?? null,
-        guard: guardKind, end: answer?.end ?? "failed",
+        guard: guardUsed(), end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }
@@ -1128,12 +995,22 @@ async function respond(stdin: string): Promise<Answer> {
   }
 }
 
+// The request is read from stdin by one line reader for the whole run: under memoized calls kink
+// answers each call on the same stdin (calls.mts). Where kink stops the run (Stopped), the backends
+// are closed and the adapter exits with no answer, which kink does not read.
 if (import.meta.main) {
+  const lines = new Lines();
   try {
-    process.stdout.write(JSON.stringify(await respond(fs.readFileSync(0, "utf8"))) + "\n");
+    process.stdout.write(JSON.stringify(await respond(await requestText(lines), lines)) + "\n");
   } catch (e) {
-    if (!(e instanceof Failure)) throw e;
-    process.stderr.write(`reference-k-direct: ${e.message}\n`);
-    process.exitCode = e.code;
+    if (e instanceof Stopped) {
+      process.stderr.write(`reference-k-direct: stopped: ${e.message}\n`);
+    } else {
+      if (!(e instanceof Failure)) throw e;
+      process.stderr.write(`reference-k-direct: ${e.message}\n`);
+      process.exitCode = e.code;
+    }
+  } finally {
+    lines.close();
   }
 }

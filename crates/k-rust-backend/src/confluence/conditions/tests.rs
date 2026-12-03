@@ -474,6 +474,167 @@ fn atoms_true_wherever_defined_refute_their_negation_only() {
     ));
 }
 
+/// `K` with `kseq` and `dotk`, `KEQUAL.eq` (`eqK`) on it, the user sort `P` below `KItem` with
+/// the constructor `c`, which kk:t400-ctor-functional's reader's test selects and no written
+/// sentence gives one value, and the hookless token sort `Tok` below `KItem`. Written F1
+/// sentences state the one value of `eqK`, `kseq` and `dotk`, so `eqK` of defined operands is
+/// shown defined (`Definedness::defined`) and `kseq(X, dotk)` is one element, by no reading:
+/// under `total{}()` or `functional{}()` alone each would rest on
+/// kk:t397-functional-attribute-alone, and every contrast would rest on it too.
+const IDENTITY_DEFINITION: &str = r#"
+[] module MAIN
+  sort SortKItem{} []
+  sort SortK{} []
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortP{} []
+  sort SortTok{} [hasDomainValues{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortP{}, SortKItem{}}(From:SortP{})))
+      [subsort{SortP{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortTok{}, SortKItem{}}(From:SortTok{})))
+      [subsort{SortTok{}, SortKItem{}}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Result:SortK{},
+      \equals{SortK{}, R}(kseq{}(K0:SortKItem{}, K1:SortK{}), Result:SortK{})) [functional{}()]
+  axiom{R} \exists{R}(Result:SortK{}, \equals{SortK{}, R}(dotk{}(), Result:SortK{}))
+      [functional{}()]
+  symbol c{}() : SortP{} [constructor{}()]
+  hooked-symbol eqK{}(SortK{}, SortK{}) : SortBool{}
+    [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  axiom{R} \exists{R}(Result:SortBool{},
+      \equals{SortBool{}, R}(eqK{}(K0:SortK{}, K1:SortK{}), Result:SortBool{})) [functional{}()]
+endmodule []
+"#;
+
+/// `\not(A ==K A)` is refuted only where `A` denotes at most one element: `==K` applies pointwise
+/// (kk:t32-keq-ite), so over an `A` of two elements `A ==K A` is `true` and `false` both, which
+/// is not `true` (a8 2026-12-02 KEQUAL). At the constructor `c` that rests on
+/// kk:t400-ctor-functional's `one-value`, at a hookless literal on kk:t440-hookless-token-dv's
+/// sentence (b). The critical-pair check takes no reading
+/// (`ReadingScope::withholding_outside_runs`), so there neither is refuted; a default-mode scope
+/// refutes both and records the reading. The causes, each a contrast differing in it alone: the
+/// same `\not` over an element variable, one element in every reading, is refuted in the check;
+/// and `A ==K A` stated `false` is refuted there at `c` and at the literal, since `false` alone
+/// is never its value whatever `A` denotes.
+#[test]
+fn a_negated_identity_is_refuted_only_where_its_operand_is_one_element() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(IDENTITY_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let k = |item: &str| format!("kseq{{}}({item}, dotk{{}}())");
+    let identity = |item: &str| term(d, &format!("eqK{{}}({}, {})", k(item), k(item)));
+    let not_true =
+        |item: &str| Predicate::Not(std::sync::Arc::new(Predicate::Term(identity(item))));
+    let stated_false =
+        |item: &str| Predicate::Equals(identity(item), term(d, r#"\dv{SortBool{}}("false")"#));
+    let constructor = "inj{SortP{}, SortKItem{}}(c{}())";
+    let literal = r#"inj{SortTok{}, SortKItem{}}(\dv{SortTok{}}("t"))"#;
+    let variable = "X:SortKItem{}";
+    let refuted = |predicate: Predicate| contradictory(d, std::slice::from_ref(&predicate));
+
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!refuted(not_true(constructor)), "the check, at c");
+    assert!(!refuted(not_true(literal)), "the check, at the literal");
+    assert!(refuted(not_true(variable)), "the check, at X");
+    assert!(
+        refuted(stated_false(constructor)),
+        "the check, c stated false"
+    );
+    assert!(
+        refuted(stated_false(literal)),
+        "the check, the literal stated false"
+    );
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+
+    for (item, reading) in [
+        (constructor, crate::open_point::ONE_VALUE),
+        (
+            literal,
+            crate::open_point::parameter_reading!(
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                crate::open_point::DISTINCT_ELEMENTS
+            ),
+        ),
+    ] {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(not_true(item)), "default, {item}");
+        assert_eq!(scope.readings(), [reading], "default, {item}");
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(refuted(not_true(variable)));
+    assert!(scope.readings().is_empty());
+}
+
+/// `\not(P = true)` beside `\not(P = false)` states only that `P` is not exactly `true` and not
+/// exactly `false`, which a `P` denoting both holds: `P` is `kseq(A) ==K kseq(Y)`, and `==K`
+/// applies pointwise (kk:t32-keq-ite), so over an `A` of two elements, one equal to `Y`'s, `P`
+/// is `true` and `false` both. The two are complements only where `A` denotes at most one
+/// element: at the constructor `c` that is kk:t400-ctor-functional's `one-value`, at a hookless
+/// literal kk:t440-hookless-token-dv's sentence (b), so the critical-pair check
+/// (`ReadingScope::withholding_outside_runs`) refutes neither and a default-mode scope refutes
+/// both, recording the reading. The causes, each a contrast differing in it alone: over an
+/// element variable `A` the pair is refuted in the check, reading nothing; and `P = false`
+/// beside `\not(P = false)`, one literal not under `\not`, is refuted in the check at `c`, since
+/// it states `P` exactly `false`.
+#[test]
+fn two_negated_literals_are_complements_only_where_their_term_is_one_element() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(IDENTITY_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let p = |item: &str| {
+        term(
+            d,
+            &format!(
+                "eqK{{}}(kseq{{}}({item}, dotk{{}}()), kseq{{}}(Y:SortKItem{{}}, dotk{{}}()))"
+            ),
+        )
+    };
+    let value = |value: bool| term(d, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#));
+    let is = |item: &str, value_: bool| Predicate::Equals(p(item), value(value_));
+    let is_not = |item: &str, value_: bool| Predicate::Not(std::sync::Arc::new(is(item, value_)));
+    let neither = |item: &str| [is_not(item, true), is_not(item, false)];
+    let constructor = "inj{SortP{}, SortKItem{}}(c{}())";
+    let literal = r#"inj{SortTok{}, SortKItem{}}(\dv{SortTok{}}("t"))"#;
+    let variable = "X:SortKItem{}";
+
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!contradictory(d, &neither(constructor)), "the check, at c");
+    assert!(
+        !contradictory(d, &neither(literal)),
+        "the check, at the literal"
+    );
+    assert!(contradictory(d, &neither(variable)), "the check, at X");
+    assert!(
+        contradictory(d, &[is(constructor, false), is_not(constructor, false)]),
+        "the check, c stated false"
+    );
+    assert!(check.readings().is_empty());
+    drop(check);
+
+    for (item, reading) in [
+        (constructor, crate::open_point::ONE_VALUE),
+        (
+            literal,
+            crate::open_point::parameter_reading!(
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                crate::open_point::DISTINCT_ELEMENTS
+            ),
+        ),
+    ] {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &neither(item)), "default, {item}");
+        assert_eq!(scope.readings(), [reading], "default, {item}");
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &neither(variable)));
+    assert!(scope.readings().is_empty());
+}
+
 /// A domain value is a Boolean literal only when its sort's domain kind is the Booleans. A token
 /// sort or `String` may spell a value `"true"` or `"false"`; such a value is one value of its sort
 /// among others, so `T` differing from both spellings is satisfiable (`T = abc`), and the two

@@ -1,0 +1,18 @@
+[]
+module C4537-T197WRITTEN-NOVAL-T397-OPEN
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblq{}(SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]
+  symbol Lblp{}(SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  // no one-value sentence of q or of p: their elements rest on functional{}() alone (t397's point)
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lblq{}(X0:SortE{}), Lbla{}())) [constructor{}()]
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lblq{}(X0:SortE{}), Lblp{}(Y0:SortV{}))) [constructor{}()]
+  axiom{R} \equals{SortE{}, R} (Lblq{}(inj{SortV{}, SortE{}} (K0:SortV{})), Lblp{}(K0:SortV{})) [symbol-overload{}(Lblq{}(), Lblp{}())]
+  axiom{} \rewrites{SortE{}} (Lblq{}(X:SortE{}), Lbla{}()) []
+endmodule []

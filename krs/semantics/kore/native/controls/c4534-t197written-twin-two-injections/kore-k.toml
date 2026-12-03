@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4534-t197written-twin-two-injections.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4534-t197written-twin-two-injections.kore): c4134's, less the
+#   no-confusion of sumEE and sumEI (c4134's :25, kore.txt:78's form). Two symbols declared with
+#   sortInjection{}(), inj2 (:6) before inj (:7); sumEE at (SortE, SortE) (:12) and sumEI at (SortE, SortV)
+#   (:14); sumEI's one-value sentence (:20); sumEE and c apart (:23); the overload axiom
+#   sumEE(K0, inj(K1)) = sumEI(K0, K1) with symbol-overload{}(sumEE(), sumEI()), written with inj (:26);
+#   r = sumEE(X, inj(Y)) => c (:28). inj2 occurs in no sentence. The start is sumEI(a, v).
+#   No written sentence states sumEE and sumEI apart, so kk:t197-overload-ctor's and
+#   kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
+#   of a written no-confusion is not met.
+#   The default end. By :26, sumEI(a, v) is the element sumEE(a, inj(v)), with inj, the symbol the axiom
+#   writes (kk:t841-several-sort-injections [ruling] (2)); inj2 is read nowhere. r's left side holds it at
+#   X = a, Y = v: r applies, and the successor c is apart from every sumEE term (:23): the finals {c}, under
+#   the registry's decided readings (overload-equal; meet-closed-family's pick overload-equal).
+#   The strict end. Under distinct the members share no element at covered arguments; :26
+#   holds as written (t197 [ruling] (4)) and with :20 makes sumEE(e, inj(i)) the non-empty set sumEI(e, i):
+#   no model. The readings that give no model are thus t197's distinct and t407's distinct:
+#   each adds a no-confusion of sumEE and sumEI beside the overload axiom (:26) and sumEI's
+#   one-value sentence (:20), and those have no model. So the strict end is open on both points, as
+#   c4134's was before T197WRITTEN. kore.k reads
+#   the pair through the injection its overload axiom writes (rule [t841-overload-axiom-injection]); this
+#   twin carries c4134's reach of that rule and of rule [t197-overload-equal] at two declared injections.
+
+[inputs]
+DEF = { "$file" = "c4534-t197written-twin-two-injections.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4534-T197WRITTEN-TWIN-TWO-INJECTIONS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -1,0 +1,21 @@
+[]
+module C4525-FLOATSUP4-T537-INTEGRAL-ABOVE-RANGE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // ceilFloat and floorFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1610-1611)
+  hooked-symbol Lblceil{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.ceil"), functional{}()]
+  hooked-symbol Lblfloor{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.floor"), functional{}()]
+  // the functional axioms kompile writes for a symbol declared total: every ceil- and floor-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblceil{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblfloor{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of ceilFloat at 3.5p11x2 and floorFloat at -3.5p11x2, p11x2's largest finite value being 3.998046875
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblceil{}(\dv{SortF{}}("3.5p11x2")), Lblfloor{}(\dv{SortF{}}("-3.5p11x2")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

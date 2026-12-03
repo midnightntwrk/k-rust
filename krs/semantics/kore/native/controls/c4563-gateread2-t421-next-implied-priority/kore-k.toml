@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4563-gateread2-t421-next-implied-priority.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constants a, b, c of SortS with no attribute, each with its written one-value sentence,
+#   pairwise apart by three written sentences \not(\and(..)); the sentence \implies{S}(a(), \next{S}(b()));
+#   the rewrite axioms a => b (no mark: the number 50) and a => c with priority{}("60"). The start is a().
+#   The steps. By kk:t02-step-successors [ruling.kore] (1) a => c enters as \rewrites(\and(a(),
+#   \not(A_60)), c()), A_60 the left side of a => b, a(): its left side is empty, so it gives no step. a => b
+#   has no rule of a smaller number beside it, so it enters unrestricted. By the closure (2) a's element
+#   e_a steps only to b's element e_b, and does (b() has a value, so the rule applies: (3)). e_b is held by
+#   no left side (b apart from a, written), so it has no successor and is final
+#   (kk:t06-final-configuration). The end is {b()} in every model, strict.
+#   The \next sentence. a => b enters as (a() and \ceil(b())) -> \next(b()) (t02 (1)-(3)); b() is one
+#   element, so \ceil(b()) is the whole carrier, and a() -> \next(b()) holds in every model of the rule:
+#   the sentence states nothing more, and the theory has a model: the carrier {e_a, e_b, e_c} of SortS,
+#   each constant one of them, and the one step from e_a to e_b.
+#   What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t421: the implied side). kore.k
+#   reads the sentence where a rule P => Q with no competitor of a smaller number at S, and Q's value in
+#   every model, imply it (rule [gateread2-next-implied]); \next is one path, so the second rule from a
+#   does not stop the reading.
+
+[inputs]
+DEF = { "$file" = "c4563-gateread2-t421-next-implied-priority.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4563-GATEREAD2-T421-NEXT-IMPLIED-PRIORITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

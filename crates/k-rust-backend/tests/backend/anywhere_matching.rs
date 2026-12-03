@@ -479,3 +479,101 @@ fn instance_normal_anywhere_applications_decompose_without_injective() {
         )]))
     );
 }
+
+/// A kompile-shaped text whose anywhere production `seq` nests itself in its equation's left
+/// side, `seq(seq(S1, a), S3) = seq(S1, S3)`, beside the constructors `a`, `b`, `c` and the
+/// total function `f`. `seq` carries neither `function{}()` nor `constructor{}()`, and its
+/// equation carries `anywhere{}()` with no requires clause, so it is a production
+/// kk:t818-kore-anywhere-apart (7) speaks of.
+fn nested_anywhere_definition() -> BackendDefinition {
+    internalize(
+        r#"[]
+            module MAIN
+                sort SortS{} []
+                symbol a{}() : SortS{} [constructor{}(), functional{}()]
+                symbol b{}() : SortS{} [constructor{}(), functional{}()]
+                symbol c{}() : SortS{} [constructor{}(), functional{}()]
+                symbol seq{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), functional{}()]
+                symbol f{}(SortS{}) : SortS{} [function{}(), total{}()]
+                axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, seq{}(X:SortS{}, Y:SortS{}))) []
+                axiom{R} \implies{R}(
+                    \and{R}(
+                        \top{R}(),
+                        \and{R}(
+                            \in{SortS{}, R}(X0:SortS{}, seq{}(S1:SortS{}, a{}())),
+                            \and{R}(\in{SortS{}, R}(X1:SortS{}, S3:SortS{}), \top{R}())
+                        )
+                    ),
+                    \equals{SortS{}, R}(
+                        seq{}(X0:SortS{}, X1:SortS{}),
+                        \and{SortS{}}(seq{}(S1:SortS{}, S3:SortS{}), \top{SortS{}}())
+                    )
+                ) [label{}("absorb"), anywhere{}()]
+            endmodule []"#,
+    )
+}
+
+/// The ground `seq(b, a)` written in an equation's left side is a normal form only under
+/// kk:t818-kore-anywhere-apart's `congruence-apart`: the equation's left side
+/// `seq(seq(S1, a), S3)` misses it only by the constructor `b` against the production `seq`,
+/// whose congruence relates no `seq` term to a constructor's (t818 (7)). So the load, which takes
+/// no reading, records no token of it, and in a run the pattern is read as the subject `seq(b,
+/// a)` is, by the run's scan, which asks the row. Against the constructor `c`, outside a run the
+/// match is not refuted; a default run refutes it and records `congruence-apart`; a strict run,
+/// which takes no reading, does not refute it, and one granted `congruence-apart` by name
+/// refutes it and records that reading alone: the refutation rests on the row and on nothing
+/// else.
+#[test]
+fn a_ground_nested_anywhere_pattern_is_apart_from_a_constructor_under_congruence_apart() {
+    let definition = nested_anywhere_definition();
+    let evaluate = |subject: &str| {
+        match_terms_in_definition(
+            MatchMode::Evaluate,
+            &definition,
+            &internal_term(&definition, "f{}(seq{}(b{}(), a{}()))"),
+            &internal_term(&definition, &format!("f{{}}({subject})")),
+        )
+    };
+    let outside = evaluate("c{}()");
+    assert!(
+        !matches!(outside, MatchResult::Failed(_)),
+        "outside a run: {outside:?}"
+    );
+    {
+        let scope = crate::support::default_run();
+        let refuted = evaluate("c{}()");
+        assert!(
+            matches!(refuted, MatchResult::Failed(_)),
+            "default run: {refuted:?}"
+        );
+        assert!(
+            scope.readings().contains(&crate::support::CONGRUENCE_APART),
+            "{:?}",
+            scope.readings()
+        );
+    }
+    {
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Strict,
+        );
+        let strict = evaluate("c{}()");
+        assert!(
+            !matches!(strict, MatchResult::Failed(_)),
+            "strict run: {strict:?}"
+        );
+        assert!(scope.readings().is_empty(), "{:?}", scope.readings());
+    }
+    let scope = k_rust_backend::open_point::ReadingScope::enter_named(
+        k_rust_backend::open_point::ReadingMode::Strict,
+        k_rust_backend::open_point::NamedReadings::from_ids(&[
+            "kk:t818-kore-anywhere-apart#congruence-apart",
+        ])
+        .expect("the reading id resolves"),
+    );
+    let granted = evaluate("c{}()");
+    assert!(
+        matches!(granted, MatchResult::Failed(_)),
+        "strict run granted congruence-apart: {granted:?}"
+    );
+    assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+}

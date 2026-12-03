@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1566-float-rem-zero-divisor.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"); rem at (F, F) : F declared with
@@ -12,15 +13,19 @@
 #   no integer is nearest it.
 #   kk:t536-float-rem-non-tie (settled) states F %Float G for finite floats of one format with G
 #   nonzero; a zero divisor is not ruled there (t536 (6)). It is the point zero-divisor of
-#   kk:t809-float-rem-special-operands (since FLOATREM, 2026-11-30), unsettled between no value and a
-#   NaN, with no registry row yet. So the catalogue gives no value of rem(5.0, 0.0) to compute, and
-#   kore.k would not ask its host for one even where the host evaluated %Float: the application answers
-#   ticketFloatPointUnread (fGapBy, outside fGapDom), open work of kore.k's, never coverage; it moves
-#   when t809's zero-divisor is decided. It is decided before
-#   the host gap of %Float (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM), met only inside the ruled domain.
-#   What this control tells. A reader that drops the nonzero divisor from %Float's domain (mutation
-#   t536-zero-divisor-unchecked) takes the application for one inside the ruled domain and answers the
-#   host ticket in place of this one.
+#   kk:t809-float-rem-special-operands (its (4)), readings zero-divisor-no-value and zero-divisor-nan,
+#   decided zero-divisor-nan (registry parameter float-rem-zero-divisor): a NaN of binary64 whose datum no
+#   sentence names, written as the unnamed application rem(5.0, 0.0), as
+#   c3934-floatnan3-rem-nan-operand writes its NaN. Under zero-divisor-no-value rem(5.0, 0.0) denotes
+#   nothing, and go's step has no successor under t03's decided applied-blocks, {}. The strict end is
+#   open on t809 and t03. (Before FLOATSUP4 the point had no registry row and the end was kore.k's
+#   ticketFloatPointUnread, KK-WAVE0-S2-FLOAT-POINT-UNREAD; the row moved it to the decided value.)
+#   What kore.k answers: rule t809-zero-divisor-nan (FLOATSUP4), the unnamed NaN, with no host call.
+#   What this control tells. Under t809-zero-divisor-zero-divisor-no-value-taken kore.k gives {}, a no-model against a
+#   value: a kill by value. A reader that drops the nonzero divisor from %Float's domain (mutation
+#   t536-zero-divisor-unchecked) takes the application for one inside the ruled domain, where the
+#   remainder is not zero (fRemExact: no quotient by a zero is a number), and answers the host ticket
+#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM in place of the value: a ticket, no kill by meaning.
 
 [inputs]
 DEF = { "$file" = "c1566-float-rem-zero-divisor.kore" }
@@ -29,4 +34,4 @@ MODULE = "C1566-FLOAT-REM-ZERO-DIVISOR"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
