@@ -109,14 +109,41 @@ pub struct UnitNoModel<'a> {
     pub one_value_reading: bool,
 }
 
+impl<'a> UnitNoModel<'a> {
+    /// Whether the meeting rests on no reading: it reads neither a fact of `constructor{}()` nor
+    /// `e` one element by kk:t400's `one-value` alone, only the written facts and existence,
+    /// which hold under every reading (the module's header). The theory then has no model under
+    /// every reading, a fact of the whole text.
+    #[must_use]
+    pub const fn rests_on_no_reading(&self) -> bool {
+        !self.constructor_facts && !self.one_value_reading
+    }
+
+    /// The facts the law meets, as the end of this no model's rendering words them.
+    #[must_use]
+    pub const fn meeting(&self) -> UnitMeeting<'_, 'a> {
+        UnitMeeting(self)
+    }
+}
+
+/// The facts a unit law meets in a [`UnitNoModel`] ([`UnitNoModel::meeting`]).
+pub struct UnitMeeting<'b, 'a>(&'b UnitNoModel<'a>);
+
 impl std::fmt::Display for UnitNoModel<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let UnitLaw { symbol, unit, .. } = self.law;
         write!(
             formatter,
-            "the unit law of {symbol} with {unit} ({UNIT_LAW_ENTRY}) meets "
-        )?;
-        match self.case {
+            "the unit law of {symbol} with {unit} ({UNIT_LAW_ENTRY}) meets {}",
+            self.meeting()
+        )
+    }
+}
+
+impl std::fmt::Display for UnitMeeting<'_, '_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let UnitLaw { symbol, unit, .. } = self.0.law;
+        match self.0.case {
             NoModelCase::Apart { other } => write!(formatter, "{symbol} apart from {other}"),
             NoModelCase::OneWayUnitApart { other } => {
                 write!(formatter, "{symbol} one way and {other} apart from {unit}")

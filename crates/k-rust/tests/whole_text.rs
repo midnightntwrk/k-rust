@@ -969,15 +969,22 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 }
 
 /// A sentence decided false beside a unit law that leaves the theory no model (c106's,
-/// kk:t100-ctor-unit (3), answered before the search): both no models are the text's under every
-/// reading, so the answer is `nomodel` of both entries (`combine`'s union), in both modes, the
-/// unit law's record (it rests on no reading) standing. The cause: without the whole-text step
-/// the same text answers the unit law's entry alone.
+/// kk:t100-ctor-unit (3)): the unit law's meeting reads the written facts alone, so it rests on
+/// no reading and is itself a sentence of the text's decided false
+/// ([`UndecidedForm::UnitLaw`]). Both no models are the text's under every reading, so the
+/// answer is `nomodel` of both entries (`combine`'s union), in both modes, recording no reading.
+/// The cause: without the whole-text step the run does not answer the unit law's no model, which
+/// is the text's, and refuses the law it reads only in a fragment where the theory has a model
+/// (`unit_law_run`); with it, c106's own text answers the unit law's entry alone.
 #[test]
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
     let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
     let (definition, start, module) = &inputs;
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -994,10 +1001,42 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
         let unrefused =
             direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
                 .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit{}(..)"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
+}
+
+/// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
+/// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
+/// of that entry alone in both modes, recording no reading.
+fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
         assert_eq!(
-            no_model_entries(&format!("{mode:?} without the step"), &unrefused.answer),
-            unit_law,
-            "{mode:?}"
+            no_model_entries(&format!("{context} {mode:?}"), &record.answer),
+            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            "{context} {mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context} {mode:?}: {:?}",
+            record.readings
         );
     }
 }
