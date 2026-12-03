@@ -715,7 +715,7 @@ program = "native/controls/c23-bare-equals-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t12-eq-priority-owise"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; closed forward by WHOLEINJ-PREC"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; WHOLEINJ-PREC's point check (a8 Q63b) decides a point only where the rest of the text implies it, and here the rest gives f(a) no value (e is silent at a; q is the sole definition), so the ticket stays"
 
 [[waiver]]
 check = "expectation"
