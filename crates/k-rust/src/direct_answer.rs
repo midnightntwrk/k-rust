@@ -1899,9 +1899,10 @@ pub fn direct_record_under<S: AsRef<str>>(
     )
 }
 
-/// [`direct_record_under`] without the whole-text refusal (`crate::whole_text`): the record the
-/// run gives where an undecided sentence is not refused. For measuring which answers the
-/// refusal replaces only; no answer of krust is this record where such a sentence stands.
+/// [`direct_record_under`] without the whole-text step (`crate::whole_text`): the record the run
+/// gives where an undecided sentence is not refused and a sentence decided false does not make
+/// the answer `nomodel`. For measuring which answers that step replaces only; no answer of krust
+/// is this record where such a sentence stands.
 ///
 /// # Errors
 /// As [`direct_record_under`]'s.
@@ -2066,11 +2067,21 @@ fn record_under<S: AsRef<str>>(
         .classified_axioms()
         .iter()
         .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
-    // A sentence of the text's own that could leave it no model and that krust does not decide
-    // (`crate::whole_text`): no final is established while it stands, in either mode and
-    // whatever the run applies, so the answer is a refusal naming it unless the run decides
-    // that the text has no model (below, after the search).
-    let undecided = crate::whole_text::undecided_sentences(&definition, module_name, &loaded)
+    // The sentences of the text's own that could leave it no model (`crate::whole_text`). One
+    // krust decides false of every model leaves the text no model under every reading: the
+    // answer is `nomodel` of its entry, with any the run finds (below, after the search). One
+    // krust does not decide leaves no final established while it stands, in either mode and
+    // whatever the run applies, so the answer is a refusal naming it unless the text is decided
+    // to have no model.
+    let sentences = crate::whole_text::read_sentences(&definition, module_name, &loaded);
+    let decided_false = sentences.no_model_entries();
+    let false_causes: Vec<String> = sentences
+        .decided_false
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    let undecided = sentences
+        .undecided
         .into_iter()
         .find(|found| found.form.refuses());
     // A load that read a named parameter by another reading computed its verdicts under that
@@ -2158,6 +2169,33 @@ fn record_under<S: AsRef<str>>(
             .collect();
         normal_end(&definition, module_name, &sort, &end_start, &finals)
     })?;
+    // A sentence decided false leaves the text no model under every reading, whatever the run
+    // answers: the answer is `nomodel` of the union of its entries and of those the run's own
+    // no model names (`combine`'s rule for no models found under several entries).
+    // The decided no model rests on no reading, so where the run's answer is no no model the
+    // record names only the request's readings; where it is, the run's record stands, its
+    // entries joined by the decided ones.
+    let answer = match answer {
+        DirectAnswer::NoModel { mut entries, cause } if refuse_undecided => {
+            let cause = std::iter::once(cause)
+                .chain(false_causes.iter().cloned())
+                .collect::<Vec<_>>()
+                .join("; ");
+            entries.extend(decided_false.iter().copied());
+            DirectAnswer::NoModel { entries, cause }
+        }
+        _ if refuse_undecided && !decided_false.is_empty() => {
+            return Ok(DirectRecord {
+                answer: DirectAnswer::NoModel {
+                    entries: decided_false,
+                    cause: false_causes.join("; "),
+                },
+                readings: named_ids(&named),
+                picks: Vec::new(),
+            });
+        }
+        answer => answer,
+    };
     // A decided no model stands: it is the text's answer under every reading of the undecided
     // sentence. Any other answer presumes a model the undecided sentence may deny, so the
     // answer is the refusal naming that sentence, never the run's finals.
