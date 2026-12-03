@@ -1,0 +1,41 @@
+[]
+module C4505-LISTHOLE2-NOJUNK-LIST-EXISTS-NOMODEL
+  sort SortS{} []
+  // a plain sort named KItem, the element sort of the List below, and a plain sort T of q's values
+  sort SortKItem{} []
+  sort SortT{} []
+  hooked-sort SortList{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of KItem's no-junk sentence; b and c, constants of T; none carries an
+  // attribute
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortT{} []
+  symbol Lblc{}() : SortT{} []
+  // q, a function of List that no hook gives
+  symbol Lblq{}(SortList{}) : SortT{} [function{}()]
+  // the List's unit, element and concatenation, as kompile writes them
+  hooked-symbol Lblunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // go, d, a, b and c denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  // b and c are apart
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) []
+  // q's two equation axioms, as kompile writes a function's rules: q at the empty list is b, and q at
+  // every list whose first item is a is b
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblunit{}()), \top{R} ())), \equals{SortT{}, R} (Lblq{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblel{}(Lbla{}()), Y:SortList{})), \top{R} ())), \equals{SortT{}, R} (Lblq{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  // some list has q's value c; no reader takes this sentence, and it applies no hooked symbol
+  axiom{R} \exists{R} (X:SortList{}, \equals{SortT{}, R} (Lblq{}(X:SortList{}), Lblc{}())) []
+  // every element of KItem is a's
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
