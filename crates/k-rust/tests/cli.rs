@@ -6068,9 +6068,21 @@ fn bounded_krun(compiled: &Path, sort: &str, expression: &str, extra: &[&str]) -
     watchdog::backend(command)
 }
 
-/// Assert that `output` is a run that halted at `depth` because a rule could apply only by
-/// replacing the named left-hand-side variables with minted existentials.
-fn assert_halts_uninstantiated(output: &Output, depth: u64, variables: Option<&str>) {
+/// The first pair `printed` names after the header of an undecided match.
+fn first_undecided_pair(printed: &str) -> &str {
+    let Some((_, remainder)) = printed.split_once(" matched with an undecided remainder:\n") else {
+        panic!("{printed}");
+    };
+    remainder.lines().next().unwrap_or_default()
+}
+
+/// Assert that `output` is a run that halted at `depth` because a rule's match against the
+/// variable-free configuration was left undecided at a pair: the rule's part holding variables it
+/// could bind only by narrowing, against the configuration's `subject`, which no step decided.
+/// The halt names that pair (`rule_part = subject`) instead of minting existentials for those
+/// variables. `rule_part` is `None` where its variables are the compiler's generated ones, and
+/// only the subject is pinned.
+fn assert_halts_undecided(output: &Output, depth: u64, rule_part: Option<&str>, subject: &str) {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert_eq!(output.stdout, b"", "{output:?}");
@@ -6080,13 +6092,11 @@ fn assert_halts_uninstantiated(output: &Output, depth: u64, variables: Option<&s
         )),
         "{stderr}"
     );
-    let reason = match variables {
-        Some(variables) => {
-            format!(" leaves {variables} uninstantiated on a variable-free configuration")
-        }
-        None => " uninstantiated on a variable-free configuration".to_owned(),
-    };
-    assert!(stderr.contains(&reason), "{stderr}");
+    let pair = first_undecided_pair(&stderr);
+    match rule_part {
+        Some(rule_part) => assert_eq!(pair, format!("{rule_part} = {subject}"), "{stderr}"),
+        None => assert!(pair.ends_with(&format!(" = {subject}")), "{stderr}"),
+    }
 }
 
 const WRITTEN_LAMBDAS: &str = r#"
@@ -6124,15 +6134,26 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration() {
     // an application no equation evaluates (`lam(3)`, `lamB(h(1))`) could apply only by replacing
     // its variable `E`'s match with a minted existential, which restates the application's
     // unknown value as a fresh unknown and leaves it in the successor; the run ends as an
-    // incomplete outcome instead of narrowing again at every step.
+    // incomplete outcome instead of narrowing again at every step, an undecided match naming the
+    // rule's `swap(E)` against the application it met.
     let (root, _) = fixture();
     let written = compiled_for_execution(&root, "written", WRITTEN_LAMBDAS, "WRITTEN", "WRITTEN");
     let output = bounded_krun(&written, "Exp", "swap(3)", &[]);
-    assert_halts_uninstantiated(&output, 1, Some("Rule-hVarE"));
+    assert_halts_undecided(
+        &output,
+        1,
+        Some("Lblswap{}(Rule-hVarE:SortExp{})"),
+        r#"Lbllam{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let owise = compiled_for_execution(&root, "owise", OWISE_LAMBDA, "OW", "OW");
     let output = bounded_krun(&owise, "Exp", "swapB(h(1))", &[]);
-    assert_halts_uninstantiated(&output, 1, Some("Rule-hVarE"));
+    assert_halts_undecided(
+        &output,
+        1,
+        Some("LblswapB{}(Rule-hVarE:SortExp{})"),
+        r#"LbllamB{}(Lblh{}(\dv{SortInt{}}("1")))"#,
+    );
 
     // Applications an equation decides are unchanged: the owise equation makes `lamB(3)`
     // undefined, and `h(0)` evaluates to a pair.
@@ -6173,9 +6194,12 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration() {
     assert_eq!(output.status.code(), Some(1), "{printed}");
     assert!(
         printed.contains("error: in-process backend search was incomplete: rule ")
-            && printed.contains(
-                " leaves Rule-hVarE uninstantiated on a variable-free configuration\nin the state at depth 1:"
-            ),
+            && printed.contains("in the state at depth 1:"),
+        "{printed}"
+    );
+    assert_eq!(
+        first_undecided_pair(&printed),
+        r#"LblswapB{}(Rule-hVarE:SortExp{}) = LbllamB{}(Lblh{}(\dv{SortInt{}}("1")))"#,
         "{printed}"
     );
     assert!(
@@ -6215,7 +6239,12 @@ endmodule
         "LOW",
     );
     let output = bounded_krun(&low, "Exp", "go(lam(3))", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVar'Unds'Gen0, Rule-hVarA"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblpair{}(Rule-hVarA:SortExp{}, Rule-hVar'Unds'Gen0:SortExp{})"),
+        r#"Lbllam{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3")))"#,
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6245,7 +6274,12 @@ endmodule
         "ANYREQ",
     );
     let output = bounded_krun(&anyreq, "W", "w(p(0))", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarX"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblh{}(Rule-hVarX:SortInt{})"),
+        r#"Lblw{}(Lblp{}(\dv{SortInt{}}("0")))"#,
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6282,7 +6316,12 @@ endmodule
         "BAG-RW-SYNTAX",
     );
     let output = bounded_krun(&bag, "Pgm", "sum(1 & 2 & 3)", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarB, Rule-hVarI"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("LblbagCat{}(inj{SortInt{}, SortBag{}}(Rule-hVarI:SortInt{}), Rule-hVarB:SortBag{})"),
+        r#"LblbagCat{}(LblbagCat{}(inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("2"))), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let sequence = compiled_for_execution(
         &root,
@@ -6307,7 +6346,12 @@ endmodule
         "SEQ-ASSOC-SYNTAX",
     );
     let output = bounded_krun(&sequence, "Pgm", "sum(1 ; 2 ; 3)", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarI, Rule-hVarS"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("LblseqCat{}(inj{SortInt{}, SortSeq{}}(Rule-hVarI:SortInt{}), Rule-hVarS:SortSeq{})"),
+        r#"LblseqCat{}(LblseqCat{}(inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("2"))), inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let owise = compiled_for_execution(
         &root,
@@ -6335,9 +6379,14 @@ endmodule
         "P3-SYNTAX",
     );
     // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
-    // rule could apply only by narrowing: the run halts.
+    // rule could apply only by narrowing: the run halts, naming the pattern against `3`.
     let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
-    assert_halts_uninstantiated(&output, 0, None);
+    assert_halts_undecided(
+        &output,
+        0,
+        None,
+        r#"inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3"))"#,
+    );
     // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
     // not. Another instance binds only the two anonymous variables otherwise, which the rule
     // never reads, so every instance gives `a`: the step is exact and the run ends there.
@@ -6497,9 +6546,21 @@ fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spel
         "{output:?}"
     );
     let output = bounded_krun(&compiled, "Pgm", "g(2 & 1)", &[]);
-    assert_halts_uninstantiated(&output, 0, None);
+    assert_halts_undecided(
+        &output,
+        0,
+        None,
+        r#"LblbagCat{}(inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("1")))"#,
+    );
+    // The rule's part is the pattern as written, the shared constant `1` held with its
+    // generated variable.
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("leaves Rule-hVar'Unds'Gen"), "{stderr}");
+    assert!(
+        first_undecided_pair(&stderr).starts_with(
+            r#"LblbagCat{}(inj{SortInt{}, SortBag{}}(\and{SortInt{}}(\dv{SortInt{}}("1"), Rule-hVar'Unds'Gen"#
+        ),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -20915,7 +20976,12 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
         "REASSOC-GO2",
     );
     let output = bounded_krun(&unbound, "Stmt", "b ; c", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarX"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblgo{}(Rule-hVarX:SortStmt{})"),
+        "Lblseq{}(Lblb{}(), Lblc{}())",
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
