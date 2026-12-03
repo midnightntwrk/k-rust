@@ -1911,13 +1911,12 @@ impl ArgumentRoots {
         // the pair is compared as any other (two injections' sources among them).
         if let (Some(left), Some(right)) = (self.overloaded(), other.overloaded())
             && Self::overloaded_apart(left, right)
+            && let Some(taken) = readings
         {
-            if let Some(taken) = readings {
-                let mut flagged = taken.get();
-                flagged.overload_equal = true;
-                taken.set(flagged);
-                return false;
-            }
+            let mut flagged = taken.get();
+            flagged.overload_equal = true;
+            taken.set(flagged);
+            return false;
         }
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
