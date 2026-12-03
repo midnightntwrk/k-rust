@@ -22,12 +22,13 @@
 #   The strict end. Under t407's overload-equal-covered-only nothing is stated of sumEE(a, a) against
 #   sumEI's terms, so whether r applies is not determined: that reading moves the end, and the strict end
 #   is open on kk:t407-overload-uncovered, as c381's was before T197WRITTEN. The readings that give no
-#   model: t197's distinct and as-written and t407's distinct and as-written each add a no-confusion of
+#   model: t197's distinct and t407's distinct each add a no-confusion of
 #   sumEE and sumEI at covered arguments beside the overload axiom (:22) and sumEI's one-value sentence
 #   (:18), which make sumEE(e, inj(i)) the non-empty set sumEI(e, i): no model, a fact of the whole text
-#   whatever the start. The start is at uncovered arguments, where the run's end turns on t407's point
-#   alone (t197's decides covered arguments, which this run never meets), so the strict end is open on t407
-#   alone (a8, 2026-12-03, Ruling 3), and the default end is {sumEE(a, a)} under the decided readings.
+#   whatever the start. An end speaks for the whole text, not for the arguments the run meets (a8's
+#   correction of Ruling 3's "t407 alone"): t197's readings move it as t407's do, though the start is at
+#   uncovered arguments, so the strict end is open on t197 as well as t407, and the default end is
+#   {sumEE(a, a)} under the decided readings.
 #   This twin carries c381's killing of the t407 mutants at uncovered arguments (rule
 #   [t407-overload-equal-uncovered]).
 

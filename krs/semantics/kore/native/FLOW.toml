@@ -251,20 +251,24 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
-# T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-04): c4537's text writes a constructor overload
+# T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
 # family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
 # element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
 # bound of constructor{}(), kk:t396-ctor-attribute-alone; the strict end open on both, the default end
-# no model). kore.k reads the element only from a written one-value sentence and answers the ticket
-# KK-WHOLETEXT-OVL-NOCONF (ovlConfOpen), never a value. `reaches` by krust krun of kore.k at bd5c75b699
-# (T197WRITTEN3, desk-kc) plus answer.ts: unsupported("KK-WHOLETEXT-OVL-NOCONF").
+# no model). kore.k reads the element only from a written one-value sentence and leaves the text open
+# (ovlConfOpen, KK-WHOLETEXT-OVL-NOCONF), never a value. Since WHOLEINJ the whole-text check of a
+# written no-confusion beside written equalities leaves it open too (injEqOpen: the overload axiom has
+# variables and its sides apply the two heads written apart, case (iv)), and wtTicket names the first
+# of the open tickets in String order, KK-WHOLETEXT-INJ-EQ-UNDECIDED. `reaches` by krust 48414cea98
+# krun of kdwholeinj a839b32833's kore.k (WHOLEINJ2, desk-kc at nice 19) plus answer.ts --expect
+# (KK-WHOLETEXT-OVL-NOCONF at bd5c75b699 before, T197WRITTEN3).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-OVL-NOCONF\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t397-functional-attribute-alone"
-ticket = "KK-WHOLETEXT-OVL-NOCONF"
-reason = "the written no-confusion and overload axiom make p(v) empty; whether p(v) has an element rests on functional{}() and constructor{}() alone (t397's and t396's points, whose defaults give it: no model), which kore.k does not read as the element at this form, so the value end is held at the ticket"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "the written no-confusion and overload axiom make p(v) empty; whether p(v) has an element rests on functional{}() and constructor{}() alone (t397's and t396's points, whose defaults give it: no model), which kore.k does not read as the element at this form, so the value end is held at a ticket: both open whole-text forms stand (KK-WHOLETEXT-OVL-NOCONF and KK-WHOLETEXT-INJ-EQ-UNDECIDED), and the answer names the latter, first in String order"
 
 # INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
 # answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
@@ -644,21 +648,93 @@ reason = "every element of S is a's or b's (n, the no-junk sentence, which does 
 # injectivity or a written apart pair naming Q), gives no value: kore.k answers KK-EQ-CTOR-NOCONF
 # (rule injguard-written-no-confusion-holds). `reaches` by krust 48414cea98 krun of kdinjguard
 # a6e39d25b0's kore.k at nice 19 on the desktop, read by answer.ts --expect.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4512-injguard-ctor-eqs-injective-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-CTOR-NOCONF"
-reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): k's written injectivity (:20) beside the written equations k(a) = c (:22) and k(b) = c (:23), a and b written apart (:17); the run reaches k(a), where :22 applies, and kore.k does not decide whether k's written sentences leave a model, so it answers the ticket, not :22's value. The end is nomodel(kk:t836-written-facts-no-denotation), clause (g); the ticket stands against it, no value answered. Before INJGUARD kore.k answered done({c}); the mutation injguard-written-no-confusion-ignored answers it again (its killer). Closed by a8's ruling 2's whole-text check, which decides no model here"
-
+# c4512's waiver (KK-EQ-CTOR-NOCONF against its end nomodel(kk:t836-written-facts-no-denotation))
+# went with WHOLEINJ: the whole-text check (kore.k section 5, injEqNoModel) decides the no model
+# there before the run reaches k(a) (WHOLEINJ's desk-kc of 6b7637902b, answer.ts --expect: equal).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4530-injguard-ctor-eqs-injective-consistent/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CTOR-NOCONF"
-reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. Closed by a8's ruling 2's whole-text check, which decides this text consistent (the two equations' arguments apart and their right sides written apart) and returns {c}"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. a8's ruling 2's whole-text check (WHOLEINJ) decides this text's pairs separated (the two equations' arguments apart and their right sides written apart), but separated pairs do not show the text has a model, so the check does not lift the site guard and the ticket stands (WHOLEINJ's desk-kc of 6b7637902b: KK-EQ-CTOR-NOCONF)"
+
+# WHOLEINJ (k-rust-a8's ruling 2 of 2026-12-04: a whole-text check of a written no-confusion
+# sentence beside written equalities, kore.k section 5, injEqNoModel and injEqOpen). Where it
+# neither decides a no model nor separates every pair, a value end becomes the ticket
+# KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket). `reaches` by krust 48414cea98 krun of
+# kdwholeinj 6b7637902b's kore.k at nice 19 on the desktop (desk-kc), read by answer.ts --expect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4542-wholeinj-ctor-eqs-injective-unapplied-undecided/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): k's written injectivity beside k(a) = c and k(b) = c with a and b not written apart; the text has a model (end.toml's), in which the written sentences together force a = b, a fact no single sentence writes. The whole-text check leaves the pair open ((ii): the arguments neither one term nor written apart) and the value end {d} becomes the ticket, never a value where kore.k does not decide what the written sentences imply; closed forward by a check that decides the forced equality"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
+
+# WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
+# a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
+# naming the general member of an overload family (c113's :21, c and Q; each twin's apart sentence of sumEE
+# and c) beside its overload axiom, an equality with variables whose left side applies that member, so
+# the whole-text check leaves the sentence open (case (iv): two valuations of one sentence may equate
+# terms a written no-confusion keeps apart, and the check does not read sentences with variables) and
+# the value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED. Each text has a model (its end.toml's argument),
+# so these are value-to-ticket flips, no value against an end: closed forward by a reading of an
+# overload axiom's valuations against the written apart sentences (a question for k-rust-a8).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c113-t407-not-meet-closed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c and Q written apart (:21) beside the overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1) (:23, :24), equalities with variables a side of which applies Q: the whole-text check leaves them open ((iv)) and the value end {c} becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4531-t197written-twin-covered-lower/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "sumEE and c written apart (:21) beside the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) (:24), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4534-t197written-twin-two-injections/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4134's twin: sumEE and c written apart (:23) beside the overload axiom (:26), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end {c} becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4535-t197written-twin-inj2-term/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4135's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4536-t197written-twin-ovldown-inj2/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+[[waiver]]
+check = "mutation"
+mutation = "injguard-written-no-confusion-ignored"
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "survivor, needs killer (WHOLEINJ): its killer was c4512, whose no model the whole-text check (injEqNoModel) now decides before the run reaches k(a), so the head and the mutant both answer nomodel(kk:t836-written-facts-no-denotation) there (the mutant of the whole-text check, wholeinj-check-dropped, answers the site guard's KK-EQ-CTOR-NOCONF at c4512: WHOLEINJ's desk-kc of ab4750190a). Wherever the whole-text check decides a no model it decides it for both; wherever it leaves a pair open, the mutant's value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED, a ticket as the head's is, which no control's end states; where it separates every pair (c4530) the mutant's value is the end. A killer needs a text whose contradiction the whole-text check leaves silent (a written no-confusion beside an equality of a form section 5 does not read, which the run's equation reader takes) while the site guard holds at a reached equation; none is written yet"
 
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
