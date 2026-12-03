@@ -2230,6 +2230,7 @@ fn group_counts_name_the_refuted_pair() {
 
 mod complements;
 mod hooks;
+mod ranks;
 mod review_one;
 mod review_two;
 mod scope;
