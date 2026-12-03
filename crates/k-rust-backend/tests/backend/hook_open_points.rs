@@ -7546,8 +7546,9 @@ mod cell_set_overlap {
     /// applies beside it, gives `done`: a default-mode run ends at `done` with the collection
     /// empty, recording the reading beside [`ONE_VALUE`]; a strict run stops at the step, at
     /// `two(1, 1)`, naming the
-    /// point. At `two(1, 2)` the instances differ and `join` steps in both modes beside
-    /// `fallback`, taking no reading.
+    /// point. At `two(1, 2)` the instances differ: `join` steps beside `fallback` in default
+    /// mode, recording `hook-carries`, on which the value of the set `join` writes rests; a strict
+    /// run stops at the step naming hook-at-declared-sort.
     #[test]
     fn a_join_of_equal_cell_set_instances_has_no_successor_beside_a_rule_that_steps() {
         let definition = definition(50);
@@ -7568,46 +7569,46 @@ mod cell_set_overlap {
                 Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT.into())
             )]
         );
-        // Each end a rule wrote (`joined` by `join`, `done` by `fallback`) asks its count:
-        // recorded in default mode, a strict run's stop at the end (re-pinned, ruling a8).
+        // Each end a rule wrote (`joined` by `join`, `done` by `fallback`) asks its count,
+        // recorded in default mode (re-pinned, ruling a8), beside `hook-carries`, on which the
+        // value of the cell set `join` writes rests.
         let ends = [printed(&definition, &top("joined{}()", &[1, 2])), done];
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let mut both = ends
-                .iter()
-                .map(|end| ended(end.clone(), mode))
-                .collect::<Vec<_>>();
-            both.sort();
-            assert_eq!(run(&definition, &two(1, 2), mode), both, "{mode:?}");
-        }
+        let mut both = ends
+            .iter()
+            .map(|end| ended(end.clone()))
+            .collect::<Vec<_>>();
+        both.sort();
+        assert_eq!(run(&definition, &two(1, 2), ReadingMode::Default), both);
+        // A strict run withholds `hook-carries`: `join` gives `joined` only where the set it
+        // writes has a value, which holds under `hook-carries` and may fail under the other
+        // reading, so the step's successor set (`joined` beside `done`, or `done` alone) differs
+        // between the readings though `fallback` takes every instance and no rule waits on
+        // `join`: the step stops at `two(1, 2)` naming hook-at-declared-sort alone (re-recorded,
+        // a8 2026-12-04 on Q50; was both ends reached, `joined` carrying the opaque condition
+        // with no stop). Contrast: `blocks_a_later_rule`, where `fallback` waits on `join` and
+        // rule-blocks-with-undefined-result bears too.
+        assert_eq!(
+            run(&definition, &two(1, 2), ReadingMode::Strict),
+            [(
+                printed(&definition, &two(1, 2)),
+                vec![],
+                Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+            )]
+        );
     }
 
-    /// The leaf at `end`, a state a rule wrote from `two(1, 2)`, of a run in `mode`: the pair
-    /// [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded in default mode, beside [`HOOK_CARRIES`]:
-    /// the step reads the value of the start's cell set `<x> 1 </x> <x> 2 </x>`, whose element
-    /// symbol has no one-value sentence of the set's element (F1), so that value rests on the
-    /// reading `hook-carries` (kk:t207-hook-result-sort; a8 Q47 (b), Q50); a strict run's
-    /// stop at the end, open at both points of the pair together, either reading sufficing
-    /// (kk:t397's and kk:t400's ends: open on both; re-pinned from the one point
-    /// functional-attribute-meaning when the pair's stop became a set).
-    fn ended(end: String, mode: ReadingMode) -> Leaf {
-        match mode {
-            ReadingMode::Default => (
-                end,
-                vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES],
-                Halt::Other,
-            ),
-            ReadingMode::Strict => (
-                end,
-                vec![],
-                Halt::Open(
-                    k_rust_backend::open_point::OpenPoints::of([
-                        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
-                        OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-                    ])
-                    .expect("two points"),
-                ),
-            ),
-        }
+    /// The leaf at `end`, a state a rule wrote from `two(1, 2)`, of a default-mode run: the pair
+    /// [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded beside [`HOOK_CARRIES`]: the step reads
+    /// the value of the cell set `<x> 1 </x> <x> 2 </x>`, whose element symbol has no one-value
+    /// sentence of the set's element (F1), so that value rests on the reading `hook-carries`
+    /// (kk:t207-hook-result-sort; a8 Q47 (b), Q50). A strict run stops at the step that writes
+    /// that set (a8, 2026-12-04), before any end.
+    fn ended(end: String) -> Leaf {
+        (
+            end,
+            vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES],
+            Halt::Other,
+        )
     }
 
     /// `fallback` at a priority after `join`'s. At `two(1, 1)` `join`'s left side matches and
@@ -7650,10 +7651,11 @@ mod cell_set_overlap {
         let joined = printed(&definition, &top("joined{}()", &[1, 2]));
         assert_eq!(
             run(&definition, &two(1, 2), ReadingMode::Default),
-            [ended(joined, ReadingMode::Default)]
+            [ended(joined)]
         );
+        let strict = run(&definition, &two(1, 2), ReadingMode::Strict);
         assert_eq!(
-            run(&definition, &two(1, 2), ReadingMode::Strict),
+            strict,
             [(
                 printed(&definition, &two(1, 2)),
                 vec![],
@@ -7665,6 +7667,18 @@ mod cell_set_overlap {
                     .expect("two points")
                 )
             )]
+        );
+        // rule-blocks-with-undefined-result bears only under hook-at-declared-sort's reading
+        // other than `hook-carries`: the stop lists hook-at-declared-sort first (a8, 2026-12-04).
+        let [(_, _, Halt::Open(points))] = strict.as_slice() else {
+            unreachable!("asserted above")
+        };
+        assert_eq!(
+            points.iter().collect::<Vec<_>>(),
+            [
+                OpenPoint::HOOK_AT_DECLARED_SORT,
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+            ]
         );
     }
 }
@@ -8359,7 +8373,10 @@ mod set_overlap_readings {
     /// does not stop at either point (a8 Q62). The contrast differs only in that `\ceil`
     /// sitting under a predicate `\or` beside another set's: `\or(\ceil(a), \ceil(b))` holds
     /// where `b` is defined and `a` is not, so it carries no `\ceil` of `a`, and the step
-    /// stops as with nothing carried (a8 Q69).
+    /// stops as with nothing carried (a8 Q69). The walk's term-`\and` guard is pinned where the
+    /// shape can be built (`a_set_ceil_is_implied_along_application_arguments_and_not_through_a_term_and`,
+    /// the crate's unit tests): carried here, `\ceil(\and(builtI({1, 2}), Z))` was normalized to
+    /// `Z = builtI({1, 2})` before the step, and the run reached the end.
     #[test]
     fn a_withheld_set_ceil_is_implied_only_by_a_carried_conjunct() {
         let definition = definition();

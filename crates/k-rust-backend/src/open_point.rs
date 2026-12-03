@@ -824,6 +824,21 @@ impl std::fmt::Display for OpenPoint {
     }
 }
 
+/// Pairs `(dependent, under)` of points where, at a stop open at both, `dependent` bears only
+/// under a reading of `under`: the stop lists `under` first ([`OpenPoints::iter`]), and a caller
+/// that names one point of the stop names `under` ([`OpenPoints::first`]).
+///
+/// - rule-blocks-with-undefined-result under hook-at-declared-sort: a step stops at both where
+///   the right-hand side's definedness is the opaque `\ceil` of a set whose value rests on the
+///   reading `hook-carries` (kk:t207-hook-result-sort). Under `hook-carries` the right-hand side
+///   is defined and the rule applies; only under the other reading may it have no value, and only
+///   there does kk:t03-applied-rule-blocks decide whether the application blocks the larger
+///   priority numbers (a8 Q61, 2026-12-04; `rewrite::step`'s `blocking_answer`).
+const BEARS_UNDER: &[(OpenPoint, OpenPoint)] = &[(
+    OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+    OpenPoint::HOOK_AT_DECLARED_SORT,
+)];
+
 /// The rows a set of points ranges over: those of [`PARAMETERS`], then those of
 /// [`FRONTEND_PARAMETERS`] ([`OpenPoint::listed`]).
 const POINT_ROWS: usize = PARAMETERS.len() + FRONTEND_PARAMETERS.len();
@@ -886,11 +901,29 @@ impl OpenPoints {
         self.rows[row / 64] & (1 << (row % 64)) != 0
     }
 
-    /// The points of the set, in the registry's row order.
+    /// The points of the set in dependency order: a point listed after each point of the set it
+    /// bears under ([`BEARS_UNDER`]), the registry's row order the stable tie-break among the
+    /// rest. The order is a listing of the set, which its identity ([`Eq`]) does not read.
     pub fn iter(self) -> impl Iterator<Item = OpenPoint> {
-        (0..POINT_ROWS)
-            .filter(move |row| self.rows[row / 64] & (1 << (row % 64)) != 0)
+        let mut left: Vec<OpenPoint> = (0..POINT_ROWS)
+            .filter(|row| self.rows[row / 64] & (1 << (row % 64)) != 0)
             .map(Self::point)
+            .collect();
+        let mut listed = Vec::with_capacity(left.len());
+        while !left.is_empty() {
+            // The first point in row order none of whose points it bears under is left; the
+            // relation has no cycle (`bears_under_has_no_cycle`), so one always is.
+            let next = left
+                .iter()
+                .position(|&point| {
+                    !BEARS_UNDER.iter().any(|&(dependent, under)| {
+                        dependent == point && under != point && left.contains(&under)
+                    })
+                })
+                .expect("bears-under is acyclic");
+            listed.push(left.remove(next));
+        }
+        listed.into_iter()
     }
 
     /// The point, where the set is of one point; `None` where it holds several.
@@ -903,8 +936,10 @@ impl OpenPoints {
         }
     }
 
-    /// The first point of the set in the registry's row order: one point a message that names
-    /// one may name, the others beside it ([`Self::iter`]).
+    /// The dependency-first point of the set ([`Self::iter`]): the one a caller that names a
+    /// single point of a stop names, the others beside it. It is not "the" point of a stop open
+    /// at several ([`Self::single`] is `None` there): a decision that reads which points a stop
+    /// is open at reads [`Self::contains`] or [`Self::single`].
     #[must_use]
     pub fn first(self) -> OpenPoint {
         self.iter()
@@ -933,8 +968,8 @@ impl std::fmt::Debug for OpenPoints {
     }
 }
 
-/// The points' names in the registry's row order, separated by `", "`: a set of one is written
-/// as its point is.
+/// The points' names in dependency order ([`OpenPoints::iter`]), separated by `", "`: a set of
+/// one is written as its point is.
 impl std::fmt::Display for OpenPoints {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for (index, point) in self.iter().enumerate() {
@@ -6522,6 +6557,41 @@ mod tests {
             let set = OpenPoints::of([point, signedness]).unwrap();
             assert!(set.contains(point) && set.contains(signedness));
             assert_eq!(OpenPoints::from(point), point);
+        }
+    }
+
+    /// A stop open at a point and at one that bears only under a reading of it ([`BEARS_UNDER`])
+    /// lists the first before the second, against the registry's row order
+    /// (rule-blocks-with-undefined-result's row precedes hook-at-declared-sort's), and names it
+    /// where one point is named ([`OpenPoints::first`]); the set is the same however it is
+    /// built. Two points neither bears under keep the row order (contrast).
+    #[test]
+    fn a_stop_lists_the_point_another_bears_under_first() {
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        assert!(OpenPoints::row(blocks) < OpenPoints::row(hook));
+        let both = OpenPoints::of([blocks, hook]).unwrap();
+        assert_eq!(both, OpenPoints::of([hook, blocks]).unwrap());
+        assert_eq!(both.iter().collect::<Vec<_>>(), [hook, blocks]);
+        assert_eq!(both.first(), hook);
+        assert_eq!(both.to_string(), format!("{hook}, {blocks}"));
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let independent = OpenPoints::of([signedness, blocks]).unwrap();
+        let mut rows = [signedness, blocks];
+        rows.sort_by_key(|point| OpenPoints::row(*point));
+        assert_eq!(independent.iter().collect::<Vec<_>>(), rows);
+    }
+
+    /// [`BEARS_UNDER`] has no cycle, so [`OpenPoints::iter`] lists every set: the set of all its
+    /// points is listed whole, each pair in its order.
+    #[test]
+    fn bears_under_has_no_cycle() {
+        let all = OpenPoints::of(BEARS_UNDER.iter().flat_map(|&(a, b)| [a, b])).unwrap();
+        let listed: Vec<OpenPoint> = all.iter().collect();
+        assert_eq!(listed.len(), all.iter().count());
+        for &(dependent, under) in BEARS_UNDER {
+            let at = |point| listed.iter().position(|&p| p == point).unwrap();
+            assert!(at(under) < at(dependent), "{under} before {dependent}");
         }
     }
 

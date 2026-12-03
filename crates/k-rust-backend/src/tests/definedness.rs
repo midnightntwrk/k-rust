@@ -1354,3 +1354,60 @@ fn a_power_over_an_unhooked_sort_int_is_at_no_open_point() {
         );
     }
 }
+
+/// `definedness::element_value_implied` walks from a carried `\ceil` to the set along
+/// symbol-application arguments only, never through a term `\and` (a8 Q69, 2026-12-04). At
+/// `SortISet`, whose element symbol `isetItem` has no written one-value sentence (F1), the value
+/// of `isetConcat(isetItem(1), isetItem(2))` rests on `hook-carries`. A carried
+/// `\ceil(builtI(S))` implies `S`'s: `builtI` is an application, defined only where its argument
+/// is. The same `builtI(S)` as a side of a term `\and` beside a variable inside the carried
+/// `\ceil` does not imply it here (contrast: it differs from the first only in the `\and`), nor
+/// does nothing carried. A run given that `\ceil` as a constraint normalized it to `Z = t` before
+/// the step (hook_open_points `a_withheld_set_ceil_is_implied_only_by_a_carried_conjunct`), so the
+/// guard is pinned here, on the shape itself.
+#[test]
+fn a_set_ceil_is_implied_along_application_arguments_and_not_through_a_term_and() {
+    let source = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            hooked-sort SortISet{}
+              [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()),
+               concat{}(isetConcat{}())]
+            hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+            hooked-symbol isetItem{}(SortInt{}) : SortISet{}
+              [function{}(), total{}(), hook{}("SET.element")]
+            hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+              [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+            sort SortC{} []
+            symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+            symbol mkI{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+        endmodule []"#;
+    let definition = BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN")
+        .expect("the definition loads");
+    let term = |source: &str| {
+        definition
+            .admit_unverified(
+                &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                &[],
+            )
+            .internalize_term()
+            .expect("the term internalizes")
+    };
+    let set =
+        term(r#"isetConcat{}(isetItem{}(\dv{SortInt{}}("1")), isetItem{}(\dv{SortInt{}}("2")))"#);
+    assert!(set.attributes().rests_on_element_value_reading());
+    let built = term(
+        r#"builtI{}(isetConcat{}(isetItem{}(\dv{SortInt{}}("1")), isetItem{}(\dv{SortInt{}}("2"))))"#,
+    );
+    let subject = term(r#"mkI{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))"#);
+    let implied =
+        |carried: &[Predicate]| crate::definedness::element_value_implied(&set, &subject, carried);
+    assert!(!implied(&[]));
+    assert!(implied(&[Predicate::Ceil(built.clone())]));
+    let variable = term("Z:SortC{}");
+    assert!(matches!(variable.kind(), TermKind::Variable(..)));
+    let conjoined = Term::and(built, variable);
+    assert!(matches!(conjoined.kind(), TermKind::And(..)));
+    assert!(conjoined.attributes().rests_on_element_value_reading());
+    assert!(!implied(&[Predicate::Ceil(conjoined)]));
+}
