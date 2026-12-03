@@ -32,6 +32,8 @@ if (!bindingPath || !process.env.KORE_K_KRUST_DEFINITION) {
 const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as {
   parseKastNative(source: string): { text: string; json: string };
   kastFirstDifferenceNative(left: string, right: string): number[] | null;
+  krustNomodelTermNative(entries: string[]): string;
+  printKastNative(kast: string): string;
 };
 
 const C75 = path.join(native, "controls/c75-dd-t03-applied-blocks");
@@ -146,34 +148,36 @@ describe("a malformed READINGS is a malformed request", () => {
   });
 });
 
-// krust's could-not-apply record (the adapter's header, could-not-apply(P)). The binding answers
-// so only to named readings, which the adapter never passes, so these tests give the adapter a
+// The adapter run on c75's strict document (READINGS readings{}(), so no hypothesis is asked) with a
 // binding whose krustDirectAnswerNative returns the record under test (KRUST_DIRECT_TEST_RECORD),
 // every other export the real binding's: a CommonJS wrapper the adapter loads as
-// KRUST_DIRECT_BINDING. The request is c75's strict document (READINGS readings{}()), so no
-// hypothesis is asked. One point is named under `parameter`, several under `parameters`, and the
+// KRUST_DIRECT_BINDING. The record is the adapter's input as krust gives it; the adapter routes it.
+const wrapperDir = fs.mkdtempSync(path.join(os.tmpdir(), "krust-direct-test-"));
+const wrapper = path.join(wrapperDir, "binding.cjs");
+fs.writeFileSync(
+  wrapper,
+  `const real = require(${JSON.stringify(path.resolve(bindingPath))});\n` +
+    `module.exports = new Proxy(real, { get: (target, key) => key === "krustDirectAnswerNative" ? () => process.env.KRUST_DIRECT_TEST_RECORD : target[key] });\n`,
+);
+function runWith(recordJson: string): { status: number | null; answer: any; stderr: string } {
+  const ran = spawnSync("bun", ["adapters/krust-direct.mts", "default", "100"], {
+    cwd: native,
+    input: JSON.stringify({ protocol: "kink-implementation/6", inputs: inputsOf(readDocument(STRICT)) }),
+    encoding: "utf8",
+    env: { ...process.env, KRUST_DIRECT_BINDING: wrapper, KRUST_DIRECT_TEST_RECORD: recordJson },
+  });
+  return { status: ran.status, answer: ran.status === 0 ? JSON.parse(ran.stdout) : null, stderr: ran.stderr };
+}
+
+// krust's could-not-apply record (the adapter's header, could-not-apply(P)). The binding answers
+// so only to named readings, which the adapter never passes, so these tests give the adapter the
+// record through the wrapper binding (runWith). One point is named under `parameter`, several under `parameters`, and the
 // answer is could-not-apply, backend-refused, naming every point; a record with both keys, with
 // neither, or with a `parameters` of fewer than two names is refused (exit 1).
 describe("krust's could-not-apply record names its points under exactly one key", () => {
-  const wrapperDir = fs.mkdtempSync(path.join(os.tmpdir(), "krust-direct-test-"));
-  const wrapper = path.join(wrapperDir, "binding.cjs");
-  fs.writeFileSync(
-    wrapper,
-    `const real = require(${JSON.stringify(path.resolve(bindingPath))});\n` +
-      `module.exports = new Proxy(real, { get: (target, key) => key === "krustDirectAnswerNative" ? () => process.env.KRUST_DIRECT_TEST_RECORD : target[key] });\n`,
-  );
   const [P, Q] = ["rule-blocks-with-undefined-result", "constructor-attribute-meaning"];
   const record = (members: Record<string, unknown>) =>
     JSON.stringify({ answer: "could-not-apply", cause: "krust cannot apply the hypothesis", readings: [], picks: [], ...members });
-  const runWith = (recordJson: string) => {
-    const ran = spawnSync("bun", ["adapters/krust-direct.mts", "default", "100"], {
-      cwd: native,
-      input: JSON.stringify({ protocol: "kink-implementation/6", inputs: inputsOf(readDocument(STRICT)) }),
-      encoding: "utf8",
-      env: { ...process.env, KRUST_DIRECT_BINDING: wrapper, KRUST_DIRECT_TEST_RECORD: recordJson },
-    });
-    return { status: ran.status, answer: ran.status === 0 ? JSON.parse(ran.stdout) : null, stderr: ran.stderr };
-  };
   const expectBackendRefused = (answer: any, at: string) => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.class).toBe("backend-refused");
@@ -209,4 +213,74 @@ describe("krust's could-not-apply record names its points under exactly one key"
       expect(stderr).toContain(says);
     });
   }
+});
+
+// The whole text's answer (crates/k-rust-napi/README.md, `backend.textAnswer`, and its keep rule),
+// as it reaches this adapter: krustDirectAnswerNative's record already carries it
+// (k_rust::direct_answer::direct_record_under, the whole-text step), so the adapter applies it by
+// routing the record, never by a second reading of the text. Its four cases, each given as the
+// record krust gives for it:
+//   none        the run's answer stands: c75's own run above (its text states no sentence that
+//               could leave it no model), whose finals are the document's end;
+//   noModel     a record `nomodel` whose reasons are the entries of the sentences decided false
+//               (divz and ens of the binding's text_answer test: kk:t190-eq-ens-total), answered
+//               nomodel(S) built by the binding over those ids, with no readings (the decided no
+//               model rests on none);
+//   refused     a record `unsupported` with the ticket of the undecided sentence's form, answered
+//               answerUnsupported with that reason, the record's cause as `message`;
+//   refused, overridden by the run's decided no model (a ground total or equation-tie record
+//               among the run's contradicted claims): the record is `nomodel` of the union of the
+//               run's entries and the text's, never the refusal, and the adapter answers nomodel of
+//               every entry.
+// A record's reason `text` is the K String token the binding builds; the adapter passes it through
+// unread, so here it is an opaque string compared as such, and each nomodel cell is compared with
+// the binding's own nomodel term over the same ids, by the binding.
+describe("the whole text's answer, carried by krust's record, is routed as the record states it", () => {
+  const TOTAL = "kk:t190-eq-ens-total";
+  const OWISE_TIE = "kk:t210-eq-several-owise";
+  const reason = (value: string) => ({ value, kast: `opaque-kast-${value}`, text: `opaque-text-${value}` });
+  const nomodelCell = (entries: string[]) => binding.printKastNative(binding.krustNomodelTermNative(entries));
+
+  test("noModel: nomodel of the decided-false sentences' entry ids, no readings", () => {
+    const { status, answer, stderr } = runWith(JSON.stringify({
+      answer: "nomodel", reasons: [reason(TOTAL)], cause: "no model (kk:t190-eq-ens-total)", readings: [], picks: [],
+    }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(answer.end).toBe("final");
+    expect(answer.refused).toBeUndefined();
+    expect(answer.readings).toEqual([]);
+    expect(answer.picks).toBeUndefined();
+    expect(same(answer.cells.answer, nomodelCell([TOTAL]))).toBe(true);
+  });
+
+  test("refused: the undecided sentence's ticket, answerUnsupported, the cause as message", () => {
+    const cause = "the text states a sentence of its own that could leave it no model and that krust does not decide";
+    const ticket = reason("KK-KRUST-L3-UNDECIDED");
+    const { status, answer, stderr } = runWith(JSON.stringify({
+      answer: "unsupported", reason: ticket, cause, readings: [], picks: [],
+    }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(answer).toEqual({ end: "rejected", message: cause, refused: { end: "answerUnsupported", reason: ticket.text }, readings: [] });
+  });
+
+  test("refused, overridden by the run's decided no model: nomodel of the run's and the text's entries", () => {
+    const { status, answer, stderr } = runWith(JSON.stringify({
+      answer: "nomodel", reasons: [reason(TOTAL), reason(OWISE_TIE)], cause: "run's tie; text's sentence", readings: [], picks: [],
+    }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(answer.end).toBe("final");
+    expect(answer.refused).toBeUndefined();
+    expect(same(answer.cells.answer, nomodelCell([TOTAL, OWISE_TIE]))).toBe(true);
+    // Both entries, not the text's alone: the run's no model joins the decided one.
+    expect(same(answer.cells.answer, nomodelCell([TOTAL]))).toBe(false);
+  });
+
+  test("a nomodel record with no reasons is refused (exit 1): the answer names its entries", () => {
+    const { status, stderr } = runWith(JSON.stringify({ answer: "nomodel", reasons: [], cause: "none named", readings: [], picks: [] }));
+    expect(status).toBe(1);
+    expect(stderr).toContain("nomodel record names no reasons");
+  });
 });
