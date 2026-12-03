@@ -27428,9 +27428,19 @@ module KORE-NATIVE
               | fExactBy(FOp, Int, Int, Int, Int)     [function, total, symbol(fExactBy)]   // X's I and U, Y's
   syntax Int ::= fUlpOf(Float)      [function, total, symbol(fUlpOf)]
                | fSigAt(Float, Int) [function, total, symbol(fSigAt)]
+  // TOTALFIX6 (a8 via e1's HOOKDOMAIN measure, 2026-12-04): fUlpOf's formula has a value at fields
+  // >= 1 alone (2^(M-1), fMinE, fE2's fPow2), and that a Float's fields are >= 1 is no fact: under
+  // kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms's productions a field of
+  // 0 may name a format, whose data no sentence states. fUlpOf is an Int and carries no ticket, and its
+  // callers (fExactOf, fRndPast, fRootBy, fRootCmp, fRemExactBy, fRemTieBy, fRemTwice, fPowDatum,
+  // fFmtEBy) test no field, so (b) by the declaration: the equation keeps its formula's own domain,
+  // and at a field of 0 or less the value is the one integer fUlpOf's `total` states and no sentence
+  // names (as TOTALFIX2 left fEmax and fMinE). Every Float a text gives has fields >= 2 (fFmtTk), so
+  // no value moves.
   rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
                                precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
                            fMinE(precisionFloat(F), exponentBitsFloat(F)))
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
   rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F))
                        #else fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F)) #fi
   rule fExactOf(Op, X, Y) => fExactAt(Op, X, fUlpOf(X), Y, fUlpOf(Y))
@@ -27496,6 +27506,12 @@ module KORE-NATIVE
                  >=Int 2 -Int 2 ^Int (exponentBitsFloat(F) -Int 1),
                fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
                exponentBitsFloat(F))
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX6: a nonzero datum at a field of 0 or less (b): such a format is named under no decided
+  // reading (t442's no-value, t90's prose-form) and its data's exponent under none (t90's productions
+  // admit p0x0 and state no datum of it), so the answer is the point the reader's own ticket for that
+  // format's literal names (fFmtTk), never a value; t728's emin and e are stated only from M >= 1.
+  rule fExpoBy(false, F) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
   // A subnormal datum (FLOATSUP, 2026-12-03): nonzero, its leading bit below the normal range. Under
   // t728's decided exponent the value is the exponent the representation records, and the
@@ -27575,8 +27591,16 @@ module KORE-NATIVE
   syntax HVal ::= fFmtHexBy(Bool, Float, String)       [function, total, symbol(fFmtHexBy)]   // "%Ra" or "%RA", F, the format
                 | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // F is nonzero, F, K, the format
   rule fFmtHexBy(false, F, S) => fFmtEBy(S ==String "%Re" orBool S ==String "%RE", F, S)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
   rule fFmtHexBy(true, F, S)
     => fFmtHexAt(F =/=Float 0.0, F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX6: a datum at a field of 0 or less, at every conversion (b): the digits of a, A, e and E
+  // are written from the format's own precision and exponent range (t472's own-precision, fE2,
+  // fUlpOf), which no reading states at such a format (t442 (5); t90's productions name it and no
+  // datum of it), so the answer is the reader's ticket for that format's literal (fFmtTk), and no
+  // string is written from fUlpOf's unnamed integer there.
+  rule fFmtHexBy(_, F, _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
   rule [t808-floatformat-hex-zero]: fFmtHexAt(false, F, _, S) => hStr(fFmtSign(F, 0) +String #if S ==String "%RA" #then "0X0P+0" #else "0x0p+0" #fi)
   // T472PREC (2026-11-30): Float2String(F, "%Re") and Float2String(F, "%RE") at a number F, one
