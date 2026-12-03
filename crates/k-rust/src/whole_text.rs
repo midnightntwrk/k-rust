@@ -82,6 +82,13 @@
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
 //!   instance ([`existence_sentences`], [`UndecidedForm::ExistenceNoValue`]).
+//! - A unit law, `c(K, e()) = K = c(e(), K)` at a symbol declared with `unit{}(e())`, that meets
+//!   the written facts of the theory's symbols and their existence in one of the ways that leave
+//!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
+//!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
+//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -101,6 +108,7 @@ use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::unit_law;
 
 mod never_paired;
 
@@ -201,6 +209,12 @@ pub enum UndecidedForm {
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
     ExistenceNoValue,
+    /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
+    /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
+    /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
+    /// nothing of whether the theory has a model, and one that rests on a reading is a run's
+    /// (`direct_answer`). So no refusal names it.
+    UnitLaw,
 }
 
 impl UndecidedForm {
@@ -241,7 +255,8 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
-            | Self::ExistenceNoValue => false,
+            | Self::ExistenceNoValue
+            | Self::UnitLaw => false,
         }
     }
 
@@ -273,6 +288,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
+            // ticket of the unit law's sites is the one a run refusing an unread law names.
+            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -293,6 +311,7 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
+            Self::UnitLaw => "unit-law",
         }
     }
 }
@@ -410,6 +429,7 @@ pub fn read_sentences(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(unit_law_sentences(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -748,6 +768,36 @@ fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<St
 
 /// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
 const HOOK_VARIABLES: usize = 6;
+
+/// The unit law form decided false ([`UndecidedForm::UnitLaw`]): a unit law of the theory of
+/// `module` that meets its facts in a way that leaves it no model, where the meeting rests on no
+/// reading (`k_rust_kore::kore::unit_law::UnitNoModel::rests_on_no_reading`).
+///
+/// At a symbol `c` declared with `unit{}(e())` the theory holds `c(K, e()) = K` and
+/// `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2)), a sentence of the text's own like any
+/// written axiom. `unit_law_no_model` derives, from that law, matching logic's semantics, and the
+/// written sentences' facts and the existence kk:t400's reader's test gives under both its
+/// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
+/// reads holds under every reading, so the text has no model under every reading, whichever
+/// program a run is given: a whole-text fact, as the other forms decided false are. The law is
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+    let found = unit_law::unit_law_no_model(definition, module)?;
+    if !found.rests_on_no_reading() {
+        return None;
+    }
+    let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+    Some((
+        UndecidedSentence {
+            form: UndecidedForm::UnitLaw,
+            sentence: format!("the unit law of {symbol} with {unit}"),
+        },
+        Some((
+            unit_law::UNIT_LAW_ENTRY,
+            format!("where it meets {}", found.meeting()),
+        )),
+    ))
+}
 
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
 /// head's existence sentence is written and whose evaluation, at a ground instance of its left
