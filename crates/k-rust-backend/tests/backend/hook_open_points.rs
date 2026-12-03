@@ -4743,8 +4743,10 @@ const DECLARATION_READINGS: &str = r#"
 
 /// A `FLOAT` hook at an operand no sentence and no decided row reaches takes the declaration
 /// reading (`builtin::declaration_reading`). Declared `total`, the application is one Float no
-/// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading
-/// recorded and no stop, in both modes. Declared a function alone, it is
+/// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading of
+/// the hook recorded and no stop at it, in both modes; the end `doneF(..)` the rule wrote owes
+/// its count there ([`ended_at`], T400-END), as every end below that the step reaches does.
+/// Declared a function alone, it is
 /// kk:t468-rand-uuid-results's point, decided `rest` (row random-and-uuid-results): a
 /// default-mode run records `rest` and keeps the application; a strict run stops there. Moved:
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
@@ -4800,7 +4802,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         for mode in MODES {
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), vec![], None)],
+                [ended_at(successor.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
@@ -4906,7 +4908,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     for mode in MODES {
         assert_eq!(
             strict_leaves(&run(&floor, "go{}()", mode)),
-            [(one.clone(), vec![], None)],
+            [ended_at(one.clone(), mode, &[])],
             "floor(1.5) {mode:?}"
         );
     }
@@ -4922,7 +4924,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         for mode in MODES {
             assert_eq!(
                 strict_leaves(&run(&exp, "go{}()", mode)),
-                [(one.clone(), vec![], None)],
+                [ended_at(one.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
