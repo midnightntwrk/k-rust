@@ -569,6 +569,16 @@ impl CollectionLaws {
             .is_some_and(|concatenation| concatenation.units.contains(unit))
     }
 
+    /// Whether `element` is an element symbol of the sort of `concatenation`, a concatenation
+    /// these laws hold of, at its hook's arity: the collection of one item (one binding, for a
+    /// MAP) (kk:t34-collection-values [ruling.kore] (2)).
+    #[must_use]
+    pub fn is_element_of(&self, concatenation: &str, element: &str) -> bool {
+        self.concatenations
+            .get(concatenation)
+            .is_some_and(|concatenation| concatenation.elements.contains(element))
+    }
+
     /// An application, at any depth of `pattern`, of a SET or MAP concatenation of these laws
     /// whose operands certainly overlap, where there is one: among the operands of its maximal
     /// nest, two applications of an element symbol of its sort ([`CollectionLaws`]) that are
