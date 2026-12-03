@@ -11029,19 +11029,10 @@ impl SmtSolver for RemainderKnowledgeSolver {
 
 /// A halt of a remainder successor names the rule that produced the state it remains of, the
 /// path's latest rewrite: the remainder adds a remainder entry to the trace, not a rewrite.
-/// `first` rewrites `start(X, chrChar(d(X)))` to `pair(X, chrChar(d(X)))`; `matched` applies to
-/// it under the undecided `cond(X)`, and its remainder's knowledge `\not(cond(X) = true)` lets
-/// `d(X) = -1` apply, so the remainder's term is `chrChar(-1)`, which has no value
-/// (kk:t174-chr-off-range), and the remainder ends `Trivial`, naming `first`, whether or not the
-/// trace is retained.
-///
-/// Moved (HOOKDOMAIN-2): the fixture was `divInt(10, d(X))` with `d(X) = 0`. `INT.tdiv` now has
-/// an exact row of the host hook-domain table (kk:t31-int-division), so the assumed definedness
-/// of the initial term states `d(X) =/=Int 0`, the remainder's knowledge contradicts it, and the
-/// remainder is empty and dropped rather than a `Trivial` leaf: right by meaning, since under
-/// the assumption the configuration denotes nothing where `d(X) = 0`. `STRING.chr` has no row,
-/// so its symbolic definedness stays the opaque `\ceil` the test needs for a remainder that
-/// becomes `\bottom` by its term alone.
+/// `first` rewrites `start(X, divInt(10, d(X)))` to `pair(X, divInt(10, d(X)))`; `matched`
+/// applies to it under the undecided `cond(X)`, and its remainder's knowledge
+/// `\not(cond(X) = true)` lets `d(X) = 0` apply, so the remainder's term divides by zero and
+/// the remainder ends `Trivial`, naming `first`, whether or not the trace is retained.
 #[test]
 fn a_remainder_successors_trivial_halt_names_the_rule_that_produced_its_state() {
     let syntax = parse_definition(
@@ -11049,29 +11040,28 @@ fn a_remainder_successors_trivial_halt_names_the_rule_that_produced_its_state() 
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortT{} []
-                symbol start{}(SortInt{}, SortString{}) : SortT{} [constructor{}()]
-                symbol pair{}(SortInt{}, SortString{}) : SortT{} [constructor{}()]
+                symbol start{}(SortInt{}, SortInt{}) : SortT{} [constructor{}()]
+                symbol pair{}(SortInt{}, SortInt{}) : SortT{} [constructor{}()]
                 symbol done{}() : SortT{} [constructor{}()]
-                hooked-symbol chrChar{}(SortInt{}) : SortString{}
-                    [function{}(), hook{}("STRING.chr")]
+                hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
                 symbol cond{}(SortInt{}) : SortBool{} [function{}(), total{}(), no-evaluators{}()]
                 symbol d{}(SortInt{}) : SortInt{} [function{}(), total{}()]
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(cond{}(X:SortInt{}), \dv{SortBool{}}("false")),
                     \equals{SortInt{}, R}(
                         d{}(X:SortInt{}),
-                        \and{SortInt{}}(\dv{SortInt{}}("-1"), \top{SortInt{}}())
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())
                     )
                 ) [label{}("zero"), simplification{}()]
                 axiom{} \rewrites{SortT{}}(
-                    \and{SortT{}}(start{}(X:SortInt{}, Y:SortString{}), \top{SortT{}}()),
-                    \and{SortT{}}(pair{}(X:SortInt{}, Y:SortString{}), \top{SortT{}}())
+                    \and{SortT{}}(start{}(X:SortInt{}, Y:SortInt{}), \top{SortT{}}()),
+                    \and{SortT{}}(pair{}(X:SortInt{}, Y:SortInt{}), \top{SortT{}}())
                 ) [label{}("first")]
                 axiom{} \rewrites{SortT{}}(
                     \and{SortT{}}(
-                        pair{}(X:SortInt{}, Y:SortString{}),
+                        pair{}(X:SortInt{}, Y:SortInt{}),
                         \equals{SortBool{}, SortT{}}(cond{}(X:SortInt{}), \dv{SortBool{}}("true"))
                     ),
                     \and{SortT{}}(done{}(), \top{SortT{}}())
@@ -11083,7 +11073,7 @@ fn a_remainder_successors_trivial_halt_names_the_rule_that_produced_its_state() 
     let initial = Pattern {
         term: internal_term(
             &definition,
-            r#"start{}(X:SortInt{}, chrChar{}(d{}(X:SortInt{})))"#,
+            r#"start{}(X:SortInt{}, divInt{}(\dv{SortInt{}}("10"), d{}(X:SortInt{})))"#,
         ),
         constraints: Vec::new(),
     };
