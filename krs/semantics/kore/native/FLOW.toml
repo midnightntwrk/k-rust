@@ -728,6 +728,14 @@ cites = "kk:t210-eq-several-owise"
 ticket = "KK-WHOLETEXT-EQ-FORM-UNDECIDED"
 reason = "KK-WHOLETEXT-EQ-FORM-UNDECIDED (WHOLE836, a8's ruling 1 of 2026-12-04): g's two owise equations g(X0) = a and g(X0) = e at every argument, a and e written apart, whose start s applies no g; the text has no model by t210 and t836 (a), its end nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation). The whole-text check finds no point (neither equation names a ground argument with written one-value sentences) and the right sides are two terms, so it answers the ticket, no value (d before WHOLE836); closed forward by a check that takes a point from the sort's carrier where both equations apply at every argument"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4912-fnmeet2-gap-x-sx-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEET2, a8's ruling of 2026-12-04): f's two equation axioms of one number, f(X0) = X and f(X0) = succ(X) where X0 is in X, beside z's one-value sentence and z and succ written apart, whose start s applies no f; at X0 = z the two state succ(z) = z, so the text has no model by t836, its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the pair (right sides not ground constructor terms) and decides neither that the left sides or premises never meet nor that the right sides agree, so it answers the ticket, no value (d before FNMEET2); closed forward by a check that evaluates the pair at a point both apply at, such as z's element"
+
 # WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
 # a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
 # naming the general member of an overload family (c113's :21, c and Q; each twin's apart sentence of sumEE
