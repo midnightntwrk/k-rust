@@ -46,7 +46,8 @@
 // short-circuit reading. Such a site is written with andBool or orBool, or reaches the costly test
 // by one rule per value of the cheap one (a rule not taken discards no operand); the sites here are
 // those the measured controls skip with no reading, and section 11's JSON walks (ANDSC4) all take
-// the second form, whatever a control meets.
+// the second form, whatever a control meets. The branch an #if discards is skipped the same way, so
+// T30's whole-text reads of ite's sentences (iteAbsText, iteAbsSen; ANDSC5) take the second form too.
 
 requires "kore-syntax.k"
 
@@ -14301,15 +14302,26 @@ module KORE-NATIVE
                | iteAbsAny(Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAbsAny)]   // the valuations left
                | iteAbsAt(Map, Map, Map, KorePatterns, KorePattern, KorePattern)   [function, total, symbol(iteAbsAt)]
                | iteAbsBy(HVal, HVal, HVal)                                  [function, total, symbol(iteAbsBy)]     // the premise, the conditional's value, the right side
+               | iteAbsTextBy(Bool, KorePattern, Map, Map)                   [function, total, symbol(iteAbsTextBy)] // no simplification, owise or priority mark, the sentence, ..
+               | iteAbsSenBy(Bool, Map, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteAbsSenBy)]   // iteTrue's value, ..
   syntax HVal ::= iteValOf(HbVals)                                           [function, total, symbol(iteValOf)]     // the arguments' values: an absence among them carried
+  // Each costly read is reached by one rule per value of the cheap test (iteAbsTextBy, iteAbsSenBy),
+  // never as a branch an #if discards: that branch holds the attribute and symbol maps, and a
+  // discarded operand holding them leaves its definedness an open condition of the run, a
+  // short-circuit reading (ANDSC5, the file's header). Both reads are total, so the value is the
+  // #if form's.
   rule iteAbsText(.List, _, _) => .Set
   rule iteAbsText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
-    => #if notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
-           andBool notBool hasNamed(As, #token("priority", "KoreId")) #then iteAbsSen(P, At, Sy) #else .Set #fi |Set iteAbsText(L, At, Sy)
+    => iteAbsTextBy(notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+           andBool notBool hasNamed(As, #token("priority", "KoreId")), P, At, Sy) |Set iteAbsText(L, At, Sy)
   rule iteAbsText(ListItem(_) L, At, Sy) => iteAbsText(L, At, Sy) [owise]
+  rule iteAbsTextBy(true, P:KorePattern, At, Sy) => iteAbsSen(P, At, Sy)
+  rule iteAbsTextBy(false, _, _, _) => .Set
   rule iteAbsSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
-    => #if iteTrue(At, Sy, P, A, Q) #then .Set #else iteAbs(At, Sy, P, A, Q) #fi
+    => iteAbsSenBy(iteTrue(At, Sy, P, A, Q), At, Sy, P, A, Q)
   rule iteAbsSen(_, _, _) => .Set [owise]
+  rule iteAbsSenBy(true, _, _, _, _, _) => .Set
+  rule iteAbsSenBy(false, At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern) => iteAbs(At, Sy, P, A, Q)
   rule [t30-ite-sentence-absent-false]: iteAbs(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
     => iteAbsAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
     requires iteHead(At, Sy, A) andBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
