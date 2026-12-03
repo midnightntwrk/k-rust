@@ -138,7 +138,10 @@ use k_rust_backend::term::HeadRole;
 use k_rust_backend::unification::{UnificationResult, unify_term_pairs};
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
+use crate::support::{
+    FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms,
+    with_constructor_axioms_outside_families,
+};
 
 /// The module `MAIN` of `sentences`, with kompile's no-confusion and injectivity sentences for
 /// its constructors (`support::with_constructor_axioms`). The texts here stand for definitions a
@@ -149,6 +152,18 @@ use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
     let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+}
+
+/// [`load`] with no no-confusion sentence for two members of one overload family
+/// (`support::with_constructor_axioms_outside_families`): the members' injectivity sentences
+/// and every other pair's no-confusion are written, and the separation of two members is left
+/// to kk:t407-overload-uncovered, which the texts loaded this way test.
+fn load_members_unstated(sentences: &str) -> BackendDefinition {
+    let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
+    let syntax = with_constructor_axioms_outside_families(
+        parse_definition(&source).expect("the definition parses"),
+    );
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -581,7 +596,7 @@ fn overload_family_text_written(meet: bool, written: bool, extra: &str) -> Backe
         ));
     }
     sentences.push_str(extra);
-    load(&sentences)
+    load_members_unstated(&sentences)
 }
 
 /// The reading `overload-uncovered-arguments#overload-equal`.
@@ -717,20 +732,20 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: {result:?}"
         );
-        // As in `a_run_at_uncovered_arguments_of_an_open_family_is_open`: the default scope
-        // takes `functional-axiom` to read the roots of `l` and `r` as values' roots, which leaves
-        // the clash to the overload row (moved from no reading); the strict scope's first stop is
-        // that reading's point, taking none (moved from the overload row).
-        let (taken, opened) = match mode {
-            ReadingMode::Default => (
-                vec![FUNCTIONAL_AXIOM],
-                OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
-            ),
-            _ => (Vec::new(), OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
-        };
+        // As in `a_run_at_uncovered_arguments_of_an_open_family_is_open`: the text writes no
+        // no-confusion sentence of the members `l` and `r` (`load_members_unstated`), so their
+        // clash is kk:t407's separation alone, which the family's policy leaves open; whether `l`
+        // and `r` are rigid by `functional{}()` changes nothing in that answer, which takes no
+        // reading of it (k-rust-a8's ruling (1) of 2026-12-04 on OVERREC-7). Both scopes name
+        // the overload row, taking nothing (re-recorded on OVERREC-9 from `functional-axiom`
+        // taken and, strict, the functional row's stop: those rested on the members' written
+        // no-confusion sentence, read as values' roots).
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (taken, Some(opened.into())),
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            ),
             "{mode:?}"
         );
     }
@@ -793,7 +808,7 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 /// `anywhere` root is in question; only the overload steps are. The family is still not closed
 /// under meets: `l` and `r` share the lower bound `(Int, Int)` with no production there.
 fn per_step_overload_text() -> BackendDefinition {
-    load(
+    load_members_unstated(
         r#"
   sort SortInt{} []
   sort SortExp{} []
@@ -868,21 +883,26 @@ fn observe_match(
 /// - Decomposition per step (Q48 (a)): `go(l(X, c()))` at `go(l(one(), done()))` decomposes `l`,
 ///   the greater of no step, though its family has an attribute-only step: it fails reading
 ///   nothing.
-/// - Separation, whole family (Q48 (a)): `go(c())` at `go(l(one(), c()))` separates `l`'s class
-///   from `c`'s. `l`'s own step `(q, l)` is written, but its class reaches through `q` the terms
-///   of `r` and through them those of `p` by the attribute-only `(p, r)`: the match names
-///   overload-uncovered-arguments in both modes (the policy of a family not closed under meets,
-///   `overload-equal-covered-only`, gives no reading), taking no overload-equal. The same pair
-///   in [`overload_family_text`] without `m`, every step of which is written, names the same
-///   point (k-rust-a8's ruling Q57 of 2026-12-04, re-expected from a refutation reading
-///   nothing): written steps are equations, which state no apartness, so they change which
-///   terms the separation compares, never whether it needs the reading.
+/// - Separation, whole family (Q48 (a)): `go(inj(one()))` at `go(l(one(), c()))` separates
+///   `l`'s class from an injection's (kk:t407-overload-uncovered (5)). `l`'s own step `(q, l)` is
+///   written, but its class reaches through `q` the terms of `r` and through them those of `p` by
+///   the attribute-only `(p, r)`: the match names overload-uncovered-arguments in both modes (the
+///   policy of a family not closed under meets, `overload-equal-covered-only`, gives no reading),
+///   taking no overload-equal. The same pair in [`overload_family_text`] without `m`, every step
+///   of which is written, names the same point (k-rust-a8's ruling Q57 of 2026-12-04,
+///   re-expected from a refutation reading nothing): written steps are equations, which state no
+///   apartness, so they change which terms the separation compares, never whether it needs the
+///   reading. (The injection replaces OVERREC-8's `go(c())` on OVERREC-9: the texts write the
+///   no-confusion of `l` and the outside constructor `c`, which decides that pair by itself,
+///   recording nothing, as `an_overload_familys_separation_follows_its_text` pins; no sentence
+///   names an injection, so the pair stays t407's.)
 ///
 /// (Not pinned here: a decomposition or lift through `p`, the greater of the attribute-only
 /// step. Its own sentence `p(X, inj(one())) = r(X, one())` is an equation at the root of a
 /// constructor, which leaves `p`'s applications uninterpreted whatever the overload rows say.)
 #[test]
 fn a_written_step_decomposes_reading_nothing_and_no_step_separates_without_the_row() {
+    const INJECTION: &str = "go{}(inj{SortInt{}, SortExp{}}(one{}()))";
     let text = per_step_overload_text();
     let written = overload_family_text(false);
     let uncovered = || Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into());
@@ -904,8 +924,8 @@ fn a_written_step_decomposes_reading_nothing_and_no_step_separates_without_the_r
                 "go{}(l{}(X:SortInt{}, c{}()))",
                 "go{}(l{}(one{}(), done{}()))",
             ),
-            (&text, "go{}(c{}())", "go{}(l{}(one{}(), c{}()))"),
-            (&written, "go{}(c{}())", "go{}(l{}(one{}(), c{}()))"),
+            (&text, INJECTION, "go{}(l{}(one{}(), c{}()))"),
+            (&written, INJECTION, "go{}(l{}(one{}(), c{}()))"),
         ]
         .map(|(definition, pattern, subject)| observe_match(definition, mode, pattern, subject));
         let message = format!("{mode:?}: {observations:#?}");
@@ -4053,17 +4073,15 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     // at the end.
     let open = overload_family_text_written(false, false, "");
     let subject = internal_term(&open, UNCOVERED);
-    // `l` and `r` are rigid by `functional{}()` alone: the default run takes kk:t397's
-    // `functional-axiom` to read their roots as values' roots, which is what leaves the clash to
-    // the overload row, so the open leaf records it, beside the load's
-    // overload-covered-arguments#overload-equal.
+    // The text writes no no-confusion sentence of the members `l` and `r`
+    // (`load_members_unstated`): their clash is kk:t407's separation alone, open whatever
+    // `functional{}()` means, so the open leaf records only the load's
+    // overload-covered-arguments#overload-equal (k-rust-a8's ruling (1) of 2026-12-04 on
+    // OVERREC-7; re-recorded on OVERREC-9 from `functional-axiom` taken too, which read the
+    // roots as values' roots for the members' written sentence).
     let leaves = run(&open, UNCOVERED, ReadingMode::Default);
     assert!(
-        open_at_overload_row_reading(
-            &leaves,
-            &subject,
-            &[FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
-        ),
+        open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
         "Default: {leaves:#?}"
     );
     let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
@@ -4076,14 +4094,14 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     // `(q, r)` written as kompile writes them, `l(X, E)` is `q(inj(X), E)` and `r(c(), one())`
     // is `q(c(), inj(one()))` by sentences of the text, and `inj(X)` is apart from `c()`
     // (kk:t401-inj-ctor-distinct): both runs are stuck at the subject, reading no overload row
-    // (the strict one taking nothing, `l` and `r` being constructors).
+    // (the strict one taking nothing, `l` and `r` being constructors). The default run records
+    // the load's overload-covered-arguments#overload-equal alone (re-recorded on OVERREC-9 from
+    // `functional-axiom` beside it: the refutation is the lift's, through written sentences,
+    // and reads no root of `l` or `r` as a value's root).
     let written = overload_family_text(false);
     let subject = internal_term(&written, UNCOVERED);
     for (mode, taken) in [
-        (
-            ReadingMode::Default,
-            vec![FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL],
-        ),
+        (ReadingMode::Default, vec![COVERED_OVERLOAD_EQUAL]),
         (ReadingMode::Strict, Vec::new()),
     ] {
         let leaves = run(&written, UNCOVERED, mode);
