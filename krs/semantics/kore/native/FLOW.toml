@@ -1543,6 +1543,17 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
+# NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
+# equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
+# over-count ticket. The end nomodel {t34, t836} is the text's meaning.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4505-listhole2-nojunk-list-exists-nomodel/kore-k.toml"
