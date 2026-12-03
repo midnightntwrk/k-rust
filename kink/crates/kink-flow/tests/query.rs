@@ -793,7 +793,11 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     assert_eq!(record["key"]["pattern"], document["patterns"][0]["digest"]);
     assert_eq!(record["witness"]["steps"][1]["depth"], 5);
     // The record keeps the witness's readings, the last step's count among them (above).
-    assert_eq!(record["witness"]["readings"], end_count_and_start(), "{record:#}");
+    assert_eq!(
+        record["witness"]["readings"],
+        end_count_and_start(),
+        "{record:#}"
+    );
     assert!(
         record["witness"]["steps"][0]["state"].is_string(),
         "{record:#}"
@@ -3083,7 +3087,15 @@ mod kink_tier {
     /// (`array(_, _)[2]`, which SIMPLE's `anywhere` rule rewrites to `lookup(..)`) is not
     /// normalized, but the search reads it up to equations (k-rust's `Implies` matching never
     /// compares an equation-head root as written), so a state compared there leaves the match
-    /// undecided: `unknown`, never `no`. Its reduct's shape, `lookup(_)`, is a hit.
+    /// undecided: `unknown`, never `no`. Its reduct's shape, `lookup(_)`, is a hit where a path
+    /// reaches the read: `p1` (`var a[4]; print(a[2], "\n");`, no array write). On
+    /// `array.simple` no path reaches its `print` (a8's ruling, 2026-12-03, from e1's LOOKUPREAD):
+    /// its first loop iteration has four indeterminate leaves, at an element write's
+    /// `lvalue(array(2,4)[i])` against `lookup(L)`, whose index lists differ only two levels down
+    /// under the overloaded `_,_` (an overlap below the root under an overloaded side, which
+    /// kk:t818 (7) leaves unruled), and at `lvalue(lookup(2))` under the heating context (R keeps
+    /// no list length). So `lookup-read` is `unknown` there, a step left indeterminate, and still
+    /// never `no`.
     #[test]
     #[ignore = "kink"]
     fn a_pattern_holding_a_reducible_array_access_is_never_no() {
@@ -3104,7 +3116,14 @@ syntax_module = "SIMPLE-UNTYPED-SYNTAX"
 [[program]]
 id = "array"
 file = "array.simple"
+[[program]]
+id = "p1"
+file = "p1.simple"
 "#,
+        );
+        write(
+            &dir.join("p1.simple"),
+            "function main() {\n  var a[4];\n  print(a[2], \"\\n\");\n}\n",
         );
         write(
             &dir.join("PATTERNS.toml"),
@@ -3119,16 +3138,31 @@ pattern = "<k> lookup(_) ~> _ </k>"
         );
         let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let reducible = row(&document, "reducible-read", "array");
-        assert_eq!(reducible["answer"], "unknown", "{document:#}");
-        assert!(
-            reducible["cause"]
-                .as_str()
-                .unwrap()
-                .contains("match against the pattern was left undecided"),
+        for program in ["array", "p1"] {
+            let reducible = row(&document, "reducible-read", program);
+            assert_eq!(reducible["answer"], "unknown", "{document:#}");
+            assert!(
+                reducible["cause"]
+                    .as_str()
+                    .unwrap()
+                    .contains("match against the pattern was left undecided"),
+                "{document:#}"
+            );
+        }
+        assert_eq!(
+            row(&document, "lookup-read", "p1")["answer"],
+            "hit",
             "{document:#}"
         );
-        assert_eq!(row(&document, "lookup-read", "array")["answer"], "hit");
+        let unreached = row(&document, "lookup-read", "array");
+        assert_eq!(unreached["answer"], "unknown", "{document:#}");
+        assert!(
+            unreached["cause"]
+                .as_str()
+                .unwrap()
+                .contains("a step k-rust could not decide (indeterminate)"),
+            "{document:#}"
+        );
     }
 
     /// Flow F-18: answers feed no verdict store. A query writes result records and pattern records
