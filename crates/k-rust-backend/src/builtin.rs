@@ -3390,10 +3390,17 @@ fn at_open_points(
             },
         ));
     }
-    if readings.iter().all(|(_, reading)| reading.is_some()) && declared_total() {
+    if readings.iter().all(|(_, reading)| reading.is_some()) {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
-        if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
+        // The declaration is asked only where the readings give the application no value, the
+        // one outcome it excludes: a value the readings name is the answer whatever the
+        // declaration, so a totality resting on `functional{}()` alone is not asked there
+        // (kk:t397-functional-attribute-alone; a reading is asked only where the answer changes
+        // with it).
+        if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome
+            && declared_total()
+        {
             use crate::open_point::{UNSPECIFIED, is_krust_pick};
             if readings
                 .iter()
