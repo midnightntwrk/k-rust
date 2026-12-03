@@ -14640,6 +14640,7 @@ module KORE-NATIVE
   rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
+       orBool (hookOf(At, F) ==String "SET.union" andBool plSigOk(Sy, At, F))   // HOOKREADA: union at SET.difference's (S, S) : S, below
   // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:
   // () : S, (KItem) : S and (S, S) : S, S hooked SET.Set; kk:t405-hook-attribute [ruling.kore] (2)),
   // never at a Set cell collection's sort, whose shared instance is kk:t207-hook-result-sort (5)'s open
@@ -14648,7 +14649,13 @@ module KORE-NATIVE
   // one of one item; by kk:t35-set-concat-overlap [ruling] concat is the set of the items of both where
   // the two have no item in common, and has no value where they have one. Read here by hbList.
   rule [t35-hook-eq-set-hooks]: hbSetHook(H) => H ==String "SET.unit" orBool H ==String "SET.element"
-       orBool H ==String "SET.concat"
+       orBool H ==String "SET.concat" orBool H ==String "SET.union"
+  // HOOKREADA: SET.union, read beside them at (S, S) : S, S hooked SET.Set (plSigOk's test, the signature
+  // K's library declares |Set at, domains.md:748, that of SET.difference; there is no cSigOf row of its
+  // own, so libSig refuses it). kk:t503-set-difference-intersection, settled, form hook-value, (3u):
+  // S1 |Set S2 is the set of the items of either, each once, a value at every two sets, sets with an item
+  // in common included (unlike the concatenation, kk:t35-set-concat-overlap). Read by hbList (rule
+  // t503-hook-eq-set-union).
   // LIST's unit, element, concatenation and size (HOOKEQ4), each at the library's signature alone
   // (libSig: () : S, (KItem) : S, (S, S) : S and (S) : N, S hooked LIST.List, N hooked INT.Int;
   // kk:t405-hook-attribute [ruling.kore] (2)), never at a List cell collection's sort (t207 (6)'s point).
@@ -14657,7 +14664,11 @@ module KORE-NATIVE
   // concat the concatenation (a value at every two lists, total{}()), and size the number of items
   // (domains.md:1039), an integer. Read here by hbList, not by hookValue.
   rule [t34-hook-eq-list-hooks]: hbListHook(H) => H ==String "LIST.unit" orBool H ==String "LIST.element"
-       orBool H ==String "LIST.concat" orBool H ==String "LIST.size"
+       orBool H ==String "LIST.concat" orBool H ==String "LIST.size" orBool H ==String "LIST.push"
+  // HOOKREADA: LIST.push, read beside them at the library's signature (libSig, cSigOf's row
+  // (KItem, S) : S, domains.md:954). kk:t564-list-push, settled, form hook-value: pushList(K, L) is
+  // ListItem(K) L, K first and L's items after it in order, at every element K and every list L (total;
+  // duplicates kept). Read by hbList (rule t564-hook-eq-list-push).
   // Each key's entry is rewritten from its own entry and Ex alone, so the fold is the same for every
   // visit order: the keys are visited in the text's order (keysAmong(symIds(At), E), section 2).
   rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
@@ -15049,6 +15060,11 @@ module KORE-NATIVE
   rule hbList("LIST.element", ListItem(hBool(B))) => hSeq(ListItem(hBool(B)))
   rule hbList("LIST.concat", ListItem(hSeq(A:List)) ListItem(hSeq(B:List))) => hSeq(A:List B:List)
   rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(`sizeList`(A:List))
+  // HOOKREADA: pushList(K, L) is the list of K followed by L's items in order (kk:t564-list-push, settled,
+  // form hook-value), at an item read as an element is (an integer or a Boolean, KItem's own domain);
+  // at any other argument no row applies and the application is not read (hNone), so the sentence stays.
+  rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(ListItem(hInt(I)) B:List)
+  rule hbList("LIST.push", ListItem(hBool(X)) ListItem(hSeq(B:List))) => hSeq(ListItem(hBool(X)) B:List)
   // A set value (HOOKEQSET): hSet(L), L its items, each once, in the order written (the order carries
   // no meaning: rule t34-hook-eq-set-values compares the items alone). kk:t34-collection-values [ruling]
   // and [ruling.kore] (3): the empty set and the set of one item; kk:t35-set-concat-overlap [ruling]: the
@@ -15062,6 +15078,13 @@ module KORE-NATIVE
   rule hbList("SET.concat", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)
   rule [t35-hook-eq-set-disjoint]: hsConcat(true, A:List, B:List) => hSet(A:List B:List)
   rule [t35-hook-eq-set-overlap-void]: hsConcat(false, _, _) => hVoid
+  // HOOKREADA: S1 |Set S2 is the set of the items of either, each once (kk:t503-set-difference-intersection,
+  // settled, form hook-value, (3u)): S1's items, then those of S2 that are no item of S1 (hsNotIn), a value
+  // at every two sets, those with an item in common included.
+  syntax List ::= hsNotIn(List, Set) [function, total, symbol(hsNotIn)]   // the items, those to leave out
+  rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hSet(A:List hsNotIn(B, listSet(A)))
+  rule hsNotIn(.List, _) => .List
+  rule hsNotIn(ListItem(X) L, S) => #if X in S #then .List #else ListItem(X) #fi hsNotIn(L, S)
   rule hbList(_, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))

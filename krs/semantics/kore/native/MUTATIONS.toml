@@ -7939,6 +7939,23 @@ misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a 
   find = '''andBool T ==String "BOOL.not(BOOL.eq(v0,v1))")'''
   replace = '''andBool T ==String "BOOL.eq(v0,v1)")'''
 
+# HOOKREADA (2026-12-03): the hook readers of LIST.push and SET.union (kore.k section 9, hbList).
+[[mutation]]
+id = "hookreada-list-push-at-back"
+misunderstanding = "HOOKREADA: pushList(K, L) puts K after L's items, L ListItem(K), against kk:t564-list-push (settled, form hook-value): pushList(K, L) is ListItem(K) L, K first and L's items after it in order (domains.md:951, 955). The edit is at rule [t564-hook-eq-list-push] (kore.k section 9, hbList at an integer item). Expected killers, by value: native/controls/c4672-hookreada-t564-push-false-nomodel (the sentence push(1, elem(2)) = concat(elem(2), elem(1)); end nomodel(kk:t340-hook-eq-values); taken, the sentence holds and the run ends at the final b(1, elem(2)), a value against the no model) and native/controls/c4670-hookreada-t564-push-ground-true (end the final b(1, elem(2)); taken, push(1, elem(2)) is the list 2, 1 against concat(elem(1), elem(2)), nomodel(kk:t340-hook-eq-values)). Measurement pending (HOOKREADA hand-back)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(ListItem(hInt(I)) B:List)'''
+  replace = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(B:List ListItem(hInt(I)))'''
+
+[[mutation]]
+id = "hookreada-set-union-as-concat"
+misunderstanding = "HOOKREADA: S1 |Set S2 is the concatenation of the two sets, with no value where they have an item in common (kk:t35-set-concat-overlap's reading of SET.concat), against kk:t503-set-difference-intersection (settled, form hook-value) (3u): the union is the set of the items of either, each once, with a value at every two sets, those with an item in common included (the declaration is total, domains.md:748; domains.md:705-709 names |Set as the operation for adding an element that may already be present). The edit is at rule [t503-hook-eq-set-union] (kore.k section 9, hbList): the value is hsConcat's. Expected killer, by value: native/controls/c4671-hookreada-t503-union-ground-true (end the finals b(1, elem(2)) and b(2, elem(1)); taken, union(elem(1), elem(1)) has no value against elem(1)'s one, nomodel(kk:t35-set-concat-overlap)). At native/controls/c4673-hookreada-t503-union-false-nomodel (two sets with no item in common) the mutant keeps the end. Measurement pending (HOOKREADA hand-back)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hSet(A:List hsNotIn(B, listSet(A)))'''
+  replace = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)'''
+
 # GATEREAD2 (2026-12-04): the closure's no model of a \next sentence undecided (kore.k section 6, gr2NextNoModel).
 [[mutation]]
 id = "gateread2-next-no-step-unread"

@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4673-hookreada-t503-union-false-nomodel (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKREADA); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. A ground sentence of |Set that contradicts the value
+# kk:t503-set-difference-intersection (3u) states: no model, never a value.
+module = "C4673-HOOKREADA-T503-UNION-FALSE-NOMODEL"
+argument = '''
+The text: c4671-hookreada-t503-union-ground-true's, its two sentences replaced by the one ground
+equality \equals(union(elem(1), elem(2)), elem(1)). The start is a(concat(elem(1), elem(2))). No name is
+read.
+The values, as at c4671: T's elements the finite sets of KItem's elements, elem the set of one item
+(kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3)); union(S1, S2)
+the set of the items of either, a value at every two sets (kk:t503-set-difference-intersection, settled,
+form hook-value, (3u)).
+The sentence. Its left side is the set of 1 and 2, its right side the set of 1: two sets, 2 an item of
+one alone (kk:t34-collection-values [ruling.kore] (2)(c): the same items). union is a function, total,
+so its application at (elem(1), elem(2)) has exactly one value, and the sentence states a second one: the
+text has no model (kk:t340-hook-eq-values, settled, form no-model; kk:t193-hook-eq-user (3)).
+The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+kore.k reads the ground sentence by the hooks (hbKeep, section 9: hbList's values, rule
+t503-hook-eq-set-union, HOOKREADA; compared by their items, rule t34-hook-eq-set-values) and finds it
+false. Before HOOKREADA union had no reader and the whole text answered the ticket
+KK-WHOLETEXT-HOOK-UNREAD: a ticket, never a value. This control guards that no reading of union gives
+this text a value.
+What this control kills. A reading of union that keeps S1's items alone (the left operand) would make
+the sentence true and give the text the finals of c4671 where it has no model. No mutant of
+MUTATIONS.toml is argued killed here: hookreada-set-union-as-concat gives the two sets with no item in
+common the same value, the set of 1 and 2, so it keeps this end (its killer is c4671).
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]
