@@ -6869,8 +6869,8 @@ module KORE-NATIVE
   //   - every sentence the List reads that meets a sort of R is of a covered form and injects into no
   //     sort of R or collection over one (msReads: njReadForms at each sort of R); a substructure
   //     keeps them, and their existential witnesses are applications whose values lie in M';
-  //   - no other unread sentence meets a sort of R or a collection over one (msAlone), but a read
-  //     constructor equation of a covered form, as at wtNjAlone.
+  //   - no other unread sentence meets a sort of R or a collection over one (msAlone), but U's
+  //     sentences at sorts of R and a read constructor equation of a covered form, as at wtNjAlone.
   // Every sort of R is inhabited (kk:t192-sort-no-constructor (1)): the inhabitation fixpoint
   // (msInh) gives a collection sort its unit and a plain sort a generator whose value is stated
   // (njStated, or a listed injection, injAt) at argument sorts outside R or already inhabited. So M' is
@@ -6892,7 +6892,7 @@ module KORE-NATIVE
                | msVarSorts(KorePatterns)                      [function, total, symbol(msVarSorts)]  // the generators' bound variables' sorts
                | msDisjVars(KorePattern)                       [function, total, symbol(msDisjVars)]
                | msSetOf(List)                                 [function, total, symbol(msSetOf)]
-               | msWritten(List)                               [function, total, symbol(msWritten)]   // U's sentences as written
+               | msWritten(List, Set)                          [function, total, symbol(msWritten)]   // U's sentences as written at the sorts of R
                | msInh(Facts, List, List, Set, Set)            [function, total, symbol(msInh)]       // facts, U, R in order, R, inhabited so far
                | msInhBy(Facts, List, List, Set, Set, Set)     [function, total, symbol(msInhBy)]
                | msInhPass(Facts, List, List, Set, Set)        [function, total, symbol(msInhPass)]
@@ -6949,7 +6949,7 @@ module KORE-NATIVE
        andBool size(msInh(facts(Fu, Di, In, At, Sy), U, Rl, Rs, .Set)) ==Int size(Rs)
        andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, Rl)
        andBool msReads(facts(Fu, Di, In, At, Sy), All, U, Rl)
-       andBool msAlone(facts(Fu, Di, In, At, Sy), msWritten(U), Rl, All)
+       andBool msAlone(facts(Fu, Di, In, At, Sy), msWritten(U, Rs), Rl, All)
   rule msDecide(_, _, _, _, _, _) => false [owise]
   // U, in the List's order
   rule msU(.List) => .List
@@ -6963,9 +6963,11 @@ module KORE-NATIVE
   rule msUSorts(.List) => .List
   rule msUSorts(ListItem(msNj(T:KoreSort, _, _)) L) => ListItem(T) msUSorts(L)
   rule msUSorts(ListItem(_) L) => msUSorts(L) [owise]
-  rule msWritten(.List) => .Set
-  rule msWritten(ListItem(msNj(_, _, P:KorePattern)) L) => SetItem(P) |Set msWritten(L)
-  rule msWritten(ListItem(_) L) => msWritten(L) [owise]
+  // only the sentences of U at a sort of R are the fixpoint's: one at another sort is restricted by
+  // nothing here, so where it meets a sort of R it bears like any other unread sentence (msAlone)
+  rule msWritten(.List, _) => .Set
+  rule msWritten(ListItem(msNj(T:KoreSort, _, P:KorePattern)) L, Rs:Set) => SetItem(P) |Set msWritten(L, Rs) requires T in Rs
+  rule msWritten(ListItem(_) L, Rs:Set) => msWritten(L, Rs) [owise]
   rule msNames(.List) => .List
   rule msNames(ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) msNames(L)
   rule msNames(ListItem(_) L) => msNames(L) [owise]
@@ -7129,7 +7131,7 @@ module KORE-NATIVE
   rule msReads(_, _, _, _) => false [owise]
   rule msAdmAt(Fa:Facts, ListItem(msNj(_, Pf:KorePattern, _))) => wtAdm(Fa, Pf)
   rule msAdmAt(_, _) => .Set [owise]
-  // no other unread sentence at a sort of R or at a collection over one, but U's and a read
+  // no other unread sentence at a sort of R or at a collection over one, but U's at a sort of R and a read
   // constructor equation of a covered form (wtNjAlone's test, at each sort of R)
   rule msAlone(_, _, _, .List) => true
   rule [multisort-alone]: msAlone(Fa:Facts, W:Set, Rl:List, ListItem(stated(_, Q:KorePattern, As:List)) L)

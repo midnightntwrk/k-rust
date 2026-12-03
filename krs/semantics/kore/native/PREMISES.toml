@@ -1190,3 +1190,9 @@ iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
 # the decided operand-sign.
 t819-exact-value-sign-taken = ["defaults"]
+# MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
+multisort-r-per-sort = ["collections"]
+multisort-inhabited-other-sort = ["collections"]
+multisort-h1-update-any-hook = ["collections"]
+multisort-coll-count-free-symbol = ["collections"]
+multisort-h2-related = ["hooks"]

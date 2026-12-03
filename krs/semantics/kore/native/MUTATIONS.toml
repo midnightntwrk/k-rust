@@ -7774,3 +7774,50 @@ misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is 
   file = "kore.k"
   find = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)'''
   replace = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
+
+# MULTISORT (kore.k, the wtMulti block after wtFlatL; k-rust-a8's rulings of 2026-12-04 00:xx, H2
+# accepted with its condition, C6 withdrawn): the multi-sort whole-text no-junk check. One mutant per
+# labelled rule that carries the argument's load. RESULT for each: pending (MULTISORT3 handed back
+# before the mutants' kcompiles, the machine at its memory limit); each names its expected killer.
+
+[[mutation]]
+id = "multisort-r-per-sort"
+misunderstanding = "The multi-sort restriction is taken to need only the sentence's own sort S and the collection sorts over it, as the single-sort set-aside restricts S alone: R is not closed under the generators' argument sorts. Against the construction (kore.k, MULTISORT; k-rust-a8's ruling: a simultaneous least fixpoint): where JSON's Object takes JSONs and JSONs' cons takes JSON, restricting JSON alone changes the domain of JSONs' generators, so JSONs' no-junk sentence is no longer one the fixpoint makes true, and must be either restricted with it (in R) or count as an unread sentence meeting R (msAlone, which since MULTISORT3 excepts only the sentences of U at sorts of R). The edit makes rule multisort-r-generator add no sort. A stricter check: kore.k with the edit answers KK-WHOLETEXT-NOJUNK-ALONE where kore.k reaches a value end. Expected killer native/controls/c4571-multisort-json-cycle-value (end d; JSONs' sentence meets JSON and is not in R, so msAlone refuses), with the JSON programs that move at ALONE (c1320, c1532, c4170, c4319) and the LIST programs whose S joins R through q or r (c4572). RESULT: pending [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => msIf(intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
+  replace = '''    => msIf(false andBool intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
+
+[[mutation]]
+id = "multisort-inhabited-other-sort"
+misunderstanding = "A generator is taken to give its sort a base wherever its arguments are at sorts with no sort variable, R's own sorts included, as njOtherSort's 'an argument sort other than S' reads a base for one sort. Against kk:t192-sort-no-constructor (1) and the construction: the restricted carriers are a least fixpoint, empty at a sort of R reached only through a cycle of R's sorts with no generator at sorts outside R or already inhabited, and the restricted structure is then no structure (carriers are not empty); so each sort of R must be reached by the inhabitation fixpoint (rule multisort-inhabited). The edit makes every sort with no sort variable count as inhabited. A looser check. Expected killer: none argued yet. A cycle with no base (A's only generator f(B), B's only g(A)) has a cyclic model under every reading of kk:t710-ctor-terms-finite ((2): no written sentence states that elements are finite or acyclic), so the value the edit gives there is that text's end, no kill; a killer needs a text with no model whose only refused test is inhabitation. Candidate survivor for a8. RESULT: pending [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [multisort-inhabited]: msArgInh(Rs:Set, I:Set, T:KoreSort) => (sortVarsOf(T) ==K .Set andBool notBool T in Rs) orBool T in I'''
+  replace = '''rule [multisort-inhabited]: msArgInh(Rs:Set, I:Set, T:KoreSort) => (sortVarsOf(T) ==K .Set andBool (true orBool notBool T in Rs)) orBool T in I'''
+
+[[mutation]]
+id = "multisort-h1-update-any-hook"
+misunderstanding = "The H1 row of LIST.update is taken to admit any hooked symbol of its shape, (L, Int, K) : L, as if every hook whose result is the collection built its value from its arguments' items. Against kk:t405-hook-attribute (A) and the H1 table: a hook's value is the operation K's text states for that hook, and only for LIST.update, LIST.updateMInt, LIST.range and LIST.push (domains.md:951-1014, kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t564-list-push) is it a list of items of the arguments, kept by the restriction. The edit makes rule multisort-h1-update's LIST.update disjunct test only that the symbol carries a hook. A looser check. Expected killer: a text whose hook of that shape states a value outside the restricted List (none in K's LIST library has update's signature with another meaning, so a killer must declare a hook of another library at that signature, which t405 (2)'s test then refuses); candidate survivor for a8. RESULT: pending [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool ((hookIs(At, D, "LIST.update") andBool domainSort(At, I, "INT.Int") andBool K2 ==K K)'''
+  replace = '''       andBool ((symHasNamed(At, D, #token("hook", "KoreId")) andBool domainSort(At, I, "INT.Int") andBool K2 ==K K)'''
+
+[[mutation]]
+id = "multisort-coll-count-free-symbol"
+misunderstanding = "At a collection sort L of R, a symbol of result L that carries no hook is taken to keep the restricted collections, as if a free constant k : L were one of L's elements built from items of the restricted item sort. Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): L's carrier follows its item sort's, and a constant no hook gives may denote a collection holding an element outside the restricted item carrier (k-rust-a8's LISTHOLE ruling: only the collection's own unit, element and concat, and MULTISORT's H1 rows). The edit makes rule multisort-coll-count admit every symbol with no hook. A looser check. Expected killer native/controls/c4503-listhole-nojunk-list-commute-nomodel (end nomodel {t34, t836}; k1, k2 free constants of List): the single-sort check refuses at COUNT, the multi-sort check with the edit admits k1 and k2 and the run ends at d, a value at a text with no model. RESULT: pending [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool njCollOwn(At, D, T) orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All) orBool msH1Coll(At, Sy, All, T, D))'''
+  replace = '''        orBool notBool symHasNamed(At, D, #token("hook", "KoreId")) orBool njCollOwn(At, D, T) orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All) orBool msH1Coll(At, Sy, All, T, D))'''
+
+[[mutation]]
+id = "multisort-h2-related"
+misunderstanding = "string2json's unnamed value (kk:t475-json-string-conversions (2), (4): one value, a term no sentence names) is taken to be re-chosen inside the restricted JSON carrier even where a sentence relates it to something else. Against k-rust-a8's H2 ruling (2026-12-04 00:xx): the re-choice is each model's own choice of element only where nothing relates it; a sentence applying string2json (a read equation j2s(X0) = s with X0 in s2j(s)) must hold of the re-chosen value, which the re-choice does not keep. The round-trip check the ruling asked for: t475 (3) states no round trip, kk:t834-json2string-object-non-entry states nothing of string2json, kk:t838-string2json-valid-text-grammar decides only which strings are written in valid JSON (the domain); scope t475 (7) (an extended JSON sort is set aside, s2jAside). So the only relation is a sentence of the text, which the row's guard (no item of the List applies string2json, wtUnapplied) refuses. The edit makes rule multisort-h2-string2json's guard true. A looser check. Expected killer native/controls/c4570-multisort-h2-related-nomodel (end nomodel {t405, t475, t798, t836, t838}): kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (measured at 8325915797), and a twin of c4570 without its two j2s equations answers d on the same def, so the guard is the one refusing test; the edit is expected to answer d, a value at a text with no model. RESULT: pending [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+       andBool wtUnapplied(D, All)'''
+  replace = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+       andBool (true orBool wtUnapplied(D, All))'''
