@@ -6986,8 +6986,10 @@ module KORE-NATIVE
   // "Consistent" rests on one argument (a8, INJPRECFIX): where the rest of the text implies the
   // sentence, the sentence removes no model, so the text has a model exactly where the rest does.
   // That question is the rest's own, which its own whole-text decisions answer, and the per-text join
-  // (wholeUnion; a settled no model outranks every other end, rule a8-wholetext-ticket) composes with
-  // them. The rest is the text without every point (wieDrop of wiePlaces: each bare sentence rule
+  // composes with them: a whole-text no model is the answer whatever else (wholeUnion, rule
+  // [nomodelset-whole-nomodel]), a settled no model the run meets outranks every ticket (worseEv, rule
+  // [worseev-text-nomodel-rank]), and a form left open holds only a value end at its ticket (rule
+  // [a8-wholetext-ticket]). The rest is the text without every point (wieDrop of wiePlaces: each bare sentence rule
   // [wholeinj-point] keeps, by its place in <stated>, the place wieRead and equalitiesOf both count
   // from 0, one per item). Without every point, not this one alone: two points each implied by a rest
   // holding the other (two copies of c = f(a), or c = f(a) and c = g(a) read through f's and g's
@@ -7013,11 +7015,14 @@ module KORE-NATIVE
   //   (2) No circularity: the derivation never reads a point (none is in the rest's context), and
   //       every sentence it does read has its own whole-text decision (the other checks of
   //       wholeNoModel, and the run's own judgement where it applies the sentence's symbols).
-  //   The rest's context lacks only the start's free-premise reading (freePremCx), which moves
-  //   sentences out of the unread list the gates read: without it a gate can answer a ticket where the
-  //   text's context would not, never another value. The attributes are the text's (section 1's
-  //   one-time readings over every sentence); a point is to them only a mention, which narrows a
-  //   reading (dvNamedOf) and widens none.
+  //   The rest's context lacks the start's free-premise reading (freePremCx), which only moves
+  //   sentences out of the unread list (cxSens); without it more sentences stay unread, which the
+  //   gates that read that list (offSyms, ctorOffApplies, unreadBearsOn) take as sentences that may
+  //   bear, answering their ticket. The attributes are the text's (section 1's one-time readings over
+  //   every sentence); none of their keys names a sentence by its place, so leaving the points out
+  //   shifts nothing they hold: gr2Key holds sentences by pattern (and no point, which has no
+  //   injection side), dvNamedKey symbols, of which a point's mention only narrows the Set,
+  //   mintLitsKey, cellsKey, subPairsKey and attrIdx no sentence's place.
   // The verdicts (rule [wholeinj-point-at]):
   //   - nomodel, where the evaluator in the text's own context, which reads every sentence, the point
   //     among them, decides the point has none by t836's clause (e) (evNoModelAt of
