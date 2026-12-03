@@ -1266,10 +1266,3 @@ multisort-h2-related = ["hooks"]
 # TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
 # no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
 t35-njdisj-rebound-concat = ["collections"]
-# CASTS1 (kore.k, the symbol map read by typed matches): each new rule's mutant reachable by no text,
-# by the symbol map's writer invariant (readSentence); equivalent, expect = "survive".
-casts1-resultin-cast-restored = ["validity"]
-casts1-declev-off-sort-valued = ["validity"]
-casts1-declhargs-off-sort-valued = ["validity"]
-casts1-assochead-off-sort-other-arity = ["validity"]
-casts1-njappsorts-off-sort-sorted = ["validity"]

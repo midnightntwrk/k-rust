@@ -761,11 +761,18 @@ module KORE-NATIVE
   // .Map (checkModule, read), reaches <symbols> only through judge, which writes that cell alone, and
   // reaches facts(.., Sy), names(_, Sy) and cxSy(Cx) unchanged (noFacts holds .Map). So every entry
   // is a SymDecl. A reader takes the entry as a KItem, Sy[F] orDefault F (F, a KoreSymbolId, is no
-  // SymDecl), and dispatches on it by a typed match: the helpers that read a declaration take a KItem
-  // and their [owise] gives the answer they give where no declaration fits, which an absent key gets
-  // too; resultIn reads the result sort. An entry of another sort would mean this invariant broke:
-  // where a reader's result can carry a ticket it answers KK-INVARIANT-OFF-SORT (ticketOffSort, the
-  // map and the sort it names), never a value (declEv, declHArgs); no text reaches that case.
+  // SymDecl), and dispatches on it by a typed match; the helpers that read a declaration take a KItem.
+  // An entry of another sort would mean this invariant broke, and no text reaches that case. What a
+  // head answers there is fixed per head (k-rust-a8's ruling 1 of 2026-12-04; CASTS1B): where its
+  // result can carry a ticket, KK-INVARIANT-OFF-SORT (ticketOffSort), never a value (declEv at
+  // mintParamAt, listMIntParamAt and noWidthAt; declHArgs at hookArgsOf); where it cannot (a Bool,
+  // a sort, a set, a list), the head's own answer at an absent key. A widened helper's [owise] is
+  // there for an alias or a declaration of another shape, and gives that answer through the head only
+  // where the two coincide; where they would not, the head hands the entry to a dispatcher of its own
+  // whose [owise] is the absent answer (assocHeadDecl, njAppDeclSorts, wtGenDecl, njOneValDecl,
+  // finOtherDecl, njVarAtDecl, njCollElemDecl, appAloneDecl; wtNoOtherDecl, msNoOtherDecl,
+  // njNoOtherDecl and msCollDecl, whose bodies read cycResIs). finAllTake still casts (no default is
+  // argued for it yet, ruling 2 of 2026-12-04), as do the readers of the other cast families.
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
   // A claim sentence (kk:t692-claim-sentence, settled): its form and the validity conditions on it
@@ -4746,13 +4753,13 @@ module KORE-NATIVE
     => notBool (attrNamed(A, #token("hook", "KoreId")) orBool attrNamed(A, #token("hasDomainValues", "KoreId"))) andBool finPlainAttrs(L)
   rule finPlainAttrs(ListItem(_) L) => finPlainAttrs(L) [owise]
   rule finAllTake(_, _, _, .List) => true
-  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes(Sy:Map [ D ] orDefault D, S) andBool finAllTake(At, Sy, S, L)
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
   // A constructor whose result is a sort variable is a generator at S too, and takes no S. Where S is
   // that variable itself (no sort the caller passes: finPlainDecl's S is an application), D's result
   // is S and the rule above reads it (apart from it by cycResIs).
   rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
-    requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult(Sy:Map [ D ] orDefault D)
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
              andBool notBool cycResIs(Sy, D, S)
   rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
   rule finVarResult(sym(_, _, _:KoreId, _)) => true
@@ -4832,6 +4839,7 @@ module KORE-NATIVE
                 | finSelfDecl(Map, KItem)                     [function, total, symbol(finSelfDecl)]
                 | finSoleCtor(Map, Map, KoreSymbolId, KoreSort, List) [function, total, symbol(finSoleCtor)]
                 | finOtherOk(Map, Map, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(finOtherOk)]
+                | finOtherDecl(Map, KoreSymbolId, KoreSort, KoreSymbolId, KItem) [function, total, symbol(finOtherDecl)]   // .., D's entry
   syntax List ::= finOddNodes(Facts, List)                      [function, total, symbol(finOddNodes)]
   syntax Set ::= finStatedSyms(List)                            [function, total, symbol(finStatedSyms)]
   rule finOddNoModel(Fa:Facts) => finOddAt(finApartOpen(Fa), Fa)
@@ -4884,11 +4892,16 @@ module KORE-NATIVE
   rule finSoleCtor(_, _, _, _, .List) => true
   rule finSoleCtor(At, Sy, C:KoreSymbolId, S:KoreSort, ListItem(D:KoreSymbolId) L) => finOtherOk(At, Sy, C, S, D) andBool finSoleCtor(At, Sy, C, S, L)
   rule finSoleCtor(At, Sy, C:KoreSymbolId, S:KoreSort, ListItem(_) L) => finSoleCtor(At, Sy, C, S, L) [owise]
-  rule finOtherOk(At, Sy, C:KoreSymbolId, S:KoreSort, D:KoreSymbolId)
-    => D ==K C orBool notBool symHas(At, D, #token("constructor", "KoreId"))
-       orBool notBool (resultIn(Sy:Map [ D ] orDefault D) ==K S orBool finVarResult(Sy:Map [ D ] orDefault D))
+  rule finOtherOk(At, Sy, C:KoreSymbolId, S:KoreSort, D:KoreSymbolId) => finOtherDecl(At, C, S, D, Sy:Map [ D ] orDefault D)
     requires D in_keys(Sy)
   rule finOtherOk(_, _, _, _, _) => true [owise]
+  rule finOtherDecl(At, C:KoreSymbolId, S:KoreSort, D:KoreSymbolId, Sd:SymDecl)
+    => D ==K C orBool notBool symHas(At, D, #token("constructor", "KoreId"))
+       orBool notBool (resultOf(Sd) ==K S orBool finVarResult(Sd))
+  // An entry that is no SymDecl answers as an absent key does, true (CASTS1B, k-rust-a8's ruling 1
+  // of 2026-12-04; resultIn's kitemSort() would otherwise give false at S = SortKItem). No text
+  // reaches it: the symbol map's writer invariant beside readSentence.
+  rule finOtherDecl(_, _, _, _, _) => true [owise]
   rule finStatedSyms(.List) => .Set
   rule finStatedSyms(ListItem(stated(_, P:KorePattern, _)) L) => symsIn(P) |Set finStatedSyms(L)
   rule finStatedSyms(ListItem(_) L) => finStatedSyms(L) [owise]
@@ -6853,6 +6866,7 @@ module KORE-NATIVE
                 | wtCountGo(Bool, Set, Map, Map, KoreSort, Set, List)        [function, total, symbol(wtCountGo)]       // S's subsorts admitted, .., the generators, the List
                 | wtCountColl(Bool, Set, Map, Map, KoreSort, List)           [function, total, symbol(wtCountColl)]     // wtNoOther's value, ..
                 | wtNoOther(Map, Map, KoreSort, Set, List, List)             [function, total, symbol(wtNoOther)]       // attributes, symbols, S, the generators, the keys, the List
+                | wtNoOtherDecl(Map, Map, KoreSort, Set, KoreSymbolId, KItem, List, List) [function, total, symbol(wtNoOtherDecl)]   // .., D, D's entry, the keys left, the List
                 | wtNoOtherBy(Bool, Map, Map, KoreSort, Set, KoreSymbolId, List) [function, total, symbol(wtNoOtherBy)] // D a generator or no symbol of result S, attributes, symbols, S, the generators, D, the List
                 | wtOnto(Map, Map, KoreSort, Set, KoreSymbolId, List)        [function, total, symbol(wtOnto)]
                 | wtOntoBy(Bool, Map, KoreSort, Set, KoreSymbolId, List)     [function, total, symbol(wtOntoBy)]        // D's declaration onto-shaped, symbols, S, the generators, D, the List
@@ -6864,6 +6878,7 @@ module KORE-NATIVE
                 | wtRhs(Map, KoreSort, Set, KorePattern, KorePattern)        [function, total, symbol(wtRhs)]           // .., the left side, the right side
                 | wtRhsTop(KorePattern, KorePattern)                         [function, total, symbol(wtRhsTop)]
                 | wtGenSym(Map, KoreSort, Set, KoreSymbolId, KoreSorts)      [function, total, symbol(wtGenSym)]       // .., the symbol, its sorts as applied
+                | wtGenDecl(Map, KoreSort, Set, KoreSymbolId, KoreSorts, KItem) [function, total, symbol(wtGenDecl)]  // .., the symbol's entry
                 | wtNoParams(KItem)                                        [function, total, symbol(wtNoParams)]
                 | wtIn(Map, KoreSort, Set, KorePattern)                      [function, total, symbol(wtIn)]
                 | wtInAll(Map, KoreSort, Set, List)                          [function, total, symbol(wtInAll)]
@@ -6895,12 +6910,17 @@ module KORE-NATIVE
   rule wtCountColl(true, Fu:Set, At:Map, Sy:Map, S:KoreSort, All:List)
     => wtCollClosed(Fu, At, Sy, S, symIds(At), All)   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b; and NJCOUNT's kept hooks, below)
   rule wtNoOther(_, _, _, _, .List, _) => true
-  rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
-    => wtNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult(Sy:Map [ D ] orDefault D) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
-                   At, Sy, S, Gs, D, All)
-       andBool wtNoOther(At, Sy, S, Gs, L, All)
+  rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List) => wtNoOtherDecl(At, Sy, S, Gs, D, Sy:Map [ D ] orDefault D, L, All)
     requires D in_keys(Sy)
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L, All:List) => wtNoOther(At, Sy, S, Gs, L, All) [owise]
+  rule wtNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Sd:SymDecl, L:List, All:List)
+    => wtNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
+                   At, Sy, S, Gs, D, All)
+       andBool wtNoOther(At, Sy, S, Gs, L, All)
+  // An entry that is no SymDecl is passed over as an absent key is (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04), whatever cycResIs answers there. No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule wtNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, _, _, L:List, All:List) => wtNoOther(At, Sy, S, Gs, L, All) [owise]
   rule wtNoOtherBy(true, _, _, _, _, _, _) => true
   rule wtNoOtherBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
@@ -6956,12 +6976,17 @@ module KORE-NATIVE
   // a symbol kept as it is at its instance: a generator with no sort parameter, or any symbol whose
   // result at the instance is a sort with no variable other than S (its carrier and its values at
   // the arguments are kept)
-  rule wtGenSym(Sy, S:KoreSort, Gs:Set, E:KoreSymbolId, Ss:KoreSorts)
-    => (E in Gs andBool cycResIs(Sy, E, S) andBool wtNoParams(Sy:Map [ E ] orDefault E))
-       orBool (instResult(Sy:Map [ E ] orDefault E, Ss) =/=K S andBool sortVarsOf(instResult(Sy:Map [ E ] orDefault E, Ss)) ==K .Set)
-       orBool wtAdmits(Gs, S, E, Ss)   // a listed injection, admitted (OVLINJ, wtAdm below)
+  rule wtGenSym(Sy, S:KoreSort, Gs:Set, E:KoreSymbolId, Ss:KoreSorts) => wtGenDecl(Sy, S, Gs, E, Ss, Sy:Map [ E ] orDefault E)
     requires E in_keys(Sy)
   rule wtGenSym(_, _, _, _, _) => false [owise]
+  rule wtGenDecl(Sy, S:KoreSort, Gs:Set, E:KoreSymbolId, Ss:KoreSorts, Sd:SymDecl)
+    => (E in Gs andBool cycResIs(Sy, E, S) andBool wtNoParams(Sd))
+       orBool (instResult(Sd, Ss) =/=K S andBool sortVarsOf(instResult(Sd, Ss)) ==K .Set)
+       orBool wtAdmits(Gs, S, E, Ss)   // a listed injection, admitted (OVLINJ, wtAdm below)
+  // An entry that is no SymDecl answers as an absent key does (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04; instResult's kitemSort() would otherwise pass the test above). No text reaches it:
+  // the symbol map's writer invariant beside readSentence.
+  rule wtGenDecl(_, _, _, _, _, _) => false [owise]
   rule wtNoParams(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _:Bool)) => true
   rule wtNoParams(_) => false [owise]
   // an unchanged term
@@ -7726,6 +7751,8 @@ module KORE-NATIVE
                 | msCountAt(Facts, List, Set, KoreSort, List)  [function, total, symbol(msCountAt)]   // facts, the List, R, the sort, U's items at it
                 | msNoOther(Facts, List, Set, KoreSort, Set, List) [function, total, symbol(msNoOther)]   // facts, the List, R, s, the generators, the keys
                 | msCollSyms(Map, Map, List, Set, KoreSort, List) [function, total, symbol(msCollSyms)]   // attributes, symbols, the List, R, L, the keys
+                | msNoOtherDecl(Facts, List, Set, KoreSort, Set, KoreSymbolId, KItem, List) [function, total, symbol(msNoOtherDecl)]   // .., D, D's entry, the keys left
+                | msCollDecl(Map, Map, List, Set, KoreSort, KoreSymbolId, KItem, List) [function, total, symbol(msCollDecl)]   // .., D, D's entry, the keys left
                 | msCellArg(Map, Map, KoreSort, List)          [function, total, symbol(msCellArg)]   // .., L, the keys
                 | msH1Item(Map, Map, List, Set, KoreSort, KoreSymbolId) [function, total, symbol(msH1Item)]   // .., the List, R, s, D
                 | msItemRow(Map, Map, List, Set, KoreSort, KoreSymbolId, KItem) [function, total, symbol(msItemRow)]
@@ -7908,10 +7935,16 @@ module KORE-NATIVE
   rule msCountGo(_, _, _, _, _, _) => false [owise]
   rule msNoOther(_, _, _, _, _, .List) => true
   rule [multisort-count]: msNoOther(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
-    => msNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, T) orBool (finVarResult(Sy:Map [ D ] orDefault D) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
+    => msNoOtherDecl(facts(Fu, Di, In, At, Sy), All, Rs, T, Gs, D, Sy:Map [ D ] orDefault D, L)
+    requires D in_keys(Sy)
+  rule msNoOtherDecl(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Gs:Set, D:KoreSymbolId, Sd:SymDecl, L:List)
+    => msNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, T) orBool (finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
                    facts(Fu, Di, In, At, Sy), All, Rs, T, D)
        andBool msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, Gs, L)
-    requires D in_keys(Sy)
+  // An entry that is no SymDecl is passed over as an absent key is (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04), whatever cycResIs answers there. No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule msNoOtherDecl(Fa:Facts, All:List, Rs:Set, T:KoreSort, Gs:Set, _, _, L:List) => msNoOther(Fa, All, Rs, T, Gs, L) [owise]
   rule msNoOtherBy(true, _, _, _, _, _) => true
   rule msNoOtherBy(false, facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, D:KoreSymbolId)
     => wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All)
@@ -7921,11 +7954,17 @@ module KORE-NATIVE
   // at a collection sort L of R: its own unit, element and concat, or an H1 row into L
   rule msCollSyms(_, _, _, _, _, .List) => true
   rule [multisort-coll-count]: msCollSyms(At, Sy, All:List, Rs:Set, T:KoreSort, ListItem(D:KoreSymbolId) L)
-    => (notBool (cycResIs(Sy, D, T) orBool (finVarResult(Sy:Map [ D ] orDefault D) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
-        orBool njCollOwn(At, D, T) orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All) orBool msH1Coll(At, Sy, All, T, D))
-       andBool msCollSyms(At, Sy, All, Rs, T, L)
+    => msCollDecl(At, Sy, All, Rs, T, D, Sy:Map [ D ] orDefault D, L)
     requires D in_keys(Sy)
   rule msCollSyms(At, Sy, All:List, Rs:Set, T:KoreSort, ListItem(_) L) => msCollSyms(At, Sy, All, Rs, T, L) [owise]
+  rule msCollDecl(At, Sy, All:List, Rs:Set, T:KoreSort, D:KoreSymbolId, Sd:SymDecl, L:List)
+    => (notBool (cycResIs(Sy, D, T) orBool (finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
+        orBool njCollOwn(At, D, T) orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All) orBool msH1Coll(At, Sy, All, T, D))
+       andBool msCollSyms(At, Sy, All, Rs, T, L)
+  // An entry that is no SymDecl is passed over as an absent key is (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04), whatever cycResIs answers there. No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule msCollDecl(At, Sy, All:List, Rs:Set, T:KoreSort, _, _, L:List) => msCollSyms(At, Sy, All, Rs, T, L) [owise]
   rule msCellArg(_, _, _, .List) => false
   rule msCellArg(At, Sy, T:KoreSort, ListItem(D:KoreSymbolId) L)
     => (symHas(At, D, #token("cell", "KoreId")) andBool T in msSetOf(njDeclArgs(Sy:Map [ D ] orDefault D))) orBool msCellArg(At, Sy, T, L)
@@ -9395,6 +9434,7 @@ module KORE-NATIVE
                 | appFreeDecl(Map, Map, KoreSymbolId, KItem)             [function, total, symbol(appFreeDecl)]   // attributes, sorts, F, its declaration
                 | appSortFree(Map, Map, KoreSort)                          [function, total, symbol(appSortFree)]
                 | appSortAlone(Map, Map, KoreSymbolId, KoreSort, List)     [function, total, symbol(appSortAlone)]  // attributes, symbols, F, S, the symbol ids
+                | appAloneDecl(Map, Map, KoreSymbolId, KoreSort, KoreSymbolId, KItem, List) [function, total, symbol(appAloneDecl)]  // .., G, G's entry, the symbol ids left
                 | appOther(Map, KoreSymbolId, KoreSort, KItem)           [function, total, symbol(appOther)]
                 | appStated(KoreSymbolId, List)                            [function, total, symbol(appStated)]
                 | appSentence(KoreSymbolId, KorePattern)                   [function, total, symbol(appSentence)]
@@ -9427,9 +9467,15 @@ module KORE-NATIVE
   rule appSortFree(_, _, _) => false [owise]
   rule appSortAlone(_, _, _, _, .List) => true
   rule appSortAlone(At, Sy, F:KoreSymbolId, S:KoreSort, ListItem(G:KoreSymbolId) Gs)
-    => (G ==K F orBool appOther(At, G, S, Sy:Map [ G ] orDefault G)) andThenBool appSortAlone(At, Sy, F, S, Gs)
+    => appAloneDecl(At, Sy, F, S, G, Sy:Map [ G ] orDefault G, Gs)
     requires G in_keys(Sy)
   rule appSortAlone(_, _, _, _, _) => false [owise]
+  rule appAloneDecl(At, Sy, F:KoreSymbolId, S:KoreSort, G:KoreSymbolId, Sd:SymDecl, Gs:List)
+    => (G ==K F orBool appOther(At, G, S, Sd)) andThenBool appSortAlone(At, Sy, F, S, Gs)
+  // An entry that is no SymDecl answers as an absent key does, false (CASTS1B, k-rust-a8's ruling 1
+  // of 2026-12-04; G ==K F would otherwise carry on). No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule appAloneDecl(_, _, _, _, _, _, _) => false [owise]
   rule appOther(At, G:KoreSymbolId, S:KoreSort, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _))
     => notBool sortIn(S, As) andBool (R =/=K S orBool notBool symHas(At, G, #token("constructor", "KoreId")))
   rule appOther(_, _, _, _) => false [owise]   // sort parameters, an alias
@@ -10116,6 +10162,7 @@ module KORE-NATIVE
                 | njBase(Facts, KorePattern)                  [function, total, symbol(njBase)]
                 | njOnlyGens(Facts, KorePattern)              [function, total, symbol(njOnlyGens)]
                 | njNoOther(Map, Map, KoreSort, Set, List)    [function, total, symbol(njNoOther)]
+                | njNoOtherDecl(Map, Map, KoreSort, Set, KoreSymbolId, KItem, List) [function, total, symbol(njNoOtherDecl)]   // .., D, D's entry, the keys left
                 | njBaseIn(Facts, KoreSort, KorePatterns)     [function, total, symbol(njBaseIn)]
                 | njBaseOne(Facts, KoreSort, KorePattern)     [function, total, symbol(njBaseOne)]   // .., S, the disjunct
                 | njArgsIn(KoreSort, KorePatterns)            [function, total, symbol(njArgsIn)]   // S, the generator's arguments
@@ -10143,6 +10190,7 @@ module KORE-NATIVE
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
                 | njOneValInst(Set, Map, KoreSort, KorePattern) [function, total, symbol(njOneValInst)]   // the facts' first Set, symbols, S, the sentence
                 | njOneValAt(Set, Map, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(njOneValAt)]   // .., S, the witness's sort, the symbol, its sort arguments and arguments
+                | njOneValDecl(Set, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns, KItem) [function, total, symbol(njOneValDecl)]   // .., the symbol's entry
                 | njOneWayOk(Set, KorePattern)        [function, total, symbol(njOneWayOk)]
                 | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
@@ -10350,6 +10398,7 @@ module KORE-NATIVE
                 | njSortMayBe(KoreSort, KoreSort)           [function, total, symbol(njSortMayBe)]
                 | njHeadMayBe(KoreSort, KoreSort)           [function, total, symbol(njHeadMayBe)]
                 | njDeclMayBe(KItem, KoreSorts, KoreSort) [function, total, symbol(njDeclMayBe)]   // the declaration, the sort arguments, S
+                | njVarAtDecl(KItem, KoreSorts, KoreSort) [function, total, symbol(njVarAtDecl)]   // the symbol's entry, the sort arguments, S
                 | njInstMayBe(Inst, List, KoreSort, KoreSorts) [function, total, symbol(njInstMayBe)]
                 | njAtWalk(Map, KoreSort, Bool, KorePattern)   [function, total, symbol(njAtWalk)]      // symbols, S, S has no sort variable, a subpattern
                 | njAtWalkAll(Map, KoreSort, Bool, List)       [function, total, symbol(njAtWalkAll)]
@@ -10373,10 +10422,15 @@ module KORE-NATIVE
     => (G andBool S in sortsHere(P)) orBool S in declSorts(Sy, P) orBool njVarAtHere(Sy, S, P)
   rule njVarAtHere(_, S:KoreSort, `kore'ElemVar`(_:KoreId, T:KoreSort)) => njSortMayBe(T, S)
   rule njVarAtHere(_, S:KoreSort, `kore'SetVar`(_:KoreSetVarId, T:KoreSort)) => njSortMayBe(T, S)
-  rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njDeclMayBe(Sy:Map [ F ] orDefault F, Ss, S)
+  rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njVarAtDecl(Sy:Map [ F ] orDefault F, Ss, S)
     requires F in_keys(Sy)
   rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njSortsMayBe(sortList(Ss), S)
     requires notBool F in_keys(Sy)
+  // An entry that is no SymDecl answers as an absent key does, the rule just above, by a rule of its
+  // own (CASTS1B, k-rust-a8's ruling 1 of 2026-12-04), not by njDeclMayBe's [owise], which is there
+  // for an alias. No text reaches it: the symbol map's writer invariant beside readSentence.
+  rule njVarAtDecl(Sd:SymDecl, Ss:KoreSorts, S:KoreSort) => njDeclMayBe(Sd, Ss, S)
+  rule njVarAtDecl(_, Ss:KoreSorts, S:KoreSort) => njSortsMayBe(sortList(Ss), S) [owise]
   rule njVarAtHere(_, S:KoreSort, \dv { T:KoreSort } ( _:KoreString )) => njSortMayBe(T, S)
   rule njVarAtHere(_, S:KoreSort, \next { T:KoreSort } ( _:KorePattern )) => njSortMayBe(T, S)
   rule njVarAtHere(_, S:KoreSort, \rewrites { T:KoreSort } ( _:KorePattern , _:KorePattern )) => njSortMayBe(T, S)
@@ -10497,9 +10551,15 @@ module KORE-NATIVE
     => njOneValAt(Fu, Sy, S, T, F, `kore'Sorts`(A, As), Xs)
   rule njOneValInst(_, _, _, _) => false [owise]
   rule [njparam-nojunk-onevalue-inst]: njOneValAt(Fu, Sy, S:KoreSort, T:KoreSort, F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns)
-    => instResult(Sy:Map [ F ] orDefault F, Ss) ==K T andBool njOtherSort(S, T) andBool distinctVars(Xs, .Set) andBool njOneWayFree(Fu, F)
+    => njOneValDecl(Fu, S, T, F, Ss, Xs, Sy:Map [ F ] orDefault F)
     requires F in_keys(Sy)
   rule njOneValAt(_, _, _, _, _, _, _) => false [owise]
+  rule njOneValDecl(Fu, S:KoreSort, T:KoreSort, F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns, Sd:SymDecl)
+    => instResult(Sd, Ss) ==K T andBool njOtherSort(S, T) andBool distinctVars(Xs, .Set) andBool njOneWayFree(Fu, F)
+  // An entry that is no SymDecl answers as an absent key does (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04; instResult's kitemSort() would otherwise meet a witness of sort SortKItem). No text
+  // reaches it: the symbol map's writer invariant beside readSentence.
+  rule njOneValDecl(_, _, _, _, _, _, _) => false [owise]
   // One way (ONEWAY; k-rust-a8's ruling of 2026-12-02 on WHOLETEXT's flips): a read sentence
   // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
   // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
@@ -10852,6 +10912,7 @@ module KORE-NATIVE
   syntax Bool ::= njCollClosed(Set, Map, Map, KoreSort, List)  [function, total, symbol(njCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys
                 | njCollOver(Map, Map, KoreSort, KoreSort)     [function, total, symbol(njCollOver)]     // attributes, symbols, S, a symbol's result sort
                 | njCollElem(Map, Map, KoreSort, ElemOf)       [function, total, symbol(njCollElem)]     // .., the collection's element symbol
+                | njCollElemDecl(Map, KoreSort, KItem)         [function, total, symbol(njCollElemDecl)] // attributes, S, the element symbol's entry
                 | njCollArgs(Map, KoreSort, List)              [function, total, symbol(njCollArgs)]     // attributes, S, the element's argument sorts
                 | njCollSortHooked(Map, KoreSort)              [function, total, symbol(njCollSortHooked)]
                 | njCollHooked(Map, KoreId)                    [function, total, symbol(njCollHooked)]
@@ -10868,9 +10929,14 @@ module KORE-NATIVE
   rule njCollOver(At, Sy, S:KoreSort, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollElem(At, Sy, S, elemOf({At:Map [ N ]}:>List, noElem))
     requires N in_keys(At) andBool njCollHooked(At, N)
   rule njCollOver(_, _, _, _) => false [owise]
-  rule njCollElem(At, Sy, S:KoreSort, elemIs(E:KoreSymbolId)) => njCollArgs(At, S, njDeclArgs(Sy:Map [ E ] orDefault E))
+  rule njCollElem(At, Sy, S:KoreSort, elemIs(E:KoreSymbolId)) => njCollElemDecl(At, S, Sy:Map [ E ] orDefault E)
     requires E in_keys(Sy)
   rule njCollElem(_, _, _, _) => true [owise]
+  rule njCollElemDecl(At, S:KoreSort, Sd:SymDecl) => njCollArgs(At, S, njDeclArgs(Sd))
+  // An entry that is no SymDecl answers as an absent key does, true (CASTS1B, k-rust-a8's ruling 1
+  // of 2026-12-04; njDeclArgs's .List would otherwise give false). No text reaches it: the symbol
+  // map's writer invariant beside readSentence.
+  rule njCollElemDecl(_, _, _) => true [owise]
   rule njDeclArgs(sym(_, As:KoreSorts, _, _)) => sortList(As)
   rule njDeclArgs(_) => .List [owise]
   rule njCollArgs(_, _, .List) => false
@@ -10980,11 +11046,16 @@ module KORE-NATIVE
   rule njGenOf(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
   rule njGenOf(_) => .Set [owise]
   rule njNoOther(_, _, _, _, .List) => true
-  rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
-    => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult(Sy:Map [ D ] orDefault D) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))))
-       andBool njNoOther(At, Sy, S, Gs, L)
+  rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L) => njNoOtherDecl(At, Sy, S, Gs, D, Sy:Map [ D ] orDefault D, L)
     requires D in_keys(Sy)
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njNoOther(At, Sy, S, Gs, L) [owise]
+  rule njNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Sd:SymDecl, L:List)
+    => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))))
+       andBool njNoOther(At, Sy, S, Gs, L)
+  // An entry that is no SymDecl is passed over as an absent key is (CASTS1B, k-rust-a8's ruling 1 of
+  // 2026-12-04), whatever cycResIs answers there. No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule njNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, _, _, L:List) => njNoOther(At, Sy, S, Gs, L) [owise]
   rule njBaseIn(_, _, .KorePatterns) => false
   rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njBaseOne(Fa, S, D) orBool njBaseIn(Fa, S, Ds)
   rule njBaseOne(Fa, S:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njBaseOne(Fa, S, D)
