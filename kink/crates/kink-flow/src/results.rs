@@ -3065,7 +3065,7 @@ pub(crate) fn update_results_with<'r>(
                     // The worker's runner, its live run with it, is dropped here, as the job ends,
                     // where no later call reads that run: its counts alone are kept.
                     let runner = match stored_runs {
-                        StoredRuns::Kept => WorkerRuns::Runner(worker),
+                        StoredRuns::Kept => WorkerRuns::Runner(Box::new(worker)),
                         StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
                     };
                     BaselineAnswer {
@@ -3231,7 +3231,7 @@ pub(crate) enum StoredRuns {
 /// What a worker thread's job keeps of its runner for the program's row ([`BaselineAnswer`]).
 pub(crate) enum WorkerRuns<'r> {
     /// The runner, which holds the live run, for the row to adopt ([`StoredRuns::Kept`]).
-    Runner(BaselineRunner<'r>),
+    Runner(Box<BaselineRunner<'r>>),
     /// Its counts alone ([`StoredRuns::Dropped`]).
     Counts(RunCounts),
 }
@@ -3439,7 +3439,7 @@ impl<'r> BaselineAnswer<'r> {
             return None;
         }
         match self.runner {
-            WorkerRuns::Runner(worker) => runner.adopt(worker),
+            WorkerRuns::Runner(worker) => runner.adopt(*worker),
             WorkerRuns::Counts(counts) => runner.adopt_counts(counts),
         }
         Some(self.result)
