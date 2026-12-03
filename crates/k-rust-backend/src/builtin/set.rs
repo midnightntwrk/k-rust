@@ -1048,9 +1048,7 @@ mod tests {
     /// hook-at-declared-sort (`SetSortKind::CellCollection`).
     fn cell_set_definition() -> Arc<SetDefinition> {
         Arc::new(ListDefinition {
-            set_kind: crate::term::SetSortKind::CellCollection {
-                element_value_written: true,
-            },
+            set_kind: crate::term::SetSortKind::CellCollection,
             ..(*shape("SortXCellSet")).clone()
         })
     }

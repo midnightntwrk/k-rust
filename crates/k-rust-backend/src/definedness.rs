@@ -2599,9 +2599,10 @@ fn ceil_term_node<'a>(
                 children.extend(elements);
             }
             children.extend(rest);
-            // At a `SET.Set` sort other than the library's, the element symbol (the sort's
-            // `SET.element` counterpart) has a value at an element only where the hook carries
-            // to that sort, or where the text writes its F1 sentence `∃V. V = elem(K)`
+            // At a `SET.Set` sort that is neither the library's nor a cell collection's, the
+            // element symbol (the sort's `SET.element` counterpart) has a value at an element
+            // only where the hook carries to that sort (kk:t207-hook-result-sort (7)), or where
+            // the text writes its F1 sentence `∃V. V = elem(K)`
             // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
             // a declared symbol, and a set holding even one element may have no value. Where no
             // such sentence is written (`SetSortKind::element_open_point`), a set with an
@@ -2609,7 +2610,9 @@ fn ceil_term_node<'a>(
             // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
             // its definedness stays one opaque `\ceil`, which holds in every reading. At the
             // library's sort K's own `SET.element` has a value at every element
-            // (kk:t35-set-concat-overlap).
+            // (kk:t35-set-concat-overlap), and at a cell collection's sort K's text states the
+            // element the collection of one instance (kk:t405-hook-attribute [ruling] A,
+            // [ruling.kore] (2), (5)).
             if !elements.is_empty()
                 && let Some(point) = set.set_kind.element_open_point()
                 && !repeat_reading_stated(point)
@@ -2678,7 +2681,7 @@ fn ceil_term_node<'a>(
 /// under every interpretation, is `rest`'s answer. The reading is taken and recorded, as
 /// default mode records a `rest`; the walk states nothing more. Under `dedup` the set is
 /// defined there, the union of its elements, which the walk does not state.
-fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
+pub(crate) fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     let reading = crate::open_point::chosen_reading(point, false);
     if reading == Some(crate::open_point::HOOK_CARRIES) {
         crate::open_point::decides_symbolically(point, &[reading])

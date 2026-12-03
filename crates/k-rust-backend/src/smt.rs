@@ -6568,6 +6568,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortValue"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         }));
         let variable =
             |name: &str, sort: &str| Term::variable(Variable::new(name, Sort::simple(sort)));

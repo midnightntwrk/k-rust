@@ -13560,6 +13560,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let list_definition = Arc::new(ListDefinition {
             symbols: collection_symbols("list"),

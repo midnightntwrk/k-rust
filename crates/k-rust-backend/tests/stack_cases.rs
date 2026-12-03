@@ -43,6 +43,7 @@ fn mixed_deep_term() -> Term {
         key_sort: Sort::simple("SortS"),
         value_sort: Sort::simple("SortS"),
         map_sort: "SortMap".into(),
+        map_kind: k_rust_backend::term::CollectionSortKind::Library,
     });
     let list = Arc::new(ListDefinition {
         symbols: collection_symbols("List"),
