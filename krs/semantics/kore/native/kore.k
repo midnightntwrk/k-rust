@@ -3199,15 +3199,22 @@ module KORE-NATIVE
   // [t330-written-no-confusion-holds]), never apart (a value where the text may have no model) and
   // never the unstated fact (the sentence is written, so nothing is unstated, and section 5b's
   // conditioned end would claim a model). An unwritten pair at such a Q stays the unstated fact.
-  rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy
-    requires notBool ovlBoth(Di, F, G) andBool apartStated(Fu, Di, At, F, G)
+  // A member of an overload family is apart by no t396 fact (ctorApartAt, rule
+  // [t396-members-left-out], T396MEM): against a constructor outside every family it is apart only
+  // by t407's overload-equal in a meet-closed family (ovlOutsideApart, section 3b, rule
+  // [t407-overload-equal-outside]); in a family whose meet closure is not decided the verdict is
+  // KK-OVL-UNCOVERED (apartTicket), and in one decided not meet-closed the unstated fact.
+  rule apartWhy(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => noWhy
+    requires notBool ovlBoth(Di, F, G)
+             andBool (apartStated(Fu, Di, At, F, G) orBool ovlOutsideApart(facts(Fu, Di, In, At, Sy), F, G))
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
-  rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ovlNoConfAt(Di, F, G)))
-    requires notBool ovlBoth(Di, F, G) andBool notBool apartStated(Fu, Di, At, F, G)
+  rule apartWhy(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(apartTicket(facts(Fu, Di, In, At, Sy), F, G)))
+    requires notBool ovlBoth(Di, F, G)
+             andBool notBool (apartStated(Fu, Di, At, F, G) orBool ovlOutsideApart(facts(Fu, Di, In, At, Sy), F, G))
   syntax Bool ::= apartStated(Set, Set, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartStated)]
   rule apartStated(Fu, Di, At, F:KoreSymbolId, G:KoreSymbolId)
-    => (dpair(F, G) in Di orBool ctorApart(Fu, At, F, G)) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di
+    => (dpair(F, G) in Di orBool ctorApartAt(Fu, At, F, G)) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
   // injective{}() within kk:t493-injective-attribute-alone's row's scope and heads the left side of
   // no no-claim equation of the theory, under that entry's default
@@ -3216,15 +3223,16 @@ module KORE-NATIVE
   // anywhere{}() and no hook, and heads no such equation, under
   // kk:t801-injective-function-symbol's default injectivity-unless-equated), or ctorOneWay (below:
   // the symbol carries constructor{}() and heads no such equation, under
-  // kk:t396-ctor-attribute-alone's default constructors-unless-equated).
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated, and is no overload family
+  // member: ctorOneWayAt, rule [t396-members-left-out]).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => noWhy
-    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWay(Fu, At, F)
+    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWayAt(Fu, At, F)
   // Injectivity unstated: section 5b splits a verdict resting on it into a conditioned finals list
   // as on an unstated apart fact (kk:t423-unstated-fact-conditional-end (6)(ii)), except at a
   // hooked symbol, whose hook convention's equations may state it and are not read here
   // ([t423-condnf-read]: the ticket stands).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWay(Fu, At, F))
+    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWayAt(Fu, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
   //
@@ -3361,6 +3369,60 @@ module KORE-NATIVE
     requires ovlBoth(Di, F, G)
   syntax String ::= ticketOvlUncovered() [function, total, symbol(ticketOvlUncovered)]
   rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
+  // A member against a constructor outside every family (T396MEM). No t396 fact separates them (rule
+  // [t396-members-left-out]): only t407's pick does. Its reading overload-equal states it: "P(x)
+  // shares none with a constructor d of S outside every family that kk:t228-ctor-distinct's scope
+  // holds", x covered by no overload more specific than P (kk:t407-overload-uncovered#overload-equal).
+  // The policy meet-closed-family picks it where the family is closed under meets (registry row
+  // overload-uncovered-arguments). There every member's term at every argument is d-apart: at the
+  // arguments no more specific overload of it covers by the statement, and at covered ones it is, by
+  // the restriction, a more specific member's term, so by induction down the finite family the term
+  // of a member at arguments no overload more specific than it covers, which the statement keeps
+  // apart from d. Under overload-equal-covered-only, the pick at a family decided not meet-closed,
+  // nothing is stated of the members against d (t407's statement of that reading: "the tutorial's
+  // distinctness ... does not reach overloaded productions at all"): an unstated fact, of
+  // kk:t423-unstated-fact-conditional-end's kind (6) (ii), on which section 5b splits, as at
+  // [t407-overload-equal-covered-only-uncovered]. A family whose closure kore.k does not decide, or
+  // whose members section 3b does not all read (ovlAllRead), keeps KK-OVL-UNCOVERED: which pick
+  // applies is not known.
+  // The guards (ovlOutside): M is named by a symbol-overload{}() attribute, is a non-function head
+  // (ctorSym) and no constructor overloading a function (ovlFnHead: kk:t330-ovl-fun-ctor, not t407,
+  // whose family has a function production), and heads no no-claim equation (equatedSym): a member
+  // heading such an equation, the general one on its overload axiom's left side, may be equated by
+  // a written sentence with d's term, which the reading would contradict, and is left as before T396MEM
+  // (the unstated fact). D carries constructor{}(), heads no such equation and is no member, so it
+  // is in t228's scope as kore.k reads it (the t396 side of ctorApart), and is of M's result sort.
+  // Only a member section 3b reads (ovlMember) has a family to test. A written apart sentence still
+  // decides the pair first (apartStated).
+  syntax Bool ::= ovlOutsideApart(Facts, KoreSymbolId, KoreSymbolId)   [function, total, symbol(ovlOutsideApart)]
+                | ovlOutsideUndecided(Facts, KoreSymbolId, KoreSymbolId)    [function, total, symbol(ovlOutsideUndecided)]
+                | ovlOutside(Facts, KoreSymbolId, KoreSymbolId)        [function, total, symbol(ovlOutside)]   // .., the member, the constructor outside
+                | ovlFamClosed(Facts, KoreSymbolId)                    [function, total, symbol(ovlFamClosed)]
+                | ovlFamOpen(Facts, KoreSymbolId)                      [function, total, symbol(ovlFamOpen)]
+  syntax List ::= ovlFamOf(Facts, KoreSymbolId)                        [function, total, symbol(ovlFamOf)]
+  syntax String ::= apartTicket(Facts, KoreSymbolId, KoreSymbolId)     [function, total, symbol(apartTicket)]
+  rule [t407-overload-equal-outside]: ovlOutsideApart(Fa, F:KoreSymbolId, G:KoreSymbolId)
+    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))
+  rule ovlOutsideUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId)
+    => (ovlOutside(Fa, F, G) andBool notBool ovlFamClosed(Fa, F) andBool notBool ovlFamOpen(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool notBool ovlFamClosed(Fa, G) andBool notBool ovlFamOpen(Fa, G))
+  rule ovlOutside(facts(Fu, Di, _, At, Sy), M:KoreSymbolId, D:KoreSymbolId)
+    => overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di andBool notBool equatedSym(M) in Fu
+       andBool symHas(At, D, #token("constructor", "KoreId")) andBool notBool equatedSym(D) in Fu andBool notBool overloadNamed(D) in Fu
+       andBool sameResult(Sy, M, D)
+  rule ovlFamOf(Fa, M:KoreSymbolId) => ovlFamily(Fa, ListItem(M), SetItem(M), ListItem(M))
+  rule ovlFamClosed(facts(Fu, Di, In, At, Sy), M:KoreSymbolId)
+    => ovlMember(M) in Di andBool ovlAllRead(facts(Fu, Di, In, At, Sy), symIds(At))
+       andBool ovlAllMeet(facts(Fu, Di, In, At, Sy), ovlFamOf(facts(Fu, Di, In, At, Sy), M), ovlFamOf(facts(Fu, Di, In, At, Sy), M))
+  rule ovlFamOpen(facts(Fu, Di, In, At, Sy), M:KoreSymbolId)
+    => ovlMember(M) in Di andBool ovlAllRead(facts(Fu, Di, In, At, Sy), symIds(At))
+       andBool ovlAllDecided(facts(Fu, Di, In, At, Sy), ovlFamOf(facts(Fu, Di, In, At, Sy), M))
+       andBool notBool ovlAllMeet(facts(Fu, Di, In, At, Sy), ovlFamOf(facts(Fu, Di, In, At, Sy), M), ovlFamOf(facts(Fu, Di, In, At, Sy), M))
+  // The missing fact's ticket at an unstated pair (section 3's second apartWhy rule): KK-OVL-UNCOVERED
+  // where a member meets a constructor outside every family and its family's pick is not known,
+  // else ovlNoConfAt's (the unstated fact, or KK-OVL-FN-NOCONF).
+  rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G)
+  rule apartTicket(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => ovlNoConfAt(Di, F, G) [owise]
 
   // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
   // k-rust-a8's ruling 3 of 2026-12-03: in a KORE text every written axiom holds at every
@@ -4248,6 +4310,35 @@ module KORE-NATIVE
   rule [t396-apart]: ctorApart(Fu, At, F:KoreSymbolId, G:KoreSymbolId)
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
        andBool notBool equatedSym(F) in Fu andBool notBool equatedSym(G) in Fu
+  // Overload family members (T396MEM; k-rust-a8, 2026-12-04, confirmed from KCore; t396 at ruling
+  // hash 0e206cd402, t407 at b4ec9e452e). t396 reads constructor{}() as K's constructor sentence,
+  // whose no confusion has two halves: a constructor is distinct from every other constructor of its
+  // sort, and it is injective (13_rewrite_rules/README.md:105-110; kk:t228-ctor-distinct (2)-(3)).
+  // Settled kk:t228-ctor-distinct (4) reads neither half beyond the productions that carry no
+  // overload attribute, and kk:t407-overload-uncovered (3) repeats it: an overloaded production is a
+  // restriction of another (user_manual.md:381-390), so at covered arguments both halves are false of
+  // it. So neither fact of this section is stated of a member of an overload family, the least
+  // member included, whether or not it carries constructor{}() and whatever it heads. Were the apart
+  // fact stated of members, a family not closed under meets would have no model: Q(inj(i), inj(j))
+  // is both L(i, inj(j)) and R(inj(i), j) by the restriction (t407's [default] reason), so L and R
+  // share an element. A member's separation comes only from t407's pick (section 3b: rule
+  // [t407-family-apart-uncovered] between two members, rule [t407-overload-equal-outside] against a
+  // constructor outside every family); its one-way fact only from a written sentence, else from its
+  // own injective{}() under kk:t493-injective-attribute-alone's row (injectiveOneWay, which a member
+  // heading an overload axiom's left side fails, equated by it). t407's overload-equal states nothing
+  // of P against itself, so it gives no one-way fact. Only the no confusion leaves: the at-least-one
+  // value t400 reads from the attribute, and the no junk where a reading states it (members among
+  // the generators), stay, and their readers (valuedAt, the t710 no-base and counting rules) take no
+  // member test. The member test is the one kk:t401-inj-ctor-distinct [ruling.kore] (4) reads, the
+  // attribute's arguments only: F is an argument F{}() of some axiom's symbol-overload{}() attribute
+  // (overloadNamed, section 16's convFacts, in the facts' first Set). So only two non-members are
+  // apart by t396. The readers of the two facts read them through ctorOneWayAt and ctorApartAt.
+  syntax Bool ::= t396Reaches(Set, KoreSymbolId)                     [function, total, symbol(t396Reaches)]   // the facts' first Set
+                | ctorOneWayAt(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWayAt)]
+                | ctorApartAt(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApartAt)]
+  rule [t396-members-left-out]: t396Reaches(Fu, F:KoreSymbolId) => notBool overloadNamed(F) in Fu
+  rule ctorOneWayAt(Fu, At, F:KoreSymbolId) => t396Reaches(Fu, F) andBool ctorOneWay(Fu, At, F)
+  rule ctorApartAt(Fu, At, F:KoreSymbolId, G:KoreSymbolId) => t396Reaches(Fu, F) andBool t396Reaches(Fu, G) andBool ctorApart(Fu, At, F, G)
   //
   // ---- no model under the unit law (NOMODEL)
   //
@@ -6005,7 +6096,7 @@ module KORE-NATIVE
   rule cycArgs(_, _, .KorePatterns, _) => false
   rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
   rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
-    => ctorOneWay(Fu, At, F) andBool ctorDecl(Sy:Map [ F ] orDefault F)
+    => ctorOneWayAt(Fu, At, F) andBool ctorDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), Fu, At, Sy, resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
     requires F in_keys(Sy)
@@ -6042,10 +6133,13 @@ module KORE-NATIVE
   rule cycUnhooked(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols, in the text's order,
   // symIds: an andBool, the same for every order) of result sort S carries constructor{}() and
-  // heads an equation (equatedSym, the facts' first Set).
+  // heads an equation (equatedSym, the facts' first Set), or is an overload family member
+  // (t396Reaches false, rule [t396-members-left-out]; T396MEM). A member is a generator of S where
+  // no junk is stated, but no t396 no confusion holds of it, so its terms may share an element with
+  // another constructor's, as an equated symbol's may: L(v) = c(L(v)) is excluded by no fact there.
   rule cycSortClean(.List, _, _, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, Fu, At, Sy, S:KoreSort)
-    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool equatedSym(G) in Fu andBool cycResIs(Sy, G, S)) andThenBool cycSortClean(L, Fu, At, Sy, S)
+    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (equatedSym(G) in Fu orBool notBool t396Reaches(Fu, G)) andBool cycResIs(Sy, G, S)) andThenBool cycSortClean(L, Fu, At, Sy, S)
   rule cycSortClean(ListItem(_) L, Fu, At, Sy, S:KoreSort) => cycSortClean(L, Fu, At, Sy, S) [owise]
   rule cycResIs(Sy, G:KoreSymbolId, S:KoreSort) => cycResDecl(Sy:Map [ G ] orDefault G, S) requires G in_keys(Sy)
   rule cycResIs(_, _, _) => false [owise]
