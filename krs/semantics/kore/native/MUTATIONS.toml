@@ -7680,8 +7680,8 @@ id = "wtbase2-nojunk-at-sort-var-dropped"
 misunderstanding = "A sentence with a sort variable in some element's sort is taken to be at every no-junk sentence's sort S, even where no instance of that element sort can be S (a sort application of another head, MInt{W} at a plain S), as kore.k's no-junk readers took it before WTBASE2. Against rule wtbase2-nojunk-at-sort-var (kore.k section 5b): a sentence with sort variables holds where each instance holds, an instance of a sort application keeps its head, so no instance of such a sentence has an element at S and restricting S's carrier leaves each instance's truth as it was. The edit restores the old test beside the new one (orBool termSortVars(P) =/=K .Set). Expected killer: native/controls/c3653-param6-t296-no-width-schema (MINT's one-value schemas at MInt{W} beside S's no-junk sentence): kore.k answers its value end d, the mutant KK-WHOLETEXT-NOJUNK-READS. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): a ticket in place of a value, never another value. Not run (ruling 2)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)'''
-  replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P) orBool termSortVars(P) =/=K .Set'''
+  find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => njAtWalk(Sy, S, sortVarsOf(S) ==K .Set, P)'''
+  replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => njAtWalk(Sy, S, sortVarsOf(S) ==K .Set, P) orBool termSortVars(P) =/=K .Set'''
 
 [[mutation]]
 id = "wtbase3-nojunk-base-stated-dropped"
