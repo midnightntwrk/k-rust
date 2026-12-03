@@ -25,8 +25,10 @@
 #   so njAt holds, and n is set aside at k(b) as at c4381 (rule [ctorprem4-nojunk-lists-ctor-aside]).
 #   What this control kills. The mutant t35-njdisj-rebound-concat builds the bound variables with Set
 #   concatenation, B SetItem(x), which has no value where x is already in B
-#   (kk:t35-set-concat-overlap): at the inner binder njDisj, and every head that reads it, has no value,
-#   and the run reaches no value end, where kore.k answers {k(b)}.
+#   (kk:t35-set-concat-overlap): at the inner binder njDisj, and every head that reads it, has no value.
+#   Measured (TOTALFIX4K, krust 48414cea98): the mutant's run ends at \bottom{SortGeneratedTopCell{}}(), no
+#   answer cell (krust: njDisj's `total` contradicted at the build; rule nomodelset-whole-model applied with
+#   an undefined result), where kore.k at 2a91be9d5d answers {k(b)}.
 
 [inputs]
 DEF = { "$file" = "c4735-totalfix4k-nojunk-rebound-binder-value.kore" }
