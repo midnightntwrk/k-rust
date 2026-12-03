@@ -7770,7 +7770,8 @@ module KORE-NATIVE
   // member's sort ranging over C and at any other sort over M's carrier (a monotone operator, so the
   // least fixpoint exists and each C_Q is exactly what Q's generators build from C). By (a) each C_Q is
   // non-empty, by induction on the stage at which (a)'s fixpoint takes S_Q: the base disjunct's
-  // arguments range over carriers left as they are (no member's sort: non-empty) or over C_T at a
+  // arguments range over carriers left as they are (no member's sort: non-empty; a collection over a
+  // member's sort, cut to the collections over C below, keeps its unit) or over C_T at a
   // member's sort T taken at an earlier stage (non-empty by induction), its generator has a value at
   // every argument tuple, and that value lies in C_Q. So members on a chain or a cycle, each one's
   // generators taking the next one's sort (kompile's S under KItem under K under KCell under
