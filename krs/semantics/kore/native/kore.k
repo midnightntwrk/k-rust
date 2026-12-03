@@ -14830,9 +14830,19 @@ module KORE-NATIVE
     => sortVarsIn(sortList(`kore'Sorts`(S0, Ss))) ==K .Set andBool fnAttr(At, F)
        andBool iteApp(Sy, At, `kore'App`(F, `kore'Sorts`(S0, Ss), Ts))
   rule iteHead(_, _, _) => false [owise]
+  // BOOLHELP: the conjunctions and disjunctions that guard a walk over valuations (hbRhos, up to
+  // 2^b * 4^4 of them) are written with andThenBool and orElseBool, the cheap test on the left and the
+  // walk on the right. krust reads both operands of andBool and orBool, so in the form B1 andBool B2
+  // the walk was made at every sentence of the text, ite's or not, and at a sentence already decided
+  // true (iteFalseSen); it reads the right operand of andThenBool only at a left true and of
+  // orElseBool only at a left false. Every operand here is an application of a function declared
+  // total (each with an owise rule) over values, so it has one value, true or false, and B1
+  // andThenBool B2 means B1 andBool B2 (orElseBool orBool): the short circuit is evaluation order
+  // alone, and no answer changes. A walk over a List stopped at its first false (iteAll) or first
+  // true (iteWitAny, iteFalseText) gives the value of the whole conjunction or disjunction.
   rule [t336-ite-sentence-true-adds-nothing]: iteTrue(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
-    => iteHead(At, Sy, A) andBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
-       andBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)
+    => iteHead(At, Sy, A) andThenBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andThenBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)
   rule iteVarsOk(.List) => true
   rule iteVarsOk(ListItem(`kore'ElemVar`(_:KoreId, _:KoreSort)) L) => iteVarsOk(L)
   rule iteVarsOk(ListItem(_) _) => false [owise]
@@ -14841,7 +14851,7 @@ module KORE-NATIVE
     => #if domainSort(At, S, "BOOL.Bool") #then ListItem(`kore'ElemVar`(X, S)) #else .List #fi iteBoolVars(At, L)
   rule iteBoolVars(At, ListItem(_) L) => iteBoolVars(At, L) [owise]
   rule iteAll(_, _, .List, _, _, _) => true
-  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAtRho(At, Sy, Rho, Ts, P, Q) andBool iteAll(At, Sy, L, Ts, P, Q)
+  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAtRho(At, Sy, Rho, Ts, P, Q) andThenBool iteAll(At, Sy, L, Ts, P, Q)
   rule iteAll(_, _, ListItem(_) _, _, _, _) => false [owise]
   rule iteAtRho(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
     => iteAtBy(At, Sy, Rho, itePrem(At, Sy, Rho, P, .Map), C, X, Y, Q)
@@ -14880,12 +14890,14 @@ module KORE-NATIVE
   rule ipAfterOpen(_) => ipOpen [owise]
   // False of the conditional at one valuation (a witness; holding at the few valuations read proves
   // nothing, so it never makes a sentence true: iteTrue above reads no Int variable's values).
+  // The head first, then the variables' sorts and Int count, and only where both hold the search over
+  // the valuations (hbRhos; andThenBool, BOOLHELP above).
   rule [t340-ite-sentence-false]: iteFalse(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
-    => iteHead(At, Sy, A) andBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
-       andBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4
-       andBool iteWitAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
+    => iteHead(At, Sy, A) andThenBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andThenBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4
+       andThenBool iteWitAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
   rule iteWitAny(_, _, .List, _, _, _) => false
-  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAt(At, Sy, Rho, Ts, P, Q) orBool iteWitAny(At, Sy, L, Ts, P, Q)
+  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAt(At, Sy, Rho, Ts, P, Q) orElseBool iteWitAny(At, Sy, L, Ts, P, Q)
   rule iteWitAny(_, _, ListItem(_) _, _, _, _) => false [owise]
   rule iteWitAt(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
     => iteWitBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, C), hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Y), hbTerm(At, Sy, Rho, Q))
@@ -14905,14 +14917,17 @@ module KORE-NATIVE
   // of a head with sort arguments. A sentence marked owise{}() or priority{}(..) is not decided false
   // here all the same (a reading of such a mark as a restriction would make one valuation's failure
   // no witness), and stays unread. One decided true (iteTrue, at most four valuations) has no
-  // witness, so the search over Int's witnesses is not made for it.
+  // witness, so the search over Int's witnesses is not made for it: iteFalse is read at iteTrue's
+  // false alone (andThenBool, BOOLHELP above). The marks are read before the sentence, and the walk
+  // stops at the first sentence decided false (orElseBool): the disjunction over the stated
+  // sentences, whose value no order changes.
   rule iteFalseText(.List, _, _) => false
   rule iteFalseText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
-    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
-        andBool notBool hasNamed(As, #token("priority", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
+    => ((notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+         andBool notBool hasNamed(As, #token("priority", "KoreId"))) andThenBool iteFalseSen(P, At, Sy)) orElseBool iteFalseText(L, At, Sy)
   rule iteFalseText(ListItem(_) L, At, Sy) => iteFalseText(L, At, Sy) [owise]
   rule iteFalseSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
-    => notBool iteTrue(At, Sy, P, A, Q) andBool iteFalse(At, Sy, P, A, Q)
+    => notBool iteTrue(At, Sy, P, A, Q) andThenBool iteFalse(At, Sy, P, A, Q)
   rule iteFalseSen(_, _, _) => false [owise]
   // False by an absence (T30; the comment at the head of this part): the ids of every stated
   // sentence of ite decided so, their union (one such sentence suffices, and each names the entries

@@ -3193,7 +3193,7 @@ impl<'a> Matcher<'a> {
         }
         let policy = matcher_root_policy(
             self.mode,
-            pattern_head(self.mode, self.definition, &pattern),
+            pattern_head(self.mode, self.definition, &mut self.normal_forms, &pattern),
             subject_head,
             &MatchedPair {
                 definition: self.definition,
@@ -5222,19 +5222,53 @@ fn pattern_reading(mode: MatchMode) -> PatternReading {
 
 /// The classification of a pattern's root that [`matcher_root_policy`] reads. `Evaluate` reads an
 /// equation's left-hand side as the values it denotes: an equation-head application that denotes
-/// one ground term, whose instance-normal token the load recorded, is that normal form, fixed by
-/// the evidence an equal subject would carry ([`RecordedPatterns`]); every other root is read up
-/// to equations. The other modes read the pattern as [`pattern_reading`] says.
+/// one ground term, whose instance-normal token the load recorded or which the matcher's evidence
+/// for an equal subject shows normal, is that normal form, fixed by the evidence an equal subject
+/// carries ([`GroundPatterns`]); every other root is read up to equations. The other modes read
+/// the pattern as [`pattern_reading`] says.
 fn pattern_head<'t>(
     mode: MatchMode,
     definition: Option<&BackendDefinition>,
+    subject_forms: &mut SubjectNormalForms<'_>,
     pattern: &'t Term,
 ) -> Head<'t> {
     match (mode, definition) {
-        (MatchMode::Evaluate, Some(definition)) => {
-            classify_value(pattern, &mut RecordedPatterns(definition))
-        }
+        (MatchMode::Evaluate, Some(definition)) => classify_value(
+            pattern,
+            &mut GroundPatterns {
+                recorded: RecordedPatterns(definition),
+                subject: subject_forms,
+            },
+        ),
         _ => classify_pattern(pattern_reading(mode), pattern),
+    }
+}
+
+/// The evidence for an equation-head application written in an equation's left-hand side:
+/// the load's record ([`RecordedPatterns`]), and past it, for a ground application the record
+/// holds no token of, the matcher's own evidence for an equal subject ([`SubjectNormalForms`]).
+/// A ground term is its own only instance, so what the instance-normal scan shows of an equal
+/// subject is a fact of the one value the pattern denotes, and the two sides of a match read one
+/// ground term alike. The load records tokens taking no reading, so a ground normal form whose
+/// scan rests on one has no token: `seq(b, a)`, where an anywhere side `seq(seq(S1, a), S3)` is
+/// refuted only by the constructor `b` against the production `seq`, kk:t818-kore-anywhere-apart's
+/// `congruence-apart` (its (7)). The run's scan asks that reading in the run's mode (recorded in
+/// default mode, a stop in strict mode, withheld outside a run), as it does for the equal subject.
+/// The critical-pair join (`settled` evidence) reads the record alone.
+struct GroundPatterns<'d, 's, 'a> {
+    recorded: RecordedPatterns<'d>,
+    subject: &'s mut SubjectNormalForms<'a>,
+}
+
+impl NormalForms for GroundPatterns<'_, '_, '_> {
+    fn evidence(&mut self, application: &Term) -> Option<NormalEvidence> {
+        self.recorded.evidence(application).or_else(|| {
+            if self.subject.settled.is_none() && application.attributes().variables.is_empty() {
+                self.subject.evidence(application)
+            } else {
+                None
+            }
+        })
     }
 }
 

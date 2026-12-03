@@ -5337,8 +5337,7 @@ fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
         reason,
         UnsupportedHookReason::ResultTooLarge { .. }
             | UnsupportedHookReason::ValueUncomputed { .. }
-    )
-        || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
+    ) || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
                 && symbol
                     .attributes
@@ -7216,18 +7215,21 @@ fn normalize_hooked_boolean_predicate(
 /// `\not(\equals(A, B))` with both obligations is the second only where both do (`{x}` and
 /// `{x, y}` differ, and are not disjoint). An operand denotes at most one element where it holds
 /// no constructor whose at most one value rests on kk:t400-ctor-functional's reading
-/// (`Term::constructor_resting_on_one_value`), and elsewhere only under that reading, asked
-/// here (`Term::constructor_one_value_read`): a default-mode scope takes it and records it, a
-/// strict one stops at its point, and work in no scope leaves the comparison as it is, as the
-/// hook leaves the application (`builtin::evaluate_equality`; a8 2026-12-02 KEQUAL). The
-/// equation asks `left`'s alone where both operands hold one: one operand of one element is
-/// enough there.
+/// (`Term::constructor_resting_on_one_value`) and no hookless literal, whose at most one element
+/// is kk:t440-hookless-token-dv's sentence (b) (`crate::hookless`); elsewhere only under those
+/// readings, asked here (`Term::at_most_one_element_read`): a default-mode scope takes them and
+/// records them, a strict one stops at their point, and work in no scope leaves the comparison as
+/// it is, as the hook leaves the application (`builtin::evaluate_equality`,
+/// `evaluate_hookless_equality`; a8 2026-12-02 KEQUAL). The equation asks `left`'s alone where
+/// both operands hold one: one operand of one element is enough there.
 fn kequal_reads_one_element(left: &Term, right: &Term, negate: bool) -> bool {
-    let rests = |term: &Term| term.constructor_resting_on_one_value().is_some();
+    let rests = |term: &Term| {
+        term.holds_hookless_literal() || term.constructor_resting_on_one_value().is_some()
+    };
     if negate {
-        left.constructor_one_value_read() && right.constructor_one_value_read()
+        left.at_most_one_element_read() && right.at_most_one_element_read()
     } else {
-        !rests(left) || !rests(right) || left.constructor_one_value_read()
+        !rests(left) || !rests(right) || left.at_most_one_element_read()
     }
 }
 

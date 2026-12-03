@@ -88,7 +88,12 @@ start-not-evaluated = ["equations"]
 t03-undefined-rhs-does-not-block-taken = ["ends"]
 eq-self-application-is-cycle = ["equations"]
 eq-equality-not-read = ["equations"]
+eq-axioms-unapplied = ["equations"]
 unnamed-value-uninspected = ["silent"]
+# MUT2/LANDCHK: eq-axioms-unapplied's kills (c71, c128, c22) carry over, its edit unchanged at main
+# ce0355c3c7. one-value-sentence-unread: at the owed control c3700 the mutant differs in writing only
+# (\ceil(f(c)), true in every model of the text): survivor, needs killer.
+one-value-sentence-unread = ["silent"]
 t13-any-member-taken = ["defaults"]
 # KDCONDEND: the conditioned end of an undecided match (t13's residual, t14's unnamed value, t423's
 # apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
