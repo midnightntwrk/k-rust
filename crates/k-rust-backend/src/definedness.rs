@@ -730,6 +730,9 @@ impl BackendDefinition {
         // states (kk:t396-ctor-attribute-alone, `constructors_cover`): asked in the caller's
         // scope once the decision stands on it alone.
         let attribute_no_junk = std::cell::Cell::new(false);
+        // The readings a split's left-side aliases owe, a constructor representative's at most
+        // one element (`left_side_aliases`): asked likewise once the decision stands on them.
+        let alias_count = std::cell::Cell::new(crate::term::ConstructorCountAsks::default());
         // The claims' instances are checked and collected for the decision's own walk alone
         // ([`check_ceil_claim_instance`]); [`Self::equation_claim_instances`] reads them, and an
         // enclosing collection receives them.
@@ -749,7 +752,13 @@ impl BackendDefinition {
                                                     match self.split_discharges(rule, owed) {
                                                         Some(rests) => {
                                                             attribute_no_junk.set(
-                                                                attribute_no_junk.get() || rests,
+                                                                attribute_no_junk.get()
+                                                                    || rests.attribute_no_junk,
+                                                            );
+                                                            alias_count.set(
+                                                                alias_count
+                                                                    .get()
+                                                                    .join(rests.alias_count),
                                                             );
                                                             false
                                                         }
@@ -845,6 +854,19 @@ impl BackendDefinition {
                 break 'verdict Some(ValueNotShown::AnsweredOpenPoint(vec![
                     crate::open_point::CONSTRUCTORS_UNLESS_EQUATED,
                 ]));
+            }
+            // A split taken at a left side's alias whose representative is a constructor
+            // application shows the value only where that application denotes at most one
+            // element (`left_side_aliases`): kk:t400-ctor-functional's `one-value`, or the pair
+            // with kk:t397's `functional-axiom`. Asked here, as the no junk above: a default-mode
+            // run takes and records it, a strict run stops there, and work no run answers with
+            // withholds.
+            if let Some(owed) = alias_count.get().owed_count()
+                && !alias_count.get().read()
+            {
+                break 'verdict Some(ValueNotShown::AnsweredOpenPoint(
+                    owed.asks().map(|(reading, _)| reading.reading()).collect(),
+                ));
             }
             None
         };
@@ -1027,26 +1049,52 @@ impl BackendDefinition {
     /// The equations the split used are noted applied (`crate::coverage::note_applied`), so the
     /// decision rests on them as on any equation the walk applied (`applied_beyond_axioms`:
     /// function equations without `ensures`, unfolded in a well-founded way). `None` where the
-    /// obligation is not discharged; `Some(rests)` where it is, `rests` holding where a cover
-    /// rests on the no junk of the attribute `constructor{}()` (kk:t396-ctor-attribute-alone).
-    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> Option<bool> {
+    /// obligation is not discharged; `Some(rests)` where it is, `rests` holding the readings the
+    /// discharge rests on, which the caller asks once the decision stands on them
+    /// ([`SplitRests`]).
+    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> Option<SplitRests> {
         let Predicate::Ceil(subject) = owed else {
             return None;
         };
-        let start = SplitCase {
-            lhs: rule.lhs.clone(),
-            subject: subject.clone(),
-            facts: rule.requires.iter().cloned().collect(),
-            passed_over: Vec::new(),
+        // The aliases of the rule's left side hold at every instance the rule applies at: the
+        // subject and the facts are taken there (`left_side_aliases`). The subject as written
+        // is split too where the aliased one is not decided, or where its decision rests on a
+        // reading (a constructor representative's at most one element): a decision at every
+        // instance of the written subject covers the aliases' instances as well and rests on
+        // no reading of theirs, so the aliases never make a subject less decidable.
+        let (aliases, alias_count) = left_side_aliases(&rule.lhs);
+        let attempt = |aliases: &crate::substitution::Substitution| {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the rule's requires at its left side's aliases, which hold wherever the rule applies"
+            )]
+            let facts =
+                substitute_predicates(&rule.requires.iter().cloned().collect::<Vec<_>>(), aliases);
+            let start = SplitCase {
+                lhs: rule.lhs.clone(),
+                subject: substitute(subject, aliases),
+                facts,
+                passed_over: Vec::new(),
+            };
+            let mut used = SplitUse::default();
+            self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used)
+                .then_some(used)
         };
-        let mut used = SplitUse::default();
-        if !self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used) {
-            return None;
-        }
+        let none = crate::term::ConstructorCountAsks::default;
+        let written = || attempt(&crate::substitution::Substitution::new());
+        let (used, count) = match attempt(&aliases) {
+            Some(used) if alias_count.owes_nothing() => (used, none()),
+            Some(used) => written().map_or((used, alias_count), |plain| (plain, none())),
+            None if aliases.is_empty() => return None,
+            None => (written()?, none()),
+        };
         for id in &used.ids {
             crate::coverage::note_applied(id);
         }
-        Some(used.attribute_no_junk)
+        Some(SplitRests {
+            attribute_no_junk: used.attribute_no_junk,
+            alias_count: count,
+        })
     }
 
     /// [`Self::split_discharges`] at one case: whether `case.subject` is defined at every instance
@@ -1645,6 +1693,18 @@ impl ValueNotShown {
 /// going on.
 const SPLIT_DEPTH: usize = 6;
 
+/// What a [`BackendDefinition::split_discharges`] that discharged its obligation rests on,
+/// asked by its caller once the decision stands on it.
+struct SplitRests {
+    /// A cover rests on the no junk of the attribute `constructor{}()`
+    /// (kk:t396-ctor-attribute-alone, [`BackendDefinition::constructors_cover`]).
+    attribute_no_junk: bool,
+    /// The subject was taken at the left side's aliases, whose representatives' at most one
+    /// element owes these readings (kk:t400-ctor-functional's `one-value`, alone or paired with
+    /// kk:t397's `functional-axiom`; [`left_side_aliases`]).
+    alias_count: crate::term::ConstructorCountAsks,
+}
+
 /// What a [`BackendDefinition::split_discharges`] used: the ids of the equations it split over,
 /// and whether a cover rests on the no junk of the attribute `constructor{}()`
 /// (kk:t396-ctor-attribute-alone, [`BackendDefinition::constructors_cover`]).
@@ -1845,6 +1905,141 @@ fn innermost_equation_application(term: &Term) -> Option<Term> {
             (symbol.attributes.is_computed() && symbol.attributes.hook.is_none())
                 .then(|| term.clone())
         })
+}
+
+/// The aliases a left side `lhs` states: for each term-level conjunction in it without a set
+/// variable, each of its element-variable conjuncts bound to one other conjunct (its first that
+/// is no variable, or else its first variable), where that conjunct does not hold the variable
+/// and owes nothing (`ceil_free`: the substitution brings no obligation into the subject), and
+/// that denotes at most one element at each valuation ([`representative_count_owing`]); with
+/// what reading that at most one element owes, asked by the caller where its decision rests
+/// on the aliases. Reached through applications, injections and the conjunctions' own
+/// conjuncts.
+///
+/// `left /\ right` denotes the elements both sides denote (`and_side`), so at every valuation
+/// where the left side denotes an element, which is every instance the rule applies at, a
+/// conjunction in it denotes one, which each of its conjuncts denotes. An element variable `X`
+/// denotes exactly its value, so `\and(r, X)` nonempty gives `X ∈ r`. That is `X = r` where `r`
+/// denotes at most one element, which is not true of every term: it rests on what each symbol of
+/// `r` states. A domain value, an element variable, and an injection or collection built of them
+/// denote at most one; an application of a `function{}()` symbol at most one by
+/// kk:t244-eq-many-valued-no-functional's bound (the settled convention, asking nothing; ruling
+/// a8 Q70), wherever its arguments do; a declared constructor's at most one rests on
+/// kk:t400-ctor-functional's `one-value` (or with `functional{}()` on the pair with kk:t397's
+/// `functional-axiom`), owed and asked by the caller (`ConstructorCountAsks`); a symbol written
+/// `functional{}()` alone rests on kk:t397's `functional-axiom`, which is not wired here: such a
+/// representative gives no alias, and its obligation stays owed as without one. Anything else
+/// (a set variable, a conjunction, a hookless literal, kk:t440-hookless-token-dv, a plain
+/// symbol no sentence gives one value) gives no alias. A left side `f(\and("p", X), L)`,
+/// kompile's premise `\in(X0, \and("p", X))`, applies exactly where `X0 = "p"` and `X0 = X`,
+/// so `X = "p"` at every instance it applies at: a fact of the left side, which a case split of
+/// its right side may substitute (ruling a8 Q71, 2026-12-04). One binding per variable: a later
+/// conjunction that binds it again states an equality the substitution does not need.
+fn left_side_aliases(
+    lhs: &Term,
+) -> (
+    crate::substitution::Substitution,
+    crate::term::ConstructorCountAsks,
+) {
+    let mut aliases = crate::substitution::Substitution::new();
+    let mut owed = crate::term::ConstructorCountAsks::default();
+    let mut pending = vec![lhs];
+    while let Some(term) = pending.pop() {
+        match term.kind() {
+            TermKind::And(..) => {
+                let mut conjuncts = Vec::new();
+                let mut chain = vec![term];
+                while let Some(node) = chain.pop() {
+                    if let TermKind::And(left, right) = node.kind() {
+                        chain.extend([right, left]);
+                    } else {
+                        conjuncts.push(node);
+                    }
+                }
+                let representative = conjuncts
+                    .iter()
+                    .find(|conjunct| !matches!(conjunct.kind(), TermKind::Variable(_)))
+                    .or_else(|| conjuncts.first())
+                    .copied();
+                if let Some(representative) = representative
+                    && representative.attributes().ceil_free()
+                    && !holds_set_variable(term)
+                    && let Some(count) = representative_count_owing(representative)
+                {
+                    for conjunct in &conjuncts {
+                        if let TermKind::Variable(variable) = conjunct.kind()
+                            && variable.kind == VariableKind::Element
+                            && !std::ptr::eq(*conjunct, representative)
+                            && !representative.attributes().variables.contains(variable)
+                            && !aliases.contains_key(variable)
+                        {
+                            aliases.insert(variable.clone(), representative.clone());
+                            owed = owed.join(count);
+                        }
+                    }
+                }
+                pending.extend(conjuncts);
+            }
+            TermKind::Application { arguments, .. } => pending.extend(arguments),
+            TermKind::Injection { term, .. } => pending.push(term),
+            _ => {}
+        }
+    }
+    (aliases, owed)
+}
+
+/// What reading `term`, an alias's representative, owes to denote at most one element at each
+/// valuation, asking nothing; `None` where it is not shown to ([`left_side_aliases`]). A domain
+/// value of a hooked sort and an element variable denote one element; an injection and a
+/// collection literal (an application of its partial concatenation and element symbols)
+/// denote at most one wherever their parts do; an application of a declared constructor at
+/// most one under kk:t400-ctor-functional's `one-value` (with `functional{}()` the pair with
+/// kk:t397's `functional-axiom`), owed here (`ConstructorCountAsks::of_symbol`); an application
+/// of any other symbol whose attributes state at most one value without a reading
+/// (`SymbolAttributes::at_most_one_value`, a `function{}()` symbol by kk:t244's settled bound)
+/// wherever its arguments do. A symbol whose at most one rests on kk:t397's `functional-axiom`
+/// alone, a hookless literal (kk:t440-hookless-token-dv), a conjunction and a set variable are
+/// not shown: no ask is made for them here.
+fn representative_count_owing(term: &Term) -> Option<crate::term::ConstructorCountAsks> {
+    use crate::term::ConstructorCountAsks;
+    fn all<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Option<ConstructorCountAsks> {
+        terms
+            .into_iter()
+            .try_fold(ConstructorCountAsks::default(), |owed, term| {
+                representative_count_owing(term).map(|below| owed.join(below))
+            })
+    }
+    match term.kind() {
+        TermKind::DomainValue { .. } => {
+            (!term.holds_hookless_literal()).then(ConstructorCountAsks::default)
+        }
+        TermKind::Variable(variable) => {
+            (variable.kind == VariableKind::Element).then(ConstructorCountAsks::default)
+        }
+        TermKind::Injection { term, .. } => representative_count_owing(term),
+        TermKind::Application {
+            symbol, arguments, ..
+        } => {
+            let node = if symbol.attributes.one_value_rests_on_constructor_reading() {
+                ConstructorCountAsks::of_symbol(&symbol.attributes)
+            } else if symbol.attributes.at_most_one_value() {
+                ConstructorCountAsks::default()
+            } else {
+                return None;
+            };
+            all(arguments).map(|below| node.join(below))
+        }
+        TermKind::Map { entries, rest, .. } => all(entries
+            .iter()
+            .flat_map(|(key, value)| [key, value])
+            .chain(rest.as_ref())),
+        TermKind::List { heads, rest, .. } => all(heads.iter().chain(
+            rest.iter()
+                .flat_map(|(middle, tails)| std::iter::once(middle).chain(tails.iter())),
+        )),
+        TermKind::Set { elements, rest, .. } => all(elements.iter().chain(rest.as_ref())),
+        TermKind::And(..) => None,
+    }
 }
 
 /// Whether `patterns` are distinct element variables: a left side of them matches every
@@ -8075,6 +8270,195 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,
+    /// 2026-12-04). `v(H, X)`, partial, is `0` at `H = 1` and `10 /Int X` at `H = 2`. In kompile's
+    /// premise form, `ha(\and(1, G), X) = v(G, X)` applies only where `G = 1`: the split meets
+    /// `v`'s row at 1 alone, which matches outright, and `ha` gives a value. `hb`'s alias is 2:
+    /// only the division row is met, and its obligation `X =/= 0` stays owed. The contrast
+    /// `hc(G, X) = v(G, X)`, the alias absent, leaves `G` free: both rows narrow it, no equation
+    /// covers, and the obligation stays owed as before.
+    #[test]
+    fn a_left_side_alias_is_a_fact_of_the_split() {
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let equation = |head: &str, first: &str, rhs: &str, id: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, {first}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}")]"#
+            )
+        };
+        let alias = |value: &str| format!(r"\and{{SortInt{{}}}}({}, G:SortInt{{}})", int(value));
+        let call = "v{}(G:SortInt{}, X:SortInt{})";
+        let extra = [
+            "symbol v{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]".to_owned(),
+            equation("v", &int("1"), &int("0"), "v-1"),
+            equation(
+                "v",
+                &int("2"),
+                &format!("divInt{{}}({}, X:SortInt{{}})", int("10")),
+                "v-2",
+            ),
+            "symbol ha{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hb{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hc{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
+                .to_owned(),
+            equation("ha", &alias("1"), call, "ha-eq"),
+            equation("hb", &alias("2"), call, "hb-eq"),
+            equation("hc", "G:SortInt{}", call, "hc-eq"),
+        ];
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let ha = row("ha-eq");
+        let TermKind::Application { arguments, .. } = ha.lhs.kind() else {
+            panic!("ha's left side is an application");
+        };
+        assert!(
+            matches!(arguments[0].kind(), TermKind::And(..)),
+            "the premise's alias stays a conjunction of the left side"
+        );
+        assert_eq!(definition.equation_value_not_shown(&ha), None);
+        for id in ["hb-eq", "hc-eq"] {
+            let owed = definition.equation_value_not_shown(&row(id));
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{id}: {owed:?}"
+            );
+        }
+    }
+
+    /// An alias `\and(r, G)` gives `G = r` only where `r` denotes at most one element. A
+    /// constructor application does so under kk:t400-ctor-functional's `one-value`, so a split
+    /// that rests on such an alias asks it where the decision stands on it. `w(K, X)`, partial,
+    /// is `0` at `K = k1()` and `10 /Int X` at `K = k2()`. `hk(\and(k1(), G), X) = w(G, X)`
+    /// meets only `w`'s row at `k1()` at the alias: a default-mode scope decides and records
+    /// `one-value`, a strict one stops at `constructor-term-value-count`, and outside a run the
+    /// value is not shown, the cause naming the reading. The subject as written, `w(G, X)`, is
+    /// not decided without it (`hn`, the alias absent: both rows narrow `G`, and the `k2()`
+    /// case owes `X =/= 0`), so the reading is what the decision rests on. The domain-value
+    /// alias of `ha` reads nothing in either scope.
+    #[test]
+    fn a_constructor_alias_rests_on_its_one_value() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let equation = |head: &str, sort: &str, first: &str, rhs: &str, id: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{{sort}{{}}, R}}(X0:{sort}{{}}, {first}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:{sort}{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}")]"#
+            )
+        };
+        let call = "w{}(G:SortKk{}, X:SortInt{})";
+        let extra = [
+            "sort SortKk{} []
+            symbol k1{}() : SortKk{} [constructor{}()]
+            symbol k2{}() : SortKk{} [constructor{}()]
+            symbol w{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
+            symbol hk{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hn{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol ha{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol v{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]"
+                .to_owned(),
+            equation("w", "SortKk", "k1{}()", &int("0"), "w-1"),
+            equation(
+                "w",
+                "SortKk",
+                "k2{}()",
+                &format!("divInt{{}}({}, X:SortInt{{}})", int("10")),
+                "w-2",
+            ),
+            equation(
+                "hk",
+                "SortKk",
+                r"\and{SortKk{}}(k1{}(), G:SortKk{})",
+                call,
+                "hk-eq",
+            ),
+            equation("hn", "SortKk", "G:SortKk{}", call, "hn-eq"),
+            equation("v", "SortInt", &int("1"), &int("0"), "v-1"),
+            equation(
+                "ha",
+                "SortInt",
+                &format!(r"\and{{SortInt{{}}}}({}, G:SortInt{{}})", int("1")),
+                "v{}(G:SortInt{}, X:SortInt{})",
+                "ha-eq",
+            ),
+        ];
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let hk = row("hk-eq");
+        assert_eq!(
+            definition.equation_value_not_shown(&hk),
+            Some(ValueNotShown::AnsweredOpenPoint(vec![ONE_VALUE]))
+        );
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&hk), None);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(definition.equation_value_not_shown(&hk).is_some());
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        );
+        drop(strict);
+
+        // The cause: the written subject is not decided in any scope, reading nothing.
+        let hn = row("hn-eq");
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let owed = definition.equation_value_not_shown(&hn);
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "hn in {mode:?}: {owed:?}"
+            );
+            if let Some(scope) = scope {
+                assert!(scope.readings().is_empty(), "{mode:?}");
+                assert_eq!(scope.opened(), None, "{mode:?}");
+            }
+        }
+
+        // A domain-value representative owes no reading.
+        let ha = row("ha-eq");
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(definition.equation_value_not_shown(&ha), None);
+        assert_eq!(strict.opened(), None);
+        drop(strict);
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
