@@ -1,0 +1,26 @@
+[]
+module C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART
+  sort SortS{} []
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortE{} [constructor{}(), functional{}()]
+  // d and f: constructors of S named by no overload attribute
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}() : SortS{} [constructor{}(), functional{}()]
+  // the family of result sort S: Q at E and L at V, closed under meets
+  symbol LblQ{}(SortE{}) : SortS{} [anywhere{}(), functional{}()]
+  symbol LblL{}(SortV{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblQ{}(K0:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblL{}(K0:SortV{}))) [functional{}()]
+  // the overload axiom: L is a more specific overload of Q
+  axiom{R} \equals{SortS{}, R} (LblQ{}(inj{SortV{}, SortE{}} (K0:SortV{})), LblL{}(K0:SortV{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  // r: L(X) => f
+  axiom{} \rewrites{SortS{}} (LblL{}(X:SortV{}), Lblf{}()) []
+endmodule []
