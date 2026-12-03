@@ -117,14 +117,20 @@
 //!   complementary literals and the membership literals ask that reading last too
 //!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it.
 //!   The element is not asked of a *lone witness* ([`lone_witness_terms`], a8 2026-12-03): an
-//!   integer reader's one `\not` (a *lone negative*), or for the linear arithmetic one positive
+//!   integer reader's or the membership reader's one `\not` (a *lone negative*; for the integer
+//!   bounds, one per key, which they decide each on its own conjuncts; for the membership
+//!   reader, naming each item once among its literals, [`memberships_contradictory`]), or for
+//!   the linear arithmetic one positive
 //!   ML `\equals(t, u)` instead, over terms that may denote several elements, every other
 //!   conjunct it reads holding of every element (a comparison required true or false, or a
 //!   statement over terms of one element), its terms shown defined, and, for the linear
-//!   arithmetic, each subterm of several elements named once in it (in both sides of the
-//!   `\equals` together). The `\not` then fails at one element, the value of one valuation; the
-//!   `\equals`, two equal nonempty sets, meets at one element, the value of `t` at one valuation
-//!   and of `u` at another over different subterms, so of both at their union. Every other
+//!   arithmetic, each subterm of several elements named once in a `\not`, and each atom of
+//!   several elements once in both sides of the `\equals` together (the operands of an
+//!   `INT.abs`, `INT.min` or `INT.max` atom counted too, which its range facts relate to it;
+//!   distinct atoms may share subterms: each occurrence ranges on its own). The `\not` then
+//!   fails at one element, the value of one valuation; the `\equals`, two equal nonempty sets,
+//!   meets at one element, the value of `t` at one valuation of its atoms and of `u` at one of
+//!   its own, over different atoms, so of both at their union. Every other
 //!   conjunct holds there, so a refutation of one valuation refutes the conjunction over any
 //!   number of elements: `\not(K <Int 5)` beside `K <Int 3` required true, and `\equals(K, L)`
 //!   beside `L <Int K` required true (what `K ==Int L` required true simplifies to);
@@ -678,6 +684,29 @@ fn contradictory_without_cases(
         },
         true,
     );
+    let bounds = |admit: Admit<'_>| {
+        integer_bounds_empty(definition, conjuncts, &|key: &Term| {
+            lone_key.contains(key) || admit(key)
+        })
+    };
+    let differences = |admit: Admit<'_>| {
+        Differences::of(definition, conjuncts, &|atom: &Term| {
+            lone_atoms.contains(atom) || admit(atom)
+        })
+        .is_none()
+    };
+    // Every reader asking nothing first (a8 2026-12-03, Q9): a refutation one reader makes
+    // asking nothing rests on no reading, though another reader, tried first, would make it
+    // resting on one (the complementary literals over `fa(X)`, defined only under
+    // `functional-axiom`, beside a comparison that shows `fa(X)` defined to the integer bounds).
+    let nothing: Admit<'_> = &one_element_asking_nothing;
+    if literals(false, nothing)
+        || bounds(nothing)
+        || differences(nothing)
+        || members(false, nothing)
+    {
+        return true;
+    }
     refuted_reading_last(&literals)
         || Classes::of(
             definition,
@@ -685,17 +714,8 @@ fn contradictory_without_cases(
             super::switches::active().misread_literal_classes,
         )
         .is_none()
-        || refuted_asking_last(&|admit| {
-            integer_bounds_empty(definition, conjuncts, &|key: &Term| {
-                lone_key.contains(key) || admit(key)
-            })
-        })
-        || refuted_asking_last(&|admit| {
-            Differences::of(definition, conjuncts, &|atom: &Term| {
-                lone_atoms.contains(atom) || admit(atom)
-            })
-            .is_none()
-        })
+        || refuted_asking_last(&bounds)
+        || refuted_asking_last(&differences)
         || refuted_reading_last(&members)
 }
 
@@ -775,7 +795,11 @@ fn one_element_asking_nothing(term: &Term) -> bool {
 ///   positive `\equals` can meet at different elements (`\equals(A +Int 1, B)` beside
 ///   `\equals(B, A)` holds at `A` and `B` all of Int), and a positive `\equals` beside a `\not`
 ///   can each pick its own (`\equals(A, B)` beside `\not(A <Int B +Int 1)` holds at
-///   `A` = `B` = {0, 1}, its literal false at `A` = 1, `B` = 0);
+///   `A` = `B` = {0, 1}, its literal false at `A` = 1, `B` = 0). Where `pointwise` does not
+///   hold (the integer bounds) it is one per key (a8 2026-12-03, Q10): the bounds refute the
+///   conjunction by the conjuncts over one key alone, and refuting part of a conjunction refutes
+///   it, so `\not(K <Int 5)` beside `K <Int 3` required true is refuted beside a `\not` over
+///   another key;
 /// - (b) every other conjunct the reader reads is a comparison required true or false, which
 ///   holds of every element of its terms, or reads its terms as one element asking nothing; a
 ///   positive ML `\equals` over a term of several elements is equality of sets, not a statement
@@ -784,8 +808,13 @@ fn one_element_asking_nothing(term: &Term) -> bool {
 ///   each subterm that may denote several elements at most once, so that each element of the
 ///   term is the value of one valuation of those subterms: application is pointwise, each
 ///   occurrence ranging on its own (`\not(K ==Int K +Int 0)` holds of a `K` of two elements,
-///   `K - K` of one valuation is 0). For an `\equals` this also makes its sides share no such
-///   subterm, so a valuation of `t`'s and one of `u`'s combine into one. The integer bounds read
+///   `K - K` of one valuation is 0). For an `\equals`, its two sides together name each *atom*
+///   that may denote several elements at most once ([`atoms_named_once`], a8 2026-12-03, Q19):
+///   the atoms are the refuter's variables, so a valuation of `t`'s atoms and one of `u`'s
+///   combine into one; distinct atoms sharing a subterm (`h(f(c))` and `h(f(c) +Int 1)`) are
+///   two independent choices, as each occurrence of a subterm of several elements is. The
+///   refuter relates two atoms by no fact but the range facts of an `INT.abs`, `INT.min` or
+///   `INT.max` atom about its operands' atoms, which are counted as occurrences. The integer bounds read
 ///   one key, named once by its comparison, and need no such test; they take no `\equals` as
 ///   witness (a8's approval is for the linear reader; they read an `\equals` only against an
 ///   integer literal, which forces its key to one element anyway);
@@ -810,25 +839,97 @@ fn lone_witness_terms(
 ) -> BTreeSet<Term> {
     let forced = one_element_atoms(definition, conjuncts);
     let one = |term: &Term| forced.contains(term) || one_element_asking_nothing(term);
-    let mut needing = conjuncts.iter().filter_map(|conjunct| {
-        if !reads_one_valuation(definition, conjunct) {
-            return None;
+    let needing = conjuncts
+        .iter()
+        .filter_map(|conjunct| {
+            if !reads_one_valuation(definition, conjunct) {
+                return None;
+            }
+            let terms = terms(conjunct)?;
+            (!terms.iter().all(one)).then_some((conjunct, terms))
+        })
+        .collect::<Vec<_>>();
+    if !pointwise {
+        // The integer bounds decide each key on the conjuncts over it alone, so (a) is counted
+        // per key (a8 2026-12-03, Q10): a key whose one such conjunct is a `\not` is its lone
+        // witness, whatever other keys hold.
+        let mut by_key = FxHashMap::<&Term, Vec<&Predicate>>::default();
+        for (conjunct, terms) in &needing {
+            for key in terms {
+                by_key.entry(key).or_default().push(conjunct);
+            }
         }
-        let terms = terms(conjunct)?;
-        (!terms.iter().all(one)).then_some((conjunct, terms))
-    });
-    let (Some((witness, terms)), None) = (needing.next(), needing.next()) else {
+        return by_key
+            .into_iter()
+            .filter(|(_, witnesses)| matches!(witnesses.as_slice(), [Predicate::Not(_)]))
+            .map(|(key, _)| key.clone())
+            .collect();
+    }
+    let [(witness, terms)] = needing.as_slice() else {
         return BTreeSet::new();
     };
     let named_once = match witness {
-        Predicate::Not(inner) => !pointwise || names_each_once(inner, &one),
-        Predicate::Equals(..) => pointwise && names_each_once(witness, &one),
+        Predicate::Not(inner) => names_each_once(inner, &one),
+        Predicate::Equals(left, right) => atoms_named_once(definition, &[left, right], &one),
         _ => false,
     };
     if !named_once {
         return BTreeSet::new();
     }
-    terms.into_iter().collect()
+    terms.iter().cloned().collect()
+}
+
+/// Whether the integer terms `sides` together name each atom of their linear forms ([`linear`])
+/// that `one` does not hold of at most once, counting an occurrence wherever the linear reader
+/// reads one, before coefficients add up or cancel (`f(c) +Int 1` beside `f(c)`, or `K +Int K
+/// *Int -1`, name `f(c)` and `K` twice). The atoms are the refuter's variables: a fact the
+/// linear reader takes about an atom is read from the conjuncts, or it is a range fact
+/// ([`Differences::range_facts`]); the conjuncts hold at every element where a lone witness is
+/// read, and the only range facts that relate two atoms bound an `INT.abs`, `INT.min` or
+/// `INT.max` application by the atoms of its operands. So the operands of such an application
+/// are counted as occurrences too (`maxInt(S, R)` beside `S -Int 1` names `S` twice), and two
+/// distinct atoms are otherwise independent, whatever subterms they share: application is
+/// pointwise per argument, so each occurrence of a subterm of several elements ranges on its
+/// own, and `g(s) +Int h(s)` is `{x + y : x in g(s), y in h(s)}` (a8 2026-12-03, Q19).
+fn atoms_named_once(
+    definition: &BackendDefinition,
+    sides: &[&Term],
+    one: &dyn Fn(&Term) -> bool,
+) -> bool {
+    fn count(definition: &BackendDefinition, term: &Term, counts: &mut FxHashMap<Term, usize>) {
+        if integer(definition, term).is_some() {
+            return;
+        }
+        let atom = |counts: &mut FxHashMap<Term, usize>| {
+            *counts.entry(term.clone()).or_default() += 1;
+            if let Some(("INT.abs" | "INT.min" | "INT.max", operands)) = hooked(term) {
+                for operand in operands {
+                    count(definition, operand, counts);
+                }
+            }
+        };
+        match hooked(term) {
+            Some(("INT.add" | "INT.sub", [left, right])) => {
+                count(definition, left, counts);
+                count(definition, right, counts);
+            }
+            Some(("INT.mul", [left, right]))
+                if linear(definition, left).mentioned.is_empty()
+                    || linear(definition, right).mentioned.is_empty() =>
+            {
+                count(definition, left, counts);
+                count(definition, right, counts);
+            }
+            _ => atom(counts),
+        }
+    }
+    let mut counts = FxHashMap::default();
+    for side in sides {
+        count(definition, side, &mut counts);
+    }
+    counts
+        .into_iter()
+        .all(|(atom, occurrences)| occurrences == 1 || one(&atom))
 }
 
 /// Whether the terms of `predicate` name each subterm `one` does not hold of at most once, across
@@ -1221,8 +1322,38 @@ fn memberships_contradictory(
         .filter(|(_, under_not, _)| !under_not)
         .flat_map(|(_, _, literals)| literals.iter().map(|(item, _, _)| item.clone()))
         .collect::<rustc_hash::FxHashSet<_>>();
+    // The lone negative (a8 2026-12-03, Q11): the one `\not` literal over items that may denote
+    // several elements asking nothing, each such item named by one of its membership literals
+    // only. Its term, defined (the guard below) and not exactly `true` or `false`, has the
+    // other value at one valuation of its items, at which each of its literals holds; every
+    // other literal read is not under `\not` and holds of every element of its items, or reads
+    // items of one element. So one element per item satisfies every literal read, and a
+    // refutation of those elements refutes the conjunction over any number of elements. Two
+    // literals of the witness over one item (`\not(notBool p(u) orBool notBool q(u))`) may hold
+    // at different elements of it, as two `\not` literals may.
+    let needing = read
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, under_not, literals))| {
+            *under_not
+                && !literals
+                    .iter()
+                    .all(|(item, _, _)| one_element_asking_nothing(item))
+        })
+        .collect::<Vec<_>>();
+    let lone = match needing.as_slice() {
+        [(index, (_, _, literals))] => {
+            let mut items = rustc_hash::FxHashSet::default();
+            literals
+                .iter()
+                .filter(|(item, _, _)| !one_element_asking_nothing(item))
+                .all(|(item, _, _)| items.insert(item))
+                .then_some(*index)
+        }
+        _ => None,
+    };
     let mut by_item = FxHashMap::<Term, (Vec<Sort>, Vec<Sort>)>::default();
-    for (term, under_not, literals) in read {
+    for (index, (term, under_not, literals)) in read.into_iter().enumerate() {
         if under_not
             && !unguarded
             && !membership_defined(memberships, facts, &defined_items, &term, functional)
@@ -1236,7 +1367,7 @@ fn memberships_contradictory(
         // item is what the read takes as one valuation: the predicate's equations give
         // `p(kseq(inj(V), dotk))` one value at each element `V`, whatever the elements the
         // `kseq` wrapper denotes.
-        if under_not && !literals.iter().all(|(item, _, _)| admit(item)) {
+        if under_not && lone != Some(index) && !literals.iter().all(|(item, _, _)| admit(item)) {
             continue;
         }
         for (item, sort, member) in literals {
@@ -2399,6 +2530,10 @@ impl Differences {
 
     /// The range facts of the atoms (module documentation): each holds wherever its atom is
     /// defined, and every atom here occurs in a constraint that holds only where it is defined.
+    /// A fact relating two atoms holds of one valuation only where the atoms are read at related
+    /// elements, so a lone `\equals` witness counts the related atoms as occurrences
+    /// ([`atoms_named_once`]): a fact added here that relates atoms otherwise must be counted
+    /// there too.
     fn range_facts(&mut self, definition: &BackendDefinition) {
         let misread = super::switches::active().misread_range_fact;
         let lowest = BigInt::from(if misread { 1 } else { 0 });
