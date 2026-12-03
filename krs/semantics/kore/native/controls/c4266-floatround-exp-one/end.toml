@@ -27,9 +27,9 @@ The end under unnamed (one Float none names): ex(1.0) is one element by the text
 the application standing for it, {c(ex(1.0))}; not the datum.
 The strict end. The readings give different ends, so the strict block is open on
 kk:t725-float-exp-sin-cos-atan (../SCHEMA.md 2.3, the open set).
-What kore.k answers. krust evaluates no FLOAT.exp (NOT_EVALUATED) and kore.k computes no exponential in
-K, so rule t725-nonzero-rounding-unread answers ticketFloatPointUnread, KK-WAVE0-S2-FLOAT-POINT-UNREAD, as
-fPart does at logFloat(2.0), under the FLOW.toml expectation waiver (no ticket is an end).
+What kore.k answers. Since FLOATSUP (2026-12-03, after e1's INTEG11, which made krust evaluate FLOAT.exp
+at the nearest datum) rule t725-nonzero-nearest-even takes the host's expFloat(1.0) at binary64, a normal
+number, so kore.k answers the pinned [default_end] (no waiver).
 What this control tells. Under unnamed read through the text's declaration, as FLOATNAN4 did
 (t725-unnamed-taken), and under unnamed read from K's declaration whatever the text declares
 (t725-total-builtin-total-taken), kore.k gives {c(ex(1.0))}: a value, not the datum, so the control

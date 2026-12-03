@@ -7,18 +7,34 @@ argument = '''
 The text: c1810-kdoverload-t330-capgas-overload's, kk:t330-ovl-fun-ctor's sentences of the cap pair
 as kompile wrote them (its kore.txt:8-150, listed there). No rewrite axiom stands. The start is
 capGas(inf), capGas at an argument the overload does not cover.
-inf is no injected element of N: inf is a constructor production of Gas (constructor{}(), no
-function, overload, anywhere, idem or unit attribute) and N < Gas, so no element of Gas is both inf
-and inj{N, Gas}(v) for an element v of N (kk:t401-inj-ctor-distinct [ruling] (1)). So the overload
-axiom :132, whose left side is capGas(inj(K0)), states nothing of capGas(inf) under either reading of
-t330.
-- Under overload-equal capGas's constructor sentences hold at the arguments the overload does not
-  cover (the reading's statement): capGas(inf) is one element (:88), capGas's own term.
-- Under distinct they hold at every argument: the same.
-The end is the start's state, no rule applying anywhere (kk:t06-final-configuration): the finals
-capGas(inf), in the strict run and in default mode. t330's point does not bear; this control states
-that the overload equation is not applied where its argument pattern is apart.
+Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+2026-12-03): no reading of an attribute removes or narrows a written sentence. The text is c1810's,
+so c1810's argument holds word for word, and it does not depend on the start: the overload equality
+capGas(inj(K0)) = capN(K0) (:132), capN's equation capN(z) = inf (:134-150) and capGas's no confusion
+with inf (:92) are all written, and with the at-least parts of z's and inf's one-value sentences
+(:118, :98) no interpretation satisfies them (z has an element x; capN(x) is inf's set, which has an
+element i; :132 puts i in capGas(y) for an element y of inj(x); :92 at y makes capGas(y) and inf's set
+share no element). That is kk:t836-written-facts-no-denotation's construct, its clause (e): an
+equation that applies states capN(z)'s set, and a written sentence that is no equation axiom, :132 in
+its mirror form, states it to be capGas(inj(z))'s, which the written :92 makes apart from it. That
+the start capGas(inf) lies outside what :132 covers (inf is no injected element of N,
+kk:t401-inj-ctor-distinct [ruling] (1)) changes nothing: a theory with no model has no final
+configuration in any model, whatever the start, so the run ends at no model before any step:
+nomodel(kk:t836-written-facts-no-denotation).
+No open point bears.
+- kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Neither reading can remove or
+  narrow a written KORE sentence, and :132, :134-150 and :92 are all written: every reading leaves
+  them, and so no model. An earlier argument here recorded the finals capGas(inf), reading the text
+  as having a model under both readings because :92 held only at uncovered arguments under
+  overload-equal; that narrows a written sentence, so it was a wrong end (k-rust-a8, 2026-12-03;
+  C1810END, T330FIX).
+- kk:t400-ctor-functional, kk:t493-injective-attribute-alone, kk:t396-ctor-attribute-alone and
+  kk:t397-functional-attribute-alone, as at c1810: the argument uses only the at-least parts of :118
+  and :98, which stand under t400's readings, and a reading of the others adds a sentence or nothing,
+  which cannot give a model to sentences that have none.
+- The derivation uses no other unsettled entry: its steps are written sentences, KORE's meaning, and
+  the settled entries named.
 '''
 
 [[end]]
-finals = ["LblcapGas{}(Lblinf{}())"]
+nomodel = ["kk:t836-written-facts-no-denotation"]

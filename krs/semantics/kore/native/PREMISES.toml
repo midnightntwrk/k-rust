@@ -286,7 +286,8 @@ t400-at-least-one-taken = ["defaults"]
 # (its reason (4) and (5); re-read at a8's request, 2026-11-30): its two evidence mutants (its
 # reason (6)'s probes, no readings) break a STRING hook's settled value, as t184's mutants do, so
 # `hooks`.
-t174-some-value-evidence = ["hooks"]
+t174-some-value-chr-evidence = ["hooks"]
+t174-some-value-ord-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
 # CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
 # sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
@@ -595,6 +596,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
 "t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
+# T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
+"t330fix-narrowing-restored" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
@@ -1117,7 +1120,9 @@ unstg4-inj-head-unsplit = ["ends"]
 unstg5-free-premise-gated = ["ends"]
 unstg5-split-gate-dropped = ["ends"]
 # UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
-# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
+# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above. UNSTG6EDIT: at c4476 the
+# mutant answers the ticket against the conditioned end, no kill (OVERASK): survivor, needs killer
+# (retired-by-construction, support removal).
 unstg6-meet-key-asks-ticket = ["collections"]
 # UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
 # the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
@@ -1180,3 +1185,6 @@ listhole-nojunk-coll-closed-dropped = ["collections"]
 listhole-nojunk-coll-inj-dropped = ["collections"]
 listhole-nojunk-coll-alone-dropped = ["collections"]
 iteread-coll-exempt-dropped = ["ends"]
+# FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
+# the decided operand-sign.
+t819-exact-value-sign-taken = ["defaults"]

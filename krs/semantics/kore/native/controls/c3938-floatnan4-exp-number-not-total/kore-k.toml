@@ -37,9 +37,9 @@
 #   From FLOATNAN4 the declaration's answer, rest's conditioned final (rule t725-total-declared), which
 #   was this control's end while t725 (4) was read as no rounding named. Under the FLOAT-rounding ruling
 #   the declaration's answer is t725's unnamed (the mutant t725-unnamed-taken), told apart here by the
-#   conditioned final against {d}. kore.k routes the finite nonzero operand to nearest-even (rule
-#   t725-nonzero-rounding-unread) and cannot compute the datum, so it answers
-#   KK-WAVE0-S2-FLOAT-POINT-UNREAD here, under an expectation waiver (FLOW.toml).
+#   conditioned final against {d}. Since FLOATSUP (2026-12-03, after e1's INTEG11) kore.k takes the
+#   host's datum at the finite nonzero binary64 operand (rule t725-nonzero-nearest-even), so c(ex(1.0))
+#   => d applies and it answers {d}, this end (no waiver).
 
 [inputs]
 DEF = { "$file" = "c3938-floatnan4-exp-number-not-total.kore" }

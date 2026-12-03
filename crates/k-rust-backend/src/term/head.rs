@@ -1136,6 +1136,20 @@ pub(crate) fn unread_pair_since(mark: u64) -> Option<crate::open_point::OpenPoin
     (count != mark).then_some(point).flatten()
 }
 
+/// The unread pair answers since `mark` ([`unread_pair_mark`]) and the last one's point, `None`
+/// where there were none: what [`note_unread_pairs`] counts again.
+pub(crate) fn unread_pairs_since(mark: u64) -> Option<(u64, Option<crate::open_point::OpenPoint>)> {
+    let (count, point) = UNREAD_PAIR.get();
+    let count = count.wrapping_sub(mark);
+    (count != 0).then_some((count, point))
+}
+
+/// Count unread pair answers again ([`unread_pairs_since`]), as work answering equally would (a
+/// memo serving work that left them, `simplify::scan`'s sibling memo).
+pub(crate) fn note_unread_pairs((count, point): (u64, Option<crate::open_point::OpenPoint>)) {
+    UNREAD_PAIR.set((UNREAD_PAIR.get().0.wrapping_add(count), point));
+}
+
 /// Evidence that the work took the reading separating a [`ReadingPair`]: minted only by
 /// [`ReadingPair::separates`].
 #[derive(Clone, Copy, Debug)]
@@ -1602,8 +1616,8 @@ pub enum UnvaluedHead {
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
     /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
     /// function or a symbol with an algebraic or overload attribute, or it carries
-    /// `constructor{}()`, or it writes `function{}()`, which `value-production{}()` masks for
-    /// the role only) where the class of roots its anywhere equations relate it to is without
+    /// `constructor{}()`, or it writes `function{}()` without `value-production{}()`) where the
+    /// class of roots its anywhere equations relate it to is without
     /// bound or holds the constructor ([`super::SymbolAttributes::anywhere_roots_apart_from`],
     /// k-rust-a8's ruling of 2026-12-02), or within that scope against a constructor named by
     /// an overload

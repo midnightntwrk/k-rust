@@ -4615,8 +4615,10 @@ endmodule
     /// definition leaves open, so a default `execute`, the step primitive of provers, leaves it
     /// unevaluated. With `"evaluation-mode": "execution"` it is still unevaluated: `/Float` is a
     /// hook kk:t145-float-arith-two-formats names, so the run takes and records the registry's
-    /// some-value of float-arith-mixed-formats, a Float of a format no text names. (Moved: the
-    /// execution rounded it to binary64, class float-destination, since removed.)
+    /// some-value of float-arith-mixed-formats, a Float of a format no text names, beside the
+    /// rounding reading the one-format quotient rests on, and the end the step wrote records its
+    /// count. (Moved: the execution rounded it to binary64, class float-destination, since
+    /// removed; then re-pinned with the end's count, T400-END.)
     #[test]
     fn execute_leaves_a_mixed_format_float_operation_unevaluated_in_either_mode() {
         let mut service = mixed_float_service();
@@ -4651,7 +4653,36 @@ endmodule
         );
         assert_eq!(
             response["result"]["readings"],
-            json!([{ "parameter": "float-arith-mixed-formats", "reading": "some-value" }]),
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "float-arith-mixed-formats", "reading": "some-value" },
+                { "parameter": "float-inexact-arithmetic-rounding", "reading": "nearest-even" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }
+            ]),
+            "{response}"
+        );
+        // The end, run again from itself with no step: it owes no count (T400-BOUND), so the
+        // readings left are the quotient's alone. Under some-value the quotient is the one-format
+        // quotient at the operands' values, and the exact 0.1f / 2 is no datum of p26x3, a format
+        // holding both operands (its least quantum 2^-27 is 0.1f's, the quotient's 2^-28), so
+        // whether it has a value rests on float-inexact-arithmetic-rounding
+        // (kk:t804-float-inexact-arithmetic), whose `nearest-even` gives one. The pair before it
+        // is the count of the end `res(..)` the step wrote, `res` a constructor written
+        // `functional{}()` (T400-END; ruling a8, 2026-12-02, the pair from the symbol).
+        let end = response["result"]["state"]["term"].clone();
+        let response = request(
+            &mut service,
+            3,
+            "execute",
+            json!({ "state": end, "max-depth": 0, "evaluation-mode": "execution" }),
+        );
+        assert_eq!(response["result"]["reason"], "depth-bound", "{response}");
+        assert_eq!(
+            response["result"]["readings"],
+            json!([
+                { "parameter": "float-arith-mixed-formats", "reading": "some-value" },
+                { "parameter": "float-inexact-arithmetic-rounding", "reading": "nearest-even" }
+            ]),
             "{response}"
         );
     }
@@ -7445,7 +7476,9 @@ endmodule
 
     /// The server's strict reading mode is a floor: a request that names `default` still stops
     /// at the step depending on the parameter, taking no reading; a default server answers a `default` request with the
-    /// step the reading gives and lists the reading.
+    /// step the reading gives and lists the reading, beside the count of the end `b` the step
+    /// wrote (T400-END), a constructor written `functional{}()`: the pair `one-value` and
+    /// `functional-axiom` (ruling a8, 2026-12-02, the pair from the symbol).
     #[test]
     fn a_strict_server_answers_open_whatever_reading_mode_a_request_names() {
         let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();
@@ -7463,7 +7496,11 @@ endmodule
         let response = request(&mut default, 1, "execute", params);
         assert_eq!(
             response["result"]["readings"],
-            json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
+                { "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }
+            ]),
             "{response:#}"
         );
     }
@@ -7601,11 +7638,16 @@ endmodule
             "execute",
             json!({ "state": state, "max-depth": 1 }),
         );
+        // The end `done(..)` the step wrote records its count (T400-END), `done` a constructor
+        // written `functional{}()`: the pair, decided readings, so no pick (ruling a8,
+        // 2026-12-02, the pair from the symbol).
         assert_eq!(
             response["result"]["readings"],
             json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
                 { "parameter": "count-empty-needle", "reading": "description" },
                 { "parameter": "float-to-int-non-finite", "reading": "unspecified" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
                 { "parameter": "search-at-length", "reading": "occurs-at-length" },
                 { "parameter": "string-count-overlapping-occurrences", "reading": "left-to-right" }
             ]),
@@ -7682,7 +7724,11 @@ endmodule
     /// standing at `a(c())`, `aborted` at the open point, so it claims no complete successor
     /// set. A strict server takes no reading and stops at `a(c())`. Contrast: through
     /// `a(X) => b(X)`, an element variable, the step is a plain step with nothing open and
-    /// nothing recorded.
+    /// no model-condition recorded. The end `b(c())` the step wrote, in both, records its count
+    /// (T400-END): `b` is a constructor written `functional{}()`, so the count rests on the pair
+    /// `one-value` and `functional-axiom` (ruling a8, 2026-12-02, the pair from the symbol);
+    /// the open alternative stands at the start, which no step wrote, and owes none
+    /// (T400-BOUND).
     #[test]
     fn execute_takes_a_set_variable_step_and_lists_its_open_alternative() {
         let state = encode_kore(&parse_pattern("a{}(c{}())").unwrap()).unwrap();
@@ -7690,6 +7736,10 @@ endmodule
         let diagonal = parse_pattern("b{}(c{}())").unwrap();
         let model_condition =
             json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]);
+        let end_count = json!([
+            { "parameter": "constructor-term-value-count", "reading": "one-value" },
+            { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }
+        ]);
         let mut sets = set_variable_service("@X");
         let response = request(&mut sets, 1, "execute", json!({ "state": state }));
         let result = &response["result"];
@@ -7701,7 +7751,15 @@ endmodule
             "{response:#}"
         );
         assert!(result.get("next-states").is_none(), "{response:#}");
-        assert_eq!(result["readings"], model_condition, "{response:#}");
+        assert_eq!(
+            result["readings"],
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
+                { "parameter": "rewrite-free-set-variable", "reading": "model-condition" }
+            ]),
+            "{response:#}"
+        );
         let open = result["open-alternatives"]
             .as_array()
             .unwrap_or_else(|| panic!("{response:#}"));
@@ -7744,7 +7802,7 @@ endmodule
             diagonal,
             "{response:#}"
         );
-        assert!(result.get("readings").is_none(), "{response:#}");
+        assert_eq!(result["readings"], end_count, "{response:#}");
         assert!(result.get("open-alternatives").is_none(), "{response:#}");
     }
 
