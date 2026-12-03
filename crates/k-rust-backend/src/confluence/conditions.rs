@@ -115,7 +115,15 @@
 //!   symbol written `functional{}()` with no written existence fact is defined where its
 //!   arguments are only under kk:t397-functional-attribute-alone's `functional-axiom`; the
 //!   complementary literals and the membership literals ask that reading last too
-//!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it;
+//!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it.
+//!   The element is not asked of a *lone negative* ([`lone_negative_terms`], a8 2026-12-03): an
+//!   integer reader's one `\not` over terms that may denote several elements, every other
+//!   conjunct it reads holding of every element (a comparison required true or false, or a
+//!   statement over terms of one element), its terms shown defined, and, for the linear
+//!   arithmetic, each subterm of several elements named once in it. The `\not` then fails at one
+//!   element, the value of one valuation, at which every other conjunct holds, so a refutation
+//!   of one valuation refutes it over any number of elements: `\not(K <Int 5)` beside
+//!   `K <Int 3` required true;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -649,6 +657,23 @@ fn contradictory_without_cases(
             admit,
         )
     };
+    // The lone negative of each integer reader, read as one valuation asking nothing. Only the
+    // refutations take it, never the equalities the join applies ([`equalities_with_bounds`]).
+    let lone_key = lone_negative_terms(
+        definition,
+        conjuncts,
+        &|conjunct| integer_constraint(definition, conjunct).map(|(key, ..)| vec![key]),
+        false,
+    );
+    let lone_atoms = lone_negative_terms(
+        definition,
+        conjuncts,
+        &|conjunct| {
+            linear_constraint(definition, conjunct)
+                .map(|(form, ..)| form.mentioned.into_iter().collect())
+        },
+        true,
+    );
     refuted_reading_last(&literals)
         || Classes::of(
             definition,
@@ -656,8 +681,17 @@ fn contradictory_without_cases(
             super::switches::active().misread_literal_classes,
         )
         .is_none()
-        || refuted_asking_last(&|admit| integer_bounds_empty(definition, conjuncts, admit))
-        || refuted_asking_last(&|admit| Differences::of(definition, conjuncts, admit).is_none())
+        || refuted_asking_last(&|admit| {
+            integer_bounds_empty(definition, conjuncts, &|key: &Term| {
+                lone_key.contains(key) || admit(key)
+            })
+        })
+        || refuted_asking_last(&|admit| {
+            Differences::of(definition, conjuncts, &|atom: &Term| {
+                lone_atoms.contains(atom) || admit(atom)
+            })
+            .is_none()
+        })
         || refuted_reading_last(&members)
 }
 
@@ -723,6 +757,83 @@ fn refuted_asking_last(refuted: &dyn Fn(Admit<'_>) -> bool) -> bool {
 /// asking nothing.
 fn one_element_asking_nothing(term: &Term) -> bool {
     !term.holds_hookless_literal() && term.constructor_resting_on_one_value().is_none()
+}
+
+/// The terms an integer reader reads its *lone negative* over, which it then reads as one
+/// valuation asking nothing (module documentation, "literals under `\not`"); empty where there
+/// is none. `terms` gives the terms the reader reads a conjunct over, `None` for a conjunct it
+/// does not read. The lone negative is the one conjunct the reader reads as one valuation
+/// ([`reads_one_valuation`]) over a term that may denote several elements asking nothing (one
+/// neither [`one_element_atoms`] forces nor [`one_element_asking_nothing`] admits), where that
+/// conjunct is a `\not`:
+/// - (a) one: two `\not` literals over several elements can fail at different elements;
+/// - (b) every other conjunct the reader reads is a comparison required true or false, which
+///   holds of every element of its terms, or reads its terms as one element asking nothing; a
+///   positive ML `\equals` over a term of several elements is equality of sets, not a statement
+///   of each element (`\equals(K +Int 1, K)` holds at `K` = all of Int);
+/// - (c) where `pointwise` holds, its term names each subterm that may denote several elements
+///   at most once, so that each element of the term is the value of one valuation of those
+///   subterms: application is pointwise, each occurrence ranging on its own
+///   (`\not(K ==Int K +Int 0)` holds of a `K` of two elements, `K - K` of one valuation is 0).
+///   The integer bounds read one key, named once by its comparison, and need no such test;
+/// - (d) the reader reads it only where its terms are shown defined, as every `\not`.
+///
+/// Then, wherever the conjunction holds, the `\not` fails its literal at some element of its
+/// terms, the value of one valuation of them, and every other conjunct holds at that valuation
+/// (every term the reader reads is defined, so the valuation extends to them): a single
+/// valuation satisfying every literal the reader reads. Where the reader leaves no such
+/// valuation, no instance satisfies the conjunction, asking nothing. Not a statement about
+/// every element, so not for the equalities the join applies.
+fn lone_negative_terms(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+    terms: &dyn Fn(&Predicate) -> Option<Vec<Term>>,
+    pointwise: bool,
+) -> BTreeSet<Term> {
+    if !conjuncts
+        .iter()
+        .any(|conjunct| matches!(conjunct, Predicate::Not(_)))
+    {
+        return BTreeSet::new();
+    }
+    let forced = one_element_atoms(definition, conjuncts);
+    let one = |term: &Term| forced.contains(term) || one_element_asking_nothing(term);
+    let mut needing = conjuncts.iter().filter_map(|conjunct| {
+        if !reads_one_valuation(definition, conjunct) {
+            return None;
+        }
+        let terms = terms(conjunct)?;
+        (!terms.iter().all(one)).then_some((conjunct, terms))
+    });
+    let (Some((Predicate::Not(inner), terms)), None) = (needing.next(), needing.next()) else {
+        return BTreeSet::new();
+    };
+    if pointwise && !names_each_once(inner, &one) {
+        return BTreeSet::new();
+    }
+    terms.into_iter().collect()
+}
+
+/// Whether the terms of `predicate` name each subterm `one` does not hold of at most once, across
+/// all of them; false for a predicate other than a term, an `\equals` or a `\not` of one.
+fn names_each_once(predicate: &Predicate, one: &dyn Fn(&Term) -> bool) -> bool {
+    let mut pending = match predicate {
+        Predicate::Term(term) => vec![term],
+        Predicate::Equals(left, right) => vec![left, right],
+        Predicate::Not(inner) => return names_each_once(inner, one),
+        _ => return false,
+    };
+    let mut seen = rustc_hash::FxHashSet::default();
+    while let Some(term) = pending.pop() {
+        if one(term) {
+            continue;
+        }
+        if !seen.insert(term.clone()) {
+            return false;
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+    true
 }
 
 /// Whether the conditions of a pair as written, each instantiated by the pair's unifier and with

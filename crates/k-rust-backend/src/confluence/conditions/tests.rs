@@ -963,8 +963,10 @@ fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
 /// nonempty sets is a singleton only if each summand is), in every conjunct (a8 2026-12-03,
 /// singleton-forcing equalities). `\equals(f(c) +Int 1, 5)` beside `f(c) <Int 3` is refuted
 /// asking nothing, though `f(c)`'s at most one element otherwise rests on kk:t400's
-/// `one-value`. Beside `\not(f(c) <Int 5)` and `f(c) <Int 3`, which refute only where `f(c)` is
-/// one element, `\equals(f(c) +Int 1, 2)` (consistent with `f(c) <Int 3`) makes the check refute
+/// `one-value`. Beside `\not(f(c) <Int 5)` and `\not(f(c) >=Int 4)`, which refute only where
+/// `f(c)` is one element (both hold of an `f(c)` of 3 and 5; before the lone negative, a8
+/// 2026-12-03, the second was `f(c) <Int 3` required true, which with the first now refutes
+/// asking nothing whatever the equality), `\equals(f(c) +Int 1, 2)` makes the check refute
 /// asking nothing; the causes, each a contrast differing in the equality alone: through
 /// `*Int 0` (`\equals(f(c) *Int 0, 0)` holds of any nonempty `f(c)`) or under a function symbol
 /// (`\equals(h(f(c)), 2)` makes `h(f(c))` one element, not `f(c)`) the check does not refute
@@ -983,7 +985,7 @@ fn a_positive_equals_with_a_literal_forces_its_summands_to_one_element() {
         vec![
             equality,
             not_required(d, "ltInt", key, &int("5")),
-            required(d, "ltInt", key, &int("3"), true),
+            not_required(d, "geInt", key, &int("4")),
         ]
     };
     let forcing = || equals(format!("addInt{{}}({key}, {})", int("1")), "2");
@@ -1009,6 +1011,128 @@ fn a_positive_equals_with_a_literal_forces_its_summands_to_one_element() {
         let scope = ReadingScope::enter(ReadingMode::Default);
         assert!(contradictory(d, &beside(equality.clone())), "{equality:?}");
         assert_eq!(scope.readings(), [ONE_VALUE], "{equality:?}");
+    }
+}
+
+/// A lone negative (a8 2026-12-03): one `\not` over terms of possibly several elements, beside
+/// conjuncts that hold of every element, refutes over any number of elements, asking nothing.
+/// `\not(K <Int 5)` beside `K <Int 3` required true (every element below 3, some not below 5),
+/// and `\not(K <Int Y +Int 1)` beside `K <Int Y` (the linear arithmetic), are refuted by the
+/// check at `f(c)` and at `g(t)`, and record nothing in a default scope. The contrasts, each
+/// satisfiable over several elements, which the check does not refute and a default scope refutes
+/// recording `one-value`:
+/// - (a) two negatives: `\not(K <Int 5)` and `\not(K >=Int 3)` hold of a `K` of 2 and 6; the
+///   cause, the second stated as a comparison required true (`K <Int 3`), is the recovered case;
+/// - (b) a positive set equality: `\equals(K +Int 1, K)` holds at `K` = all of Int, beside
+///   `\not(K <Int 0)`; the cause, the same relation as a comparison required true, which holds
+///   of every element, is refuted asking nothing;
+/// - (c) a term naming its key twice: `\not(K +Int K *Int -1 <Int 1)` holds of a `K` of 0 and 2
+///   (`K - K` ranges over -2, 0 and 2), though its form cancels to `-1 >= 0`.
+///
+/// And (d): `\not(K +Int p(X) *Int 0 <Int 0)` beside `K <Int 0` holds where `p(X)`, which no
+/// existence fact makes defined, is empty, and no mode refutes it; the cause, `q(X)` with its
+/// written one-value sentence, is refuted asking nothing.
+#[test]
+fn a_lone_negative_beside_statements_of_every_element_refutes_asking_nothing() {
+    use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let y = "Y:SortInt{}";
+    let constructor = "f{}(c{}())";
+    let literal = r#"g{}(\dv{SortTok{}}("t"))"#;
+    let bounded = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &int("5")),
+            required(d, "ltInt", key, &int("3"), true),
+        ]
+    };
+    let linear = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &format!("addInt{{}}({y}, {})", int("1"))),
+            required(d, "ltInt", key, y, true),
+        ]
+    };
+    let two_negatives = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &int("5")),
+            not_required(d, "geInt", key, &int("3")),
+            required(d, "ltInt", key, &int("100"), true),
+        ]
+    };
+    let successor = |key: &str| format!("addInt{{}}({key}, {})", int("1"));
+    let set_equal = |key: &str| {
+        vec![
+            Predicate::Equals(term(d, &successor(key)), term(d, key)),
+            not_required(d, "ltInt", key, &int("0")),
+        ]
+    };
+    let compared = |key: &str| {
+        vec![
+            required(d, "eqInt", &successor(key), key, true),
+            not_required(d, "ltInt", key, &int("0")),
+        ]
+    };
+    let twice = |key: &str| {
+        vec![
+            not_required(
+                d,
+                "ltInt",
+                &format!("addInt{{}}({key}, mulInt{{}}({key}, {}))", int("-1")),
+                &int("1"),
+            ),
+            required(d, "ltInt", key, &int("3"), true),
+        ]
+    };
+    let beside_partial = |other: &str| {
+        vec![
+            not_required(
+                d,
+                "ltInt",
+                &format!(
+                    "addInt{{}}({constructor}, mulInt{{}}({other}, {}))",
+                    int("0")
+                ),
+                &int("0"),
+            ),
+            required(d, "ltInt", constructor, &int("0"), true),
+        ]
+    };
+    type Conjuncts<'a> = &'a dyn Fn(&str) -> Vec<Predicate>;
+    let recovered: [(&str, Conjuncts<'_>); 2] = [("bounded", &bounded), ("linear", &linear)];
+    let contrasts: [(&str, Conjuncts<'_>); 3] = [
+        ("(a) two negatives", &two_negatives),
+        ("(b) a set equality", &set_equal),
+        ("(c) named twice", &twice),
+    ];
+    let check = ReadingScope::withholding_outside_runs();
+    for (what, conjuncts) in recovered {
+        assert!(contradictory(d, &conjuncts(constructor)), "{what}, f(c)");
+        assert!(contradictory(d, &conjuncts(literal)), "{what}, g(t)");
+    }
+    for (what, conjuncts) in contrasts {
+        assert!(!contradictory(d, &conjuncts(constructor)), "{what}");
+    }
+    assert!(contradictory(d, &compared(constructor)), "(b), its cause");
+    assert!(!contradictory(d, &beside_partial("p{}(X:SortP{})")), "(d)");
+    assert!(
+        contradictory(d, &beside_partial("q{}(X:SortP{})")),
+        "(d), its cause"
+    );
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    for (what, conjuncts) in recovered {
+        assert!(contradictory(d, &conjuncts(constructor)), "{what}, f(c)");
+        assert!(contradictory(d, &conjuncts(literal)), "{what}, g(t)");
+    }
+    assert!(!contradictory(d, &beside_partial("p{}(X:SortP{})")), "(d)");
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for (what, conjuncts) in contrasts {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &conjuncts(constructor)), "{what}");
+        assert_eq!(scope.readings(), [ONE_VALUE], "{what}");
     }
 }
 

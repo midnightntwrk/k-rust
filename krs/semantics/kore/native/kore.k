@@ -6644,7 +6644,9 @@ module KORE-NATIVE
   //     (6)(ii), kk:t710-ctor-terms-finite (2), (5)). It is consistent by form exactly where section
   //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
-  //     generator, S plain, nothing below it, every collection over S closed, njCollClosed, else
+  //     generator, S plain, nothing below it, every collection over S closed, njCollClosed; read
+  //     over the whole text by wtCountOk, which also lets through WTCOUNT's, COUNT2's, OVLINJ's and
+  //     NJCOUNT's symbols, the last the hooks at S or over S rule [njcount-kept-hook] keeps; else
   //     KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
   //     S of a covered form injecting nothing into S, and no read sentence injecting into a
   //     collection over S (njReadsAt over the whole List, njCollInj; one-way
@@ -6831,7 +6833,7 @@ module KORE-NATIVE
   rule wtCountOk(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
     => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
        andBool wtNoOther(At, Sy, S, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At), All)
-       andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b)
+       andBool wtCollClosed(Fu, At, Sy, S, symIds(At), All)   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b; and NJCOUNT's kept hooks, below)
   rule wtCountOk(_, _, _) => false [owise]
   rule wtNoOther(_, _, _, _, .List, _) => true
   // Guard first (WTCOST, cost only): andBool, orBool and #if take both arguments evaluated, so each
@@ -6847,6 +6849,7 @@ module KORE-NATIVE
   rule wtNoOtherBy(true, _, _, _, _, _, _) => true
   rule wtNoOtherBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
+        orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
         orBool wtOnto(At, Sy, S, Gs, D, All)
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtOntoBy(cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
@@ -7099,6 +7102,113 @@ module KORE-NATIVE
   rule wtUnapplied(D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => notBool D in symsIn(P) andBool wtUnapplied(D, L)
   rule wtUnapplied(D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => notBool D in symsIn(P) andBool wtUnapplied(D, L)
   rule wtUnapplied(D:KoreSymbolId, ListItem(_) L) => wtUnapplied(D, L) [owise]
+  // Hooked symbols at S, or at a collection sort over S, that are no over-count (NJCOUNT, 2026-12-03;
+  // the lane's argument, scratch gaps/NJCOUNT/ARGUMENT.md). The construction is WTCOUNT's above: from
+  // any model M of the other sentences, M' keeps every other carrier and symbol, S's carrier is C (the
+  // generators' image, not empty by njBase), and a collection sort L over S (njCollOver) has the finite
+  // collections of items of the restricted carriers (kk:t34-collection-values (2), (3)), never empty
+  // (the empty collection). A symbol D whose result is S or such an L is given D'(x) = D(x) where D(x)
+  // lies within the restricted carrier, D(x) ∩ that carrier where not empty, one element of it where
+  // D(x) is not empty but meets it nowhere, the empty set where D(x) is: D' has a value exactly where
+  // D has one, and one element where D has one. Two conditions make M' a model under the reading M is
+  // one under (rule [njcount-kept-hook]):
+  //   (i) D' is an interpretation that reading allows (wtKeptHook):
+  //     - an item-preserving library hook at its library signature (wtItemHook, c1Sig with cSigOf's
+  //       places, section 12: no sort parameter, each collection place hooked so with its element at
+  //       SortKItem{}, each KItem place SortKItem{}; so S is SortKItem{} wherever this meets one). Where
+  //       K's text states the value it is built only of items of D's collection arguments and of its
+  //       KItem arguments (an element at an offset, a list with a place replaced, a sublist, an element
+  //       prepended, copies of an argument, bindings minus or over another map's, a map's keys or
+  //       values, a set's elements minus or meet another's, a list's elements as a set, a set's as a
+  //       list; domains.md's LIST, MAP and SET), so at restricted arguments it lies within the restricted
+  //       carrier and D'(x) = D(x). Where it states none (off a list's range, kk:t356-list-off-range:
+  //       no-value, from-back-update, rest), each reading gives no value, the library's, or one the
+  //       interpretation gives; D' is one of those. A declaration off the library signature is left out:
+  //       hook-carries there (kk:t207-hook-result-sort (7)) may give an element C lacks, and a sort
+  //       parameter (an MInt{W} place) has no instance test here.
+  //     - a world hook whose every reading leaves the value unnamed (wtWorldFree, at worldSym's
+  //       declaration): UNIFICATION's seven (kk:t789-unification-world-results (3), (5)) and IO.open,
+  //       IO.tell, IO.getc, IO.accept, IO.mkstemp (kk:t787-io-world-results (3), (4): the sort, the
+  //       IOError form of a failure, #EOF at end of file, which case holds being the world's). Their
+  //       readings closure-none, any-member and rest each allow D', which has a value where D does and
+  //       a value of the sort where it has one. IO.read (a bound on its length) and IO.putc, IO.write,
+  //       IO.close (.K on success) are left out: an any-member value is constrained there.
+  //       An IO hook's value, where it has one, takes a form kk:t771-io-world-hooks states ((3): the
+  //       success value, or the IOError of a failure, the IOError sort's elements entering the
+  //       result sort by inj{SortIOError{}, S}; #EOF, (6), is an IOError). So the IO hooks are kept
+  //       only at S itself and only where S's no-junk sentence lists inj{SortIOError{}, S} at a
+  //       variable (rule [njcount-io-form], wtIoForm: admSrc(SortIOError{}) among the generators,
+  //       wtAdm). Then C holds inj{SortIOError{}, S}(e) for every e of IOError's carrier, which M'
+  //       keeps and which is not empty (no carrier is), and D'(x) where D(x) meets C nowhere is such
+  //       an element: a failure, which form t771 allows each of the five, and which case holds is the
+  //       world's (kk:t787-io-world-results (3)). Where C has no such form the hook is not kept and
+  //       the ticket stays (native/controls/c4582-njcount-io-no-error-form); at a collection sort L
+  //       over S no IO hook is kept (wtCollClosed): no form t771 states is a collection.
+  //     No entry relates two hooks' values, or a hook's value to world state another hook reads or
+  //     sets: kk:t787-io-world-results (2), (4) (tell after seek, getc after open: which element an
+  //     application is is no sentence's) and kk:t789-unification-world-results (5). So each such D is
+  //     re-chosen alone; an entry that states such a relation breaks this construction.
+  //   (iii) the rewrite axioms: M' takes as its transition relation exactly the rules' applications in
+  //     M' (kk:t02-step-successors), so every rewrite axiom and t02 (2)'s closure hold by construction,
+  //     even where a rule's sides apply a re-chosen D. A written sentence other than a rule that uses
+  //     \next or \rewrites is a stated item of the List (classify takes only a top-level \rewrites as a
+  //     rule), and (ii) holds it like any other: symsIn reads through \next and \rewrites
+  //     (subPatterns), every chain at a binary head is read as its applications before the List is
+  //     built (oneReadAll), and such a sentence is never wtIteOne's shape, so it keeps the hook out.
+  //     A simplification axiom is outside the List (unreadSens, readSens): a claim, it states nothing
+  //     of the theory (kk:t217-simp-ens).
+  //   (ii) every sentence of the gate's whole List that applies D is D's one-value sentence at element
+  //     variables, either way round (wtOneValOnly, wtIteOne's shape), which D' keeps; no other sentence
+  //     mentions D, so the change of D's values changes no other sentence's truth. A sentence that
+  //     applies D otherwise (an equation of another function whose premise holds it, an apartness, a
+  //     one-value sentence at a ground argument) may hold only of D's values outside C:
+  //     native/controls/c4581-njcount-world-list-commute-nomodel (a world hook w : K -> List over a
+  //     one-element KItem, p's equations at cat(w(k1), w(k2)) and cat(w(k2), w(k1)) apart, no model).
+  // At a collection sort L over S the conjunct notBool sortHasBelow(L) stays (wtCollClosed), as for
+  // L's own unit, element and concatenation (rule [listhole-nojunk-coll-closed]). S hooked or with
+  // domain values (finPlainSort) and an unlisted subsort below S keep the ticket. Alternatives
+  // (MUTATIONS.toml njcount-kept-dropped, njcount-kept-sentences-unasked): no such hook is admitted,
+  // as before NJCOUNT; such a hook is admitted whatever sentences apply it.
+  syntax Bool ::= wtCollClosed(Set, Map, Map, KoreSort, List, List)   [function, total, symbol(wtCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys, the List
+                | wtKept(Map, Map, KoreSymbolId, List)                 [function, total, symbol(wtKept)]         // attributes, symbols, D, the List
+                | wtKeptHook(Map, Map, KoreSymbolId)                   [function, total, symbol(wtKeptHook)]
+                | wtItemHook(String)                                   [function, total, symbol(wtItemHook)]
+                | wtWorldFree(String)                                  [function, total, symbol(wtWorldFree)]
+                | wtIoHook(String)                                     [function, total, symbol(wtIoHook)]
+                | wtIoForm(Map, Map, KoreSort, Set, KoreSymbolId)      [function, total, symbol(wtIoForm)]      // attributes, symbols, S, the generators (njGens |Set wtAdm), D
+                | wtOneValOnly(KoreSymbolId, List)                     [function, total, symbol(wtOneValOnly)]
+  rule wtCollClosed(_, _, _, _, .List, _) => true
+  rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L, All:List)
+    => (njCollClosed(Fu, At, Sy, S, ListItem(D))
+        orBool (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+       andBool wtCollClosed(Fu, At, Sy, S, L, All)
+    requires D in_keys(Sy)
+  rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L, All:List) => wtCollClosed(Fu, At, Sy, S, L, All) [owise]
+  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)
+    requires D in_keys(Sy)
+  rule wtKept(_, _, _, _) => false [owise]
+  rule wtKeptHook(At, Sy, D:KoreSymbolId)
+    => (wtItemHook(hookOf(At, D)) andBool c1Sig(Sy, At, {Sy:Map [ D ]}:>SymDecl, cSigOf(hookOf(At, D))))
+       orBool (wtWorldFree(hookOf(At, D)) andBool worldSym(Sy, At, D))
+    requires D in_keys(Sy)
+  rule wtKeptHook(_, _, _) => false [owise]
+  rule wtItemHook(H) => H ==String "LIST.get" orBool H ==String "LIST.update" orBool H ==String "LIST.range" orBool H ==String "LIST.push"
+                        orBool H ==String "LIST.make" orBool H ==String "LIST.updateAll" orBool H ==String "LIST.fill"
+                        orBool H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt"
+                        orBool H ==String "MAP.lookup" orBool H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
+                        orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
+                        orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
+  rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
+  rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
+  rule [njcount-io-form]: wtIoForm(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
+    => notBool wtIoHook(hookOf(At, D))
+       orBool (resultOf({Sy:Map [ D ]}:>SymDecl) ==K S andBool admSrc(`kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts)) in Gs)
+    requires D in_keys(Sy)
+  rule wtIoForm(_, _, _, _, _) => false [owise]
+  rule wtOneValOnly(_, .List) => true
+  rule wtOneValOnly(D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)
+  rule wtOneValOnly(D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)
+  rule wtOneValOnly(D:KoreSymbolId, ListItem(_) L) => wtOneValOnly(D, L) [owise]
   // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
   // for one-way sentences (wtOneWay's shape, a constructor's injectivity) that njOneWayOk leaves out
   // (since ONEWAY: a symbol an equation equates, or not factOf's exact form).
@@ -7137,7 +7247,7 @@ module KORE-NATIVE
   rule wtNjAlone(_, _, _, _, _, .List) => true
   rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
     => wtNjAloneBy(Q =/=K P andBool (njAtS(Sy, S, Q) orBool njCollAt(At, Sy, S, Q))   // at S as njReadForms takes it, or at a collection over S (rule [listhole-nojunk-coll-alone])
-                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q))
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q) andBool njWit(At, Sy, S, Q))   // witnessed (rule [singlewit-nojunk-read-witnessed])
                    andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
                    Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
   rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
@@ -7466,7 +7576,18 @@ module KORE-NATIVE
   rule msAdmAt(Fa:Facts, ListItem(msNj(_, Pf:KorePattern, _))) => wtAdm(Fa, Pf)
   rule msAdmAt(_, _) => .Set [owise]
   // no other unread sentence at a sort of R or at a collection over one, but U's at a sort of R and a read
-  // constructor equation of a covered form (wtNjAlone's test, at each sort of R)
+  // constructor equation of a covered form (wtNjAlone's test, at each sort of R), witnessed (njWit, rule
+  // [singlewit-nojunk-read-witnessed]; msReads' njReadForms asks it of the read sentences). The cut
+  // restricts every sort of R at once while njWit and njReadForms class at one sort T of R at a time;
+  // that finds every class-0 sentence the joint classing would: a 0 rises to the top through every
+  // connective, and each place a 0 starts under the joint classing starts one at a single T of R: a
+  // binder (\exists, \forall, \floor's operand sort, \mu, \nu) over T; a node taking an operand of
+  // class 1 (an application's argument, a predicate's operand), that operand's own sort then a T of R
+  // (at an unrestricted sort 1 is 2) and its class at T alone at most 1 too (a node at a restricted sort
+  // is 2 only by a variable, \dv, \bottom, an application of 2s, or an \and, \or or binder of its own
+  // sort's 2s); or a construct the classifier does not know, 0 at every sort. The sentence is at that T
+  // (njAtS takes every sort written in it), so njWit classes it there; a one-value witness that is not
+  // 2 jointly is so at the T of its own sort.
   rule msAlone(_, _, _, .List) => true
   rule [multisort-alone]: msAlone(Fa:Facts, W:Set, Rl:List, ListItem(stated(_, Q:KorePattern, As:List)) L)
     => (Q in W orBool notBool msBears(Fa, Rl, Q, As)) andBool msAlone(Fa, W, Rl, L)
@@ -7474,7 +7595,7 @@ module KORE-NATIVE
   rule msBears(_, .List, _, _) => false
   rule msBears(facts(Fu, Di, In, At, Sy), ListItem(T:KoreSort) L, Q:KorePattern, As:List)
     => ((njAtS(Sy, T, Q) orBool njCollAt(At, Sy, T, Q))
-        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q)))
+        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q) andBool njWit(At, Sy, T, Q)))
        orBool msBears(facts(Fu, Di, In, At, Sy), L, Q, As)
   rule msBears(_, _, _, _) => false [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
@@ -9583,9 +9704,110 @@ module KORE-NATIVE
   // (rule [iteread-coll-exempt]; alternative MUTATIONS.toml iteread-coll-exempt-dropped).
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
     => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+       andBool njWitAt(At, Sy, S, P) andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
   rule [iteread-coll-exempt]: njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
+  // Every binder over the restricted carriers witnessed (SINGLEWIT; k-rust-a8's NJALONE review, its
+  // CONDITION, on the single-sort path). The set-aside's argument ([t423-condnf-nojunk-apart] and
+  // [t423-condnf-nojunk-generated], and the whole-text check's wtNjAlone and wtNjSelf, which ask
+  // njReadsAt) takes a model M of every sentence but the no-junk one and cuts S's carrier, and the
+  // carriers of the collections over S, to the generators' image C, giving M'. Every symbol of result
+  // S is a generator (njOnlyGens, wtCountOk), so C is closed under every symbol a read sentence
+  // applies, and the cut keeps the value of every TERM (variables and applications) at each valuation
+  // into M'. That is all the read forms' "still hold" uses where the only existential is the
+  // one-value sentence's \exists V. V = f(X..), whose witness is the term f(X..), a value in M'. But
+  // njFormOk's equation forms take any premise and sides, and an existential over S inside one has no
+  // term for its witness: \not(\exists X:T. h(X) = e2) as a premise is the empty set at M where a junk
+  // element x has h(x) = e2, and the whole carrier at M', which drops x; the conclusion it then demands
+  // need not hold (native/controls/c4660-singlewit-read-exists-nomodel: T = {a} no-junk, h(a) = e1,
+  // f() = e1, f() = e2 under that premise, a text with no model whose every read sentence a form
+  // covers). So each read sentence at S or at a collection over S (njAtS, njCollAt), and each unread
+  // constructor equation wtNjAlone excepts, must also be shown to hold at M' by its class at the
+  // restricted sorts (wtResT: S, a collection over S, a sort written with a variable that may be S):
+  // 2, its denotation at M' is M's at every valuation into M'; 1, it is M's intersected with M''s
+  // carrier of its sort; 0, neither is shown. A variable, \dv and \bottom are 2; an application of 2s
+  // is 2 (closure), of anything else 0; \top is 1; \and is 2 where an operand is 2, else 1 where every
+  // operand is 1 or 2; \or the least of its operands; \not, \implies, \iff 1 of 1s (intersecting with
+  // the carrier commutes with union, intersection and complement within it); \exists and \forall keep
+  // their body's class where the bound variable's sort is restricted at no instance, else 0 (the union
+  // or intersection is over fewer elements); \equals, \in and \ceil are 1 of 2s (a set's equality,
+  // meeting or non-emptiness is kept where the sets are), \floor too where its operand's sort is no
+  // restricted sort (a set that is not the whole of M's carrier may be the whole of C); \mu and \nu
+  // are 0 at a restricted set variable. At an unrestricted sort M''s carrier is M's, so 1 is 2 there.
+  // A sentence of class 1 or 2 denotes at M' what it denotes at M (M's whole carrier) cut to M''s
+  // carrier, M''s whole carrier: it holds. At the top (njWitTop): a \forall prefix is stripped (the
+  // sentence holds at fewer valuations); a one-value sentence holds where its witness is 2 (one
+  // element of M, kept: the existential is witnessed by a term, as the one-value forms njFormOk,
+  // njOneValInst, njOneValAdm and njIteOne take it). Anything else is 0, an existential over a
+  // restricted sort in particular, and the sentence is not covered (READS; ALONE at an unread
+  // constructor equation). Rewrite axioms are no read sentence (readAxiom takes none), and the
+  // sentences are read through their aliases (axiomsRead), so an application here is a symbol's.
+  // Where wtCountOk or msCount let a re-valued symbol into S (wtOnto, the H1/H2 hooks) "every term
+  // keeps its value" is those paths' own argument; this test only removes acceptances. This is narrower than
+  // preservation by polarity (an existential in negative position and a \forall in positive position
+  // are kept by a substructure, as a universal sentence is); widening to it is its own change. The
+  // classifier is NJALONE2's (kdnjalone, rule wtfam-nojunk-read-witnessed), copied with its names and
+  // meaning, the restricted sorts here the one sort S. Alternative (MUTATIONS.toml
+  // singlewit-nojunk-read-witnessed-dropped): the read forms as 5b took them.
+  syntax Bool ::= njWitAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njWitAt)]    // attributes, symbols, S, the sentence
+                | njWit(Map, Map, KoreSort, KorePattern)      [function, total, symbol(njWit)]
+                | njWitTop(Map, Map, List, KorePattern)       [function, total, symbol(njWitTop)]   // .., the restricted sorts, the sentence
+                | wtResT(Map, Map, List, KoreSort)            [function, total, symbol(wtResT)]     // .., the restricted sorts, a sort
+  syntax Int ::= wtCl(Map, Map, List, KorePattern)           [function, total, symbol(wtCl)]
+               | wtClMin(Map, Map, List, List)               [function, total, symbol(wtClMin)]
+               | wtClMax(Map, Map, List, List)               [function, total, symbol(wtClMax)]
+               | wtUp(Map, Map, List, KoreSort, Int)         [function, total, symbol(wtUp)]
+               | wtClH(Int)                                  [function, total, symbol(wtClH)]
+               | wtClPred(Int)                               [function, total, symbol(wtClPred)]
+               | wtClAnd(Int, Int)                           [function, total, symbol(wtClAnd)]
+               | wtClBind(Bool, Map, Map, List, KoreSort, Int) [function, total, symbol(wtClBind)]
+  rule njWitAt(At, Sy, S:KoreSort, P:KorePattern) => notBool (njAtS(Sy, S, P) orBool njCollAt(At, Sy, S, P)) orBool njWit(At, Sy, S, P)
+  rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P)
+  rule njWitTop(At, Sy, Rs, \forall { _:KoreSort } ( _:KoreElemVar , Q:KorePattern )) => njWitTop(At, Sy, Rs, Q)
+  rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , W:KorePattern ) ))
+    => wtCl(At, Sy, Rs, W) ==Int 2
+  rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( W:KorePattern , `kore'ElemVar`(V, T) ) ))
+    => wtCl(At, Sy, Rs, W) ==Int 2
+  rule njWitTop(At, Sy, Rs, P:KorePattern) => wtCl(At, Sy, Rs, P) >=Int 1 [owise]
+  // a restricted sort: S, a collection over S, or one written with a variable that may be S
+  rule wtResT(_, _, .List, _) => false
+  rule wtResT(At, Sy, ListItem(S:KoreSort) L, T:KoreSort) => T ==K S orBool njSortMayBe(T, S) orBool njCollOver(At, Sy, S, T) orBool wtResT(At, Sy, L, T)
+  rule wtResT(At, Sy, ListItem(_) L, T:KoreSort) => wtResT(At, Sy, L, T) [owise]
+  rule wtUp(_, _, _, _, 0) => 0
+  rule wtUp(At, Sy, Rs, T:KoreSort, C:Int) => #if wtResT(At, Sy, Rs, T) #then C #else 2 #fi [owise]
+  rule wtClH(0) => 0
+  rule wtClH(_) => 1 [owise]
+  rule wtClPred(2) => 1
+  rule wtClPred(_) => 0 [owise]
+  rule wtClAnd(Mn:Int, Mx:Int) => #if Mn ==Int 0 #then 0 #else #if Mx ==Int 2 #then 2 #else 1 #fi #fi
+  rule wtClBind(true, _, _, _, _, _) => 0
+  rule wtClBind(false, At, Sy, Rs, T:KoreSort, C:Int) => wtUp(At, Sy, Rs, T, C)
+  rule wtClMin(_, _, _, .List) => 2
+  rule wtClMin(At, Sy, Rs, ListItem(P:KorePattern) L) => minInt(wtCl(At, Sy, Rs, P), wtClMin(At, Sy, Rs, L))
+  rule wtClMin(_, _, _, ListItem(_) _) => 0 [owise]
+  rule wtClMax(_, _, _, .List) => 1
+  rule wtClMax(At, Sy, Rs, ListItem(P:KorePattern) L) => maxInt(wtCl(At, Sy, Rs, P), wtClMax(At, Sy, Rs, L))
+  rule wtClMax(_, _, _, ListItem(_) _) => 0 [owise]
+  rule wtCl(_, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => 2
+  rule wtCl(_, _, _, `kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => 2
+  rule wtCl(_, _, _, \dv { _:KoreSort } ( _:KoreString )) => 2
+  rule wtCl(_, _, _, \bottom { _:KoreSort } ( )) => 2
+  rule wtCl(At, Sy, Rs, \top { T:KoreSort } ( )) => wtUp(At, Sy, Rs, T, 1)
+  rule wtCl(At, Sy, Rs, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => #if wtClMin(At, Sy, Rs, patList(Ps)) ==Int 2 #then 2 #else 0 #fi
+  rule wtCl(At, Sy, Rs, \and { T:KoreSort } ( Ps:KorePatterns )) => wtUp(At, Sy, Rs, T, wtClAnd(wtClMin(At, Sy, Rs, patList(Ps)), wtClMax(At, Sy, Rs, patList(Ps))))
+  rule wtCl(At, Sy, Rs, \or { T:KoreSort } ( Ps:KorePatterns )) => wtUp(At, Sy, Rs, T, wtClMin(At, Sy, Rs, patList(Ps)))
+  rule wtCl(At, Sy, Rs, \not { T:KoreSort } ( A:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \implies { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \iff { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \exists { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
+  rule wtCl(At, Sy, Rs, \forall { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
+  rule wtCl(At, Sy, Rs, \equals { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \in { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \ceil { _:KoreSort , T:KoreSort } ( A:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \floor { S:KoreSort , T:KoreSort } ( A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, S), At, Sy, Rs, T, wtClPred(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \mu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
+  rule wtCl(At, Sy, Rs, \nu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
+  rule wtCl(_, _, _, _) => 0 [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
   // variables, where D is hooked KEQUAL.ite and its declaration passes wtIteDecl at S: one sort
@@ -11505,9 +11727,14 @@ module KORE-NATIVE
     requires ctorEqForm(Sy, At, P, A, B) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   // An axiom carrying symbol-overload{}() is an overload axiom, which section 3b reads (ovlAxiom,
   // the matcher's rules); it is not held again as an equality here.
+  // The last conjunct below restates the first: dvNamedEq holds only where dvEqPair is not empty,
+  // which A = \dv{S}(L) alone gives, and there andTop(A) is A (no \and), so ctorEqSide of it is
+  // false, and ctorEqForm with it. It is the rule above's guard negated, so the pair with that
+  // rule is refuted as written.
   rule [gateread-dv-ctor-hold]: ctorEquality(E, Sy, At, I, \and { R:KoreSort } ( .KorePatterns ), A:KorePattern, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), As)
     => E:Map [ C <- eqsAt(E, C) ListItem(written(eqn(I, C, .KorePatterns, \and { R } ( .KorePatterns ), A, As))) ]
     requires dvNamedEq(At, Sy, A, `kore'App`(C, .KoreSorts, .KorePatterns)) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
+             andBool notBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, `kore'App`(C, .KoreSorts, .KorePatterns))
   rule ctorEquality(E, _, _, _, _, _, _, _) => E [owise]
   // A written \dv equation naming a constant's value (GATEREAD, the support FLOW.toml names at
   // native/controls/c3634-kdhours3-t405-int-ctor-rhs-named). The bare sentence \equals{S, R}(\dv{S}(L),
@@ -14667,6 +14894,7 @@ module KORE-NATIVE
   rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
+       orBool (hookOf(At, F) ==String "SET.union" andBool plSigOk(Sy, At, F))   // HOOKREADA: union at SET.difference's (S, S) : S, below
   // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:
   // () : S, (KItem) : S and (S, S) : S, S hooked SET.Set; kk:t405-hook-attribute [ruling.kore] (2)),
   // never at a Set cell collection's sort, whose shared instance is kk:t207-hook-result-sort (5)'s open
@@ -14675,7 +14903,13 @@ module KORE-NATIVE
   // one of one item; by kk:t35-set-concat-overlap [ruling] concat is the set of the items of both where
   // the two have no item in common, and has no value where they have one. Read here by hbList.
   rule [t35-hook-eq-set-hooks]: hbSetHook(H) => H ==String "SET.unit" orBool H ==String "SET.element"
-       orBool H ==String "SET.concat"
+       orBool H ==String "SET.concat" orBool H ==String "SET.union"
+  // HOOKREADA: SET.union, read beside them at (S, S) : S, S hooked SET.Set (plSigOk's test, the signature
+  // K's library declares |Set at, domains.md:748, that of SET.difference; there is no cSigOf row of its
+  // own, so libSig refuses it). kk:t503-set-difference-intersection, settled, form hook-value, (3u):
+  // S1 |Set S2 is the set of the items of either, each once, a value at every two sets, sets with an item
+  // in common included (unlike the concatenation, kk:t35-set-concat-overlap). Read by hbList (rule
+  // t503-hook-eq-set-union).
   // LIST's unit, element, concatenation and size (HOOKEQ4), each at the library's signature alone
   // (libSig: () : S, (KItem) : S, (S, S) : S and (S) : N, S hooked LIST.List, N hooked INT.Int;
   // kk:t405-hook-attribute [ruling.kore] (2)), never at a List cell collection's sort (t207 (6)'s point).
@@ -14684,7 +14918,11 @@ module KORE-NATIVE
   // concat the concatenation (a value at every two lists, total{}()), and size the number of items
   // (domains.md:1039), an integer. Read here by hbList, not by hookValue.
   rule [t34-hook-eq-list-hooks]: hbListHook(H) => H ==String "LIST.unit" orBool H ==String "LIST.element"
-       orBool H ==String "LIST.concat" orBool H ==String "LIST.size"
+       orBool H ==String "LIST.concat" orBool H ==String "LIST.size" orBool H ==String "LIST.push"
+  // HOOKREADA: LIST.push, read beside them at the library's signature (libSig, cSigOf's row
+  // (KItem, S) : S, domains.md:954). kk:t564-list-push, settled, form hook-value: pushList(K, L) is
+  // ListItem(K) L, K first and L's items after it in order, at every element K and every list L (total;
+  // duplicates kept). Read by hbList (rule t564-hook-eq-list-push).
   // Each key's entry is rewritten from its own entry and Ex alone, so the fold is the same for every
   // visit order: the keys are visited in the text's order (keysAmong(symIds(At), E), section 2).
   rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
@@ -15076,6 +15314,11 @@ module KORE-NATIVE
   rule hbList("LIST.element", ListItem(hBool(B))) => hSeq(ListItem(hBool(B)))
   rule hbList("LIST.concat", ListItem(hSeq(A:List)) ListItem(hSeq(B:List))) => hSeq(A:List B:List)
   rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(`sizeList`(A:List))
+  // HOOKREADA: pushList(K, L) is the list of K followed by L's items in order (kk:t564-list-push, settled,
+  // form hook-value), at an item read as an element is (an integer or a Boolean, KItem's own domain);
+  // at any other argument no row applies and the application is not read (hNone), so the sentence stays.
+  rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(ListItem(hInt(I)) B:List)
+  rule hbList("LIST.push", ListItem(hBool(X)) ListItem(hSeq(B:List))) => hSeq(ListItem(hBool(X)) B:List)
   // A set value (HOOKEQSET): hSet(L), L its items, each once, in the order written (the order carries
   // no meaning: rule t34-hook-eq-set-values compares the items alone). kk:t34-collection-values [ruling]
   // and [ruling.kore] (3): the empty set and the set of one item; kk:t35-set-concat-overlap [ruling]: the
@@ -15089,6 +15332,13 @@ module KORE-NATIVE
   rule hbList("SET.concat", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)
   rule [t35-hook-eq-set-disjoint]: hsConcat(true, A:List, B:List) => hSet(A:List B:List)
   rule [t35-hook-eq-set-overlap-void]: hsConcat(false, _, _) => hVoid
+  // HOOKREADA: S1 |Set S2 is the set of the items of either, each once (kk:t503-set-difference-intersection,
+  // settled, form hook-value, (3u)): S1's items, then those of S2 that are no item of S1 (hsNotIn), a value
+  // at every two sets, those with an item in common included.
+  syntax List ::= hsNotIn(List, Set) [function, total, symbol(hsNotIn)]   // the items, those to leave out
+  rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hSet(A:List hsNotIn(B, listSet(A)))
+  rule hsNotIn(.List, _) => .List
+  rule hsNotIn(ListItem(X) L, S) => #if X in S #then .List #else ListItem(X) #fi hsNotIn(L, S)
   rule hbList(_, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))

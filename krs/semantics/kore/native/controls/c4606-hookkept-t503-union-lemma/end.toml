@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c4606-hookkept-t503-union-lemma (README.md,
+# "Controls"). Written by hand (lane HOOKKEPT3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. plTab's SET.union row alone: domains.md:749 beside go => done.
+module = "C4606-HOOKKEPT-T503-UNION-LEMMA"
+argument = '''
+The text: Set hooked SET.Set with its concat, element and unit symbols, Set:difference hooked
+SET.difference, and |Set hooked SET.union at SET.difference's signature (Set, Set) : Set (domains.md:748;
+kk:t405-hook-attribute [ruling.kore] (2)); constructors go and done at S with their one-value axioms and
+the apart axiom; the rewrite axiom go => done; and domains.md:749 as kompile writes an equation
+(kk:t11-eq-applies, kk:t15-eq-ensures): S1 |Set S2 under \and(\top, \in(X0, S1), \in(X1, S2)) equals
+\and(S1 (S2 -Set S1), \top), [concrete]. No name is read.
+The sentence is an equation of a hooked symbol, beside the value the hook gives it (kk:t405-hook-attribute
+A); its one possible effect is no model where false (kk:t340-hook-eq-values). It is true at every
+valuation: kk:t503-set-difference-intersection (3u) gives S1 |Set S2 the set of the items of either at
+every two sets; S2 -Set S1 holds the items of S2 not in S1 (its (2)), none of S1, so the concatenation is
+of two sets with no item in common and has the items of both (kk:t35-set-concat-overlap [ruling]); t503
+(4) works this lemma. [concrete] narrows nothing. So the text has models; go steps to done and to nothing
+else (kk:t02-step-successors), and done is final (kk:t06-final-configuration). The end: done alone, open
+on kk:t397-functional-attribute-alone and kk:t400-ctor-functional as in c4600 (T400-END), done under
+their decided defaults.
+What this control isolates. The end is a value only through plTab's SET.union row: Set's carrier is
+infinite, no hook reader decides the sentence, and without the row it stays kept and the text answers
+KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value here).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lbldone{}()''']
