@@ -900,6 +900,8 @@ t340-hook-eq-int-samples-proof-taken = ["hooks"]
 # HOOKSUP: t31's division hooks read inside a hook's own sentence (kk:t31-int-division); a polynomial
 # sentence of INT.add, INT.sub and INT.mul decided on a grid of degree + 1 integers per variable.
 t31-hook-eq-int-division-unread = ["hooks"]
+# HOOKREAD-B: t201's bit-range hooks read inside a hook's own sentence (kk:t201-int-bitrange).
+t201-hook-eq-int-bitrange-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
 t340-hook-eq-int-degree-bound-short = ["hooks"]
 # HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
