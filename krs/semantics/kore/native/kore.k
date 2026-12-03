@@ -27764,10 +27764,10 @@ module KORE-NATIVE
   rule hookValue("FLOAT.cos", ListItem(hFl(D)))  => fTot(fxCos, D)
   rule hookValue("FLOAT.sin", ListItem(hFl(D)))  => fTot(fxSin, D)
   rule hookValue("FLOAT.atan", ListItem(hFl(D))) => fTot(fxAtan, D)
-  rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPart(1.0, D)
-  rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPart(1.0, D)
-  rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPart(0.0, D)
-  rule hookValue("FLOAT.asin", ListItem(hFl(D))) => fPart(0.0, D)
+  rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPartOf(fxLog, D)
+  rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPartOf(fxAcos, D)
+  rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPartOf(fxTan, D)
+  rule hookValue("FLOAT.asin", ListItem(hFl(D))) => fPartOf(fxAsin, D)
   rule hookValue("FLOAT.atan2", ListItem(hFl(A)) ListItem(hFl(B))) => fAtan2(A, B)
   rule hookValue("STRING.float2string", ListItem(hFl(D))) => fF2s(D)
   rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
@@ -27835,7 +27835,17 @@ module KORE-NATIVE
   rule fNearBy(true, R) => hFloat(R)
   rule fNearBy(false, _) => hTicket(ticketFloatPointUnread())
   rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent
-  rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  // FLOATSUP7: at an infinite datum t725 (5) states what it states at a NaN: the sentences compute a
+  // function of a real number and an infinite value is none (domains.md:1541); that e^x at an
+  // infinite x is an infinity or a zero reads the infinities as extended reals, which no sentence
+  // writes. So no sentence names a value there, under both readings of (4)'s point (nearest-even
+  // rounds a real value, and there is none), and the text's own declaration decides, as at a NaN:
+  // hDeclSilent (rule t725-infinity-declared), every format, a declaration reading needing no format
+  // premise. fInf is the datum a token Infinity names under kk:t144-float-comparisons's decided ends
+  // (registry parameter float-infinity-token-order; t725 (5) leaves which value a token names to
+  // t144 and rules the infinite datum whichever token names it). Alternative: the unnamed
+  // application whatever the text declares (t725-infinity-builtin-total-taken).
+  rule [t725-infinity-declared]: fTot(_, fInf(_, _, _)) => hDeclSilent
   rule fTot(_, fSome(T)) => hTicket(T)
   rule fTot(_, fMaybe(T)) => hTicket(T)
   // logFloat, tanFloat, asinFloat and acosFloat, not total (1614, 1617-1619), by
@@ -27843,14 +27853,37 @@ module KORE-NATIVE
   // asin at a zero (the real 0, which both zeros have: the entry's 0.0 names a zero of value 0 under
   // every reading of kk:t290-float-literal-neg-zero), a zero of binary64 whose sign no sentence names
   // (its (3); rule t531-zero-sign-unnamed). Its other points are silences at listed arguments or not
-  // ruled (its (4), (6)), not read yet: ticketFloatPointUnread, or the literal's own ticket. Among them
-  // the operands where the real value exists and is no datum (logFloat(2.0)):
-  // kk:t824-float-log-tan-asin-acos-operands's point, decided nearest-even (registry parameter
-  // float-transcendental-rounding), the nearest datum, which kore.k does not compute (krust evaluates
-  // none of the four, NOT_EVALUATED, and no rule computes them in K): the ticket. expFloat, sinFloat,
-  // cosFloat and atanFloat at a finite nonzero binary64 operand (t725-nonzero-nearest-even, above) and
-  // atan2Float at an irrational angle of binary64 (t532-irrational-angle-nearest-even, below) reach
-  // the datum since FLOATSUP, the host evaluating those five.
+  // ruled (its (4), (6)), which kk:t824-float-log-tan-asin-acos-operands and kk:t820-float-log-zero
+  // split at the other finite operands of binary64 (FLOATSUP7; fPartOf below knows the hook, which
+  // fPart(A, D) cannot: log and acos share A):
+  //   The second kind (t824 (4)): the real value exists and is irrational, no datum (logFloat(2.0);
+  // log at x > 0, x =/= 1; tan at every finite x =/= 0; asin at 0 < |x| <= 1; acos at -1 <= x < 1):
+  // t824's point, decided nearest-even (registry parameter float-transcendental-rounding), the datum
+  // nearest the real value, which kore.k takes from the host's logFloat, tanFloat, asinFloat or
+  // acosFloat (rule t824-irrational-nearest-even), as t725-nonzero-nearest-even takes expFloat's: the
+  // host computes that datum (krust since FLOATEVAL, 820506ca93; an older host leaves it uncomputed).
+  // fNear keeps it only where it is a normal number of binary64 (tan and asin at a subnormal operand
+  // meet the subnormal data: the ticket). lxHost's rules carry each function's domain, so the host is
+  // asked only where the real value exists. Alternative: t824's unnamed-or-none, the residual
+  // (t824-unnamed-or-none-taken).
+  //   The third kind (t824 (5), t820 (4), t531 (4)): no real value, log at x <= 0 (both zeros, whose
+  // value is 0, t820 (2)), asin and acos at |x| > 1. The sentences compute the function outside its
+  // domain and say nothing of what that gives, and no sentence says the application has a value or
+  // has none: only the declaration constrains it, as at a NaN (FLOATNAN, below): hDeclSilent (rule
+  // t824-off-domain-declared). Alternative: the unnamed application whatever the text declares
+  // (t824-off-domain-any-member-taken).
+  //   An infinite datum (rule t531-infinity-declared). No entry rules it (t531 (6), t824 (9), t820
+  // (7) list it as not ruled), and no sentence states a value there: each sentence names the
+  // function's value at a real number (t531 (2)), and an infinite value is none (1541); reading log
+  // at Infinity as Infinity reads the infinities as extended reals, which no sentence writes (t820
+  // (3), t725 (5)). So the point is a silence of the kind FLOATNAN reads at a NaN, and the
+  // declaration decides: hDeclSilent, every format. fInf is the datum a token names under
+  // kk:t144-float-comparisons's decided ends, as at fTot. Alternative: the unnamed application
+  // whatever the text declares (t531-infinity-any-member-taken).
+  //   Operands of another format than binary64 stay ticketFloatPointUnread (t531 (6), t824 (9)).
+  // expFloat, sinFloat, cosFloat and atanFloat at a finite nonzero binary64 operand
+  // (t725-nonzero-nearest-even, above) and atan2Float at an irrational angle of binary64
+  // (t532-irrational-angle-nearest-even, below) reach the datum since FLOATSUP.
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states a value (t531
   // (6) lists a NaN operand as not ruled; kk:t824-float-log-tan-asin-acos-operands (9) likewise), so
   // only the declaration constrains the application: rule t531-nan-declared answers hDeclSilent, which
@@ -27863,9 +27896,31 @@ module KORE-NATIVE
   rule [t531-zero-sign-unnamed]: fPart(A, fVal(F)) => hZeroAny(53, 11) requires fB64(F) andBool F ==Float A
   rule fPart(A, fVal(F)) => hTicket(ticketFloatPointUnread()) requires notBool (fB64(F) andBool F ==Float A)
   rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hDeclSilent
-  rule fPart(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hDeclSilent
   rule fPart(_, fSome(T)) => hTicket(T)
   rule fPart(_, fMaybe(T)) => hTicket(T)
+  syntax LxOp ::= "fxLog" [symbol(fxLog)] | "fxTan" [symbol(fxTan)] | "fxAsin" [symbol(fxAsin)] | "fxAcos" [symbol(fxAcos)]
+  syntax HVal ::= fPartOf(LxOp, FDat)        [function, total, symbol(fPartOf)]   // the hook, the operand
+                | fPartAt(Bool, LxOp, Float) [function, total, symbol(fPartAt)]   // the real value exists, the hook, a binary64 operand whose real value is not 0
+  syntax Float ::= lxZero(LxOp)              [function, total, symbol(lxZero)]    // the operand of value 0's image
+                 | lxHost(LxOp, Float)       [function, symbol(lxHost)]           // the host's datum, at an operand in the domain only
+  syntax Bool ::= lxIn(LxOp, Float)          [function, total, symbol(lxIn)]      // the function has a real value at the operand
+  rule lxZero(fxLog) => 1.0
+  rule lxZero(fxAcos) => 1.0
+  rule lxZero(fxTan) => 0.0
+  rule lxZero(fxAsin) => 0.0
+  rule lxIn(fxLog, F) => F >Float 0.0
+  rule lxIn(fxTan, _) => true
+  rule lxIn(fxAsin, F) => absFloat(F) <=Float 1.0
+  rule lxIn(fxAcos, F) => absFloat(F) <=Float 1.0
+  rule fPartOf(X, fVal(F)) => fPartAt(lxIn(X, F), X, F) requires fB64(F) andBool F =/=Float lxZero(X)
+  rule fPartOf(X, D) => fPart(lxZero(X), D) [owise]
+  rule [t824-irrational-nearest-even]: fPartAt(true, X, F) => fNear(lxHost(X, F))
+  rule [t824-off-domain-declared]: fPartAt(false, _, _) => hDeclSilent
+  rule lxHost(fxLog, F) => logFloat(F) requires lxIn(fxLog, F)
+  rule lxHost(fxTan, F) => tanFloat(F) requires lxIn(fxTan, F)
+  rule lxHost(fxAsin, F) => asinFloat(F) requires lxIn(fxAsin, F)
+  rule lxHost(fxAcos, F) => acosFloat(F) requires lxIn(fxAcos, F)
   // atan2Float, not total (1621): kk:t532-float-atan2's open point, which float is the ordinate,
   // decided ordinate-first (registry parameter atan2-argument-order): atan2Float(Y, X) is the angle of
   // the point (X, Y), at operands not negative (rule t532-ordinate-first; fAtan2Pt takes the ordinate

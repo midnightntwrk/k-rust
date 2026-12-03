@@ -1258,6 +1258,12 @@ gateread2-next-q-unvalued = ["conventions"]
 # term written empty undecided (support removal; c4564's ticket; killed by value at c4690 and c4691,
 # NEXTKILL).
 gateread2-next-into-empty-unread = ["conventions"]
+# FLOATSUP7 (2026-12-04): the declaration readings at an infinite operand and outside log's, asin's and
+# acos's domain, as at a NaN: K's declaration read as the text's (hooks, as t725-nan-builtin-total-taken),
+# t468's any-member against its decided rest (defaults, as t468-any-member-taken-fpart).
+t725-infinity-builtin-total-taken = ["hooks"]
+t531-infinity-any-member-taken = ["defaults"]
+t824-off-domain-any-member-taken = ["defaults"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]
