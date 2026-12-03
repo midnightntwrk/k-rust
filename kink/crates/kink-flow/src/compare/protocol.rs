@@ -633,12 +633,13 @@ pub const ASSUMES: &str = "assumes";
 
 /// Read a `could-not-apply` answer's `class` (`member`, the value of the key where the answer has
 /// it): a nonblank JSON string with no whitespace, the one word its adapter states for what kind
-/// of could-not-apply the answer is (the words in use: `backend-refused`,
-/// `backend-internal-error`, `adapter-cannot-hold-constrained-final`, `adapter-refused`). It is a
-/// stable word, not prose: the answer's `reason` says in its own words why, and may change with
-/// no change of meaning, while the class names the kind. kink keeps no vocabulary of the words
-/// and checks the form only: the corpus owns them. kink never derives a class from the `reason`:
-/// the adapter states it, or the answer has none.
+/// of could-not-apply the answer is (the words in use: `backend-refused`, `aborted` (a signal
+/// death or abort on the input, site not claimed), `backend-internal-error` (an abort at a site
+/// known to lie in the backend's own logic), `adapter-cannot-hold-constrained-final`,
+/// `adapter-refused`). It is a stable word, not prose: the answer's `reason` says in its own
+/// words why, and may change with no change of meaning, while the class names the kind. kink
+/// keeps no vocabulary of the words and checks the form only: the corpus owns them. kink never
+/// derives a class from the `reason`: the adapter states it, or the answer has none.
 ///
 /// The member is optional and belongs to a `could-not-apply` answer only ([`read_answer`]
 /// refuses it beside any other end word): absent, the answer states no class, which is what an

@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c4851-fnmeet-ctor-values-not-apart-value (README.md,
+# "Controls"; FNMEET, k-rust-a8's Q63b of 2026-12-04, its negative): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4851-FNMEET-CTOR-VALUES-NOT-APART-VALUE"
+argument = '''
+The text (a bare :N is a line of c4851-fnmeet-ctor-values-not-apart-value.kore): one sort S; constants
+a, e, d and s and the unary function symbol g (:5-9), no other attribute. One-value sentences of a,
+e, d and s (:10-13); s and d written apart (:14), and no sentence keeps a and e apart; g's two
+equation axioms (:15, :16), g(X0) = a and g(X0) = e where X0 is in a, both of the number 50; one
+rewrite axiom r, s => d (:18). The start is s. No run applies g.
+The theory has a model: the two-element carrier {u0, u1} with a, e and s all u0, d u1, and g the
+function mapping every element to u0. Each one-value sentence holds (each constant one element); s
+and d are apart (u0, u1); :15 and :16 state g(u0) = a's set = e's set = {u0}, and g(u1) is stated by
+neither (X0 in a fails at u1). Nothing written keeps a and e apart, so the two equations at X0 = u0
+state one set; no constructor{}() or other attribute adds an apartness (kk:t401-inj-ctor-distinct's
+convention reads the attribute, absent here). r rewrites s to d, which no rule's left side names, so
+the one final is d.
+What this control shows. FNMEET's check reads a pair of g's sentences only where both right sides
+bear on a written no-confusion sentence (wieBear); a and e bear on none here, so the pair is not
+read and the run's value stands, not KK-WHOLETEXT-FN-MEET-UNDECIDED. Against c4850 the two texts
+differ by the apart sentence alone, and the ends differ by it.
+'''
+
+[[end]]
+finals = ["Lbld{}()"]

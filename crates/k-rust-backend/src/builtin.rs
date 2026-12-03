@@ -1290,10 +1290,14 @@ pub enum HostSort {
     /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
     Set,
     /// The library's Map sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its
-    /// element declared at `KItem, KItem`), as the symbol's collection names it: the sort
-    /// kk:t36-map-concat speaks of. A cell Map collection's sort, or a Map sort whose element
-    /// takes other sorts, is not it (kk:t207-hook-result-sort (5), (7)), and a row of this sort is
-    /// not read there.
+    /// element declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of, as the symbol's
+    /// collection names it ([`crate::term::CollectionSortKind::Library`], the kind every reader
+    /// of a map's sort takes). A row of this sort is not read at another Map sort, whose element
+    /// takes other sorts and at which K's text does not state the MAP hooks
+    /// (kk:t207-hook-result-sort (7)). At a cell Map collection's sort kk:t405-hook-attribute
+    /// [ruling.kore] (5) states kk:t36's sentences with the key cell's and the instance's sorts
+    /// in place of `KItem`; the row is not read there yet (the term builder and the walk decide
+    /// such maps).
     Map,
 }
 
@@ -1309,7 +1313,7 @@ impl HostSort {
     }
 
     /// Whether `sort` is a declared sort of this builtin sort's domain kind in `definition`.
-    fn declares(self, definition: &BackendDefinition, sort: &Sort) -> bool {
+    pub(crate) fn declares(self, definition: &BackendDefinition, sort: &Sort) -> bool {
         matches!(
             (self, definition.domain_kind(sort)),
             (Self::Int, Some(DomainKind::Int))
@@ -1337,16 +1341,12 @@ impl HostSort {
                     if set.set_kind == crate::term::SetSortKind::Library
                         && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
             ),
-            Self::Map => {
-                let k_item = Sort::simple("SortKItem");
-                matches!(
-                    &symbol.attributes.collection,
-                    Some(crate::term::CollectionMetadata::Map(map))
-                        if map.key_sort == k_item
-                            && map.value_sort == k_item
-                            && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
-                )
-            }
+            Self::Map => matches!(
+                &symbol.attributes.collection,
+                Some(crate::term::CollectionMetadata::Map(map))
+                    if map.map_kind == crate::term::CollectionSortKind::Library
+                        && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
+            ),
             _ => self.declares(definition, sort),
         }
     }
@@ -1359,6 +1359,8 @@ pub enum DomainAtom {
     NonZero(usize),
     /// The argument, an integer, is at least the integer given.
     AtLeast(usize, i64),
+    /// The argument, an integer, is less than the integer given.
+    Below(usize, i64),
     /// A condition no integer comparison states, decided of the whole application by its named
     /// evaluator: where the evaluator shows it, it adds no predicate; elsewhere the condition is
     /// not stated, and the application's definedness stays open ([`host_hook_domain`] gives
@@ -1442,6 +1444,11 @@ pub struct HookDomainRow {
 /// and whose other arguments no settled entry speaks of, nor `STRING.string2int`
 /// (kk:t466-string-int-conversions-off-syntax, unsettled).
 ///
+/// An unsettled entry backs a row where its domain is the same under every one of its readings:
+/// such a fact rests on no reading, so a decision by the row records none. `BYTES.padLeft` and
+/// `BYTES.padRight` are so read from kk:t181-pad-at-least, whose readings part only on how many
+/// bytes the padding adds.
+///
 /// `SET.concat`'s row states disjointness of its operands, a condition no integer comparison
 /// states: its named evaluator shows it of a set and a difference by that set
 /// ([`DomainEvaluator::DisjointSetOperands`]), and elsewhere the row gives no domain. `MAP.concat`'s
@@ -1457,6 +1464,19 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
     const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
         each comparison of two floats is a Bool, whichever value an Infinity token names";
     const INT_DIVISION: &str = "kk:t31-int-division: a value at every divisor but 0, none at 0";
+    // kk:t181-pad-at-least is unsettled, but its readings part only on how many bytes the
+    // padding adds: its [ruling] reason states, outside the readings, no value at a negative
+    // length or at a value outside [0..255] (a stated #False), and every reading gives a padding
+    // of the input, a value, at a length of at least 0 and a value in [0..255]. The domain so
+    // rests on no reading, and the row states it alone; the number of bytes added stays the
+    // point's and is no premise of the row.
+    const BYTES_PAD: &[DomainAtom] = &[
+        DomainAtom::AtLeast(1, 0),
+        DomainAtom::AtLeast(2, 0),
+        DomainAtom::Below(2, 256),
+    ];
+    const BYTES_PAD_ENTRY: &str = "kk:t181-pad-at-least, domain identical under every reading: \
+        a value at LEN >= 0 and 0 <= VAL < 256, none elsewhere";
     &[
         HookDomainRow {
             hook: "BYTES.bytes2string",
@@ -1573,6 +1593,20 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             entry: "kk:t201-int-bitrange: a value at IDX >= 0 and LEN >= 1, none elsewhere",
         },
         HookDomainRow {
+            hook: "BYTES.padLeft",
+            parameters: &[Bytes, Int, Int],
+            result: Bytes,
+            domain: HookDomain::Exactly(BYTES_PAD),
+            entry: BYTES_PAD_ENTRY,
+        },
+        HookDomainRow {
+            hook: "BYTES.padRight",
+            parameters: &[Bytes, Int, Int],
+            result: Bytes,
+            domain: HookDomain::Exactly(BYTES_PAD),
+            entry: BYTES_PAD_ENTRY,
+        },
+        HookDomainRow {
             hook: "MINT.sdiv",
             parameters: &[MInt, MInt],
             result: MInt,
@@ -1653,7 +1687,8 @@ pub fn host_hook_row(
 /// [`HookDomain::Exactly`], [`TableDomain::Includes`] for those of [`HookDomain::Includes`].
 /// `None` for every other term, and where an atom cannot be stated in `definition`: an
 /// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=` over the argument's sort
-/// (`definedness::int_at_least`), and a `NonZero` the zero of the argument's sort.
+/// (`definedness::int_at_least`), a `Below` a total `INT.lt` of `smt-hook` `<`
+/// (`definedness::int_below`), and a `NonZero` the zero of the argument's sort.
 pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<TableDomain> {
     let TermKind::Application {
         symbol, arguments, ..
@@ -1696,6 +1731,11 @@ pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<T
                     )))
                 }
                 DomainAtom::AtLeast(position, bound) => crate::definedness::int_at_least(
+                    definition,
+                    arguments.get(position)?,
+                    &bound.to_string(),
+                ),
+                DomainAtom::Below(position, bound) => crate::definedness::int_below(
                     definition,
                     arguments.get(position)?,
                     &bound.to_string(),
@@ -6511,6 +6551,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let key_maps_again = key_maps.clone();
         let token =
@@ -7647,6 +7688,7 @@ mod tests {
             key_sort: Sort::simple("SortInt"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let list_definition = Arc::new(ListDefinition {
             symbols,
