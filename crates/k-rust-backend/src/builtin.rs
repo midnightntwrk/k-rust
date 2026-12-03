@@ -1309,7 +1309,7 @@ impl HostSort {
     }
 
     /// Whether `sort` is a declared sort of this builtin sort's domain kind in `definition`.
-    fn declares(self, definition: &BackendDefinition, sort: &Sort) -> bool {
+    pub(crate) fn declares(self, definition: &BackendDefinition, sort: &Sort) -> bool {
         matches!(
             (self, definition.domain_kind(sort)),
             (Self::Int, Some(DomainKind::Int))
