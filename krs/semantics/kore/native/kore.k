@@ -6280,10 +6280,12 @@ module KORE-NATIVE
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
   //     generator, S plain, nothing below it, every collection over S closed, njCollClosed, else
   //     KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
-  //     S of a covered form injecting nothing into S (njReadsAt over the whole List; one-way
+  //     S of a covered form injecting nothing into S, and no read sentence injecting into a
+  //     collection over S (njReadsAt over the whole List, njCollInj; one-way
   //     sentences of a symbol no equation equates are covered, [t423-condnf-nojunk-oneway]; else
   //     KK-WHOLETEXT-NOJUNK-READS), and no other
-  //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
+  //     unread sentence at S or at a collection over S (njCollAt, [listhole-nojunk-coll-alone]) but
+  //     a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
   //     generators' image could empty that sentence's generators, unless it is itself consistent
   //     by form with no exception, wtNjSelf, WTBASE2), else KK-WHOLETEXT-NOJUNK-ALONE.
@@ -6387,7 +6389,7 @@ module KORE-NATIVE
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(wtCountOk(Fa, Pf, All), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAt(Fu, Sy, Pf, All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+    => wtNjC(njReadsAt(Fu, At, Sy, Pf, All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -6574,8 +6576,8 @@ module KORE-NATIVE
   // wtbase2-nojunk-alone-self-dropped): every other unread sentence at S blocks, as before WTBASE2.
   rule wtNjAlone(_, _, _, _, _, .List) => true
   rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
-    => wtNjAloneBy(Q =/=K P andBool njAtS(Sy, S, Q)   // at S as njReadForms takes it
-                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q))
+    => wtNjAloneBy(Q =/=K P andBool (njAtS(Sy, S, Q) orBool njCollAt(At, Sy, S, Q))   // at S as njReadForms takes it, or at a collection over S (rule [listhole-nojunk-coll-alone])
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q))
                    andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
                    Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
   rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
@@ -6585,7 +6587,7 @@ module KORE-NATIVE
   rule wtNjSelf(true, Fa:Facts, All:List, Q:KorePattern) => wtNjSelfBy(njAt(wtFlat(Q)), Fa, All, wtFlat(Q), Q)
   rule wtNjSelfBy(false, _, _, _, _) => false
   rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, Qf:KorePattern, Q:KorePattern)
-    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, Sy, Qf, All)
+    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, At, Sy, Qf, All)
        andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, wtNjSort(Qf), Q, All)
   // an application of a symbol that carries a hook, anywhere in the sentence
   rule wtHooked(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
@@ -8655,13 +8657,13 @@ module KORE-NATIVE
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
   rule njKeep(.List, _, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, At, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
   // element), each of a form the establishment covers and none injecting into S (njInjInto).
-  syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
-                | njReadForms(Set, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
+  syntax Bool ::= njReadsAt(Set, Map, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), attributes, symbols, the sentence, the List
+                | njReadForms(Set, Map, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
                 | njOneValInst(Set, Map, KoreSort, KorePattern) [function, total, symbol(njOneValInst)]   // the facts' first Set, symbols, S, the sentence
                 | njOneValAt(Set, Map, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(njOneValAt)]   // .., S, the witness's sort, the symbol, its sort arguments and arguments
@@ -8670,12 +8672,15 @@ module KORE-NATIVE
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
                 | njInjIntoAll(Map, KoreSort, List)   [function, total, symbol(njInjIntoAll)]
                 | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
-  rule njReadsAt(Fu, Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Fu, Sy, S, As)
-  rule njReadsAt(_, _, _, _) => false [owise]
-  rule njReadForms(_, _, _, .List) => true
-  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
-  rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
+  rule njReadsAt(Fu, At, Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Fu, At, Sy, S, As)
+  rule njReadsAt(_, _, _, _, _) => false [owise]
+  rule njReadForms(_, _, _, _, .List) => true
+  // Every read sentence, at S or not, injects nothing into a collection sort over S (njCollInj, rule
+  // [listhole-nojunk-coll-inj]).
+  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
+    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P)))
+       andBool notBool njCollInj(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, L)
+  rule njReadForms(Fu, At, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, At, Sy, S, L) [owise]
   // A sentence at S: S among its sorts as the element closure takes them, or a sort of one of its
   // elements, written with a sort variable, that some instance makes S (rule
   // [wtbase2-nojunk-at-sort-var], WTBASE2). By meaning: a sentence with sort variables holds where
@@ -8789,7 +8794,7 @@ module KORE-NATIVE
     => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
              andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
-             andBool njReadsAt(Fu, Sy, P, As)
+             andBool njReadsAt(Fu, At, Sy, P, As)
   syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
@@ -9198,6 +9203,70 @@ module KORE-NATIVE
        orBool (hookIs(At, N, "SET.Set") andBool (hookIs(At, D, "SET.unit") orBool hookIs(At, D, "SET.element") orBool hookIs(At, D, "SET.concat")))
        orBool (hookIs(At, N, "MAP.Map") andBool (hookIs(At, D, "MAP.unit") orBool hookIs(At, D, "MAP.element") orBool hookIs(At, D, "MAP.concat")))
   rule njCollOwn(_, _, _) => false [owise]
+  // No read sentence injects into a collection sort over S (LISTHOLE2, a8's ruling of 2026-12-03 on
+  // LISTHOLE's open item (1); CONDNFINJ's hole one sort up). njCollClosed counts the symbols whose
+  // DECLARED result is such a sort L, and so passes inj over: its declared result is the parameter
+  // To, and an injected element is left to the written subsort relation (sortHasBelow), which is only
+  // what the subsort attributes write (kk:t399-inj-coherence-convention [ruling.kore] (4)). inj{X, L}
+  // applied in a read sentence is a symbol at L all the same, whatever pairs are written: a symbol
+  // applied to the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715, as t399
+  // [ruling.kore] (5) reads it), so an equality g(inj{X, L}(Y)) = Y read makes inj{X, L}(x) a nonempty
+  // set of L's elements at every x of X, and nothing keeps those elements among the collections over
+  // the restricted S. The restricted structure is closed under every symbol only where no read
+  // sentence applies one whose values the restriction does not keep, so the set-aside fails wherever a
+  // read sentence, at S or not (a sentence at L alone names no element of S, njAtS), applies a symbol
+  // whose declared result is a sort parameter at an instance whose result is a collection sort over S
+  // (njCollOver), or a sort variable, which some instance makes L: with KItem's no-junk sentence of
+  // one valued generator a, a List over KItem, g(inj{E, List}(Y)) = Y and p's equations at
+  // cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) of apart values, the text has no model
+  // (native/controls/c4504-listhole2-nojunk-list-inj-nomodel) while every sentence is read and of a
+  // covered form. A sort application with a sort variable in it is no instance of L, which takes no
+  // sort argument. Alternative (MUTATIONS.toml listhole-nojunk-coll-inj-dropped): no read sentence's
+  // injection into L is asked about, as at 94fa53bb8b.
+  syntax Bool ::= njCollInj(Map, Map, KoreSort, KorePattern)   [function, total, symbol(njCollInj)]      // attributes, symbols, S, the sentence
+                | njCollInjAll(Map, Map, KoreSort, List)       [function, total, symbol(njCollInjAll)]
+                | njCollInjRes(Map, Map, KoreSort, KoreSort)   [function, total, symbol(njCollInjRes)]   // .., the instance's result
+  rule [listhole-nojunk-coll-inj]: njCollInj(At, Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => (finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
+       orBool njCollInjAll(At, Sy, S, patList(Ps))
+    requires F in_keys(Sy)
+  rule njCollInj(At, Sy, S:KoreSort, P:KorePattern) => njCollInjAll(At, Sy, S, subPatterns(P)) [owise]
+  rule njCollInjAll(_, _, _, .List) => false
+  rule njCollInjAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollInj(At, Sy, S, P) orBool njCollInjAll(At, Sy, S, L)
+  rule njCollInjAll(At, Sy, S:KoreSort, ListItem(_) L) => njCollInjAll(At, Sy, S, L) [owise]
+  rule njCollInjRes(_, _, _, _:KoreId) => true
+  rule njCollInjRes(At, Sy, S:KoreSort, R:KoreSort) => njCollOver(At, Sy, S, R) [owise]
+  // No other unread sentence at a collection sort over S (LISTHOLE2, a8's ruling of 2026-12-03 on
+  // LISTHOLE's open item (2)), as the whole-text check asks of S itself (wtNjAlone). Section 5b needs
+  // nothing more: every unread sentence left in the gate's List bears there, whatever its sorts (rule
+  // [t423-condnf-unread]). The whole-text argument restricts S to the generators' image in a model M of
+  // every sentence but P, and keeps a model of each sentence whose carriers the restriction leaves; a
+  // collection sort L over S does not stay (rule [listhole-nojunk-coll-closed]), so a sentence at L that
+  // kore.k does not read need not survive it: \exists X:L. q(X) = c holds in M at a collection holding
+  // an element outside the generators' image and may fail at every collection that remains. With
+  // KItem's no-junk sentence of one valued generator a, a List over KItem, q(unit) = b and q(cat(el(a),
+  // Y)) = b read, b and c apart, that unread sentence leaves the text no model
+  // (native/controls/c4505-listhole2-nojunk-list-exists-nomodel), while it names no element of KItem
+  // (njAtS) and applies no hooked symbol (so no hook-sentence form meets it). So a sentence at L counts
+  // as at S: a sort it is written at (sortsHere, each subpattern's) or a declared argument or result
+  // sort of a symbol it applies is a collection sort over S (njCollOver). A sort variable that may be L
+  // is a bare variable, which njAtS takes as at S already (njVarAt). Alternative (MUTATIONS.toml
+  // listhole-nojunk-coll-alone-dropped): only the sentences at S block, as at 94fa53bb8b.
+  syntax Bool ::= njCollAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njCollAt)]      // attributes, symbols, S, the sentence
+                | njCollAtAll(Map, Map, KoreSort, List)        [function, total, symbol(njCollAtAll)]
+                | njCollIn(Map, Map, KoreSort, List)           [function, total, symbol(njCollIn)]      // .., sorts
+  syntax List ::= njAppSorts(Map, KorePattern)                 [function, total, symbol(njAppSorts)]
+  rule [listhole-nojunk-coll-alone]: njCollAt(At, Sy, S:KoreSort, P:KorePattern)
+    => njCollIn(At, Sy, S, sortsHere(P) njAppSorts(Sy, P)) orBool njCollAtAll(At, Sy, S, subPatterns(P))
+  rule njCollAtAll(_, _, _, .List) => false
+  rule njCollAtAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollAt(At, Sy, S, P) orBool njCollAtAll(At, Sy, S, L)
+  rule njCollAtAll(At, Sy, S:KoreSort, ListItem(_) L) => njCollAtAll(At, Sy, S, L) [owise]
+  rule njCollIn(_, _, _, .List) => false
+  rule njCollIn(At, Sy, S:KoreSort, ListItem(T:KoreSort) L) => njCollOver(At, Sy, S, T) orBool njCollIn(At, Sy, S, L)
+  rule njCollIn(At, Sy, S:KoreSort, ListItem(_) L) => njCollIn(At, Sy, S, L) [owise]
+  rule njAppSorts(Sy, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => njDeclArgs({Sy:Map [ F ]}:>SymDecl) ListItem(resultOf({Sy:Map [ F ]}:>SymDecl))
+    requires F in_keys(Sy)
+  rule njAppSorts(_, _) => .List [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
   rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
