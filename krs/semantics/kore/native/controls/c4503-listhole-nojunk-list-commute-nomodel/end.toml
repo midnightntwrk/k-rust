@@ -11,8 +11,11 @@ sort List hooked LIST.List whose unit, element (at KItem) and concatenation are 
 unit, el and cat as kompile writes a List's (function{}(), functional{}(), total{}(), the hooks
 LIST.unit, LIST.element, LIST.concat); constants k1 and k2 of List and b and c of a plain sort T, none
 carrying an attribute, each with its one-value axiom; the apart axiom \not(\and(b(), c())); p : List ->
-T with function{}() and no hook, and its two equation axioms \equals{T, R}(p(cat(k1(), k2())), b())
-and \equals{T, R}(p(cat(k2(), k1())), c()), neither with a priority attribute; the no-junk sentence
+T with function{}() and no hook, and its two equation axioms in kompile's form,
+\implies{R}(\and{R}(\top{R}(), \and{R}(\in{List, R}(X0, cat(k1(), k2())), \top{R}())), \equals{T, R}(p(X0),
+\and{T}(b(), \top{T}()))) and the same with cat(k2(), k1()) and c(), neither with a priority attribute
+(equation axioms of p by kk:t12-eq-priority-owise [ruling.kore]'s classification, of one number); the
+no-junk sentence
 axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and
 d, go => d. The start is go.
 The theory has no model. A disjunction denotes the union of what its disjuncts denote, and an axiom

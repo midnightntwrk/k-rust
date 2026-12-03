@@ -32,9 +32,9 @@ module C4503-LISTHOLE-NOJUNK-LIST-COMMUTE-NOMODEL
   axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
   // b and c are apart
   axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) []
-  // p at k1 k2 is b, p at k2 k1 is c
-  axiom{R} \equals{SortT{}, R} (Lblp{}(Lblcat{}(Lblk1{}(), Lblk2{}())), Lblb{}()) []
-  axiom{R} \equals{SortT{}, R} (Lblp{}(Lblcat{}(Lblk2{}(), Lblk1{}())), Lblc{}()) []
+  // p's two equation axioms, as kompile writes a function's rules: p at k1 k2 is b, p at k2 k1 is c
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblk1{}(), Lblk2{}())), \top{R} ())), \equals{SortT{}, R} (Lblp{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblk2{}(), Lblk1{}())), \top{R} ())), \equals{SortT{}, R} (Lblp{}(X0:SortList{}), \and{SortT{}} (Lblc{}(), \top{SortT{}} ()))) []
   // every element of KItem is a's
   axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
   // go steps to d; the start is go
