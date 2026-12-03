@@ -2701,6 +2701,23 @@ pub(crate) fn element_value_stated() -> bool {
     repeat_reading_stated(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
 }
 
+/// Whether work whose answer rests on the claim that a term holding a set whose value rests on
+/// the reading `hook-carries` of hook-at-declared-sort denotes a value apart from another
+/// constructor-like term's (`term::TermAttributes::constructor_claimed`) takes that reading, as
+/// a step that depends on the point asks it: a match refuted only by that claim
+/// (`matching`'s `element_clash`). Under `hook-carries` the claim holds; under another reading
+/// two such terms may denote one value, so the answer differs between the readings. Asked only
+/// where the choice gives `hook-carries`, as [`ask_element_value_at_step`] asks it: a
+/// default-mode scope takes and records it; a strict run's scope stops at the point; work that
+/// takes no reading withholds it. Under any other choice the claim is withheld and the caller
+/// keeps its answer undecided, which holds in every reading.
+pub(crate) fn element_value_at_step() -> bool {
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    reading == Some(crate::open_point::HOOK_CARRIES)
+        && crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
+}
+
 /// Ask, as a step that depends on it asks, the reading `hook-carries` of hook-at-declared-sort
 /// at a rewrite attempt whose `conditions` stay undecided while one of them is the `\ceil` of a
 /// term holding a set whose value rests on that reading (`TermAttributes::value_claimed`): the
