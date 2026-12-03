@@ -1765,8 +1765,15 @@ pub(crate) enum ArgumentRoots {
     /// 2026-12-04, on (b)): bounded steps, which keep a cons a cons and a nil a nil. So two such
     /// terms are apart, under that reading, where their families differ or some pair of their
     /// arguments is apart by this same comparison ([`Self::overloaded_apart`]), each compared
-    /// modulo injections; nothing else is drawn from them.
-    Overloaded(u32, Vec<ArgumentRoots>),
+    /// modulo injections; nothing else is drawn from them. Where the text writes every overload
+    /// equation the comparison crosses ([`super::OverloadFamilyKey::equations_written`]), the
+    /// steps are written sentences and the comparison asks no reading: the cross-family case
+    /// comes down to two distinct productions at the family's top, a cons and a nil, which no
+    /// written overload equation relates (an overload axiom relates a cons to a cons, a nil to a
+    /// nil), apart by kk:t396-ctor-attribute-alone's distinctness in every reading (k-rust-a8's
+    /// ruling Q35 of 2026-12-04). `overload-equal` is taken only where some step crossed is
+    /// supplied by the attribute alone (kk:t197-overload-ctor).
+    Overloaded(super::OverloadFamilyKey, Vec<ArgumentRoots>),
     /// An injection from the sort `source` of a term whose roots are the inner key's.
     Injection(super::Sort, Box<ArgumentRoots>),
 }
@@ -1841,7 +1848,7 @@ impl ArgumentRoots {
     }
 
     /// The family and arguments of an overloaded application, under any injections.
-    fn overloaded(&self) -> Option<(u32, &[Self])> {
+    fn overloaded(&self) -> Option<(super::OverloadFamilyKey, &[Self])> {
         match self {
             Self::Overloaded(family, arguments) => Some((*family, arguments)),
             Self::Injection(_, inner) => inner.overloaded(),
@@ -1849,20 +1856,36 @@ impl ArgumentRoots {
         }
     }
 
-    /// Whether two overloaded applications (under any injections) are apart under
-    /// `overload-equal` ([`Self::Overloaded`]): different families, or one family, the same
-    /// arity, and some pair of arguments both overloaded applications apart by this test. Any
-    /// other pair of arguments may meet: arguments of two productions sit at different sorts,
-    /// and nothing but the overload steps is read across them.
-    fn overloaded_apart(left: (u32, &[Self]), right: (u32, &[Self])) -> bool {
-        left.0 != right.0
-            || (left.1.len() == right.1.len()
-                && left.1.iter().zip(right.1).any(|(left, right)| {
-                    matches!(
-                        (left.overloaded(), right.overloaded()),
-                        (Some(left), Some(right)) if Self::overloaded_apart(left, right)
-                    )
-                }))
+    /// Whether two overloaded applications (under any injections) are apart through the
+    /// overload steps ([`Self::Overloaded`]): different families, or one family, the same arity,
+    /// and some pair of arguments both overloaded applications apart by this test. Any other
+    /// pair of arguments may meet: arguments of two productions sit at different sorts, and
+    /// nothing but the overload steps is read across them. `None` where they may meet; where
+    /// they are apart, whether that rests on `overload-equal`: it does unless every family the
+    /// decision crosses has its overload equations written (k-rust-a8's ruling Q35 of
+    /// 2026-12-04). Of several apart argument pairs, one that asks no reading is preferred.
+    fn overloaded_apart(
+        left: (super::OverloadFamilyKey, &[Self]),
+        right: (super::OverloadFamilyKey, &[Self]),
+    ) -> Option<bool> {
+        let unwritten = !left.0.equations_written || !right.0.equations_written;
+        if left.0.index != right.0.index {
+            return Some(unwritten);
+        }
+        if left.1.len() != right.1.len() {
+            return None;
+        }
+        left.1
+            .iter()
+            .zip(right.1)
+            .filter_map(
+                |(left, right)| match (left.overloaded(), right.overloaded()) {
+                    (Some(left), Some(right)) => Self::overloaded_apart(left, right),
+                    _ => None,
+                },
+            )
+            .min()
+            .map(|reading| unwritten || reading)
     }
 
     /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
@@ -1894,17 +1917,23 @@ impl ArgumentRoots {
         sorts: &crate::matching::SortGraph,
         readings: Option<&std::cell::Cell<super::ValueReadings>>,
     ) -> bool {
-        // Apart only under `overload-equal`, a reading: asked only where readings may be taken,
-        // and flagged for the caller, which asks the row where its decision rests on it.
-        // Elsewhere the pair is compared as any other (two injections' sources among them).
-        if let (Some(left), Some(right), Some(taken)) =
-            (self.overloaded(), other.overloaded(), readings)
-            && Self::overloaded_apart(left, right)
+        // Apart through written overload equations in every reading; apart under
+        // `overload-equal`, a reading, where some step crossed is the attribute's alone: asked
+        // only where readings may be taken, and flagged for the caller, which asks the row where
+        // its decision rests on it. Elsewhere the pair is compared as any other (two injections'
+        // sources among them).
+        if let (Some(left), Some(right)) = (self.overloaded(), other.overloaded())
+            && let Some(reading) = Self::overloaded_apart(left, right)
         {
-            let mut flagged = taken.get();
-            flagged.overload_equal = true;
-            taken.set(flagged);
-            return false;
+            if !reading {
+                return false;
+            }
+            if let Some(taken) = readings {
+                let mut flagged = taken.get();
+                flagged.overload_equal = true;
+                taken.set(flagged);
+                return false;
+            }
         }
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,

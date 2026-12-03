@@ -98,7 +98,15 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         "},",
         "},",
     ];
-    let lines = rendered.lines().collect::<Vec<_>>();
+    // `ValueReadings::overload_equal`, added later (kk:t407-overload-uncovered's
+    // `overload-equal`, a8 Q29 of 2026-12-04): its unset line is left out before the block above
+    // is looked for. It is never set on a class, only by a comparison of forms, and these pins'
+    // definitions have no overload relation, so it is false wherever it is rendered; a set line
+    // still moves the pin.
+    let lines = rendered
+        .lines()
+        .filter(|line| line.trim() != "overload_equal: false,")
+        .collect::<Vec<_>>();
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
     while index < lines.len() {

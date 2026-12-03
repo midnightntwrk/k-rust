@@ -777,8 +777,9 @@ pub struct SymbolAttributes {
     /// The overload family the symbol is a production of, by an index unique among the
     /// definition's families (`definition::OverloadGraph::family_index`), `None` where
     /// [`Self::overload_family`] is. Two productions of different families are related by no
-    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`).
-    pub(crate) overload_family_id: Option<u32>,
+    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`). With the index,
+    /// whether every overload pair of the family has its equation written ([`OverloadFamilyKey`]).
+    pub(crate) overload_family_id: Option<OverloadFamilyKey>,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
     /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), so no element is both among
@@ -897,6 +898,21 @@ pub struct SymbolAttributes {
     /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
     /// Empty for every other symbol, and until the definition's axioms are read.
     pub(crate) class_apart_from_injections: Arc<ClassApartness>,
+}
+
+/// An overload family of the definition ([`SymbolAttributes::overload_family_id`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadFamilyKey {
+    /// The family's index, unique among the definition's families
+    /// (`definition::OverloadGraph::family_index`).
+    pub(crate) index: u32,
+    /// Whether the axiom of every overload pair of the family writes the overload equation
+    /// (`definition::written_overload_equation`). Then the steps between the family's terms are
+    /// written sentences, and comparing two of its terms through them asks no reading; otherwise
+    /// some step is supplied by the attribute alone, kk:t197-overload-ctor's reading of K's text,
+    /// and a comparison through the steps rests on kk:t407-overload-uncovered's `overload-equal`
+    /// (k-rust-a8's ruling Q35 of 2026-12-04).
+    pub(crate) equations_written: bool,
 }
 
 /// The source sorts at which an injection is apart from every term of a bounded class of

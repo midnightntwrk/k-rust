@@ -4607,6 +4607,9 @@ impl BackendDefinition {
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
         let mut overloads = Vec::new();
+        // The overload pairs whose axiom writes the overload equation itself
+        // ([`written_overload_equation`]).
+        let mut written_overloads = BTreeSet::new();
         let rule_orders = ordered
             .iter()
             .map(|module| (module.name.as_str(), rule_sentence_indices(module)))
@@ -4663,6 +4666,9 @@ impl BackendDefinition {
                     subsorts.push((sub, sup));
                 }
                 if let Some(overload) = overload_attribute(attributes)? {
+                    if expand && written_overload_equation(pattern, &overload) {
+                        written_overloads.insert(overload.clone());
+                    }
                     overloads.push(overload);
                 }
                 let key = (Name::from(module.name.as_str()), index);
@@ -4734,8 +4740,19 @@ impl BackendDefinition {
                 return Err(DefinitionError::UnknownSymbol(lesser.to_string()));
             }
         }
+        let unwritten_overloads = overloads
+            .iter()
+            .filter(|pair| !written_overloads.contains(*pair))
+            .cloned()
+            .collect::<Vec<_>>();
         let mut overloads = OverloadGraph::from_relations(overloads)?;
         overloads.close_families(&symbols, &sort_graph);
+        // A family some of whose overload pairs only the attribute names, with no axiom writing
+        // the equation: what relates its terms is K's text (kk:t197-overload-ctor), a reading.
+        let attribute_only_families = unwritten_overloads
+            .iter()
+            .filter_map(|(greater, _)| overloads.family_index(greater))
+            .collect::<BTreeSet<_>>();
         // Before any term is built from these symbols: each production carries its family's
         // closure, which work reads where it separates or decomposes an application of it
         // (`SymbolAttributes::overload_family`, kk:t407-overload-uncovered).
@@ -4743,7 +4760,13 @@ impl BackendDefinition {
             if let Some(closure) = overloads.family(name) {
                 let attributes = &mut Arc::make_mut(symbol).attributes;
                 attributes.overload_family = Some(closure);
-                attributes.overload_family_id = overloads.family_index(name);
+                attributes.overload_family_id =
+                    overloads
+                        .family_index(name)
+                        .map(|index| crate::term::OverloadFamilyKey {
+                            index,
+                            equations_written: !attribute_only_families.contains(&index),
+                        });
             }
         }
         // Before any term is built from these symbols, as above: each symbol in the scope of
@@ -8156,6 +8179,61 @@ fn overload_attribute(
 ) -> Result<Option<(Name, Name)>, DefinitionError> {
     overload_pair(attributes)
         .map_err(|()| DefinitionError::MalformedAttribute(MALFORMED_OVERLOAD.into()))
+}
+
+/// Whether an axiom carrying the overload attribute `(greater, lesser)` writes the overload
+/// equation itself, as kompile writes it (texts/t197-overload-ctor/kore.txt:90): with no premise,
+/// `greater(p1, ..., pn) = inj{L,G}(lesser(x1, ..., xn))` (or `= lesser(x1, ..., xn)`), each `pi`
+/// a variable or an injection of one, each `xi` a variable. Where it does, the step between the
+/// two productions' terms is a written sentence, holding at every valuation, and asks no reading
+/// of K's text; where only the attribute names the pair (kk:t407-overload-uncovered [ruling.kore]
+/// (2): the members are named by the attribute whatever its axiom's pattern), what relates the
+/// two productions' terms is kk:t197-overload-ctor's reading of K's text (k-rust-a8's ruling Q35
+/// of 2026-12-04).
+fn written_overload_equation(pattern: &kore::Pattern, (greater, lesser): &(Name, Name)) -> bool {
+    fn variable_or_injected_variable(pattern: &kore::Pattern) -> bool {
+        match pattern {
+            kore::Pattern::Variable(_) => true,
+            kore::Pattern::Application { symbol, arguments } => {
+                symbol.name.as_str() == "inj"
+                    && matches!(arguments.as_slice(), [kore::Pattern::Variable(_)])
+            }
+            _ => false,
+        }
+    }
+    let kore::Pattern::Equals { left, right, .. } = pattern else {
+        return false;
+    };
+    let kore::Pattern::Application {
+        symbol: left_symbol,
+        arguments: left_arguments,
+    } = left.as_ref()
+    else {
+        return false;
+    };
+    let right = match right.as_ref() {
+        kore::Pattern::Application { symbol, arguments } if symbol.name.as_str() == "inj" => {
+            match arguments.as_slice() {
+                [inner] => inner,
+                _ => return false,
+            }
+        }
+        other => other,
+    };
+    let kore::Pattern::Application {
+        symbol: right_symbol,
+        arguments: right_arguments,
+    } = right
+    else {
+        return false;
+    };
+    left_symbol.name.as_str() == &**greater
+        && right_symbol.name.as_str() == &**lesser
+        && left_arguments.len() == right_arguments.len()
+        && left_arguments.iter().all(variable_or_injected_variable)
+        && right_arguments
+            .iter()
+            .all(|argument| matches!(argument, kore::Pattern::Variable(_)))
 }
 
 fn reject_duplicates(parameters: &[String]) -> Result<(), DefinitionError> {
