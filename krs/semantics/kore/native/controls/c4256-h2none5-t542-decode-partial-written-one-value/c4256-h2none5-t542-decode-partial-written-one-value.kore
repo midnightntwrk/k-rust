@@ -1,0 +1,27 @@
+[]
+module C4256-H2NONE5-T542-DECODE-PARTIAL-WRITTEN-ONE-VALUE
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  // dec is BYTES.decodeBytes, by its hook: function, not total, as K's text declares it
+  hooked-symbol Lbldec{}(SortT{}, SortB{}) : SortT{} [function{}(), hook{}("BYTES.decodeBytes")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  // dec denotes exactly one element at every encoding name and bytes (written here; K's text writes none)
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbldec{}(K0:SortT{}, K1:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // decodeBytes at UTF-16LE of the one byte 41: no whole code unit
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbldec{}(\dv{SortT{}}("UTF-16LE"), Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("65"), LblbigEndianBytes{}())))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

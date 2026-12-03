@@ -1,0 +1,33 @@
+[]
+module C4136-KEYSORDER6-OVLDOWN-INJ2
+  sort SortE{} []
+  sort SortV{} []
+  // two symbols declared with sortInjection{}(): inj2 before inj (kk:t841-several-sort-injections's text)
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  // sumEE, the general production of the overload family, kompile's spelling (kk:t197-overload-ctor, kore.txt:8)
+  symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]
+  // sumEI, its more specific overload, at (SortE, SortV) (kk:t197-overload-ctor, kore.txt:10)
+  symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  // the subsort axiom of SortV < SortE, written with inj
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  // one value of inj2 at (SortV, SortE), written; no sentence relates inj2 to inj
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj2{SortV{}, SortE{}} (From:SortV{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEI{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lbla{}(), Lblc{}())) []
+  // no confusion of sumEE and c (sumEE carries no constructor{}())
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumEE{}(X0:SortE{}, X1:SortE{}), Lblc{}())) [constructor{}()]
+  // no confusion of sumEE and sumEI at all arguments (kk:t197-overload-ctor, kore.txt:78)
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumEE{}(X0:SortE{}, X1:SortE{}), LblsumEI{}(Y0:SortE{}, Y1:SortV{}))) [constructor{}()]
+  // the overload axiom (kk:t197-overload-ctor, kore.txt:90), written with inj
+  axiom{R} \equals{SortE{}, R} (LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]
+  // r: sumEI(X, Y) => c, a pattern of the more specific overload
+  axiom{} \rewrites{SortE{}} (LblsumEI{}(X:SortE{}, Y:SortV{}), Lblc{}()) []
+endmodule []

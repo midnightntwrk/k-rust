@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c73-nomodel-ids-differ-swapped.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -22,22 +23,21 @@
 #   it rests on, and was named before). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
 #   where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise. The argument is c72's,
 #   line for line.
-#   Across the readings. Two readings reach no model under two different ids, so by k-rust-a8's ruling
-#   (a), 2026-11-25, case 2, a run that forked on t425's point would answer the interim
-#   unsupported("KK-EQ-NO-MODEL"). No run forks on it now (below), so that is no end of this control;
-#   t409's equation forks carry the case (native/controls/c129-t409-nomodel-ids-differ).
-#   What this control tells. With c72, that the strict run's end does not turn on the order the marks
-#   are written in: the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an
-#   end read from the first mark would differ from c72's.
-#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). As in c72: the registry's policy
-#   least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
-#   no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t836-written-facts-no-denotation"),
-#   c72's.
-#   Why the end stays strict, an interim (k-rust-a8, END-SHAPE), as at c72: the end is kore.k's current
-#   answer, not a ruling that the text settles it. Across t425's readings the end is the interim
-#   KK-EQ-NO-MODEL, not a decision about a value, so the end does not take the open-plus-[default_end]
-#   shape of a registry-decided reading. Once that gap closes, with a no-model answer that carries a set
-#   of ids, the strict end becomes open on t425's point or that answer.
+#   Across the readings. The two readings reach no model under two different ids, and the ids a no model
+#   carries are part of its value (a different decided nomodel id Set is a different value, k-rust-a8's
+#   ruling of 2026-12-01), so the readings give two different ends and t425's point bears: the strict end
+#   is open on kk:t425-eq-owise-beside-another-priority, as at c72. The same-rank union of ids applies
+#   within one run, not across the runs of two readings, and no fork is made on a point the registry
+#   decides (k-rust-a8's ruling of 2026-12-01 on c72/c73, withdrawing NOMODELSET2's union; KDRESID3's
+#   removal of cross-run combination stands). The registry decides the point (parameter
+#   equation-owise-beside-priority, policy least-candidate: the candidates 40 and 200, so
+#   priority-attribute's 40, whichever mark is written first), and the [default_end] is that run's end,
+#   nomodel({kk:t836-written-facts-no-denotation}).
+#   What kore.k answers. As in c72: its run takes 40 whichever mark is written first, makes no fork, and
+#   answers nomodel({kk:t836-written-facts-no-denotation}), f(a) = b against q's c, the default end.
+#   What this control tells. With c72, that the end does not turn on the order the marks are written in:
+#   the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an end read from the
+#   first mark alone would be t210's no model only.
 
 [inputs]
 DEF = { "$file" = "c73-nomodel-ids-differ-swapped.kore" }

@@ -311,7 +311,10 @@ pub enum NoModelAnswer {
 pub fn claim_answer(
     claim: &k_rust_backend::path_facts::ContradictedClaim,
 ) -> Option<NoModelAnswer> {
-    if claim.total().is_some() {
+    // A tie of two equations of one priority group with values that share no element is two
+    // written equations no interpretation satisfies together, as a `total` record is
+    // (kk:t836-written-facts-no-denotation, kk:t210-eq-several-owise): ground, no model.
+    if claim.total().is_some() || claim.equation_tie().is_some() {
         Some(if claim.ground {
             NoModelAnswer::NoModel
         } else {
@@ -455,6 +458,9 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
     } else if let Some(ceil) = claim.ceil_equation() {
         let (equation, finding) = contradicted_ceil_equation(ceil);
         (equation, finding, "ceil equation")
+    } else if let Some(tie) = claim.equation_tie() {
+        let (equations, finding) = contradicted_tie(tie);
+        (equations, finding, "pair of equations")
     } else {
         unreachable!("every claim kind of this backend is printed")
     };
@@ -485,6 +491,41 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         ),
         (None, k_rust_backend::path_facts::ObservedIn::Run) => message,
     }
+}
+
+/// The opening and the finding of a tie message: the two equations of one priority group, with
+/// their written positions, the application both apply at, and the two values they state there.
+fn contradicted_tie(tie: &k_rust_backend::path_facts::ContradictedTie) -> (String, String) {
+    let named =
+        |label: &Option<String>, id: &String, origin: &Option<k_rust_backend::rule::RuleOrigin>| {
+            let position = origin
+                .as_ref()
+                .and_then(k_rust_backend::rule::RuleOrigin::written_position)
+                .map(|position| format!(" at {position}"))
+                .unwrap_or_default();
+            format!("{}{position}", label.as_deref().unwrap_or(id))
+        };
+    let print = |term: &k_rust_backend::term::Term| {
+        KorePrinter::compact().print_pattern(&externalize::term(term))
+    };
+    let kind = if tie.owise {
+        "owise equations"
+    } else {
+        "equations"
+    };
+    (
+        format!(
+            "the {kind} {} and {}, of one priority",
+            named(&tie.label, &tie.rule_id, &tie.origin),
+            named(&tie.other_label, &tie.other_rule_id, &tie.other_origin)
+        ),
+        format!(
+            "both apply at {} and state the values {} and {}, which share no element, one of them non-empty",
+            print(&tie.application),
+            print(&tie.values[0]),
+            print(&tie.values[1])
+        ),
+    )
 }
 
 /// The opening and the finding of a contradicted-ceil-equation message: the ceil equation, with
@@ -812,8 +853,9 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
 /// `k_rust_backend::ill_formed`), one finding each, located at the sentence that holds it: an
 /// arithmetic `Float` application whose operands' forms fix two formats, which no text gives a
 /// result format, and a machine-integer literal its width cannot hold, which the literal rule
-/// gives no element. Nothing is refused: an execution still takes k-rust's value and marks the
-/// run (classes `float-destination` and `literal`), and every other evaluation withholds it.
+/// gives no element. Nothing is refused: a run reads the open point the use is at
+/// (float-arith-mixed-formats, mint-literal-out-of-range), and every other evaluation withholds
+/// its value.
 pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaimFinding> {
     use k_rust_backend::ill_formed::{IllFormed, Sentence, ill_formed_uses};
     /// The characters of the application a warning prints before it cuts it short.
@@ -842,15 +884,10 @@ pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaim
                         text.truncate(cut);
                         text.push_str("...");
                     }
-                    let consequence = if k_rust_backend::builtin::MIXED_FORMAT_HOOKS
-                        .contains(&hook.as_str())
-                    {
-                        "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated"
-                    } else if left.is_computed() && right.is_computed() {
-                        "an execution takes k-rust's pick, binary64, and marks the run (class float-destination), and every other evaluation leaves the application unevaluated"
-                    } else {
-                        "k-rust leaves the application unevaluated"
-                    };
+                    // The load names only the hooks of `MIXED_FORMAT_HOOKS`
+                    // (`builtin::evident_mixed_formats`): `minFloat` and `maxFloat` take every
+                    // pair, their value one operand (kk:t523-float-max-min (2)).
+                    let consequence = "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated";
                     (
                         format!("`{hook}` over the formats p{}x{} and p{}x{}", left.precision, left.exponent_bits, right.precision, right.exponent_bits),
                         format!(
@@ -1364,8 +1401,6 @@ fn chosen_value_met(
         ),
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
-        | k_rust_backend::builtin::ChosenClass::FloatDestination
-        | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding
         | _ => format!(
@@ -1614,9 +1649,12 @@ fn captured_stdout_buffer(finals: &[&ExecutionLeaf]) -> Result<Vec<u8>, io::Erro
         )));
     }
     let leaf = finals[0];
+    // A terminal leaf whose state's claim a strict run stopped at an open point is the user's
+    // stop, but not a complete answer: the bytes would be read as the run's output while the
+    // state reached rests on that point (named in the refusal).
     if !matches!(
         leaf.halt_reason,
-        HaltReason::Stuck | HaltReason::TerminalRule { .. }
+        HaltReason::Stuck | HaltReason::TerminalRule { open: None, .. }
     ) {
         return Err(io::Error::other(format!(
             "captured output requires one complete terminal execution leaf; leaf halted at depth {}: {}",
@@ -2183,16 +2221,17 @@ fn run_backend_in_execution(
             HaltReason::Stuck
             | HaltReason::Trivial { .. }
             | HaltReason::Vacuous { .. }
-            | HaltReason::Branch { .. }
-            | HaltReason::CutPointRule { .. }
-            | HaltReason::TerminalRule { .. }
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            // The bound the user asked for, whether or not a strict run stopped its state's
-            // claim at an open point (`open`, noted below): the limit stays the user's, never a
-            // failure (ruling a8, 2026-12-02).
+            // The bound, terminal or cut-point rule, or the branch, the user asked the run to
+            // stop at, whether or not a strict run stopped its state's claim at an open point
+            // (`open`, noted below): the stop stays the user's, never a failure (ruling a8,
+            // 2026-12-02).
+            | HaltReason::Branch { .. }
+            | HaltReason::CutPointRule { .. }
+            | HaltReason::TerminalRule { .. }
             | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound => false,
@@ -2224,10 +2263,15 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
-    // A depth-bound state a strict run stopped the claim of at an open point is printed with the
-    // others, as the state the bound stopped at; the note names the point its claim rests on.
+    // A depth-bound, terminal, cut-point or branch state a strict run stopped the claim of at an
+    // open point is printed with the others, as the state the user's stop made; the note names
+    // the point its claim rests on.
     for leaf in &execution.leaves {
-        if let HaltReason::DepthBound { open: Some(_) } = &leaf.halt_reason {
+        if let HaltReason::DepthBound { open: Some(_) }
+        | HaltReason::TerminalRule { open: Some(_), .. }
+        | HaltReason::CutPointRule { open: Some(_), .. }
+        | HaltReason::Branch { open: Some(_), .. } = &leaf.halt_reason
+        {
             eprintln!(
                 "warning: execution state at depth {}: {}",
                 leaf.depth,
@@ -2936,7 +2980,10 @@ mod captured_stdout_tests {
                 None,
             )
         };
-        let terminal = || HaltReason::TerminalRule { rule: "r".into() };
+        let terminal = || HaltReason::TerminalRule {
+            rule: "r".into(),
+            open: None,
+        };
         for halt_reason in [HaltReason::Stuck, terminal()] {
             let leaf = leaf(configuration(&[b"out"]), Vec::new(), halt_reason);
             assert_eq!(captured_stdout_buffer(&[&leaf]).unwrap(), b"out");
@@ -3601,8 +3648,8 @@ mod chosen_row_naming_tests {
             "order; registry row collection-member-order"
         );
         assert_eq!(
-            chosen_class_and_row("FLOAT.min", ChosenClass::SignedZero),
-            "signed-zero"
+            chosen_class_and_row("FLOAT.float2int", ChosenClass::FloatRounding),
+            "float-rounding"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

@@ -590,8 +590,14 @@ fn unspecified(result: &BuiltinResult) -> Option<bool> {
     }
 }
 
+/// Moved by mint-kore-width: the width is the result sort's, which no literal reaches, so each
+/// value rests on the reading `by-name` (kk:t800-mint-kore-width (5)), taken in a default-mode
+/// scope; with no scope the application is withheld
+/// (`int2mint_and_bitwidth_read_the_width_by_name`).
 #[test]
 fn int2mint_reduces_its_argument_modulo_the_width_of_its_sort() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let _default = ReadingScope::enter(ReadingMode::Default);
     let big = BigInt::from(1) << 200_u32;
     for (argument, expected) in [
         (BigInt::from(0), "0p8"),
@@ -617,11 +623,72 @@ fn int2mint_reduces_its_argument_modulo_the_width_of_its_sort() {
     );
 }
 
+/// kk:t800-mint-kore-width (5): where no literal reaches a machine-integer sort, its width is
+/// the one its name writes, the row mint-kore-width's decided `by-name` on an entry that is not
+/// settled. `bitwidthMInt(X)` at `MInt{8}` and `Int2MInt(5)` at `MInt{8}` rest on it: a strict
+/// run stops at the point, a default-mode run takes `by-name` and records it, and work in no
+/// scope withholds. Run under the named reading `kk:t800-mint-kore-width#by-name`, either mode
+/// takes it. A literal argument marks its sort's width under every reading ((3a), (4)), so
+/// `bitwidthMInt(3p8)` and `3p8 +MInt 4p8` read nothing, in a strict run too.
 #[test]
-fn bitwidth_of_a_variable_is_the_width_of_its_sort() {
+fn int2mint_and_bitwidth_read_the_width_by_name() {
+    use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+    use crate::open_point::{NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    // The hooks' evaluator itself, whose failure is the open point's halt.
+    let hook = |hook: &str, arguments: &[Term], sort: Option<&Sort>| {
+        crate::builtin::mint::evaluate(
+            hook,
+            arguments,
+            sort,
+            crate::builtin::Totality::Stated(false),
+        )
+    };
+    let point = OpenPoint::MINT_KORE_WIDTH;
+    let by_name = ParameterReading::of(point, "by-name");
+    let x = variable("X", mint_sort(8));
+    let eight = BuiltinResult::Value(int(8));
+    let bitwidth = || hook("MINT.bitwidth", std::slice::from_ref(&x), None);
+    assert_reads(point, "by-name", &eight, bitwidth);
+    let five = BuiltinResult::Value(mint_term(8, "5p8"));
+    let conversion = || hook("MINT.integer", &[int(5)], Some(&mint_sort(8)));
+    assert_reads(point, "by-name", &five, conversion);
+    // With no scope the reading is not taken: the application is left unevaluated.
+    for result in [bitwidth().unwrap(), conversion().unwrap()] {
+        assert!(
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+            ),
+            "{result:?}"
+        );
+    }
+    // Granted by name: taken and recorded in either mode.
+    let named = NamedReadings::from_ids(&["kk:t800-mint-kore-width#by-name"]).unwrap();
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let _run = ReadingScope::enter_named(mode, named.clone());
+        assert_eq!(
+            in_mode(mode, bitwidth),
+            Ok((eight.clone(), vec![by_name])),
+            "{mode:?}"
+        );
+    }
+    // A literal reaches the sort: nothing is read.
+    let three = mint_term(8, "3p8");
     assert_eq!(
-        evaluate("MINT.bitwidth", &[variable("X", mint_sort(8))]),
-        Ok(BuiltinResult::Value(int(8)))
+        in_mode(ReadingMode::Strict, || hook(
+            "MINT.bitwidth",
+            std::slice::from_ref(&three),
+            None
+        )),
+        Ok((eight, vec![]))
+    );
+    assert_eq!(
+        in_mode(ReadingMode::Strict, || hook(
+            "MINT.add",
+            &[three.clone(), mint_term(8, "4p8")],
+            None
+        )),
+        Ok((BuiltinResult::Value(mint_term(8, "7p8")), vec![]))
     );
 }
 
@@ -630,10 +697,15 @@ fn bitwidth_of_a_variable_is_the_width_of_its_sort() {
 #[test]
 fn width_zero_has_one_element() {
     let zero = mint_term(0, "0p0");
-    assert_eq!(
-        evaluated(&int2mint(Sort::simple("Sort0"), int(5))),
-        BuiltinResult::Value(zero.clone())
-    );
+    {
+        // The width is the result sort's, read by name (mint-kore-width's `by-name`).
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let _default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            evaluated(&int2mint(Sort::simple("Sort0"), int(5))),
+            BuiltinResult::Value(zero.clone())
+        );
+    }
     for (hook, expected) in [
         ("MINT.svalue", int(0)),
         ("MINT.uvalue", int(0)),
@@ -663,15 +735,16 @@ fn width_zero_has_one_element() {
     }
 }
 
-/// A sort `MInt{Foo}` names no width, so the hooks' description gives no value of a conversion
-/// into it, nor a width of its elements. Only the declaration says whether the application has
-/// a value all the same: that of a function declared `total` has one in every model, which the
-/// definition does not determine, so it is defined; that of a function declared without `total`,
-/// or a hook evaluated without a declaration, is not shown defined. A sort `MInt{W}` whose
-/// argument is a sort variable has a width that is not fixed yet, and the application waits for
-/// it.
+/// A sort `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width,
+/// `mint::no_width_conversion`): at a symbol declared `total` the functional axiom gives the
+/// application one value no sentence names, so it is left unevaluated, defined; at one not
+/// declared `total` whether it has a value is kk:t468-rand-uuid-results' point, which work in no
+/// reading scope, as here, withholds: not shown defined
+/// (`a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest`). Moved back
+/// by t823 from the withhold at a `total` symbol. A sort `MInt{W}` whose argument is a sort
+/// variable has a width that is not fixed yet, and the application waits for it.
 #[test]
-fn a_sort_without_a_numeral_width_leaves_the_total_conversions_unspecified() {
+fn a_sort_without_a_numeral_width_withholds_the_conversions() {
     let foo = Sort::simple("SortFoo");
     let no_width = Sort::application(MINT_SORT, vec![foo]);
     assert_eq!(unspecified(&evaluated(&int2mint(foo, int(5)))), Some(true));
@@ -704,13 +777,69 @@ fn a_sort_without_a_numeral_width_leaves_the_total_conversions_unspecified() {
     );
 }
 
+/// Declared without `total`, `Int2MInt` and `roundMInt` at a result sort that names no width, and
+/// `bitwidthMInt` and `roundMInt` at an argument sort that names none, are hooks K's text
+/// describes nowhere at that instance's signature (kk:t823-mint-no-width (3), (9)), which
+/// kk:t405-hook-attribute (14) routes to kk:t468-rand-uuid-results' point (a8's ruling,
+/// 2026-11-30): a strict run stops at the row random-and-uuid-results, and a default-mode run
+/// takes its `rest`, records it, and leaves the application unevaluated, not shown defined.
+/// Moved: each was withheld under KK-KRUST-L3-MINT-NO-WIDTH, recording nothing. Declared `total`,
+/// `roundMInt` from a source sort of no width is t823's one unnamed value too, read in no scope:
+/// its operand is never read as a machine integer (it was `NotApplicable`, the operand unread).
+#[test]
+fn a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest() {
+    use crate::builtin::open_point_scopes::in_mode;
+    use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let foo = Sort::simple("SortFoo");
+    let no_width = Sort::application(MINT_SORT, vec![foo]);
+    let x = variable("X", no_width);
+    let y = variable("Y", no_width);
+    let five = mint_term(8, "5p8");
+    // The hooks' evaluator itself, at a symbol not declared `total`.
+    let hook = |hook: &str, arguments: &[Term], sort: Option<&Sort>| {
+        crate::builtin::mint::evaluate(
+            hook,
+            arguments,
+            sort,
+            crate::builtin::Totality::Stated(false),
+        )
+    };
+    let cases: [(&str, &[Term], Option<Sort>); 4] = [
+        ("MINT.integer", &[int(5)], Some(no_width)),
+        ("MINT.bitwidth", std::slice::from_ref(&x), None),
+        ("MINT.round", std::slice::from_ref(&five), Some(no_width)),
+        ("MINT.round", std::slice::from_ref(&y), Some(mint_sort(8))),
+    ];
+    for (name, arguments, sort) in cases {
+        let evaluation = || hook(name, arguments, sort.as_ref());
+        assert_eq!(in_mode(ReadingMode::Strict, evaluation), Err(point), "{name} strict");
+        let (result, readings) =
+            in_mode(ReadingMode::Default, evaluation).expect("a default-mode run goes on");
+        assert_eq!(unspecified(&result), Some(false), "{name}: {result:?}");
+        assert_eq!(readings, vec![ParameterReading::of(point, "rest")], "{name}");
+    }
+    for totality in [FunctionType::Total, FunctionType::Partial] {
+        let result = evaluated(&round_mint_declared(
+            totality,
+            Sort::simple("Sort8"),
+            foo,
+            y.clone(),
+        ));
+        assert_eq!(
+            unspecified(&result),
+            Some(matches!(totality, FunctionType::Total)),
+            "roundMInt from MInt{{Foo}}, {totality:?}: {result:?}"
+        );
+    }
+}
+
 /// At a sort `MInt{Foo}`, which names no width, `bitwidthMInt` reads only its argument's sort
 /// and `Int2MInt` reads nothing of its argument, so both are reached over a residual argument, an
-/// application of a partial function nothing evaluates. Their `total` declarations give a value
-/// at arguments that have values, and application is pointwise, so over the residual argument
-/// the application left unevaluated is of unknown definedness; over a ground argument (an
-/// element variable, an integer) it is defined. Only the argument differs between the case and
-/// its contrast. Moved: over the residual argument each was `defined: true`.
+/// application of a partial function nothing evaluates, as over a ground one (an element
+/// variable, an integer). Declared `total`, each has one value no sentence names
+/// (kk:t823-mint-no-width), so it is defined over a ground argument and not shown defined over
+/// the residual one, whose own definedness is unknown.
 #[test]
 fn a_total_conversion_at_a_sort_without_a_width_over_a_residual_argument_is_not_shown_defined() {
     let foo = Sort::simple("SortFoo");
@@ -807,6 +936,9 @@ fn a_wrapped_result_wider_than_the_result_bound_is_too_large() {
         evaluate("MINT.neg", std::slice::from_ref(&zero)),
         Ok(BuiltinResult::Value(zero))
     );
+    // The width is the result sort's, read by name (mint-kore-width's `by-name`).
+    let _default =
+        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     assert_eq!(
         evaluated(&int2mint(Sort::simple(format!("Sort{width}")), int(7))),
         BuiltinResult::Value(mint_term(width, &format!("7p{width}")))
@@ -836,7 +968,7 @@ fn width_zero_divisions_are_the_open_point_and_shifts_are_zero() {
         assert!(evaluate(hook, &arguments).is_err(), "{hook}");
         assert_eq!(
             strict.opened(),
-            Some(crate::open_point::OpenPoint::MINT_DIVISION_BY_ZERO),
+            Some(crate::open_point::OpenPoint::MINT_DIVISION_BY_ZERO.into()),
             "{hook}"
         );
     }
@@ -1209,12 +1341,18 @@ fn round_mint_declared(totality: FunctionType, to: Sort, from: Sort, argument: T
 /// `roundMInt`'s result width is its application's sort's, read from the name of the sort at
 /// MInt's parameter (kk:t800-mint-kore-width, decided `by-name`). Between 8, 64 and 256, the
 /// widths kore.k writes as sorts, it is the low bits or the zero extension
-/// (kk:t562-mint-round (2), (3)). At a result sort whose parameter is no numeral after `Sort`
+/// (kk:t562-mint-round (2), (3)). The entry is not settled, so a value is taken in a default-mode
+/// scope, which records `by-name`. At a result sort whose parameter is no numeral after `Sort`
 /// (`MInt{SortSixteen}`, control c520's result sort) no reading gives a width (t800 (8)): the
-/// application is left unevaluated, defined only where declared `total`. At a sort variable the
-/// width is not fixed yet and the application waits.
+/// hook states nothing (kk:t823-mint-no-width): one unnamed value, defined, where declared
+/// `total`; elsewhere kk:t468-rand-uuid-results' `rest`, which this default-mode scope takes and
+/// records, not shown defined
+/// (`a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest`). At a sort
+/// variable the width is not fixed yet and the application waits.
 #[test]
 fn round_reads_its_result_width_by_name() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let _default = ReadingScope::enter(ReadingMode::Default);
     let all_ones = (BigInt::from(1) << 256_u32) - 1;
     let top_64 = 1_u128 << 63;
     for (target, source, text, expected) in [
@@ -1268,6 +1406,9 @@ fn round_reads_its_result_width_by_name() {
 /// MINTLIST-WIDTH-ZERO).
 #[test]
 fn round_agrees_with_native_casts_and_names_no_value_at_one_width() {
+    // The target width is the result sort's, read by name (mint-kore-width's `by-name`).
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let _default = ReadingScope::enter(ReadingMode::Default);
     let widths = [8_u32, 16, 32, 64, 128];
     for source in widths {
         for value in [

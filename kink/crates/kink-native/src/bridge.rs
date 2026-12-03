@@ -3448,9 +3448,11 @@ mod tests {
         let open = || {
             let mut leaf = leaf(H::Indeterminate, GROUND, U, 1);
             leaf.cause = Some(SearchFailureOutput::OpenPoint {
-                parameter: "bytes-negative-start".into(),
+                parameter: Some("bytes-negative-start".into()),
+                parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             });
             leaf
         };
@@ -3585,6 +3587,7 @@ mod tests {
                     rewrite_rule_origin: None,
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
+                    tie: None,
                 },
             );
             assert_eq!(

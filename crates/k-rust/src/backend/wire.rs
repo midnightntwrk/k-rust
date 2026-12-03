@@ -161,6 +161,30 @@ pub enum ContradictedClaimKind {
     /// ceil equation (`ruleId`, `ruleLabel`, `origin`), the application (`application`) and where
     /// its evaluation found `\bottom` (`undefined`), and has no `symbol`.
     CeilEquation,
+    /// Two function equations of one priority group, not all `owise`, that both apply at one
+    /// application with values that share no element, one of them non-empty
+    /// (`k_rust_backend::path_facts::ContradictedTie`): the record names the first equation
+    /// (`ruleId`, `ruleLabel`, `origin`), the application, which has no allowed denotation
+    /// (`application` and `undefined`), and the sibling and both values (`tie`).
+    EquationTie,
+    /// [`Self::EquationTie`] where every equation of the group is marked `owise{}()` and nothing
+    /// else.
+    OwiseTie,
+}
+
+/// The sibling and the two values of a tie record ([`ContradictedClaimKind::EquationTie`],
+/// [`ContradictedClaimKind::OwiseTie`]).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct TieOutput<K = Value> {
+    pub other_rule_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_rule_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_origin: Option<CompiledRuleOriginOutput>,
+    /// The first equation's value, then the sibling's.
+    pub values: Vec<K>,
 }
 
 /// Who observed a run-level record (`k_rust_backend::path_facts::ObservedIn`): the load of the
@@ -233,11 +257,28 @@ pub struct ContradictedClaimOutput<K = Value> {
     pub rewrite_rule_origin: Option<CompiledRuleOriginOutput>,
     pub ground: bool,
     pub observed_in: ObservedInOutput,
+    /// For a tie record ([`ContradictedClaimKind::EquationTie`],
+    /// [`ContradictedClaimKind::OwiseTie`]), the sibling and the two values; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tie: Option<Box<TieOutput<K>>>,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
     claim: &k_rust_backend::path_facts::ContradictedClaim,
 ) -> Result<ContradictedClaimOutput<K>, BackendError> {
+    let tie = match claim.equation_tie() {
+        Some(tie) => Some(Box::new(TieOutput {
+            other_rule_id: tie.other_rule_id.clone(),
+            other_rule_label: tie.other_label.clone(),
+            other_origin: tie.other_origin.as_ref().map(Into::into),
+            values: tie
+                .values
+                .iter()
+                .map(encode_term)
+                .collect::<Result<Vec<_>, _>>()?,
+        })),
+        None => None,
+    };
     let (kind, symbol, k_label, rule_id, rule_label, origin, application, undefined) =
         match &claim.claim {
             k_rust_backend::path_facts::Claim::Total(total) => {
@@ -281,6 +322,22 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
                 encode_term(&ceil.application)?,
                 encode_term(&ceil.undefined_term)?,
             ),
+            // The application is where no allowed denotation is left: both `application` and
+            // `undefined` name it.
+            k_rust_backend::path_facts::Claim::EquationTie(tie) => (
+                if tie.owise {
+                    ContradictedClaimKind::OwiseTie
+                } else {
+                    ContradictedClaimKind::EquationTie
+                },
+                None,
+                None,
+                tie.rule_id.clone(),
+                tie.label.clone(),
+                tie.origin.as_ref().map(Into::into),
+                encode_term(&tie.application)?,
+                encode_term(&tie.application)?,
+            ),
             _ => unreachable!("every claim kind of this backend is written"),
         };
     Ok(ContradictedClaimOutput {
@@ -301,6 +358,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
             .map(Into::into),
         ground: claim.ground,
         observed_in: claim.observed_in.into(),
+        tie,
     })
 }
 
@@ -1124,6 +1182,24 @@ pub enum SatisfiabilityOutput<K = Value> {
     Error { error: SmtFailureOutput<K> },
 }
 
+/// Where an `open-point` stop stands when it is not a step's (`SearchFailureOutput::OpenPoint`'s
+/// `at`): wire `"end"`. A step's stop carries no `at`.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenPointAtOutput {
+    End,
+}
+
+impl OpenPointAtOutput {
+    /// The wire marker of `at`: `Some(End)` at an end, `None` at a step.
+    pub fn of(at: k_rust_backend::rewrite::OpenPointAt) -> Option<Self> {
+        match at {
+            k_rust_backend::rewrite::OpenPointAt::End => Some(Self::End),
+            k_rust_backend::rewrite::OpenPointAt::Step => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(
     tag = "kind",
@@ -1132,6 +1208,9 @@ pub enum SatisfiabilityOutput<K = Value> {
     rename_all_fields = "camelCase"
 )]
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
+// The derived (de)serialiser is `Self::serialize` / `Self::deserialize`; the trait impls below
+// read through it and then refuse an `open-point` failure that names no set of points.
+#[serde(remote = "Self")]
 pub enum SearchFailureOutput<K = Value> {
     /// A definition condition has no solver-faithful definedness form.
     UnstatedDefinedness {
@@ -1240,12 +1319,29 @@ pub enum SearchFailureOutput<K = Value> {
     /// successors, and what lies past it may or may not differ between the readings: `rule` is
     /// the rule whose attempt stopped there, if a rule's did, and `term` the term the step
     /// depends on, where the failure carries it. Not a solver query.
+    ///
+    /// A stop open at several parameters together (the step parts only where every one of them
+    /// takes another reading than the one that restores it) names them in `parameters`, in the
+    /// registry's row order, and has no `parameter`; a stop at one has `parameter` alone
+    /// ([`OpenPointNames`]). Exactly one of the two is present.
+    ///
+    /// `at` is `end` where the stop stands at an end rather than a step
+    /// (`k_rust_backend::rewrite::OpenPointAt::End`): the state was reached and is reported, a
+    /// final or bound leaf, a terminal, cut-point or branch leaf, or a search's result, bound
+    /// entry or witness, and only its claim to be reached rests on the parameters (the count its
+    /// path owes); nothing after it is withheld. Absent at a step, so a step's stop serializes as
+    /// it did before the field.
     OpenPoint {
-        parameter: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameters: Option<Vec<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         term: Option<K>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<OpenPointAtOutput>,
     },
     /// The run stopped at `term`, a ground application whose `owise` equation's written premise
     /// is undecided there (an equation the premise waits on, or the premise itself, is neither
@@ -1253,6 +1349,130 @@ pub enum SearchFailureOutput<K = Value> {
     UndecidedPremise {
         term: K,
     },
+}
+
+/// The names of the points a stop is open at, as the wire writes them
+/// (`k_rust_backend::open_point::OpenPoints`). A stop at one point writes that parameter's name
+/// under the key a stop has always used, so every one-point output is as before; a stop open at
+/// several points together writes the list of their names, in the registry's row order, under
+/// the plural key instead, since such a stop is at no one of them and a reader of the one-point
+/// key must not take one of them for it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpenPointNames {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl OpenPointNames {
+    /// The names of `points`.
+    pub fn of(points: k_rust_backend::open_point::OpenPoints) -> Self {
+        match points.single() {
+            Some(point) => Self::One(point.parameter_name().to_owned()),
+            None => Self::Several(
+                points
+                    .iter()
+                    .map(|point| point.parameter_name().to_owned())
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The one-point field and the several-points field of an object that carries the names:
+    /// exactly one of them is present.
+    pub fn fields(self) -> (Option<String>, Option<Vec<String>>) {
+        match self {
+            Self::One(name) => (Some(name), None),
+            Self::Several(names) => (None, Some(names)),
+        }
+    }
+
+    /// The names an object read from the wire carries in its one-point field `one` and its
+    /// several-points field `several`, or none where it carries neither. A stop's set is written
+    /// one way only: one point under `one`, several (at least two) under `several`. So an object
+    /// with both fields, or with `several` naming fewer than two points (no set at all, or a set
+    /// of one written as if it were several), is no writing of a set and is refused, naming why.
+    ///
+    /// # Errors
+    /// The reason the two fields are no writing of a set.
+    pub fn from_fields(
+        one: Option<&String>,
+        several: Option<&Vec<String>>,
+        (one_key, several_key): (&str, &str),
+    ) -> Result<Option<Self>, String> {
+        match (one, several) {
+            (None, None) => Ok(None),
+            (Some(name), None) => Ok(Some(Self::One(name.clone()))),
+            (None, Some(names)) if names.len() >= 2 => Ok(Some(Self::Several(names.clone()))),
+            (None, Some(names)) => Err(format!(
+                "`{several_key}` names {} point(s): a stop at one point is written under \
+                 `{one_key}`, and `{several_key}` lists at least two",
+                names.len()
+            )),
+            (Some(_), Some(_)) => Err(format!(
+                "both `{one_key}` and `{several_key}` are present: a stop is at one point or at \
+                 several, and names them under exactly one of the two"
+            )),
+        }
+    }
+
+    /// The names an object's one-point field `one` and several-points field `several` carry, in
+    /// the registry's row order.
+    pub fn read<'a>(one: Option<&'a String>, several: Option<&'a Vec<String>>) -> Vec<&'a str> {
+        one.into_iter()
+            .chain(several.into_iter().flatten())
+            .map(String::as_str)
+            .collect()
+    }
+
+    /// The key and value of a JSON member that carries the names: `one` with the name as a
+    /// string for one point, `several` with the names as an array for several.
+    pub fn member<'k>(&self, one: &'k str, several: &'k str) -> (&'k str, Value) {
+        match self {
+            Self::One(name) => (one, Value::String(name.clone())),
+            Self::Several(names) => (
+                several,
+                Value::Array(names.iter().cloned().map(Value::String).collect()),
+            ),
+        }
+    }
+}
+
+impl<K: Serialize> Serialize for SearchFailureOutput<K> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// An `open-point` failure is read only with exactly one of `parameter` and `parameters`
+/// ([`OpenPointNames::from_fields`]): with neither it names no point it stopped at, with both it
+/// would be at one point and at several.
+impl<'de, K: Deserialize<'de>> Deserialize<'de> for SearchFailureOutput<K> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let failure = Self::deserialize(deserializer)?;
+        if let Self::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = &failure
+        {
+            const KEYS: (&str, &str) = ("parameter", "parameters");
+            match OpenPointNames::from_fields(parameter.as_ref(), parameters.as_ref(), KEYS) {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    return Err(serde::de::Error::custom(
+                        "an open-point failure has neither `parameter` nor `parameters`: it \
+                         names no point it stopped at",
+                    ));
+                }
+                Err(reason) => {
+                    return Err(serde::de::Error::custom(format!(
+                        "an open-point failure is no writing of a set of points: {reason}"
+                    )));
+                }
+            }
+        }
+        Ok(failure)
+    }
 }
 
 impl<K> SearchFailureOutput<K> {
@@ -1947,6 +2167,24 @@ fn path_witness_output<K: WireKore>(
     })
 }
 
+/// The `open-point` failure of a stop open at `points`, in `rule`'s attempt where a rule's
+/// attempt stopped there, at `term` where the stop carries it ([`OpenPointNames`]).
+fn open_point_failure<K>(
+    points: k_rust_backend::open_point::OpenPoints,
+    rule: Option<String>,
+    term: Option<K>,
+    at: Option<OpenPointAtOutput>,
+) -> SearchFailureOutput<K> {
+    let (parameter, parameters) = OpenPointNames::of(points).fields();
+    SearchFailureOutput::OpenPoint {
+        parameter,
+        parameters,
+        rule,
+        term,
+        at,
+    }
+}
+
 /// Search publishes builtin failures only inside a simplification failure. A builtin failure is
 /// a fact about the hook's arguments, or a hook provider's failure (`hook-failed`); a hook's stop
 /// reaches search on the outer layer of the simplifier's result, never as a failure. A hook that
@@ -1955,12 +2193,13 @@ fn builtin_search_failure_output<K: WireKore>(
     error: BuiltinError,
 ) -> Result<SearchFailureOutput<K>, BackendError> {
     let error = match error {
-        BuiltinError::OpenPoint { point, term } => {
-            return Ok(SearchFailureOutput::OpenPoint {
-                parameter: point.parameter_name().to_owned(),
-                rule: None,
-                term: Some(encode_term(&term)?),
-            });
+        BuiltinError::OpenPoint { points, term } => {
+            return Ok(open_point_failure(
+                points,
+                None,
+                Some(encode_term(&term)?),
+                None,
+            ));
         }
         BuiltinError::WrongArity { .. }
         | BuiltinError::UnexpectedSort { .. }
@@ -2339,6 +2578,7 @@ fn execution_candidates_output<K: WireKore>(
         HaltReason::Branch {
             branches,
             remainder,
+            ..
         } => Ok((
             Some(
                 branches
@@ -2347,7 +2587,7 @@ fn execution_candidates_output<K: WireKore>(
                     .collect::<Result<_, _>>()?,
             ),
             remainder
-                .map(|remainder| remainder_output(marking, remainder))
+                .map(|remainder| remainder_output(marking, *remainder))
                 .transpose()?,
         )),
         HaltReason::CutPointRule { next_states, .. } => Ok((
@@ -2477,11 +2717,9 @@ fn simplification_failure_output<K: WireKore>(
                 term: encode_term(&term)?,
             }
         }
-        SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter_name().to_owned(),
-            rule: None,
-            term: Some(encode_term(&term)?),
-        },
+        SimplificationError::OpenPoint { points, term } => {
+            open_point_failure(points, None, Some(encode_term(&term)?), None)
+        }
         SimplificationError::UndecidedPremise { term } => SearchFailureOutput::UndecidedPremise {
             term: encode_term(&term)?,
         },
@@ -2537,11 +2775,11 @@ fn indeterminate_failure_output<K: WireKore>(
             predicates: predicates_output(predicates, result_sort)?,
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
-        IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter_name().to_owned(),
-            rule: Some(rule_id),
-            term: None,
-        },
+        IndeterminateReason::OpenPoint {
+            rule_id,
+            points,
+            at,
+        } => open_point_failure(points, Some(rule_id), None, OpenPointAtOutput::of(at)),
         // A constructor against an unvalued head: the entry that governs the head's value names
         // the answer (`direct_answer::failure_reason`).
         IndeterminateReason::UnstatedFact {
@@ -2963,11 +3201,25 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     };
     let result_sort = leaf.pattern.term.sort();
     let cause = match &leaf.halt_reason {
-        // A depth-bound leaf whose state's claim a strict run stopped at an open point stays
-        // the user's limit; its cause names the point.
-        HaltReason::Indeterminate(reason) | HaltReason::DepthBound { open: Some(reason) } => {
-            Some(indeterminate_failure_output(reason.clone(), &result_sort)?)
+        // A depth-bound, terminal, cut-point, branch or probe-ended leaf whose state's claim a
+        // strict run stopped at an open point stays the user's stop; its cause names the point.
+        HaltReason::Indeterminate(reason)
+        | HaltReason::DepthBound { open: Some(reason) }
+        | HaltReason::TerminalRule {
+            open: Some(reason), ..
         }
+        | HaltReason::CutPointRule {
+            open: Some(reason), ..
+        }
+        | HaltReason::Branch {
+            open: Some(reason), ..
+        }
+        | HaltReason::ProbeDifference {
+            open: Some(reason), ..
+        }
+        | HaltReason::ProbeDone {
+            open: Some(reason), ..
+        } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
             Some(simplification_failure_output(error.clone(), &result_sort)?)
         }
@@ -2978,12 +3230,12 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::Stuck
         | HaltReason::Trivial { .. }
         | HaltReason::Vacuous { .. }
-        | HaltReason::Branch { .. }
-        | HaltReason::CutPointRule { .. }
-        | HaltReason::TerminalRule { .. }
+        | HaltReason::Branch { open: None, .. }
+        | HaltReason::CutPointRule { open: None, .. }
+        | HaltReason::TerminalRule { open: None, .. }
         | HaltReason::StopUndecided { .. }
-        | HaltReason::ProbeDifference { .. }
-        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeDifference { open: None, .. }
+        | HaltReason::ProbeDone { open: None, .. }
         | HaltReason::ProbeMark { .. }
         | HaltReason::DepthBound { open: None }
         | HaltReason::BreadthBound
@@ -4074,7 +4326,8 @@ mod tests {
             Marking::Hooked(&HookedSymbols::default()),
             HaltReason::Branch {
                 branches: Vec::new(),
-                remainder: Some(remainder),
+                remainder: Some(Box::new(remainder)),
+                open: None,
             },
         )
         .unwrap();
@@ -4529,6 +4782,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4572,6 +4826,7 @@ mod tests {
                 rewrite_rule_origin: None,
                 ground: false,
                 observed_in: ObservedInOutput::Run,
+                tie: None,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -4609,6 +4864,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
         assert_eq!(
@@ -4642,7 +4898,13 @@ mod tests {
                 "exporttypeContradictedClaim=\
                  |({claim:'total';symbol:string;kLabel?:string}&ContradictedClaimFields)\
                  |({claim:'preserves-definedness'}&ContradictedClaimFields)\
-                 |({claim:'ceil-equation'}&ContradictedClaimFields)"
+                 |({claim:'ceil-equation'}&ContradictedClaimFields)\
+                 |({claim:'equation-tie';tie:ContradictedTie}&ContradictedClaimFields)\
+                 |({claim:'owise-tie';tie:ContradictedTie}&ContradictedClaimFields)"
+            ));
+            assert!(compact.contains(
+                "exportinterfaceContradictedTie{otherRuleId:stringotherRuleLabel?:string\
+                 otherOrigin?:RuleOriginvalues:Kore[]}"
             ));
             let shared = compact
                 .split_once("exportinterfaceContradictedClaimFields{")
@@ -4677,6 +4939,8 @@ mod tests {
                 "preserves-definedness",
             ),
             (ContradictedClaimKind::CeilEquation, "ceil-equation"),
+            (ContradictedClaimKind::EquationTie, "equation-tie"),
+            (ContradictedClaimKind::OwiseTie, "owise-tie"),
         ] {
             assert_eq!(serde_json::to_value(kind).unwrap(), word);
         }
@@ -4944,5 +5208,123 @@ endmodule []"#;
             stopped_search_output::<KorePattern>(&definition, state, cause.clone()).unwrap_err();
         assert_eq!(error.stop_cause(), Some(&cause));
         assert_eq!(error.to_string(), cause.to_string());
+    }
+
+    /// A stop at one open point writes its parameter under `parameter`, as every stop has, and no
+    /// `parameters`; one open at several points together writes their names under `parameters`,
+    /// in the registry's row order, and no `parameter`, since it is at no one of them. The RPC
+    /// members (`open-point`, `open-points`) part the same way, and both TypeScript files declare
+    /// the two shapes.
+    #[test]
+    fn an_open_point_failure_names_one_point_or_lists_several() {
+        use k_rust_backend::open_point::{OpenPoint, OpenPoints, PARAMETERS};
+        use serde_json::json;
+        let (a, b) = (
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        );
+        let row = |point: &OpenPoint| {
+            PARAMETERS
+                .iter()
+                .position(|row| row.name == point.parameter_name())
+                .expect("a registry row")
+        };
+        let mut ordered = [a, b];
+        ordered.sort_by_key(row);
+        let names = ordered.map(OpenPoint::parameter_name);
+        let both = OpenPoints::of([b, a]).expect("two points");
+
+        let one = open_point_failure::<Value>(a.into(), Some("r".to_owned()), None, None);
+        let one_value = serde_json::to_value(&one).unwrap();
+        assert_eq!(
+            one_value,
+            json!({"kind": "open-point", "parameter": a.parameter_name(), "rule": "r"})
+        );
+        assert_eq!(
+            serde_json::from_value::<SearchFailureOutput>(one_value).unwrap(),
+            one
+        );
+        let several = open_point_failure::<Value>(both, None, None, None);
+        let several_value = serde_json::to_value(&several).unwrap();
+        assert_eq!(
+            several_value,
+            json!({"kind": "open-point", "parameters": names})
+        );
+        assert_eq!(
+            serde_json::from_value::<SearchFailureOutput>(several_value).unwrap(),
+            several
+        );
+
+        assert_eq!(
+            OpenPointNames::of(a.into()).member("open-point", "open-points"),
+            ("open-point", json!(a.parameter_name()))
+        );
+        assert_eq!(
+            OpenPointNames::of(both).member("open-point", "open-points"),
+            ("open-points", json!(names))
+        );
+        let SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = &several
+        else {
+            unreachable!("an open-point failure")
+        };
+        assert_eq!(
+            OpenPointNames::read(parameter.as_ref(), parameters.as_ref()),
+            names
+        );
+
+        for source in [
+            include_str!("../../../k-rust-napi/typescript/index.ts"),
+            include_str!("../../../k-rust-wasm/typescript/index.ts"),
+        ] {
+            let compact: String = source.split_whitespace().collect();
+            assert!(compact.contains(
+                "|({kind:'open-point';rule?:string;term?:Kore}\
+                 &({parameter:string}|{parameters:string[]}))"
+            ));
+            assert!(compact.contains("openPoint?:string"));
+            assert!(compact.contains("openPoints?:string[]"));
+        }
+    }
+
+    /// An `open-point` failure reads only with exactly one of `parameter` and `parameters`: with
+    /// both it would be at one point and at several, with neither it names no point, and a
+    /// `parameters` of fewer than two names is no writing of a set (a set of one is written under
+    /// `parameter`). Each refusal names its cause; the contrast, each key alone, reads.
+    #[test]
+    fn an_open_point_failure_reads_only_with_exactly_one_key() {
+        use serde_json::json;
+        let read = |value: Value| serde_json::from_value::<SearchFailureOutput>(value);
+        assert!(read(json!({"kind": "open-point", "parameter": "p"})).is_ok());
+        assert!(read(json!({"kind": "open-point", "parameters": ["p", "q"]})).is_ok());
+        for (value, because) in [
+            (
+                json!({"kind": "open-point", "parameter": "p", "parameters": ["p", "q"]}),
+                "both `parameter` and `parameters` are present",
+            ),
+            (
+                json!({"kind": "open-point", "rule": "r"}),
+                "has neither `parameter` nor `parameters`",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": ["p"]}),
+                "`parameters` names 1 point(s)",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": []}),
+                "`parameters` names 0 point(s)",
+            ),
+        ] {
+            let error = read(value.clone()).unwrap_err().to_string();
+            assert!(error.contains(because), "{value}: {error}");
+        }
+        // The other kinds read as before.
+        assert_eq!(
+            read(json!({"kind": "stack-exhausted"})).unwrap(),
+            SearchFailureOutput::StackExhausted
+        );
     }
 }

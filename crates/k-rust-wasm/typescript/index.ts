@@ -897,7 +897,7 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of three kinds told apart by `claim`:
+ * one of five kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
@@ -908,12 +908,27 @@ export interface ShortCircuitReading {
  *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
  *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
  *   `kLabel`.
+ * - `claim: 'equation-tie'`: two function equations of one priority group (`ruleId`,
+ *   `ruleLabel`, `origin`: the first; `tie`: the sibling and both values) that both apply at an
+ *   application (`application`, also `undefined`: it has no allowed denotation) with values that
+ *   share no element, one of them non-empty, with no `symbol` or `kLabel`;
+ * - `claim: 'owise-tie'`: the same, where every equation of the group is marked owise alone.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
   | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
+  | ({ claim: 'equation-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+  | ({ claim: 'owise-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+
+/** The sibling equation of a tie record and the two values: the first equation's, then its. */
+export interface ContradictedTie {
+  otherRuleId: string
+  otherRuleLabel?: string
+  otherOrigin?: RuleOrigin
+  values: Kore[]
+}
 
 /**
  * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
@@ -961,8 +976,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'
@@ -1532,9 +1545,14 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known.
+   * on, where known. A stop open at several parameters together (the step parts only where every
+   * one takes another reading than the one that restores it) names them in `parameters`, in the
+   * registry's row order, and has no `parameter`. `at` is 'end' where the stop stands at an end,
+   * not a step: the state is reached and reported (a final or bound leaf, a terminal, cut-point
+   * or branch leaf, a search's result, bound entry or witness), and only its claim to be reached
+   * rests on the parameters (the count its path owes); absent at a step.
    */
-  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
+  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[] }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -1776,8 +1794,10 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
-  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise. */
+  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise, and on a leaf open at several parameters together, which names them in `openPoints` instead. */
   openPoint?: string
+  /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
+  openPoints?: string[]
 }
 
 export interface ProofResult {

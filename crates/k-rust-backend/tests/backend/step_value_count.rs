@@ -16,7 +16,9 @@
 //! What does not part the end (TEST.md items 1, 2 and 4): a right side that is a variable, which
 //! denotes one element of the term it is bound to at each match, so that each element of a
 //! two-element start steps; a `function{}()` application, whose at most one value bounds the
-//! selected term its equation gives; and a domain value of a hooked sort.
+//! selected term its equation gives, the selected arguments the rule writes in it owing only
+//! where the value still holds them; the unit of a selected symbol's unit law, which the law
+//! bounds to one element; and a domain value of a hooked sort.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::open_point::{NamedReadings, ReadingMode};
@@ -153,10 +155,10 @@ fn leaves(
                 .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
                 .collect();
             let halted = match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
                 | HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                ) => Some(point.parameter_name().to_string()),
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                ) => Some(points.to_string()),
                 _ => None,
             };
             (leaf.pattern.term, readings, halted)
@@ -893,8 +895,8 @@ fn leaves_under(
             .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
             .collect();
         let halted = match &leaf.halt_reason {
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                Some(point.parameter_name().to_string())
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. }) => {
+                Some(points.to_string())
             }
             _ => None,
         };
@@ -1079,8 +1081,8 @@ fn an_execution_depth_bound_leaf_stays_the_users_limit_carrying_its_open_point()
             let halt = match leaf.halt_reason {
                 HaltReason::DepthBound { open: None } => Ok(None),
                 HaltReason::DepthBound {
-                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
-                } => Ok(Some(point.parameter_name().to_string())),
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                } => Ok(Some(points.to_string())),
                 other => Err(other),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
@@ -1107,6 +1109,321 @@ fn an_execution_depth_bound_leaf_stays_the_users_limit_carrying_its_open_point()
             "{mode:?} start"
         );
     }
+}
+
+/// A terminal rule's leaf is an end the user's stop made: its pattern is the successor of the
+/// selected rule's step, which claims each element of its term is a reached state, so it asks
+/// the count its path owes, and a strict run that finds it open keeps the leaf the user's stop,
+/// carrying the point, as a depth-bound leaf does (ruling a8, 2026-12-02). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the terminal rule `kept`, `keep(X) => out(X)`, keeps it
+/// through its bound variable, introducing nothing itself (so no single-successor count is asked
+/// before its step): default mode ends at the terminal leaf `out(b)`, depth 2, recording
+/// `one-value` and naming no open point; a strict run ends at the same terminal leaf carrying
+/// `open(constructor-term-value-count)` and recording nothing, never an `Indeterminate` halt.
+/// The contrast, differing only in the terminal rule discarding `b`: from `go`, the terminal
+/// rule `discard`, `hold(X) => done`, ends at `done` owing nothing, so both modes end at the
+/// terminal leaf with no open point and no `one-value`.
+#[test]
+fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
+    let definition = definition_of(CARRY_TEXT);
+    let (out, done) = (
+        internal_term(&definition, "out{}(b{}())"),
+        internal_term(&definition, "done{}()"),
+    );
+    // Each leaf as its term, its depth, the terminal rule and the open point a terminal leaf
+    // carries (`Ok`) or the leaf's other halt (`Err`), and whether it records `one-value`.
+    type TerminalLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<(String, Option<String>), Box<HaltReason>>,
+        bool,
+    );
+    let run = |start: &str, rule: &str, mode: ReadingMode| -> Vec<TerminalLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                terminal_rules: [rule.to_owned()].into(),
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::TerminalRule { rule, open: None } => Ok((rule, None)),
+                HaltReason::TerminalRule {
+                    rule,
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                } => Ok((rule, Some(points.to_string()))),
+                other => Err(Box::new(other)),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    let kept = |open: Option<&str>| Ok(("kept".to_owned(), open.map(str::to_owned)));
+    assert_eq!(
+        run("go2{}()", "kept", ReadingMode::Default),
+        [(out.clone(), 2, kept(None), true)]
+    );
+    assert_eq!(
+        run("go2{}()", "kept", ReadingMode::Strict),
+        [(out.clone(), 2, kept(Some(POINT)), false)]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("go{}()", "discard", mode),
+            [(done.clone(), 2, Ok(("discard".to_owned(), None)), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
+/// A cut-point rule's leaf is an end the user's stop made too: it is the state the selected rule
+/// applies to, reported as reached, each element of its pattern claimed a reached state, so it
+/// asks the count its path owes, and a strict run that finds it open keeps the leaf the user's
+/// stop, carrying the point, as a terminal leaf does (ruling a8, 2026-12-02). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the cut-point rule `kept` applies at `keep(b)`: default
+/// mode ends at the cut-point leaf `keep(b)`, depth 1, recording `one-value` and naming no open
+/// point; a strict run ends at the same cut-point leaf carrying
+/// `open(constructor-term-value-count)` and recording nothing, never an `Indeterminate` halt.
+/// The contrast, differing only in the path that reaches `keep(b)`: a run starting there takes no
+/// step before the cut point, so its leaf owes nothing, and both modes end at the cut-point leaf
+/// `keep(b)`, depth 0, with no open point and no `one-value`.
+#[test]
+fn a_cut_point_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
+    let definition = definition_of(CARRY_TEXT);
+    let keep = internal_term(&definition, "keep{}(b{}())");
+    // Each leaf as its term, its depth, the cut-point rule and the open point a cut-point leaf
+    // carries (`Ok`) or the leaf's other halt (`Err`), and whether it records `one-value`.
+    type CutPointLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<(String, Option<String>), Box<HaltReason>>,
+        bool,
+    );
+    let run = |start: &str, mode: ReadingMode| -> Vec<CutPointLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                cut_point_rules: ["kept".to_owned()].into(),
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::CutPointRule {
+                    rule, open: None, ..
+                } => Ok((rule, None)),
+                HaltReason::CutPointRule {
+                    rule,
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                    ..
+                } => Ok((rule, Some(points.to_string()))),
+                other => Err(Box::new(other)),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    let kept = |open: Option<&str>| Ok(("kept".to_owned(), open.map(str::to_owned)));
+    assert_eq!(
+        run("go2{}()", ReadingMode::Default),
+        [(keep.clone(), 1, kept(None), true)]
+    );
+    assert_eq!(
+        run("go2{}()", ReadingMode::Strict),
+        [(keep.clone(), 1, kept(Some(POINT)), false)]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("keep{}(b{}())", mode),
+            [(keep.clone(), 0, kept(None), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
+/// [`CARRY_TEXT`]'s sorts and symbols with the rule `introduce-kept` (`go2 => keep(b)`) and two
+/// rules at `keep(X)`, `keep(X) => out(X)` and `keep(X) => hold(X)`, so the step from `keep(..)`
+/// branches.
+const FORK_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  sort SortK{} []
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol go2{}() : SortK{} [constructor{}()]
+  symbol hold{}(SortS{}) : SortK{} [constructor{}()]
+  symbol keep{}(SortS{}) : SortK{} [constructor{}()]
+  symbol out{}(SortS{}) : SortK{} [constructor{}()]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(go2{}(), \top{SortK{}}()),
+      \and{SortK{}}(keep{}(b{}()), \top{SortK{}}())
+  ) [label{}("introduce-kept")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(keep{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(out{}(X:SortS{}), \top{SortK{}}())
+  ) [label{}("fork-out")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(keep{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(hold{}(X:SortS{}), \top{SortK{}}())
+  ) [label{}("fork-hold")]
+endmodule []
+"#;
+
+/// A branch leaf under `StopAtBranch` reports the state at the branch point as reached, so it is
+/// an end and asks the count its path owes (ruling a8, 2026-12-02, scope (B)). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the step from `keep(b)` branches by `fork-out` and
+/// `fork-hold`: default mode ends at the branch leaf `keep(b)`, depth 1, recording `one-value`.
+/// A strict run stops earlier, at `go2`, by the single-successor ask a step under `StopAtBranch`
+/// makes (C3, a step's stop), so `HaltReason::Branch::open` is not reached here. The contrast, differing only in the path that reaches `keep(b)`: a run starting there takes
+/// no step before the branch, so its leaf owes nothing, and both modes end at the branch leaf
+/// `keep(b)`, depth 0, with no open point and no `one-value`.
+#[test]
+fn a_branch_leaf_asks_the_count_its_path_owes() {
+    let definition = definition_of(FORK_TEXT);
+    let keep = internal_term(&definition, "keep{}(b{}())");
+    // Each leaf as its term, its depth, the open point a branch leaf carries (`Ok`) or the leaf's
+    // other halt (`Err`), and whether it records `one-value`.
+    type BranchLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<Option<String>, Box<HaltReason>>,
+        bool,
+    );
+    let run = |start: &str, mode: ReadingMode| -> Vec<BranchLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                branch_mode: k_rust_backend::rewrite::ExecutionBranchMode::StopAtBranch,
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::Branch { open: None, .. } => Ok(None),
+                HaltReason::Branch {
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                    ..
+                } => Ok(Some(points.to_string())),
+                other => Err(Box::new(other)),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    assert_eq!(
+        run("go2{}()", ReadingMode::Default),
+        [(keep.clone(), 1, Ok(None), true)]
+    );
+    // A strict run never reaches that branch leaf owing the count: under `StopAtBranch` the
+    // single-successor ask before `go2`'s step (C3) asks the same count first, and stops there,
+    // at depth 0, before the step.
+    let strict = run("go2{}()", ReadingMode::Strict);
+    let go2 = internal_term(&definition, "go2{}()");
+    assert!(
+        matches!(strict.as_slice(), [(term, 0, Err(halt), false)]
+            if *term == go2
+                && matches!(halt.as_ref(), HaltReason::Indeterminate(
+                    IndeterminateReason::OpenPoint { points, .. })
+                    if points.to_string() == POINT)),
+        "{strict:?}"
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("keep{}(b{}())", mode),
+            [(keep.clone(), 0, Ok(None), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
+/// A strict stop at the count tells where it stands (`IndeterminateReason::OpenPoint::at`, ruling
+/// a8, 2026-12-02, T400-END (C)). On [`FORK_TEXT`] from `go2`, one point, two places: under
+/// `StopAtBranch` the run asks the count before `go2`'s step, whose one successor it would take
+/// (a step's stop, `OpenPointAt::Step`: the leaf is `go2`, depth 0, the step not taken); exploring
+/// all branches, no step asks it, and each path ends stuck at `out(b)` and `hold(b)`, depth 2, whose
+/// claim to be reached rests on the count (an end's stop, `OpenPointAt::End`: the state is the
+/// end's, kept).
+#[test]
+fn a_strict_count_stop_tells_an_end_from_a_step() {
+    use k_rust_backend::rewrite::{ExecutionBranchMode, OpenPointAt};
+    let definition = definition_of(FORK_TEXT);
+    let run = |branch_mode| -> Vec<(k_rust_backend::term::Term, u64, String, OpenPointAt)> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, "go2{}()"),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                branch_mode,
+                reading_mode: ReadingMode::Strict,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| match leaf.halt_reason {
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, at, .. })
+                if points.to_string() == POINT =>
+            {
+                (leaf.pattern.term, leaf.depth, POINT.to_owned(), at)
+            }
+            other => panic!("expected a stop at {POINT}: {other:?}"),
+        })
+        .collect()
+    };
+    assert_eq!(
+        run(ExecutionBranchMode::StopAtBranch),
+        [(
+            internal_term(&definition, "go2{}()"),
+            0,
+            POINT.to_owned(),
+            OpenPointAt::Step
+        )]
+    );
+    let mut ends = run(ExecutionBranchMode::ExploreAll);
+    ends.sort_by_key(|(term, ..)| format!("{term:?}"));
+    let mut expected = ["out{}(b{}())", "hold{}(b{}())"]
+        .map(|end| {
+            (
+                internal_term(&definition, end),
+                2,
+                POINT.to_owned(),
+                OpenPointAt::End,
+            )
+        })
+        .to_vec();
+    expected.sort_by_key(|(term, ..)| format!("{term:?}"));
+    assert_eq!(ends, expected);
 }
 
 /// What a search reports, as [`searched`] and [`searched_paths`] give it.
@@ -1138,11 +1455,8 @@ fn open_points(
         .map(|entry| match entry {
             k_rust_backend::search::IncompleteSearch::Indeterminate {
                 state,
-                reason: IndeterminateReason::OpenPoint { point, .. },
-            } => Some((
-                state.pattern.term.clone(),
-                point.parameter_name().to_string(),
-            )),
+                reason: IndeterminateReason::OpenPoint { points, .. },
+            } => Some((state.pattern.term.clone(), points.to_string())),
             _ => None,
         })
         .collect()
@@ -1416,8 +1730,8 @@ fn entries(
             IncompleteSearch::DepthBound { state, open } => Some((
                 match open {
                     None => "depth".to_owned(),
-                    Some(IndeterminateReason::OpenPoint { point, .. }) => {
-                        format!("depth {}", point.parameter_name())
+                    Some(IndeterminateReason::OpenPoint { points, .. }) => {
+                        format!("depth {points}")
                     }
                     Some(other) => format!("depth {other:?}"),
                 },
@@ -1426,9 +1740,9 @@ fn entries(
             )),
             IncompleteSearch::Indeterminate {
                 state,
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
             } => Some((
-                point.parameter_name().to_string(),
+                points.to_string(),
                 state.pattern.term.clone(),
                 records_one_value(&state.readings()),
             )),
@@ -1611,10 +1925,10 @@ fn a_breadth_bound_frontier_reporting_its_terms_rests_on_the_count_their_paths_i
             .enumerate()
             .map(|(index, state)| {
                 let point = open.iter().find(|(at, _)| *at == index).map(|(_, reason)| {
-                    let IndeterminateReason::OpenPoint { point, .. } = reason else {
+                    let IndeterminateReason::OpenPoint { points, .. } = reason else {
                         panic!("expected an open point: {reason:?}");
                     };
-                    point.parameter_name().to_string()
+                    points.to_string()
                 });
                 (
                     state.pattern.term.clone(),
@@ -1681,14 +1995,283 @@ fn a_breadth_bound_frontier_reporting_its_terms_rests_on_the_count_their_paths_i
     }
 }
 
-/// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
-/// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
-/// step's, though its normalization gives it as the very node the match bound to `X` (the
-/// equation's ground right side, which the start's normalization gave too). A gate that told
-/// bound from introduced by node identity took the step asking nothing. Default mode ends at
-/// `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+/// `d => f(a)` with `f` `function{}()` and its one equation `f(X0) = b` where `X0` is in `a`
+/// (the shape of native/controls c7, c11, c15 and c77), and `e => g(a)` with `g(X0) = w(X0)`.
+/// `a`, `b`, `w`, `d` and `e` are selected by t400's test, with their one-value sentences
+/// written.
+const EQUATION_VALUE_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}()]
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol w{}(SortS{}) : SortS{} [constructor{}()]
+  symbol d{}() : SortS{} [constructor{}()]
+  symbol e{}() : SortS{} [constructor{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  symbol g{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, w{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, d{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, e{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, a{}()), \top{R}())),
+      \equals{SortS{}, R}(f{}(X0:SortS{}), \and{SortS{}}(b{}(), \top{SortS{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, Y:SortS{}), \top{R}())),
+      \equals{SortS{}, R}(g{}(X0:SortS{}), \and{SortS{}}(w{}(X0:SortS{}), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(d{}(), \top{SortS{}}()),
+      \and{SortS{}}(f{}(a{}()), \top{SortS{}}())
+  ) [label{}("constant-value")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(e{}(), \top{SortS{}}()),
+      \and{SortS{}}(g{}(a{}()), \top{SortS{}}())
+  ) [label{}("carried-argument")]
+endmodule []
+"#;
+
+/// [`EQUATION_VALUE_TEXT`]'s first shape at constants apart by written sentences (c15's form):
+/// `pd => h(pa)` with `h(X0) = pb` where `X0` is in `pa`. `pa` carries the attributes
+/// `attributes` (c15's carries none), and `extra` adds sentences.
+fn plain_equation_value_text(attributes: &str, extra: &str) -> String {
+    [
+        PLAIN_EQUATION_VALUE_HEAD,
+        attributes,
+        PLAIN_EQUATION_VALUE_BODY,
+        extra,
+        "\nendmodule []\n",
+    ]
+    .concat()
+}
+
+const PLAIN_EQUATION_VALUE_HEAD: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol pa{}() : SortS{} ["#;
+
+const PLAIN_EQUATION_VALUE_BODY: &str = r#"]
+  symbol pb{}() : SortS{} []
+  symbol pd{}() : SortS{} []
+  symbol h{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pa{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pb{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pb{}(), pd{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, pa{}()), \top{R}())),
+      \equals{SortS{}, R}(h{}(X0:SortS{}), \and{SortS{}}(pb{}(), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(pd{}(), \top{SortS{}}()),
+      \and{SortS{}}(h{}(pa{}()), \top{SortS{}}())
+  ) [label{}("plain-constant-value")]"#;
+
+/// `d => f(a)` ends at `b`, the value `f`'s equation gives `f(a)`. The rule writes `f(a)`, not
+/// `b`; the equation states `f(x) = b` at each element `x` of `a`, and `function{}()` bounds
+/// `f(x)` to at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so
+/// `b` is one element whatever `a` denotes and the end `[b]` rests on no reading of t400: both
+/// modes end at `b`, recording no `one-value` and stopping nowhere. The written `a` no longer
+/// stands in the end. The same holds at constants that carry no attribute
+/// ([`plain_equation_value_text`]): no attribute gives them a role and no equation is indexed at
+/// them, so the normalization keeps their heads
+/// ([`a_functions_value_over_a_plain_head_followed_leaves_out_is_an_over_ask`] pins each kind
+/// left out). Contrast, differing in the equation alone:
+/// `e => g(a)` with
+/// `g(X0) = w(X0)` ends at `w(a)`, which holds `g(a1)` and `g(a2)` where `a` denotes two, so the
+/// end still rests on `a`'s count: default mode records `one-value` and a strict run halts at
+/// the leaf `w(a)`.
 #[test]
-fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
+fn a_functions_value_that_drops_the_written_argument_rests_on_no_count() {
+    let plain = definition_of(&plain_equation_value_text("", ""));
+    let definition = definition_of(EQUATION_VALUE_TEXT);
+    for (definition, start, end) in [
+        (&definition, "d{}()", "b{}()"),
+        (&plain, "pd{}()", "pb{}()"),
+    ] {
+        let end = internal_term(definition, end);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = leaves(definition, start, mode, NamedReadings::default());
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == end && !one_value(readings)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+    let wa = internal_term(&definition, "w{}(a{}())");
+    let default = leaves(
+        &definition,
+        "e{}()",
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == wa && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        "e{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == wa && !one_value(readings) && point == POINT),
+        "{strict:#?}"
+    );
+}
+
+/// [`plain_equation_value_text`]'s `pd => h(pa)`, `h(X0) = pb` where `X0` is in `pa`, with `pa`
+/// a head the normalization may rewrite, one contrast per kind `step::introduced_count`'s
+/// `followed` leaves out of the plain heads it reads as rebuilt: `pa` carries an attribute that
+/// gives it another role (`comm{}()`, an algebraic head; `anywhere{}()`, `macro{}()` and
+/// `alias{}()` would take `pa` out of t400's selection, so the rule would write no selected
+/// application, and a plain symbol's `hook{}()` is refused at load); a simplification equation is
+/// indexed at `pa`; `pa` belongs to an overload family (`symbol-overload{}(pq{}(), pa{}())`).
+/// The run still ends at `pb`, but `followed` no longer vouches that the value holds `pa` only
+/// where the written argument put it, so the position is read whole and `pb` counts: default
+/// mode records `one-value` at `pb` and a strict run halts at the leaf `pb`.
+///
+/// Each is a named over-ask: sound, and incomplete by meaning. Here the attribute, the equation
+/// (`pa = pa`) and the overload (`pq = pa`) leave `pa` as written, and the end `pb` is still
+/// `h`'s value, one element by kk:t244-eq-many-valued-no-functional [ruling.kore] (5). They
+/// pin where `followed` stops reading, not a count the end rests on.
+#[test]
+fn a_functions_value_over_a_plain_head_followed_leaves_out_is_an_over_ask() {
+    let simplification = r#"
+  axiom{R} \implies{R}(
+      \top{R}(),
+      \equals{SortS{}, R}(pa{}(), \and{SortS{}}(pa{}(), \top{SortS{}}()))
+  ) [simplification{}()]"#;
+    let overload = r#"
+  symbol pq{}() : SortS{} []
+  axiom{} \equals{SortS{}, SortS{}}(pq{}(), pa{}())
+      [symbol-overload{}(pq{}(), pa{}())]"#;
+    for (kind, attributes, extra) in [
+        ("attribute", "comm{}()", ""),
+        ("equation", "", simplification),
+        ("overload family", "", overload),
+    ] {
+        let definition = definition_of(&plain_equation_value_text(attributes, extra));
+        let end = internal_term(&definition, "pb{}()");
+        let default = leaves(
+            &definition,
+            "pd{}()",
+            ReadingMode::Default,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end && one_value(readings)),
+            "{kind}: {default:#?}"
+        );
+        let strict = leaves(
+            &definition,
+            "pd{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term == end && !one_value(readings) && point == POINT),
+            "{kind}: {strict:#?}"
+        );
+    }
+}
+
+/// `x => e` where `plus : S, S -> S` carries `unit{}(e())` (the text of native/controls c98,
+/// started at `x`). The attribute states `plus(K, e) = K` and `plus(e, K) = K`
+/// (kk:t100-ctor-unit [ruling.kore] (2)), and `plus`, selected by t400's test, has a value at
+/// elements in both readings (reason (2)); so `e` is one element in both: with two elements
+/// `e1`, `e2`, `plus(e1, e2)` would lie within `{e2}` and within `{e1}`. The end `[e]` rests on
+/// no reading: both modes end at `e` recording no `one-value`. Contrasts, each differing in one
+/// declaration: `plus` without `unit{}(..)` states no law, and `plus` written `function{}()`,
+/// which t400's test leaves out, may denote nothing at `e1, e2`; in each, default mode records
+/// `one-value` at `e` and a strict run halts at the leaf `e`.
+#[test]
+fn the_unit_of_a_selected_symbols_unit_law_rests_on_no_count() {
+    let text = |plus: &str| {
+        format!(
+            r#"
+[]
+module MAIN
+  sort SortS{{}} []
+  symbol e{{}}() : SortS{{}} []
+  {plus}
+  symbol x{{}}() : SortS{{}} []
+  axiom{{R}} \exists{{R}}(Val:SortS{{}}, \equals{{SortS{{}}, R}}(Val:SortS{{}}, e{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortS{{}}, \equals{{SortS{{}}, R}}(Val:SortS{{}}, x{{}}())) []
+  axiom{{}} \not{{SortS{{}}}}(\and{{SortS{{}}}}(e{{}}(), x{{}}())) []
+  axiom{{}} \rewrites{{SortS{{}}}}(x{{}}(), e{{}}()) []
+endmodule []
+"#
+        )
+    };
+    let unit = "symbol plus{}(SortS{}, SortS{}) : SortS{} [unit{}(e{}())]";
+    let no_law = "symbol plus{}(SortS{}, SortS{}) : SortS{} []";
+    let unselected = "symbol plus{}(SortS{}, SortS{}) : SortS{} [function{}(), unit{}(e{}())]";
+    let definition = definition_of(&text(unit));
+    let end = internal_term(&definition, "e{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(&definition, "x{}()", mode, NamedReadings::default());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+    for plus in [no_law, unselected] {
+        let definition = definition_of(&text(plus));
+        let end = internal_term(&definition, "e{}()");
+        let default = leaves(
+            &definition,
+            "x{}()",
+            ReadingMode::Default,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end && one_value(readings)),
+            "{plus}: {default:#?}"
+        );
+        let strict = leaves(
+            &definition,
+            "x{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term == end && !one_value(readings) && point == POINT),
+            "{plus}: {strict:#?}"
+        );
+    }
+}
+
+/// `again(done(z())) => pick(done(z()), pick(z(), mk()))`, the start `again(mk())` normalized to
+/// `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written
+/// `mk()`'s value `done(z())`, which its normalization gives as the very node the match bound
+/// to `X` (the equation's ground right side, which the start's normalization gave too). A gate
+/// that told bound from introduced by node identity took the step asking nothing.
+///
+/// A named over-ask: sound, and incomplete by meaning. `mk()` is a declared `function{}()`, so
+/// its value is at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5))
+/// and the end `[done(z())]` rests on no reading of t400. The count is still asked because the
+/// function-value arm of `Term::introduced_selected_count` counts the value's applications of
+/// any symbol the written arguments hold, and the value's `z()` shares its symbol with the
+/// rule-written `z()` beside `mk()`. Pinned as it stands: default mode ends at `done(z())`
+/// recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+fn a_functions_value_sharing_a_symbol_with_a_written_argument_is_an_over_ask() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
     let start = "again{}(mk{}())";
@@ -1712,6 +2295,175 @@ fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
     assert!(
         matches!(strict.as_slice(), [(_, readings, Some(point))]
             if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}
+
+/// `k` is a constructor selected by t400's test with its one-value sentence written, so its at
+/// most one value rests on t400's `one-value` alone. `a`, `c`, `o`, `t` and `pr` are written
+/// `functional{}()` and no one-value sentence: an application the right side writes of one of
+/// them rests on the pair of t400's `one-value` and kk:t397's `functional-axiom`, either
+/// sufficing, which naming `functional-axiom` answers. `a(X) => c(X, X)` writes its binding
+/// twice, `o(X) => t(X)` once, and `pr(X) => t(X)` uses it once more in its `requires`.
+const DUPLICATE_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol k{}() : SortS{} [constructor{}()]
+  symbol a{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol o{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol t{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol pr{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, k{}())) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(a{}(X:SortS{}), \top{SortS{}}()),
+      \and{SortS{}}(c{}(X:SortS{}, X:SortS{}), \top{SortS{}}())
+  ) [label{}("twice")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(o{}(X:SortS{}), \top{SortS{}}()),
+      \and{SortS{}}(t{}(X:SortS{}), \top{SortS{}}())
+  ) [label{}("once")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(pr{}(X:SortS{}), \not{SortS{}}(\equals{SortS{}, SortS{}}(X:SortS{}, c{}(X:SortS{}, X:SortS{})))),
+      \and{SortS{}}(t{}(X:SortS{}), \top{SortS{}}())
+  ) [label{}("in-requires")]
+endmodule []
+"#;
+
+/// A leaf as [`placed_leaves`] gives it: its term, its readings, and the open point it stopped
+/// at with where it stood.
+type PlacedLeaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<(String, k_rust_backend::rewrite::OpenPointAt)>,
+);
+
+/// [`leaves`], keeping where each stop stood (`OpenPointAt`).
+fn placed_leaves(
+    definition: &BackendDefinition,
+    start: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<PlacedLeaf> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: named,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| {
+        let readings = leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+            .collect();
+        let halted = match &leaf.halt_reason {
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, at, .. }) => {
+                Some((points.to_string(), *at))
+            }
+            _ => None,
+        };
+        (leaf.pattern.term, readings, halted)
+    })
+    .collect()
+}
+
+/// `a(k()) => c(k(), k())`, the binding of `X` written twice (the shape of control c250, whose
+/// second step writes its bound list twice). Each element `x` of `k()` steps to `c(x, x)`, and
+/// `c(k(), k())` also holds `c(x, y)` for two elements of `k()` where it has two: the built term
+/// holds every successor in every reading, so the step rests on no count, and only the end's
+/// claim that each element of `c(k(), k())` is reached rests on `k()`'s at most one value
+/// (ruling a8, which sites ask t400: the end, not the step). So the binding's count is carried
+/// to the end beside the written `c`'s. Default mode ends at `c(k(), k())` recording
+/// `one-value`; a strict run with nothing named stops at the end leaf, at `End`; a strict run
+/// naming `functional-axiom`, which answers the written `c` alone, still stops there at
+/// constructor-term-value-count, which only the duplicated binding owes; naming `one-value` too
+/// ends at `c(k(), k())`. Contrast: `o(k()) => t(k())` writes the binding once, so a strict run
+/// naming `functional-axiom` ends at `t(k())` asking nothing of `k()`.
+#[test]
+fn a_binding_the_right_side_writes_twice_owes_its_count_at_the_end_not_the_step() {
+    use k_rust_backend::rewrite::OpenPointAt;
+    let definition = definition_of(DUPLICATE_TEXT);
+    let end = internal_term(&definition, "c{}(k{}(), k{}())");
+    let functional = "kk:t397-functional-attribute-alone#functional-axiom";
+    let start = "a{}(k{}())";
+
+    let default = placed_leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    for named_ids in [&[][..], &[functional][..]] {
+        let strict = placed_leaves(&definition, start, ReadingMode::Strict, named(named_ids));
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some((point, OpenPointAt::End)))]
+                if *term == end && point == POINT && !one_value(readings)),
+            "{named_ids:?}: {strict:#?}"
+        );
+    }
+    let granted = placed_leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        named(&[functional, "kk:t400-ctor-functional#one-value"]),
+    );
+    assert!(
+        matches!(granted.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{granted:#?}"
+    );
+
+    let once = placed_leaves(
+        &definition,
+        "o{}(k{}())",
+        ReadingMode::Strict,
+        named(&[functional]),
+    );
+    assert!(
+        matches!(once.as_slice(), [(term, readings, None)]
+            if *term == internal_term(&definition, "t{}(k{}())") && !one_value(readings)),
+        "{once:#?}"
+    );
+}
+
+/// `pr(X) => t(X)` whose `requires` uses `X` too: the predicate is no union over `k()`'s
+/// elements (`\equals(p(P), a)` states each element of `p(P)` is `a`), so whether the rule
+/// applies to `pr(k())` is decided of the instance only where `k()` denotes at most one element:
+/// the step itself rests on the count, and a strict run naming `functional-axiom` stops there,
+/// at `Step`, naming constructor-term-value-count. The contrast is
+/// [`a_binding_the_right_side_writes_twice_owes_its_count_at_the_end_not_the_step`]'s `a(k())`,
+/// whose binding no predicate uses and which stops at `End`.
+#[test]
+fn a_binding_a_requires_uses_owes_its_count_at_the_step() {
+    use k_rust_backend::rewrite::OpenPointAt;
+    let definition = definition_of(DUPLICATE_TEXT);
+    let strict = placed_leaves(
+        &definition,
+        "pr{}(k{}())",
+        ReadingMode::Strict,
+        named(&["kk:t397-functional-attribute-alone#functional-axiom"]),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some((point, OpenPointAt::Step)))]
+            if *term == internal_term(&definition, "pr{}(k{}())")
+                && point == POINT
+                && !one_value(readings)),
         "{strict:#?}"
     );
 }

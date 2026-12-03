@@ -22,7 +22,14 @@
 //! either. It may kill, where the baseline reaches what the waiver states ([`waived_at_reaches`]):
 //! the waiver then says what the baseline is, so the difference is no longer ambiguous, and a
 //! mutant whose ends differ and still miss the ruling is told apart from the specification; one
-//! whose ends meet the ruling is a candidate fix, never a kill ([`ruling_verdict`]). No run
+//! whose ends meet the ruling is a candidate fix, never a kill ([`ruling_verdict`]). A baseline
+//! that ends in a ticket (an end the flow declares [`INCOMPLETE`]) is no reference, so it kills
+//! nothing whatever its expectation says (kink-campaign's ticket rule makes its pairs unknown,
+//! `crate::results::BaselineRunner`), but by this same exception:
+//! where the case states a value and the waiver's `reaches` the ticket, the ruling is the
+//! reference, a mutant value off it is killed and one that meets it a candidate fix; and a mutant
+//! whose own ends are at a ticket is never killed there (`search::waived`; a8's ruling,
+//! 2026-12-01: a ticket answer is never a kill). No run
 //! depends on an expectation: it is in no digest, no cache key
 //! and no stored record (a lock's `[run]` section states each verdict as an output,
 //! `[[run.program]]`, and no run reads it, `crate::lock`), and it is checked again by every
@@ -544,6 +551,27 @@ fn unticketed(index: usize, item: &str) -> String {
     )
 }
 
+/// The incomplete end an end of declared class `class` is of, `(end, ticket)`, where it is one of
+/// an end `incomplete` says the flow declares incomplete: a refusal at such an end, or an end of
+/// several refusals each at such an end, named by the first in the order written. Where one of
+/// several refusals is not at an incomplete end, the definition refuses the program there
+/// (`crate::declared_ends`), and the end is judged by its refusals, so it is none. Every reader of
+/// a side's ticket asks this: a baseline's ([`with_declared`], the row's [`INCOMPLETE`]) and a
+/// mutant's (`search::waived`: a ticket answer is never a kill), so the two read one rule.
+pub(crate) fn incomplete_end<'c>(
+    class: &'c DeclaredEnd,
+    incomplete: &dyn Fn(&str) -> bool,
+) -> Option<(&'c String, &'c Option<String>)> {
+    match class {
+        DeclaredEnd::Refused { item, text, .. } => incomplete(item).then_some((item, text)),
+        DeclaredEnd::Several { ends } => ends
+            .first()
+            .filter(|_| ends.iter().all(|(item, _)| incomplete(item)))
+            .map(|(item, text)| (item, text)),
+        _ => None,
+    }
+}
+
 /// `row`, a program row whose `ends` are the summaries of `baseline`'s ends, with each end at
 /// which no rule applies given its declared class (`crate::evidence`, "Declared ends"), and with
 /// `declared_end`, `{finding, detail}`, where those classes are a finding: an end of class
@@ -624,19 +652,9 @@ pub(crate) fn with_declared(
     for (index, class) in asked.into_iter().zip(&declared) {
         class.annotate(&mut row["ends"][index]);
         // The first end of the run that is of an incomplete end: on that path the definition
-        // gives the program no value yet, so the program covers nothing (`crate::results::covers`).
-        // An end of several refusals is one only where every refusal there is of an incomplete
-        // end: where one is not, the definition refuses the program there (`crate::declared_ends`),
-        // and the end is judged by its refusals. It names the first, in the order written.
-        let silent = match class {
-            DeclaredEnd::Refused { item, text, .. } => incomplete(item).then_some((item, text)),
-            DeclaredEnd::Several { ends } => ends
-                .first()
-                .filter(|_| ends.iter().all(|(item, _)| incomplete(item)))
-                .map(|(item, text)| (item, text)),
-            _ => None,
-        };
-        if let Some((item, text)) = silent
+        // gives the program no value yet, so the program covers nothing
+        // (`crate::results::covers`), and kink-campaign's ticket rule makes its pairs unknown.
+        if let Some((item, text)) = incomplete_end(class, &incomplete)
             && row.get(INCOMPLETE).is_none_or(Value::is_null)
         {
             row[INCOMPLETE] = json!({"end": item, "ticket": text});

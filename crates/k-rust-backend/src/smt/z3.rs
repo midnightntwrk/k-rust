@@ -101,8 +101,8 @@ use z3::{
 };
 
 use super::{
-    APPROXIMATE_MODEL_REASON, ModelResult, Satisfiability, SmtBudget, SmtError, SmtPrelude,
-    SmtSolver, TranslatedQuery, Validity,
+    APPROXIMATE_MODEL_REASON, ModelResult, Occurrences, Satisfiability, SmtBudget, SmtError,
+    SmtPrelude, SmtSolver, TranslatedQuery, Validity,
 };
 use crate::{
     model::ModelQuery,
@@ -1111,6 +1111,87 @@ fn normalize_integer(rendered: &str) -> Option<String> {
         .map(|value| (-value).to_string())
 }
 
+/// The verdict of a query whose translation named each constructor application whose at most
+/// one value rests on a reading by its identity (`Occurrences::Shared`), with the readings that
+/// naming owes (`TranslatedQuery::shared_owed`), as it stands in every reading (ruling a8, which
+/// sites ask t400 (5')).
+///
+/// One name reads every occurrence of the application as one element, so a refutation
+/// (`refutes`: no model) may rest on it. `fresh` poses the query with a name per occurrence and
+/// no congruence (`Occurrences::Fresh`), which rests on no reading: where it refutes alike, so
+/// does every reading, and nothing is asked. Elsewhere the refutation rests on the readings
+/// owed, which are asked ([`crate::term::ConstructorCountAsks::read`]): a default-mode run takes
+/// and records them, keeping the refutation; a strict run stops at the first it does not name,
+/// and work that withholds them answers no; either keeps `fresh`'s verdict where it is a
+/// refutation of its own, which holds in every reading, and is `unread` otherwise. A `Sat` or
+/// `Contingent` of `fresh` there is no answer in every reading: under `one-value` the one-name
+/// translation, which is then faithful to the count, refutes it, and a caller acting on it
+/// (keeping a branch, reporting a condition satisfiable on part of a state) would keep in
+/// that reading what has no instance, an extra final or a wrong value (ruling a8, which Sat
+/// consumers rest on exactness). Undecided, every such caller leaves the decision open, which
+/// holds in every reading. A verdict of the one-name translation that is no refutation rests
+/// on no name: that translation has fewer models than the other, so it is that one's too.
+///
+/// A scope whose named readings name kk:t400's `at-least-one`
+/// ([`crate::open_point::names_constructor_at_least_one`]) reads the count by the reading
+/// `fresh` poses: a constructor term may denote several elements, and a name per occurrence
+/// lets each occurrence be any one of them, apart from the head and injectivity facts kk:t396
+/// (4) gives under every reading. Where `one-value` alone is owed, `fresh`'s verdict is that
+/// reading's own answer and is kept, without asking `one-value`, which the scope's reading
+/// contradicts: a `Sat` or `Contingent` (`decides`, and refutes nothing) rests on
+/// `at-least-one`, which the scope records (ruling a8 (6)); a refutation holds in every
+/// reading and an undecided verdict rests on none, so neither records anything. Where
+/// kk:t397's `functional-axiom` is owed as well, `fresh` names those applications apart too,
+/// by a reading the scope does not name, and the run answers as above. No run can name
+/// `at-least-one` yet ([`crate::open_point::AT_LEAST_ONE`]); the branch is ready for one.
+fn by_occurrence<T: PartialEq>(
+    shared: Result<(T, crate::term::ConstructorCountAsks), SmtError>,
+    refutes: impl Fn(&T) -> bool,
+    decides: impl Fn(&T) -> bool,
+    unread: impl FnOnce(String) -> T,
+    fresh: impl FnOnce() -> Stoppable<Result<(T, crate::term::ConstructorCountAsks), SmtError>>,
+) -> Stoppable<Result<T, SmtError>> {
+    let (verdict, owed) = match shared {
+        Ok((verdict, owed)) if refutes(&verdict) && !owed.owes_nothing() => (verdict, owed),
+        shared => return Ok(shared.map(|(verdict, _)| verdict)),
+    };
+    let weaker = fresh()?;
+    if weaker.as_ref().is_ok_and(|(weaker, _)| *weaker == verdict) {
+        return Ok(Ok(verdict));
+    }
+    let at_least_one =
+        owed.owes_one_value_alone() && crate::open_point::names_constructor_at_least_one();
+    let weaker = match weaker {
+        Ok((weaker, _)) if at_least_one => {
+            if refutes(&weaker) || !decides(&weaker) {
+                // Rests on no reading; still an answered point, so that no cache serves it to
+                // a scope that reads `one-value` (`crate::open_point::answered`).
+                crate::open_point::holds_in_every_reading();
+            } else {
+                let read = crate::open_point::reads_constructor_at_least_one();
+                debug_assert!(read, "a scope that names `at-least-one` takes it");
+            }
+            return Ok(Ok(weaker));
+        }
+        weaker => weaker,
+    };
+    if owed.read() {
+        return Ok(Ok(verdict));
+    }
+    Ok(Ok(match weaker {
+        Ok((weaker, _)) if refutes(&weaker) => weaker,
+        Ok(_) => unread(
+            "the refutation rests on a constructor term's one value, not read, and the query \
+             with a name per occurrence refutes nothing"
+                .to_owned(),
+        ),
+        Err(error) => unread(format!(
+            "the refutation rests on a constructor term's one value, not read, and the query \
+             with a name per occurrence was not posed: {error:?}"
+        )),
+    }))
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ValiditySubquery {
     Base,
@@ -1292,18 +1373,37 @@ impl Z3Solver {
         }
         #[cfg(test)]
         self.preparation_count.fetch_add(1, Ordering::Relaxed);
-        let query = match self.prelude.query(known, substitution, checked, true)? {
-            Ok(query) => query,
-            Err(error) => return Ok(Err(error.into())),
+        let validity = |occurrences| -> Stoppable<Result<(Validity, _), SmtError>> {
+            let query =
+                match self
+                    .prelude
+                    .query_naming(known, substitution, checked, true, occurrences)?
+                {
+                    Ok(query) => query,
+                    Err(error) => return Ok(Err(error.into())),
+                };
+            let checked_text = query.checked().to_string();
+            let answer = decide_validity(|subquery| match subquery {
+                ValiditySubquery::Base => self.solve_query(&query, None),
+                ValiditySubquery::Positive => self.solve_query(&query, Some(&checked_text)),
+                ValiditySubquery::Negative => {
+                    self.solve_query(&query, Some(&format!("(not {checked_text})")))
+                }
+            })?;
+            Ok(answer.map(|answer| (answer, query.shared_owed())))
         };
-        let checked_text = query.checked().to_string();
-        let mut answer = decide_validity(|subquery| match subquery {
-            ValiditySubquery::Base => self.solve_query(&query, None),
-            ValiditySubquery::Positive => self.solve_query(&query, Some(&checked_text)),
-            ValiditySubquery::Negative => {
-                self.solve_query(&query, Some(&format!("(not {checked_text})")))
-            }
-        })?;
+        let mut answer = by_occurrence(
+            validity(Occurrences::Shared)?,
+            |answer| {
+                matches!(
+                    answer,
+                    Validity::Valid | Validity::Refuted | Validity::InconsistentGroundTruth
+                )
+            },
+            |answer| !matches!(answer, Validity::Unknown(_)),
+            Validity::Unknown,
+            || validity(Occurrences::Fresh),
+        )?;
         if allow_observation_aliases
             && matches!(&answer, Ok(Validity::Unknown(_)))
             && self.prove_with_observation_aliases(known, substitution, checked)?
@@ -1432,11 +1532,27 @@ impl Z3Solver {
             crate::provided_hooks::capture(|| -> Stoppable<Result<Satisfiability, SmtError>> {
                 #[cfg(test)]
                 self.preparation_count.fetch_add(1, Ordering::Relaxed);
-                let query = match self.prelude.query(predicates, substitution, &[], false)? {
-                    Ok(query) => query,
-                    Err(error) => return Ok(Err(error.into())),
+                let sat = |occurrences| -> Stoppable<Result<(Satisfiability, _), SmtError>> {
+                    let query = match self.prelude.query_naming(
+                        predicates,
+                        substitution,
+                        &[],
+                        false,
+                        occurrences,
+                    )? {
+                        Ok(query) => query,
+                        Err(error) => return Ok(Err(error.into())),
+                    };
+                    let answer = self.solve_query(&query, None)?;
+                    Ok(answer.map(|answer| (answer, query.shared_owed())))
                 };
-                self.solve_query(&query, None)
+                by_occurrence(
+                    sat(Occurrences::Shared)?,
+                    |answer| *answer == Satisfiability::Unsat,
+                    |answer| !matches!(answer, Satisfiability::Unknown(_)),
+                    Satisfiability::Unknown,
+                    || sat(Occurrences::Fresh),
+                )
             });
         let answer = answer?;
         // As in `check_predicates_inner`: an answer that answered an open point is not kept.
@@ -1464,11 +1580,30 @@ impl Z3Solver {
             .cloned()
             .chain(predicates.iter().flat_map(Predicate::free_variables))
             .collect::<BTreeSet<_>>();
-        let query = match self.prelude.query(predicates, substitution, &[], false)? {
-            Ok(query) => query,
-            Err(error) => return Ok(Err(error.into())),
+        // An `Unsat` is a refutation and may rest on a constructor term's one value, as in
+        // `is_sat` (`by_occurrence`). The query naming each occurrence apart is approximate, so
+        // its model is no K valuation: where it is satisfiable the answer is `Unknown`.
+        let model = |occurrences| -> Stoppable<Result<(ModelResult, _), SmtError>> {
+            let query = match self.prelude.query_naming(
+                predicates,
+                substitution,
+                &[],
+                false,
+                occurrences,
+            )? {
+                Ok(query) => query,
+                Err(error) => return Ok(Err(error.into())),
+            };
+            let answer = self.solve_model(&query, &variables)?;
+            Ok(answer.map(|answer| (answer, query.shared_owed())))
         };
-        self.solve_model(&query, &variables)
+        by_occurrence(
+            model(Occurrences::Shared)?,
+            |answer| *answer == ModelResult::Unsat,
+            |answer| !matches!(answer, ModelResult::Unknown(_)),
+            ModelResult::Unknown,
+            || model(Occurrences::Fresh),
+        )
     }
 }
 
@@ -1637,6 +1772,456 @@ mod tests {
         );
         let other = with_prelude(&definition, "(assert false)").unwrap();
         assert_eq!(cause(other.is_sat(&q, &s)), Err(INCONSISTENT));
+    }
+
+    /// `c` is a constructor no sentence states one value of, so its at most one value rests on
+    /// kk:t400's `one-value`; `f` is a total function, whose at most one value is its own; `p`
+    /// is a total function to `Bool` the solver reads by congruence alone.
+    const OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol f{}() : SortS{} [function{}(), total{}()]
+            symbol p{}(SortS{}) : SortBool{} [function{}(), total{}()]
+        endmodule []"#;
+
+    /// `¬(p(t) = true) ∧ ¬(p(t) = false)`, two atoms over two occurrences of `t`.
+    fn neither(definition: &BackendDefinition, t: &str) -> Vec<Predicate> {
+        let p = term(definition, &format!("p{{}}({t})"));
+        ["true", "false"]
+            .into_iter()
+            .map(|value| {
+                Predicate::Not(Arc::new(Predicate::Equals(
+                    term(definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#)),
+                    p.clone(),
+                )))
+            })
+            .collect()
+    }
+
+    /// ruling a8, which sites ask t400 (5'): `¬(p(c) = true) ∧ ¬(p(c) = false)` is refuted
+    /// only by reading both occurrences of `c()` as one element. Under `at-least-one` `c()` may
+    /// denote two elements `p` takes apart, `p(c())` is then `{true, false}`, equal to neither,
+    /// and both atoms hold: the refutation rests on `one-value`, and the query naming each
+    /// occurrence apart is satisfiable. Neither answer holds in every reading, so a caller that
+    /// keeps a branch on `Sat` must not get one (ruling a8, which Sat consumers rest on
+    /// exactness): a strict run stops at the count and the query is undecided; work that
+    /// withholds the point leaves it undecided, stopping nowhere; a default run refutes it,
+    /// dropping the branch, and records `one-value`. Its contrast differs only in the operand:
+    /// over `f()`, a function's application of at most one value whatever a constructor's
+    /// count, the query is refuted asking nothing. The withholding answer is not served to the
+    /// default run that follows on the same solver.
+    #[test]
+    fn a_refutation_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let constructor = neither(&definition, "c{}()");
+        let function = neither(&definition, "f{}()");
+
+        {
+            let withheld = ReadingScope::withholding();
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
+            assert_eq!(withheld.opened(), None);
+            assert!(withheld.readings().is_empty());
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+            );
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(solver.is_sat(&function, &s), Ok(Ok(Satisfiability::Unsat)));
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unsat))
+            );
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
+    }
+
+    /// The contrasts of the refutation above, each a query over `c()` that differs in what its
+    /// answer rests on, and asks nothing in a strict run. `p(c()) = true` reads one occurrence:
+    /// it is satisfiable by either naming, a `Sat` that rests on no count. `B = true ∧
+    /// B = false ∧ p(c()) = true` is refuted by the query naming each occurrence apart too, a
+    /// refutation that holds in every reading.
+    #[test]
+    fn a_verdict_the_query_naming_occurrences_apart_shares_asks_no_count() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let holds = equals("p{}(c{}())", r#"\dv{SortBool{}}("true")"#);
+        let contradicted = [
+            equals("B:SortBool{}", r#"\dv{SortBool{}}("true")"#),
+            equals("B:SortBool{}", r#"\dv{SortBool{}}("false")"#),
+            holds.clone(),
+        ];
+        for (query, answer) in [
+            (vec![holds], Satisfiability::Sat),
+            (contradicted.to_vec(), Satisfiability::Unsat),
+        ] {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(solver.is_sat(&query, &s), Ok(Ok(answer)));
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+    }
+
+    /// The validity form of the refutation above: under `¬(p(c) = true)`, `p(c) = false` is
+    /// valid only where both occurrences of `c()` are one element. The query naming each
+    /// occurrence apart finds it contingent, which `one-value` refutes, so a strict run stops at
+    /// the count and leaves it undecided; a default run finds it valid and records `one-value`.
+    /// Over `f()` it is valid asking nothing.
+    #[test]
+    fn a_validity_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let split = |t: &str| {
+            let mut atoms = neither(&definition, t);
+            let Predicate::Not(not_false) = atoms.pop().unwrap() else {
+                unreachable!()
+            };
+            (atoms, vec![(*not_false).clone()])
+        };
+        let (known, checked) = split("c{}()");
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(matches!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Unknown(_)))
+            ));
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+            );
+        }
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
+        let (known, checked) = split("f{}()");
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            solver.check_predicates(&known, &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(strict.opened(), None);
+    }
+
+    /// ruling a8 (6): a scope whose named readings name kk:t400's `at-least-one` reads the count
+    /// by the query naming each occurrence apart, that reading's own query. The refutation of
+    /// `¬(p(c) = true) ∧ ¬(p(c) = false)` rests on `one-value`, which the scope contradicts;
+    /// under `at-least-one` `c()` may denote two elements `p` takes apart, and the query is
+    /// satisfiable. In a strict and a default run alike it is `Sat`, its validity form under
+    /// `¬(p(c) = true)` is `Contingent`, the run records `at-least-one` and stops nowhere. The
+    /// contrasts differ only in the reading the scope takes: work that withholds the point,
+    /// inside such a run, takes none and leaves both undecided; a strict run naming nothing
+    /// stops at the count, undecided too; a default run naming nothing refutes the query and
+    /// records `one-value`, the named runs' answers not served to it on the same solver.
+    #[test]
+    fn a_scope_naming_at_least_one_keeps_the_answer_of_the_query_naming_occurrences_apart() {
+        use crate::open_point::{
+            AT_LEAST_ONE, NamedReadings, ONE_VALUE, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let constructor = neither(&definition, "c{}()");
+        let mut known = constructor.clone();
+        let Predicate::Not(not_false) = known.pop().unwrap() else {
+            unreachable!()
+        };
+        let checked = vec![(*not_false).clone()];
+        // No run can name the reading yet (`NamedReadings::from_ids` refuses it: krust's other
+        // sites at the point compute by `one-value`), so the scope is built past that check. A
+        // change that lets a run name it moves this pin, and the test should then name it so.
+        let id = "kk:t400-ctor-functional#at-least-one";
+        assert!(matches!(
+            NamedReadings::from_ids(&[id]),
+            Err(crate::open_point::NamedReadingError::NoCodePath { .. })
+        ));
+        let undecided = |solver: &Z3Solver| {
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
+            assert!(matches!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Unknown(_)))
+            ));
+        };
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let run = ReadingScope::enter_named(mode, NamedReadings::unchecked(&[AT_LEAST_ONE]));
+            {
+                let withheld = ReadingScope::withholding();
+                undecided(&solver);
+                assert_eq!(withheld.opened(), None);
+                assert!(withheld.readings().is_empty());
+            }
+            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Contingent))
+            );
+            assert_eq!(run.opened(), None, "{mode:?}");
+            assert_eq!(run.readings(), [AT_LEAST_ONE], "{mode:?}");
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            undecided(&solver);
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+            );
+            assert!(strict.readings().is_empty());
+        }
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            solver.is_sat(&constructor, &s),
+            Ok(Ok(Satisfiability::Unsat))
+        );
+        assert_eq!(
+            solver.check_predicates(&known, &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(default.readings(), [ONE_VALUE]);
+    }
+
+    /// `\equals(φ, φ)` is `\top` whatever φ denotes, so `\equals(c(), c())` and
+    /// `\equals(p(c()), p(c()))` are valid in a strict run asking nothing (ruling a8 (a)). The
+    /// contrast differs only in the cause: `p(c()) = true` under the known `p(c()) = true` reads
+    /// two occurrences of `c()`, which may be two elements, so it is valid only under
+    /// `one-value`: the run stops at the count and leaves it undecided.
+    #[test]
+    fn an_equality_of_a_pattern_with_itself_is_valid_asking_no_count() {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        for side in ["c{}()", "p{}(c{}())"] {
+            let side = term(&definition, side);
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(
+                solver.check_predicates(&[], &s, &[Predicate::Equals(side.clone(), side)]),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+        let holds = Predicate::Equals(
+            term(&definition, "p{}(c{}())"),
+            term(&definition, r#"\dv{SortBool{}}("true")"#),
+        );
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(matches!(
+            solver.check_predicates(
+                std::slice::from_ref(&holds),
+                &s,
+                std::slice::from_ref(&holds)
+            ),
+            Ok(Ok(Validity::Unknown(_)))
+        ));
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        );
+    }
+
+    /// `c`, `d` and `e` are constructors no sentence states one value of; a written sentence
+    /// states `c` and `d` apart, and none states `e` apart from `c`.
+    const APART_OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol d{}() : SortS{} [constructor{}()]
+            symbol e{}() : SortS{} [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
+        endmodule []"#;
+
+    /// The translation that names each occurrence apart (`Occurrences::Fresh`, ruling a8): two
+    /// occurrences of `c()` may be one element (`X = c() ∧ Y = c() ∧ X = Y` is satisfiable) or
+    /// two (`X = c() ∧ Y = c() ∧ ¬(X = Y)` is too), never an index that fixes either. An
+    /// occurrence of `c()` and one of `d()`, which a written sentence states apart, are apart
+    /// (`X = c() ∧ X = d()` is unsatisfiable); one of `c()` and one of `e()`, apart by
+    /// `constructor{}()`'s reading alone, are left unrelated (satisfiable), the contrast that
+    /// differs only in the written sentence.
+    #[test]
+    fn a_fresh_translation_lets_two_occurrences_coincide_and_keeps_written_apartness() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(APART_OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let fresh = |predicates: &[Predicate]| {
+            let query = solver
+                .prelude
+                .query_naming(
+                    predicates,
+                    &Substitution::new(),
+                    &[],
+                    false,
+                    Occurrences::Fresh,
+                )
+                .unwrap()
+                .unwrap();
+            solver.solve_query(&query, None).unwrap().unwrap()
+        };
+        let x_c = equals("X:SortS{}", "c{}()");
+        let y_c = equals("Y:SortS{}", "c{}()");
+        let same = equals("X:SortS{}", "Y:SortS{}");
+        assert_eq!(
+            fresh(&[x_c.clone(), y_c.clone(), same.clone()]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_c.clone(), y_c, Predicate::Not(Arc::new(same))]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_c.clone(), equals("X:SortS{}", "d{}()")]),
+            Satisfiability::Unsat
+        );
+        assert_eq!(
+            fresh(&[x_c, equals("X:SortS{}", "e{}()")]),
+            Satisfiability::Sat
+        );
+    }
+
+    /// [`APART_OCCURRENCE_TEXT`] with two unary constructors, `w` whose no confusion with itself
+    /// a written sentence states (form F3), and `v` of which none does.
+    const ONE_WAY_OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol d{}() : SortS{} [constructor{}()]
+            symbol w{}(SortS{}) : SortS{} [constructor{}()]
+            symbol v{}(SortS{}) : SortS{} [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
+            axiom{} \implies{SortS{}}(\and{SortS{}}(w{}(X:SortS{}), w{}(Y:SortS{})), w{}(\and{SortS{}}(X:SortS{}, Y:SortS{}))) []
+        endmodule []"#;
+
+    /// The translation that names each occurrence apart keeps a free constructor's written
+    /// injectivity (kk:t396-ctor-attribute-alone (4), ruling a8): two occurrences of `w` may be
+    /// one element only where their arguments are, so `X = w(c()) ∧ X = w(d())`, with `c()` and
+    /// `d()` written apart, is unsatisfiable. The same of `v`, whose injectivity only
+    /// `constructor{}()`'s reading states, is satisfiable: the contrast that differs only in the
+    /// written sentence.
+    #[test]
+    fn a_fresh_translation_keeps_written_injectivity_of_a_constructor() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(ONE_WAY_OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let fresh = |predicates: &[Predicate]| {
+            let query = solver
+                .prelude
+                .query_naming(
+                    predicates,
+                    &Substitution::new(),
+                    &[],
+                    false,
+                    Occurrences::Fresh,
+                )
+                .unwrap()
+                .unwrap();
+            solver.solve_query(&query, None).unwrap().unwrap()
+        };
+        for (constructor, expected) in [("w", Satisfiability::Unsat), ("v", Satisfiability::Sat)] {
+            assert_eq!(
+                fresh(&[
+                    equals("X:SortS{}", &format!("{constructor}{{}}(c{{}}())")),
+                    equals("X:SortS{}", &format!("{constructor}{{}}(d{{}}())")),
+                ]),
+                expected,
+                "{constructor}"
+            );
+        }
+        // At a variable argument, and below another occurrence of `w`.
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "w{}(Z:SortS{})"),
+                equals("X:SortS{}", "w{}(c{}())"),
+                equals("Z:SortS{}", "d{}()"),
+            ]),
+            Satisfiability::Unsat
+        );
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "w{}(w{}(c{}()))"),
+                equals("X:SortS{}", "w{}(w{}(d{}()))"),
+            ]),
+            Satisfiability::Unsat
+        );
+        // Two occurrences of `w(c())` may still be one element or two.
+        let x_wc = equals("X:SortS{}", "w{}(c{}())");
+        let y_wc = equals("Y:SortS{}", "w{}(c{}())");
+        let same = equals("X:SortS{}", "Y:SortS{}");
+        assert_eq!(
+            fresh(&[x_wc.clone(), y_wc.clone(), same.clone()]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_wc, y_wc, Predicate::Not(Arc::new(same))]),
+            Satisfiability::Sat
+        );
     }
 
     /// HM-40a3: a typed answer reports the provided hooks its preparation read to every claim
@@ -2587,10 +3172,12 @@ mod tests {
     fn a_rejected_script_the_translation_wrote_by_itself_is_a_defect_of_k_rust() {
         let definition = definition();
         let solver = Z3Solver::new(&definition).unwrap();
+        // Two variables: `U = U` is `\top` and writes no sort.
         let undeclared = Term::variable(Variable::new("U", Sort::simple("SortUndeclared")));
+        let other = Term::variable(Variable::new("W", Sort::simple("SortUndeclared")));
         assert!(every_query_is_rejected(
             &solver,
-            &[Predicate::Equals(undeclared.clone(), undeclared)]
+            &[Predicate::Equals(undeclared, other)]
         ));
     }
 
@@ -2868,11 +3455,12 @@ mod tests {
             Ok(Ok(ModelResult::Unsat))
         );
 
-        let opaque = Variable::new("Y", Sort::simple("SortS"));
-        let opaque_term = Term::variable(opaque.clone());
+        // Two variables: `Y = Y` is `\top` and names no variable.
+        let opaque_term = Term::variable(Variable::new("Y", Sort::simple("SortS")));
+        let other = Term::variable(Variable::new("Z", Sort::simple("SortS")));
         assert_eq!(
             solver.get_model(&ModelQuery::for_solver_tests(
-                &[Predicate::Equals(opaque_term.clone(), opaque_term)],
+                &[Predicate::Equals(opaque_term, other)],
                 &Substitution::new(),
             )),
             Ok(Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into())))
@@ -5253,7 +5841,7 @@ mod tests {
     ) -> (
         Validity,
         Vec<crate::open_point::ParameterReading>,
-        Option<crate::open_point::OpenPoint>,
+        Option<crate::open_point::OpenPoints>,
     ) {
         let checked = Predicate::Equals(
             term(definition, r#"p{}(\dv{SortInt{}}("4"))"#),

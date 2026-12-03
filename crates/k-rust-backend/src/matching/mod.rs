@@ -462,6 +462,76 @@ pub(crate) fn instance_one_value_owing(
     instance_one_value_owing_at(rule, substitution).map(|(resting, _)| resting)
 }
 
+/// The variables `rule`'s right side writes more than once in its terms and that no predicate
+/// of the rule uses ([`crate::rule::ComputedRuleAttributes::hookless_repeated`] less the
+/// variables of its predicates).
+///
+/// At a rewrite step the instance with `P` written for such an `X` (`pair(P, P)`) holds the
+/// instance (`pair(x, x)` at each element `x` of `P`) in every reading of `P`'s count: a step
+/// `a => b` states that each element of `a` has a successor among the elements of `b`, which
+/// a larger `b` still states. So the step owes nothing on `P`'s count; what rests on it is a
+/// claim that each element of the built term is reached, or a count of states, where the run
+/// asks it ([`repeated_binding_count`], `rewrite::step::OwedCount`; ruling a8, which sites ask
+/// t400: the end, not the step). A predicate's use is no such union (`\equals(p(P), a)`), and
+/// an equation's instance is an equality, not a step, so neither is here.
+pub(crate) fn repeated_in_right_side_alone(rule: &crate::rule::RewriteRule) -> BTreeSet<Variable> {
+    let repeated = &rule.computed_attributes.hookless_repeated;
+    if repeated.is_empty() {
+        return BTreeSet::new();
+    }
+    let in_predicates = predicate_variables(rule);
+    repeated
+        .iter()
+        .filter(|variable| !in_predicates.contains(*variable))
+        .cloned()
+        .collect()
+}
+
+/// [`instance_one_value_owing`] at a rewrite step of `rule`: a binding of a variable the right
+/// side writes more than once and no predicate uses ([`repeated_in_right_side_alone`]) still
+/// misses a fact no constructor reading gives, but owes the step none of its constructors'
+/// readings: the run carries them ([`repeated_binding_count`]).
+pub(crate) fn step_instance_one_value_owing(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
+    instance_one_value_owing_carrying(rule, substitution, &repeated_in_right_side_alone(rule))
+        .map(|(resting, _)| resting)
+}
+
+/// What a rewrite step of `rule` under `substitution` adds to the count its successor owes
+/// through the bindings of the variables its right side writes more than once and no predicate
+/// uses ([`repeated_in_right_side_alone`]), asking nothing: the readings of the constructors
+/// those bindings hold whose at most one value rests on one
+/// (`term::ConstructorCountAsks::of_symbol`). Under `at-least-one` the copies of such a binding
+/// may name different elements, so the built term may hold elements no step reaches; the claim
+/// that each one is reached rests on the count, asked where the run makes it
+/// (`rewrite::step::carry_owed_count`). `None` where nothing is owed.
+pub(crate) fn repeated_binding_count(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Option<crate::term::WrittenSelectedCount> {
+    let carried = repeated_in_right_side_alone(rule);
+    let mut asks = crate::term::ConstructorCountAsks::default();
+    for (variable, value) in substitution.iter() {
+        if !carried.contains(variable) || variable.kind != crate::term::VariableKind::Element {
+            continue;
+        }
+        let mut pending = vec![value];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                asks = asks.join(crate::term::ConstructorCountAsks::of_symbol(
+                    &symbol.attributes,
+                ));
+            }
+            pending.extend(crate::term::immediate_children(term.kind()));
+        }
+    }
+    asks.owed_count()
+}
+
 /// What an instance of an equation owes of the constructor counts its bindings rest on
 /// ([`instance_one_value_owing`]), for an attempt that asks them only where its outcome rests on
 /// them (`simplify::apply_equation_instance`).
@@ -560,6 +630,17 @@ fn instance_one_value_owing_at<'s>(
     rule: &crate::rule::RewriteRule,
     substitution: &'s Substitution,
 ) -> Result<(Vec<std::sync::Arc<crate::term::Symbol>>, Vec<&'s Variable>), MissingFact> {
+    instance_one_value_owing_carrying(rule, substitution, &BTreeSet::new())
+}
+
+/// [`instance_one_value_owing_at`], where the bindings of `carried` are checked for a fact no
+/// constructor reading gives but owe none of their constructors' readings
+/// ([`step_instance_one_value_owing`]).
+fn instance_one_value_owing_carrying<'s>(
+    rule: &crate::rule::RewriteRule,
+    substitution: &'s Substitution,
+    carried: &BTreeSet<Variable>,
+) -> Result<(Vec<std::sync::Arc<crate::term::Symbol>>, Vec<&'s Variable>), MissingFact> {
     let mut in_predicates = None::<BTreeSet<Variable>>;
     let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
     let mut owing = Vec::new();
@@ -577,6 +658,9 @@ fn instance_one_value_owing_at<'s>(
             continue;
         }
         let owed = missing_one_value_owing(value)?;
+        if carried.contains(variable) {
+            continue;
+        }
         if !owed.is_empty() {
             owing.push(variable);
         }
@@ -2299,6 +2383,20 @@ impl<'a> Matcher<'a> {
                 }
                 return self.conclude_past_overloads(Ok(()), move || pairs);
             }
+            // A free constructor against a function or `anywhere{}()` application at which no
+            // equation applies, outside kk:t818-kore-anywhere-apart's scope (its (7)), is apart
+            // by no sentence (`unvalued_head_clash`). Below the decomposition the problem is
+            // undecided in every reading of the family: where its reading gives the injectivity
+            // the match rests on that unstated apartness, and where it does not the two
+            // applications may meet at other arguments, which nothing decides either. So no
+            // reading is asked or recorded, and the problem is not handed to a solver as a
+            // tentative remainder: it names the fact no sentence states.
+            if let Some(fact) = self.unvalued_clash.take() {
+                return (
+                    MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                    Bindings::Forced,
+                );
+            }
             self.tentative_arguments = true;
         }
         self.conclude_past_overloads(result, original)
@@ -2538,12 +2636,17 @@ impl<'a> Matcher<'a> {
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
-    /// rules, separated with nothing read, is not one.
+    /// rules, separated with nothing read, is not one; nor is an overloaded constructor against
+    /// an `anywhere{}()` symbol's application, a clash built without asking the family's row
+    /// (`head::overloaded_constructor_against_anywhere_symbol`).
     fn separated_by_overload_row(&self, reason: &FailReason) -> bool {
         let FailReason::DifferentSymbols(clash) = reason else {
             return false;
         };
         let (left, right) = (clash.left(), clash.right());
+        if crate::term::head::overloaded_constructor_against_anywhere_symbol(left, right) {
+            return false;
+        }
         ruled_overload_family(&[left, right]).is_some()
             || self.overloads_function(left)
             || self.overloads_function(right)
@@ -2988,7 +3091,14 @@ impl<'a> Matcher<'a> {
                 // Separating an application of an overloaded production from another root is
                 // `overload-equal`'s distinctness at uncovered arguments
                 // (kk:t407-overload-uncovered), made only where the family's reading separates them.
-                RootPolicy::Refute(_) if !self.separates_overloaded_roots(&pattern, &subject) => {
+                // No reading of it separates an overloaded constructor from an `anywhere{}()`
+                // symbol's application: that clash is built without asking the family's row, and
+                // `run` holds it as an unstated apartness.
+                RootPolicy::Refute(_)
+                    if !crate::term::head::overloaded_constructor_against_anywhere_symbol(
+                        &pattern, &subject,
+                    ) && !self.separates_overloaded_roots(&pattern, &subject) =>
+                {
                     self.defer(pattern, subject)
                 }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(

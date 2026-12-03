@@ -1,0 +1,20 @@
+[]
+module C4267-FLOATROUND-SIN-ONE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // sn is hooked FLOAT.sin, a function and total, as K's text declares sinFloat (domains.md:1615)
+  hooked-symbol Lblsn{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.sin"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every sn-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblsn{}(K0:SortF{}))) [functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of sn at 1.0, a finite nonzero datum of binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsn{}(\dv{SortF{}}("1.0")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

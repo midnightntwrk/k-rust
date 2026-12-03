@@ -20,8 +20,27 @@ kk:t02-step-successors [ruling.kore] (1) every sentence keeps the one form both 
 and A_200 are both \bottom{SortS{}}(), r is unrestricted, and the closure (2) at SortS{} has r's
 disjunct alone. The element of a (one, stated) steps to the element of b alone, which exists (one,
 stated; result restriction (3)); the element of b is in no left side (a and b share no element,
-stated), so it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
+stated), so it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()},
+under both of t424's readings, the [default_end] below.
+The count of the b-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects b,
+a symbol sentence at SortS{}, a sort other than SortK, with none of the attributes it excludes, and b
+carries functional{}() (the K-shape's marks). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), b's written one-value sentence is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value. Under either the argument above holds.
+Under at-least-one and stated-laws-only together, b's one-value sentence keeps its at-least part alone
+and no other sentence bounds b (SortS{}'s no-junk axiom states no number of b, as KSHAPE3 says of r): it
+may denote two elements v1 and v2, and r's step, which writes b, reaches v1 alone in one model and both
+in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so
+no pattern list gives the finals in every model. The two points part the end only together, so the
+strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(),
+the open set is {t397, t400}). The count is asked at the end, where b is final (C1).
 '''
 
 [[end]]
-finals = ["Lblb{}()"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =["Lblb{}()"]

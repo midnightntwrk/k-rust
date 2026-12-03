@@ -7,7 +7,8 @@ argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 KSHAPE3: the added one-value axioms are of r, k and the total cat, el and nil, at elements; get gains
-none, and none names an element of the index, so the ticket stands.
+none, and none names an element of the index, so no added sentence decides get's value there and
+the end below stands.
 Node COLLSLICE, the LIST increment's gaps: LIST.get at an index that is a \dv of an Int sort whose
 string is no literal of Int.
 The text: c242's sorts and constructors, with cat, el, nil and get declared as there (t405
@@ -38,7 +39,9 @@ the finals are. No step chooses among the elements, so the models do not disagre
 c30-h0-int-not-literal, where a step does (t423 (7) does not hold here), and no reading parts it:
 kk:t03-applied-rule-blocks speaks of a rule that applies, and kk:t400-ctor-functional's at-least-one
 widens what the start denotes but not that the finals are what it denotes. The end is strict.
-kore.k answers KK-WAVE0-S2-HOOK-LIT there today, under a FLOW.toml expectation waiver.
+Since lane COLLRESID kore.k holds the application at a \dv with no Int literal (evCollHeld,
+collRestBy, as rule t815-hook-held at H1's hooks) and gives this end; before it,
+KK-WAVE0-S2-HOOK-LIT under a FLOW.toml expectation waiver.
 '''
 
 [[end]]

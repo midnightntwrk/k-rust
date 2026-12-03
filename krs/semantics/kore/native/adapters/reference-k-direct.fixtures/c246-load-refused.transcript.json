@@ -1,8 +1,0 @@
-[
- {
-  "call": "open",
-  "reply": {
-   "refused": "kore-rpc: Error (ErrorVerify):\n    Error:\n      module 'C246-COLLSLICE-LIST-INDEX-ARG':\n      symbol 'Lblz' declaration (<workdir>/definition.kore 12:10):\n        Cannot define constructor Lblz for hooked sort SortN{}.\nError:\n  module 'C246-COLLSLICE-LIST-INDEX-ARG':\n  symbol 'Lblz' declaration (<workdir>/definition.kore 12:10):\n    Cannot define constructor Lblz for hooked sort SortN{}.\nCreated bug report: kore-rpc.tar.gz\n"
-  }
- }
-]

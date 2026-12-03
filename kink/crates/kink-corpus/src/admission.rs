@@ -696,6 +696,7 @@ fn baseline_only(
         module: &module,
         observation: &d.observation,
         classify: &all_normal,
+        tickets: None,
         tests,
         budget,
     };

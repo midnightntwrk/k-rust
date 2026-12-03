@@ -175,6 +175,7 @@ impl Display for AtSort<'_, HaltReason> {
             HaltReason::Branch {
                 branches,
                 remainder,
+                open,
             } => {
                 let remainder = remainder.as_ref().map(|remainder| {
                     format!(
@@ -199,30 +200,93 @@ impl Display for AtSort<'_, HaltReason> {
                             None => Ok(()),
                         }
                     }
+                }?;
+                // The stop at the branch, and the open point the state's claim rests on where a
+                // strict run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
                 }
             }
-            HaltReason::CutPointRule { rule, next_states } => write!(
-                formatter,
-                "the cut-point rule {rule} applies, with {}",
-                plural(next_states.len(), "next state", "next states")
-            ),
-            HaltReason::TerminalRule { rule } => {
+            HaltReason::CutPointRule {
+                rule,
+                next_states,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the cut-point rule {rule} applies, with {}",
+                    plural(next_states.len(), "next state", "next states")
+                )?;
+                // The user's stop, and the open point the state's claim rests on where a strict
+                // run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::TerminalRule { rule, open: None } => {
                 write!(formatter, "the terminal rule {rule} applied")
             }
+            // The user's stop, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::TerminalRule {
+                rule,
+                open: Some(reason),
+            } => write!(
+                formatter,
+                "the terminal rule {rule} applied; the state reached rests on an open point: {}",
+                reason.at(self.sort)
+            ),
             HaltReason::StopUndecided { rule, reason } => write!(
                 formatter,
                 "the stop condition is undecided at the arrival at {rule}: {reason}"
             ),
-            HaltReason::ProbeDifference { rule, side, reason } => write!(
-                formatter,
-                "the probe found a difference at the point {} {rule}: {reason}",
-                side_word(*side)
-            ),
-            HaltReason::ProbeDone { rule, side } => write!(
-                formatter,
-                "the probe needs nothing more of the path at the point {} {rule}",
-                side_word(*side)
-            ),
+            // The probe's stop, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::ProbeDifference {
+                rule,
+                side,
+                reason,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the probe found a difference at the point {} {rule}: {reason}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::ProbeDone { rule, side, open } => {
+                write!(
+                    formatter,
+                    "the probe needs nothing more of the path at the point {} {rule}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
             HaltReason::ProbeMark { rule, side, reason } => write!(
                 formatter,
                 "the probe latched a difference at the point {} {rule}: {reason}",
@@ -307,9 +371,24 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 }
                 write!(formatter, "):{}", predicate_lines(predicates, self.sort))
             }
-            IndeterminateReason::OpenPoint { rule_id, point } => write!(
+            // At an end the state is reached and kept; only its claim to be reached is open.
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: crate::rewrite::OpenPointAt::End,
+            } => write!(
                 formatter,
-                "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
+                "the state reached through rule {rule_id} is claimed reached only by reading {}, so the run does not claim it",
+                open_halt(*points)
+            ),
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: crate::rewrite::OpenPointAt::Step,
+            } => write!(
+                formatter,
+                "rule {rule_id} stopped at a step depending on {}, so the step gives no successors",
+                open_halt(*points)
             ),
             IndeterminateReason::UnstatedFact {
                 rule_id,
@@ -333,9 +412,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
-            ProofIndeterminateReason::EmptinessOpenPoint { point } => write!(
+            ProofIndeterminateReason::EmptinessOpenPoint { points } => write!(
                 formatter,
-                "whether the state has an instance depends on {point}, taking no reading of it (open-point halt open({point})), so the branch ends at the state"
+                "whether the state has an instance depends on {}, so the branch ends at the state",
+                open_halt(*points)
             ),
             ProofIndeterminateReason::Emptiness(error) => write!(
                 formatter,
@@ -414,11 +494,12 @@ impl Display for SimplificationError {
                 "unsupported hook '{hook}' on constructor-like arguments: {}",
                 crate::registry_rows::refusal_text(hook, reason)
             ),
-            Self::OpenPoint { point, .. } => {
+            Self::OpenPoint { points, .. } => {
                 write!(
                     formatter,
-                    "stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})): {}",
-                    open_point_what(*point)
+                    "stopped at a step depending on {}: {}",
+                    open_halt(*points),
+                    open_point_what(*points)
                 )
             }
             Self::UndecidedPremise { .. } => formatter.write_str(
@@ -519,21 +600,42 @@ impl Display for BuiltinError {
                 formatter,
                 "hook {hook} failed in its provider {provider}: {message}"
             ),
-            Self::OpenPoint { point, .. } => {
+            Self::OpenPoint { points, .. } => {
                 write!(
                     formatter,
-                    "stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})): {}",
-                    open_point_what(*point)
+                    "stopped at a step depending on {}: {}",
+                    open_halt(*points),
+                    open_point_what(*points)
                 )
             }
         }
     }
 }
 
-/// What an evaluation that stopped at a step depending on `point` met there. The arms name the
-/// point constants, so a renamed row fails the build here too.
-fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
+/// What a stop open at `points` depends on, and its halt: at one point, the point, taking no
+/// reading of it (`open(<point>)`); at several, all of them together, since the answer there
+/// parts only if every one takes another reading than the one that restores it
+/// (`open_point::answer_either`), and the halt is open at the set.
+fn open_halt(points: crate::open_point::OpenPoints) -> String {
+    match points.single() {
+        Some(point) => {
+            format!("{point}, taking no reading of it (open-point halt open({point}))")
+        }
+        None => format!(
+            "each of {points} together (the answer parts only if every one of them takes \
+             another reading), taking no reading of any (open-point halt open({points}))"
+        ),
+    }
+}
+
+/// What an evaluation that stopped at a step depending on `points` met there: at one point, what
+/// that point is; at several, the step whose successors depend on them. The arms name the point
+/// constants, so a renamed row fails the build here too.
+fn open_point_what(points: crate::open_point::OpenPoints) -> &'static str {
     use crate::open_point::OpenPoint;
+    let Some(point) = points.single() else {
+        return "a step whose successors depend on the parameters";
+    };
     match point {
         OpenPoint::HOOK_AT_DECLARED_SORT => {
             "a set holding an element twice at a sort not its hook's own"

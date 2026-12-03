@@ -788,7 +788,8 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
         pattern: pattern.clone(),
         reason: IndeterminateReason::OpenPoint {
             rule_id: order.rule.clone(),
-            point: order.point,
+            points: order.point.into(),
+            at: super::OpenPointAt::Step,
         },
     })
 }
@@ -939,7 +940,7 @@ fn blocking_entry<'t>(
             // The emptiness query itself may need a reading the work does not take (a hookless
             // literal, `UndecidedCause::Point`), which no stop marks.
             let unread = match emptiness {
-                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point.into()),
                 Refutation::Undecided(UndecidedCause::Solver(_))
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
@@ -969,11 +970,11 @@ fn blocking_entry<'t>(
     Ok(None)
 }
 
-/// The entry [`blocking_entry`] returned, with the point at which deciding its emptiness
+/// The entry [`blocking_entry`] returned, with the points at which deciding its emptiness
 /// stopped, taking no reading, if it did.
 struct BlockingEntry<'t> {
     entry: &'t TrivialApplication,
-    opened: Option<crate::open_point::OpenPoint>,
+    opened: Option<crate::open_point::OpenPoints>,
 }
 
 /// What a step's tests of `rule-blocks-with-undefined-result` ([`blocking_entry`]) leave to
@@ -1200,14 +1201,22 @@ fn clashes_at_every_instance(
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
-    if let Some(point) = blocked.opened {
-        return Some(IndeterminateReason::OpenPoint { rule_id, point });
+    if let Some(points) = blocked.opened {
+        return Some(IndeterminateReason::OpenPoint {
+            rule_id,
+            points,
+            at: super::OpenPointAt::Step,
+        });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
-    Some(IndeterminateReason::OpenPoint { rule_id, point })
+    Some(IndeterminateReason::OpenPoint {
+        rule_id,
+        points: point.into(),
+        at: super::OpenPointAt::Step,
+    })
 }
 
 /// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
@@ -1342,7 +1351,8 @@ fn with_set_variable_alternative(
             .first()
             .cloned()
             .expect("a rule binding a set variable applied"),
-        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        points: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE.into(),
+        at: super::OpenPointAt::Step,
     };
     let remainder = match remainder {
         // The remainder the step has holds instances no candidate covers (where a candidate's
@@ -1535,10 +1545,11 @@ pub(super) fn introduced_count(
     term: &Term,
 ) -> Option<crate::term::WrittenSelectedCount> {
     // The heads whose applications the normalization rewrites only by rebuilding them from
-    // their arguments: a free constructor, outside an overload family, that no function or
-    // simplification equation is indexed at, and an injection where none is indexed at
-    // injections. None where an equation is indexed at a variable or a conjunction, which may
-    // rewrite any node.
+    // their arguments: a free constructor or an unhooked plain symbol (no attribute gives it a
+    // role, so only an equation indexed at it rewrites it at its root), outside an overload
+    // family, that no function or simplification equation is indexed at, and an injection where
+    // none is indexed at injections. None where an equation is indexed at a variable or a
+    // conjunction, which may rewrite any node.
     let theories = [
         definition.function_theory(),
         definition.simplification_theory(),
@@ -1551,7 +1562,12 @@ pub(super) fn introduced_count(
         !anything
             && match node.kind() {
                 crate::term::TermKind::Application { symbol, .. } => {
-                    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                    let rebuilt = match symbol.attributes.head_role() {
+                        crate::term::HeadRole::FreeConstructor => true,
+                        crate::term::HeadRole::Plain => symbol.attributes.hook.is_none(),
+                        _ => false,
+                    };
+                    rebuilt
                         && symbol.attributes.overload_family.is_none()
                         && !indexed(&crate::rule::term_index(node))
                 }
@@ -1592,27 +1608,57 @@ pub(crate) struct OwedCount {
     rule_id: String,
 }
 
-/// A step's rule's right side as written with its match, where the right side writes an
-/// application of a selected symbol ([`written_successor`]).
-pub(crate) type WrittenSuccessor = (Term, Arc<Substitution>);
+/// What a step adds to the count its successor owes ([`written_successor`]): its rule's right
+/// side as written with its match, where the right side writes an application of a selected
+/// symbol, and the count of the constructors in the bindings the right side writes more than
+/// once (`AppliedRule::repeated_count`).
+#[derive(Clone, Debug)]
+pub(crate) struct WrittenSuccessor {
+    written: Option<(Term, Arc<Substitution>)>,
+    repeated: Option<crate::term::WrittenSelectedCount>,
+}
 
-/// The right side as written of `applied`'s rule with its match, where it writes an application
-/// of a selected symbol (`AppliedRule::written_count`): read beside the successor's normalized
-/// term for what the step adds to the count its successor owes ([`carry_owed_count`]).
+impl WrittenSuccessor {
+    /// What the step adds to the count of `term`, its successor as its normalization settles
+    /// it: the selected applications it introduced ([`introduced_count`]) and the repeated
+    /// bindings' count.
+    fn added(
+        &self,
+        definition: &BackendDefinition,
+        term: &Term,
+    ) -> Option<crate::term::WrittenSelectedCount> {
+        let introduced = self
+            .written
+            .as_ref()
+            .and_then(|(written, bound)| introduced_count(definition, written, bound, term));
+        crate::term::WrittenSelectedCount::joined(introduced, self.repeated)
+    }
+}
+
+/// What `applied`'s step adds to the count its successor owes, read beside the successor's
+/// normalized term ([`carry_owed_count`]): its rule's right side as written with its match,
+/// where it writes an application of a selected symbol (`AppliedRule::written_count`), and the
+/// count of the bindings it writes more than once (`AppliedRule::repeated_count`). `None` where
+/// it adds nothing.
 pub(crate) fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
-    applied
+    let written = applied
         .written_count
         .and(applied.written_right_side.0.clone())
-        .map(|written| (written, applied.substitution.clone()))
+        .map(|written| (written, applied.substitution.clone()));
+    (written.is_some() || applied.repeated_count.is_some()).then_some(WrittenSuccessor {
+        written,
+        repeated: applied.repeated_count,
+    })
 }
 
 /// The count `pattern` owes ([`OwedCount`]), `pattern` being the successor of a step by
 /// `rule_id` once its normalization shows it defined, `owed` what the state before the step
-/// owed, and `written` the step's rule's right side as written with its match
-/// ([`written_successor`]). The step adds the count of the selected applications it introduced
-/// ([`introduced_count`]); a reading owed before the step is kept only where the successor's
-/// term or constraints still hold a selected application whose count rests on it, an owed one
-/// being able to reach the successor only through a variable the match bound.
+/// owed, and `written` what the step adds ([`written_successor`]). The step adds the count of
+/// the selected applications it introduced ([`introduced_count`]) and of the constructors in
+/// the bindings its right side writes more than once; a reading owed before the step is kept
+/// only where the successor's term or constraints still hold a selected application whose count
+/// rests on it, an owed one being able to reach the successor only through a variable the match
+/// bound.
 pub(crate) fn carry_owed_count(
     definition: &BackendDefinition,
     owed: Option<OwedCount>,
@@ -1620,8 +1666,7 @@ pub(crate) fn carry_owed_count(
     written: Option<&WrittenSuccessor>,
     rule_id: &str,
 ) -> Option<OwedCount> {
-    let fresh = written
-        .and_then(|(written, bound)| introduced_count(definition, written, bound, &pattern.term));
+    let fresh = written.and_then(|written| written.added(definition, &pattern.term));
     let kept = owed.and_then(|owed| {
         let added = fresh.unwrap_or_default();
         let beyond = owed.count.without(added);
@@ -1666,18 +1711,59 @@ pub(crate) fn ask_owed_count(
     let (stopped, facts) =
         crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
     (
-        stopped.map(|point| IndeterminateReason::OpenPoint {
+        // Every caller asks where a claim about a reached state rests on the count (an end: a
+        // search's result, bound entry and witness; `execute`'s `end_halt` asks through
+        // [`ask_owed_count_at_end`]), so the stop stands at an end.
+        stopped.map(|points| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
-            point,
+            points,
+            at: super::OpenPointAt::End,
         }),
         crate::path_facts::diagnostics(&facts),
     )
 }
 
-/// [`introduced_count`] of `applied`'s successor once its normalization settles it, where a
+/// [`ask_owed_count`] at an execution's end leaf, whose own claim alone rests on the count: the
+/// readings are given to the caller for that leaf and reach no collection and no run record
+/// (`path_facts::aside`). The count decides no successor set and no path (a step `a => b` holds
+/// in every reading, and a merge of equal states rests on no count, `b ∨ b = b`), so no other
+/// leaf rests on it: neither one of the same step's that a collection around the end would give
+/// it, nor one that the run's end gives every fact the run noted (a state-set leaf another may
+/// absorb, a leaf of a run bounded by its work), such as the undecided undefined part of a split
+/// that stays at the start and claims no end.
+pub(crate) fn ask_owed_count_at_end(
+    owed: &OwedCount,
+) -> (Option<IndeterminateReason>, Vec<BackendDiagnostic>) {
+    let mark = crate::path_facts::marker();
+    let stopped =
+        crate::path_facts::aside(|| crate::open_point::written_successor_count_stop(owed.count));
+    (
+        // The stop stands at the end leaf, as every [`ask_owed_count`] stop does.
+        stopped.map(|points| IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id.clone(),
+            points,
+            at: super::OpenPointAt::End,
+        }),
+        crate::path_facts::diagnostics(&crate::path_facts::since(mark)),
+    )
+}
+
+/// [`ask_owed_count`] where a count of states rests on `owed`, the count a matched state's path
+/// owes (`state_match`): a reach or a refutation counts the state as one reached state, which
+/// rests on how many elements the selected applications its path's steps wrote denote. It is
+/// asked in the enclosing scope, the state's match's own, apart from the run
+/// (`open_point::read_apart`): a default-mode reading is the match's, listed with the state it
+/// counts, as an end's is the end's alone ([`ask_owed_count_at_end`]); a strict scope, which
+/// withholds where a run's would stop, takes none. Whether the count was read.
+pub(crate) fn owed_count_answered(owed: &OwedCount) -> bool {
+    crate::open_point::written_successor_count_read(owed.count)
+}
+
+/// What `applied`'s step adds to its successor's count once its normalization settles it
+/// ([`written_successor`]: [`introduced_count`] and the repeated bindings' count), where a
 /// decision about the step itself rests on the count: that the candidate is its state's one
 /// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where
-/// the successor is not shown defined, or holds no selected application the step introduced.
+/// the successor is not shown defined, or the step adds nothing.
 ///
 /// The normalization is the step's own where it did one of this successor, else one done here
 /// under the step's options and console, kept on the candidate where it shows the successor
@@ -1697,21 +1783,15 @@ pub(super) fn successor_introduced_count(
     io: Option<&ExecutionIoState>,
     applied: &mut AppliedRule,
 ) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
-    if applied.written_count.is_none() {
+    let Some(written) = written_successor(applied) else {
         return Ok(None);
-    }
-    let Some(written) = applied.written_right_side.0.clone() else {
-        return Ok(None);
-    };
-    let introduced = |applied: &AppliedRule, term: &Term| {
-        introduced_count(definition, &written, &applied.substitution, term)
     };
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
     {
         return Ok(normalization
             .term()
-            .and_then(|term| introduced(applied, term)));
+            .and_then(|term| written.added(definition, term)));
     }
     let mark = crate::open_point::stops();
     let stack_stops = crate::stop::StackStopCount::start();
@@ -1759,7 +1839,7 @@ pub(super) fn successor_introduced_count(
     drop(stack_stops);
     let count = normalization
         .term()
-        .and_then(|term| introduced(applied, term));
+        .and_then(|term| written.added(definition, term));
     applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
     Ok(count)
 }
@@ -2813,6 +2893,22 @@ fn rewrite_step_any_ranked(
                                 )
                             },
                         )?;
+                        // Whether the candidate is kept, or its instances go to the groups and
+                        // rules after it, may differ between the readings of a point its
+                        // successor's normalization stopped at: the step stops there.
+                        if let Some(point) = checked.opened {
+                            if let Some(guards) = group_guards.take() {
+                                guards.enter(definition, simplification_options);
+                            }
+                            return Ok(RewriteResult::Indeterminate {
+                                pattern: remaining.into_pattern(),
+                                reason: IndeterminateReason::OpenPoint {
+                                    rule_id: application.applied.unique_id.clone(),
+                                    points: point.into(),
+                                    at: super::OpenPointAt::Step,
+                                },
+                            });
+                        }
                         let checked = match check_successor_satisfiability(
                             definition,
                             checked,

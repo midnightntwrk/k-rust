@@ -8,7 +8,9 @@
 #   sentence, axiom{} \or{E}(\bottom{E}()) [constructor{}()], a no-junk sentence at E whose disjunction
 #   holds no generator. The start is ys(z).
 #   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3)), so \or{E}(\bottom{E}())
+#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3); at any number of
+#   operands, the one-operand \or here its operand, kk:t745-propositional-connectives-quantifiers (3)(a),
+#   settled), so \or{E}(\bottom{E}())
 #   denotes the empty set at every valuation, and an axiom holds in a model only where it denotes the whole
 #   carrier: E's carrier would be empty. Every carrier of a model is non-empty
 #   (kk:t192-sort-no-constructor (1), settled; introduction-to-matching-logic.tex:704-707). So no model

@@ -1016,6 +1016,7 @@ impl<'a> BaselineRunner<'a> {
             module: &self.module,
             observation: &[],
             classify: &classify,
+            tickets: None,
             tests,
             budget: self.budget,
         };
@@ -1071,6 +1072,43 @@ impl<'a> BaselineRunner<'a> {
         }
     }
 
+    /// kink-campaign's `TicketJudge` of this command's mutant calls (a8's ruling, 2026-12-01: a
+    /// ticket answer is never a kill): a side's own ends, each projected by the flow's second slot
+    /// and classed by the baseline definition's declared-end functions (`AdmittedSpec::ticket`),
+    /// the one observer a baseline row's `incomplete` and a waived program's mutant guard read.
+    /// `None` where the flow declares no incomplete end, so no run answers with a ticket. A test
+    /// `waived` names gets no ticket here: a waived program's reference is its case's stated value,
+    /// not the baseline's slot, and the waived phase judges it with its own guard in front of a
+    /// mutant's ticket (`search::waived`). Each set of ends is classed once per call.
+    fn ticket_judge(
+        &self,
+        waived: BTreeSet<String>,
+    ) -> Option<Box<kink_campaign::TicketJudge<'_>>> {
+        self.spec
+            .ends
+            .as_deref()
+            .filter(|ends| ends.declares_incomplete())?;
+        let memo = RefCell::new(BTreeMap::<Vec<Pattern>, Option<kink_campaign::Ticket>>::new());
+        Some(Box::new(move |test: &str, ends: &[&Pattern]| {
+            if waived.contains(test) {
+                return None;
+            }
+            let projected = ends
+                .iter()
+                .map(|end| crate::projected::project(&self.spec.result, end))
+                .collect::<Vec<_>>();
+            if let Some(known) = memo.borrow().get(&projected) {
+                return known.clone();
+            }
+            let ticket = self
+                .spec
+                .ticket(&self.renderer, &projected)
+                .map(|(end, text)| kink_campaign::Ticket { end, text });
+            memo.borrow_mut().insert(projected, ticket.clone());
+            ticket
+        }))
+    }
+
     /// [`Self::call`] with each mutant's programs ordered once it compiles: `first` gets the
     /// compiled edit of the side the programs run on and names the programs that run first
     /// (kink-campaign `run_campaign_multi_ordered`; the kill search's witness order). The mutant
@@ -1080,7 +1118,9 @@ impl<'a> BaselineRunner<'a> {
     /// `[observe]` a decided difference on which may end the mutant's request of that test
     /// (kink-campaign `Observe::with_test_stops`, Foldiboy round 2, R2-1): a test it does not name
     /// has every channel, and its request ends at its first decided difference, as before stop
-    /// sets existed. No baseline run reads a stop set.
+    /// sets existed. No baseline run reads a stop set. `waived` names the tests of waived programs
+    /// (`search::waived`), whose sides the ticket rule leaves to the waived phase
+    /// ([`Self::ticket_judge`]).
     #[allow(clippy::too_many_arguments)]
     pub fn call_ordered(
         &self,
@@ -1090,7 +1130,9 @@ impl<'a> BaselineRunner<'a> {
         first: &mut FirstTests<'_>,
         starts: &kink_campaign::MutantStarts,
         stops: &BTreeMap<String, BTreeSet<String>>,
+        waived: &BTreeSet<String>,
     ) -> Result<CampaignRun, CampaignFailure> {
+        let judge = self.ticket_judge(waived.clone());
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
         options.run.baseline_max_polls = self.baseline_max_polls;
@@ -1110,6 +1152,7 @@ impl<'a> BaselineRunner<'a> {
             module: &self.module,
             observation: &[],
             classify: &classify,
+            tickets: judge.as_deref(),
             tests,
             budget: self.budget,
         };
@@ -1144,11 +1187,13 @@ impl<'a> BaselineRunner<'a> {
         options.run.stop = self.stop;
         options.run.observe = self.observe;
         options.run.determinacy = self.determinacy;
+        let judge = self.ticket_judge(BTreeSet::new());
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,
             observation: &[],
             classify: &classify,
+            tickets: judge.as_deref(),
             tests,
             budget: self.budget,
         };
@@ -1187,6 +1232,7 @@ impl<'a> BaselineRunner<'a> {
             module: &self.module,
             observation: &[],
             classify: &classify,
+            tickets: None,
             tests: std::slice::from_ref(test),
             budget: self.budget,
         };
@@ -1243,6 +1289,7 @@ impl<'a> BaselineRunner<'a> {
             module: &self.module,
             observation: &[],
             classify: &classify,
+            tickets: None,
             tests: std::slice::from_ref(&test),
             budget: self.budget,
         };
@@ -1765,10 +1812,15 @@ impl<'a> BaselineRunner<'a> {
         // (`crate::report::census_clause`): the leaf's `SearchFailureOutput::OpenPoint` cause.
         let mut open_points = BTreeMap::new();
         for leaf in leaves {
-            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
-                &leaf.cause
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter,
+                parameters,
+                ..
+            }) = &leaf.cause
             {
-                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+                let names =
+                    k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref());
+                *open_points.entry(names.join(", ")).or_insert(0) += 1;
             }
         }
         let open = crate::report::open_point_clause(&open_points);
@@ -2745,20 +2797,23 @@ impl ProgramRow {
             && !crate::expect::refutes(&self.row["expectation"])
     }
 
-    /// Whether the program counts towards `coverage`'s obligations and kills ([`covers`]): it
-    /// counts ([`Self::counts`]) and no end of its run is incomplete.
+    /// Whether the program counts towards `coverage`'s obligations ([`covers`]): it counts ([`Self::counts`]) and no end of its run is incomplete.
     pub fn covers(&self) -> bool {
         self.counts() && !ends_incomplete(&self.row)
     }
 }
 
 /// Whether the program of `row`, a document's program row, counts towards `coverage`'s
-/// obligations and its flips' kills: it counts ([`counts`]), and no end of its run is of an end
-/// the flow declares incomplete ([`ends_incomplete`]). On such a path the definition
-/// gives the program no value yet, so no value tests what its run went through: the run is open,
-/// not coverage. A run's coverage merges its paths, so a run with one such end covers nothing,
-/// whatever its other ends. Only `coverage` asks this: `run`'s kills and the witnesses of a
-/// mutant's edit read [`counts`], since a kill on such a program is a fact about the mutant.
+/// obligations and its flips' kills: it counts
+/// ([`counts`]), and no end of its run is of an end the flow declares incomplete
+/// ([`ends_incomplete`]). On such a path the definition gives the program no value yet, a ticket,
+/// so no value tests what its run went through: the run is open, not coverage. A run's coverage
+/// merges its paths, so a run with one such end covers nothing, whatever its other ends. `run`'s O reads [`counts`]: such a program stays in it, and
+/// kink-campaign's ticket rule makes each of its pairs unknown (a8's ruling, 2026-12-01: a ticket
+/// answer is never a kill; [`BaselineRunner`]), so a mutant whose only differences are there is
+/// `unknown`. Where the program's case states a value and the flow's waiver says the baseline
+/// reaches the ticket instead, the program kills by value against the ruling, outside O
+/// ([`kills_waived`], `search::waived`).
 #[must_use]
 pub fn covers(row: &Value) -> bool {
     counts(row) && !ends_incomplete(row)

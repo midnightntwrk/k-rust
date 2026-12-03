@@ -312,12 +312,14 @@ fn a_state_set_leaf_finished_before_the_stop_gains_the_diagnostics_of_later_merg
         panic!("one merged leaf expected: {:#?}", unbounded.leaves);
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
-    // The step to `c`, a constructor written with its one-value sentence (form F1), rests on
-    // its count, kk:t400's `one-value` (ruling a8 (1)), beside the diagnostics of `norm-c`'s
-    // condition.
+    // The end at `c`, a `functional{}()` constructor the rule wrote with its one-value sentence
+    // (form F1), rests on its count (T400-END: the leaf claims each element of `c` reached), so
+    // it records the pair kk:t400's `one-value` (ruling a8 (1)) and kk:t397's
+    // `functional-axiom`, beside the diagnostics of `norm-c`'s condition.
     let mut diagnostics = vec![
+        k_rust_backend::diagnostic::BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         k_rust_backend::diagnostic::BackendDiagnostic::ParameterReading(
-            crate::support::ONE_VALUE,
+            crate::support::FUNCTIONAL_AXIOM,
         ),
     ];
     diagnostics.extend(condition);
@@ -456,6 +458,7 @@ fn a_work_bound_leaf_and_a_terminal_leaf_of_one_configuration_are_both_kept() {
     };
     let terminal_halt = HaltReason::TerminalRule {
         rule: "b-0".to_owned(),
+        open: None,
     };
     // The stuck second arrival at `d` is final in its own right, so the terminal leaf absorbs it.
     assert_eq!(halts(&unbounded), vec![terminal_halt.clone()]);

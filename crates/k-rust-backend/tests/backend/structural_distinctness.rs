@@ -881,7 +881,7 @@ fn a_functional_alone_side_under_a_collection_halts_in_strict_mode_and_withholds
             );
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
                 "{collection}"
             );
             assert!(strict.readings().is_empty(), "{collection}");

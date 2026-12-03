@@ -24,8 +24,10 @@ t450-memset-value-letter). So mset(..) has no value, nor has b2i of it or c of t
 go has no successor (t03's decided default applied-blocks): the end is {}.
 What this control tells. Under t450's description the byte is 0xc8 and the end is {c(51200)}, the
 host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so
-t450-description-taken answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET there; under rest the run is not run to one
-end (t450-rest-taken answers KK-WAVE0-S2-MEMSET-VALUE). Either differs from {}.
+t450-description-taken answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET there; under rest mset(..) is a
+residual of unknown definedness, which b2i reads here, and t450-rest-taken answers a ticket
+(KK-WAVE0-S2-BYTES-ENUM); the value kill is at c4302-audit10-t450-memset-value-stands. Either reading's
+end differs from {}.
 The strict end. Both points move the end (t450's description and rest above; under
 undefined-rhs-does-not-block go is final, {go}), so the strict end is open on
 kk:t03-applied-rule-blocks and kk:t450-memset-value-range, and the default end {} follows from the

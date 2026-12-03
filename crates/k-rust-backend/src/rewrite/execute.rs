@@ -27,7 +27,7 @@
 //!
 //! [[cost]]
 //! mode = "reached-state matching (match_states)"
-//! bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach. Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
+//! bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach; a decided verdict, and a merged arrival reported as the first clean reach, also asks the count the state's path owes, once, in the match's scope (step::owed_count_answered: a lookup of each reading the count asks, no simplification or solver work). Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
 //!
 //! [[cost]]
 //! mode = "condition recording (collect_conditions)"
@@ -609,7 +609,7 @@ impl<'a> Execution<'a> {
             }
             if let Some(point) = unread_start {
                 let failure = crate::simplify::SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: state.pattern.term.clone(),
                 };
                 leaves.push(state.leaf(
@@ -936,7 +936,13 @@ impl<'a> Execution<'a> {
                 windows.merged(path, &forward);
             }
             if let Some(matcher) = &mut self.matcher {
-                matcher.absorbed(mark, state.depth, &state.pattern, &state.diagnostics);
+                matcher.absorbed(
+                    mark,
+                    state.depth,
+                    &state.pattern,
+                    &state.diagnostics,
+                    state.owed_count.as_ref(),
+                );
             }
             return true;
         }
@@ -950,7 +956,9 @@ impl<'a> Execution<'a> {
 
     /// Match a reached, normalized state against the target of
     /// [`ExecutionOptions::match_states`] (`state_match`), when the run asks for it; returns what
-    /// the merge table keeps of the verdict.
+    /// the merge table keeps of the verdict. The state's owed count is carried past its step
+    /// already ([`carry_owed_count`]), and stays on it for the end that asks it ([`end_halt`]):
+    /// the match asks it apart, for its own answer.
     fn match_state(&mut self, state: &mut ExecutionState) -> MatchMark {
         if let Some(chain) = &mut self.chain {
             let (progress, _) = chain.observe(
@@ -968,6 +976,7 @@ impl<'a> Execution<'a> {
                 state.depth,
                 &state.pattern,
                 &state.diagnostics,
+                state.owed_count.as_ref(),
             ),
             None => MatchMark::Other,
         }
@@ -1269,9 +1278,12 @@ impl<'a> Execution<'a> {
         state
             .diagnostics
             .extend(&crate::path_facts::diagnostics(&facts));
-        Ok(stopped.map(|point| IndeterminateReason::OpenPoint {
+        // A step's stop: the decision to take the candidate as the state's one successor rests
+        // on the count, and the state before the step is the leaf.
+        Ok(stopped.map(|points| IndeterminateReason::OpenPoint {
             rule_id: applied.unique_id.clone(),
-            point,
+            points,
+            at: super::OpenPointAt::Step,
         }))
     }
 
@@ -1425,13 +1437,24 @@ impl<'a> Execution<'a> {
                 Ok(Ok(normalization.constraints.clone())),
                 normalization.constraint_diagnostics.clone(),
             ),
+            // A point the simplification stopped at without raising it is polled: the
+            // constraints' normal form may differ between the readings, so the state stops
+            // there, unless they are refuted, which holds in every reading.
             None => crate::path_facts::collect_with_diagnostics(|| {
-                simplify_predicates_with_solver(
-                    self.definition,
-                    &state.pattern.constraints,
-                    &[],
-                    SimplificationOptions::keep_partial(self.options.max_simplification_iterations),
-                    self.solver,
+                polled_phase(
+                    &state.pattern.term,
+                    || {
+                        simplify_predicates_with_solver(
+                            self.definition,
+                            &state.pattern.constraints,
+                            &[],
+                            SimplificationOptions::keep_partial(
+                                self.options.max_simplification_iterations,
+                            ),
+                            self.solver,
+                        )
+                    },
+                    |constraints| predicates_truth(constraints) == Truth::False,
                 )
             }),
         };
@@ -1545,39 +1568,49 @@ impl<'a> Execution<'a> {
                 normalized_io = io;
                 (Ok(Ok(simplified)), diagnostics)
             }
+            // A point the simplification stopped at without raising it is polled, as above: the
+            // state stops there unless its term is refuted (`\bottom` in every reading).
             None => crate::path_facts::collect_with_diagnostics(|| {
-                let simplified = match io_evaluation.as_mut() {
-                    Some(execution) => simplify_in_execution_with_solver(
-                        self.definition,
-                        &state.pattern.term,
-                        &state.pattern.constraints,
-                        SimplificationOptions::keep_partial(
-                            self.options.max_simplification_iterations,
-                        ),
-                        self.solver,
-                        execution,
-                    ),
-                    None => simplify_with_solver(
-                        self.definition,
-                        &state.pattern.term,
-                        &state.pattern.constraints,
-                        SimplificationOptions::keep_partial(
-                            self.options.max_simplification_iterations,
-                        ),
-                        self.solver,
-                    ),
-                };
-                // A successor's normalization is its producing rule's work
-                // (`crate::path_facts::observed_by` in `expand`), whose result term is the one
-                // the step built.
-                if let (Ok(Ok(simplified)), Some(producer)) = (&simplified, &state.producer) {
-                    note_undefined_result(
-                        &producer.successor.term,
-                        &state.pattern.constraints,
-                        simplified,
-                    );
-                }
-                simplified
+                let term = &state.pattern.term;
+                polled_phase(
+                    term,
+                    || {
+                        let simplified = match io_evaluation.as_mut() {
+                            Some(execution) => simplify_in_execution_with_solver(
+                                self.definition,
+                                &state.pattern.term,
+                                &state.pattern.constraints,
+                                SimplificationOptions::keep_partial(
+                                    self.options.max_simplification_iterations,
+                                ),
+                                self.solver,
+                                execution,
+                            ),
+                            None => simplify_with_solver(
+                                self.definition,
+                                &state.pattern.term,
+                                &state.pattern.constraints,
+                                SimplificationOptions::keep_partial(
+                                    self.options.max_simplification_iterations,
+                                ),
+                                self.solver,
+                            ),
+                        };
+                        // A successor's normalization is its producing rule's work
+                        // (`crate::path_facts::observed_by` in `expand`), whose result term is the one
+                        // the step built.
+                        if let (Ok(Ok(simplified)), Some(producer)) = (&simplified, &state.producer)
+                        {
+                            note_undefined_result(
+                                &producer.successor.term,
+                                &state.pattern.constraints,
+                                simplified,
+                            );
+                        }
+                        simplified
+                    },
+                    conjoins_bottom,
+                )
             }),
         };
         state.diagnostics.extend(&diagnostics);
@@ -1656,17 +1689,34 @@ impl<'a> Execution<'a> {
                 // (`assume_initial_defined`), since asserting a false fact leaves nothing. A
                 // successor needs no such decision: its step decided its right-hand side's
                 // definedness, and term simplification conjoins its own obligations.
-                let (verdict, diagnostics) = crate::path_facts::collect_with_diagnostics(|| {
-                    UndecidedFacts::of_pattern(self.definition, &state.pattern).decide(
-                        self.definition,
-                        SimplificationOptions {
-                            max_iterations: self.options.max_simplification_iterations,
-                            ..SimplificationOptions::default()
-                        },
-                        self.solver,
-                    )
-                });
+                // A point the decision stopped at without raising it is polled: whether a fact
+                // is refuted may differ between the readings, so the start stops there.
+                let ((verdict, stopped), diagnostics) =
+                    crate::path_facts::collect_with_diagnostics(|| {
+                        crate::open_point::polled(
+                            || {
+                                UndecidedFacts::of_pattern(self.definition, &state.pattern).decide(
+                                    self.definition,
+                                    SimplificationOptions {
+                                        max_iterations: self.options.max_simplification_iterations,
+                                        ..SimplificationOptions::default()
+                                    },
+                                    self.solver,
+                                )
+                            },
+                            |verdict| matches!(verdict, Ok(FactsVerdict::Refuted)),
+                        )
+                    });
                 state.diagnostics.extend(&diagnostics);
+                if let (Ok(_), Some(point)) = (&verdict, stopped) {
+                    let error = SimplificationError::OpenPoint {
+                        points: point.into(),
+                        term: state.pattern.term.clone(),
+                    };
+                    return Err(Box::new(
+                        state.leaf(HaltReason::Simplification(error), &self.observation_log),
+                    ));
+                }
                 match verdict {
                     Ok(FactsVerdict::Refuted) => {
                         self.bottom_initial_simplifications += 1;
@@ -1734,11 +1784,8 @@ impl<'a> Execution<'a> {
                 state.stops += u64::from(event);
             }
         }
-        // The step's points, now that its successor is shown defined (`probe`).
-        let mut state = match state.probing.take() {
-            Some(probing) => self.probe_step(state, *probing, false)?,
-            None => state,
-        };
+        // The successor is shown defined: it owes what its step adds to the count, before a
+        // probe's answer may end the path there and match it (`state_match`, on counted states).
         if let Some(producer) = state.producer.clone() {
             carry_owed_count(
                 self.definition,
@@ -1747,6 +1794,11 @@ impl<'a> Execution<'a> {
                 &producer.rule.unique_id,
             );
         }
+        // The step's points, now that its successor is shown defined (`probe`).
+        let mut state = match state.probing.take() {
+            Some(probing) => self.probe_step(state, *probing, false)?,
+            None => state,
+        };
         if state.depth >= self.options.max_depth {
             // A state the depth bound stops is reached; it takes no part in merging.
             if let ExecutionStateKind::Rewritable = state.kind {
@@ -2172,7 +2224,7 @@ impl<'a> Execution<'a> {
         next.stops += 1;
         next.arrivals += 1;
         // An end: each element of its pattern is claimed a reached state.
-        let halt_reason = end_halt(&mut next, HaltReason::TerminalRule { rule });
+        let halt_reason = end_halt(&mut next, HaltReason::TerminalRule { rule, open: None });
         Err(Box::new(next.leaf(halt_reason, &self.observation_log)))
     }
 
@@ -2250,10 +2302,13 @@ impl<'a> Execution<'a> {
                 self.mark(point, rule, StopSide::Before, reason, path, in_expansion);
             } else if let Some(halt) = self.probe_end(rule, StopSide::Before, decision) {
                 self.match_reached(&mut successor);
-                let before = ExecutionState {
+                let mut before = ExecutionState {
                     diagnostics: successor.diagnostics,
                     ..before
                 };
+                // An end: each element of the state before the step is claimed a reached state,
+                // which rests on the count that state's own path owes.
+                let halt = end_halt(&mut before, halt);
                 return Err(Box::new(before.leaf(halt, &self.observation_log)));
             }
         }
@@ -2270,6 +2325,8 @@ impl<'a> Execution<'a> {
                 self.mark(point, rule, StopSide::After, reason, path, in_expansion);
             } else if let Some(halt) = self.probe_end(rule, StopSide::After, decision) {
                 self.match_reached(&mut successor);
+                // An end: each element of its pattern is claimed a reached state.
+                let halt = end_halt(&mut successor, halt);
                 return Err(Box::new(successor.leaf(halt, &self.observation_log)));
             }
         }
@@ -2301,6 +2358,7 @@ impl<'a> Execution<'a> {
                 rule: rule.clone(),
                 side,
                 reason: reason.clone(),
+                open: None,
             });
         let leaf = point.leaf(
             HaltReason::ProbeMark { rule, side, reason },
@@ -2513,7 +2571,12 @@ impl<'a> Execution<'a> {
             return Ok(state);
         }
         match self.probe_end(rule, StopSide::After, decision) {
-            Some(halt) => Err(Box::new(state.leaf(halt, &self.observation_log))),
+            // An end: each element of its pattern is claimed a reached state.
+            Some(halt) => {
+                let mut state = state;
+                let halt = end_halt(&mut state, halt);
+                Err(Box::new(state.leaf(halt, &self.observation_log)))
+            }
             None => Ok(state),
         }
     }
@@ -2521,7 +2584,8 @@ impl<'a> Execution<'a> {
     /// The halt a probe's `decision` at the point of `rule` on `side` ends the path with, if
     /// any: `Differs` also ends the request, dropping every pending state, and ends the probe's
     /// questions; so does `Done` for a probe that does not follow paths, while one that follows
-    /// paths is still asked on the others.
+    /// paths is still asked on the others. The halt carries no open point: the leaf it ends is an
+    /// end, whose count the caller asks ([`end_halt`]).
     fn probe_end(
         &mut self,
         rule: String,
@@ -2534,12 +2598,25 @@ impl<'a> Execution<'a> {
             ProbeDecision::Continue | ProbeDecision::Latch(_) => return None,
             ProbeDecision::Differs(reason) => {
                 self.pending.clear();
-                HaltReason::ProbeDifference { rule, side, reason }
+                HaltReason::ProbeDifference {
+                    rule,
+                    side,
+                    reason,
+                    open: None,
+                }
             }
             ProbeDecision::Done if self.follows_paths => {
-                return Some(HaltReason::ProbeDone { rule, side });
+                return Some(HaltReason::ProbeDone {
+                    rule,
+                    side,
+                    open: None,
+                });
             }
-            ProbeDecision::Done => HaltReason::ProbeDone { rule, side },
+            ProbeDecision::Done => HaltReason::ProbeDone {
+                rule,
+                side,
+                open: None,
+            },
         };
         self.probing = false;
         Some(halt)
@@ -2753,6 +2830,8 @@ impl<'a> Execution<'a> {
                 )
             },
         )?;
+        // A normalization that stopped at a point holds nothing (`SuccessorCheck::opened`): no
+        // arrival is shown, and the successor's own normalization meets the stop and raises it.
         Ok(match (checked.undefined, checked.normalization) {
             (None, Some(normalization)) => {
                 applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
@@ -3072,6 +3151,18 @@ impl<'a> Execution<'a> {
                         )
                     },
                 )?;
+                // Whether this candidate is a successor may differ between the readings of a
+                // point its normalization stopped at: whether the state has another is undecided.
+                if let Some(point) = checked.opened {
+                    let error = SimplificationError::OpenPoint {
+                        points: point.into(),
+                        term: state.pattern.term.clone(),
+                    };
+                    return Ok(Siblings::Undecided(Box::new((
+                        HaltReason::Simplification(error),
+                        Vec::new(),
+                    ))));
+                }
                 if checked.undefined.is_none() {
                     successors += 1;
                     if successors > 1 {
@@ -3168,13 +3259,17 @@ impl<'a> Execution<'a> {
             .events_since(candidate, state.observation);
         state.stops += 1;
         state.arrivals += 1;
-        state.leaf(
+        // An end: the leaf reports this state as reached, each element of its pattern a reached
+        // state, so it asks the count its path owes.
+        let halt_reason = end_halt(
+            &mut state,
             HaltReason::CutPointRule {
                 rule,
                 next_states: vec![applied],
+                open: None,
             },
-            &self.observation_log,
-        )
+        );
+        state.leaf(halt_reason, &self.observation_log)
     }
 
     /// The undecided leaf of `open`, an undecided remainder of `state`'s step: the leaf its
@@ -3265,7 +3360,16 @@ impl<'a> Execution<'a> {
             // its one successor. Each candidate's successor is normalized here, and a defined
             // one's successor takes that normalization instead of repeating it.
             let defined = match self.normalize_candidates(&state, branches, offset, &mut parts) {
-                Ok(defined) => defined,
+                Ok(Ok(defined)) => defined,
+                Ok(Err(point)) => {
+                    let error = SimplificationError::OpenPoint {
+                        points: point.into(),
+                        term: state.pattern.term.clone(),
+                    };
+                    return Err(Box::new(
+                        state.leaf(HaltReason::Simplification(error), &self.observation_log),
+                    ));
+                }
                 Err(stop) => return Err(Box::new(self.stopped_leaf(state, stop))),
             };
             let parent = state.clone();
@@ -3585,13 +3689,15 @@ impl<'a> Execution<'a> {
     /// Normalize each candidate's successor within the step: an undefined one becomes a part of
     /// the step's undefined step (`parts`), with its transition rolled back; a defined one is
     /// returned, carrying its normalization, which its successor takes instead of repeating it.
+    /// A normalization that stopped at a point without raising it ([`SuccessorCheck::opened`])
+    /// gives those points instead.
     fn normalize_candidates(
         &mut self,
         state: &ExecutionState,
         branches: Vec<AppliedRule>,
         offset: usize,
         parts: &mut Vec<UndefinedPart>,
-    ) -> Stoppable<Vec<AppliedRule>> {
+    ) -> Stoppable<Result<Vec<AppliedRule>, crate::open_point::OpenPoints>> {
         let depth = state.depth + 1;
         let mut defined = Vec::with_capacity(branches.len());
         for (candidate, mut applied) in branches.into_iter().enumerate() {
@@ -3615,6 +3721,11 @@ impl<'a> Execution<'a> {
                     )
                 },
             )?;
+            // What the step does next rests on which candidates are defined, which may differ
+            // between the readings of a point the normalization stopped at: the step stops there.
+            if let Some(point) = checked.opened {
+                return Ok(Err(point));
+            }
             match checked.undefined {
                 Some(undefined) => {
                     let mut work = applied.diagnostics.to_vec();
@@ -3645,7 +3756,7 @@ impl<'a> Execution<'a> {
                 }
             }
         }
-        Ok(defined)
+        Ok(Ok(defined))
     }
 
     /// What a step does once each of its candidates is known defined or undefined: every
@@ -3814,12 +3925,20 @@ impl<'a> Execution<'a> {
                         // undefined.
                         let mut original = original;
                         excluded.exclude_from(&mut original);
-                        Err(Box::new(state.leaf_with_pattern(
-                            original,
+                        // An end: the leaf reports the state at the branch point as reached, so
+                        // it asks the count its path owes.
+                        let mut state = state;
+                        let halt_reason = end_halt(
+                            &mut state,
                             HaltReason::Branch {
                                 branches,
-                                remainder,
+                                remainder: remainder.map(Box::new),
+                                open: None,
                             },
+                        );
+                        Err(Box::new(state.leaf_with_pattern(
+                            original,
+                            halt_reason,
                             &self.observation_log,
                         )))
                     }
@@ -4293,43 +4412,51 @@ fn pattern_supports_execution_io(pattern: &Pattern) -> bool {
 /// that simplification does not give a configuration of the same instances: it fails or is
 /// stopped, finds `\bottom`, conjoins a refuted condition, exhausts its budget or would take an
 /// effect.
+///
+/// Whether a conjoined condition is refuted is part of that work, in the same scope. The
+/// simplification holds in every reading, so in each reading the state as it was and the
+/// simplified term under its conjoined conditions have the same instances; the test only chooses
+/// which of the two the leaf shows, the state as it was where the conditions leave the simplified
+/// one none, and the leaf rests on no reading the test would take. Withheld, a test that only
+/// some reading decides is undecided, and the simplified state is shown, its conditions included.
 fn halted_simplification_state(
     definition: &BackendDefinition,
     pattern: &Pattern,
     max_simplification_iterations: usize,
     solver: &dyn SmtSolver,
 ) -> Option<Pattern> {
-    let simplified = crate::path_facts::discarded(|| {
+    crate::path_facts::discarded(|| {
         let _withholding = crate::open_point::ReadingScope::withholding();
-        simplify_with_solver(
+        let simplified = simplify_with_solver(
             definition,
             &pattern.term,
             &pattern.constraints,
             SimplificationOptions::keep_partial(max_simplification_iterations),
             solver,
         )
-    });
-    let simplified = simplified.ok()?.ok()?;
-    if simplified.bottom.is_some() {
-        return None;
-    }
-    let simplified = simplified.into_parts();
-    if simplified.undefined_term.is_some()
-        || simplified.exhausted.is_some()
-        || !simplified.effects.is_empty()
-    {
-        return None;
-    }
-    let mut halted = Pattern {
-        term: simplified.term,
-        constraints: pattern.constraints.clone(),
-    };
-    halted.constraints.extend(simplified.conditions);
-    if predicates_truth(&halted.constraints) == Truth::False {
-        return None;
-    }
-    normalize_pattern_substitution(&mut halted, definition.sort_graph());
-    Some(halted)
+        .ok()?
+        .ok()?;
+        if simplified.bottom.is_some() {
+            return None;
+        }
+        let simplified = simplified.into_parts();
+        if simplified.undefined_term.is_some()
+            || simplified.exhausted.is_some()
+            || !simplified.effects.is_empty()
+        {
+            return None;
+        }
+        let mut halted = Pattern {
+            term: simplified.term,
+            constraints: pattern.constraints.clone(),
+        };
+        halted.constraints.extend(simplified.conditions);
+        if predicates_truth(&halted.constraints) == Truth::False {
+            return None;
+        }
+        normalize_pattern_substitution(&mut halted, definition.sort_graph());
+        Some(halted)
+    })
 }
 
 /// The leaves a result reports under `modality`. A path-set result is the per-path leaves as
@@ -4535,9 +4662,18 @@ fn merge_class(halt: &HaltReason) -> MergeClass {
         | HaltReason::BreadthBound
         | HaltReason::Indeterminate(_)
         | HaltReason::Simplification(_) => MergeClass::Unexplored,
+        // A branch or cut-point leaf carrying an open point (`open`) merges as the
+        // configuration's leaf all the same: the configuration decides its step, and a leaf of
+        // the same configuration that a path owing nothing reached claims each of its elements
+        // reached by itself, while a retained leaf carrying the point keeps it for the
+        // configuration (it claims less, never more).
         HaltReason::Stuck | HaltReason::Branch { .. } | HaltReason::CutPointRule { .. } => {
             MergeClass::ByConfiguration
         }
+        // A terminal leaf carrying an open point (`open`) is still the user's stop at the rule's
+        // arrival, so it merges as one: a leaf of the same configuration that a path owing
+        // nothing reached claims each of its elements reached by itself, and a retained leaf
+        // carrying the point keeps it for the configuration.
         HaltReason::TerminalRule { .. } => MergeClass::ByArrival,
         HaltReason::StopUndecided { .. } => MergeClass::StopUndecided,
         HaltReason::ProbeDifference { .. }
@@ -4757,6 +4893,15 @@ fn execution_state_at_breadth_bound(
 /// strict), and a conjunct the other conjuncts and the definition's lemmas make valid is
 /// redundant in a conjunction. On a state the loop head has already simplified the result is
 /// the same pattern or a smaller constraint set, never a different term.
+///
+/// A point the run's scope stopped at during the simplification, on a route that read the stop
+/// as undecided (a definedness fold, a solver's domain) and so raised nothing, is polled here:
+/// the normal form may differ between the parameter's readings, so the simplification answers
+/// `open(<parameter>)` as a raised stop does ([`SimplificationError::OpenPoint`] at the
+/// pattern's term), and no end is stated from it. Except a refutation (constraints simplified to
+/// `\bottom`): every such route reads the stop as no information about the point, so a
+/// refutation reached all the same rests on the rest of the work and holds in every reading;
+/// its stops are withdrawn, as a rule attempt's are (`apply::apply_rule_reporting`).
 pub(crate) fn simplify_leaf_pattern(
     definition: &BackendDefinition,
     pattern: &Pattern,
@@ -4765,14 +4910,34 @@ pub(crate) fn simplify_leaf_pattern(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
 ) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
+    let mark = crate::open_point::stops();
     let simplified = match simplify_pattern_details_with_solver(
         definition,
         pattern,
         SimplificationOptions::keep_partial(max_iterations),
         solver,
     )? {
-        Ok(simplified) => simplified,
-        Err(error) => return Ok(Err(error)),
+        Ok(simplified) if predicates_truth(&simplified.pattern.constraints) == Truth::False => {
+            crate::open_point::withdraw_stops(mark);
+            simplified
+        }
+        Err(error @ SimplificationError::OpenPoint { .. }) => return Ok(Err(error)),
+        // A failure beside a stop: the stop is named, as a rule attempt names it over its
+        // simplification's failure. `SimplificationError::OpenPoint` holds the point and the
+        // term only, so it cannot name the other failure too; the stop is the one named. It is
+        // weaker evidence that the readings part than a stop beside a value (the work could not
+        // go on in either reading), but it is no end the run states, so naming it picks nothing.
+        // follow-up: an open point that carries the failure beside it, naming both.
+        simplified => match (crate::open_point::stopped_since(&mark), simplified) {
+            (Some(point), _) => {
+                return Ok(Err(SimplificationError::OpenPoint {
+                    points: point.into(),
+                    term: pattern.term.clone(),
+                }));
+            }
+            (None, Ok(simplified)) => simplified,
+            (None, Err(error)) => return Ok(Err(error)),
+        },
     };
     trace.extend(
         simplified
@@ -4800,6 +4965,61 @@ pub(crate) struct ResultPatternSimplification {
 pub(crate) struct UndefinedSuccessor {
     pub(crate) obligation: Predicate,
     pub(crate) contradicted_total: Option<Box<ContradictedTotal>>,
+}
+
+/// The value of a phase of a run whose stops were polled ([`crate::open_point::polled`]), where
+/// the run's scope stopped at `stopped` during it without raising it: the phase's value may
+/// differ between the parameter's readings, so it answers `open(<parameter>)` at `term`
+/// ([`SimplificationError::OpenPoint`]), as a raised stop does. A raised stop is named as it
+/// was; a failure beside a stop names the stop, as [`simplify_leaf_pattern`] does.
+fn raise_stopped<T>(
+    value: Stoppable<Result<T, SimplificationError>>,
+    stopped: Option<crate::open_point::OpenPoints>,
+    term: &crate::term::Term,
+) -> Stoppable<Result<T, SimplificationError>> {
+    match (value, stopped) {
+        (Ok(Err(raised @ SimplificationError::OpenPoint { .. })), _) => Ok(Err(raised)),
+        (Ok(_), Some(point)) => {
+            #[cfg(test)]
+            PHASE_RAISES.set(PHASE_RAISES.get() + 1);
+            Ok(Err(SimplificationError::OpenPoint {
+                points: point.into(),
+                term: term.clone(),
+            }))
+        }
+        (value, _) => value,
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many stops [`raise_stopped`] raised on this thread: a probe asserts that a phase's
+    /// poll stopped its run, not a later one (an externalisation, the start's facts decision).
+    pub(crate) static PHASE_RAISES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Run `work`, a simplification phase of a state's normalization (its constraints, its term),
+/// and poll the stops it recorded ([`crate::open_point::polled`]): a point the run's scope
+/// stopped at without raising it is raised at `term` ([`raise_stopped`]), unless `refuted` says
+/// the phase's value refutes the state (`\bottom`), which holds in every reading; its stops are
+/// then withdrawn.
+pub(crate) fn polled_phase<T>(
+    term: &crate::term::Term,
+    work: impl FnOnce() -> Stoppable<Result<T, SimplificationError>>,
+    refuted: impl FnOnce(&T) -> bool,
+) -> Stoppable<Result<T, SimplificationError>> {
+    let (value, stopped) = crate::open_point::polled(
+        work,
+        |value| matches!(value, Ok(Ok(value)) if refuted(value)),
+    );
+    raise_stopped(value, stopped, term)
+}
+
+/// Whether a term phase's simplification conjoins `\bottom`: the state is refuted.
+pub(crate) fn conjoins_bottom(simplified: &Simplification) -> bool {
+    simplified
+        .conjoined()
+        .any(|predicate| *predicate == Predicate::False)
 }
 
 impl UndefinedSuccessor {
@@ -4846,6 +5066,25 @@ pub(crate) struct SuccessorCheck {
     /// satisfiability a one-path proof's sequential step asks (`rewrite::step`). `None` when a
     /// phase failed or the constraint phase showed the successor undefined.
     pub(crate) constraints: Option<Vec<Predicate>>,
+    /// The points the run's scope stopped at during the normalization without raising them,
+    /// where the successor was not shown undefined ([`normalize_successor`]): the check then
+    /// shows nothing else. A caller that decides on whether the successor is defined stops at
+    /// the points; one that leaves the successor to its own normalization gives it nothing to
+    /// take, so that normalization meets the stop again and raises it.
+    pub(crate) opened: Option<crate::open_point::OpenPoints>,
+}
+
+impl SuccessorCheck {
+    /// A check whose normalization failed: the successor is not shown undefined, and nothing
+    /// is held for it.
+    fn failed() -> Self {
+        Self {
+            undefined: None,
+            normalization: None,
+            constraints: None,
+            opened: None,
+        }
+    }
 }
 
 /// The results of the two phases of a successor's normalization ([`normalize_successor`]), with
@@ -5026,6 +5265,14 @@ enum ResultClaim {
 
 /// [`normalize_successor`], with `claim` saying what is done with a result term found
 /// `\bottom`; the second part is the report [`ResultClaim::Report`] asks for.
+///
+/// A point the run's scope stopped at during the normalization without raising it (a
+/// definedness fold, a solver's domain, an apartness not taken) is polled here
+/// ([`crate::open_point::polled`]): whether the successor is defined, and its normal form, may
+/// differ between the parameter's readings, so the check shows nothing and names the point
+/// ([`SuccessorCheck::opened`]), holding no normalization for the successor to take. Except
+/// where the successor is shown undefined: that refutation rests on the rest of the work and
+/// holds in every reading, and the stops are withdrawn.
 fn normalize_successor_with(
     definition: &BackendDefinition,
     successor: &Pattern,
@@ -5035,11 +5282,33 @@ fn normalize_successor_with(
     io: Option<&ExecutionIoState>,
     claim: ResultClaim,
 ) -> Stoppable<(SuccessorCheck, Option<(crate::term::Term, bool)>)> {
-    let failed = SuccessorCheck {
-        undefined: None,
-        normalization: None,
-        constraints: None,
-    };
+    let (checked, stopped) = crate::open_point::polled(
+        || normalize_successor_unpolled(definition, successor, base, options, solver, io, claim),
+        |checked| matches!(checked, Ok((check, _)) if check.undefined.is_some()),
+    );
+    let checked = checked?;
+    Ok(match stopped {
+        Some(point) => (
+            SuccessorCheck {
+                opened: Some(point),
+                ..SuccessorCheck::failed()
+            },
+            None,
+        ),
+        None => checked,
+    })
+}
+
+fn normalize_successor_unpolled(
+    definition: &BackendDefinition,
+    successor: &Pattern,
+    base: &[Predicate],
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+    claim: ResultClaim,
+) -> Stoppable<(SuccessorCheck, Option<(crate::term::Term, bool)>)> {
+    let failed = SuccessorCheck::failed();
     let mut pattern = successor.clone();
     let retained_substitution =
         normalize_pattern_substitution(&mut pattern, definition.sort_graph());
@@ -5079,6 +5348,7 @@ fn normalize_successor_with(
                 }),
                 normalization: Some(normalization),
                 constraints: None,
+                opened: None,
             },
             None,
         ));
@@ -5140,6 +5410,7 @@ fn normalize_successor_with(
             undefined,
             normalization: Some(normalization),
             constraints: Some(pattern.constraints),
+            opened: None,
         },
         bottom,
     ))
@@ -5658,18 +5929,66 @@ fn carry_owed_count(
 /// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
 /// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
 /// pattern kept, naming the latest rule that added to the count; work no run answers with takes
-/// the leaf as it is. A depth-bound leaf stays one where the strict run stops: the bound is the
-/// user's limit, so the stop is carried on it (`HaltReason::DepthBound::open`), never made a halt
-/// of its own (ruling a8, 2026-12-02).
+/// the leaf as it is. A depth-bound, terminal, cut-point, branch or probe-ended leaf stays one
+/// where the strict run stops: the bound, the terminal rule, the cut-point rule, the request's
+/// stop at branches or the probe's answer is the user's stop, so the open point is carried on it
+/// (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`,
+/// `HaltReason::CutPointRule::open`, `HaltReason::Branch::open`,
+/// `HaltReason::ProbeDifference::open`, `HaltReason::ProbeDone::open`), never made a halt of its
+/// own (ruling a8, 2026-12-02). A final (stuck) leaf is no stop the user asked for: the run
+/// claims the state final by its own work, so a strict run halts it `Indeterminate`.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
         return halt;
     };
-    let (stopped, facts) = super::step::ask_owed_count(&owed);
+    // The leaf's own claim alone rests on the count: its readings are this leaf's only.
+    let (stopped, facts) = super::step::ask_owed_count_at_end(&owed);
     state.diagnostics.extend(&facts);
     match (stopped, halt) {
         (None, halt) => halt,
         (Some(open), HaltReason::DepthBound { .. }) => HaltReason::DepthBound { open: Some(open) },
+        (Some(open), HaltReason::TerminalRule { rule, .. }) => HaltReason::TerminalRule {
+            rule,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::CutPointRule {
+                rule, next_states, ..
+            },
+        ) => HaltReason::CutPointRule {
+            rule,
+            next_states,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::Branch {
+                branches,
+                remainder,
+                ..
+            },
+        ) => HaltReason::Branch {
+            branches,
+            remainder,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::ProbeDifference {
+                rule, side, reason, ..
+            },
+        ) => HaltReason::ProbeDifference {
+            rule,
+            side,
+            reason,
+            open: Some(open),
+        },
+        (Some(open), HaltReason::ProbeDone { rule, side, .. }) => HaltReason::ProbeDone {
+            rule,
+            side,
+            open: Some(open),
+        },
         (Some(open), _) => HaltReason::Indeterminate(open),
     }
 }
@@ -6017,6 +6336,11 @@ pub(crate) fn decide_undefined_step(
                 )))));
         }
         let rule = part.rule.clone();
+        // A point the part's simplification or emptiness query stopped at without raising it
+        // is polled: whether the part's instances exist may differ between the readings, so
+        // its emptiness is undecided at the point and no `Trivial` leaf stands for them; a part
+        // shown empty all the same is empty in every reading, and its stops are withdrawn.
+        let mark = crate::open_point::stops();
         let (simplified, work) = crate::path_facts::collect_with_diagnostics(|| {
             crate::path_facts::observed_by(
                 || rule,
@@ -6038,15 +6362,27 @@ pub(crate) fn decide_undefined_step(
             Ok(Err(_failure)) => {}
             Err(stop) => stop.forgo_refinement(),
         }
-        let empty = predicates_truth(&part.pattern.constraints) == Truth::False
-            || match solver_refutation(solver, &part.pattern.constraints)? {
-                Refutation::Refuted => true,
-                Refutation::NotRefuted => false,
-                Refutation::Undecided(cause) => {
-                    part.halt = undecided_part_halt(&part.halt, cause);
-                    false
-                }
-            };
+        let refutation = if predicates_truth(&part.pattern.constraints) == Truth::False {
+            Refutation::Refuted
+        } else {
+            solver_refutation(solver, &part.pattern.constraints)?
+        };
+        let refutation = match (refutation, crate::open_point::stopped_since(&mark)) {
+            (Refutation::Refuted, _) => {
+                crate::open_point::withdraw_stops(mark);
+                Refutation::Refuted
+            }
+            (_, Some(point)) => Refutation::Undecided(UndecidedCause::Point(point)),
+            (refutation, None) => refutation,
+        };
+        let empty = match refutation {
+            Refutation::Refuted => true,
+            Refutation::NotRefuted => false,
+            Refutation::Undecided(cause) => {
+                part.halt = undecided_part_halt(&part.halt, cause);
+                false
+            }
+        };
         if !empty {
             found.push(part);
         }
@@ -7223,6 +7559,7 @@ mod tests {
         };
         let terminal = HaltReason::TerminalRule {
             rule: "to-same".to_owned(),
+            open: None,
         };
         let deadline = HaltReason::Stopped(StopCause::Deadline(
             crate::timeout::StepTimeoutMode::Manual(std::time::Duration::from_millis(1)),
@@ -7868,7 +8205,7 @@ mod tests {
                     // `m(X)` is visited but not expanded, as the merged second `m(X)` of the
                     // unstopped run is, and the second one, expanded instead, has the first
                     // one's unstopped subtree. So both counts are the unstopped run's.
-                    ("m", _) => {
+                    ("m", false) => {
                         stopped_in_the_step = true;
                         assert_eq!(
                             (result.work, result.expanded),
@@ -7876,10 +8213,25 @@ mod tests {
                             "query {nth}: {result:#?}"
                         );
                     }
+                    // With `m-to-t` terminal, the terminal rule ends the path only as `m(X)`'s
+                    // one successor, a decision that rests on the count of the `t` the rule
+                    // writes (T400-END, `step::successor_introduced_count`), so the terminal
+                    // successor is normalised there, after the step answered and before the
+                    // successor is taken: a stop in it is reported at `m(X)`. That `m(X)` is
+                    // expanded, and the second one is expanded instead of merged: one more
+                    // expanded state than the unstopped run, over as many visits.
+                    ("m", true) => {
+                        stopped_after_the_step = true;
+                        assert_eq!(
+                            (result.work, result.expanded),
+                            (unstopped.work, unstopped.expanded + 1),
+                            "query {nth}: {result:#?}"
+                        );
+                    }
                     // A terminal successor is normalised by the expansion of the `m(X)` it
-                    // succeeds. The stop came after the first `m(X)`'s step answered, so that
-                    // `m(X)` is expanded, and the second one is expanded instead of merged: one
-                    // more expanded state than the unstopped run, over as many visits.
+                    // succeeds, where the decision above has not already normalised it. The stop
+                    // came after the first `m(X)`'s step answered, so that `m(X)` is expanded,
+                    // and the second one is expanded instead of merged, as above.
                     ("t", true) => {
                         stopped_after_the_step = true;
                         assert_eq!(
@@ -7910,7 +8262,7 @@ mod tests {
                 );
             }
             // Without the terminal rule the first `m(X)`'s step asks the solver; with it, only
-            // the normalisation of its terminal successor does.
+            // the normalisation of its terminal successor does, after the step answered.
             assert_eq!(stopped_in_the_step, !terminal);
             assert_eq!(stopped_after_the_step, terminal);
         }
@@ -9169,7 +9521,8 @@ mod tests {
                 HaltReason::ProbeDifference {
                     rule: "tick-b".into(),
                     side: StopSide::Before,
-                    reason: "two".into()
+                    reason: "two".into(),
+                    open: None
                 }
             );
             // After: the leaf is the normalized successor.
@@ -9205,7 +9558,8 @@ mod tests {
                 result.leaves[0].halt_reason,
                 HaltReason::ProbeDone {
                     rule: "tick-b".into(),
-                    side: StopSide::After
+                    side: StopSide::After,
+                    open: None
                 }
             );
             // Before: the leaf is the state before the step, and the after point is not asked.
@@ -10230,7 +10584,7 @@ mod tests {
                 );
                 assert_eq!(told_, [told(6, 8, "6", "loop-b")], "{answer:?}");
                 let (halt, rule, side) = match &result.leaves[0].halt_reason {
-                    HaltReason::ProbeDone { rule, side } => ("probe-done", rule, side),
+                    HaltReason::ProbeDone { rule, side, .. } => ("probe-done", rule, side),
                     HaltReason::ProbeDifference { rule, side, .. } => {
                         ("probe-difference", rule, side)
                     }
@@ -10476,6 +10830,7 @@ mod tests {
                         rule: rule.clone(),
                         side: *side,
                         reason: reason.clone(),
+                        open: None,
                     },
                     ..leaf.clone()
                 }
@@ -11966,6 +12321,7 @@ mod tests {
                             1,
                             HaltReason::TerminalRule {
                                 rule: rule.to_owned(),
+                                open: None,
                             },
                         )
                     } else {

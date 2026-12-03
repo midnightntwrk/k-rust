@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4265-floatround-log-two.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c505-floatslice-t140-inexact-sum's shape. A sort F declared with hook{}("FLOAT.Float"); lg
+#   declared with hook{}("FLOAT.log") at (F) : F, a function and not total, as K's text declares logFloat
+#   (domains.md:1614), with no one-value axiom; constructors go and c of one argument with their one-value,
+#   apart and no-junk axioms; the one rewrite axiom go => c(lg(2.0)), 2.0 a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The operand. 2.0 is a binary64 literal (no suffix, 1484-1486), the datum of value 2 exactly.
+#   The value of lg(2.0). ln 2 is irrational (indeed transcendental: kk:t824-float-log-tan-asin-acos-operands
+#   (2), at a rational x > 0 other than 1), so it is the value of no datum of binary64; logFloat's sentence
+#   names the logarithm and no rounding (1590): t824's point, at the operand of its second kind ((4)), its
+#   readings nearest-even and unnamed-or-none, decided nearest-even by the registry's row
+#   float-transcendental-rounding (kcore/open-points.toml). k-rust-a8's ruling of 2026-12-02 (FLOATROUND)
+#   reads that one question across FLOAT, and this control is the template the controls c4266-c4270 follow.
+#   The end under nearest-even: ln 2 rounded to the nearest datum of binary64, no tie arising (the value is
+#   irrational). ln 2 lies in [2^-1, 2^0), a normal binade whose data are the multiples of 2^-53 by
+#   significands in [2^52, 2^53). ln 2 = sum over k >= 1 of 1/(k 2^k), computed exactly in integers at 600
+#   fractional bits (each of the 699 terms truncated, so the sum's error is below 2^-589):
+#   ln 2 * 2^53 = 6243314768165359.2088...; its distance from the midpoints 6243314768165358.5 and
+#   6243314768165359.5 is above 2^-2, far beyond the error, so the nearest datum is
+#   6243314768165359 * 2^-53, an odd significand.
+#   Its spelling: kore.k's number writer (rules floatDv, fDatText, fOdd, fDecText, fFrac, fPad, fSuf; the
+#   form c505 derives): I = 6243314768165359, J = -53; I * 5^53 = 69314718055994528622676398299518041312694549560546875,
+#   53 digits, so the integer part 0 and the fraction those 53 digits, and the suffix p53x11: the end is
+#   {c(0.69314718055994528622676398299518041312694549560546875p53x11)}, the pinned [default_end].
+#   The end under unnamed-or-none: in each interpretation lg(2.0) is no value or one Float none names, and
+#   the application stays a residual of unknown definedness, c(lg(2.0)); not the datum.
+#   The strict end. The two readings give different ends, so the strict block is open on
+#   kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3, the open set).
+#   What kore.k answers. krust evaluates no FLOAT.log (NOT_EVALUATED) and kore.k computes no logarithm in
+#   K, so fPart answers ticketFloatPointUnread here, KK-WAVE0-S2-FLOAT-POINT-UNREAD, under the FLOW.toml
+#   expectation waiver (no ticket is an end).
+
+[inputs]
+DEF = { "$file" = "c4265-floatround-log-two.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4265-FLOATROUND-LOG-TWO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.69314718055994528622676398299518041312694549560546875p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

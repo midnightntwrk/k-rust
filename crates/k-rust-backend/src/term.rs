@@ -255,9 +255,10 @@ pub(crate) struct WrittenSelectedCount {
 
 impl WrittenSelectedCount {
     /// The count of one application of `symbol`, `None` where the reader's test does not select
-    /// it.
+    /// it, or where a unit law the theory states makes it one element under both of
+    /// kk:t400-ctor-functional's readings (`SymbolAttributes::one_element_by_unit_law`).
     fn of(symbol: &Symbol) -> Option<Self> {
-        if !symbol.attributes.t400_selected {
+        if !symbol.attributes.t400_selected || symbol.attributes.one_element_by_unit_law {
             return None;
         }
         let (reading, pair) = symbol.attributes.value_count_ask();
@@ -387,12 +388,39 @@ impl ConstructorCountAsks {
         }
     }
 
+    /// Whether nothing is owed.
+    #[must_use]
+    pub(crate) fn owes_nothing(self) -> bool {
+        self.owed_count().is_none()
+    }
+
+    /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
+    /// `functional-axiom`, a reading of another parameter, alone or as one of a pair (a pair's
+    /// count may rest on `functional-axiom`, which is not `one-value`'s).
+    #[must_use]
+    pub(crate) fn owes_one_value_alone(self) -> bool {
+        let WrittenSelectedCount {
+            functional_axiom,
+            one_value,
+            either_at_functional_axiom,
+            either_at_one_value,
+        } = self.owed;
+        one_value && !functional_axiom && !either_at_functional_axiom && !either_at_one_value
+    }
+
     /// What both owe.
     #[must_use]
     pub(crate) fn join(self, other: Self) -> Self {
         Self {
             owed: self.owed.or(other.owed),
         }
+    }
+
+    /// The readings owed, as the count a state carries to where a claim rests on it
+    /// (`rewrite::OwedCount`); `None` where nothing is owed.
+    #[must_use]
+    pub(crate) fn owed_count(self) -> Option<WrittenSelectedCount> {
+        (self.owed != WrittenSelectedCount::default()).then_some(self.owed)
     }
 
     /// Asks each reading owed, the single readings first, `functional-axiom` first, as
@@ -803,13 +831,57 @@ pub struct SymbolAttributes {
     /// nothing beyond the written laws, and the count is t400's again. Read with
     /// `t400_selected`, false until then.
     pub(crate) t400_functional: bool,
+    /// The symbol, of no argument, is the unit `e` of a unit law the theory states at a symbol
+    /// `c : S, S -> S` (kk:t100-ctor-unit [ruling.kore] (2): `c(K, e()) = K` and
+    /// `c(e(), K) = K`, `k_rust_kore::kore::unit_law::unit_laws_in`) that kk:t400-ctor-functional's
+    /// reader's test selects. Then `e()` denotes one element under both of t400's readings: it
+    /// denotes at least one (reason (2)), and were `e1` and `e2` two of its elements, the left law
+    /// at `K = e2` puts `c(e1, e2)` within `{e2}` and the right law at `K = e1` within `{e1}`,
+    /// so `c(e1, e2)`, an application of a selected symbol at elements, would denote nothing,
+    /// which reason (2) rules out. So the count of an application of it rests on no reading
+    /// (`WrittenSelectedCount::of`). Read from the definition's sentences once every symbol is
+    /// known, false until then.
+    pub(crate) one_element_by_unit_law: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
-    /// every such equation it heads has no requires clause: the scope of
-    /// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` (its (7)). Read by
+    /// every such equation it heads has no requires clause and its sides apply only symbols
+    /// declared with no `function{}()` and with no algebraic or overload attribute (domain
+    /// values allowed): the scope of kk:t818-kore-anywhere-apart's row
+    /// `kore-anywhere-apart` (its (7); `definition::anywhere_equation_in_apart_scope`). Read by
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
+    /// The class of root heads the definition's anywhere equations relate this symbol's terms
+    /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
+    /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
+    pub(crate) anywhere_roots: AnywhereRoots,
+}
+
+/// Where a symbol stands among the roots of the sides of the definition's equations that carry
+/// the axiom attribute `anywhere{}()` (k-rust-a8's ruling of 2026-12-02 on
+/// kk:t818-kore-anywhere-apart (7), scope by root-head closures). Each such equation relates a
+/// term whose root is its left side's head to one whose root is its right side's root, and a
+/// congruence keeps the root of a term whatever it relates below that root; so the terms those
+/// equations relate to a term rooted at `h` are rooted in the class of `h` under the
+/// equivalence the equations' pairs of side roots generate. The equivalence, not the roots
+/// reachable from `h` in the written direction alone: equality is symmetric, so a term rooted
+/// at `g` that one equation relates to an `h` term and another to a `c` term relates the two.
+/// A side whose root is no symbol (a variable, a domain value), an injection, or a symbol whose
+/// terms its own axioms relate to terms of other roots (a function, a symbol named by an
+/// overload attribute, one with an algebraic attribute, a macro or alias, one heading an
+/// equation without `anywhere{}()`) leaves the class without bound: its terms may be any term.
+/// So does an equation (7) leaves unruled whatever the ruling relaxes: one with a requires
+/// clause, or one applying a symbol with an algebraic attribute anywhere.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum AnywhereRoots {
+    /// The root of no side of an anywhere equation: its terms' class is its own root alone.
+    #[default]
+    Unrelated,
+    /// A side's root in the class `class`, which every side of its equations bounds. `head`:
+    /// the symbol heads the left side of one of them.
+    Class { class: u32, head: bool },
+    /// A side's root in a class some side leaves without bound.
+    Unbounded,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -886,7 +958,9 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             constructor_equated: false,
             t400_selected: false,
             t400_functional: false,
+            one_element_by_unit_law: false,
             anywhere_equated: false,
+            anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
 }
@@ -896,6 +970,11 @@ impl SymbolAttributes {
     /// attribute, including declarations that also carry `sortInjection`.
     pub(crate) fn declares_constructor(&self) -> bool {
         self.declared_constructor
+    }
+
+    /// The symbol is declared with the KORE `function` attribute, whatever else it carries.
+    pub(crate) fn declares_function(&self) -> bool {
+        self.declared_function
     }
 
     pub fn constructor() -> Self {
@@ -924,7 +1003,9 @@ impl SymbolAttributes {
             constructor_equated: false,
             t400_selected: false,
             t400_functional: false,
+            one_element_by_unit_law: false,
             anywhere_equated: false,
+            anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
 
@@ -1110,14 +1191,14 @@ impl SymbolAttributes {
             })
     }
 
-    /// The point a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
-    /// or at a pair the one the run's named readings leave to decide it
+    /// The points a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
+    /// or at a pair the set the run's named readings leave open
     /// (`open_point::value_count_stop_point`); kk:t400's where none is chosen.
     #[must_use]
-    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoint {
+    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoints {
         let pair = self.value_count_ask().1;
         self.constructor_count_reading().map_or(
-            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
             |reading| crate::open_point::value_count_stop_point(reading, pair),
         )
     }
@@ -1507,8 +1588,12 @@ impl SymbolAttributes {
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
     /// declared with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
-    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
-    /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause and
+    /// none whose sides apply a function or a symbol with an algebraic or overload attribute,
+    /// this one among them (`anywhere_equated`): the productions its (7) states the readings
+    /// speak of. The row is read only against a free constructor named by no overload attribute
+    /// (`term::head::anywhere_production_clash`). The declaration's `anywhere{}()` is not the
+    /// key: it states nothing
     /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
     /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
@@ -1520,6 +1605,35 @@ impl SymbolAttributes {
             && !self.declared_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
+    }
+
+    /// The symbol is a production kk:t818-kore-anywhere-apart's row speaks of against the free
+    /// constructor `constructor` by their roots' classes (k-rust-a8's ruling of 2026-12-02 on its
+    /// (7), scope by root-head closures): declared with neither `function{}()` nor
+    /// `constructor{}()`, an equation head heading the left side of an equation that carries the
+    /// axiom attribute `anywhere{}()`, in a class of side roots every side bounds
+    /// ([`AnywhereRoots::Class`]), and `constructor` outside that class and in no class left
+    /// without bound. The terms the anywhere equations relate to this symbol's terms are then
+    /// rooted in its class and those they relate to the constructor's in the constructor's own:
+    /// the two classes are disjoint, so the congruence those equations generate relates no term
+    /// of the one to a term of the other, whatever functions or symbols named by an overload
+    /// attribute compute below the roots, and under the row's default `congruence-apart` the
+    /// two share no element. An equation with a requires clause, or one applying a symbol with an
+    /// algebraic attribute, leaves its class without bound (`definition::anywhere_root_classes`). Where the classes meet, below-root functions decide which terms the congruence
+    /// relates, and [`Self::anywhere_production`] alone says whether the row speaks of the pair.
+    #[must_use]
+    pub(crate) fn anywhere_roots_apart_from(&self, constructor: &SymbolAttributes) -> bool {
+        let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
+            return false;
+        };
+        !self.declared_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+            && match constructor.anywhere_roots {
+                AnywhereRoots::Unrelated => true,
+                AnywhereRoots::Class { class: other, .. } => other != class,
+                AnywhereRoots::Unbounded => false,
+            }
     }
 
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
@@ -1615,8 +1729,12 @@ impl SymbolAttributes {
             t400_selected: _,
             // Read with `t400_selected`.
             t400_functional: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            one_element_by_unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_roots: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -3358,15 +3476,49 @@ impl Term {
     /// symbol's reading.
     #[must_use]
     pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
+        self.selected_count_where(&|_| true)
+    }
+
+    /// [`Self::written_selected_count`] of the applications in this term whose symbol `kept`
+    /// holds of.
+    fn selected_count_where(&self, kept: &dyn Fn(&Symbol) -> bool) -> Option<WrittenSelectedCount> {
         let mut count = None;
         let mut pending = vec![self];
         while let Some(term) = pending.pop() {
-            if let TermKind::Application { symbol, .. } = term.kind() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && kept(symbol)
+            {
                 count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
             }
             pending.extend(immediate_children(term.kind()));
         }
         count
+    }
+
+    /// The names of the symbols of the selected applications this term, a rewrite rule's right
+    /// side as written, holds, where the normalization of its instance keeps each such
+    /// application's head: every node of it is a variable, a domain value, an application of a
+    /// declared `function{}()`, or an application or injection `followed` says the
+    /// normalization rewrites only by rebuilding it from its arguments
+    /// ([`Self::introduced_selected_count`]). `None` where some node is none of these.
+    fn written_selected_heads(&self, followed: &dyn Fn(&Term) -> bool) -> Option<BTreeSet<Name>> {
+        let mut heads = BTreeSet::new();
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            match term.kind() {
+                TermKind::Variable(_) | TermKind::DomainValue { .. } => {}
+                TermKind::Application { symbol, .. } if followed(term) => {
+                    if WrittenSelectedCount::of(symbol).is_some() {
+                        heads.insert(symbol.name.clone());
+                    }
+                }
+                TermKind::Application { symbol, .. } if symbol.attributes.declared_function => {}
+                TermKind::Injection { .. } if followed(term) => {}
+                _ => return None,
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        Some(heads)
     }
 
     /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
@@ -3387,6 +3539,23 @@ impl Term {
     ///   this term holds the term bound to it, adds no count: below followed positions only, it
     ///   is the bound term as the state held it, and the variable denotes one element of it at
     ///   each match. Where the normalization rewrote it there, it is read as below.
+    /// - A position where `written` applies a declared `function{}()` `f` to arguments whose
+    ///   every node the normalization keeps the head of ([`Self::written_selected_heads`]) counts
+    ///   only the selected applications in this term there whose symbol the arguments write. Its
+    ///   value is `f`'s at the arguments' instances, which the normalization reached by
+    ///   equalities alone. An equation of a declared function states, at each element of what
+    ///   its variables are bound to, that the application is what its right side denotes there,
+    ///   and the convention keyed on `function{}()` bounds that application to at most one
+    ///   element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)): so the nodes an
+    ///   equation's right side writes add no count of their own, the right side denoting at most
+    ///   one element at each element of its bindings (`d => f(a)`, `f(X) = b` where `X` is in
+    ///   `a`, ends at `b`, one element in every reading). What may hold more is what the
+    ///   bindings carry: the arguments' own applications, which keep their heads, so an
+    ///   application of such a head is counted (`f(X) = w(X)` ends at `w(a)`, which holds `a`,
+    ///   `f(a1)` and `f(a2)` where `a` denotes two). An application of another head is the
+    ///   equations' or the state's, the latter carried by [`crate::rewrite::OwedCount`]. A node
+    ///   whose head the normalization may rewrite (a constructor an equation is indexed at, an
+    ///   `anywhere{}()` symbol, whose equations state no bound) leaves the position read whole.
     /// - Every other position (a head `followed` leaves out, a function's application above all,
     ///   whose equations may give the bound term or a written one; a collection; a head the
     ///   normalization changed; a variable the match does not bind) is read whole: every selected
@@ -3444,6 +3613,28 @@ impl Term {
                 ) if source == written_source && target == written_target && followed(written) => {
                     pending.push((written_inner, inner));
                     None
+                }
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        arguments: written_arguments,
+                        ..
+                    },
+                    _,
+                ) if written_symbol.attributes.declared_function => {
+                    let heads = written_arguments.iter().try_fold(
+                        BTreeSet::new(),
+                        |mut heads, argument| {
+                            heads.extend(argument.written_selected_heads(followed)?);
+                            Some(heads)
+                        },
+                    );
+                    match heads {
+                        Some(heads) => {
+                            term.selected_count_where(&|symbol| heads.contains(&symbol.name))
+                        }
+                        None => term.written_selected_count(),
+                    }
                 }
                 _ => term.written_selected_count(),
             };
@@ -7278,7 +7469,7 @@ mod tests {
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
                 assert!(!apart(&left, &right));
-                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.opened(), Some(point.into()));
                 assert_eq!(scope.readings(), Vec::new());
             }
             let scope = ReadingScope::enter(ReadingMode::Default);
@@ -7627,7 +7818,7 @@ mod tests {
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
-                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(
@@ -7709,7 +7900,7 @@ mod tests {
             assert!(!apart(&agreeing));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(!apart(&agreeing));

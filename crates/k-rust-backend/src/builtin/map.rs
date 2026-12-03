@@ -1693,7 +1693,7 @@ mod tests {
         assert_ne!(inclusion(&[map.clone(), map.clone()], None), truth);
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
         );
         drop(strict);
 
@@ -2704,7 +2704,7 @@ endmodule []"#;
         );
         assert_eq!(
             in_scope(ReadingMode::Strict, || hook("MAP.lookup", &arguments)),
-            (BuiltinResult::NotApplicable, Vec::new(), Some(point)),
+            (BuiltinResult::NotApplicable, Vec::new(), Some(point.into())),
             "strict"
         );
         let withheld = {

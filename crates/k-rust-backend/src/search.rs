@@ -126,9 +126,9 @@ use crate::{
     rewrite::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
-        UndecidedStep, initial_definedness, note_undefined_result, path_trace::PathTrace,
-        predicates_truth, rewrite_step_restricted, rewrite_step_with_options,
-        simplify_result_pattern, stuck,
+        UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
+        path_trace::PathTrace, polled_phase, predicates_truth, rewrite_step_restricted,
+        rewrite_step_with_options, simplify_result_pattern, stuck,
     },
     rule::Predicate,
     simplify::{
@@ -1059,7 +1059,7 @@ fn request_literal_readings(
 /// `point`, taking no reading of it (the `open(<parameter>)` halt).
 fn open_initial_state(state: SearchState, point: OpenPoint) -> IncompleteSearch {
     let error = crate::simplify::SimplificationError::OpenPoint {
-        point,
+        points: point.into(),
         term: state.pattern.term.clone(),
     };
     IncompleteSearch::Simplification { state, error }
@@ -1285,7 +1285,12 @@ fn search_graph_collecting(
         // One normalization in two phases: what a record the term phase observes rests on is
         // asked from the constraints' phase on (`crate::path_facts::observed_from`). Where the
         // step that produced the state normalized it already, the state takes those phases, as
-        // an execution's successor does, instead of doing the work twice ([`step_phases`]).
+        // an execution's successor does, instead of doing the work twice ([`step_phases`]); a
+        // step's normalization that stopped at a point holds nothing (`SuccessorCheck::opened`),
+        // so a taken one has no stop to poll.
+        // A point either phase of the state's own stopped at without raising it is polled
+        // (`polled_phase`): the state's normal form may differ between the readings, so the
+        // state stops there unless the phase refutes it, which holds in every reading.
         let mut phases = step_phases(step_normalization.as_deref(), &state.pattern, definition);
         let normalization = crate::path_facts::marker();
         let (simplified_constraints, emitted) = match phases.as_mut() {
@@ -1294,14 +1299,20 @@ fn search_graph_collecting(
                 crate::path_facts::observed_by(
                     || rule.clone(),
                     || {
-                        simplify_predicates_with_solver(
-                            definition,
-                            &state.pattern.constraints,
-                            &[],
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
+                        polled_phase(
+                            &state.pattern.term,
+                            || {
+                                simplify_predicates_with_solver(
+                                    definition,
+                                    &state.pattern.constraints,
+                                    &[],
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                )
+                            },
+                            |constraints| predicates_truth(constraints) == Truth::False,
                         )
                     },
                 )
@@ -1340,24 +1351,30 @@ fn search_graph_collecting(
                     normalization,
                     || rule.clone(),
                     || {
-                        let simplified = simplify_with_solver(
-                            definition,
+                        polled_phase(
                             &state.pattern.term,
-                            &state.pattern.constraints,
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
-                        );
-                        // A successor's term is the result term its step built.
-                        if let Ok(Ok(simplified)) = &simplified {
-                            note_undefined_result(
-                                &state.pattern.term,
-                                &state.pattern.constraints,
-                                simplified,
-                            );
-                        }
-                        simplified
+                            || {
+                                let simplified = simplify_with_solver(
+                                    definition,
+                                    &state.pattern.term,
+                                    &state.pattern.constraints,
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                );
+                                // A successor's term is the result term its step built.
+                                if let Ok(Ok(simplified)) = &simplified {
+                                    note_undefined_result(
+                                        &state.pattern.term,
+                                        &state.pattern.constraints,
+                                        simplified,
+                                    );
+                                }
+                                simplified
+                            },
+                            conjoins_bottom,
+                        )
                     },
                 )
             }),
@@ -2211,12 +2228,27 @@ fn initial_state_definedness(
         max_iterations: max_simplification_iterations,
         ..SimplificationOptions::default()
     };
-    let (verdict, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        UndecidedFacts::of_pattern(definition, &state.pattern).decide(definition, options, solver)
+    // A point the facts' decision stopped at without raising it is polled: whether a fact is
+    // refuted may differ between the readings, so the start stops there
+    // (`open_point::polled`). The definedness below polls its own.
+    let ((verdict, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        crate::open_point::polled(
+            || {
+                UndecidedFacts::of_pattern(definition, &state.pattern)
+                    .decide(definition, options, solver)
+            },
+            |verdict| matches!(verdict, Ok(FactsVerdict::Refuted)),
+        )
     });
     diagnostics.extend(&emitted);
     if let FactsVerdict::Refuted = verdict? {
         return Ok(Ok(None));
+    }
+    if let Some(point) = stopped {
+        return Ok(Err(SimplificationError::OpenPoint {
+            points: point,
+            term: state.pattern.term.clone(),
+        }));
     }
     let (definedness, emitted) = crate::path_facts::collect_with_diagnostics(|| {
         initial_definedness(definition, &state.pattern, options, solver)
@@ -2783,7 +2815,8 @@ fn search_paths_collecting(
         let rule = path.rule.clone();
         // One normalization in two phases: what a record the term phase observes rests on is
         // asked from the constraints' phase on (`crate::path_facts::observed_from`). The step's
-        // normalization of the state stands for it where it can, as in the state-set search.
+        // normalization of the state stands for it where it can, as in the state-set search;
+        // the phases the path runs itself have their stops polled, as there (`polled_phase`).
         let mut phases = step_phases(
             path.normalization.take().as_deref(),
             &path.state.pattern,
@@ -2796,14 +2829,20 @@ fn search_paths_collecting(
                 crate::path_facts::observed_by(
                     || rule.clone(),
                     || {
-                        simplify_predicates_with_solver(
-                            definition,
-                            &path.state.pattern.constraints,
-                            &[],
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
+                        polled_phase(
+                            &path.state.pattern.term,
+                            || {
+                                simplify_predicates_with_solver(
+                                    definition,
+                                    &path.state.pattern.constraints,
+                                    &[],
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                )
+                            },
+                            |constraints| predicates_truth(constraints) == Truth::False,
                         )
                     },
                 )
@@ -2829,24 +2868,30 @@ fn search_paths_collecting(
                     normalization,
                     || rule.clone(),
                     || {
-                        let simplified = simplify_with_solver(
-                            definition,
+                        polled_phase(
                             &path.state.pattern.term,
-                            &path.state.pattern.constraints,
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
-                        );
-                        // A successor's term is the result term its step built.
-                        if let Ok(Ok(simplified)) = &simplified {
-                            note_undefined_result(
-                                &path.state.pattern.term,
-                                &path.state.pattern.constraints,
-                                simplified,
-                            );
-                        }
-                        simplified
+                            || {
+                                let simplified = simplify_with_solver(
+                                    definition,
+                                    &path.state.pattern.term,
+                                    &path.state.pattern.constraints,
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                );
+                                // A successor's term is the result term its step built.
+                                if let Ok(Ok(simplified)) = &simplified {
+                                    note_undefined_result(
+                                        &path.state.pattern.term,
+                                        &path.state.pattern.constraints,
+                                        simplified,
+                                    );
+                                }
+                                simplified
+                            },
+                            conjoins_bottom,
+                        )
                     },
                 )
             }),
@@ -3745,19 +3790,48 @@ fn match_search_result(
     options: &SearchOptions,
     solver: &dyn SmtSolver,
 ) -> (Stoppable<PatternMatches>, Vec<BackendDiagnostic>) {
-    let (found, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        match_pattern_with_variables(
-            definition,
-            target,
-            subject,
-            output_variables,
-            simplification_options(options),
-            solver,
-            false,
-            SubjectFacts::Reported,
-            Ways::Decided,
+    // The match runs in the search's own scope, so a point its work stopped at without raising
+    // it (`open_point::polled`) is polled here: which ways match may differ between the
+    // readings, so the state's match states no solution and is left undecided at the point.
+    // No way matching, reached all the same, holds in every reading.
+    //
+    // over-stop: a way decided apart from the stopped work is dropped with the rest, since which
+    // ways rest on it is not tracked. It is conservative: the state is left undecided, never
+    // a solution or a non-solution the readings may part on, at the cost of solutions that
+    // hold in every reading. No probe pins it yet: in the probes tried, the other way rested on
+    // a reading of its own (a constructor key's apartness, a solver's sort encoding).
+    // follow-up: poll each way's condition on its own (`match_condition`), dropping only the
+    // ways that rest on a stop.
+    let ((found, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        crate::open_point::polled(
+            || {
+                match_pattern_with_variables(
+                    definition,
+                    target,
+                    subject,
+                    output_variables,
+                    simplification_options(options),
+                    solver,
+                    false,
+                    SubjectFacts::Reported,
+                    Ways::Decided,
+                )
+            },
+            |found| matches!(found, Ok(PatternMatches { matches, undecided: None }) if matches.is_empty()),
         )
     });
+    let found = match (found, stopped) {
+        (Ok(_), Some(point)) => Ok(PatternMatches {
+            matches: Vec::new(),
+            undecided: Some(PatternMatchError::Simplification(
+                SimplificationError::OpenPoint {
+                    points: point,
+                    term: subject.term.clone(),
+                },
+            )),
+        }),
+        (found, _) => found,
+    };
     let mut diagnostics = Vec::new();
     extend_distinct(&mut diagnostics, &emitted);
     (found, diagnostics)

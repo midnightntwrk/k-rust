@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3952-hookeqset-t35-set-ground-overlap.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1618-hookeqc-t34-set-order-eqs's, its four order sentences replaced by the one ground
+#   equality \equals(concat(elem(1), elem(1)), elem(1)). KItem declared with hook{}("INT.Int"); T with
+#   hook{}("SET.Set"), its element symbol elem declared at (KItem); unit, elem and concat by their SET hooks,
+#   at () : T, (KItem) : T and (T, T) : T, which pass kk:t405-hook-attribute [ruling.kore] (2)'s test; concat
+#   with function{}() and no total{}(); a at T and b at (KItem, T); their one-value, no-confusion, apart and
+#   no-junk axioms; the rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is
+#   a(concat(elem(1), elem(2))). No name is read.
+#   The values. By the hook attributes, T's elements are the finite sets of KItem's elements, elem the set of
+#   one item (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3)), and
+#   concat the set of the items of both where the two have no item in common, with no value where they have
+#   one (kk:t35-set-concat-overlap [ruling]; its point SetItem(1) SetItem(1): no value).
+#   The sentence. Its left side, concat(elem(1), elem(1)), is two sets with the item 1 in common: no value.
+#   Its right side, elem(1), is the set of 1, one element. An equality holds where its two sides denote one set
+#   of elements (kk:t11-eq-applies), and here one denotes none and the other one element, so the sentence is
+#   false, in every model: the text has no model. That is kk:t35-set-concat-overlap's own no model: its
+#   [ruling.kore] (3) is this argument at K = SetItem(x) ("the left side of the axiom has no value while the
+#   right side has one, and the equality fails"), and (4): a sentence of that meaning in another form than the
+#   erratum's (here a ground instance, not \equals(f(K, K), K) at a variable) stays in the theory with its own
+#   no model. It is not two values of one application (kk:t340-hook-eq-values): the left side has none.
+#   The end: no model, nomodel(kk:t35-set-concat-overlap). No unsettled entry bears.
+#   kore.k reads the ground sentence by the hooks (hbKeep, section 9, HOOKEQSET: hbList's set values, rule
+#   t35-hook-eq-set-overlap-void, then t35-hook-eq-set-void-fails and its mirror, the equality held once per
+#   applied operand) and answers nomodel before the start is read (hookVoidBy, section 5).
+#   What this control kills. t35-set-overlap-defined-taken (MUTATIONS.toml) gives two sets with an item in
+#   common their union, so the sentence holds, is dropped, and the run goes on to b(1, elem(2)) and
+#   b(2, elem(1)) where the text has no model. t35-set-void-named-t340-taken names the failure t340's, a
+#   different id set.
+
+[inputs]
+DEF = { "$file" = "c3952-hookeqset-t35-set-ground-overlap.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3952-HOOKEQSET-T35-SET-GROUND-OVERLAP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\")))" } }]
