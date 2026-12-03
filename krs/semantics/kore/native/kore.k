@@ -1595,6 +1595,8 @@ module KORE-NATIVE
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
+       <symbols> Sy </symbols>
+       <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] </attrs>   // GATEREAD's constants named by one \dv equation (dvNamedOf, section 6)
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
   // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
@@ -10692,7 +10694,97 @@ module KORE-NATIVE
     requires ctorEqForm(Sy, At, P, A, B) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   // An axiom carrying symbol-overload{}() is an overload axiom, which section 3b reads (ovlAxiom,
   // the matcher's rules); it is not held again as an equality here.
+  rule [gateread-dv-ctor-hold]: ctorEquality(E, Sy, At, I, \and { R:KoreSort } ( .KorePatterns ), A:KorePattern, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), As)
+    => E:Map [ C <- eqsAt(E, C) ListItem(written(eqn(I, C, .KorePatterns, \and { R } ( .KorePatterns ), A, As))) ]
+    requires dvNamedEq(At, Sy, A, `kore'App`(C, .KoreSorts, .KorePatterns)) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   rule ctorEquality(E, _, _, _, _, _, _, _) => E [owise]
+  // A written \dv equation naming a constant's value (GATEREAD, the support FLOW.toml names at
+  // native/controls/c3634-kdhours3-t405-int-ctor-rhs-named). The bare sentence \equals{S, R}(\dv{S}(L),
+  // c()), c a constructor-like symbol (ctorSym) of no argument and of result sort S, at a sort whose
+  // literals kore.k reads (dvRead: INT.Int, BOOL.Bool, MINT.MInt) and L one of them (dvOneLit: the
+  // literal denotes exactly one element of S, as valuesIn reads it). By the matching-logic equality
+  // (introduction-to-matching-logic.tex:880-885) the sentence holds exactly where c() and the literal
+  // denote one set, so in every model of the text c() denotes the literal's one element, whatever
+  // c's count would be without it (kk:t400-ctor-functional's two readings alike), and no carrier
+  // fact is needed beyond the literal being one element. It is held as a written equation of c with
+  // the literal for its right side (ctorEquality above; written(E), judged at c()'s application by
+  // section 7's writtenVal as any written constructor equation is), and is read by readAxiom and
+  // ctorEqShape through the one test dvNamedEq, so wherever kore.k counts it read it holds it.
+  //   The reading is sound alone only where nothing else of the text speaks of c: a second sentence
+  // naming c otherwise (7 = c(), c() = d() beside 7 = d(), f(a) = c() beside f(a) = 7, an attribute's
+  // convention that sets c apart from the literals) leaves the text no model, and writtenVal takes
+  // the first written equation that applies, so the value would hide that no model. So dvNamedEq
+  // holds only of a c (dvNamedOf, computed once over <stated> into the attribute map under
+  // dvNamedKey, a key no KORE name is, as mintLitsKey) that exactly one stated axiom mentions, that
+  // axiom being such an equation with neither simplification{}() nor symbol-overload{}(), and that
+  // no attribute's convention mentions (attrMentionedOf: unit, constructor, injective). "Mentions"
+  // is [t405-int-ctor-mentioned]'s: c's own one-value sentence is set aside (it states only that c()
+  // is one element, which the literal is), and a rewrite axiom is no sentence that names a value
+  // (kk:t02-step-successors [ruling.kore] (2): a rule constrains \next alone). A no-junk sentence at
+  // S that omits c mentions no c and is not set aside: section 7's gate answers it at c()'s
+  // application (rule [ctorprem4-nojunk-omits-ctor-bears]). Every other c, and every other form
+  // (c() = \dv, the form under a premise or a \forall, c(args)), stays unread: the gate's ticket.
+  //   For the gates it is a constructor equation (ctorEqShape, so ctorEqAx): kore.k uses it for the
+  // value of c() where the evaluation builds c(), never to decide a match, so the split gate counts
+  // it among the unread (rule [t423-condnf-ctor-combined]; with c() => x at the start 5 the matcher
+  // would not derive that 5 is c()), and the constructor gate's offSyms leaves it out, as it leaves
+  // out every constructor equation it holds.
+  //   The alternative, the form unread (mutation gateread-dv-ctor-unread, an edit of rule
+  // [gateread-dv-ctor-read]), is kore.k before GATEREAD.
+  syntax KItem ::= "dvNamedKey" [symbol(dvNamedKey)]
+  syntax Bool ::= dvCtorRead()                                  [function, total, symbol(dvCtorRead)]
+                | dvNamedEq(Map, Map, KorePattern, KorePattern) [function, total, symbol(dvNamedEq)]   // attributes, symbols, A, B
+                | dvEqHead(Map, Map, KoreSort, KoreString, KoreSymbolId) [function, total, symbol(dvEqHead)]   // attributes, symbols, S, L, c
+                | dvOneLit(DvLit)                               [function, total, symbol(dvOneLit)]
+  syntax Set ::= dvNamed(Map)                                   [function, total, symbol(dvNamed)]
+               | dvEqPair(Map, Map, KorePattern, KorePattern)   [function, total, symbol(dvEqPair)]   // attributes, symbols, A, B
+               | dvEqOf(Map, Map, KorePattern)                  [function, total, symbol(dvEqOf)]     // attributes, symbols, the sentence
+               | dvEqSyms(List, Map, Map)                       [function, total, symbol(dvEqSyms)]   // stated, attributes, symbols
+               | dvNamedOf(List, Map, Map)                      [function, total, symbol(dvNamedOf)]
+               | dvNamedIn(List, Set, List, Map, Map, Set)      [function, total, symbol(dvNamedIn)]  // symbols to visit, candidates, stated, attributes, symbols, those attributes mention
+               | dvNamedOne(Bool, KoreSymbolId, List, Map, Map, Set) [function, total, symbol(dvNamedOne)]
+  syntax Int ::= dvMentions(List, Map, Map, KoreSymbolId)       [function, total, symbol(dvMentions)]
+               | dvGoodEqs(List, Map, Map, KoreSymbolId)        [function, total, symbol(dvGoodEqs)]
+  rule [gateread-dv-ctor-read]: dvCtorRead() => true
+  rule dvNamedEq(At, Sy, A:KorePattern, B:KorePattern) => dvCtorRead() andBool dvEqPair(At, Sy, A, B) =/=K .Set andBool dvEqPair(At, Sy, A, B) <=Set dvNamed(At)
+  rule dvNamed(At) => {At:Map [ dvNamedKey ]}:>Set requires dvNamedKey in_keys(At)
+  rule dvNamed(_) => .Set [owise]
+  rule dvEqPair(At, Sy, \dv { S:KoreSort } ( L:KoreString ), `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => #if dvEqHead(At, Sy, S, L, C) #then SetItem(C) #else .Set #fi
+  rule dvEqPair(_, _, _, _) => .Set [owise]
+  rule dvEqHead(At, Sy, S:KoreSort, L:KoreString, C:KoreSymbolId)
+    => ctorSym(Sy, At, C) andBool resultOf({Sy:Map [ C ]}:>SymDecl) ==K S andBool dvRead(At, S) andBool dvOneLit(litOf(At, S, L))
+    requires C in_keys(Sy)
+  rule dvEqHead(_, _, _, _, _) => false [owise]
+  rule dvOneLit(dvLitInt(_)) => true
+  rule dvOneLit(dvLitBool(_)) => true
+  rule dvOneLit(dvLitMInt(_, _)) => true
+  rule dvOneLit(_) => false [owise]
+  rule dvEqOf(At, Sy, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => dvEqPair(At, Sy, A, B)
+  rule dvEqOf(_, _, _) => .Set [owise]
+  rule dvEqSyms(.List, _, _) => .Set
+  rule dvEqSyms(ListItem(stated(_, P:KorePattern, _)) L, At, Sy) => dvEqOf(At, Sy, P) |Set dvEqSyms(L, At, Sy)
+  rule dvEqSyms(ListItem(_) L, At, Sy) => dvEqSyms(L, At, Sy) [owise]
+  // The candidates first (one pass), and the counts only at a candidate, visited in the text's
+  // order of declaration (symIds), so the Set is the same whatever order a fold could take.
+  rule dvNamedOf(St, At, Sy) => dvNamedIn(symIds(At), dvEqSyms(St, At, Sy), St, At, Sy, .Set)
+  rule dvNamedIn(.List, _, _, _, _, _) => .Set
+  rule dvNamedIn(ListItem(C:KoreSymbolId) L, Cs, St, At, Sy, M) => dvNamedOne(C in Cs, C, St, At, Sy, M) |Set dvNamedIn(L, Cs, St, At, Sy, M)
+  rule dvNamedIn(ListItem(_) L, Cs, St, At, Sy, M) => dvNamedIn(L, Cs, St, At, Sy, M) [owise]
+  rule dvNamedOne(false, _, _, _, _, _) => .Set
+  rule dvNamedOne(true, C:KoreSymbolId, St, At, Sy, _)
+    => #if dvMentions(St, At, Sy, C) ==Int 1 andBool dvGoodEqs(St, At, Sy, C) ==Int 1 andBool notBool C in attrMentionedOf(Sy, At, symIds(At)) #then SetItem(C) #else .Set #fi
+  // every stated axiom that mentions c, or is a \dv equation of c (which mentions c whatever factOf reads of it)
+  rule dvMentions(.List, _, _, _) => 0
+  rule dvMentions(ListItem(stated(_, P:KorePattern, _)) L, At, Sy, C:KoreSymbolId)
+    => #if C in mentionedBy(P) orBool C in dvEqOf(At, Sy, P) #then 1 #else 0 #fi +Int dvMentions(L, At, Sy, C)
+  rule dvMentions(ListItem(_) L, At, Sy, C:KoreSymbolId) => dvMentions(L, At, Sy, C) [owise]
+  // those of them that are \dv equations of c carrying neither simplification{}() nor symbol-overload{}()
+  rule dvGoodEqs(.List, _, _, _) => 0
+  rule dvGoodEqs(ListItem(stated(_, P:KorePattern, As)) L, At, Sy, C:KoreSymbolId)
+    => #if C in dvEqOf(At, Sy, P) andBool notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId")) #then 1 #else 0 #fi
+       +Int dvGoodEqs(L, At, Sy, C)
+  rule dvGoodEqs(ListItem(_) L, At, Sy, C:KoreSymbolId) => dvGoodEqs(L, At, Sy, C) [owise]
   rule ctorHold(E, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As)
     => E:Map [ F <- eqsAt(E, F) ListItem(written(eqn(I, F, Ts, P, B, As))) ]
   rule ctorHold(E, _, _, _, _, _) => E [owise]   // not reached: ctorEqForm holds only of an application
@@ -10755,6 +10847,7 @@ module KORE-NATIVE
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
        orBool iteTrueEq(Sy, At, A, B) orBool iteTrueEq(Sy, At, B, A)
+       orBool dvNamedEq(At, Sy, A, B)   // GATEREAD: a \dv equation naming a constant, held by ctorEquality (rule [gateread-dv-ctor-hold])
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), exactly where
   // equalitiesOf holds it: under \implies as the bare form is held, both operands through andTop
   // and the constructor equation under the premise P (no equation axiom holds f's left side here,
@@ -10868,7 +10961,7 @@ module KORE-NATIVE
   rule ctorEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
     => ctorEqForm(Sy, At, P, A, B)
   rule ctorEqShape(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
-    => ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
+    => ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B) orBool dvNamedEq(At, Sy, A, B)   // GATEREAD's \dv equation, a constructor equation for the gates
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), as
   // equalitiesOf's ctorEquality reads it: the same form with the \equals for the conjunction.
   rule ctorEqShape(\implies { R:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), At, Sy)
