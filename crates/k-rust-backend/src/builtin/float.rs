@@ -2325,20 +2325,19 @@ fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     } else if format.is_binary64() {
         KFloat::Binary64(f64::MAX)
     } else if format == FloatFormat::of(1, 1) {
-        // kk:t525-float-bounds-no-positive-datum (5): the finite data of p1x1 are its two zeros,
-        // so the largest finite value is 0, which both meet, and no sentence names either. The
-        // text states one datum and names none: no open point, and no value to compute. The
-        // application is left unevaluated, defined (its arguments are integers), in every mode.
-        return Ok(BuiltinResult::Unsupported(
-            UnsupportedHookReason::Unspecified {
-                detail: "maxValueFloat(1, 1) is a zero of p1x1, the value 0, and the text names \
-                         neither zero (kk:t525-float-bounds-no-positive-datum)"
-                    .into(),
-                defined: true,
-                defined_at_defined_arguments: true,
-                point: None,
-            },
-        ));
+        // kk:t525-float-bounds-no-positive-datum (5): under (3)'s reading `ieee-encoding` of
+        // the point thin-format-finite-data (row float-thin-format-finite-data) the finite data
+        // of p1x1 are its two zeros, so the largest finite value is 0, which both meet, and no
+        // sentence names either: one datum stated, none named, and no value to compute. The
+        // application is left unevaluated, defined wherever its arguments are
+        // (`super::Stated::Unnamed`). Under `rest` the data of p1x1, and so the value, are
+        // unstated (t525 (7)). So the answer rests on the row: a default-mode run records it, a
+        // strict run stops there, and work in no scope withholds ([`thin_format_data`]).
+        let thin = thin_format_data();
+        let encoded = thin.1 == Some(crate::open_point::IEEE_ENCODING);
+        return super::at_open_points(thin.0, &[thin], &arguments[0], || {
+            encoded.then_some(super::Stated::Unnamed)
+        });
     } else {
         return Ok(format_bound(hook, &format, largest_finite(&format)));
     };
@@ -8986,13 +8985,18 @@ mod tests {
     /// records it, and gives no value. At every other positive pair it is refused at a format
     /// the backend does not compute, naming no row and taking no reading, since the text gives
     /// that format a value. `maxValueFloat(1, 1)` is a zero of `p1x1`, the value 0, the datum
-    /// unnamed (kk:t525-float-bounds-no-positive-datum (5)): no open point, so it is left
-    /// unevaluated, defined, in every mode, taking no reading.
+    /// unnamed (kk:t525-float-bounds-no-positive-datum (5)), under (3)'s reading
+    /// `ieee-encoding` of row float-thin-format-finite-data: a default-mode run records that
+    /// row and leaves the application unevaluated, defined at defined arguments; a strict run
+    /// stops at the row. Re-pinned (cause: t525 (5) states the value only under that reading,
+    /// (7)): it took no reading and was left unevaluated, defined, in every mode.
     #[test]
     fn min_value_is_the_point_float_min_value_off_domain_at_p1x1_alone() {
         use crate::builtin::Undefinedness;
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::{NO_VALUE, OpenPoint, ReadingMode};
+        use crate::open_point::{
+            IEEE_ENCODING, NO_VALUE, OpenPoint, ParameterReading, ReadingMode,
+        };
         const ROW: &str = "float-min-value-off-domain";
         let int = |value: i64| int_term(BigInt::from(value));
         assert_reads(
@@ -9021,24 +9025,33 @@ mod tests {
             );
             std::mem::take(&mut details[0])
         };
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let maximum = in_mode(mode, || evaluate("FLOAT.maxValue", &[int(1), int(1)]));
-            assert!(
-                matches!(
-                    &maximum,
-                    Ok((
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined: true,
-                            defined_at_defined_arguments: true,
-                            point: None,
-                            ..
-                        }),
-                        readings,
-                    )) if readings.is_empty()
-                ),
-                "maxValueFloat(1, 1) {mode:?}: {maximum:?}"
-            );
-        }
+        let thin = OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA;
+        let maximum = in_mode(ReadingMode::Default, || {
+            evaluate("FLOAT.maxValue", &[int(1), int(1)])
+        });
+        assert!(
+            matches!(
+                &maximum,
+                Ok((
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        point: Some(point),
+                        ..
+                    }),
+                    readings,
+                )) if *point == thin
+                    && *readings == [ParameterReading::of(thin, IEEE_ENCODING)]
+            ),
+            "maxValueFloat(1, 1) default: {maximum:?}"
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(
+                "FLOAT.maxValue",
+                &[int(1), int(1)]
+            )),
+            Err(thin),
+            "maxValueFloat(1, 1) strict"
+        );
         // Every format whose fields are at least 2 has its bounds computed: binary16's least
         // subnormal 2^-24 and largest finite value 65504.
         assert_eq!(
