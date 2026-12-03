@@ -367,6 +367,14 @@ misunderstanding = "kk:t492-raw-non-ascii-literal (1) and (5) are not taken: a s
   find = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)'''
   replace = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => rawFrom(T, I +Int 1)'''
 
+[[mutation]]
+id = "t807-raw-read-as-escape-taken"
+misunderstanding = "kk:t807-string-literal-control-character is not taken: a string literal that holds a C0 control (U+0000 to U+001F, TAB, LF and CR included) or DEL written as itself is read as that character, as if written as its escape (TAB as \"\\t\"), so the text is not refused at check 0b and the reader gives it the theory of the escaped text (against kore-syntax.md:17-29: such a character is no <char>, so the literal is no <string-literal> and the text conforms to no <definition>; the text is refused naming the entry). The edit is rule [t807-control-character-invalid], which then finds no such character. native/controls/c1332-g-string-literal-raw-character kills it (TAB as itself in a String \\dv of the one rewrite axiom go => c(\\dv{T}(\"a<TAB>b\")): the mutant reads the text and ends at {c(\"a\\x09b\")}, against refused(\"kk:t807-string-literal-control-character\")), and malformed/n34-raw-control-literal (TAB as itself in an attribute's literal: the mutant ends at its start Lbla{}(), against the same refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t807-control-character-invalid]: controlFrom(T, I) => isControlCode(ordChar(substrString(T, I, I +Int 1))) orBool controlFrom(T, I +Int 1)'''
+  replace = '''rule [t807-control-character-invalid]: controlFrom(T, I) => controlFrom(T, I +Int 1)'''
+
 # t691-one-operand-alias-head-ticket-taken and t691-one-operand-alias-bare-ticket-taken are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
 #   only kills, c1920 {done}, c1921 {b}, c1922 refused naming kk:t412-ill-sorted-application and c1923
