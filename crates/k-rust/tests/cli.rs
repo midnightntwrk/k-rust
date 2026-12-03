@@ -1135,6 +1135,11 @@ fn runnable_artifact_names_the_main_module_as_its_kore_declares_it() {
             .unwrap();
         k_rust::k_rust_backend::definition::BackendDefinition::internalize(&kore, main_module)
             .unwrap_or_else(|error| panic!("{module}: {error}"));
+        // The loaded artifact keeps the K name as the module's identity and gives the KORE name
+        // separately, as the manifest's.
+        let artifact = k_rust::native::load_runnable_artifact(&compiled).unwrap();
+        assert_eq!(artifact.main_module, module);
+        assert_eq!(artifact.kore_main_module(), kore_module);
 
         let run = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
@@ -1172,6 +1177,47 @@ fn runnable_artifact_names_the_main_module_as_its_kore_declares_it() {
             String::from_utf8_lossy(&source.stderr)
         );
         assert_eq!(run.stdout, source.stdout, "{module}");
+
+        // The earlier writer's manifest named the main module by its K name. Where the encoding
+        // changes the name (`RUN_MAIN`) that manifest is refused with the recompile remedy, and
+        // where it does not (`RUN-MAIN`) it is the manifest the current writer wrote, which runs:
+        // the two cases differ only in whether the encoding changes the name.
+        let mut earlier = manifest.clone();
+        earlier["main_module"] = module.into();
+        fs::write(
+            compiled.join("runtime.json"),
+            serde_json::to_vec(&earlier).unwrap(),
+        )
+        .unwrap();
+        let earlier_run = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                "--definition",
+                compiled.to_str().unwrap(),
+                "-s",
+                "Input",
+                "-e",
+                "zero",
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&earlier_run.stderr);
+        if module == kore_module {
+            assert!(earlier_run.status.success(), "{module}: {stderr}");
+            assert_eq!(earlier_run.stdout, run.stdout, "{module}");
+        } else {
+            assert!(!earlier_run.status.success(), "{module}");
+            assert!(
+                stderr.contains(&format!(
+                    "main module `{module}` is not `{kore_module}`, the KORE name of the frontend's main module `{module}`"
+                )),
+                "{module}: {stderr}"
+            );
+            assert!(
+                stderr.contains("fresh runnable artifact"),
+                "{module}: {stderr}"
+            );
+        }
         fs::remove_dir_all(&root).unwrap();
     }
 }
