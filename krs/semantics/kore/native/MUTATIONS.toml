@@ -4392,6 +4392,14 @@ find = "rule [t330-overload-equal]: ovlFnEqual() => true"
 replace = "rule [t330-overload-equal]: ovlFnEqual() => false"
 
 [[mutation]]
+id = "t330fix-narrowing-restored"
+misunderstanding = "T330FIX (k-rust-a8's ruling of 2026-12-03): a written no-confusion sentence of a constructor Q overloading a function (its injectivity, or a written apart pair naming Q) is read as holding only at the arguments the overload does not cover, so at a covered application kore.k gives the read overload equality's value, and an apart query on a written pair naming Q answers the unstated fact (kore.k before T330FIX). Against the meaning of a KORE text: every written axiom holds at every valuation, and no reading of kk:t330-ovl-fun-ctor narrows one; where both the overload equality and the no-confusion are written the reading changes nothing, and together they may leave the text no model, which kore.k does not decide (ticket KK-OVL-FN-NOCONF). The edit is rule [t330-written-no-confusion-holds]'s right side, false, which turns off both of its readers (ctorEqsVal's covered value, ovlNoConfAt's apart query). Killer: native/controls/c4511-t330fix-plusexp-injective-nomodel (c1616's text without Exp's no-junk axiom, the start plusExp(inj(1), inj(2)), end nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute)): kore.k answers KK-OVL-FN-NOCONF (waived); taken, the value inj(3), a value against the no-model end. Kill measurement owed (T330FIX handback): mutant kcompile and krust krun of c4511, read by answer.ts --expect"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t330-written-no-confusion-holds]: ovlFnNoConf() => true"
+replace = "rule [t330-written-no-confusion-holds]: ovlFnNoConf() => false"
+
+[[mutation]]
 id = "t332-owise-at-every-integer-taken"
 misunderstanding = "kk:t332-ovl-fun-lhs-int's departing column owise-at-every-integer is taken (the registry row overloading-constructor-in-left-side's LLVM and Haskell columns, which step run(4) to done(1)): a pattern Q(V) of a constructor overloading a function never matches an injected integer, the overload axiom unused by the matcher (against t332 (1), (3): at an even n the first rule applies with V = inj(n / 2) under both readings, dblExp(inj(i)) = inj(dblInt(i)) = inj(2 *Int i)). The edit is rule [t332-overload-preimage]'s right side, which becomes apart. native/controls/c1881-kdjsoninj-t332-even-inverts kills it: the start run(inj(4)); its end is {done(0)}; taken, the owise rule applies and the end is {done(1)}"
 [[mutation.edit]]
