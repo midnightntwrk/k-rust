@@ -641,10 +641,7 @@ impl BackendDefinition {
                                 right_side_left_owing(self, rule, rhs, Requires::Holds).map(
                                     |left| {
                                         left.into_iter()
-                                            .filter(|owed| {
-                                                std::env::var_os("FNEQ2_BASELINE").is_some()
-                                                    || !self.split_discharges(rule, owed)
-                                            })
+                                            .filter(|owed| !self.split_discharges(rule, owed))
                                             .collect::<Vec<_>>()
                                     },
                                 )
