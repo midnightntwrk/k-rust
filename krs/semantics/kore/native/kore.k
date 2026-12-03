@@ -21961,13 +21961,45 @@ module KORE-NATIVE
   // unsorted h2None, empty whatever the text writes of the symbol's one value).
   rule [t177-substr-stated-no-value]: bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2NoneStated
     requires B <Int 0 orBool E <Int B orBool lengthBytes(S) <Int E
+  // BYTESOWISE (a8 Q72 (a), 2026-12-04): the value of each of the six predicates at a list of another
+  // shape than its rules match, so that each total predicate has a written equation at every list.
+  // - The rules at the signature's shape (hookSig's sorts in order, each BYTES.Bytes item hBytes and
+  //   each INT.Int item hInt) are exhaustive there, so each [owise] answers other shapes alone.
+  // - The value: no domain of the hook applies at such a list, and the text states no value and no
+  //   absence of the hook there, so nothing is claimed: h2Open(ticketUnbuilt()), as bIntDom's filler
+  //   answers. Its HVal, hTicket(ticketUnbuilt()), is encoded as hNone's is (encodeH: both
+  //   evStop(unsupported(ticketUnbuilt()))), which is what the INT and STRING predicates' owise h2In
+  //   reaches through h2Value's owise at such a list. h2In itself is not taken here: it states the point
+  //   inside the domain, and here it would not even fall to h2Value's owise uniformly (BYTES.memset's
+  //   h2In row reads any list; on the MInt route bMIntAt sends h2In to the host's bMIntCall at a list
+  //   no predicate took). h2None, h2NoneStated and h2NoneDecided are not taken either: each states that
+  //   the application denotes nothing, which no sentence of the text states at such a list (H2NONE2).
+  // - Reach: hookValue's BYTES rows are applied at a passing signature alone (h1Sym's sigPasses: the
+  //   arity and sorts of hookSig's), each argument read by argsOf, a \dv at a hooked sort as that
+  //   sort's literal (litOf by domainSort): hBytes at BYTES.Bytes, hInt at INT.Int. bIntDom (the MInt
+  //   variants, through bMInt) passes mintInts of a list that passed msig: each MInt item an hInt, so
+  //   the Int variant's shape. One reading puts another value in such a list: argOf's constant rule
+  //   (kk:t790-hook-constant-recognition, enumArg) reads a nullary application whose symbol'Kywd' or id
+  //   names an Endianness or Signedness constant as that constant at any sort, so a text declaring
+  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules. No
+  //   text of the corpus does, and no mutant is written for them.
+  // bSubstrDom: its two rules above, at (hBytes, hInt, hInt), partition B, E and S's length.
+  rule bSubstrDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
   rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2NoneStated requires I <Int 0 orBool I >=Int lengthBytes(S)
+  // bGetDom: its two rules, at (hBytes, hInt), partition I; another shape is BYTESOWISE's (above).
+  rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
     requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
   rule [t177-update-stated-no-value]: bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2NoneStated
     requires I <Int 0 orBool I >=Int lengthBytes(S) orBool V <Int 0 orBool V >Int 255
+  // bUpdateDom: its two rules, at (hBytes, hInt, hInt), partition I and V; another shape is
+  // BYTESOWISE's (above).
+  rule bUpdateDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule replaceAtDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => replAtDom(lengthBytes(D)::Int, I, lengthBytes(S)::Int, D, S)
+  // replaceAtDom: its one rule takes every (hBytes, hInt, hBytes) to replAtDom; another shape is
+  // BYTESOWISE's (above).
+  rule replaceAtDom(_) => h2Open(ticketUnbuilt()) [owise]
   // replaceAt(dest, I, src), N the length of src, L of dest (2143-2149): the run inside dest, its
   // end I + N a valid index, is the description's value, the host's replaceAt; past the end, with
   // N >= 1, no value.
@@ -22003,6 +22035,9 @@ module KORE-NATIVE
   rule [t177-replaceat-negative-end-stated-no-value]: replAtDom(L, I, N, _, _) => h2NoneStated
     requires I <Int 0 andBool N >Int 0 andBool (I +Int N <Int 0 orBool I +Int N >=Int L)
   rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D)::Int, I, C, V)
+  // memsetDom: its one rule takes every (hBytes, hInt, hInt, hInt) to msDom; another shape is
+  // BYTESOWISE's (above). Here h2In would give BYTES.memset's host ticket, its h2In row reading any list.
+  rule memsetDom(_) => h2Open(ticketUnbuilt()) [owise]
   // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
   // dest at v in -128..127 is the description's value, its end at L included (kk:t449-memset-end-bound,
   // settled): the host's memset's, which kore.k does not apply (h2Value,
@@ -22060,6 +22095,9 @@ module KORE-NATIVE
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
   rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
     requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
+  // padDom, for padLeft and padRight alike (one signature): its two rules, at (hBytes, hInt, hInt),
+  // partition N and V; another shape is BYTESOWISE's (above).
+  rule padDom(_) => h2Open(ticketUnbuilt()) [owise]
 
   // The values inside the domains: the host's hook at h2In alone. memset's value there is the
   // host's BYTES.memset (2158-2164), which krust, kore.k's host, does not evaluate (its run halts at
