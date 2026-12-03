@@ -1,0 +1,24 @@
+[]
+module C1284-ITEINST-FALSE-SENTENCE-KEPT
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // ite is KEQUAL.ite by its hook, at the library's signature {Sort} (Bool, Sort, Sort) : Sort
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own at N, false of the conditional: #if true #then X #else Y #fi = Y
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblite{SortN{}}(\dv{SortB{}}("true"), X:SortN{}, Y:SortN{}), Y:SortN{})) []
+  // go steps to c(#if true #then 1 #else 2 #fi)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R, SortSort} \exists{R}(Val:SortSort, \equals{SortSort, R}(Val:SortSort, Lblite{SortSort}(K0:SortB{}, K1:SortSort, K2:SortSort))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

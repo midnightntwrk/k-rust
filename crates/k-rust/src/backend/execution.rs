@@ -1537,6 +1537,20 @@ fn report_diagnostics<'a>(
                     eprintln!("warning: {}", contradicted_claim_message(claim));
                 }
             }
+            // A withdrawn stop names the points no claim rests on: once per run.
+            BackendDiagnostic::WithdrawnStartStop { points } => {
+                if run_wide.insert(diagnostic) {
+                    eprintln!(
+                        "note: the start's stop at {} {points} is withdrawn: no claim rests \
+                         on it (start-phase, not refuted, the end keeps the definedness)",
+                        if points.single().is_some() {
+                            "the parameter"
+                        } else {
+                            "the parameters together"
+                        }
+                    );
+                }
+            }
             BackendDiagnostic::UndefinedInitialInstances { definedness } => {
                 if run_wide.insert(diagnostic) {
                     eprintln!(
@@ -1649,9 +1663,12 @@ fn captured_stdout_buffer(finals: &[&ExecutionLeaf]) -> Result<Vec<u8>, io::Erro
         )));
     }
     let leaf = finals[0];
+    // A terminal leaf whose state's claim a strict run stopped at an open point is the user's
+    // stop, but not a complete answer: the bytes would be read as the run's output while the
+    // state reached rests on that point (named in the refusal).
     if !matches!(
         leaf.halt_reason,
-        HaltReason::Stuck | HaltReason::TerminalRule { .. }
+        HaltReason::Stuck | HaltReason::TerminalRule { open: None, .. }
     ) {
         return Err(io::Error::other(format!(
             "captured output requires one complete terminal execution leaf; leaf halted at depth {}: {}",
@@ -2097,6 +2114,23 @@ fn run_backend_in_execution(
         }
         report_unprinted_marks(backend, &result.implementation_chosen_values, &run_wide);
         report_unprinted_claims(&result.contradicted_claims, &run_wide);
+        // A depth-bound entry is the user's limit and lists no result; where a strict search
+        // stopped the claim of the term its state reached at an open point (a `=>!` result only
+        // the bound selects is that claim), the note names the point, so that the reader learns
+        // why no result stands for that state.
+        for incomplete in &result.incomplete {
+            if let IncompleteSearch::DepthBound {
+                state,
+                open: Some(reason),
+            } = incomplete
+            {
+                eprintln!(
+                    "warning: search reached the depth bound at depth {}; the term the state reached rests on an open point, listed as no result: {}",
+                    state.depth,
+                    reason.at(&state.pattern.term.sort())
+                );
+            }
+        }
         // The claims' warnings are printed; no match is (`NoModel`).
         if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
             return Err(no_model.into());
@@ -2201,14 +2235,18 @@ fn run_backend_in_execution(
             HaltReason::Stuck
             | HaltReason::Trivial { .. }
             | HaltReason::Vacuous { .. }
-            | HaltReason::Branch { .. }
-            | HaltReason::CutPointRule { .. }
-            | HaltReason::TerminalRule { .. }
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            | HaltReason::DepthBound
+            // The bound, terminal or cut-point rule, or the branch, the user asked the run to
+            // stop at, whether or not a strict run stopped its state's claim at an open point
+            // (`open`, noted below): the stop stays the user's, never a failure (ruling a8,
+            // 2026-12-02).
+            | HaltReason::Branch { .. }
+            | HaltReason::CutPointRule { .. }
+            | HaltReason::TerminalRule { .. }
+            | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound => false,
         })
@@ -2239,6 +2277,22 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
+    // A depth-bound, terminal, cut-point or branch state a strict run stopped the claim of at an
+    // open point is printed with the others, as the state the user's stop made; the note names
+    // the point its claim rests on.
+    for leaf in &execution.leaves {
+        if let HaltReason::DepthBound { open: Some(_) }
+        | HaltReason::TerminalRule { open: Some(_), .. }
+        | HaltReason::CutPointRule { open: Some(_), .. }
+        | HaltReason::Branch { open: Some(_), .. } = &leaf.halt_reason
+        {
+            eprintln!(
+                "warning: execution state at depth {}: {}",
+                leaf.depth,
+                leaf.halt_reason.at(&leaf.pattern.term.sort())
+            );
+        }
+    }
     // The claims' warnings are printed; no final state is, nor the `--stop-leaves` file, the
     // captured output, the exit code or the `--pattern` match, each of which reads the finals
     // (`NoModel`).
@@ -2268,7 +2322,7 @@ fn run_backend_in_execution(
         let depth_bounded = execution
             .leaves
             .iter()
-            .filter(|leaf| matches!(leaf.halt_reason, HaltReason::DepthBound))
+            .filter(|leaf| matches!(leaf.halt_reason, HaltReason::DepthBound { .. }))
             .collect::<Vec<_>>();
         let sort = depth_bounded
             .first()
@@ -2395,7 +2449,7 @@ fn run_backend_in_execution(
                 | HaltReason::ProbeDifference { .. }
                 | HaltReason::ProbeDone { .. }
                 | HaltReason::ProbeMark { .. }
-                | HaltReason::DepthBound
+                | HaltReason::DepthBound { .. }
                 | HaltReason::BreadthBound
                 | HaltReason::WorkBound
                 | HaltReason::Indeterminate(_)
@@ -2512,11 +2566,15 @@ enum IncompleteDisposition {
 #[deny(clippy::wildcard_enum_match_arm)]
 fn search_incomplete_disposition(incomplete: &IncompleteSearch) -> IncompleteDisposition {
     match incomplete {
-        IncompleteSearch::DepthBound(_) => IncompleteDisposition::UserLimit,
+        // The run hit the bound the user asked for, whether or not a strict search stopped the
+        // claim of the term its state reached at an open point (`open`, noted in the entry's
+        // description): the limit stays the user's, never a failure (ruling a8, 2026-12-02).
+        IncompleteSearch::DepthBound { .. } => IncompleteDisposition::UserLimit,
         // An exceeded `--breadth` fails the run although it is a limit the user asked for, like
         // `--depth` and `--bound`; this arm is where that decision is made, apart from the
-        // engine failures, so that it can be revisited on its own.
-        IncompleteSearch::BreadthBound(_) => IncompleteDisposition::Failure,
+        // engine failures, so that it can be revisited on its own. Its frontier's open points
+        // (`open`) change nothing here.
+        IncompleteSearch::BreadthBound { .. } => IncompleteDisposition::Failure,
         IncompleteSearch::Indeterminate { .. }
         | IncompleteSearch::Stopped { .. }
         | IncompleteSearch::Simplification { .. }
@@ -2936,7 +2994,10 @@ mod captured_stdout_tests {
                 None,
             )
         };
-        let terminal = || HaltReason::TerminalRule { rule: "r".into() };
+        let terminal = || HaltReason::TerminalRule {
+            rule: "r".into(),
+            open: None,
+        };
         for halt_reason in [HaltReason::Stuck, terminal()] {
             let leaf = leaf(configuration(&[b"out"]), Vec::new(), halt_reason);
             assert_eq!(captured_stdout_buffer(&[&leaf]).unwrap(), b"out");
@@ -2946,7 +3007,11 @@ mod captured_stdout_tests {
         let two = leaf(configuration(&[b"1", b"2"]), Vec::new(), HaltReason::Stuck);
         let constrained = leaf(configuration(&[b"out"]), vec![Predicate::True], terminal());
         let one = leaf(configuration(&[b"out"]), Vec::new(), HaltReason::Stuck);
-        let bounded = leaf(configuration(&[b"out"]), Vec::new(), HaltReason::DepthBound);
+        let bounded = leaf(
+            configuration(&[b"out"]),
+            Vec::new(),
+            HaltReason::DepthBound { open: None },
+        );
         for (finals, message) in [
             (vec![], "found 0 leaves"),
             (

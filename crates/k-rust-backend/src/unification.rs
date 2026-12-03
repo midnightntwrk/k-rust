@@ -1008,7 +1008,7 @@ mod tests {
 
         let strict = ReadingScope::enter(ReadingMode::Strict);
         assert!(!refuted(&cycle()));
-        assert_eq!(strict.opened(), Some(OpenPoint::K_SEQUENCE_FREENESS));
+        assert_eq!(strict.opened(), Some(OpenPoint::K_SEQUENCE_FREENESS.into()));
         drop(strict);
 
         // A cycle through another free constructor reads nothing of the row: its refutation
@@ -1057,7 +1057,10 @@ mod tests {
 
         let strict = ReadingScope::enter(ReadingMode::Strict);
         assert!(!refuted(&cycle()));
-        assert_eq!(strict.opened(), Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE));
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())
+        );
     }
 
     /// regression-new spec-rule-application def62: after `Y2 := X2 -Int 1` the deferred pair

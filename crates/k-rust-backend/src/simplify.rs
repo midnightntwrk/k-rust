@@ -444,7 +444,7 @@ impl SimplificationError {
     /// reads as merely undecided; every other failure is [`Self::Builtin`].
     pub(crate) fn of_builtin(failure: BuiltinError) -> Self {
         match failure {
-            BuiltinError::OpenPoint { point, term } => Self::OpenPoint { point, term },
+            BuiltinError::OpenPoint { points, term } => Self::OpenPoint { points, term },
             failure => Self::Builtin(failure),
         }
     }
@@ -503,9 +503,10 @@ pub enum SimplificationError {
     /// application an equation holding an out-of-range machine-integer literal may rewrite
     /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
     /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
-    /// `scan`). It names the parameter instead of answering `\bottom` or a value.
+    /// `scan`). It names the parameter instead of answering `\bottom` or a value. `points` is the
+    /// set the stop is open at (`open_point::OpenPoints`), one point at each of these.
     OpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The evaluation stopped at `term`, a ground application whose `owise` equation's written
@@ -6991,7 +6992,10 @@ fn first_predicate_term(predicate: &Predicate) -> Option<&Term> {
 ///   equations conjoined with `\ceil(a) /\ \ceil(b)`: one disjunct holding says nothing of the
 ///   other operand, which the strict connective requires defined.
 /// - A K or integer equality becomes the equation or disequation of its operands conjoined with
-///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`.
+///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`. A `KEQUAL`
+///   comparison is pointwise, so this holds only where its operands denote one element each
+///   enough ([`kequal_reads_one_element`]); where that rests on a reading not taken, the
+///   equation is returned as it is.
 ///
 /// Each obligation is the operand's `ceil_term`, which is empty for a `ceil_free` operand, so a
 /// predicate over defined-by-construction terms keeps its plain form. Where `ceil_term` cannot
@@ -7163,9 +7167,43 @@ fn normalize_hooked_boolean_predicate(
     ) else {
         return Predicate::Equals(left, right);
     };
+    // Asked last, where the rewrite is otherwise made: a rewrite left undone for another cause
+    // rests on no reading.
+    if matches!(hook, "KEQUAL.eq" | "KEQUAL.ne")
+        && !kequal_reads_one_element(&left_operand, &right_operand, negate)
+    {
+        return Predicate::Equals(left, right);
+    }
     predicates.extend(right_obligations);
     predicates.push(condition);
     normalize_predicate(Predicate::And(predicates.into()))
+}
+
+/// Whether a `KEQUAL` comparison of `left` and `right` stated `true` (`negate` false) or `false`
+/// (`negate` true) is the equation (the disequation) of its operands, asking the reading that
+/// rests on where it does.
+///
+/// `==K` applies pointwise (kk:t32-keq-ite: element equality), so on operands denoting the
+/// sets `A` and `B`, `A ==K B = true` holds exactly where both are nonempty and every element
+/// of `A` equals every element of `B`, that is `A = B = {v}`; and `A ==K B = false` exactly
+/// where both are nonempty and disjoint. The equation `\equals(A, B)` with both obligations is
+/// the first wherever one operand denotes at most one element; the disequation
+/// `\not(\equals(A, B))` with both obligations is the second only where both do (`{x}` and
+/// `{x, y}` differ, and are not disjoint). An operand denotes at most one element where it holds
+/// no constructor whose at most one value rests on kk:t400-ctor-functional's reading
+/// (`Term::constructor_resting_on_one_value`), and elsewhere only under that reading, asked
+/// here (`Term::constructor_one_value_read`): a default-mode scope takes it and records it, a
+/// strict one stops at its point, and work in no scope leaves the comparison as it is, as the
+/// hook leaves the application (`builtin::evaluate_equality`; a8 2026-12-02 KEQUAL). The
+/// equation asks `left`'s alone where both operands hold one: one operand of one element is
+/// enough there.
+fn kequal_reads_one_element(left: &Term, right: &Term, negate: bool) -> bool {
+    let rests = |term: &Term| term.constructor_resting_on_one_value().is_some();
+    if negate {
+        left.constructor_one_value_read() && right.constructor_one_value_read()
+    } else {
+        !rests(left) || !rests(right) || left.constructor_one_value_read()
+    }
 }
 
 /// Whether the Boolean `hook` denotes the equality (`Some(true)`) or the disequality
@@ -10074,7 +10112,7 @@ fn root_builtin(
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if !(read && carries) {
                 return Err(SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: term.clone(),
                 }
                 .into());
@@ -10088,7 +10126,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                        points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
                         term: term.clone(),
                     }
                     .into());
@@ -10105,7 +10143,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: symbol.attributes.constructor_count_point(),
+                        points: symbol.attributes.constructor_count_point(),
                         term: term.clone(),
                     }
                     .into());
@@ -12574,7 +12612,7 @@ pub(crate) enum Instance {
     /// reads [`Self::NonFunctionalBinding`] instead. The function scan asks a constructor's count
     /// not here but where the instance's outcome rests on it ([`owed_counts_verdict`]).
     Open {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
@@ -12599,8 +12637,8 @@ impl Instance {
             Instance::NonFunctionalBinding => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::NonFunctionalBinding,
             )),
-            Instance::Open { point, term } => {
-                Err(SimplificationError::OpenPoint { point, term }.into())
+            Instance::Open { points, term } => {
+                Err(SimplificationError::OpenPoint { points, term }.into())
             }
             Instance::Undecided => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::ImplicationIndeterminate,
@@ -12784,9 +12822,9 @@ fn classify_equation_instance(
         };
         if missing.is_none() {
             Instance::Usable(substitution)
-        } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+        } else if let Some(points) = crate::open_point::stopped_since(&stops) {
             Instance::Open {
-                point,
+                points,
                 term: term.clone(),
             }
         } else {
@@ -12859,9 +12897,9 @@ fn owed_counts_verdict(
     let stops = crate::open_point::stops();
     if crate::matching::missing_constructor_one_value(&owed.resting).is_none() {
         Ok(verdict)
-    } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+    } else if let Some(points) = crate::open_point::stopped_since(&stops) {
         Err(SimplificationError::OpenPoint {
-            point,
+            points,
             term: term.clone(),
         }
         .into())
@@ -12889,7 +12927,7 @@ fn hookless_equation_attempt(
     match crate::hookless::answer() {
         crate::open_point::Answer::Read => None,
         crate::open_point::Answer::Open => Some(Err(SimplificationError::OpenPoint {
-            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
             term: term.clone(),
         }
         .into())),
@@ -12948,7 +12986,7 @@ fn axiom_readings_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())
@@ -12980,7 +13018,7 @@ fn reads_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())

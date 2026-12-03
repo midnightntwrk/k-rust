@@ -1048,7 +1048,7 @@ fn run_case(
         }
         (Err(error), _) => return Err(error.into()),
     };
-    record_carries(report.open_point.as_deref(), &report.readings).map_err(Failure::Usage)?;
+    record_carries(&report.stopped_open_at(), &report.readings).map_err(Failure::Usage)?;
     let run = Some((report.halt, report.steps));
     let stops = stops_of(semantics, &report, &options.stop);
     let undeclared =
@@ -1095,19 +1095,24 @@ fn run_case(
 }
 
 /// Whether a case record can state what a run reached: not where the run stopped at a step
-/// depending on a parameter of `KCore`'s registry, taking no reading of it (`open_point`,
-/// [`krs_exec::RunReport::open_point`]), or took readings of such parameters (`readings`,
-/// [`krs_exec::RunReport::readings`]). A record carries neither yet, so it would state a halt at
-/// such a step, or an end reached under one reading, as the definition's; the case is refused
-/// instead, naming them.
+/// depending on parameters of `KCore`'s registry, taking no reading of them (`stopped_open_at`,
+/// [`krs_exec::RunReport::stopped_open_at`]: one, or several together, in the registry's row
+/// order), or took readings of such parameters (`readings`, [`krs_exec::RunReport::readings`]).
+/// A record carries neither yet, so it would state a halt at such a step, or an end reached under
+/// one reading, as the definition's; the case is refused instead, naming them.
 fn record_carries(
-    open_point: Option<&str>,
+    stopped_open_at: &[&str],
     readings: &[krs_exec::ReadingOutput],
 ) -> Result<(), String> {
-    if let Some(parameter) = open_point {
-        return Err(format!(
-            "the run stopped at a step depending on {parameter}, taking no reading of it; a case record does not carry that yet"
-        ));
+    let refused = |depending: String, of: &str| {
+        format!(
+            "the run stopped at a step depending on {depending}, taking no reading of {of}; a case record does not carry that yet"
+        )
+    };
+    match stopped_open_at {
+        [] => {}
+        [parameter] => return Err(refused((*parameter).to_owned(), "it")),
+        several => return Err(refused(several.join(", "), "them together")),
     }
     if !readings.is_empty() {
         let readings = readings
@@ -1189,15 +1194,25 @@ mod tests {
     /// them yet; a run that did neither is recorded.
     #[test]
     fn a_record_is_refused_for_a_run_resting_on_a_parameter() {
-        assert_eq!(record_carries(None, &[]), Ok(()));
-        let stopped = record_carries(Some("rule-with-two-priorities"), &[]).unwrap_err();
+        assert_eq!(record_carries(&[], &[]), Ok(()));
+        let stopped = record_carries(&["rule-with-two-priorities"], &[]).unwrap_err();
         assert!(
             stopped.contains("depending on rule-with-two-priorities, taking no reading of it")
                 && stopped.contains("does not carry that yet"),
             "{stopped}"
         );
+        // A run stopped at several parameters together (built: no run stops so yet) is refused
+        // naming every one, in the order given (the registry's), as a stop at them together.
+        let together =
+            record_carries(&["overload-uncovered-arguments", "int-pow-negative"], &[]).unwrap_err();
+        assert!(
+            together.contains(
+                "depending on overload-uncovered-arguments, int-pow-negative, taking no reading of them together"
+            ) && together.contains("does not carry that yet"),
+            "{together}"
+        );
         let read = record_carries(
-            None,
+            &[],
             &[krs_exec::ReadingOutput {
                 parameter: "mint-literal-out-of-range".to_owned(),
                 reading: "residue".to_owned(),

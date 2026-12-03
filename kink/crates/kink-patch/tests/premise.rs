@@ -19,7 +19,10 @@
 //! is added. `findChar` takes only strings, so no fresh value reaches it: it is in the list
 //! because its equation reaches `#if`, which is checked on fresh values. `==K`'s and `=/=K`'s
 //! builtin (`KEQUAL.eq`, `KEQUAL.ne`) is probed rather than pinned: both decide, as negations,
-//! the K pairs a fresh value of a user sort reaches, and where `==K` withholds (a fresh
+//! the K pairs a fresh value of a user sort reaches, in a default-mode request as kink's runs read
+//! them (since k-rust's KEQUAL, e1 2026-12-03, a fresh constructor term compared with itself is
+//! equal only under t400's `one-value`, which such a request takes and records beside t397's
+//! `functional-axiom`, and which a request of no scope does not take), and where `==K` withholds (a fresh
 //! constructor at a Map cell collection's instance sort, `insertion/premise-cells.k`, against its
 //! collection) `=/=K`'s equation still agrees with the hook. The prelude's equations and the
 //! other hook code they are checked against are pinned (`PREMISE_PASSAGES`): a change of either
@@ -35,6 +38,7 @@ use k_rust::backend::{Backend, BackendOptions};
 use k_rust::definition::{AttributeKey, Attributes, ProductionItem, Sentence};
 use k_rust::k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
 use k_rust::k_rust_backend::definition::Admission;
+use k_rust::k_rust_backend::open_point::{ParameterReading, ReadingMode, read_request};
 use k_rust::kast::identifier::{encode, encode_label};
 use k_rust::kast::{Label, Sort};
 use k_rust::kompile::initial_configuration::{kore_application, kore_sort};
@@ -240,10 +244,40 @@ impl Terms<'_> {
     }
 }
 
+/// `pattern` simplified as a request of kink's reading mode, default (KEQUAL, e1 2026-12-03): a
+/// value resting only on decided readings, as every kill kink reports does. Since KEQUAL a
+/// comparison resting on a t400-selected constructor's one value takes t400's reading, which no
+/// scope-less simplification takes (it withholds), so the premise is checked where kink's runs
+/// meet it.
 fn simplify(backend: &mut Backend, pattern: &Pattern) -> Pattern {
+    simplify_reading(backend, pattern).0
+}
+
+/// [`simplify`], with the decided readings the value rests on (the definition's load readings
+/// among them).
+fn simplify_reading(backend: &mut Backend, pattern: &Pattern) -> (Pattern, Vec<ParameterReading>) {
     backend
-        .simplify_kore(None, pattern, Admission::Unverified)
+        .simplify_kore_reading(None, pattern, Admission::Unverified, ReadingMode::Default)
         .unwrap_or_else(|error| panic!("{pattern:?} simplifies: {error:?}"))
+        .decided()
+        .unwrap_or_else(|| panic!("{pattern:?}: an open point or an undecided reading"))
+}
+
+/// The end-count pair a comparison of a fresh constructor term with itself rests on (T400-END's
+/// pair at a constructor declared `functional{}()`, which kompile gives every constructor): its
+/// at most one value is t400's `one-value`, beside t397's `functional-axiom`.
+const ONE_VALUE_PAIR: [(&str, &str); 2] = [
+    ("constructor-term-value-count", "one-value"),
+    ("functional-attribute-meaning", "functional-axiom"),
+];
+
+/// Whether `readings` hold [`ONE_VALUE_PAIR`].
+fn rests_on_one_value(readings: &[ParameterReading]) -> bool {
+    ONE_VALUE_PAIR.iter().all(|(parameter, reading)| {
+        readings
+            .iter()
+            .any(|taken| taken.parameter == *parameter && taken.reading == *reading)
+    })
 }
 
 /// The backend of the mutant `patch` makes of `baseline`, whose main module is `main`, after
@@ -305,14 +339,16 @@ fn builtin_of(name: &str) -> Option<&'static str> {
 /// simplified to its normal form first): the agreement above is the builtin's, whatever order
 /// the simplifier tries a hook's builtin and its symbol's equations in. Without this, a
 /// builtin that gave no value would leave the simplifier to the equation, and the two sides
-/// would agree by construction.
+/// would agree by construction. The builtin is applied inside a default-mode request
+/// (`read_request`), as kink's runs apply it, and its value must rest on decided readings only;
+/// they are returned.
 fn assert_builtin_gives(
     backend: &mut Backend,
     name: &str,
     hook: &str,
     left: &Pattern,
     value: &Pattern,
-) {
+) -> Vec<ParameterReading> {
     let Pattern::Application { arguments, .. } = left else {
         panic!("{name}: a hooked application");
     };
@@ -329,20 +365,24 @@ fn assert_builtin_gives(
                     .unwrap_or_else(|error| panic!("{name}: {pattern:?}: {error:?}"))
             };
             let arguments = arguments.iter().map(internal).collect::<Vec<_>>();
-            Ok::<_, k_rust::backend::BackendError>((
-                evaluate_hook(hook, &arguments),
-                internal(value),
-            ))
+            let answer = read_request(ReadingMode::Default, definition, &[], || {
+                evaluate_hook(hook, &arguments)
+            });
+            Ok::<_, k_rust::backend::BackendError>((answer.decided(), internal(value)))
         })
         .expect("the definition loads");
     match result {
-        Ok(Ok(BuiltinResult::Value(given))) => {
+        Some((Ok(Ok(BuiltinResult::Value(given))), readings)) => {
             assert_eq!(
                 given, value,
                 "{name}: {hook}'s builtin and the equation disagree"
             );
+            readings
         }
-        other => panic!("{name}: {hook}'s builtin gives no value: {other:?}"),
+        Some((other, readings)) => {
+            panic!("{name}: {hook}'s builtin gives no value: {other:?} under {readings:?}")
+        }
+        None => panic!("{name}: {hook}'s builtin rests on an open point or an undecided reading"),
     }
 }
 
@@ -379,21 +419,28 @@ fn kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees() {
         baseline: &baseline,
     };
     for (left, right, differ) in kequal_pairs() {
+        // `fresh(1)` against itself is equal only where `fresh(1)` denotes one element: in a
+        // default-mode request both hooks take the end-count pair and record it (KEQUAL, a8's
+        // reading); the pairs that differ are apart in every reading and take nothing of t400.
+        let same = left == right;
         let operands = vec![left, right];
-        assert_builtin_gives(
+        let equal = assert_builtin_gives(
             &mut backend,
             "==K",
             "KEQUAL.eq",
             &terms.hook("KEQUAL.eq", operands.clone()),
             &Terms::boolean(!differ),
         );
-        assert_builtin_gives(
+        let unequal = assert_builtin_gives(
             &mut backend,
             "=/=K",
             "KEQUAL.ne",
             &terms.hook("KEQUAL.ne", operands),
             &Terms::boolean(differ),
         );
+        for readings in [&equal, &unequal] {
+            assert_eq!(rests_on_one_value(readings), same, "{readings:?}");
+        }
     }
 }
 
@@ -472,13 +519,15 @@ fn kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation
         (Terms::k_of("SortInt", support::int(1)), true),
     ] {
         let operands = vec![kept.clone(), other];
-        assert_builtin_gives(
+        let readings = assert_builtin_gives(
             &mut backend,
             "==K (cells)",
             "KEQUAL.eq",
             &terms.hook("KEQUAL.eq", operands.clone()),
             &Terms::boolean(!differ),
         );
+        // Only `fresh(1)` against itself rests on its one value (KEQUAL).
+        assert_eq!(rests_on_one_value(&readings), !differ, "{readings:?}");
         let by_hook = simplify(&mut backend, &terms.hook("KEQUAL.ne", operands.clone()));
         let by_equation = simplify(
             &mut backend,

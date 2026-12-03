@@ -1641,10 +1641,13 @@ fn equation_sides(pattern: &kore::Pattern) -> Option<(&kore::Pattern, &kore::Pat
 /// clause as `\and(right, ensures)`), so its root is that conjunct's. A root bounds its class
 /// where it is a symbol declared in `symbols` whose terms no axiom of its own relates to terms
 /// of another root: not an injection, not declared `function{}()`, named by no `overload{}()`
-/// attribute, with no algebraic attribute ([`AlgebraicAxioms`]), no macro or alias, and heading
-/// the left side of no equation of `other_equation_heads` (the theory's equations without
-/// `anywhere{}()`). Anything else, a variable or a domain value among them, may be any term of
-/// its sort.
+/// attribute, with neither `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]), no
+/// macro or alias, and heading the left side of no equation of `other_equation_heads` (the
+/// theory's equations without `anywhere{}()`, its own root-keeping algebraic laws left out:
+/// [`keeps_own_root`]). `assoc{}()` and `comm{}()` relate the root's terms to terms of that
+/// root alone, written flattened (an associative application) or not, so a root carrying them
+/// keeps its head (a8 2026-12-02 Q2). Anything else, a variable or a domain value among them,
+/// may be any term of its sort.
 fn anywhere_side_root(
     side: &kore::Pattern,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
@@ -1657,42 +1660,57 @@ fn anywhere_side_root(
             None => return (None, false),
         }
     }
+    let root = |name: &str| {
+        let name = Name::from(name);
+        let bounds = !other_equation_heads.contains(&name)
+            && symbols.get(&name).is_some_and(|symbol| {
+                let attributes = &symbol.attributes;
+                !attributes.declares_function()
+                    && attributes.overload_family.is_none()
+                    && attributes.algebraic_axioms().keeps_root()
+                    && attributes.head_role() != HeadRole::Residual
+            });
+        (Some(name), bounds)
+    };
     match side {
         kore::Pattern::Application { symbol, .. } if symbol.is(WellKnownSymbol::Inj) => {
             (None, false)
         }
-        kore::Pattern::Application { symbol, .. } => {
-            let name = Name::from(symbol.name.as_str());
-            let bounds = !other_equation_heads.contains(&name)
-                && symbols.get(&name).is_some_and(|symbol| {
-                    let attributes = &symbol.attributes;
-                    !attributes.declares_function()
-                        && attributes.overload_family.is_none()
-                        && attributes.algebraic_axioms().is_empty()
-                        && attributes.head_role() != HeadRole::Residual
-                });
-            (Some(name), bounds)
-        }
-        kore::Pattern::AssociativeApplication { symbol, .. } => {
-            (Some(Name::from(symbol.name.as_str())), false)
-        }
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } => root(symbol.name.as_str()),
         _ => (None, false),
     }
 }
 
-/// Whether the equation `pattern` applies, anywhere in it, a symbol not declared in `symbols`
-/// or one with an algebraic attribute ([`AlgebraicAxioms`]; an associative application among
-/// them): the symbols kk:t818-kore-anywhere-apart (7) leaves out of its scope beside the
-/// functions and overloaded symbols ([`anywhere_root_classes`]).
-fn applies_unscoped_symbol(pattern: &kore::Pattern, symbols: &BTreeMap<Name, Arc<Symbol>>) -> bool {
+/// Whether the axiom `pattern` with `attributes` is a law of an algebraic attribute that relates
+/// its symbol's terms to terms of that symbol alone ([`crate::rule::algebraic_axiom_roots`]):
+/// an `\equals` whose two sides are applications of one symbol, tagged with `assoc{}()` or
+/// `comm{}()` and neither `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]). It
+/// changes no root head, so [`anywhere_side_root`] does not count it among the equations that
+/// relate a root to other roots (a8 2026-12-02 Q2).
+fn keeps_own_root(pattern: &kore::Pattern, attributes: &kore::Attributes) -> bool {
+    matches!(
+        crate::rule::algebraic_axiom_roots(pattern, attributes),
+        Some(Ok((facts, roots)))
+            if facts.keeps_root() && matches!(&roots[..], [left, right] if left == right)
+    )
+}
+
+/// Whether the equation `pattern` applies, anywhere in it, a symbol not declared in `symbols`:
+/// a symbol whose attributes are unknown, so nothing says what its terms are
+/// ([`anywhere_root_classes`]). What a declared symbol below a side's root is, a function, an
+/// overloaded or an algebraic symbol among them, bears on no root head (a8 2026-12-02 Q2), and
+/// a side's root is [`anywhere_side_root`]'s.
+fn applies_undeclared_symbol(
+    pattern: &kore::Pattern,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> bool {
     let mut applies = false;
     k_rust_kore::kore::walk::for_each_post_order(pattern, |node| match node {
-        kore::Pattern::Application { symbol, .. } => {
-            applies |= symbols
-                .get(&Name::from(symbol.name.as_str()))
-                .is_none_or(|symbol| !symbol.attributes.algebraic_axioms().is_empty());
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } => {
+            applies |= !symbols.contains_key(&Name::from(symbol.name.as_str()));
         }
-        kore::Pattern::AssociativeApplication { .. } => applies = true,
         _ => {}
     });
     applies
@@ -1710,11 +1728,13 @@ fn applies_unscoped_symbol(pattern: &kore::Pattern, symbols: &BTreeMap<Name, Arc
 /// whose sides can be read ([`equation_sides`]), no class is known to be bounded and the map is
 /// empty.
 ///
-/// The ruling speaks of functions and overloaded symbols below the roots, within (7)'s other
-/// words: an equation with a requires clause ([`equation_has_requires`]), or one applying a
-/// symbol with an algebraic attribute or one not declared ([`applies_unscoped_symbol`]),
-/// anywhere in its sides or memberships, leaves its class without bound, as (7) leaves it
-/// unruled.
+/// An equation with a requires clause joins its side roots like any other: the clause narrows
+/// the instances the equation relates, never the roots of its sides, so the class
+/// over-approximates the roots a term's class reaches, which keeps an apartness drawn from
+/// disjoint classes sound (a8 2026-12-02 Q2). What a symbol below a side's root is, an algebraic
+/// symbol among them, bears on no root head either (Q2); only a symbol the definition does not
+/// declare, anywhere in the equation, leaves its class without bound
+/// ([`applies_undeclared_symbol`]).
 fn anywhere_root_classes(
     equations: &[&kore::Pattern],
     symbols: &BTreeMap<Name, Arc<Symbol>>,
@@ -1740,10 +1760,7 @@ fn anywhere_root_classes(
         if let Some(head) = &left.0 {
             heads.insert(head.clone());
         }
-        let both_bound = left.1
-            && right.1
-            && !equation_has_requires(equation)
-            && !applies_unscoped_symbol(equation, symbols);
+        let both_bound = left.1 && right.1 && !applies_undeclared_symbol(equation, symbols);
         let mut class: Option<usize> = None;
         for name in [left.0, right.0].into_iter().flatten() {
             let node = *index.entry(name).or_insert_with(|| {
@@ -4445,6 +4462,17 @@ impl BackendDefinition {
                 attributes.t400_functional = functional;
             }
         }
+        // Then the unit of each unit law the theory states at a selected symbol, which that law
+        // makes one element under both of t400's readings
+        // (`SymbolAttributes::one_element_by_unit_law`).
+        for law in k_rust_kore::kore::unit_law::unit_laws_in(ordered) {
+            let selected = symbols
+                .get(law.symbol)
+                .is_some_and(|symbol| symbol.attributes.t400_selected);
+            if selected && let Some(unit) = symbols.get_mut(law.unit) {
+                Arc::make_mut(unit).attributes.one_element_by_unit_law = true;
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -4488,7 +4516,8 @@ impl BackendDefinition {
         let mut anywhere_heads = BTreeSet::new();
         let mut unscoped_anywhere_heads = BTreeSet::new();
         // Every equation carrying `anywhere{}()`, and the left heads of the theory's other
-        // equations, for the classes of the anywhere equations' side roots
+        // equations but the `assoc{}()` and `comm{}()` laws, which keep their symbol's root
+        // ([`keeps_own_root`]), for the classes of the anywhere equations' side roots
         // ([`anywhere_root_classes`]).
         let mut anywhere_equations = Vec::new();
         let mut other_equation_heads = BTreeSet::new();
@@ -4513,7 +4542,7 @@ impl BackendDefinition {
                         } else {
                             equation_left_heads(pattern, &mut anywhere_heads);
                         }
-                    } else {
+                    } else if !keeps_own_root(pattern, attributes) {
                         equation_left_heads(pattern, &mut other_equation_heads);
                     }
                 }

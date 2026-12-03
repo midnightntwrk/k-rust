@@ -1116,7 +1116,7 @@ fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depend
         simplify(&outside);
         assert_eq!(
             scope.opened(),
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
         );
     }
     // Where the description gives the value, the same symbol's totality does not matter: no

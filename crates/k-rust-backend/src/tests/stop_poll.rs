@@ -14,11 +14,13 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     definition::BackendDefinition,
-    open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode},
+    diagnostic::BackendDiagnostic,
+    open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints, ReadingMode},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::Predicate,
-    search::{IncompleteSearch, SearchOptions, SearchType, search_graph},
+    search::{IncompleteSearch, SearchOptions, SearchType, search_graph, search_pattern},
     simplify::SimplificationError,
+    substitution::substitute,
     term::Term,
 };
 
@@ -37,8 +39,19 @@ const DEFINITION: &str = r#"
     symbol wrap{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     symbol box{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     symbol done{}() : SortS{} [constructor{}(), functional{}()]
+    hooked-symbol plus{}(SortInt{}, SortInt{}) : SortInt{}
+        [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+    sort SortP{} []
+    symbol f{}() : SortP{} [function{}(), functional{}()]
+    symbol p{}(SortP{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
+    symbol hold{}(SortKey{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    symbol drop{}(SortKey{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     axiom{} \rewrites{SortS{}}(
         \and{SortS{}}(\top{SortS{}}(), box{}(M:SortC{})),
+        done{}()
+    ) []
+    axiom{} \rewrites{SortS{}}(
+        \and{SortS{}}(\top{SortS{}}(), drop{}(K:SortKey{})),
         done{}()
     ) []
 endmodule []
@@ -66,9 +79,9 @@ fn start(definition: &BackendDefinition) -> Pattern {
     }
 }
 
-fn open_at(error: &SimplificationError) -> Option<OpenPoint> {
+fn open_at(error: &SimplificationError) -> Option<OpenPoints> {
     match error {
-        SimplificationError::OpenPoint { point, .. } => Some(*point),
+        SimplificationError::OpenPoint { points, .. } => Some(*points),
         _ => None,
     }
 }
@@ -101,7 +114,7 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
     };
     assert_eq!(
         open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
         "{error:?}"
     );
 
@@ -121,10 +134,16 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
     );
 }
 
-/// The same start, searched: a strict search lists it as stopped at the point before any step,
-/// a default one reaches it as a final result with the reading on its path.
+/// The same start, searched. No rule applies to `wrap(..)`, so its one final is the start
+/// itself: where the keys coincide the start denotes nothing, and so does the final, its term
+/// being the start's, in every reading of the point. A strict search's start stop is therefore
+/// withdrawn at the end and named on the final's path (`WithdrawnStartStop`), with no reading
+/// taken; a default one reaches the same final with the reading on its path. (Moved by
+/// STOPPOLL-3, a8's start-phase withdrawal of 2026-12-02: the strict search listed the start as
+/// stopped at the point before any step.) The contrast, where the stop stands, is
+/// [`a_strict_search_keeps_its_start_stop_where_a_result_is_not_known`].
 #[test]
-fn a_strict_search_stops_where_its_starts_definedness_stopped() {
+fn a_strict_search_withdraws_its_start_stop_where_its_final_is_the_start() {
     let definition = load();
     let run = |reading_mode| {
         search_graph(
@@ -139,15 +158,21 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
     };
 
     let strict = run(ReadingMode::Strict);
-    assert!(strict.states.is_empty(), "{:#?}", strict.states);
-    let [IncompleteSearch::Simplification { error, .. }] = strict.incomplete.as_slice() else {
-        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    assert!(strict.incomplete.is_empty(), "{:#?}", strict.incomplete);
+    let [final_] = strict.states.as_slice() else {
+        panic!("strict: one final, {:#?}", strict.states);
     };
-    assert_eq!(
-        open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
-        "{error:?}"
+    assert_eq!(final_.pattern.term, start(&definition).term, "{final_:#?}");
+    assert!(
+        final_
+            .diagnostics
+            .contains(&BackendDiagnostic::WithdrawnStartStop {
+                points: OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()
+            }),
+        "{:#?}",
+        final_.diagnostics
     );
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
 
     let default = run(ReadingMode::Default);
     assert!(default.incomplete.is_empty(), "{:#?}", default.incomplete);
@@ -156,6 +181,50 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
         default.readings.contains(&CONSTRUCTORS_UNLESS_EQUATED),
         "{:?}",
         default.readings
+    );
+}
+
+/// The contrast of [`a_strict_search_withdraws_its_start_stop_where_its_final_is_the_start`]:
+/// `box({k(X) |-> 1, j(Y) |-> 2})`, whose start stops at the same point, searched with a depth
+/// bound of 0. The rule `box(M) => done` applies, so the bound leaves the start's step unexplored
+/// and the run does not know every result: whether a result rests on the start's definedness is
+/// not decided, so the stop stands, and the strict search lists the start as stopped at the
+/// point before any step, as without the withdrawal, naming no withdrawal.
+#[test]
+fn a_strict_search_keeps_its_start_stop_where_a_result_is_not_known() {
+    let definition = load();
+    let strict = search_graph(
+        &definition,
+        Pattern {
+            term: term(
+                &definition,
+                r#"box{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#,
+            ),
+            constraints: Vec::new(),
+        },
+        SearchOptions {
+            search_type: SearchType::Final,
+            reading_mode: ReadingMode::Strict,
+            max_depth: 0,
+            ..SearchOptions::default()
+        },
+    );
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+        "{error:?}"
+    );
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
+        "{:#?}",
+        state.diagnostics
     );
 }
 
@@ -199,7 +268,7 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
     };
     assert_eq!(
         open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
         "{error:?}"
     );
     assert_eq!(leaf.depth, 0, "{leaf:#?}");
@@ -220,4 +289,339 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
         "{:?}",
         leaf.readings()
     );
+}
+
+/// The keys' apartness of `{k(X) |-> 1, j(Y) |-> 2}`, held only in the constraint `⌈..⌉`.
+fn keys_apart_constraint(definition: &BackendDefinition) -> Predicate {
+    Predicate::Ceil(term(
+        definition,
+        r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+    ))
+}
+
+fn strict_final_search(
+    definition: &BackendDefinition,
+    start: Pattern,
+) -> crate::search::SearchResult {
+    search_graph(
+        definition,
+        start,
+        SearchOptions {
+            search_type: SearchType::Final,
+            reading_mode: ReadingMode::Strict,
+            ..SearchOptions::default()
+        },
+    )
+}
+
+/// The start's own normalization meets the point (a8, 2026-12-02, STOPPOLL-5 item 6 (1)):
+/// `wrap({k(Z) |-> 3}) ∧ ⌈{k(X) |-> 1, j(Y) |-> 2}⌉`, whose term phase leaves the term as
+/// written, but whose constraints' phase meets the keys' apartness and does not leave the
+/// constraint as written: it drops it. A normalization that rewrote the start is not known to
+/// rest on nothing the stop decided (which rewrite rests on the point is not recorded), so the
+/// stop stands and the strict search lists the start as stopped at the point at depth 0, with
+/// the constraint gone from the entry's state (the cause), naming no withdrawal. (STOPPOLL-5
+/// wrote this case as a withdrawal; traced in STOPPOLL-6, the constraints' phase gives no
+/// constraint back, so the guard rightly fails. The withdrawal itself is pinned through the
+/// start's externalisation by
+/// [`a_strict_search_withdraws_its_raised_start_stop_where_its_final_is_the_start`].)
+#[test]
+fn a_strict_search_keeps_its_normalizations_stop_where_the_constraints_phase_dropped_the_constraint()
+ {
+    let definition = load();
+    let start = Pattern {
+        term: term(
+            &definition,
+            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), \dv{SortInt{}}("3")))"#,
+        ),
+        constraints: vec![keys_apart_constraint(&definition)],
+    };
+    let strict = strict_final_search(&definition, start.clone());
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+        "{error:?}"
+    );
+    assert_eq!(state.depth, 0, "{state:#?}");
+    assert_eq!(state.pattern.term, start.term, "{state:#?}");
+    assert!(
+        !state.pattern.constraints.contains(&start.constraints[0]),
+        "{state:#?}"
+    );
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
+        "{:#?}",
+        state.diagnostics
+    );
+}
+
+/// Beside
+/// [`a_strict_search_keeps_its_normalizations_stop_where_the_constraints_phase_dropped_the_constraint`]:
+/// the value `3` written `plus(1, 2)`, which the term phase rewrites too. Which rewrite of a
+/// normalization rests on the point is not recorded, so a normalization that rewrote the start
+/// is not known to rest on nothing the stop decided: the stop stands, and the strict search
+/// lists the start as stopped at the point at depth 0, naming no withdrawal.
+#[test]
+fn a_strict_search_keeps_its_normalizations_stop_where_the_normalization_rewrote_the_start() {
+    let definition = load();
+    let start = Pattern {
+        term: term(
+            &definition,
+            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), plus{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))))"#,
+        ),
+        constraints: vec![keys_apart_constraint(&definition)],
+    };
+    let strict = strict_final_search(&definition, start);
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+        "{error:?}"
+    );
+    assert_eq!(state.depth, 0, "{state:#?}");
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
+        "{:#?}",
+        state.diagnostics
+    );
+}
+
+/// c425's shape (a8, 2026-12-02, STOPPOLL-5 item 6 (2)): `hold(p(f()))`, `f` function and
+/// functional with no equation, so the start's definedness `⌈f()⌉` rests on
+/// kk:t397-functional-attribute-alone, whose simplification raises the point. The obligation is
+/// left unasked by the start's step: no rule applies to `hold`, so the step's choices rest on
+/// nothing of `f()`, and the one final is the start's term, which denotes nothing wherever the
+/// start does. The strict search withdraws the stop and names it. (Moved: the raised definedness
+/// was the start's halt.) The contrast is
+/// [`a_strict_search_keeps_its_raised_start_stop_where_a_step_leaves_the_start`].
+#[test]
+fn a_strict_search_withdraws_its_raised_start_stop_where_its_final_is_the_start() {
+    let definition = load();
+    let start = Pattern {
+        term: term(&definition, r#"hold{}(p{}(f{}()))"#),
+        constraints: Vec::new(),
+    };
+    let strict = strict_final_search(&definition, start.clone());
+    assert!(strict.incomplete.is_empty(), "{:#?}", strict.incomplete);
+    let [final_] = strict.states.as_slice() else {
+        panic!("strict: one final, {:#?}", strict.states);
+    };
+    assert_eq!(final_.pattern.term, start.term, "{final_:#?}");
+    assert!(
+        final_
+            .diagnostics
+            .contains(&BackendDiagnostic::WithdrawnStartStop {
+                points: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()
+            }),
+        "{:#?}",
+        final_.diagnostics
+    );
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+}
+
+/// The contrast of [`a_strict_search_withdraws_its_raised_start_stop_where_its_final_is_the_start`]:
+/// `drop(p(f()))`, which the rule `drop(K) => done` rewrites. The final `done` denotes a state
+/// where the start denotes nothing, so it rests on the point: the stop stands, and the strict
+/// search lists the start as stopped at it, naming no withdrawal.
+#[test]
+fn a_strict_search_keeps_its_raised_start_stop_where_a_step_leaves_the_start() {
+    let definition = load();
+    let start = Pattern {
+        term: term(&definition, r#"drop{}(p{}(f{}()))"#),
+        constraints: Vec::new(),
+    };
+    let strict = strict_final_search(&definition, start);
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
+        "{error:?}"
+    );
+    assert_eq!(state.depth, 0, "{state:#?}");
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
+        "{:#?}",
+        state.diagnostics
+    );
+}
+
+/// A search target's ways polled one by one (STOPPOLL-3 item 2), end to end. `k` heads the
+/// equation `k(0) = j(0)`, so no reading of kk:t396-ctor-attribute-alone's (4) gives its terms
+/// no confusion, and whether `j(Y) = k(X)` fails rests on the point. The start
+/// `held({1 |-> k(X), 2 |-> j(Y)})` (keys two Int literals, apart in every reading) has two ways
+/// into the target `held({I |-> V} R) ∧ V = k(X)`. At key 1 the condition `k(X) = k(X)` holds of
+/// one term, in every reading: a solution. At key 2 only that way's work meets the point. Strict:
+/// the first way is a solution and the second an incomplete entry at
+/// `open(constructor-attribute-meaning)`; polled as one, the stop dropped both ways.
+///
+/// Ignored (STOPPOLL-6): the load refuses the fixture. An equation headed by a symbol declared
+/// `constructor{}()` fails verification ("Expected function symbol, but found constructor
+/// symbol"), in the binder form and with `anywhere{}()` on the symbol and the axiom alike, so
+/// this definition has no equated constructor `k` to search over. It needs a fixture whose load
+/// marks a constructor equated by another route.
+#[test]
+#[ignore = "fixture: the load refuses an equation headed by a constructor (STOPPOLL-6)"]
+fn a_strict_pattern_search_keeps_the_way_decided_apart_from_a_stop() {
+    let definition = {
+        let text = DEFINITION.replace(
+            "endmodule []",
+            r#"
+    hooked-sort SortD{} [hook{}("MAP.Map"), unit{}(dUnit{}()), element{}(dItem{}()), concat{}(dConcat{}())]
+    hooked-symbol dUnit{}() : SortD{} [function{}(), total{}(), hook{}("MAP.unit")]
+    hooked-symbol dItem{}(SortInt{}, SortKey{}) : SortD{} [function{}(), total{}(), hook{}("MAP.element")]
+    hooked-symbol dConcat{}(SortD{}, SortD{}) : SortD{}
+        [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(dUnit{}())]
+    symbol held{}(SortD{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, \dv{SortInt{}}("0")), \top{R}())), \equals{SortKey{}, R}(k{}(X0:SortInt{}), \and{SortKey{}}(j{}(\dv{SortInt{}}("0")), \top{SortKey{}}()))) [anywhere{}()]
+endmodule []"#,
+        )
+        .replace(
+            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]",
+            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}(), anywhere{}()]",
+        );
+        let syntax = parse_definition(&text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    };
+    let start = Pattern {
+        term: term(
+            &definition,
+            r#"held{}(dConcat{}(dItem{}(\dv{SortInt{}}("1"), k{}(X:SortInt{})), dItem{}(\dv{SortInt{}}("2"), j{}(Y:SortInt{}))))"#,
+        ),
+        constraints: Vec::new(),
+    };
+    let target = Pattern {
+        term: term(
+            &definition,
+            r#"held{}(dConcat{}(dItem{}(I:SortInt{}, V:SortKey{}), R:SortD{}))"#,
+        ),
+        constraints: vec![Predicate::Equals(
+            term(&definition, "V:SortKey{}"),
+            term(&definition, "k{}(X:SortInt{})"),
+        )],
+    };
+    let strict = search_pattern(
+        &definition,
+        start,
+        &target,
+        SearchOptions {
+            search_type: SearchType::Final,
+            reading_mode: ReadingMode::Strict,
+            ..SearchOptions::default()
+        },
+    );
+    let [found] = strict.matches.as_slice() else {
+        panic!(
+            "strict: one solution, {:#?} {:#?}",
+            strict.matches, strict.incomplete
+        );
+    };
+    assert_eq!(
+        substitute(&term(&definition, "I:SortInt{}"), &found.substitution),
+        term(&definition, r#"\dv{SortInt{}}("1")"#),
+        "{found:#?}"
+    );
+    let [IncompleteSearch::Simplification { error, .. }] = strict.incomplete.as_slice() else {
+        panic!(
+            "strict: the other way stops, {:#?} {:#?}",
+            strict.matches, strict.incomplete
+        );
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+        "{error:?}"
+    );
+}
+
+/// a8's T400-SMT (7) at a strict consumer of "not refuted" (`rewrite::solver_refutation`, which
+/// a step's refutations, an application's emptiness and a proof's emptiness ask).
+/// `¬(p(c) = true) ∧ ¬(p(c) = false)` is refuted only by reading both occurrences of the
+/// constructor term `c()` as one element (kk:t400-ctor-functional, `one-value`): a strict query
+/// stops at `constructor-term-value-count` and the solver answers `Unknown`. The consumer is
+/// undecided at that point, named, not by a bare solver `Unknown`. Contrast: over `f()`, a
+/// function's application of at most one value, the query is refuted, asking nothing. Default:
+/// the run reads `one-value` and the query is refuted.
+#[cfg(feature = "z3")]
+#[test]
+fn a_strict_refutation_left_unknown_at_an_unread_value_count_is_undecided_at_that_point() {
+    use crate::open_point::{ONE_VALUE, ReadingScope};
+    use crate::rewrite::{Refutation, UndecidedCause, solver_refutation};
+    let definition = BackendDefinition::internalize(
+        &parse_definition(
+            r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol f{}() : SortS{} [function{}(), total{}()]
+            symbol p{}(SortS{}) : SortBool{} [function{}(), total{}()]
+        endmodule []"#,
+        )
+        .expect("the definition parses"),
+        "MAIN",
+    )
+    .expect("the definition internalizes");
+    let solver = crate::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let neither = |operand: &str| -> Vec<Predicate> {
+        let applied = term(&definition, &format!("p{{}}({operand})"));
+        ["true", "false"]
+            .into_iter()
+            .map(|value| {
+                Predicate::Not(std::sync::Arc::new(Predicate::Equals(
+                    term(&definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#)),
+                    applied.clone(),
+                )))
+            })
+            .collect()
+    };
+
+    {
+        let _strict = ReadingScope::enter(ReadingMode::Strict);
+        let refutation = solver_refutation(&solver, &neither("c{}()"));
+        assert!(
+            matches!(
+                &refutation,
+                Ok(Refutation::Undecided(UndecidedCause::Point(point)))
+                    if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            ),
+            "{refutation:?}"
+        );
+    }
+    {
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let refutation = solver_refutation(&solver, &neither("f{}()"));
+        assert!(
+            matches!(refutation, Ok(Refutation::Refuted)),
+            "{refutation:?}"
+        );
+        assert_eq!(strict.opened(), None);
+    }
+    {
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let refutation = solver_refutation(&solver, &neither("c{}()"));
+        assert!(
+            matches!(refutation, Ok(Refutation::Refuted)),
+            "{refutation:?}"
+        );
+        assert_eq!(default.readings(), [ONE_VALUE]);
+    }
 }
