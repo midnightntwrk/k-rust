@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4542-wholeinj-ctor-eqs-injective-unapplied-undecided
+# (README.md, "Controls"; WHOLEINJ, k-rust-a8's ruling 2 of 2026-12-04): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4542-WHOLEINJ-CTOR-EQS-INJECTIVE-UNAPPLIED-UNDECIDED"
+argument = '''
+The text (a bare :N is a line of c4542-wholeinj-ctor-eqs-injective-unapplied-undecided.kore):
+native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel's text without its apart sentence
+of a and b. One sort S; constants a, b, c, d, s and the unary k (:5-10), no symbol carrying an
+attribute. One-value sentences of a, b, c, d and s (:11-15) and of k at every argument (:16); s and d
+written apart (:17); k's injectivity in kompile's \implies form (:18); the written equations k(a) = c
+(:19) and k(b) = c (:20); one rewrite axiom r, s => d (:22). The start is s.
+The theory has a model, M: the carrier of S is the naturals; a and b denote 0, c denotes 1, s 2 and
+d 3; k(n) = {n + 1}. Each constant is one element, k one element at every argument and one-to-one, so
+:18 holds; :17 holds; :19 and :20 hold (k(0) = {1}). In every model, :19, :20, :13 and :18 make a and b
+share an element (c's element is in k(a) and k(b), so by :18 in k applied to the meet of a's and b's
+elements, which is then not empty): a and b are one element. Nothing written says otherwise, so the
+text has a model, but the written sentences together state a fact (a = b) that no single sentence
+writes: the case k-rust-a8's ruling 2 leaves to a ticket (the arguments neither one term nor written
+apart).
+The end. In every model s has one element (:15), apart from d (:17), so r applies at s and gives d
+(kk:t02-step-successors [ruling.kore] (3)); no rewrite axiom's left side is d, and d's element is apart
+from s's, so d has no successor: the finals are {d}.
+No open point bears: no symbol carries an attribute, and every fact used is written.
+What kore.k answers. The whole-text check (kore.k, section 5, injEqOpen) leaves the pair open and the
+value end becomes the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket): a ticket, never
+a value where kore.k does not decide what the written sentences together imply (a8's ruling 2). The
+ticket stands against this end under a FLOW waiver; a check that decides the forced equality and the
+text's model would answer the value.
+'''
+
+[[end]]
+finals = ["Lbld{}()"]

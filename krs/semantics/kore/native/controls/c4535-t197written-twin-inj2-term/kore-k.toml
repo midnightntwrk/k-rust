@@ -19,10 +19,10 @@
 #   the end is kk:t423-unstated-fact-conditional-end's: the start, final where it is no instance of
 #   \exists X Y. sumEE(X, inj(Y)), and c (apart from every sumEE term, :26), final where it is one. The
 #   match reads no overload (r's left side and the start share the head sumEE).
-#   The strict end. Under distinct or as-written the members share no element at covered arguments; :29
+#   The strict end. Under distinct the members share no element at covered arguments; :29
 #   holds as written (t197 [ruling] (4)) and with :23 makes sumEE(e, inj(i)) the non-empty set sumEI(e, i):
-#   no model. The readings that give no model are thus t197's distinct and as-written and t407's distinct
-#   and as-written: each adds a no-confusion of sumEE and sumEI beside the overload axiom (:29) and sumEI's
+#   no model. The readings that give no model are thus t197's distinct and t407's distinct:
+#   each adds a no-confusion of sumEE and sumEI beside the overload axiom (:29) and sumEI's
 #   one-value sentence (:23), and those have no model. Under overload-equal, the conditioned end above. So the strict end is open on both points,
 #   as c4135's was before T197WRITTEN, and the default end is the conditioned list under their decided
 #   readings (overload-equal; meet-closed-family's pick overload-equal).

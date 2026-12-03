@@ -3162,7 +3162,7 @@ module KORE-NATIVE
   // clause; its reason: distinct and as-written have no model wherever an overload equation
   // applies). Those readings say what the K source's overload adds where no sentence writes the
   // members apart at covered arguments; they never make a WRITTEN sentence false (T197WRITTEN,
-  // k-rust-a8's ruling 3 of 2026-12-04). Where the no-confusion of the two members (t197's
+  // k-rust-a8's ruling 3 of 2026-12-03). Where the no-confusion of the two members (t197's
   // kore.txt:78) is written beside their overload axiom, both hold, and the text is decided at the
   // whole text (ovlConfNoModel, ovlConfOpen, below [t407-family-apart-uncovered]: no model where
   // P's one-value sentence is written, else the ticket KK-WHOLETEXT-OVL-NOCONF), before any of the
@@ -3261,7 +3261,7 @@ module KORE-NATIVE
   rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
 
   // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
-  // k-rust-a8's ruling 3 of 2026-12-04: in a KORE text every written axiom holds at every
+  // k-rust-a8's ruling 3 of 2026-12-03: in a KORE text every written axiom holds at every
   // valuation, and no reading of an attribute or convention removes or narrows one). kompile
   // writes, for a constructor overload family, both the overload axiom Q(.., inj(K), ..) = P(.., K, ..)
   // (kk:t197-overload-ctor, kore.txt:90) and the no-confusion of Q and P at every argument,
@@ -6300,7 +6300,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6330,6 +6330,7 @@ module KORE-NATIVE
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          .List
        )
   // The fold: each item once, in one walk of the List, as the nested chain read each operand
@@ -6395,6 +6396,230 @@ module KORE-NATIVE
     => notBool symHasNamed(At, N, #token("hook", "KoreId"))
        andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
   rule noIntegerSort(_, _, _) => false [owise]
+  // A written no-confusion sentence beside written equations, decided at the whole text (WHOLEINJ;
+  // k-rust-a8's ruling 2 of 2026-12-04, binding: a whole-text check, not an accepted limit). In a
+  // KORE text every written axiom holds at every valuation, and no reading of an attribute or a
+  // convention removes or narrows one; where kore.k cannot decide what the written sentences
+  // together imply, it answers a ticket, never a value. Before WHOLEINJ the only reader of a
+  // symbol's written injectivity beside its written equations was the site guard of section 7
+  // (rule [injguard-written-no-confusion-holds]), met only where the run applies the equation: a
+  // text whose contradiction lies among sentences no run reaches answered a value
+  // (native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel: k's injectivity,
+  // k(a) = c and k(b) = c, a and b written apart, and the rewrite s => d, which applies no k,
+  // answered done({d})).
+  // What is read. A symbol Q has a written no-confusion sentence where factOf (section 3) records
+  // one from a written sentence: its injectivity, \implies(\and(Q(X..), Q(Y..)), Q(\and(X, Y)..))
+  // (Q in the one-way Set), or an apart sentence \not(\and(Q(..), G(..))) (dpair(Q, G) in the apart
+  // Set): ctorConfWritten, the site guard's own test. Neither Set holds what an attribute or a
+  // convention implies (constructor{}(), injective{}(): t396, t493, t801), so where Q's
+  // injectivity rests on injective{}() alone nothing here is read: that is kk:t493-injective-
+  // attribute-alone's point, not t836's. The sentences read are the written equalities of
+  // <stated>, no claim among them (kk:t217-simp-ens): a bare \equals(A, B), one under a premise
+  // \implies(P, \equals(A, B)) or \implies(P, \and(\equals(A, B), ..)), or \and(\equals(A, B), ..),
+  // each side read through andTop. One whose left side applies a function symbol is that symbol's
+  // own sentence (its equation, t12's key, or an equality section 6 reads at its applications) and
+  // is not read here. A sentence is decided-form where it is bare (or under \top) and both sides
+  // are ground constructor terms: applications, with no sort arguments, of declared symbols with no
+  // function{}() and no hook (ctorSym), all the way down, no variable, \dv or injection among them.
+  // Each such sentence states that its two sides denote one set at every valuation
+  // (introduction-to-matching-logic.tex:880-885).
+  // The pairs. Two terms t1 and t2 bear on a written no-confusion where they are different and
+  // either their heads are one symbol Q with written injectivity, or two symbols written apart
+  // (dpair). The two sides of a decided-form sentence are a pair, joined by the sentence itself;
+  // and a side of one decided-form sentence and a side of another are a pair, joined by what faces
+  // them, the two other sides.
+  // The decision, for each pair that bears:
+  //   - nomodel, where the pair is joined by a common term v (the two other sides one term, or, for
+  //     the two sides of one sentence, either side), the two terms conflict, and v has an element by
+  //     written sentences alone. They conflict where t1 = Q(a..) and t2 = Q(b..), Q's injectivity
+  //     written and a and b written apart at some argument position (the heads there two symbols
+  //     of a written apart sentence), or where t1 and t2 are headed by two symbols written apart.
+  //     v has an element where every symbol it applies has its one-value sentence written (bare in
+  //     the one-value Set; its at-least part gives v an element, by induction on the ground term).
+  //     Sound from those written sentences alone: v's element x is in t1's set and in t2's. Under
+  //     the injectivity, x is in Q(u..) and in Q(w..) for some elements u of a's sets and w of b's
+  //     (tex:728-730, the pointwise extension); u and w differ at the apart position, so the meet
+  //     \and(u, w) there is empty, and the injectivity sentence at X = u, Y = w puts x into Q
+  //     applied to the empty set, which is empty: kk:t836-written-facts-no-denotation clause (g).
+  //     Under an apart sentence of the two heads, x is in two sets that share no element at every
+  //     argument: clause (f). No interpretation satisfies the sentences read, so the text has no
+  //     model whatever its rules and start, and the check stands with the other whole-text checks
+  //     (wholeNoModel), its id t836's (writtenFactsNoDen).
+  //   - separated, where the pair is joined by two other sides that share no element by written
+  //     sentences: two heads of a written apart sentence, or two sides that themselves conflict
+  //     as above (one head with written injectivity and arguments written apart at some position,
+  //     whose meet the injectivity puts into the head applied to the empty set), that head having
+  //     its one-value sentence written (wieOneValued: k-rust-a8's WHOLEINJ review (1) asks a
+  //     written at-most-one-value basis there, since an injectivity read as equality of
+  //     sets, \implies(\equals(k(X), k(Y)), X = Y), says nothing of k(x) = {1, 2} and k(y) = {2, 3},
+  //     which share 2; the form read here, the one-way sentence, is a meet at each pair of elements
+  //     u and w, k(u) and k(w) meeting only in k(\and(u, w)), and the basis is asked of it as
+  //     ruled; a value count no sentence writes, t400's default or t397's, is not read as one, so
+  //     such a pair is case (iii)'s). Then t1's set and
+  //     t2's share no element in every model, so the injectivity's antecedent \and(Q(u..), Q(w..))
+  //     is empty there and the apart sentence holds of them; the no-confusion asks nothing of the
+  //     pair, and the one fact the pair forces (the other sides share no element) the written
+  //     sentences already state (native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-
+  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart, k's one-value
+  //     sentence written). Two terms
+  //     that are one term do not bear.
+  //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, through wtOpenOf's caller, rule
+  //     [nomodelset-whole-model], and rule a8-wholetext-ticket: a value end becomes the ticket):
+  //       (i) a pair that conflicts while v's element rests on no written one-value sentence (on
+  //           functional{}() alone it is kk:t397-functional-attribute-alone's point, whose strict
+  //           end is open; with no element, v may be empty and the sentences state only that);
+  //       (ii) a pair of one injective head joined by a common term whose arguments are neither one
+  //           term nor written apart: the injectivity makes the arguments share an element, a fact
+  //           a run may rest on;
+  //       (iii) a pair that bears whose other sides are neither one term nor separated (a chain
+  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them; and two
+  //           sides k(a) and k(b), k's injectivity written and a and b written apart, where k's
+  //           one-value sentence is not written, whatever an attribute or a reader's default
+  //           would give: native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided);
+  //       (iv) a written equality not of decided form a side of which applies a symbol with a
+  //           written no-confusion sentence: under a premise, with a variable (two valuations of one
+  //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
+  //           (inj(1), inj(2)) and (inj(2), inj(1)) through INT.add, which this check does not
+  //           evaluate), or with a \dv, an injection or a function symbol in a side.
+  // A nomodel is answered wherever one pair gives it (wholeNoModel's union); else the ticket where
+  // some pair or sentence is left open; else ("consistent") the check adds nothing and the run
+  // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
+  // "consistent" decides only the pairs above, not that the text has a model, so it does not lift
+  // the guard. Reached and unreached runs alike: the check reads only <stated> and the facts, never
+  // <rules> or the start. Not read here (left as before): a function symbol's own sentences whose
+  // values meet (f(x) = Q(a) beside f(x) = Q(b), unreached), sentences of no equality form (\in, a
+  // \forall prefix), and an apartness of arguments that is derived rather than written.
+  // The verdicts are items of a Set (wieVerdicts): wieNm, some pair gives the no model; wieUnd,
+  // some pair or sentence is left open. The List item reads wieNm (injEqNoModel); the open set
+  // reads wieUnd (injEqOpen, at rule [nomodelset-whole-model]), so each reader reads its own
+  // verdict and neither reads the other's result. The alternative, the check not read (mutation
+  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d. The
+  // alternative, a written injectivity separating two sides whatever their head's value count
+  // (mutation wholeinj-separated-one-value-dropped, the conjunct wieOneValued removed), is kore.k
+  // before WHOLEINJ3: c4544 answers d.
+  syntax WieV   ::= "wieNm"  [symbol(wieNm)]
+                  | "wieUnd" [symbol(wieUnd)]
+  syntax WieE   ::= wieE(Int, KorePattern, KorePattern)            [symbol(wieE)]     // the sentence's place, a side, the side facing it
+  syntax WieAcc ::= wieAcc(List, Set)                              [symbol(wieAcc)]   // the decided-form sides (WieE), the verdicts met so far
+                  | wieRead(Facts, List, Int, WieAcc)              [function, total, symbol(wieRead)]   // the facts, the stated List, the place, ..
+                  | wieSen(Facts, Int, KorePattern, WieAcc)        [function, total, symbol(wieSen)]
+                  | wieEq(Facts, Int, Bool, KorePattern, KorePattern, WieAcc) [function, total, symbol(wieEq)]   // .., bare, the two sides, ..
+  syntax Set    ::= wieVerdicts(Facts, List)                       [function, total, symbol(wieVerdicts)]   // the facts, the stated List
+                  | wieOf(Facts, WieAcc)                           [function, total, symbol(wieOf)]
+                  | wiePairs(Facts, List)                          [function, total, symbol(wiePairs)]
+                  | wieWith(Facts, WieE, List)                     [function, total, symbol(wieWith)]
+                  | wiePair(Facts, WieE, WieE)                     [function, total, symbol(wiePair)]
+                  | wieOwn(Facts, KorePattern, KorePattern)        [function, total, symbol(wieOwn)]
+                  | wieConf(Bool, Bool)                            [function, total, symbol(wieConf)]   // they conflict, the joining term has an element
+                  | wieJoin(Facts, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieJoin)]   // t1, t2, the side facing t1, the side facing t2
+                  | injEqOpen(Facts, List)                         [function, total, symbol(injEqOpen)]
+  syntax Bool   ::= injEqNoModel(Facts, List)                      [function, total, symbol(injEqNoModel)]
+                  | wieTop(KorePattern)                            [function, total, symbol(wieTop)]
+                  | wieTrig(Facts, KorePattern)                    [function, total, symbol(wieTrig)]
+                  | wieGround(Map, Map, KorePattern)               [function, total, symbol(wieGround)]
+                  | wieGroundAll(Map, Map, KorePatterns)           [function, total, symbol(wieGroundAll)]
+                  | wieValued(Set, KorePattern)                    [function, total, symbol(wieValued)]
+                  | wieValuedAll(Set, KorePatterns)                [function, total, symbol(wieValuedAll)]
+                  | wieBear(Facts, KorePattern, KorePattern)       [function, total, symbol(wieBear)]
+                  | wieBearH(Facts, KorePattern, KorePattern)      [function, total, symbol(wieBearH)]
+                  | wieConflict(Facts, KorePattern, KorePattern)   [function, total, symbol(wieConflict)]
+                  | wieOneValued(Set, KorePattern)                 [function, total, symbol(wieOneValued)]   // the one-value Set, a side
+                  | wieApartW(Set, KorePattern, KorePattern)       [function, total, symbol(wieApartW)]
+                  | wieArgsApart(Set, KorePatterns, KorePatterns)  [function, total, symbol(wieArgsApart)]
+  syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
+  rule ticketWtInjEq() => "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+  rule injEqNoModel(Fa, St) => wieNm in wieVerdicts(Fa, St)
+  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi
+  rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, St, 0, wieAcc(.List, .Set)))
+  rule wieOf(Fa, wieAcc(L, V)) => V |Set wiePairs(Fa, L)
+  rule wieOf(_, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
+  // The written equalities of <stated>, no claim among them, in the forms the head reads.
+  rule wieRead(_, .List, _, A) => A
+  rule wieRead(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, I, A) => wieRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule wieRead(Fa, ListItem(_) L, I, A) => wieRead(Fa, L, I +Int 1, A) [owise]
+  rule wieSen(Fa, I, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), A) => wieEq(Fa, I, true, andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ) ), A)
+    => wieEq(Fa, I, wieTop(P), andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ) ), A)
+    => wieEq(Fa, I, false, andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ), A)
+    => wieEq(Fa, I, false, andTop(X), andTop(Y), A)
+  rule wieSen(_, _, _, A) => A [owise]
+  rule wieTop(\top { _:KoreSort } ( )) => true
+  rule wieTop(_) => false [owise]
+  // A left side applying a function symbol: that symbol's own sentence, not read here.
+  rule wieEq(facts(_, _, _, At, _), _, _, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), _, A) => A
+    requires fnAttr(At, F)
+  // Decided form: bare, both sides ground constructor terms. Its sides are kept for the pairs, and
+  // its own two sides are a pair joined by the sentence.
+  rule wieEq(facts(Fu, Di, In, At, Sy), I, true, X:KorePattern, Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L ListItem(wieE(I, X, Y)) ListItem(wieE(I, Y, X)), V |Set wieOwn(facts(Fu, Di, In, At, Sy), X, Y))
+    requires wieGround(Sy, At, X) andBool wieGround(Sy, At, Y)
+  // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
+  rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
+  rule wieTrig(Fa, `kore'App`(Q:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => ctorConfWritten(Fa, Q)
+  rule wieTrig(_, _) => false [owise]
+  rule wieGround(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ctorSym(Sy, At, F) andBool wieGroundAll(Sy, At, Ps)
+  rule wieGround(_, _, _) => false [owise]
+  rule wieGroundAll(_, _, .KorePatterns) => true
+  rule wieGroundAll(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => wieGround(Sy, At, P) andBool wieGroundAll(Sy, At, Ps)
+  // An element by written one-value sentences alone: every symbol applied bare in the one-value Set.
+  rule wieValued(Fu, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => F in Fu andBool wieValuedAll(Fu, Ps)
+  rule wieValued(_, _) => false [owise]
+  rule wieValuedAll(_, .KorePatterns) => true
+  rule wieValuedAll(Fu, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => wieValued(Fu, P) andBool wieValuedAll(Fu, Ps)
+  // The pairs: each side against every side of a later sentence.
+  rule wiePairs(_, .List) => .Set
+  rule wiePairs(Fa, ListItem(E:WieE) L) => wieWith(Fa, E, L) |Set wiePairs(Fa, L)
+  rule wiePairs(Fa, ListItem(_) L) => wiePairs(Fa, L) [owise]
+  rule wieWith(_, _, .List) => .Set
+  rule wieWith(Fa, E1:WieE, ListItem(E2:WieE) L) => wiePair(Fa, E1, E2) |Set wieWith(Fa, E1, L)
+  rule wieWith(Fa, E1, ListItem(_) L) => wieWith(Fa, E1, L) [owise]
+  rule wiePair(Fa, wieE(I:Int, T1:KorePattern, O1:KorePattern), wieE(J:Int, T2:KorePattern, O2:KorePattern)) => wieJoin(Fa, T1, T2, O1, O2)
+    requires I =/=Int J
+  rule wiePair(_, _, _) => .Set [owise]   // two sides of one sentence: wieOwn's pair
+  // Two sides of two sentences: joined by one term, by two sides separated (written apart, or
+  // conflicting by a written injectivity at written-apart arguments, the injective head one-valued
+  // by its written one-value sentence: wieOneValued), or left open.
+  rule wieJoin(Fa, T1, T2, O1, O2)
+    => #if notBool wieBear(Fa, T1, T2) #then .Set
+       #else #if O1 ==K O2 #then wieConf(wieConflict(Fa, T1, T2), wieValued(wieFu(Fa), O1))
+       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)
+                                                      andBool wieOneValued(wieFu(Fa), O1)) #then .Set
+       #else SetItem(wieUnd) #fi #fi #fi
+  // The head of a side has at most one value at every argument by a written sentence: its one-value
+  // sentence, bare in the one-value Set (a functional{}() symbol's written functional axiom is that
+  // sentence). function{}() would bound it too, but no side read here applies a function symbol
+  // (wieGround's ctorSym), so the Set is the whole test.
+  rule wieOneValued(Fu, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => F in Fu
+  rule wieOneValued(_, _) => false [owise]
+  // The two sides of one sentence, joined by it: either side's element is the joined set's.
+  rule wieOwn(Fa, X, Y)
+    => #if wieBear(Fa, X, Y) #then wieConf(wieConflict(Fa, X, Y), wieValued(wieFu(Fa), X) orBool wieValued(wieFu(Fa), Y)) #else .Set #fi
+  rule [wholeinj-conflict-nomodel]: wieConf(true, true) => SetItem(wieNm)
+  rule wieConf(true, false) => SetItem(wieUnd)    // (i)
+  rule wieConf(false, _) => SetItem(wieUnd)       // (ii)
+  syntax Set ::= wieFu(Facts) [function, total, symbol(wieFu)]
+               | wieDi(Facts) [function, total, symbol(wieDi)]
+  rule wieFu(facts(Fu, _, _, _, _)) => Fu
+  rule wieDi(facts(_, Di, _, _, _)) => Di
+  rule wieFu(_) => .Set [owise]
+  rule wieDi(_) => .Set [owise]
+  rule wieBear(Fa, T1, T2) => T1 =/=K T2 andBool wieBearH(Fa, T1, T2)
+  rule wieBearH(facts(_, Di, In, _, _), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => (F ==K G andBool F in In) orBool (F =/=K G andBool dpair(F, G) in Di)
+  rule wieBearH(_, _, _) => false [owise]
+  rule wieConflict(facts(_, Di, _, _, _), `kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns))
+    => #if F ==K G #then wieArgsApart(Di, As, Bs) #else true #fi
+  rule wieConflict(_, _, _) => false [owise]
+  rule wieApartW(Di, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => F =/=K G andBool dpair(F, G) in Di
+  rule wieApartW(_, _, _) => false [owise]
+  rule wieArgsApart(Di, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => wieApartW(Di, A, B) orBool wieArgsApart(Di, As, Bs)
+  rule wieArgsApart(_, _, _) => false [owise]
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a
@@ -6474,7 +6699,7 @@ module KORE-NATIVE
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
-                              ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
+                              ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
                               ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
