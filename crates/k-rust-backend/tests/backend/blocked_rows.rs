@@ -512,6 +512,21 @@ fn overload_family_text(meet: bool) -> BackendDefinition {
 
 /// [`overload_family_text`] with the sentences `extra` added.
 fn overload_family_text_with(meet: bool, extra: &str) -> BackendDefinition {
+    overload_family_text_written(meet, true, extra)
+}
+
+/// [`overload_family_text_with`] whose overload axioms, without `written`, write each step only
+/// at its instance where the lesser's `SortInt` argument is the constructor `zero()` (for `q`
+/// over `l`, `q(inj(zero()), Y) = l(zero(), Y)`), so every step of the family is named at every
+/// other argument by the attribute alone (kk:t197-overload-ctor), a step the text does not
+/// write: the family's reading is asked wherever work crosses a step (k-rust-a8's rulings Q43c
+/// and Q48 of 2026-12-04). With `written` each axiom is the step as kompile writes it.
+fn overload_family_text_written(meet: bool, written: bool, extra: &str) -> BackendDefinition {
+    let (x, y) = if written {
+        ("X:SortInt{}", "Y:SortInt{}")
+    } else {
+        ("zero{}()", "zero{}()")
+    };
     let lesser = if meet {
         "anywhere{}(), functional{}(), injective{}()"
     } else {
@@ -533,12 +548,12 @@ fn overload_family_text_with(meet: bool, extra: &str) -> BackendDefinition {
       \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(From:SortInt{{}})))
       [subsort{{SortInt{{}}, SortExp{{}}}}()]
   axiom{{R}} \equals{{SortExp{{}}, R}}(
-      q{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}}), Y:SortExp{{}}),
-      l{{}}(X:SortInt{{}}, Y:SortExp{{}})
+      q{{}}(inj{{SortInt{{}}, SortExp{{}}}}({x}), Y:SortExp{{}}),
+      l{{}}({x}, Y:SortExp{{}})
   ) [symbol-overload{{}}(q{{}}(), l{{}}())]
   axiom{{R}} \equals{{SortExp{{}}, R}}(
-      q{{}}(X:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(Y:SortInt{{}})),
-      r{{}}(X:SortExp{{}}, Y:SortInt{{}})
+      q{{}}(X:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}({y})),
+      r{{}}(X:SortExp{{}}, {y})
   ) [symbol-overload{{}}(q{{}}(), r{{}}())]
   axiom{{}} \rewrites{{SortExp{{}}}}(
       \and{{SortExp{{}}}}(go{{}}(l{{}}(X:SortInt{{}}, E:SortExp{{}})), \top{{SortExp{{}}}}()),
@@ -546,20 +561,23 @@ fn overload_family_text_with(meet: bool, extra: &str) -> BackendDefinition {
   ) [label{{}}("lift")]
 "#
     );
+    if !written {
+        sentences.push_str("  symbol zero{}() : SortInt{} [constructor{}(), functional{}()]\n");
+    }
     if meet {
-        sentences.push_str(
+        sentences.push_str(&format!(
             r#"
-  symbol m{}(SortInt{}, SortInt{}) : SortExp{} [constructor{}(), functional{}()]
-  axiom{R} \equals{SortExp{}, R}(
-      l{}(X:SortInt{}, inj{SortInt{}, SortExp{}}(Y:SortInt{})),
-      m{}(X:SortInt{}, Y:SortInt{})
-  ) [symbol-overload{}(l{}(), m{}())]
-  axiom{R} \equals{SortExp{}, R}(
-      r{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Y:SortInt{}),
-      m{}(X:SortInt{}, Y:SortInt{})
-  ) [symbol-overload{}(r{}(), m{}())]
-"#,
-        );
+  symbol m{{}}(SortInt{{}}, SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(
+      l{{}}(X:SortInt{{}}, inj{{SortInt{{}}, SortExp{{}}}}({y})),
+      m{{}}(X:SortInt{{}}, {y})
+  ) [symbol-overload{{}}(l{{}}(), m{{}}())]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(
+      r{{}}(inj{{SortInt{{}}, SortExp{{}}}}({x}), Y:SortInt{{}}),
+      m{{}}({x}, Y:SortInt{{}})
+  ) [symbol-overload{{}}(r{{}}(), m{{}}())]
+"#
+        ));
     }
     sentences.push_str(extra);
     load(&sentences)
@@ -658,7 +676,10 @@ fn stopped_at_start(
 fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
     const MEET: &str = "go{}(r{}(inj{SortInt{}, SortExp{}}(one{}()), one{}()))";
-    let closed = overload_family_text(true);
+    // The family's steps are written at `zero()` only (OVERREC-4C, Q43c): with every step written
+    // as kompile writes it, the refutation is a consequence of the text's sentences and reads no
+    // overload row (contrast at the end).
+    let closed = overload_family_text_written(true, false, "");
     let subject = internal_term(&closed, UNCOVERED);
     let refuted = run(&closed, UNCOVERED, ReadingMode::Default);
     // `l`, `r` and `q` are rigid by `functional{}()` alone (kk:t397's `functional-axiom`): the
@@ -685,7 +706,7 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
         "{strict:#?}"
     );
 
-    let open = overload_family_text(false);
+    let open = overload_family_text_written(false, false, "");
     let subject = internal_term(&open, UNCOVERED);
     let pattern = internal_term(&open, "go{}(l{}(X:SortInt{}, E:SortExp{}))");
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -736,6 +757,29 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     assert!(
         open_at_overload_row(&strict, &subject),
         "Strict: {strict:#?}"
+    );
+
+    // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): in the family closed by `m` whose
+    // every step is written as kompile writes it, `l(X, E)` against `r(c(), one())` is refuted by
+    // the text's own sentences: the default run is stuck at the subject recording no
+    // overload-equal, and the strict run's first stop is `functional-attribute-meaning`, not the
+    // overload row.
+    let written = overload_family_text(true);
+    let subject = internal_term(&written, UNCOVERED);
+    let refuted = run(&written, UNCOVERED, ReadingMode::Default);
+    assert!(
+        matches!(
+            refuted.as_slice(),
+            [leaf] if leaf.pattern.term == subject
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
+        ),
+        "written: {refuted:#?}"
+    );
+    let strict = run(&written, UNCOVERED, ReadingMode::Strict);
+    assert!(
+        stopped_at_start(&strict, &subject, "functional-attribute-meaning"),
+        "written, Strict: {strict:#?}"
     );
 }
 
@@ -1143,31 +1187,27 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
         let scope = ReadingScope::enter(ReadingMode::Default);
         let refuted = nested();
         assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
-        assert_eq!(
-            scope.readings(),
-            [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
-        );
+        // Re-recorded (OVERREC-4C, k-rust-a8's ruling Q48 (a) of 2026-12-04): `m` is the
+        // greater of no step, so its decomposition crosses none and reads no family row; the
+        // refutation rests on `congruence-apart` alone.
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
     }
-    // A strict scope stops at the family's row, taking nothing, and refutes nothing.
+    // A strict scope stops at kk:t818's row, taking nothing, and refutes nothing (moved from the
+    // family's row, which the decomposition of `m` no longer asks).
     {
         let scope = ReadingScope::enter(ReadingMode::Strict);
         let result = nested();
-        assert!(
-            matches!(result, MatchResult::Indeterminate { .. }),
-            "{result:?}"
-        );
+        assert!(crate::support::open_on_anywhere_row(&result), "{result:?}");
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (
-                Vec::new(),
-                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
-            )
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
         );
     }
-    // With no scope nothing is read, so nothing is refuted.
+    // With no scope nothing is read, so nothing is refuted: left open on kk:t818's row, as the
+    // pair alone is (re-recorded with the strict scope's stop).
     let unscoped = nested();
     assert!(
-        matches!(unscoped, MatchResult::Indeterminate { .. }),
+        crate::support::open_on_anywhere_row(&unscoped),
         "{unscoped:?}"
     );
 }
@@ -1247,24 +1287,20 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
                 matches!(refuted, MatchResult::Failed(_)),
                 "{argument}: {refuted:?}"
             );
-            assert_eq!(
-                scope.readings(),
-                [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
-            );
+            // Re-recorded (OVERREC-4C, Q48 (a)): the decomposition of `m`, the greater of no
+            // step, reads no family row.
+            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
         }
         {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let result = nested();
             assert!(
-                matches!(result, MatchResult::Indeterminate { .. }),
+                crate::support::open_on_anywhere_row(&result),
                 "{argument}: {result:?}"
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (
-                    Vec::new(),
-                    Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
-                )
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
             );
         }
     }
@@ -2225,54 +2261,32 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
             format!("indeterminate, {} remainder pairs", remainder.len())
         }
     };
-    let the_pair_left = |result: &MatchResult| {
-        matches!(
-            result,
-            MatchResult::Indeterminate { remainder, .. }
-                if remainder.len() == 1
-                    && matches!(
-                        remainder[0].1.kind(),
-                        k_rust_backend::term::TermKind::Application { symbol, .. }
-                            if &*symbol.name == "get"
-                    )
-        )
-    };
 
     let shared = simple_index_list_text(true);
     let leaf = subject(true);
+    // Re-recorded (OVERREC-4C, k-rust-a8's rulings Q38b, Q43c of 2026-12-04): the overloaded
+    // `_,_`'s steps are written as kompile writes them, so whether the index list is a `vals`
+    // list reads no overload row, and what is left is the unstated apartness of `get` and
+    // `look`: undecided in every scope, taking no reading and opening no point, as the ruling
+    // on LOOKUPREAD's first leaf states (before, the default scope took overload-equal and the
+    // strict one opened the family's row).
+    let unstated = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                head,
+                ground: UnvaluedHead::UnstatedAnywhereApartness,
+                constructor,
+            })) if &**head == "get" && &**constructor == "look"
+        )
+    };
     let unscoped = matching(&shared, &leaf);
-    assert!(the_pair_left(&unscoped), "{}", kind(&unscoped));
-    {
-        let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(unstated(&unscoped), "{}", kind(&unscoped));
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
         let result = matching(&shared, &leaf);
-        assert!(
-            matches!(
-                &result,
-                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
-                    head,
-                    ground: UnvaluedHead::UnstatedAnywhereApartness,
-                    constructor,
-                })) if &**head == "get" && &**constructor == "look"
-            ),
-            "{}",
-            kind(&result)
-        );
-        assert_eq!(
-            (scope.readings(), scope.opened()),
-            (vec![OVERLOAD_EQUAL], None)
-        );
-    }
-    {
-        let scope = ReadingScope::enter(ReadingMode::Strict);
-        let result = matching(&shared, &leaf);
-        assert!(the_pair_left(&result), "{}", kind(&result));
-        assert_eq!(
-            (scope.readings(), scope.opened()),
-            (
-                Vec::new(),
-                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
-            )
-        );
+        assert!(unstated(&result), "{mode:?}: {}", kind(&result));
+        assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
     }
 
     let apart = simple_index_list_text(false);
@@ -2344,7 +2358,8 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
                         rule_id,
                         fact: MissingFact::Apartness { head, constructor, .. },
                     }) if rule_id == "lookup" && &**head == "get" && &**constructor == "look")
-                && leaf.readings().contains(&OVERLOAD_EQUAL)
+                // Re-recorded (OVERREC-4C): the written `_,_` steps read no overload row.
+                && !leaf.readings().contains(&OVERLOAD_EQUAL)
                 && !leaf.readings().contains(&crate::support::CONGRUENCE_APART)
         );
         let refuted = matches!(
@@ -2370,9 +2385,22 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
                 )
                 && leaf.readings().is_empty()
         );
+        // Re-recorded (OVERREC-4C): with the shared sort the strict run no longer stops at its
+        // start on the family's row; it reaches the lookup rule and is left on the unstated
+        // apartness, taking nothing.
+        let unstated_at_rule = matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                    IndeterminateReason::UnstatedFact {
+                        rule_id,
+                        fact: MissingFact::Apartness { head, constructor, .. },
+                    }) if rule_id == "lookup" && &**head == "get" && &**constructor == "look")
+                && leaf.readings().is_empty()
+        );
         assert!(
             if ids_over_bots {
-                stopped_at_start(&strict, &start, "overload-uncovered-arguments")
+                unstated_at_rule
             } else {
                 at_rule
             },
@@ -3307,7 +3335,8 @@ fn searched_open_at_overload_row(
 #[test]
 fn a_pattern_search_at_a_covered_overload_takes_the_load_reading_as_a_run_does() {
     const MEET: &str = "go{}(r{}(inj{SortInt{}, SortExp{}}(one{}()), one{}()))";
-    let open = overload_family_text(false);
+    // The run's twin is over the family whose steps are written at `zero()` only (OVERREC-4C).
+    let open = overload_family_text_written(false, false, "");
     assert!(open.load_readings().contains(&COVERED_OVERLOAD_EQUAL));
     let done = internal_term(&open, "done{}()");
     let subject = internal_term(&open, MEET);
@@ -3385,7 +3414,8 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             .map(|scope| (scope.readings(), scope.opened()));
         (result, recorded)
     };
-    let closed = overload_family_text(true);
+    // Over the family whose steps are written at `zero()` only (OVERREC-4C, Q43c).
+    let closed = overload_family_text_written(true, false, "");
     let (result, recorded) = attempt(&closed, Some(ReadingMode::Default));
     assert!(
         matches!(
@@ -3402,7 +3432,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
     );
     assert_eq!(recorded, Some((Vec::new(), Some(point.into()))));
 
-    let open = overload_family_text(false);
+    let open = overload_family_text_written(false, false, "");
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let (result, recorded) = attempt(&open, Some(mode));
         assert!(
@@ -3418,6 +3448,19 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             "{result:?}"
         );
         assert_eq!(recorded, None);
+    }
+
+    // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): with every step written as
+    // kompile writes it, `q(X, Y)` is never `c()` by the text's sentences in both families: a
+    // default scope refutes the pair reading nothing.
+    for meet in [true, false] {
+        let written = overload_family_text(meet);
+        let (result, recorded) = attempt(&written, Some(ReadingMode::Default));
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{meet}: {result:?}"
+        );
+        assert_eq!(recorded, Some((Vec::new(), None)), "{meet}");
     }
 }
 
@@ -3467,7 +3510,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
     let wrapped = wrapped.as_str();
     const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
     for meet in [true, false] {
-        let definition = overload_family_text_with(meet, wrapped);
+        let definition = overload_family_text_written(meet, false, wrapped);
         let pattern = internal_term(&definition, "hold{}(k{}(l{}(X:SortInt{}, E:SortExp{})))");
         let subject = internal_term(&definition, HELD);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -3485,7 +3528,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
             );
         }
     }
-    let open = overload_family_text_with(false, wrapped);
+    let open = overload_family_text_written(false, false, wrapped);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let leaves = run(&open, HELD, mode);
         assert!(!leaves.is_empty(), "{mode:?}");
@@ -3495,7 +3538,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
             "{mode:?}: {leaves:#?}"
         );
     }
-    let closed = overload_family_text_with(true, wrapped);
+    let closed = overload_family_text_written(true, false, wrapped);
     let held = internal_term(&closed, HELD);
     let leaves = run(&closed, HELD, ReadingMode::Default);
     // The closed family's anywhere heads and `k` have their one value from `functional{}()`
@@ -3513,7 +3556,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
         stopped_at_start(&strict, &held, "overload-uncovered-arguments"),
         "{strict:#?}"
     );
-    let closed = overload_family_text_with(true, wrapped);
+    let closed = overload_family_text_written(true, false, wrapped);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
     // As in `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`: the refutation
@@ -3554,7 +3597,7 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
     let wrapped = wrapped.as_str();
     const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
     for meet in [true, false] {
-        let definition = overload_family_text_with(meet, wrapped);
+        let definition = overload_family_text_written(meet, false, wrapped);
         let pattern = internal_term(&definition, "hold{}(k{}(l{}(X:SortInt{}, E:SortExp{})))");
         let subject = internal_term(&definition, HELD);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -3572,7 +3615,7 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
             );
         }
     }
-    let open = overload_family_text_with(false, wrapped);
+    let open = overload_family_text_written(false, false, wrapped);
     let held = internal_term(&open, HELD);
     let leaves = run(&open, HELD, ReadingMode::Default);
     assert!(
@@ -3597,7 +3640,7 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
         "Strict: {strict:#?}"
     );
 
-    let closed = overload_family_text_with(true, wrapped);
+    let closed = overload_family_text_written(true, false, wrapped);
     let held = internal_term(&closed, HELD);
     // The decomposed `l(X, E) = r(c(), one())` is kept as a constraint: `l` and `r` are
     // equation heads in the closed family, and `l(X, E)` is no normal form on every instance.
@@ -3638,37 +3681,49 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
 /// pair in every reading: the match fails in both modes, taking no reading and naming no point.
 #[test]
 fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_on_it() {
-    let definition = overload_family_text_with(
-        false,
-        "  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]\n",
+    const P: &str = "  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]\n";
+    const PATTERN: &str = "p{}(l{}(X:SortInt{}, c{}()), c{}())";
+    const RESTS: &str = "p{}(l{}(one{}(), done{}()), c{}())";
+    const ELSEWHERE: &str = "p{}(l{}(one{}(), done{}()), done{}())";
+    // Re-built (OVERREC-4C, k-rust-a8's ruling Q48 (a) of 2026-12-04): a decomposition crosses
+    // only the steps its production is the greater of, so the pin needs `l` the greater of a
+    // step the text does not write: the family closed by `m`, with the step `(l, m)` written at
+    // `zero()` only. `l` is rigid by `functional{}()` alone there, so every attempt reads its
+    // root by `functional-axiom` (a strict scope stops first at that point). Where the
+    // refutation rests on `l`'s injectivity (`c()` against `done()` below it), the default scope
+    // takes overload-equal; where `c()` against `done()` at `p`'s second argument refutes the
+    // pair anyway, it takes none.
+    let unwritten = overload_family_text_written(true, false, P);
+    let rigid = || Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into());
+    let observed =
+        |subject: &str, mode: ReadingMode| observe_match(&unwritten, mode, PATTERN, subject);
+    assert_eq!(
+        observed(RESTS, ReadingMode::Default),
+        ("failed", vec![FUNCTIONAL_AXIOM, OVERLOAD_EQUAL], None)
     );
-    let pattern = internal_term(&definition, "p{}(l{}(X:SortInt{}, c{}()), c{}())");
-    let attempt = |subject: &str, mode: ReadingMode| {
-        let subject = internal_term(&definition, subject);
-        let scope = ReadingScope::enter(mode);
-        let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
-        (result, scope.readings(), scope.opened())
-    };
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), c{}())", mode);
-        assert!(
-            matches!(result, MatchResult::Indeterminate { .. }),
-            "{mode:?}: {result:?}"
-        );
-        assert_eq!(
-            (readings, opened),
-            (
-                Vec::new(),
-                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
-            ),
-            "{mode:?}"
-        );
-        let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), done{}())", mode);
-        assert!(
-            matches!(result, MatchResult::Failed(_)),
-            "{mode:?}: {result:?}"
-        );
-        assert_eq!((readings, opened), (Vec::new(), None), "{mode:?}");
+    assert_eq!(
+        observed(RESTS, ReadingMode::Strict),
+        ("indeterminate", Vec::new(), rigid())
+    );
+    assert_eq!(
+        observed(ELSEWHERE, ReadingMode::Default),
+        ("failed", vec![FUNCTIONAL_AXIOM], None)
+    );
+    // Contrast: in the family without `m`, `l` is the greater of no step, so its decomposition
+    // crosses none (Q48 (a)) and is a free constructor's: both subjects are refuted in both
+    // modes, reading nothing and naming no point, whether or not the family's other steps are
+    // written.
+    for written in [true, false] {
+        let open = overload_family_text_written(false, written, P);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            for subject in [RESTS, ELSEWHERE] {
+                assert_eq!(
+                    observe_match(&open, mode, PATTERN, subject),
+                    ("failed", Vec::new(), None),
+                    "{written} {mode:?} {subject}"
+                );
+            }
+        }
     }
 }
 
@@ -3686,7 +3741,9 @@ fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_o
 #[test]
 fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
-    let open = overload_family_text(false);
+    // The steps written at `zero()` only (OVERREC-4C, Q43c); the written family is the contrast
+    // at the end.
+    let open = overload_family_text_written(false, false, "");
     let subject = internal_term(&open, UNCOVERED);
     // `l` and `r` are rigid by `functional{}()` alone: the default run takes kk:t397's
     // `functional-axiom` to read their roots as values' roots, which is what leaves the clash to
@@ -3706,6 +3763,32 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
         open_at_overload_row(&leaves, &subject),
         "Strict: {leaves:#?}"
     );
+
+    // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): with the steps `(q, l)` and
+    // `(q, r)` written as kompile writes them, `l(X, E)` is `q(inj(X), E)` and `r(c(), one())`
+    // is `q(c(), inj(one()))` by sentences of the text, and `inj(X)` is apart from `c()`
+    // (kk:t401-inj-ctor-distinct): both runs are stuck at the subject, reading no overload row
+    // (the strict one taking nothing, `l` and `r` being constructors).
+    let written = overload_family_text(false);
+    let subject = internal_term(&written, UNCOVERED);
+    for (mode, taken) in [
+        (
+            ReadingMode::Default,
+            vec![FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL],
+        ),
+        (ReadingMode::Strict, Vec::new()),
+    ] {
+        let leaves = run(&written, UNCOVERED, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings() == taken
+            ),
+            "written, {mode:?}: {leaves:#?}"
+        );
+    }
 }
 
 /// The library's `Set` (of `KItem`s), holding the overload family's terms under `Exp < KItem`
@@ -3789,31 +3872,19 @@ fn a_collection_match_through_an_overloaded_production_asks_the_row() {
     ];
     for (family, definition, element) in &families {
         let pick = bag("bag", element);
-        let subject = internal_term(definition, &pick);
+        let got = internal_term(definition, "got{}(one{}())");
+        // Re-recorded (OVERREC-4C, k-rust-a8's ruling Q48 (a) of 2026-12-04), as at the direct
+        // match: decomposing `m` or `l`, the greater of no step, crosses none, so the solution's
+        // bindings are forced and both runs step to `got(one())` reading no row.
         let leaves = run(definition, &pick, ReadingMode::Default);
-        if *family == "closed" {
-            let got = internal_term(definition, "got{}(one{}())");
-            // The end `got(one())`, at functional{}() constructors, also records the count's
-            // pair (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
-            assert!(
-                matches!(
-                    leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == got
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings()
-                            == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
-                ),
-                "{family}, Default: {leaves:#?}"
-            );
-        } else {
-            assert!(
-                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
-                "{family}, Default: {leaves:#?}"
-            );
-        }
+        assert!(
+            past_the_step_reading_no_overload_row(&leaves, &got, ReadingMode::Default)
+                && leaves[0].readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL],
+            "{family}, Default: {leaves:#?}"
+        );
         let leaves = run(definition, &pick, ReadingMode::Strict);
         assert!(
-            open_at_overload_row(&leaves, &subject),
+            past_the_step_reading_no_overload_row(&leaves, &got, ReadingMode::Strict),
             "{family}, Strict: {leaves:#?}"
         );
 
@@ -3881,31 +3952,22 @@ fn a_direct_match_through_an_overloaded_production_asks_the_row() {
     ];
     for (family, definition, element) in &families {
         let head = format!("hd{{}}({element})");
-        let subject = internal_term(definition, &head);
+        let got = internal_term(definition, "got{}(one{}())");
+        // Re-recorded (OVERREC-4C, k-rust-a8's ruling Q48 (a) of 2026-12-04): `m` and `l` are
+        // the greater of no step, so decomposing them crosses none and the bindings are forced,
+        // as a free constructor's: both runs step to `got(one())` with no reading of the row
+        // (the end asks the count's pair, ruling a8). A rule's match through the greater of an
+        // unwritten step is not pinned: the family with `(l, m)` written at `zero()` only reads
+        // overload-equal already in the subject's simplification (site (i)), before any rule.
         let leaves = run(definition, &head, ReadingMode::Default);
-        if *family == "closed" {
-            let got = internal_term(definition, "got{}(one{}())");
-            // As in the collection match, the end `got(one())` also records the count's pair
-            // (ruling a8; re-recorded).
-            assert!(
-                matches!(
-                    leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == got
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings()
-                            == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
-                ),
-                "{family}, Default: {leaves:#?}"
-            );
-        } else {
-            assert!(
-                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
-                "{family}, Default: {leaves:#?}"
-            );
-        }
+        assert!(
+            past_the_step_reading_no_overload_row(&leaves, &got, ReadingMode::Default)
+                && leaves[0].readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL],
+            "{family}, Default: {leaves:#?}"
+        );
         let leaves = run(definition, &head, ReadingMode::Strict);
         assert!(
-            open_at_overload_row(&leaves, &subject),
+            past_the_step_reading_no_overload_row(&leaves, &got, ReadingMode::Strict),
             "{family}, Strict: {leaves:#?}"
         );
 
@@ -4026,10 +4088,7 @@ fn prove_goal(
 /// strict proof does, is not reachable from the public API.)
 #[test]
 fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row() {
-    use k_rust_backend::proof::{
-        ClaimIndeterminateReason, ProofIndeterminateReason, ProofLeafOutcome, ProofStatus,
-    };
-    use k_rust_backend::simplify::SimplificationError;
+    use k_rust_backend::proof::{ProofLeafOutcome, ProofStatus};
     let claims = |element: &str, ground: &str| {
         OVERLOADED_CLAIMS
             .replace("ELEMENT", element)
@@ -4064,48 +4123,28 @@ fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row
             "{family}: the requires stays a condition: {refuted:#?}"
         );
         let state = internal_term(definition, &format!("held{{}}({element})"));
-        let withheld = |result: &k_rust_backend::proof::ProofResult| {
-            result.status == ProofStatus::Indeterminate
-                && matches!(
-                    result.leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == state
-                        && matches!(
-                            &leaf.outcome,
-                            ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Claim {
-                                claim_id,
-                                reason: ClaimIndeterminateReason::Simplification(
-                                    SimplificationError::OpenPoint { points, term },
-                                ),
-                            }) if claim_id == &refuted.attributes.unique_id
-                                && *points ==OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-                                && *term == state
-                        )
-                )
-        };
-
-        let default = prove_goal(definition, Some("refuted"), ReadingMode::Default);
-        if *family == "closed" {
+        // Re-recorded (OVERREC-4C, k-rust-a8's ruling Q48 (a) of 2026-12-04): decomposing `m`
+        // or `l`, the greater of no step, crosses none, so `X = one()` is the only binding as
+        // under a free constructor and the verdict not-applicable holds reading no row: both
+        // proofs are `Disproved` at the stuck state, the strict one taking nothing. The withheld
+        // verdict is no longer reached from these texts (the gap of a pin through the greater of
+        // an unwritten step, as at the direct match).
+        for (mode, taken) in [
+            (ReadingMode::Default, vec![COVERED_OVERLOAD_EQUAL]),
+            (ReadingMode::Strict, Vec::new()),
+        ] {
+            let proof = prove_goal(definition, Some("refuted"), mode);
             assert!(
-                default.status == ProofStatus::Disproved
+                proof.status == ProofStatus::Disproved
                     && matches!(
-                        default.leaves.as_slice(),
+                        proof.leaves.as_slice(),
                         [leaf] if leaf.pattern.term == state
                             && matches!(leaf.outcome, ProofLeafOutcome::Stuck)
                     )
-                    && default.readings == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL],
-                "{family}, Default: {default:#?}"
-            );
-        } else {
-            assert!(
-                withheld(&default) && default.readings == [COVERED_OVERLOAD_EQUAL],
-                "{family}, Default: {default:#?}"
+                    && proof.readings == taken,
+                "{family}, {mode:?}: {proof:#?}"
             );
         }
-        let strict = prove_goal(definition, Some("refuted"), ReadingMode::Strict);
-        assert!(
-            withheld(&strict) && strict.readings.is_empty(),
-            "{family}, Strict: {strict:#?}"
-        );
 
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let alone = prove_goal(definition, None, mode);
@@ -4279,32 +4318,38 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
 }
 
 /// kk:t197-overload-ctor's shape: `sumEE(Exp, Exp)` overloading the constructor
-/// `sumEI(Exp, Int)`, and the rule `go(sumEE(X, Y)) => done()`.
-fn covered_overload_text() -> BackendDefinition {
-    load(
+/// `sumEI(Exp, Int)`, and the rule `go(sumEE(X, Y)) => done()`. With `written` the overload
+/// axiom writes the step as kompile writes it, `sumEE(X, inj(Y)) = sumEI(X, Y)`; without it the
+/// axiom writes only its instance at the constructor `two()` of `SortInt`,
+/// `sumEE(X, inj(two())) = sumEI(X, two())`, so the step at every other argument is named by
+/// the attribute alone, a step the text does not write.
+fn covered_overload_text(written: bool) -> BackendDefinition {
+    let argument = if written { "Y:SortInt{}" } else { "two{}()" };
+    load(&format!(
         r#"
-  sort SortInt{} []
-  sort SortExp{} []
-  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
-  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
-  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
-  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
-  symbol go{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
-  symbol sumEE{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
-  symbol sumEI{}(SortExp{}, SortInt{}) : SortExp{} [constructor{}(), functional{}()]
-  axiom{R} \exists{R}(Val:SortExp{},
-      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{})))
-      [subsort{SortInt{}, SortExp{}}()]
-  axiom{R} \equals{SortExp{}, R}(
-      sumEE{}(X:SortExp{}, inj{SortInt{}, SortExp{}}(Y:SortInt{})),
-      sumEI{}(X:SortExp{}, Y:SortInt{})
-  ) [symbol-overload{}(sumEE{}(), sumEI{}())]
-  axiom{} \rewrites{SortExp{}}(
-      \and{SortExp{}}(go{}(sumEE{}(X:SortExp{}, Y:SortExp{})), \top{SortExp{}}()),
-      \and{SortExp{}}(done{}(), \top{SortExp{}}())
-  ) [label{}("sum")]
-"#,
-    )
+  sort SortInt{{}} []
+  sort SortExp{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol two{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol go{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol sumEE{{}}(SortExp{{}}, SortExp{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol sumEI{{}}(SortExp{{}}, SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}},
+      \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(From:SortInt{{}})))
+      [subsort{{SortInt{{}}, SortExp{{}}}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(
+      sumEE{{}}(X:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}({argument})),
+      sumEI{{}}(X:SortExp{{}}, {argument})
+  ) [symbol-overload{{}}(sumEE{{}}(), sumEI{{}}())]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(go{{}}(sumEE{{}}(X:SortExp{{}}, Y:SortExp{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(done{{}}(), \top{{SortExp{{}}}}())
+  ) [label{{}}("sum")]
+"#
+    ))
 }
 
 /// overload-covered-arguments (kk:t197-overload-ctor, default `overload-equal`): the rule
@@ -4315,34 +4360,42 @@ fn covered_overload_text() -> BackendDefinition {
 #[test]
 fn a_lift_through_a_covered_overload_records_overload_equal() {
     const SUBJECT: &str = "go{}(sumEI{}(c{}(), one{}()))";
-    let definition = covered_overload_text();
-    let done = internal_term(&definition, "done{}()");
-    let subject = internal_term(&definition, SUBJECT);
-    let leaves = run(&definition, SUBJECT, ReadingMode::Default);
-    eprintln!("{leaves:#?}");
-    assert!(
-        matches!(
-            leaves.as_slice(),
-            [leaf] if leaf.pattern.term == done
-                && leaf.readings().contains(&ParameterReading {
-                    parameter: "overload-covered-arguments",
-                    reading: "overload-equal",
-                })
-        ),
-        "{leaves:#?}"
-    );
-    let strict = run(&definition, SUBJECT, ReadingMode::Strict);
-    assert!(
-        matches!(
-            strict.as_slice(),
-            [leaf] if leaf.pattern.term == subject
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                    IndeterminateReason::OpenPoint { points, .. })
-                    if *points ==OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
-                && leaf.readings().is_empty()
-        ),
-        "{strict:#?}"
-    );
+    // Over the text whose overload axiom writes the step at `two()` only (OVERREC-4C): the lift
+    // at `(c(), one())` is no instance of a sentence of the text.
+    for (written, stop) in [
+        (false, OpenPoint::OVERLOAD_COVERED_ARGUMENTS),
+        // Contrast (k-rust-a8's ruling Q48 (b) of 2026-12-04): with the step written as kompile
+        // writes it, the lift is the sentence's instance and asks no covered row; the strict
+        // run's stop is `sumEE`'s rigidity, by `functional{}()` alone (kk:t397).
+        (true, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+    ] {
+        let definition = covered_overload_text(written);
+        let done = internal_term(&definition, "done{}()");
+        let subject = internal_term(&definition, SUBJECT);
+        // The default run lists the reading in both texts: the load records it wherever a
+        // constructor overloads a constructor (`BackendDefinition::load_readings`, interim).
+        let leaves = run(&definition, SUBJECT, ReadingMode::Default);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == done
+                    && leaf.readings().contains(&COVERED_OVERLOAD_EQUAL)
+            ),
+            "{written}: {leaves:#?}"
+        );
+        let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+        assert!(
+            matches!(
+                strict.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                        IndeterminateReason::OpenPoint { points, .. })
+                        if *points == stop)
+                    && leaf.readings().is_empty()
+            ),
+            "{written}: {strict:#?}"
+        );
+    }
 }
 
 /// A `Set` cell collection `<xs>` of `<x>` instances (`x()` and `y()`), with the written subsort
