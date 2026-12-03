@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c4735-totalfix4k-nojunk-rebound-binder-value
+# (README.md, "Controls"; TOTALFIX4K): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. native/controls/c4381-ctorprem3-nojunk-aside-value-stands's text
+# with the k disjunct of its no-junk sentence binding X0 twice: the killer of the mutant
+# t35-njdisj-rebound-concat (MUTATIONS.toml).
+module = "C4735-TOTALFIX4K-NOJUNK-REBOUND-BINDER-VALUE"
+argument = '''
+The text. c4381's: one sort S; constants a and b carrying constructor{}(), functional{}() and
+injective{}(), each stated to denote exactly one element and the two stated to share none; k from S to
+S, which carries no attribute; and n at S, here written
+  axiom{} \or{S}(\exists{S}(X0:S, \exists{S}(X0:S, k(X0:S))), a(), b(), \bottom{S}()) [constructor{}()]
+No rewrite axiom is written. The start is k(b).
+The doubled binder. The inner \exists binds X0 in k(X0), so the outer \exists binds no free variable
+of its body. \exists X0. P denotes the union over every element of S of what P denotes with X0 at that
+element (kk:t745-propositional-connectives-quantifiers (2), the denotations); where X0 is not free in
+P every term of that union is P's own set, and S's carrier is never empty, so the union is P's set.
+The k disjunct then denotes what \exists X0. k(X0) does, k's image, and n is c4381's n by meaning: every
+element of S is a k-term's, a's or b's.
+The end. c4381's argument, unchanged, since n denotes what c4381's n denotes in every model: the model
+M (S's carrier {0, 1}; a {0}, b {1}; k {0} at every argument) satisfies the text; no rewrite axiom is
+written, so the start is final in every model and the list [k(b)] denotes the finals, whatever k's
+element; n states no equality between terms and touches neither k(b)'s value nor k's apartness. The end
+is the strict {k(b)}.
+How kore.k reads it. n has the no-junk form: njDisj takes k's disjunct with X0 bound once by the outer
+binder and once more by the inner one, and the bound variables are the set {X0} (a set build that
+already holds X0 is unchanged by adding it, TOTALFIX4's B |Set SetItem(x)); k(X0)'s argument is bound,
+so njAt holds, and n is set aside at k(b) as at c4381 (rule [ctorprem4-nojunk-lists-ctor-aside]).
+What this control kills. The mutant t35-njdisj-rebound-concat builds the bound variables with Set
+concatenation, B SetItem(x), which has no value where x is already in B
+(kk:t35-set-concat-overlap): at the inner binder njDisj, and every head that reads it, has no value,
+and the run reaches no value end, where kore.k answers {k(b)}.
+'''
+
+[[end]]
+finals = ["Lblk{}(Lblb{}())"]
