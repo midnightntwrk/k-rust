@@ -1621,6 +1621,24 @@ pub(crate) struct OwedCount {
     rule_id: String,
 }
 
+impl OwedCount {
+    /// The readings the count asks: all that an ask of it reads ([`owed_count_answered`]), and
+    /// all that a later step's carry reads of it beside the term ([`carry_owed_count`]), the
+    /// rule it names being only the cause a strict stop reports.
+    pub(crate) fn asked(&self) -> crate::term::WrittenSelectedCount {
+        self.count
+    }
+
+    /// A count asking `count`'s readings, as a step by a rule named `owing` would leave it.
+    #[cfg(test)]
+    pub(crate) fn owing(count: crate::term::WrittenSelectedCount) -> Self {
+        Self {
+            count,
+            rule_id: "owing".to_owned(),
+        }
+    }
+}
+
 /// What a step adds to the count its successor owes ([`written_successor`]): its rule's right
 /// side as written with its match, where the right side writes an application of a selected
 /// symbol, and the count of the constructors in the bindings the right side writes more than

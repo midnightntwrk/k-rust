@@ -8275,6 +8275,184 @@ mod set_overlap_readings {
         }
     }
 
+    /// [`FROM_END`]'s path from `holdI({1, 2, 3}, .List)` through `hold` to `dropI({1, 2, 3})`,
+    /// with the depth bounded at one, matched against the chain `holdI(S, L)` then `dropI(S)`,
+    /// `S` shared. The chain completes at the state at depth one, which its completion reports
+    /// as reached and matched by the last step, so it counts that state as one reached state and
+    /// rests on how many elements `dropI({1, 2, 3})` denotes, which the path's step wrote
+    /// (kk:t400-ctor-functional), as a state match does: a default run's completion lists
+    /// [`END_COUNT`](super::END_COUNT), the reading the end records; a strict run's takes none,
+    /// its end carrying the open point on its bound, and the completion is undecided
+    /// (`undecided-match`) at the last step, with the shared value. The first step matched the
+    /// start, which reports nothing as reached and asks nothing. The contrast differs only in
+    /// that cause: from `dropI({1, 2, 3})` itself, at depth zero, with the chain `dropI(S)` then
+    /// `dropI(S)`, both steps match the start, which no step wrote, so it owes nothing (T400-BOUND),
+    /// and the chain completes there in both modes, listing no reading. In every case every
+    /// other field of the result is the field of the run without `matchStates`.
+    #[test]
+    fn a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none() {
+        use k_rust_backend::rewrite::{
+            ChainMatches, ChainOptions, ChainPart, ChainStep, HaltReason, IndeterminateReason,
+            StateMatchOptions, UndecidedMatchReason,
+        };
+        use k_rust_backend::term::{Sort, Variable};
+
+        let definition = {
+            let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
+            let syntax =
+                with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let set = format!(
+            "isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({}))",
+            int(1),
+            int(2),
+            int(3)
+        );
+        let held = format!("holdI{{}}({set}, listUnit{{}}())");
+        let dropped = format!("dropI{{}}({set})");
+        let shared = Variable::new("S", Sort::simple("SortISet"));
+        let step = |target: &str, imports: bool| ChainStep {
+            target: pattern(target),
+            imports: if imports {
+                vec![shared.clone()]
+            } else {
+                vec![]
+            },
+            exports: if imports {
+                vec![]
+            } else {
+                vec![shared.clone()]
+            },
+            unless: None,
+        };
+        let dropping = "dropI{}(S:SortISet{})";
+        // The run from `start` to `depth` in `mode`, and its chain matches against `first` then
+        // `dropI(S)`, after checking that the rest of its result is the result without
+        // `matchStates`.
+        let run = |start: &str, first: &str, depth: u64, mode: ReadingMode| {
+            let options = |matching: bool| ExecutionOptions {
+                max_depth: depth,
+                reading_mode: mode,
+                match_states: matching.then(|| StateMatchOptions {
+                    target: pattern(dropping),
+                    proof_agreement: false,
+                    chain: Some(
+                        ChainOptions {
+                            steps: vec![step(first, false), step(dropping, true)],
+                            partial_cap: 16,
+                        }
+                        .checked()
+                        .expect("the chain is well formed"),
+                    ),
+                }),
+                ..ExecutionOptions::default()
+            };
+            let run = |matching: bool| {
+                k_rust_backend::rewrite::execute_with_solver(
+                    &definition,
+                    pattern(start),
+                    options(matching),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found: ChainMatches = with
+                .state_matches
+                .take()
+                .expect("the run matched states")
+                .chain
+                .expect("the run matched a chain");
+            assert_eq!(with, plain, "{mode:?}");
+            (plain, found)
+        };
+        let listed = |readings: &[k_rust_backend::open_point::ParameterReading]| {
+            readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        // The witness's step depths and readings, the only completion.
+        let witness = |found: &ChainMatches| {
+            assert!(found.undecided.is_empty(), "{found:?}");
+            assert!(found.first_dirty_completion.is_none() && found.dirty_completions == 0);
+            let completion = found
+                .first_clean_completion
+                .as_ref()
+                .expect("a clean completion");
+            (
+                completion
+                    .steps
+                    .iter()
+                    .map(|hit| hit.depth)
+                    .collect::<Vec<_>>(),
+                listed(&completion.readings),
+            )
+        };
+        let holding = "holdI{}(S:SortISet{}, L:SortList{})";
+
+        // Default: the end records the count, and the completion lists it.
+        let (result, found) = run(&held, holding, 1, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(
+                printed(&definition, &dropped),
+                vec![],
+                vec![super::END_COUNT],
+                None
+            )]
+        );
+        assert_eq!(witness(&found), (vec![0, 1], vec![super::END_COUNT]));
+
+        // Strict: the bound carries the open point, and the completion is undecided at the last
+        // step, with the shared value.
+        let (result, found) = run(&held, holding, 1, ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("one leaf");
+        };
+        assert!(matches!(
+            leaf.halt_reason,
+            HaltReason::DepthBound {
+                open: Some(IndeterminateReason::OpenPoint { points, .. })
+            } if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ));
+        assert!(found.first_clean_completion.is_none() && found.first_dirty_completion.is_none());
+        let [entry] = found.undecided.as_slice() else {
+            panic!("one undecided part: {found:?}");
+        };
+        assert_eq!(
+            (entry.part, entry.reason, entry.count, entry.first.depth),
+            (
+                ChainPart::Step(1),
+                UndecidedMatchReason::UndecidedMatch,
+                1,
+                1
+            )
+        );
+        assert_eq!(entry.first.readings, []);
+        assert_eq!(
+            entry.bindings,
+            [(shared.clone(), internal_term(&definition, &set))]
+        );
+
+        // The contrast: the start owes nothing, so the chain completes there under no reading in
+        // both modes.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, found) = run(&dropped, dropping, 0, mode);
+            assert_eq!(
+                leaves(&result),
+                [(printed(&definition, &dropped), vec![], vec![], None)],
+                "{mode:?}"
+            );
+            assert_eq!(witness(&found), (vec![0, 0], vec![]), "{mode:?}");
+        }
+    }
+
     /// The one leaf of an execution, stuck: no rule applies to it.
     fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
         result.leaves.len() == 1

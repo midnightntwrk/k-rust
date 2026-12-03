@@ -1569,8 +1569,9 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the path's steps took and those counting the last step's
+    /// state as one reached state took ([`wire::ReadingOutput`]; the parts' matches take none),
+    /// sorted, each once; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
