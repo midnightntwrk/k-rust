@@ -4618,6 +4618,14 @@ find = "         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen(
 replace = ""
 
 [[mutation]]
+id = "wholeinj-ovl-zero-taken"
+misunderstanding = "T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): t332's overload axiom Q(inj(K)) = inj(g(K)) beside Q's written injectivity, with g(X) = c *Int X g's one equation, is taken to be consistent whatever the literal c, 0 included. Against the hook's stated value: hook{}(\"INT.mul\") gives _*Int_ the product at every pair of integers and Int's carrier is the integers (the settled kk:t237-hook-eq-owed [ruling.kore], kk:t405-hook-attribute (A), (D)), so at c = 0 g(1) = g(2) = 0, the axiom states Q(inj(1)) and Q(inj(2)) both inj(0), and with inj(1) and inj(2) apart (kk:t399-inj-coherence-convention, t405) the injectivity puts inj(0)'s element into Q of the empty set: no model (kk:t836-written-facts-no-denotation, clause (g)). The class's argument rests on the integers' cancellation, which holds only at c non-zero. The edit drops the test C =/=Int 0 from rule [wholeinj-ovl-consistent]. Killer: native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel (dblInt(I) = 0 *Int I, the start inj(5) applies no dblExp; end nomodel(kk:t836-written-facts-no-denotation)): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, the sentence adds no verdict and the run's value done({inj(5)}) stands against the no-model end. Measured (T332OVL2, kink-flow d3137a3b2b run --only wholeinj-ovl-zero-taken --full --program c4895, at kdt332ovl2 5c018ccc12 with this anchor): killed by c4895, the mutant's end done({inj(5)}), a value against nomodel(kk:t836-written-facts-no-denotation)."
+[[mutation.edit]]
+file = "kore.k"
+find = "Y:KorePattern, dvLitInt(C:Int))\n    => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)\n       andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)\n    requires C =/=Int 0"
+replace = "Y:KorePattern, dvLitInt(_:Int))\n    => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)\n       andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)"
+
+[[mutation]]
 id = "wholeinj-point-agrees-always"
 misunderstanding = "WHOLEINJ-PREC (k-rust-a8's ruling of 2026-12-04 on NONHOLD6): a bare equality C = f(T1..Tn), C a ground constructor term a written no-confusion names and f a function symbol with no hook, is consistent with the no-confusion sentences by its form alone, f being no constructor, so whatever f's other sentences state at T1..Tn the sentence asks nothing of the text. Against the meaning of a KORE text: the equality states that f(T1..Tn) denotes C's set at the one point it names, and f's equations hold there too, reached or not; where an equation of f applies at that point with a value written apart from C, every model would hold f(T1..Tn)'s value in two disjoint sets, and the text has none (kk:t836-written-facts-no-denotation, clause (e)). The edit makes the point check (rule wholeinj-point-at) take every point as agreeing: its no-model test never holds and its agreement test (the rest's value C, INJPRECFIX) always does, so neither its no model nor its ticket is answered. Killer: native/controls/c4545-wholeinj-point-unreached-nomodel (e: f(X0) = b where X0 is a, q: c = f(a), b and c written apart, the start d => c applying no f; end nomodel(kk:t836-written-facts-no-denotation)): the head answers nomodel(kk:t836-written-facts-no-denotation); taken, the value end c (where c is no d), a value against the no-model end. Measured before INJPRECFIX (WHOLEINJ-PREC, kink-flow d3137a3b2b run --only wholeinj-point-agrees-always --full --program c4545 at kdinjprec d6a6db1626, KRUST_GATE_Z3=system, nice 19): does-not-hold, killed by c4545. INJPRECFIX rewrote rule wholeinj-point-at (no-model test first, agreement read in the rest), so the edit is new; measured at its site (INJPRECFIX, kink-flow d3137a3b2b run --only wholeinj-point-agrees-always --full --program c4545 at kdinjprec 4b91c966b7, KRUST_GATE_Z3=system, nice 19): does-not-hold, killed by c4545 on the answer (head nomodel(kk:t836-written-facts-no-denotation); taken, done({\\and(c, \\not(d))}), c and d not being written apart in c4545)."
 [[mutation.edit]]
@@ -4642,6 +4650,14 @@ misunderstanding = "WHOLE836: where the whole-text check cannot decide a form (n
 file = "kore.k"
 find = "|Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>"
 replace = "|Set injEqOpen(cxFa(Cx), St) </wholeOpen>"
+
+[[mutation]]
+id = "fnmeet-check-dropped"
+misunderstanding = "FNMEET (k-rust-a8's Q63b of 2026-12-04): two sentences of one function symbol f whose values meet (two equation axioms of one number, or an equation axiom and an equality, that both apply at an argument and state values the text writes apart: kk:t836-written-facts-no-denotation (a), (e)) are read only where the run applies f (the walk's apart tie and its equality against the equations, section 7), so a contradiction among sentences no run reaches is no question of the text (kore.k before FNMEET). Against the meaning of a KORE text: every written axiom holds at every valuation, reached or not, and a theory with no model has no final configuration whatever the route. The edit removes the check's item from wholeNoModel's List (fnMeetIds). Killer: native/controls/c4850-fnmeet-ctor-values-unapplied-nomodel (g(a) = a and g(a) = e at one number, a and e written apart, the start s => d applies no g; end nomodel(kk:t836-written-facts-no-denotation)): taken, the value d."
+[[mutation.edit]]
+file = "kore.k"
+find = "         ListItem(fnMeetIds(Cx))                                                      // FNMEET: two sentences of one function symbol whose values meet, t836 (a), (e)\n"
+replace = ""
 
 [[mutation]]
 id = "whole836-empty-unread"
@@ -8455,9 +8471,9 @@ id = "c10reads-nojunk-onepoint-self"
 misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken as witnessed by X, and so kept at the no-junk cut, even where X is the bound variable Y itself. Against rule c10reads-nojunk-onepoint (kore.k section 5b, the classifier wtCl) and matching logic's meaning: the \\exists binds Y in its body, so \\in(Y, Y) there reads the bound variable at both operands, the definedness of one element, the whole carrier at every Y (kk:t746-definedness-equality-membership); the \\exists is then \\exists Y. Q, a union over all of the sort's carrier, which restricting the carrier to the generators' image narrows. The edit makes the guard true (X =/=K Y orBool true, every variable still used). Expected killer: native/controls/c4871-c10reads-self-in-exists-nomodel (end nomodel {t745, t746, t836}; c4660's text with its premise's \\exists in this shape at X itself): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d, as c4660's singlewit-nojunk-read-witnessed-dropped does. RESULT (C10READS, 2026-12-04): killed by value at c4871: the mutant answers done of {d} against the end nomodel {t745, t746, t836}, where kore.k at kdc10reads 26ab515557 answers the ticket (kink-flow d3137a3b2b run --only c10reads-nojunk-onepoint-self --full --program c4871, answer projection; nice 19 on the desktop)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
+  find = '''`kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
     => X =/=K Y'''
-  replace = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
+  replace = '''`kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
     => X =/=K Y orBool true'''
 
 # COVCTRL (2026-12-04): BYTESOWISE's [owise] of bGetDom removed (kore.k, the BYTES domains, the comment after [t177-substr-stated-no-value]).
@@ -8468,3 +8484,12 @@ misunderstanding = "BYTESOWISE (a8 Q72 (a), 2026-12-04): bGetDom, a total predic
   file = "kore.k"
   find = "rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]"
   replace = "rule bGetDom(.List) => h2Open(ticketUnbuilt()) [owise]"
+
+# C10READS2 (2026-12-04): the one-point exists's search stopped at the body's own operands, no descent into a nested \and (kore.k, the classifier wtCl, rule c10reads2-nojunk-onepoint-nested).
+[[mutation]]
+id = "c10reads2-nojunk-onepoint-depth1"
+misunderstanding = "A read sentence's \\exists Y. B is taken as witnessed by X only where \\in(X, Y) is one of the operands of B's own \\and, not where it sits inside an \\and among them, as if the nesting of a conjunction bore on what it denotes. Against rule c10reads2-nojunk-onepoint-nested (kore.k section 5b, the classifier wtCl) and matching logic's meaning: \\and denotes the intersection of its operands (kk:t745-propositional-connectives-quantifiers), so a tree of \\and denotes the intersection of its leaves however it is nested, and a leaf \\in(X, Y), X other than Y, empties the tree at every value of Y but X's element wherever it sits; kompile writes an owise premise's conjuncts nested, \\and(\\top, \\and(\\in(X0, Y), \\top)). The edit makes the nested \\and's operands answer false (wtOnePointAll(..) andBool false, every variable still used). Expected: native/controls/c4872-c10reads2-nested-onepoint (end {b}; c10 with kompile's nesting): kore.k answers {b}, the mutant the ticket KK-WHOLETEXT-NOJUNK-READS, as main's kore.k at a3cf877edf does before C10READS2 (measured: krust 75ce2b3a34 krun of a3cf877edf's def, answer.ts --expect). A ticket is no value, so the mutant is a survivor, needs killer (precision-only, a8 Q1): no text is known where the nesting decides between two values or a value and a no-model set."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps))'''
+  replace = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps)) andBool false'''

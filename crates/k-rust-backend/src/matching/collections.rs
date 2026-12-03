@@ -4194,6 +4194,7 @@ mod tests {
             key_sort: Sort::simple("MapKey"),
             value_sort: Sort::simple("MapValue"),
             map_sort: "MapSort".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let key = |name: &str| Term::raw_domain_value(Sort::simple("MapKey"), name);
         let key_variable = |name: &str| Term::variable(Variable::new(name, Sort::simple("MapKey")));

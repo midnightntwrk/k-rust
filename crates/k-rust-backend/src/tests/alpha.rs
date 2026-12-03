@@ -1870,6 +1870,7 @@ fn ordered_collections(first: &str, second: &str) -> OrderedCollections {
         key_sort: Sort::simple("SortS"),
         value_sort: Sort::simple("SortS"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let set_definition = Arc::new(ListDefinition {
         symbols,

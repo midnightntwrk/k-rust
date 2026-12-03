@@ -455,6 +455,7 @@ fn forced_collection_collisions_have_negative_shape_flags() {
         key_sort: Sort::simple("SortInt"),
         value_sort: Sort::simple("SortInt"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let set_definition = Arc::new(ListDefinition {
         symbols: symbols("Set"),
@@ -657,6 +658,7 @@ fn collection_definitions() -> (Arc<MapDefinition>, Arc<ListDefinition>, Arc<Lis
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         }),
         Arc::new(ListDefinition {
             symbols: symbols("Set"),
@@ -939,6 +941,7 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
         key_sort: Sort::simple("SortKItem"),
         value_sort: Sort::simple("SortKItem"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let (int, kitem, s) = (
         Sort::simple("SortInt"),
@@ -1410,4 +1413,90 @@ fn a_set_ceil_is_implied_along_application_arguments_and_not_through_a_term_and(
     assert!(matches!(conjoined.kind(), TermKind::And(..)));
     assert!(conjoined.attributes().rests_on_element_value_reading());
     assert!(!implied(&[Predicate::Ceil(conjoined)]));
+}
+
+/// `definedness::ceil_implied` holds of every undecided `\ceil`, not only of a set resting on
+/// `hook-carries` (a8 Q69, 2026-12-04, part 2): `pf` is a partial function with no equation, so
+/// `\ceil(pf(X))` is opaque. A subject `wrap(pf(X))` carries it (a symbol applied to `\bottom` is
+/// `\bottom`), and so does a carried `\ceil(wrap(pf(X)))`, through a conjunct `\and` too. Contrasts,
+/// each differing from an implying case only in the cause: the same `\ceil` under a predicate
+/// `\or` beside another (it holds where the other branch does), and under an `\exists` binding the
+/// `X` it holds (it is about some `X`, not the free one); nothing carried and an unrelated subject
+/// imply nothing.
+#[test]
+fn every_undecided_ceil_is_implied_only_along_application_arguments() {
+    let source = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            sort SortC{} []
+            symbol pf{}(SortInt{}) : SortInt{} [function{}()]
+            symbol wrap{}(SortInt{}) : SortC{} [constructor{}()]
+            symbol other{}(SortInt{}) : SortC{} [constructor{}()]
+        endmodule []"#;
+    let definition = BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN")
+        .expect("the definition loads");
+    let term = |source: &str| {
+        definition
+            .admit_unverified(
+                &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                &[],
+            )
+            .internalize_term()
+            .expect("the term internalizes")
+    };
+    let partial = term("pf{}(X:SortInt{})");
+    assert!(!partial.attributes().ceil_free());
+    let wrapped = term("wrap{}(pf{}(X:SortInt{}))");
+    let unrelated = term("other{}(Y:SortInt{})");
+    let implied = |subject: &Term, carried: &[Predicate]| {
+        crate::definedness::ceil_implied(&partial, subject, carried)
+    };
+    assert!(implied(&wrapped, &[]));
+    assert!(!implied(&unrelated, &[]));
+    assert!(implied(&unrelated, &[Predicate::Ceil(wrapped.clone())]));
+    assert!(implied(
+        &unrelated,
+        &[Predicate::And(
+            vec![Predicate::True, Predicate::Ceil(wrapped.clone())].into()
+        )]
+    ));
+    let elsewhere = term("pf{}(\\dv{SortInt{}}(\"7\"))");
+    assert!(!implied(
+        &unrelated,
+        &[Predicate::Or(
+            vec![
+                Predicate::Ceil(wrapped.clone()),
+                Predicate::Ceil(elsewhere.clone())
+            ]
+            .into()
+        )]
+    ));
+    let TermKind::Variable(bound) = term("X:SortInt{}").kind().clone() else {
+        panic!("a variable")
+    };
+    assert!(!implied(
+        &unrelated,
+        &[Predicate::Exists(
+            bound,
+            std::sync::Arc::new(Predicate::Ceil(wrapped.clone()))
+        )]
+    ));
+    // A step drops the atom a carried `\ceil` implies and keeps the unrelated one. The subject
+    // alone does not drop it: a step with nothing decided of its subject carries no open `\ceil`
+    // of it but a withheld set's (a8 Q62), so `wrap(pf(X))` as subject keeps `\ceil(pf(X))`.
+    let kept = |subjects: &[&Term], carried: &[Predicate]| {
+        crate::definedness::without_implied_ceils(
+            vec![
+                Predicate::Ceil(partial.clone()),
+                Predicate::Ceil(elsewhere.clone()),
+            ],
+            subjects,
+            carried,
+        )
+    };
+    assert_eq!(
+        kept(&[&unrelated], &[Predicate::Ceil(wrapped.clone())]),
+        vec![Predicate::Ceil(elsewhere.clone())]
+    );
+    assert_eq!(kept(&[&wrapped], &[]).len(), 2);
 }

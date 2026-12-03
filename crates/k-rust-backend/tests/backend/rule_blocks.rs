@@ -103,8 +103,9 @@ const CEIL_MOD: [&str; 2] = [
     r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(modInt{}(I1:SortInt{}, I2:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-mod"), simplification{}("10")]"#,
 ];
 
-/// `lh(I) = I %Int 0`, and `lh(I) = I` otherwise: every right side of `lh` is defined under the
-/// lemma `ceil-mod`, which the first one's hook contradicts at every argument.
+/// `lh(I) = I %Int 0`, and `lh(I) = I` otherwise: every right side of `lh` would be defined under
+/// the lemma `ceil-mod`, which the first one's hook contradicts at every argument (the gate
+/// withholds the lemma, so no step rests on it).
 const LH_MOD_ZERO: [&str; 3] = [
     r#"symbol lh{}(SortInt{}) : SortInt{} [function{}()]"#,
     r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(lh{}(X0:SortInt{}), \and{SortInt{}}(modInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \top{SortInt{}}()))) [label{}("lh")]"#,

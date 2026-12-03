@@ -1602,6 +1602,17 @@ fn undefined_initial_instances_message(definedness: &[Predicate], result_sort: &
     )
 }
 
+/// The line a proven claim adds when its start's definedness is left open by its constraints
+/// (`k_rust_backend::proof::ProofResult::start_defined_where`, a8 Q69): the proof holds where
+/// the start is defined, and where that condition fails at every valuation it is vacuous, so the
+/// condition is reported with the status. `sort` is the start's sort, the predicates' context.
+pub fn proven_where_start_defined_message(definedness: &[Predicate], sort: &Sort) -> String {
+    format!(
+        "proven where the start is defined, [{}]: its instances where this fails denote no configuration, and the proof says nothing of them; where it fails at every valuation the proof is vacuous",
+        printed_predicates(definedness, sort),
+    )
+}
+
 /// What a path met for a mark of `hook` and `class`: a value the definition leaves open; for
 /// `effect-order`, which is not a value, an effect order it leaves open; for
 /// `fresh-association`, an instance of the rule whose `UNIQUE_ID` is `hook` (a candidate: its
@@ -3082,6 +3093,7 @@ mod captured_stdout_tests {
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: k_rust_backend::term::CollectionSortKind::Library,
         })
     }
 

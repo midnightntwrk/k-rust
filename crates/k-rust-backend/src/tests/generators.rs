@@ -88,6 +88,7 @@ fn map_definition(second: bool) -> Arc<MapDefinition> {
         key_sort: element_sort(second),
         value_sort: Sort::simple("SortKItem"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     })
 }
 

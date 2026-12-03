@@ -639,6 +639,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
 # WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
 "wholeinj-check-dropped" = ["ml-meaning"]
+# T332OVL2: t332's overload axiom taken consistent beside Q's injectivity whatever g's literal factor, 0 included.
+"wholeinj-ovl-zero-taken" = ["hooks", "ml-meaning"]
 # WHOLEINJ-PREC: a point's equality taken as agreeing with the function's sentences there whatever they state.
 "wholeinj-point-agrees-always" = ["ml-meaning", "equations"]
 "whole836-check-dropped" = ["ml-meaning"]
@@ -647,6 +649,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "whole836-owise-point-unread" = ["equations"]
 "whole836-nomodel-ids-dropped" = ["ml-meaning"]
 "whole836-owise-no-point-agrees" = ["equations"]
+# FNMEET: a function symbol's own sentences whose values meet read only where the run applies f.
+"fnmeet-check-dropped" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1302,3 +1306,5 @@ c10reads-nojunk-onepoint-self = ["ml-meaning"]
 # COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
 # c4900 reaches it).
 bytesowise-get-owise-dropped = ["ends"]
+# C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
+c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
