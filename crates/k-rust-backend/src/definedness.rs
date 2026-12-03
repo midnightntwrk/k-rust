@@ -731,7 +731,10 @@ impl BackendDefinition {
         {
             return (Some(ValueNotShown::EnsuresNotAmongRequires), none());
         }
-        let answered = crate::open_point::rested_mark();
+        let mut answered = crate::open_point::rested_mark();
+        // What the answers of split attempts no outcome rests on added to the counters, passed
+        // over by `answered` (`split_discharges`).
+        let discarded = std::cell::RefCell::new(Vec::new());
         // Whether a split that discharged an obligation rests on the no junk `constructor{}()`
         // states (kk:t396-ctor-attribute-alone, `constructors_cover`): asked in the caller's
         // scope once the decision stands on it alone.
@@ -755,7 +758,11 @@ impl BackendDefinition {
                                         |left| {
                                             left.into_iter()
                                                 .filter(|owed| {
-                                                    match self.split_discharges(rule, owed) {
+                                                    match self.split_discharges(
+                                                        rule,
+                                                        owed,
+                                                        &mut discarded.borrow_mut(),
+                                                    ) {
                                                         Some(rests) => {
                                                             attribute_no_junk.set(
                                                                 attribute_no_junk.get()
@@ -795,6 +802,9 @@ impl BackendDefinition {
                 ClaimInstanceCheck::Admitted(instance, crate::open_point::PendingReads::none())
                     .note();
             }
+        }
+        for counts in discarded.into_inner() {
+            answered.pass_over(counts);
         }
         // The decision on what the walk left; the applied ids are returned beside it.
         let verdict = 'verdict: {
@@ -1147,7 +1157,12 @@ impl BackendDefinition {
     /// obligation is not discharged; `Some(rests)` where it is, `rests` holding the readings the
     /// discharge rests on, which the caller asks once the decision stands on them
     /// ([`SplitRests`]).
-    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> Option<SplitRests> {
+    fn split_discharges(
+        &self,
+        rule: &RewriteRule,
+        owed: &Predicate,
+        discarded: &mut Vec<crate::open_point::AnswerCounts>,
+    ) -> Option<SplitRests> {
         let Predicate::Ceil(subject) = owed else {
             return None;
         };
@@ -1157,6 +1172,15 @@ impl BackendDefinition {
         // reading (a constructor representative's at most one element): a decision at every
         // instance of the written subject covers the aliases' instances as well and rests on
         // no reading of theirs, so the aliases never make a subject less decidable.
+        //
+        // Only the attempt the outcome rests on leaves a trace: the equations its walk applied
+        // and the points it answered. The aliased attempt is the rule's own obligation, at the
+        // instances it applies at; the written one is a means to a decision resting on less,
+        // and where it does not decide, what it met (at instances the rule does not apply at
+        // as well) says nothing of the rule. So a failed written attempt's trace is discarded,
+        // and so is the aliased attempt's where the written one decides instead: its coverage
+        // is not handed on, and its answers are passed over by the decision's mark (pushed
+        // onto `discarded`).
         let (aliases, alias_count) = left_side_aliases(&rule.lhs);
         let attempt = |aliases: &crate::substitution::Substitution| {
             #[expect(
@@ -1171,18 +1195,39 @@ impl BackendDefinition {
                 facts,
                 passed_over: Vec::new(),
             };
-            let mut used = SplitUse::default();
-            self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used)
-                .then_some(used)
+            let mark = crate::open_point::answer_mark();
+            let (used, coverage) = crate::coverage::suspend(|| {
+                crate::coverage::collect(|| {
+                    let mut used = SplitUse::default();
+                    self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used)
+                        .then_some(used)
+                })
+            });
+            SplitAttempt {
+                used,
+                coverage,
+                counts: mark.counts(),
+            }
         };
         let none = crate::term::ConstructorCountAsks::default;
         let written = || attempt(&crate::substitution::Substitution::new());
-        let (used, count) = match attempt(&aliases) {
-            Some(used) if alias_count.owes_nothing() => (used, none()),
-            Some(used) => written().map_or((used, alias_count), |plain| (plain, none())),
-            None if aliases.is_empty() => return None,
-            None => (written()?, none()),
-        };
+        let aliased = attempt(&aliases);
+        let (kept, discard, count) =
+            if aliases.is_empty() || (aliased.used.is_some() && alias_count.owes_nothing()) {
+                (aliased, None, none())
+            } else {
+                let plain = written();
+                if plain.used.is_some() {
+                    (plain, Some(aliased), none())
+                } else {
+                    (aliased, Some(plain), alias_count)
+                }
+            };
+        if let Some(discard) = discard {
+            discarded.push(discard.counts);
+        }
+        crate::coverage::replay(&kept.coverage);
+        let used = kept.used?;
         for id in &used.ids {
             crate::coverage::note_applied(id);
         }
@@ -1800,6 +1845,17 @@ struct SplitRests {
     alias_count: crate::term::ConstructorCountAsks,
 }
 
+/// One attempt of [`BackendDefinition::split_discharges`], at the left side's aliases or at the
+/// subject as written, with its trace held apart: what it used where it discharged the
+/// obligation, the coverage its walk reported (handed on only for the attempt the outcome rests
+/// on), and what its answers added to the thread's counters (passed over by the decision's mark
+/// for an attempt discarded).
+struct SplitAttempt {
+    used: Option<SplitUse>,
+    coverage: crate::coverage::RunCoverage,
+    counts: crate::open_point::AnswerCounts,
+}
+
 /// What a [`BackendDefinition::split_discharges`] used: the ids of the equations it split over,
 /// and whether a cover rests on the no junk of the attribute `constructor{}()`
 /// (kk:t396-ctor-attribute-alone, [`BackendDefinition::constructors_cover`]).
@@ -2094,7 +2150,9 @@ fn left_side_aliases(
 /// (`SymbolAttributes::at_most_one_value`, a `function{}()` symbol by kk:t244's settled bound)
 /// wherever its arguments do. A symbol whose at most one rests on kk:t397's `functional-axiom`
 /// alone, a hookless literal (kk:t440-hookless-token-dv), a conjunction and a set variable are
-/// not shown: no ask is made for them here.
+/// not shown: no ask is made for them here, and the obligation stays owed, the safe side.
+/// Known gap: functional{}()-alone gives no alias; a run-mode t397 ask (Q60) is added when a row
+/// needs it.
 fn representative_count_owing(term: &Term) -> Option<crate::term::ConstructorCountAsks> {
     use crate::term::ConstructorCountAsks;
     fn all<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Option<ConstructorCountAsks> {
@@ -9062,6 +9120,94 @@ mod tests {
         assert_eq!(definition.equation_value_not_shown(&ha), None);
         assert_eq!(strict.opened(), None);
         drop(strict);
+    }
+
+    /// The subject as written is split beside the aliased one only as a means to a decision; a
+    /// written attempt that decides nothing leaves no trace on the verdict. `u(K, X)`, partial,
+    /// is `0` at `k1()`, `fa(X)` at `k2()` (`fa` written `functional{}()` alone, whose one value
+    /// rests on kk:t397's `functional-axiom`, withheld in the walk), and `10 /Int X` at `k3()`.
+    /// `hd(\and(k3(), G), X) = u(G, X)` meets the division row alone at its alias, which owes
+    /// `X =/= 0`: owed, naming it. The written split `u(G, X)` meets the `k2()` row and withholds
+    /// a reading there, at instances `hd` does not apply at; that is no cause of `hd`'s. The
+    /// cause contrast `he(G, X) = u(G, X)`, no alias, is that split itself: its withheld reading
+    /// is the verdict's (answered-open-point). `hf(\and(k1(), G), X) = u(G, X)` decides at its
+    /// alias resting on `one-value` alone: a default-mode scope decides and records just it, the
+    /// failed written attempt aside.
+    #[test]
+    fn a_failed_written_split_leaves_no_trace() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let equation = |head: &str, first: &str, rhs: &str, id: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortKk{{}}, R}}(X0:SortKk{{}}, {first}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortKk{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}")]"#
+            )
+        };
+        let call = "u{}(G:SortKk{}, X:SortInt{})";
+        let alias =
+            |constructor: &str| format!(r"\and{{SortKk{{}}}}({constructor}{{}}(), G:SortKk{{}})");
+        let extra = [
+            "sort SortKk{} []
+            symbol k1{}() : SortKk{} [constructor{}()]
+            symbol k2{}() : SortKk{} [constructor{}()]
+            symbol k3{}() : SortKk{} [constructor{}()]
+            symbol fa{}(SortInt{}) : SortInt{} [functional{}()]
+            symbol u{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
+            symbol hd{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol he{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hf{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
+                .to_owned(),
+            equation("u", "k1{}()", &int("0"), "u-1"),
+            equation("u", "k2{}()", "fa{}(X:SortInt{})", "u-2"),
+            equation(
+                "u",
+                "k3{}()",
+                &format!("divInt{{}}({}, X:SortInt{{}})", int("10")),
+                "u-3",
+            ),
+            equation("hd", &alias("k3"), call, "hd-eq"),
+            equation("he", "G:SortKk{}", call, "he-eq"),
+            equation("hf", &alias("k1"), call, "hf-eq"),
+        ];
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let hd = definition.equation_value_not_shown(&row("hd-eq"));
+        assert!(
+            matches!(&hd, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+            "hd: {hd:?}"
+        );
+        let he = definition.equation_value_not_shown(&row("he-eq"));
+        assert!(
+            matches!(&he, Some(ValueNotShown::AnsweredOpenPoint(_))),
+            "he: {he:?}"
+        );
+        let hf = row("hf-eq");
+        assert_eq!(
+            definition.equation_value_not_shown(&hf),
+            Some(ValueNotShown::AnsweredOpenPoint(vec![ONE_VALUE]))
+        );
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&hf), None);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+        drop(default);
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
