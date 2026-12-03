@@ -26183,10 +26183,11 @@ module KORE-NATIVE
   syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
                  | startRead(Exp, Check, List, List, Check)  [symbol(startRead)]
                  | aliasVerdict(Check, List, Check)   [symbol(aliasVerdict)]
-  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z, aliasLiterals(values(Ad))) </k>
+  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z, aliasLiterals(Ad, keysAmong(symIds(At), Ad))) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
+       <attrs> At </attrs>
   rule <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
@@ -26196,11 +26197,28 @@ module KORE-NATIVE
   // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
   // right side is a string literal alone leaves the module no theory whichever way 4c goes
   // (aliasBody's comment), so it stands for t751's refusal as a literal axiom of the scope does.
-  syntax Check ::= aliasLiterals(List) [function, total, symbol(aliasLiterals)]   // AliasDefs
-  rule aliasLiterals(.List) => pass
-  rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
-    => partial(stringLiteralPattern()) &&C aliasLiterals(L)
-  rule aliasLiterals(ListItem(_) L:List) => aliasLiterals(L) [owise]
+  // The verdict is the same whatever order Ad's entries are visited in (ALIASVALS, k-rust-a8's
+  // ruling of 2026-12-04, KEYSORDER5's rule): each entry gives pass or partial(stringLiteralPattern())
+  // (aliasLiteral), pass is &&C's unit on either side (pass &&C C => C, partial(T) &&C pass =>
+  // partial(T)), and partial(S) &&C partial(S) is partial(S) by either of the two partial rules'
+  // guards (S is no ticketUnruled(), and S <String S fails). So the fold is partial(S) where some
+  // alias of the scope has a literal alone as its right side and pass where none has: a question
+  // of membership, whose answer no order changes. The keys are still not visited through
+  // keys_list(Ad) or values(Ad), whose order at two entries or more kk:t451-collection-member-order
+  // leaves open and k-rust leaves unevaluated (so a run would split on a verdict no order changes,
+  // c91-alias-applied), but in the text's order, keysAmong(symIds(At), Ad): Ad's keys are the names
+  // of the scope's alias sentences (aliasDefs, over the scope's sentences that withSymOrder also
+  // reads, read), and symIdsOf lists every alias sentence's name once, so every entry of Ad is
+  // visited once and nothing else is.
+  syntax Check ::= aliasLiterals(Map, List) [function, total, symbol(aliasLiterals)]   // AliasDefs by name, the keys to visit
+                 | aliasLiteral(AliasDef)   [function, total, symbol(aliasLiteral)]
+  rule aliasLiterals(_, .List) => pass
+  rule aliasLiterals(Ad, ListItem(F) L:List) => aliasLiteral({Ad:Map [ F ]}:>AliasDef) &&C aliasLiterals(Ad, L)
+    requires F in_keys(Ad)
+  rule aliasLiterals(Ad, ListItem(_) L:List) => aliasLiterals(Ad, L) [owise]
+  rule [t751-alias-literal-refuses]: aliasLiteral(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString))
+    => partial(stringLiteralPattern())
+  rule aliasLiteral(_) => pass [owise]
 
   // kk:t481-recursive-alias, parameter recursive-alias-application, default undefined: where a
   // recursive alias applied is all that stands (an axiom of the scope or the start applies one,
