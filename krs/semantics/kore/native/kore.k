@@ -6042,7 +6042,7 @@ module KORE-NATIVE
        wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))))
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry()))))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
