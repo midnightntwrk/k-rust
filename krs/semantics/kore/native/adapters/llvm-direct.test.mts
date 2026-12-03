@@ -42,8 +42,8 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ABORTED, ADAPTER_REFUSED, ASSUMES, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
-  RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ordinaryFailure, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
+  RUN_STACK_KIB, scrubLog, SIGNAL_MAX, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
 import { Calls, type Lines } from "./calls.mts";
@@ -463,6 +463,32 @@ describe("codegen's refusal and no answer", () => {
     expect(codegenSignalled({ ...build, codegen: { exit: 139, log } })).toBe(false);
   });
 
+  test("the KORE scanner's report of a character outside its lexicon (exit 255, n33 and c1332) is backend-refused; 255 with no signature gives no answer", async () => {
+    // The scanner's own line (KOREScanner.l:109 and :128), as llvm-kompile-codegen writes it on a
+    // raw character; the location's form is the scanner's, its numbers this test's.
+    const log = 'Scanner error at definition.kore:12.34-35: Unknown token "\t"\n\n';
+    const build: BuildReply = { matching: { exit: 0, log: "" }, codegen: { exit: 255, log }, built: false };
+    expect(codegenRefused(build)).toBe(true);
+    const answer = await replay(c320, [{ call: "build", reply: build }]);
+    expect(answer.end === "could-not-apply" && answer.class).toBe("backend-refused");
+    // 255 is a process's own exit (exit(-1)); no signal's death gives it (129 to 128 + SIGRTMAX).
+    expect(ordinaryFailure(255)).toBe(true);
+    for (const exit of [129, 134, 139, 137, 143, 128 + SIGNAL_MAX]) expect(ordinaryFailure(exit)).toBe(false);
+    for (const exit of [1, 124, 127, 128, 128 + SIGNAL_MAX + 1]) expect(ordinaryFailure(exit)).toBe(true);
+    expect(ordinaryFailure(0)).toBe(false);
+    const max = spawnSync("bash", ["-c", "kill -l SIGRTMAX"], { encoding: "utf8" });
+    expect(Number(max.stdout.trim())).toBe(SIGNAL_MAX);
+    // A truly unknown abort with status 255 stays no known refusal; a signature needs all its fragments.
+    expect(codegenRefused({ ...build, codegen: { exit: 255, log: "something else failed\n" } })).toBe(false);
+    expect(codegenRefused({ ...build, codegen: { exit: 255, log: 'Unknown token "x"\n' } })).toBe(false);
+    const unknown = await replay(c320, [{ call: "build", reply: { ...build, codegen: { exit: 255, log: "something else failed\n" } } }]).catch((e) => e);
+    expect((unknown as Failure).code).toBe(1);
+    expect((unknown as Failure).message).toContain("codegen failed with no known refusal");
+    // The signature under a signal's status is no refusal; after a matching step that exited 1, none.
+    for (const exit of [134, 139]) expect(codegenRefused({ ...build, codegen: { exit, log } })).toBe(false);
+    expect(codegenRefused({ ...build, matching: { exit: 1, log: "" } })).toBe(false);
+  });
+
   test("an end that is a KORE pattern both readers refuse is adapter-refused with the binding's reason; an end that is no KORE pattern gives no answer", async () => {
     const run = transcript("c320")[1].reply as RunReply;
     // Both readers refuse, as on c460's end (a Float \dv with no canonical text); the end reads.
@@ -700,6 +726,7 @@ describe("memoized calls", () => {
         for (const [what, body, said] of [["KILL", dying("KILL"), "died by SIGKILL (status 137)"], ["lifetime", 'echo "slow" >&2; exit 124', "outlived its lifetime"]] as const) {
           const work = path.join(dir, what);
           fs.mkdirSync(work);
+          fs.writeFileSync(path.join(work, "definition.kore"), "");
           const live = new LiveBackend({ matching, kompile: made(dir, `codegen-${what}`, body) }, work);
           const asked = await stated(() => live.build());
           expect(asked.thrown).toBeInstanceOf(Failure);
@@ -709,11 +736,32 @@ describe("memoized calls", () => {
         }
         const work = path.join(dir, "SEGV");
         fs.mkdirSync(work);
+        fs.writeFileSync(path.join(work, "definition.kore"), "");
         const live = new LiveBackend({ matching, kompile: made(dir, "codegen-SEGV", dying("SEGV")) }, work);
         const asked = await stated(() => live.build());
         expect(asked.thrown).toBeNull();
         expect(asked.reply).toMatchObject({ matching: { exit: 0 }, codegen: { exit: 139 }, built: false });
         expect(asked.kinds).toEqual([["call"], ["raw"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    // The runtime's printer reads <kompiled dir>/syntaxDefinition.kore and macros.kore (printer.cpp:215,
+    // :227); the build directory is that kompiled dir. The bytes here are opaque, no KORE.
+    test("the build writes syntaxDefinition.kore as definition.kore's bytes and an empty macros.kore before codegen runs", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-kompiled-dir-"));
+      try {
+        const work = path.join(dir, "work");
+        fs.mkdirSync(work);
+        const bytes = Buffer.from([0x00, 0xff, 0x0a, 0x09, 0x41]);
+        fs.writeFileSync(path.join(work, "definition.kore"), bytes);
+        const kompile = made(dir, "kompile", '[ -s syntaxDefinition.kore ] && [ -e macros.kore ] && [ ! -s macros.kore ] || exit 3; : > search; exit 0');
+        const asked = await stated(() => new LiveBackend({ matching: made(dir, "matching", matchingOk), kompile }, work).build());
+        expect(asked.thrown).toBeNull();
+        expect(asked.reply).toMatchObject({ codegen: { exit: 0 }, built: true });
+        expect(fs.readFileSync(path.join(work, "syntaxDefinition.kore")).equals(bytes)).toBe(true);
+        expect(fs.readFileSync(path.join(work, "macros.kore")).length).toBe(0);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

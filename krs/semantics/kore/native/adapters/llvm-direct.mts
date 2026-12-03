@@ -102,11 +102,13 @@
 //      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
 //      read as acceptance (kink's bisection: matching exits 0 on texts codegen then fails on).
 //      A refusal is the backend's own report that it does not take the text, given as an ordinary
-//      exit status (1 to 127); a death by a signal is no refusal (a8's ruling, 2026-11-29, on
-//      c712). A codegen that exits with an ordinary status and one of the signatures
-//      CODEGEN_REFUSALS names (the linker's report of an undefined hook function, c751-c758: the
-//      text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose function the backend's
-//      runtime library does not define, so no interpreter of the text can be linked) is
+//      exit status (any nonzero status no signal's death gives, ordinaryFailure); a death by a
+//      signal is no refusal (a8's ruling, 2026-11-29, on c712). A codegen that exits with an
+//      ordinary status and one of the signatures CODEGEN_REFUSALS names (the linker's report of an
+//      undefined hook function, c751-c758: the text declares a symbol with a hook, e.g.
+//      BYTES.decodeBytes, whose function the backend's runtime library does not define, so no
+//      interpreter of the text can be linked; the KORE scanner's report of a character outside its
+//      lexicon, n33 and c1332: a raw character in a string literal, status 255) is
 //      could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where the matching
 //      step exited 0 and the log names no std::bad_alloc (codegenRefused). A codegen that dies by
 //      SIGABRT or SIGSEGV (llvm-kompile's wrapper passes on its child's death as 128 + the signal,
@@ -274,9 +276,21 @@ export const HYPOTHESIS: readonly string[] = [];
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
 // Codegen failures read as the backend's refusal of the text (step 2), each with an ordinary exit
-// status: the linker's report of a hook function the runtime library does not define (ld.lld,
-// c751-c758: hook_BYTES_decodeBytes).
-export const CODEGEN_REFUSALS = ["undefined symbol: hook_"];
+// status; a signature is the fragments its log holds, all of them:
+// - the linker's report of a hook function the runtime library does not define (ld.lld,
+//   c751-c758: hook_BYTES_decodeBytes);
+// - the KORE scanner's report of a character its lexicon has no token for. llvm-kompile-codegen
+//   reads the text with that scanner, whose last rule takes any character no other rule takes,
+//   `<*>. { error(*loc, std::string("Unknown token \"") + yytext + std::string("\"\n")); }`, and
+//   whose error() writes `"Scanner error at " << loc << ": " << err_message` and calls exit(-1),
+//   status 255 (k/llvm-backend/src/main/native/llvm-backend/lib/parser/KOREScanner.l:109, :126-129,
+//   at the pinned K's commit). It is the backend's statement of the limit of what it reads, made
+//   by the process itself, never a death. n33 (a raw non-ASCII character in a string literal) and
+//   c1332 (a raw tab in one). The scanner's other error() reports are unobserved and unlisted.
+export const CODEGEN_REFUSALS: readonly (readonly string[])[] = [
+  ["undefined symbol: hook_"],
+  ["Scanner error at ", ": Unknown token \""],
+];
 // Codegen's deaths by a signal (step 2), read as its abort on the text (`aborted`): the
 // status llvm-kompile's wrapper passes on (128 + the signal) and the reports of that death its log
 // holds, each observed: kink's bisection on c320's text (v1, v3, v4-noK: an uncaught
@@ -286,9 +300,15 @@ export const CODEGEN_DEATHS: Record<number, { signal: string; reports: readonly 
   134: { signal: "SIGABRT", reports: ["terminate called after throwing an instance of", "Aborted"] },
   139: { signal: "SIGSEGV", reports: ["Segmentation fault"] },
 };
-// An ordinary exit status: a process that ended by itself, with a failure; 128 and above is
-// a shell's report of a death by a signal (128 + the signal).
-export const ordinaryFailure = (exit: number) => exit > 0 && exit < 128;
+// The largest signal number on this host (Linux: SIGRTMAX, 64, as `kill -l SIGRTMAX` prints it;
+// os.constants.signals lists no realtime signal, so it cannot give the bound).
+export const SIGNAL_MAX = 64;
+// An ordinary exit status: a process that ended by itself, with a failure. The guard's shell
+// records a death by signal n as 128 + n (`wait`), and `timeout` and llvm-kompile's wrapper pass
+// a child's status on unchanged, so 129 to 128 + SIGNAL_MAX is a signal's death and no ordinary
+// status. Any other nonzero status is one no signal gives: a process's own exit(n), taken mod
+// 256, as the KORE scanner's exit(-1) is 255.
+export const ordinaryFailure = (exit: number) => exit > 0 && !(exit > 128 && exit <= 128 + SIGNAL_MAX);
 
 
 // ---------------------------------------------------------------------------------------------
@@ -639,7 +659,7 @@ const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).di
 // that run gives no answer).
 export function codegenRefused(b: BuildReply): boolean {
   return !b.built && b.matching.exit === 0 && ordinaryFailure(b.codegen.exit) && !b.codegen.log.includes("bad_alloc")
-    && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+    && CODEGEN_REFUSALS.some((signature) => signature.every((s) => b.codegen.log.includes(s)));
 }
 
 // Codegen's death by a signal on the text (step 2), read as its abort (`aborted`): after the
