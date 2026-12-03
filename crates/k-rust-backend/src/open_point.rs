@@ -2740,6 +2740,21 @@ pub(crate) fn read_apart<T>(
 pub(crate) struct PendingReads(Vec<Ask>);
 
 impl PendingReads {
+    /// No point met: what nothing provisional gave.
+    pub(crate) fn none() -> Self {
+        Self(Vec::new())
+    }
+
+    /// Add the points `other`'s work met to these, each once, in the order met: the caller's
+    /// answer rests on both pieces of work, and [`Self::record`] then asks them all or none.
+    pub(crate) fn absorb(&mut self, other: Self) {
+        for ask in other.0 {
+            if !self.0.contains(&ask) {
+                self.0.push(ask);
+            }
+        }
+    }
+
     /// Whether the work met no point: what it gave rests on no reading, in any scope.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -3896,7 +3911,17 @@ impl RestedMark {
     /// definition's load ([`answered`]): the load withholds a rule's discharge during which
     /// one was, and not one that only rested on its own reading, which it marks instead.
     pub(crate) fn answered_otherwise(&self) -> bool {
-        let answered = ANSWERED.get().wrapping_sub(self.answered);
+        self.answered_otherwise_besides(0)
+    }
+
+    /// [`Self::answered_otherwise`], not counting `apart` answers since the mark: those of work
+    /// done provisionally ([`provisionally`]) whose points the caller asks itself afterwards
+    /// ([`PendingReads::record`]), so that they are answered in the caller's scope, not here.
+    pub(crate) fn answered_otherwise_besides(&self, apart: u64) -> bool {
+        let answered = ANSWERED
+            .get()
+            .wrapping_sub(self.answered)
+            .wrapping_sub(apart);
         let rested = RESTED.get().1.wrapping_sub(self.rested.1);
         answered != rested
     }
