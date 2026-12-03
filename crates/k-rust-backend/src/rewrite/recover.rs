@@ -704,8 +704,10 @@ pub(super) fn freshen_unbound_rule_variables(
     // `RuleContext::one_state` in apply.rs) fixes each of the rule's variables wherever the rule
     // applies, so an unbound one only means the matcher has not computed it, and an existential
     // would stand for a value the state already determines. Keep such variables free for a
-    // `requires` equality to bind; apply_rule_with_match reports the step as undetermined
-    // (`IndeterminateReason::Instantiation`) when the substitution still leaves one unbound.
+    // `requires` equality to bind; apply_rule_with_match reports the step as undetermined when
+    // the substitution still leaves one unbound: an undecided match naming the pairs of the match
+    // that hold it (`IndeterminateReason::Match`), or `IndeterminateReason::Instantiation` where
+    // none does (`instantiate` in apply.rs).
     if one_state {
         return (substitution, BTreeSet::new());
     }

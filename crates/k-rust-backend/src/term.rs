@@ -818,6 +818,15 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// The symbol is a constructor that a written sentence of the theory that is no claim
+    /// equates with a variable of its sort, `X = c(...)`. Read by
+    /// [`Self::equated_with_variable`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) equated_with_variable: bool,
+    /// The symbol is a constructor declared with `unit{}()`, whose unit law a convention adds.
+    /// Read by [`Self::unit_law`]. Read from the definition's declarations once every symbol is
+    /// known, false until then.
+    pub(crate) unit_law: bool,
     /// kk:t400-ctor-functional's reader's test selects the symbol ([ruling.kore] (3),
     /// `definition::t400_scope`): it is declared by a symbol sentence, not a hooked-symbol
     /// sentence, with a result sort other than `SortK`, and carries none of `function{}()`,
@@ -859,6 +868,16 @@ pub struct SymbolAttributes {
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
+    /// The source symbol writes the KORE `function` attribute, whatever else it carries:
+    /// `declared_function` with what `value-production{}()` masks of it, so that a declared
+    /// function always writes it. Read only by [`Self::anywhere_production`]:
+    /// kk:t818-kore-anywhere-apart's scope is keyed on what the declaration writes (ruling a8),
+    /// while the role ([`Self::head_role`]) reads `declared_function`. Not part of the
+    /// declaration ([`SymbolDeclaration`]), so that a finding name's digest, which names the
+    /// declaration's fields, is the same as before it: the internalizer sets it from the
+    /// written attribute (`definition::symbol_attributes`), and every other builder from
+    /// `declared_function`.
+    pub(crate) written_function: bool,
     /// The class of root heads the definition's anywhere equations relate this symbol's terms
     /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
     /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
@@ -968,10 +987,13 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
+            unit_law: false,
             t400_selected: false,
             t400_functional: false,
             one_element_by_unit_law: false,
             anywhere_equated: false,
+            written_function: declared_function,
             anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
@@ -982,11 +1004,6 @@ impl SymbolAttributes {
     /// attribute, including declarations that also carry `sortInjection`.
     pub(crate) fn declares_constructor(&self) -> bool {
         self.declared_constructor
-    }
-
-    /// The symbol is declared with the KORE `function` attribute, whatever else it carries.
-    pub(crate) fn declares_function(&self) -> bool {
-        self.declared_function
     }
 
     pub fn constructor() -> Self {
@@ -1013,10 +1030,13 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
+            unit_law: false,
             t400_selected: false,
             t400_functional: false,
             one_element_by_unit_law: false,
             anywhere_equated: false,
+            written_function: false,
             anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
@@ -1465,6 +1485,20 @@ impl SymbolAttributes {
         self
     }
 
+    /// These attributes as a production declared `anywhere{}()` without `constructor{}()` or
+    /// `function{}()`, heading the left side of unconditional equations that carry the axiom
+    /// attribute `anywhere{}()` where `anywhere_equated`, as loading reads it from the axioms
+    /// (`definition::BackendDefinition`): a unit-test fixture for kk:t818-kore-anywhere-apart's
+    /// scope ([`Self::anywhere_production`]) in and out of it.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn into_anywhere_production_for_test(mut self, anywhere_equated: bool) -> Self {
+        self.declared_constructor = false;
+        self.anywhere = true;
+        self.anywhere_equated = anywhere_equated;
+        self
+    }
+
     /// These attributes with the identifying axioms supplied by the definition.
     #[must_use]
     pub fn with_algebraic_axioms(mut self, algebraic: AlgebraicAxioms) -> Self {
@@ -1482,6 +1516,7 @@ impl SymbolAttributes {
     #[must_use]
     pub fn with_declared_function(mut self, declared: bool) -> Self {
         self.declared_function = declared;
+        self.written_function = declared;
         self
     }
 
@@ -1584,21 +1619,53 @@ impl SymbolAttributes {
     /// one against another root, or reads one as built by it alone. Distinctness then holds
     /// between two constructors only where neither heads such an equation.
     ///
-    /// Withholding there takes no reading of the row and records none: every reading of
-    /// kk:t396 states at least what the default states (`constructors-for-sort` and
-    /// `no-confusion` state the no confusion here too, pairwise `stated-laws-only` at an
-    /// equation whose other side is no constructor), so what krust concludes without the no
-    /// confusion holds in each. Nor does krust record the row where a free constructor
-    /// decomposes or clashes: every reading states that no confusion between constructors no
-    /// equation heads. The no junk the default keeps is not read at such a symbol, which is
-    /// weaker.
+    /// What krust concludes without the no confusion holds in every reading of kk:t396. But the
+    /// readings part at such a symbol (`no-confusion` states its no confusion anyway, ruling a8
+    /// 2026-12-01), so where a free constructor's clash or decomposition involves it, the
+    /// default's undecided answer rests on the reading it took
+    /// (`head::ConstructorGround::DefaultStatesNothing`: a default run records it, a strict run
+    /// stops). While the role is [`HeadRole::Uninterpreted`] a pair of such a symbol against a
+    /// free constructor is not compared as a clash and asks nothing (open: e1, ruling a8 (1)).
+    /// The no junk the default keeps is not read at such a symbol, which is weaker.
     #[must_use]
     pub(crate) fn constructor_equated(&self) -> bool {
         self.constructor_equated
     }
 
+    /// The symbol is a constructor that a written sentence of the theory that is no claim
+    /// equates with a variable of its sort, and so with terms of every constructor of its sort,
+    /// itself included: `X = c(...)` (`definition::variable_side_heads`; the unit law is
+    /// [`Self::unit_law`]'s). By kk:t396-ctor-attribute-alone (4) ("the test
+    /// is pairwise"; "a variable side speaks of c against every constructor of the sort") the
+    /// readings of the row part at such a symbol: its injectivity and its distinctness from
+    /// the sort's other constructors are no reading-free fact
+    /// (`term::head::ConstructorGround::ReadingFree`), and a step that rests on them asks the
+    /// row. Where the symbol heads no written equation's left side it stays a free constructor
+    /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
+    /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
+    /// 2026-12-01).
+    #[must_use]
+    pub(crate) fn equated_with_variable(&self) -> bool {
+        self.equated_with_variable
+    }
+
+    /// The symbol is a constructor declared with `unit{}(e())`, at which a convention adds the
+    /// unit law `c(K, e()) = K`, `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2); at a
+    /// declaration of another shape the law's form is open, the same paragraph). The law's left
+    /// side is headed by the symbol, so the default `constructors-unless-equated` of
+    /// kk:t396-ctor-attribute-alone states no no confusion of it (t396 (11)), while
+    /// `no-confusion` does: a step that separates by its injectivity or its distinctness
+    /// separates nothing under the default and records the reading, and a strict run stops
+    /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
+    /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`).
+    #[must_use]
+    pub(crate) fn unit_law(&self) -> bool {
+        self.unit_law
+    }
+
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
-    /// declared with neither `function{}()` nor `constructor{}()`, an equation head
+    /// written with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
     /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause and
     /// none whose sides apply a function or a symbol with an algebraic or overload attribute,
@@ -1611,10 +1678,16 @@ impl SymbolAttributes {
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
     /// shares no element with a free constructor's application of its sort; the matcher reads
     /// the row where a refutation rests on it.
+    ///
+    /// kk:t818 keys on what the declaration writes (ruling a8): a written `function{}()`
+    /// makes the symbol a function, whatever else it carries, so `value-production{}()`,
+    /// which masks it for the role ([`Self::head_role`]), masks nothing here
+    /// (`written_function`). Such a symbol is an equation head no row speaks of
+    /// ([`super::head::UnvaluedHead::UnstatedAnywhereApartness`]).
     #[must_use]
     pub(crate) fn anywhere_production(&self) -> bool {
         self.anywhere_equated
-            && !self.declared_function
+            && !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
     }
@@ -1640,7 +1713,9 @@ impl SymbolAttributes {
         let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
             return false;
         };
-        !self.declared_function
+        // A written `function{}()` makes the symbol a function whatever else it carries
+        // (kk:t818's scope keys on what the declaration writes, ruling a8; `written_function`).
+        !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
             && match constructor.anywhere_roots {
@@ -1746,7 +1821,14 @@ impl SymbolAttributes {
             // Read from the definition's sentences, not declared by this symbol.
             one_element_by_unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
+            equated_with_variable: _,
+            // Read from the definition's `unit{}()` attributes once every symbol is known.
+            unit_law: _,
+            // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
+            // `declared_function` with what `value-production{}()` masks of it, which the
+            // declaration reads as `declared_function`; kept out of the digest.
+            written_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_roots: _,
         } = self.clone();
@@ -2023,6 +2105,9 @@ pub struct TermAttributes {
     /// a subterm of the kind, which [`Term`]'s `Drop` releases before it reads the kind's
     /// subterms' counts.
     first_conjunct: Option<Term>,
+    /// See [`TermAttributes::text_separation`]; set only by `Term::allocate`, from the kind
+    /// ([`items::TextSeparation::of_kind`]).
+    text_separation: items::TextSeparation,
     hash: u64,
 }
 
@@ -2044,13 +2129,15 @@ impl Default for TermAttributes {
             may_be_rigid: false,
             shape: head::Shape::Variable,
             first_conjunct: None,
+            text_separation: items::TextSeparation::OPAQUE,
             hash: 0,
         }
     }
 }
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
-/// already holds (a chain of conjunctions would print it again at every level).
+/// already holds (a chain of conjunctions would print it again at every level), and
+/// `text_separation`, bits of sort hashes that the kind gives.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -2083,6 +2170,16 @@ impl TermAttributes {
     #[must_use]
     pub(crate) fn shape(&self) -> head::Shape {
         self.shape
+    }
+
+    /// The sorts at which this term holds domain values and built nodes, or opaque where some
+    /// node is of another kind ([`items::TextSeparation`]): a collection hook separates two
+    /// different constructor-like terms by their texts only where theirs combine to one that
+    /// [`items::TextSeparation::separates`].
+    #[inline]
+    #[must_use]
+    pub(crate) fn text_separation(&self) -> items::TextSeparation {
+        self.text_separation
     }
 
     /// Whether the backend makes a value claim about this term: whether the `evaluated` mark of
@@ -3427,9 +3524,96 @@ impl Term {
     /// family's reading separates ([`crate::open_point::separates_overload_family`], which
     /// records the reading or names the point). A collection that differs is read as one
     /// position, the row's where either holds such an application.
+    ///
+    /// A position's separation may also rest on a free constructor's no confusion, its
+    /// distinctness at a clash or its injectivity at a decomposition the walk went through to
+    /// reach the position. Where only `constructor{}()` states it, no written sentence
+    /// ([`head::ConstructorGround::AttributeOnly`]), the position separates the terms only under
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8), asked only where
+    /// no position separates them reading nothing
+    /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode, a
+    /// stop in strict mode, withheld outside a run); not read, the terms are not separated here,
+    /// which holds in every reading. A position whose route the default states nothing of
+    /// ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing; where no other
+    /// does, the same reading is asked for that undecided answer.
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
-        constructor_like_difference(self, other)
-            .is_none_or(crate::open_point::separates_overload_family)
+        let Some(difference) = constructor_like_difference(self, other) else {
+            return true;
+        };
+        let separate = Self::constructor_like_difference_separates(&difference);
+        // No other position separated them, and one the default states nothing of would under
+        // `no-confusion`: the undecided answer rests on the default, which is asked
+        // ([`head::ConstructorGround::separates`]).
+        if !separate && difference.default_silent {
+            head::ConstructorGround::separates(Some(head::ConstructorGround::DefaultStatesNothing));
+        }
+        separate
+    }
+
+    /// The ground on which two different constructor-like terms are apart, for a reader that
+    /// holds a refutation resting on their difference back and asks its reading when it
+    /// concludes (the matcher's absent key or element, and its variable bound twice). One
+    /// position that separates them suffices, so the strongest ground a position gives is kept
+    /// ([`constructor_like_difference`]):
+    /// - `None` where some position separates them in every reading of
+    ///   kk:t396-ctor-attribute-alone and kk:t407-overload-uncovered, and where they differ
+    ///   through an overload family's row that separates them, asked here as
+    ///   [`Self::constructor_like_terms_separate`] asks it;
+    /// - [`head::ConstructorGround::AttributeOnly`] where some position separates them under
+    ///   `constructors-unless-equated` alone;
+    /// - [`head::ConstructorGround::DefaultStatesNothing`] where some position would separate
+    ///   them under `no-confusion` alone (t396 (11));
+    /// - [`head::ConstructorGround::Unstated`] where no position does in any reading: a free
+    ///   constructor against a domain value (t396 (13)) or across sorts (t396 (6)). Two equal
+    ///   terms, which no position separates, are given this too, and so are two apart only at
+    ///   values whose separation rests on a reading (`0.0` against `-0.0`, two hookless
+    ///   literals), which a reader taking that reading meets by its own route.
+    pub(crate) fn constructor_like_ground(&self, other: &Self) -> Option<head::ConstructorGround> {
+        use head::ConstructorGround;
+        let difference = constructor_like_difference(self, other)?;
+        if difference.on_attribute {
+            return Some(ConstructorGround::AttributeOnly);
+        }
+        if difference.overload.is_some() && Self::constructor_like_difference_separates(&difference)
+        {
+            return None;
+        }
+        Some(if difference.default_silent {
+            ConstructorGround::DefaultStatesNothing
+        } else {
+            ConstructorGround::Unstated
+        })
+    }
+
+    /// [`Self::constructor_like_terms_separate`] at a difference no position separates reading
+    /// nothing, by its positions that rest on the attribute or on an overload family's row.
+    fn constructor_like_difference_separates(difference: &ConstructorLikeDifference) -> bool {
+        // The overload family's route, where the reading of kk:t396 it may rest on was taken
+        // (`attribute_read`) or it rests on none.
+        let overload = |attribute_read: bool| {
+            difference
+                .overload
+                .is_some_and(|(meet_closed, on_attribute)| {
+                    (attribute_read || !on_attribute)
+                        && crate::open_point::separates_overload_family(meet_closed)
+                })
+        };
+        if difference.on_attribute {
+            // One ask of kk:t396: read, every route that rests on it is taken.
+            return if crate::open_point::rests_on_constructors_unless_equated() {
+                true
+            } else {
+                overload(false)
+            };
+        }
+        if difference
+            .overload
+            .is_some_and(|(_, on_attribute)| on_attribute)
+            && !crate::open_point::rests_on_constructors_unless_equated()
+        {
+            return false;
+        }
+        overload(true)
     }
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
@@ -3446,6 +3630,14 @@ impl Term {
     /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
     /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
     /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
+    ///
+    /// A route that rests on a free constructor's no confusion that only `constructor{}()`
+    /// states, no written sentence ([`head::ConstructorGround::AttributeOnly`]), separates the
+    /// pair only under kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8),
+    /// asked once the search found it ([`head::ConstructorGround::separates`]: recorded in
+    /// default mode, a stop in strict mode, withheld outside a run); one the default states
+    /// nothing of ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing, after
+    /// the same ask.
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -3455,8 +3647,11 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        with_one_side_defined(self, other, || self.apart_with(other, injections))
-            .map(head::Distinct::of_concrete)
+        with_one_side_defined(self, other, || {
+            self.apart_with(other, injections)
+                .filter(|apart| head::ConstructorGround::separates(apart.constructor_ground()))
+        })
+        .map(head::Distinct::of_concrete)
     }
 
     /// The first application in this term, in pre-order, of a constructor whose at most one
@@ -3789,19 +3984,52 @@ impl Term {
     /// ([`head::ReadingPair::separates`]): `f(1, k1)` and `f(2, k2)` are apart by their first
     /// arguments, with no reading, and so are `f(1, 0.0)` and `f(2, -0.0)`. Where the search met
     /// several, the one a reading may separate is asked.
+    ///
+    /// A pair separated by the reading taken is lifted to the terms as any other apart pair
+    /// is, by the search run again with that reading taken ([`TAKEN_READING`]): through each
+    /// application pair above it, which may ask its own reading (`lifts_apart_argument`), and
+    /// with the ground of each free constructor decomposition it passes
+    /// ([`head::Apart::through_argument`]). `c(0.0)` and `c(-0.0)` are apart only where the
+    /// work takes `written-sign` and, where `c`'s injectivity rests on `constructor{}()` alone,
+    /// kk:t396's reading too: the route the second search returns carries that ground, which
+    /// its reader asks ([`head::ConstructorGround::separates`]).
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        let outer = READING_PAIR.replace(None);
-        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        let pair = READING_PAIR.replace(outer);
-        found.or_else(|| {
-            pair.and_then(head::ReadingPair::separates)
-                .map(head::Apart::of_reading_pair)
-        })
+        let pair = match self.apart_reading_free_or_pair(other, injections) {
+            Ok(apart) => return Some(apart),
+            Err(pair) => pair?,
+        };
+        let read = pair.separates()?;
+        self.apart_with_reading_taken(other, injections, pair, read)
+    }
+
+    /// The route on which `self` and `other` are apart once the work took the reading `read`
+    /// separating `pair`, the pair [`Self::apart_reading_free_or_pair`] met: the search run
+    /// again with that reading taken ([`TAKEN_READING`]), so that a pair of that route is lifted
+    /// to the terms as any other apart pair is, with the ground of every free constructor
+    /// decomposition above it ([`head::Apart::through_argument`]). A caller that took the
+    /// reading itself, later than the search (a matcher that answers a reading after every other
+    /// pair had its chance), lifts the pair here, so that its decision rests on that ground as
+    /// well as on the reading: a pair below a decomposition is never apart on more than the
+    /// decomposition's own ground gives.
+    #[must_use]
+    pub(crate) fn apart_with_reading_taken(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+        pair: head::ReadingPair,
+        read: head::PairRead,
+    ) -> Option<head::Apart> {
+        let outer_pair = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(Some((pair, read)));
+        let lifted = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
+        READING_PAIR.set(outer_pair);
+        lifted
     }
 
     /// [`Self::apart_with`] without a reading: a pair whose separation rests on one
@@ -3825,8 +4053,12 @@ impl Term {
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Result<head::Apart, Option<head::ReadingPair>> {
+        // A search nested in another's (through its injection callback) takes no reading the
+        // outer one took, and leaves the outer one's pair as it was.
         let outer = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
         let pair = READING_PAIR.replace(outer);
         found.ok_or(pair)
     }
@@ -3950,6 +4182,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
+    attributes.text_separation = items::TextSeparation::of_kind(kind);
     attributes.first_conjunct = match kind {
         TermKind::And(left, _) => Some(left.first_conjunct().clone()),
         _ => None,
@@ -4406,29 +4639,83 @@ fn k_cells(kind: &TermKind) -> u8 {
     })
 }
 
-/// Whether [`Term::apart_with`] decides two fixed roots that differ: two
-/// applications, or an application and an injection, whose values have different roots. A
-/// domain value against another root, and every collection, stay undecided there.
+/// What [`constructor_like_difference`] finds of two different constructor-like terms whose
+/// difference no position separates reading nothing.
+struct ConstructorLikeDifference {
+    /// Some position separates them in every reading of kk:t407-overload-uncovered, but only
+    /// through a free constructor's no confusion that `constructor{}()` alone states
+    /// ([`head::ConstructorGround::AttributeOnly`]): at the position's clash, or at a
+    /// decomposition the walk went through to reach it.
+    on_attribute: bool,
+    /// Some position's route rests on a no confusion the default `constructors-unless-equated`
+    /// states nothing of ([`head::ConstructorGround::DefaultStatesNothing`]): it separates
+    /// nothing under the default, while `no-confusion` would separate there.
+    default_silent: bool,
+    /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
+    /// difference passes through is closed under meets, and whether some route to such a
+    /// position rests on a no confusion that only `constructor{}()` states.
+    overload: Option<(bool, bool)>,
+}
+
+/// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
+/// `None` where some position separates them in every reading of kk:t407-overload-uncovered and
+/// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
+/// operand pairs from the roots: two applications of one symbol outside every ruled family, or
+/// two injections of one source and target, differ where some pair below does; a root of a ruled
+/// family on either side (directly or under one injection) is the row's position; two domain
+/// values apart only by a reading ([`head::ReadingPair`]) separate nothing and are passed over,
+/// so that they mask no other position; any other differing pair (two symbols outside every
+/// family, two literals, two injections of different sorts, a collection) is separated in every
+/// reading of kk:t407, unless it is a collection holding an application of a ruled family.
+///
+/// Each position's route carries the weakest ground of the free constructors' no confusion it
+/// rests on ([`head::ConstructorGround`]): the injectivity of every free constructor decomposed
+/// on the way down ([`head::ConstructorGround::of_decomposition`]) and, at the position, the
+/// clash of its two roots ([`head::ConstructorGround::of_differing_roots`]). Two written lists of
+/// one length, and two maps of one key set whose keys are apart reading nothing, differ where
+/// some item or value pair does. Any other collection that differs is one position whose
+/// ground its collection's theory gives ([`collection_ground`]): lists of different lengths rest
+/// on no constructor, sets and maps whose members are apart reading nothing on none either, and
+/// otherwise the bound of the no confusion of the free constructors the two collections hold
+/// ([`collection_constructor_ground`]), so that its separation is never taken without a reading
+/// it may rest on (ruling a8).
 #[deny(clippy::wildcard_enum_match_arm)]
-/// Where two different constructor-like terms differ only through the row
-/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
-/// their difference passes through is closed under meets; `None` where some position separates
-/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
-/// two applications of one symbol outside every ruled family, or two injections of one source
-/// and target, differ where some pair below does; a root of a ruled family on either side
-/// (directly or under one injection) is the row's position; any other differing pair (two
-/// symbols outside every family, two literals, two injections of different sorts, a
-/// collection) is separated in every reading, unless it is a collection holding an application
-/// of a ruled family.
-fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
-    let mut gated: Option<bool> = None;
-    let mut pending = vec![(left, right)];
-    while let Some((left, right)) = pending.pop() {
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorLikeDifference> {
+    use head::ConstructorGround;
+    let mut on_attribute = false;
+    let mut default_silent = false;
+    let mut overload: Option<(bool, bool)> = None;
+    let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
+    while let Some((left, right, path)) = pending.pop() {
         if left == right {
             continue;
         }
+        let route_on_attribute = |leaf: Option<ConstructorGround>| {
+            leaf.max(path) == Some(ConstructorGround::AttributeOnly)
+        };
+        // A route the default states nothing of separates nothing under it, whatever its leaf.
+        let route_silent = |leaf: Option<ConstructorGround>| {
+            leaf.max(path) == Some(ConstructorGround::DefaultStatesNothing)
+        };
+        // A position no reading of kk:t396 reaches (a constructor against a domain value or a
+        // collection, or across sorts) separates nothing, and asks nothing; nor is kk:t818's
+        // row asked here (no constructor-like term holds an anywhere production's normal form).
+        let route_unstated = |leaf: Option<ConstructorGround>| {
+            matches!(
+                leaf.max(path),
+                Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated)
+            )
+        };
+        if route_silent(None) {
+            default_silent = true;
+            continue;
+        }
         if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
-            gated = Some(gated.unwrap_or(true) && meet_closed);
+            let (closed, through_attribute) = overload.unwrap_or((true, false));
+            overload = Some((
+                closed && meet_closed,
+                through_attribute || route_on_attribute(None),
+            ));
             continue;
         }
         match (left.kind(), right.kind()) {
@@ -4447,7 +4734,19 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                 && left_sorts == right_sorts
                 && left_arguments.len() == right_arguments.len() =>
             {
-                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+                let path = if !left_arguments.is_empty()
+                    && left_symbol.attributes.head_role() == HeadRole::FreeConstructor
+                {
+                    path.max(Some(ConstructorGround::of_decomposition(left_symbol)))
+                } else {
+                    path
+                };
+                pending.extend(
+                    left_arguments
+                        .iter()
+                        .zip(right_arguments.iter())
+                        .map(|(left, right)| (left, right, path)),
+                );
             }
             (
                 TermKind::Injection {
@@ -4461,20 +4760,290 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                     term: right_operand,
                 },
             ) if left_source == right_source && left_target == right_target => {
-                pending.push((left_operand, right_operand));
+                pending.push((left_operand, right_operand, path));
+            }
+            // Two written lists of one length are one list exactly where the items at each
+            // position are equal (kk:t34-collection-values [ruling.kore] (2)(c)): they differ
+            // where some item pair does, through LIST's theory, no constructor.
+            (TermKind::List { .. }, TermKind::List { .. })
+                if head::WrittenLists::of(left, right)
+                    .is_some_and(head::WrittenLists::same_length) =>
+            {
+                if let Some(lists) = head::WrittenLists::of(left, right) {
+                    pending.extend(lists.pairs().map(|(left, right)| (left, right, path)));
+                }
+            }
+            // Two maps of one key set whose keys are pairwise apart reading nothing
+            // ([`established_map_values`]) are one map exactly where the values at each key are
+            // equal: they differ where some value pair does.
+            (TermKind::Map { .. }, TermKind::Map { .. })
+                if established_map_values(left, right).is_some() =>
+            {
+                pending.extend(
+                    established_map_values(left, right)
+                        .into_iter()
+                        .flatten()
+                        .map(|(left, right)| (left, right, path)),
+                );
             }
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
-                let meet_closed = [left, right]
+                let ground = collection_ground(left, right);
+                if route_unstated(ground) {
+                    continue;
+                }
+                if route_silent(ground) {
+                    default_silent = true;
+                    continue;
+                }
+                let through_attribute = route_on_attribute(ground);
+                match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)?;
-                gated = Some(gated.unwrap_or(true) && meet_closed);
+                    .reduce(|left, right| left && right)
+                {
+                    Some(meet_closed) => {
+                        let (closed, through) = overload.unwrap_or((true, false));
+                        overload = Some((closed && meet_closed, through || through_attribute));
+                    }
+                    None if through_attribute => on_attribute = true,
+                    None => return None,
+                }
+            }
+            // Two domain values of one sort whose separation rests on a reading
+            // ([`head::ReadingPair`]: `0.0` against `-0.0` only under `written-sign`, two hookless
+            // literals only under sentence (a) of kk:t440-hookless-token-dv) are apart in no
+            // reading this walk may take, so the position separates nothing here and is passed
+            // over: another position may separate the terms on a stronger ground, which one
+            // that read them apart in every reading would mask. A reader that takes the pair's
+            // reading meets it by its own route
+            // (`definedness::terms_apart_reading_free_or_pair`).
+            (
+                TermKind::DomainValue {
+                    sort: left_sort, ..
+                },
+                TermKind::DomainValue {
+                    sort: right_sort, ..
+                },
+            ) if crate::matching::sort_relation(left_sort, right_sort)
+                != crate::matching::SortRelation::Distinct
+                && head::ReadingPair::of_domain_values(left, right).is_some() => {}
+            _ if route_unstated(ConstructorGround::of_differing_roots(left, right)) => {}
+            _ if route_silent(ConstructorGround::of_differing_roots(left, right)) => {
+                default_silent = true;
+            }
+            _ if route_on_attribute(ConstructorGround::of_differing_roots(left, right)) => {
+                on_attribute = true;
             }
             _ => return None,
         }
     }
-    gated
+    Some(ConstructorLikeDifference {
+        on_attribute,
+        default_silent,
+        overload,
+    })
+}
+
+/// The weakest ground of the no confusion of the free constructors two collections hold, for a
+/// difference between them whose element comparisons [`constructor_like_difference`] does not
+/// see: the injectivity of each applied at one argument or more
+/// ([`head::ConstructorGround::of_decompositions_within`]) and the distinctness of each two of
+/// one sort and different names or sort arguments
+/// ([`head::ConstructorGround::of_differing_root_symbols`]: one parametric name at two sort
+/// arguments names two symbols, ruling a8); two applications of different sorts are never
+/// compared as one value's two spellings. `None` where they hold no free constructor.
+fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    use head::ConstructorGround;
+    let mut applied: Vec<(&Arc<Symbol>, &Sorts, Sort)> = Vec::new();
+    let mut pending = vec![left, right];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } = term.kind()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+        {
+            let sort = term.sort();
+            if !applied.iter().any(|(known, known_sorts, known_sort)| {
+                known.name == symbol.name && *known_sorts == sort_arguments && *known_sort == sort
+            }) {
+                applied.push((symbol, sort_arguments, sort));
+            }
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    let mut weakest = ConstructorGround::of_decompositions_within(left)
+        .max(ConstructorGround::of_decompositions_within(right));
+    for (index, (first, _, first_sort)) in applied.iter().enumerate() {
+        for (second, _, second_sort) in &applied[index + 1..] {
+            if first_sort == second_sort {
+                weakest = weakest.max(ConstructorGround::of_differing_root_symbols(
+                    Some(first),
+                    Some(second),
+                ));
+            }
+        }
+    }
+    weakest
+}
+
+/// The ground a difference between two different collections (or a collection and another
+/// root) rests on, read by each collection's own theory (ruling a8), for
+/// [`constructor_like_difference`]. The bound of the free constructors they hold
+/// ([`collection_constructor_ground`], with the clash of the roots where one is a constructor's
+/// application) is refined wherever it is not one every reading of kk:t396 gives
+/// ([`head::ConstructorGround::every_reading`]), whichever reading it rests on, as these
+/// separations read none of the constructors they hold:
+/// - two written lists of different lengths ([`head::WrittenLists`]) are apart by LIST's theory
+///   alone: equal lists have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so
+///   nothing of kk:t396 is read (`None`), even where an item holds a constructor the default
+///   states nothing of;
+/// - two sets, or two maps, of one collection sort and no rest are apart reading nothing where
+///   every two of their elements, or of their keys, that differ are apart reading nothing
+///   ([`members_apart_reading_nothing`]): the sets, or the maps' key sets, are then of different
+///   members or sizes on that ground alone.
+///
+/// Anywhere else the bound stands, so that a separation resting on a clash only a reading of
+/// kk:t396 gives asks it, and one no reading gives separates nothing.
+fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    let bound = head::ConstructorGround::of_differing_roots(left, right)
+        .max(collection_constructor_ground(left, right));
+    // The bound is of the constructors alone: where either holds a value whose separation rests
+    // on a reading ([`Term::holds_reading_pair_value`]), the two may differ only there, so the
+    // bound stands for nothing unless their theory separates them reading nothing (below).
+    let reading_values = left.holds_reading_pair_value() || right.holds_reading_pair_value();
+    if head::ConstructorGround::every_reading(bound) && !reading_values {
+        return bound;
+    }
+    if head::WrittenLists::of(left, right).is_some_and(|lists| !lists.same_length()) {
+        return None;
+    }
+    let members = |term: &Term| -> Option<Vec<Term>> {
+        match term.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } => Some(elements.iter().cloned().collect()),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } => Some(entries.iter().map(|(key, _)| key.clone()).collect()),
+            _ => None,
+        }
+    };
+    let same_sort = match (left.kind(), right.kind()) {
+        (
+            TermKind::Set {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Set {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        (
+            TermKind::Map {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Map {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        _ => false,
+    };
+    if same_sort
+        && let (Some(left_members), Some(right_members)) = (members(left), members(right))
+        && left_members != right_members
+        && members_apart_reading_nothing(left_members.iter().chain(&right_members))
+    {
+        return None;
+    }
+    if reading_values {
+        // Apart, if at all, only where a reading of such a value is taken, which this walk
+        // does not take: the position separates nothing here.
+        return Some(head::ConstructorGround::Unstated);
+    }
+    bound
+}
+
+/// Whether every two different terms of `members` are apart reading nothing of
+/// kk:t396-ctor-attribute-alone or kk:t407-overload-uncovered: [`constructor_like_difference`]
+/// finds a position that separates them in every reading. A member holding a collection is not
+/// compared here, so that the walk does not recurse into itself: such members leave the answer
+/// `false`.
+pub(crate) fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
+    let mut distinct: Vec<&Term> = Vec::new();
+    for member in members {
+        if !distinct.contains(&member) {
+            distinct.push(member);
+        }
+    }
+    let holds_collection = |term: &Term| {
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if matches!(
+                term.kind(),
+                TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
+            ) {
+                return true;
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        false
+    };
+    if distinct.iter().any(|member| holds_collection(member)) {
+        return false;
+    }
+    distinct.iter().enumerate().all(|(index, first)| {
+        distinct[index + 1..]
+            .iter()
+            .all(|second| constructor_like_difference(first, second).is_none())
+    })
+}
+
+/// The value pairs of two maps of one collection sort and no rest with one key set, whose keys
+/// are pairwise apart reading nothing ([`members_apart_reading_nothing`]), in key order: such
+/// maps are one map exactly where the values at each key are equal. `None` for every other pair.
+fn established_map_values<'t>(
+    left: &'t Term,
+    right: &'t Term,
+) -> Option<Vec<(&'t Term, &'t Term)>> {
+    let (
+        TermKind::Map {
+            definition: left_definition,
+            entries: left_entries,
+            rest: None,
+        },
+        TermKind::Map {
+            definition: right_definition,
+            entries: right_entries,
+            rest: None,
+        },
+    ) = (left.kind(), right.kind())
+    else {
+        return None;
+    };
+    (left_definition == right_definition
+        && left_entries.len() == right_entries.len()
+        && left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .all(|((left_key, _), (right_key, _))| left_key == right_key)
+        && members_apart_reading_nothing(left_entries.iter().map(|(key, _)| key)))
+    .then(|| {
+        left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .map(|((_, left_value), (_, right_value))| (left_value, right_value))
+            .collect()
+    })
 }
 
 /// Whether `term` holds an application of a production of a ruled overload family
@@ -4588,8 +5157,8 @@ pub(crate) fn rigid_apart_skeleton_walk<'t>(
                 // Two keys of one skeleton are apart without a call only where no decomposition
                 // on the way rests on `constructor{}()` alone; such a key is decided pairwise,
                 // where the reading is asked
-                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
-                if head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) {
+                // (`head::ConstructorGround::decomposes_short_of_every_reading`).
+                if head::ConstructorGround::decomposes_short_of_every_reading(symbol, arguments) {
                     pending.clear();
                     return None;
                 }
@@ -4855,6 +5424,11 @@ std::thread_local! {
     /// leaves to the end of the search.
     static READING_PAIR: std::cell::Cell<Option<head::ReadingPair>> =
         const { std::cell::Cell::new(None) };
+    /// The route whose reading the innermost [`Term::apart_with`] on this thread took, with the
+    /// evidence, while it searches again to lift a pair of that route to its terms: such a pair
+    /// is then apart ([`head::Apart::of_reading_pair`]).
+    static TAKEN_READING: std::cell::Cell<Option<(head::ReadingPair, head::PairRead)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
@@ -5026,7 +5600,16 @@ fn apart_step<'t>(
             if distinct_roots_decide(left_root.root(), right_root.root())
                 && crate::open_point::separates_overloaded(left, right)
             {
-                ApartStep::Apart(head::Apart::of_roots(witness, left_root, right_root))
+                // A pair no reading of kk:t396 speaks of (a free constructor against a domain
+                // value, a collection, a symbol without `constructor{}()` outside kk:t818's
+                // scope, or one of another sort, t396 (6) and (13)) is not apart by its roots:
+                // the search goes on to the next pair, which may decide.
+                let apart = head::Apart::of_roots(witness, left_root, right_root);
+                if apart.constructor_ground() == Some(head::ConstructorGround::Unstated) {
+                    ApartStep::Undecided
+                } else {
+                    ApartStep::Apart(apart)
+                }
             } else {
                 // Two applications reach here only where the overload family's reading of
                 // kk:t407-overload-uncovered does not separate them, which that row names; a
@@ -5044,6 +5627,11 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
+                        if let Some((taken, read)) = TAKEN_READING.get()
+                            && taken == pair
+                        {
+                            return ApartStep::Apart(head::Apart::of_reading_pair(read));
+                        }
                         READING_PAIR
                             .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
@@ -5167,8 +5755,8 @@ pub(crate) fn key_header_walk(key: &Term) -> bool {
             } if symbol.attributes.head_role() == HeadRole::FreeConstructor
                 // A decomposition that rests on `constructor{}()` alone separates two keys of
                 // one skeleton only under a reading the header cannot record
-                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
-                && !head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) =>
+                // (`head::ConstructorGround::decomposes_short_of_every_reading`).
+                && !head::ConstructorGround::decomposes_short_of_every_reading(symbol, arguments) =>
             {
                 match arguments.split_first() {
                     Some((first, others)) => {
@@ -7099,8 +7687,11 @@ mod tests {
     /// cells `id(1)`, `id(2)`, alone, injected, or nested in another constructor. Keys of two
     /// constructors, of one constructor over two sorts, under an equation head (`anywhere`), or
     /// holding a variable share none. Each constructor's injectivity is written (form F3, as
-    /// kompile writes it); keys of a constructor whose injectivity rests on `constructor{}()`'s
-    /// reading alone share none either, so their pairs go to a decision that records it.
+    /// kompile writes it), but a constructor no sentence equates is injective in every reading
+    /// of kk:t396-ctor-attribute-alone (t396 (4)), so its keys (`kd`) share a header with no
+    /// written injectivity too. The contrast is the cause: keys of a constructor a written
+    /// equation equates with a variable (`ke`), whose injectivity rests on `constructor{}()`'s
+    /// reading alone, share none, so their pairs go to a decision that asks it.
     #[test]
     fn keys_of_one_free_constructor_skeleton_share_a_header() {
         let map_definition = Arc::new(MapDefinition {
@@ -7115,9 +7706,10 @@ mod tests {
             list_sort: "Set".into(),
             set_kind: crate::term::SetSortKind::Library,
         });
-        let unwritten = |name: &str| {
+        let unwritten = |name: &str, equated: bool| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
             symbol.attributes = SymbolAttributes::constructor();
+            symbol.attributes.equated_with_variable = equated;
             Arc::new(symbol)
         };
         let symbol = |name: &str, anywhere: bool| {
@@ -7127,12 +7719,13 @@ mod tests {
                 .with_stated_facts(StatedSymbolFacts::new(false, true, BTreeSet::new()));
             Arc::new(symbol)
         };
-        let (id, jd, pair, tag, kd) = (
+        let (id, jd, pair, tag, kd, ke) = (
             symbol("id", false),
             symbol("jd", false),
             symbol("pair", false),
             symbol("tag", true),
-            unwritten("kd"),
+            unwritten("kd", false),
+            unwritten("ke", true),
         );
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), vec![], arguments)
@@ -7175,6 +7768,10 @@ mod tests {
             ),
             (
                 vec![apply(&kd, vec![int("1")]), apply(&kd, vec![int("2")])],
+                true,
+            ),
+            (
+                vec![apply(&ke, vec![int("1")]), apply(&ke, vec![int("2")])],
                 false,
             ),
             (
@@ -7423,6 +8020,59 @@ mod tests {
         );
     }
 
+    /// A free constructor's application against a certified normal form of a production
+    /// kk:t818-kore-anywhere-apart's row does not speak of (it heads no anywhere equation,
+    /// t818 (7)) is apart by nothing: kk:t396 says nothing of a symbol without `constructor{}()`
+    /// (t396 (6)). The search does not stop at that pair, which would separate nothing, but goes
+    /// on to the next argument pair: `p(c(1), a)` and `p(wout(1), b)` are apart through `a` and
+    /// `b`, two free constructors no sentence equates, in every reading and reading nothing,
+    /// while `p(c(1), a)` and `p(wout(1), a)`, which differ only at the unstated pair, are not.
+    #[test]
+    fn an_unstated_root_pair_leaves_the_search_to_the_next_argument_pair() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let s = Sort::simple("SortS");
+        let constructor =
+            |name: &str, arity: usize| Arc::new(Symbol::constructor(name, vec![s; arity], s));
+        let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
+            Term::application(Arc::clone(symbol), Vec::new(), arguments)
+        };
+        let (c, p) = (constructor("c", 1), constructor("p", 2));
+        let (a, b) = (
+            apply(&constructor("a", 0), vec![]),
+            apply(&constructor("b", 0), vec![]),
+        );
+        let mut wout = Symbol::constructor("wout", vec![s], s);
+        wout.attributes = wout
+            .attributes
+            .clone()
+            .into_anywhere_production_for_test(false);
+        let wout = Arc::new(wout);
+        let one = Term::raw_domain_value(s, "1");
+        let c_one = apply(&c, vec![one.clone()]);
+        let wout_one = apply(&wout, vec![one]).with_evaluated_mark_for_test();
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        assert!(c_one.apart_with(&wout_one, &undecided).is_none());
+        assert!(wout_one.apart_with(&c_one, &undecided).is_none());
+        let left = apply(&p, vec![c_one.clone(), a.clone()]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let apart = left.apart_with(&apply(&p, vec![wout_one.clone(), b.clone()]), &undecided);
+            assert!(
+                apart.is_some_and(|apart| head::ConstructorGround::every_reading(
+                    apart.constructor_ground()
+                )),
+                "{mode:?}"
+            );
+            assert!(
+                left.apart_with(&apply(&p, vec![wout_one.clone(), a.clone()]), &undecided)
+                    .is_none(),
+                "{mode:?}"
+            );
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
+    }
+
     /// float-zero-literal-sign at apartness: the two zero tokens of one format are apart only
     /// where the work takes `written-sign`. A default-mode run takes and records it, a strict run
     /// stops there, and work in no scope withholds. Equal zero tokens, and a zero against a
@@ -7493,6 +8143,58 @@ mod tests {
                 scope.readings(),
                 vec![ParameterReading::of(point, WRITTEN_SIGN)]
             );
+        }
+    }
+
+    /// A pair separated by a reading below a free constructor's decomposition is lifted with
+    /// that decomposition's ground: `c(0.0)` and `c(-0.0)` are apart where the work takes
+    /// `written-sign` and `c`'s injectivity, which for a `c` a written equation equates with a
+    /// variable rests on `constructor{}()` alone (kk:t396-ctor-attribute-alone (4) holds only
+    /// where no sentence equates its terms), so its reader asks kk:t396's reading too. The
+    /// contrast differs only in that cause: a free `c` no sentence equates is injective in
+    /// every reading, and the pair reads `written-sign` alone.
+    #[test]
+    fn a_reading_pair_below_a_decomposition_keeps_the_decomposition_ground() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            WRITTEN_SIGN,
+        };
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |source: &str| Term::domain_value_of(DomainKind::Float, float_sort, source);
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        let free = Symbol::constructor("c", vec![float_sort], Sort::simple("C"));
+        let mut equated = free.clone();
+        equated.attributes.equated_with_variable = true;
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let attribute = CONSTRUCTORS_UNLESS_EQUATED;
+        for (symbol, ground, readings) in [
+            (
+                equated,
+                head::ConstructorGround::AttributeOnly,
+                vec![attribute, sign],
+            ),
+            (free, head::ConstructorGround::ReadingFree, vec![sign]),
+        ] {
+            let symbol = Arc::new(symbol);
+            let of = |source: &str| {
+                Term::application(Arc::clone(&symbol), Vec::new(), vec![float(source)])
+            };
+            let (left, right) = (of("0.0"), of("-0.0"));
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            // A reader that keeps only the yes or no asks the route's ground.
+            assert!(crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), readings, "{ground:?}");
+            let apart = left
+                .apart_with(&right, &undecided)
+                .expect("apart under written-sign");
+            assert_eq!(apart.constructor_ground(), Some(ground));
+            drop(scope);
+            // The search asks the pair's reading before its reader asks the ground, so a strict
+            // run stops at the pair's.
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()));
         }
     }
 

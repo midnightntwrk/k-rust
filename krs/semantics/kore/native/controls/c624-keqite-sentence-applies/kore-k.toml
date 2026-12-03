@@ -25,11 +25,12 @@
 #   The step. go is go's left side, so go steps to c(1) and to no other (kk:t02-step-successors); no
 #   c-term is go's element by the apart axiom, so c(1) is final (kk:t06-final-configuration).
 #   The end: the finals pattern c(\dv{N}("1")). No unsettled entry bears.
-#   kore.k does not read a sentence that applies a hook beside it (kk:t193-hook-eq-user's and
-#   kk:t341-hook-eq-owise's points), and does not tell one true of the hook's value from one that is
-#   not: it answers the interim ticket KK-WAVE0-S2-HOOK-EQ (eqTicket, at iteStrict), as at every hook of
-#   the table (native/TICKETS.toml), under an expectation waiver in native/FLOW.toml citing
-#   kk:t336-ite-own-hook (native/HOOK-PLAN.md section 4 (a)), closed by KK-ITE-SENTENCE-PER-INSTANCE.
+#   kore.k reads the sentence as true of the hook's value (SINGLESA3, rule [t336-ite-sentence-true],
+#   KEQSLICE): ite{N} passes iteApp's test, the condition is Bool's literal true, the branch it chooses
+#   is X, the right side itself, and the branch not chosen is the element variable Y, one element at
+#   every valuation; so the left side is X at every valuation, the sentence adds no value, and go's step
+#   applies the hook. Before SINGLESA3 it answered the interim ticket KK-WAVE0-S2-HOOK-EQ at iteStrict
+#   (KK-ITE-SENTENCE-PER-INSTANCE).
 
 [inputs]
 DEF = { "$file" = "c624-keqite-sentence-applies.kore" }

@@ -141,6 +141,9 @@ pub(super) struct RpcService {
     /// definition is internalized once per session and warned about once
     /// (`backend::execution::value_claim_warnings`).
     warned: BTreeSet<usize>,
+    /// The refusal at the text of each definition (by address) an `execute` ran over, read once
+    /// per definition (`backend::execution::UndecidedText`, [`Self::undecided`]).
+    undecided: BTreeMap<usize, Option<k_rust::backend::execution::UndecidedText>>,
     /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
     /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
@@ -647,6 +650,7 @@ impl RpcService {
         Self {
             backend,
             warned: BTreeSet::new(),
+            undecided: BTreeMap::new(),
             reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
     }
@@ -672,6 +676,29 @@ impl RpcService {
             }
         }
         Ok(definition)
+    }
+
+    /// The refusal at the text of `definition`, the definition of `module` [`Self::ensure_module`]
+    /// selected: the first sentence of the theory's own that could leave it no model, that krust
+    /// does not decide and whose form refuses (`Backend::undecided_sentences`), read the first
+    /// time an `execute` runs over the definition and kept for the session.
+    fn undecided(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+    ) -> Result<Option<k_rust::backend::execution::UndecidedText>, RpcFault> {
+        let address = Arc::as_ptr(definition).addr();
+        if let Some(found) = self.undecided.get(&address) {
+            return Ok(found.clone());
+        }
+        let found = k_rust::backend::execution::UndecidedText::of(
+            &self
+                .backend
+                .undecided_sentences(module)
+                .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
+        );
+        self.undecided.insert(address, found.clone());
+        Ok(found)
     }
 
     /// Handle one complete JSON-RPC message. Notifications intentionally produce no response.
@@ -858,6 +885,7 @@ impl RpcService {
         };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
+        let undecided = self.undecided(module.as_deref(), &selected)?;
         let syntax = state.0;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
@@ -916,6 +944,20 @@ impl RpcService {
                 // answer the backend cannot give has, as an unsupported hook's is, its `error`
                 // naming the answer's ticket and each claim of its kind and its `term` the first
                 // of those claims' applications.
+                //
+                // A text that states a sentence of its own krust does not decide is refused at
+                // the text whatever the run reached (`execution::withheld`): only a decided "no
+                // model" stands before it, the text's answer under every reading of the
+                // sentence. Its `error` names the refusal's ticket and the sentence; no term is
+                // the refusal's.
+                if let Some(refusal) = k_rust::backend::execution::withheld(
+                    &result.contradicted_claims,
+                    undecided.as_ref(),
+                )
+                .filter(|withheld| withheld.is::<k_rust::backend::execution::UndecidedText>())
+                {
+                    return Err(RpcFault::runtime(refusal.to_string(), None));
+                }
                 if let Some(no_model) =
                     k_rust::backend::execution::NoModel::of(&result.contradicted_claims)
                 {
@@ -4178,6 +4220,75 @@ endmodule
                 && error.contains("the `total` attribute of tb")
                 && error.contains("NM.tb-eq"),
             "{error}"
+        );
+    }
+
+    /// The `execute` response for the native control `name`'s start, over a server of its text
+    /// whose default module is the control's.
+    fn whole_text_execute(name: &str) -> Value {
+        let directory = std::env::var_os("KRS_KORE_ROOT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+            })
+            .join("native/controls")
+            .join(name);
+        let text = std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
+        let start = std::fs::read_to_string(directory.join("start.kore")).unwrap();
+        let mut service = RpcService::with_backend(
+            Backend::new(&text, name.to_uppercase(), BackendOptions::DEFAULT).unwrap(),
+        );
+        let state = encode_kore(&parse_pattern(&start).unwrap()).unwrap();
+        request(&mut service, 1, "execute", json!({ "state": state }))
+    }
+
+    /// A sentence of the text's own that could leave it no model and that krust does not decide
+    /// (k-rust-a8's rule of 2026-12-02): `execute` gives no state beside it, since a theory with
+    /// no model has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)),
+    /// but the runtime error a refusal has, its `error` naming the ticket and the sentence, and
+    /// no `term`. One control of each refused form (c4053: a BOOL hook sentence false of the hook
+    /// that no rule applies; c1619: a LIST sentence of no law's form; c3573: a no-junk sentence
+    /// beside symbols written apart from every generator); the contrast c1841, whose sentence is
+    /// true of the hook, answers a state.
+    #[test]
+    fn execute_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+        use k_rust::direct_answer::tickets;
+        for (name, ticket, form) in [
+            (
+                "c4053-audit4-t340-bool-eq-false-unapplied",
+                tickets::HOOK_SENTENCE,
+                "hook-not-joined",
+            ),
+            (
+                "c1619-hookeqc-t34-list-unit-false-kept",
+                tickets::COLLECTION_SENTENCE,
+                "collection-law",
+            ),
+            (
+                "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+                tickets::NOJUNK_COUNT,
+                "nojunk-apart",
+            ),
+        ] {
+            let response = whole_text_execute(name);
+            assert!(response.get("result").is_none(), "{name}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{name}: {response:#}");
+            let error = response["error"]["data"]["error"].as_str().unwrap();
+            assert!(
+                error.starts_with("undecided text: ")
+                    && error.contains(ticket)
+                    && error.ends_with(&format!(" ({form})")),
+                "{name}: {error}"
+            );
+            assert!(
+                response["error"]["data"].get("term").is_none(),
+                "{name}: {response:#}"
+            );
+        }
+        let contrast = whole_text_execute("c1841-hookeqb-t193-bool-eq-true");
+        assert!(
+            contrast["result"]["state"].is_object(),
+            "c1841: {contrast:#}"
         );
     }
 

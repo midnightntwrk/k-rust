@@ -194,11 +194,15 @@ fn main() -> ExitCode {
         Err(error) => {
             eprintln!("error: {error}");
             // A run whose path the definition contradicts itself on answers "no model", and one
-            // whose path it may contradict itself on "possibly no model"; neither is a failure
+            // whose path it may contradict itself on "possibly no model"; one over a text that
+            // states a sentence krust does not decide is refused at the text. None is a failure
             // of krust's, and each has its own status.
-            match error.downcast_ref::<k_rust::backend::execution::NoModel>() {
-                Some(no_model) => ExitCode::from(no_model.exit()),
-                None => ExitCode::from(1),
+            if let Some(no_model) = error.downcast_ref::<k_rust::backend::execution::NoModel>() {
+                ExitCode::from(no_model.exit())
+            } else if error.is::<k_rust::backend::execution::UndecidedText>() {
+                ExitCode::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            } else {
+                ExitCode::from(1)
             }
         }
     }
@@ -291,12 +295,16 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
             })
         }
         Command::KoreGetModel(options) => kore_get_model(options).map(|()| ExitCode::SUCCESS),
-        Command::KoreImplies(options) => run_kore_measured(
-            "kore-implies",
-            options.timings.clone(),
-            options.trace_aggregate.clone(),
-            move || kore_implies(options).map(|()| ExitCode::SUCCESS),
-        ),
+        Command::KoreImplies(options) => {
+            with_readings_report("kore-implies", options.report.target(), || {
+                run_kore_measured(
+                    "kore-implies",
+                    options.timings.clone(),
+                    options.trace_aggregate.clone(),
+                    move || kore_implies(options).map(|()| ExitCode::SUCCESS),
+                )
+            })
+        }
         Command::KoreRpc(options) => run_kore_measured(
             "kore-rpc",
             options.timings.clone(),
@@ -1291,6 +1299,12 @@ struct KoreImpliesArgs {
     /// Write the JSON result to this file instead of standard output.
     #[arg(short, long, value_name = "OUTPUT_JSON")]
     output: Option<PathBuf>,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
+
+    #[command(flatten)]
+    report: ReportReadingsArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -3411,6 +3425,20 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, backend.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own that krust does not decide are read once, at the load,
+    // from the text the definition was loaded from; the run refuses at the first that refuses
+    // unless it decides that the text has no model (`execution::withheld`).
+    let main_module = backend.main_module().to_string();
+    if !syntax
+        .modules
+        .iter()
+        .any(|module| module.name == main_module)
+    {
+        return Err(format!("the compiled text has no module {main_module} to read").into());
+    }
+    let undecided = k_rust::backend::execution::UndecidedText::of(
+        &k_rust::whole_text::undecided_sentences(&syntax, &main_module, &backend),
+    );
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3463,6 +3491,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     request_literals: term.request_literals,
                     reading_mode: options.reading_mode,
                     named_readings: granted_readings,
+                    undecided,
                 },
             )?;
             let execute_seconds = started.elapsed().as_secs_f64();
@@ -3674,6 +3703,12 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own (the added modules' included) that krust does not decide,
+    // read once at the load; the run refuses at the first that refuses unless it decides that
+    // the text has no model (`execution::withheld`).
+    let undecided = k_rust::backend::execution::UndecidedText::of(
+        &backend.undecided_sentences(Some(&options.module))?,
+    );
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -3723,6 +3758,7 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     start_readings,
                     reading_mode: options.readings.mode(),
                     named_readings: granted_readings,
+                    undecided,
                 },
             )?;
             output
@@ -3888,12 +3924,42 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let antecedent_syntax = load_kore_syntax(&options.antecedent, "antecedent")?;
     let consequent_syntax = load_kore_syntax(&options.consequent, "consequent")?;
-    let (verdict, result_sort) = backend.implies_kore(
+    let (verdict, result_sort) = match backend.implies_kore_reading(
         None,
         &antecedent_syntax,
         &consequent_syntax,
         Admission::Verified,
-    )?;
+        options.readings.mode(),
+    )? {
+        // The check took no reading of a parameter a step depends on (strict mode, or an
+        // undecided parameter): no verdict is the answer, so nothing is written.
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            return Err(match points.single() {
+                Some(point) => format!(
+                    "the implication check stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+                    parameter = point.parameter_name()
+                ),
+                None => format!(
+                    "the implication check stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
+                ),
+            }
+            .into());
+        }
+        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+            // The readings the verdict rests on go to the readings report (`--report-readings`),
+            // and a reading that is not decided is also a warning, once per reading.
+            for reading in &readings {
+                if !k_rust::backend::readings::take(*reading) {
+                    continue;
+                }
+                eprintln!(
+                    "warning: the implication check took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
+                    reading.reading, reading.parameter, reading.parameter
+                );
+            }
+            value
+        }
+    };
     let output = k_rust::backend::implication::cli_output(
         &antecedent_syntax,
         &consequent_syntax,

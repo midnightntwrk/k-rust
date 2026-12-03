@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c4461-singlesb-t836-a-beside-t210 (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4461-SINGLESB-T836-A-BESIDE-T210"
+argument = '''
+The text (a bare line number is a line of c4461-singlesb-t836-a-beside-t210.kore), hand-written, with
+no K-shaping: at the one sort SortS{}, constants a, b and e and a binary symbol k, with no attribute
+(:4-7); unary symbols f and g, each with function{}() alone (:8, :9). :11-13 are one-value sentences
+of a, b and e (introduction-to-matching-logic.tex:960-964); :15 states that a and e share no element
+(tex:732-736). f has no written one-value sentence. e1 (:17) is f(X0) = \and(\bottom, \top) and e2
+(:19) is f(X0) = b, each where X0 is in a, neither with a mark. :21 and :22 are g(X0) = a and
+g(X0) = e where X0 is in a, each with owise{}(). No rewrite axiom. The start is k(f(a), g(a)).
+At f(a). e1 and e2 both have 50 and neither has a sibling of a smaller number
+(kk:t12-eq-priority-owise [ruling.kore]), so both apply at a's element: f(a) is the empty set by e1,
+whose right side denotes nothing by its own form (kk:t128-eq-rhs-bottom), and b's set by e2, which
+:12's at-least part gives an element. No set is both empty and non-empty:
+kk:t836-written-facts-no-denotation's clause (a') (its reason (4a')). Only the at-least part of :12
+is used, which stands under each reading of kk:t400-ctor-functional, and neither equation is
+non-executable or a simplification, so it rests on no reading.
+At g(a). As in native/controls/c4460-singlesb-t836-c-beside-t210: g's two owise equations both apply
+at a and state a's set and e's set, apart by :11, :13 and :15: kk:t210-eq-several-owise [ruling]
+(settled) states the no model.
+The end. Both entries state that the text has no model (k-rust-a8's ruling of 2026-12-02 06:50 and
+AUDIT13: the union of the ids of every entry whose statement denies the text a model met in one
+run), so the end is nomodel of {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation},
+compared as a set. No `defaults`.
+What this control kills. The mutation t836-empty-tie-unnamed (the rule t836-empty-tie-no-model
+removed: the tie's no model is unnamed, the interim one): beside g(a)'s named no model the run
+answers nomodel of kk:t210-eq-several-owise alone (the named over the unnamed, worseEv), a
+different id set, so a different value. f carries no written one-value sentence, so clause (c)'s
+rule (t836-empty-beside-written-one-value) does not name f(a) here, and the kill is the tie's alone.
+'''
+
+[[end]]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]
