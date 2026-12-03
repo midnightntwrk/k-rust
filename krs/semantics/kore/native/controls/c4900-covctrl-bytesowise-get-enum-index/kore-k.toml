@@ -35,9 +35,11 @@
 #   another shape than its two rules take, and answers by BYTESOWISE's [owise] (kore.k, the comment after
 #   [t177-substr-stated-no-value]): h2Open(ticketUnbuilt()), unsupported("KK-WAVE0-S2-UNBUILT"), no value.
 #   That ticket is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the
-#   end below, never another value. Removing that [owise] (mutation bytesowise-get-owise-dropped) leaves
-#   bGetDom without a value at that list and the run stuck: a survivor that needs a killer, precision-only
-#   (a ticket and a stuck run are both no value; k-rust-a8's Q1 of 2026-12-04).
+#   end below, never another value. Narrowing that [owise] to the empty list (mutation
+#   bytesowise-get-owise-dropped) leaves bGetDom without a value at that list and the run stuck there
+#   (measured, kink-flow d3137a3b2b: the mutant's indeterminate leaf holds that bGetDom application): a
+#   survivor that needs a killer, precision-only (a ticket and a stuck run are both no value; k-rust-a8's
+#   Q1 of 2026-12-04).
 
 [inputs]
 DEF = { "$file" = "c4900-covctrl-bytesowise-get-enum-index.kore" }
