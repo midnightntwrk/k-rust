@@ -1510,6 +1510,27 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection over KItem, counts as at KItem (rule listhole-nojunk-coll-alone); the end nomodel stands, reached once a model check decides it"
 
+# SINGLEWIT (k-rust-a8's NJALONE review, its CONDITION; measured at kdsinglewit b11a03a2db, krust
+# 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
+# cut only where every binder over a restricted sort is witnessed (rule singlewit-nojunk-read-witnessed):
+# these two texts have no model, and main answered a value at each (c4660 d at 9d214cd2c3, c4661's text
+# c(na) at def 75039bd310); kdsinglewit answers the ticket, no value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4660-singlewit-read-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS: f's second equation's premise, not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule, a positive-position exists being kept only where a term witnesses it); the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4661-singlewit-multisort-read-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: c4660's question on the multi-sort path (A and B on a cycle, msReads' njReadForms at each sort of the cut): the premise's exists over A is in positive position with no term witness, so the cut is not taken (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule); the end nomodel stands, reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml"
