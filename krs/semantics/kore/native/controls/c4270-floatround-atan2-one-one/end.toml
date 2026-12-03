@@ -23,9 +23,9 @@ total and the text writes no one-value fact of it, so whether at2(1.0, 1.0) has 
 kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided rest: the application stays a
 residual, c(at2(1.0, 1.0)) under its definedness; not the datum.
 The strict end: open on kk:t532-float-atan2 (its point irrational-angle).
-What kore.k answers: rule t532-irrational-angle-rounding-unread, ticketFloatPointUnread, the ticket main's
-kore.k already gave at (1.0, 1.0) (fAtan2By's last rule) and the one fPart gives at logFloat(2.0), under the
-FLOW.toml expectation waiver. What this control tells: under t532-irrational-angle-rest-taken the
+What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule
+t532-irrational-angle-nearest-even, the host's atan2Float(1.0, 1.0) at binary64, the pinned [default_end]
+(no waiver). What this control tells: under t532-irrational-angle-rest-taken the
 residual above, a value of another kind than the datum, so the control kills it by value.
 '''
 

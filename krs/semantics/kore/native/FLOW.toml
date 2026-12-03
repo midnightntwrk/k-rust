@@ -16,20 +16,10 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 # oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here before;
 # README.md, "The kink flow"). assume_joined names the undecided findings below, each an overlap
 # whose conditions cannot both hold, which kink's check does not refute because it does not unfold
-# the functions the guards call:
-#   worseEv (kore.k, section 7): the rank rules `worseEv(E1, E2) => E1 requires evRank(E1) >Int
-#     evRank(E2)` and `=> E2 requires evRank(E1) <Int evRank(E2)` against the two ticket rules
-#     `worseEv(evStop(unsupported(T1)), evStop(unsupported(T2)))` (guards ticketBefore(T1, T2) and
-#     its negation). Where the ticket rules match, both operands are evStop(unsupported(_)), and
-#     evRank(evStop(A)) is 5 wherever isUnsupported(A) holds, which it does of every unsupported(_):
-#     the ranks are equal, so neither strict comparison holds and the overlap is empty. (The same
-#     pairs stood unassumed under main's earlier ticket guards, `T2 <String T1` and its negation;
-#     CTORPREM2's ticketBefore changed the sentences and so the names.)
-#   collRestOf (kore.k, collRestBy, lane COLLRESID): `collRestOf(evCollRest, ...)` and
-#     `collRestOf(evCollHeld, ...)` against `collRestOf(E, _, _, _) => E requires notBool
-#     collKept(E)`. collKept(E) is `E ==K evCollRest orBool E ==K evCollHeld`, true at both
-#     constants, so the third rule's guard is false exactly where the first two match: the overlap
-#     is empty, and the third rule is the other two's complement.
+# the functions the guards call. (CRITPAIR5 dropped the worseEv rank-against-ticket and collRestOf
+# entries: the ticket rules now require evRank(E1) ==Int evRank(E2) and collRestOf's constant rules
+# collKept of their own constant, each a tautology at its site, so the check refutes those overlaps
+# as written.)
 #   mintOp (kore.k, MINTWIDTH's t828 signed division): rule t828-mint-signed-division-negative,
 #     `mintOp(H, N, X, Y) => mintSDivNeg(...) requires isMintSDiv(H) andBool Y =/=Int 0 andBool
 #     mintSignedNeg(N, X, Y)`, against the general rule `mintOp(H, N, X, Y) => mint2(H, N, X, Y)
@@ -41,12 +31,6 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 #     unfolding either function, and the general rule is the complement of this rule and the
 #     mintDivZero rule.
 assume_joined = [
-  # worseEv: rank rules against the ticket rules
-  "root:id:15c0fefaa72fa6668284175d6bdb9e41f383c2feb7ec86e05471aa2ce935c3d2,id:83eb9b81970194828735821c5fddd65e236c65bea3f1f1da47f9f250d508a71b#db0116ec171fa424f273e62a1ffc55bd",
-  "root:id:2fa2c852d5f5273775ddb28f331a3b5f9eab7cd50679bc28f1847f5a9474a27f,id:c88723750607bbc2ce3aa1d40dc2b4c4cf897a91f44d4c66f66b52e9556dba18#502ea39ecf2bb62e43cf27a73d1d1942",
-  # collRestOf: the two constant rules against the complement rule
-  "root:id:8d46459231c12a1d09462c8c48d1019ca0088aaf8c9153f37ebe0b7c3e546011,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#d12c80baec6dfeb7eb5adc1ec9edba7c",
-  "root:id:af106cfb26ce6e90e81b0d9f23daa3733baa6b3f2320772c4f0eab7d3d382fcb,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#f552ab33fd98c3d49b2ea3f65d0a05f4",
   # mintOp: the t828 signed-division rule against the general rule, its complement
   "root:KORE-NATIVE.t828-mint-signed-division-negative,id:7287e74a82f6caf55d4eb24ef79144b3faa70912ff4eac4d3cf8a92d90ec0560#a83d4fe3202a4ca404765d894b0eb680",
 ]
@@ -325,23 +309,11 @@ reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y wit
 # declaration readings t725-total-declared and t532-quarter-turn-declared), whose datum it cannot
 # compute (krust evaluates none of these hooks, NOT_EVALUATED, and K has no transcendental
 # function), so it answers the ticket of the FLOAT points it does not read, as at logFloat(2.0).
-# `reaches` is that ticket, by krust 48414cea98 krun of kore.k at kdfloatround (FLOATROUND2) and
-# answer.ts. The waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3938-floatnan4-exp-number-not-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t725 (4), (6) under the decided nearest-even, carried to a text that does not declare ex total by k-rust-a8's FLOAT-rounding ruling: ex(1.0) is e rounded to binary64, so c(ex(1.0)) => d gives {d}; kore.k routes the point to nearest-even (rule t725-nonzero-rounding-unread) and cannot compute the datum, so it answers the ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3937-floatnan3-atan2-quarter-turn-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k routes the quarter turn to nearest-even (rule t532-irrational-angle-rounding-unread) and cannot compute the datum, so it answers the ticket"
+# FLOATSUP (2026-12-03, after e1's INTEG11): krust evaluates exp, sin, cos, atan and atan2 at the
+# nearest datum, and kore.k takes the host's datum at binary64 (rules t725-nonzero-nearest-even and
+# t532-irrational-angle-nearest-even), so c3938 and c3937 equal their default ends (krust at main
+# f9e2574b24 krun of kore.k at kdfloatsup 76d7e3f097, desktop, answer.ts --expect): their waivers
+# are gone.
 
 # KDRENAME3: c3624 pinned an equation's priority string with an escape at the rule attribute's
 # ticket, KK-WAVE0-S2-ATTR. Since lane SINGLESA kore.k decodes the literal once and reads its string
@@ -1197,53 +1169,19 @@ reason = "t537 makes Rat2Float the one float of the format nearest the rational,
 # waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
 # (c4271's waiver is gone since FLOATROUND2: isNaN reads an unnamed-datum NaN result back as the NaN of
 # its format, rule t141-isnan-unnamed-nan-true, and c4271 reaches its end.)
+# FLOATSUP (2026-12-03, after e1's INTEG11): krust evaluates exp, sin, cos, atan and atan2 at the
+# nearest datum, and kore.k takes it at binary64 (rules t725-nonzero-nearest-even,
+# t532-irrational-angle-nearest-even): c4266-c4270 equal their default ends (krust at main f9e2574b24
+# krun of kore.k at kdfloatsup 76d7e3f097, desktop, answer.ts --expect), and their waivers are gone.
+# c4265's stays: krust still evaluates no FLOAT.log (crates/k-rust-backend/src/builtin/evaluated.rs,
+# NOT_EVALUATED), so kore.k still answers the point ticket there (same run).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4265-floatround-log-two/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t824-float-log-tan-asin-acos-operands"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "ln 2 is irrational and t824's decided nearest-even gives the datum nearest it: the default end is c(0.69314718055994528622676398299518041312694549560546875p53x11); kore.k computes no logarithm and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4266-floatround-exp-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "e is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(2.718281828459045090795598298427648842334747314453125p53x11); kore.k computes no exponential and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4267-floatround-sin-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "sin 1 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.8414709848078965048756572286947630345821380615234375p53x11); kore.k computes no sine and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4268-floatround-cos-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "cos 1 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.540302305868139765010482733487151563167572021484375p53x11); kore.k computes no cosine and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4269-floatround-atan-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "arctan 1 = pi/4 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.78539816339744827899949086713604629039764404296875p53x11); kore.k computes no arctangent and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4270-floatround-atan2-one-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "atan2Float(1.0, 1.0) is pi/4 under either order, irrational, and t532's decided nearest-even at irrational-angle gives the datum nearest it: the default end is c(0.78539816339744827899949086713604629039764404296875p53x11); kore.k computes no arctangent and answers the point ticket"
+reason = "ln 2 is irrational and t824's decided nearest-even gives the datum nearest it: the default end is c(0.69314718055994528622676398299518041312694549560546875p53x11); kore.k computes no logarithm (krust evaluates no FLOAT.log) and answers the point ticket"
 
 # e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
 # unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when
@@ -1477,18 +1415,34 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: since OVLINJ the listed inj{Int, Exp} is a generator (k-rust-a8's ruling of 2026-12-03 20:10) and Exp's count holds, but plusExp's written one-way injectivity is equated by the overload axiom, and an overload equality counts as equating for ONEWAY (k-rust-a8, 2026-12-03), so the read forms are not covered (measured at kdovlinj 766f0fce02, and again at the RESTACK12 merge 2e9293dd34). The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute) since C1616END (k-rust-a8's ruling of 2026-12-03: the overload axiom and plusExp's injectivity are both written, and plusInt(1, 2) = plusInt(2, 1)), so the ticket stands against a no-model end, no value answered; closed forward"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, desktop krust 48414cea98, answer.ts --expect; KK-WHOLETEXT-NOJUNK-READS before): plusExp's written injectivity (kore.txt:116) and the read overload equality (:130) both hold at plusExp(inj(1), inj(2)), and kore.k does not decide whether they leave a model (rule t330-written-no-confusion-holds). The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute) since C1616END (plusInt(1, 2) = plusInt(2, 1)), so the ticket stands against a no-model end, no value answered; closed when kore.k decides that point"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF (T330FIX, measured at kdt330fix c3a4b18fa7, answer.ts --expect): c1616's text without Exp's no-junk axiom, so no whole-text ticket stands; plusExp's written injectivity and the read overload equality both hold at the start, and kore.k does not decide whether they leave a model. The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute); the ticket stands against it, no value answered. The mutation t330fix-narrowing-restored answers the value inj(3) here (its killer)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4510-c1810end-t330-written-overload-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; {inf}, its end, before): capGas's injectivity is written (:18) beside the read overload equality (:24), and kore.k does not decide whether the two leave a model, though here they do (end.toml's one-element model), so the end's value inf is implied and this is a value-to-ticket flip (for k-rust-a8). t330-distinct-taken's kill is unchanged: its mutant reads no overload equality, so no ovlFnHead is recorded and it answers {capGas(inj(z))} against the end {inf}"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1810-kdoverload-t330-capgas-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason ="KK-WHOLETEXT-NOJUNK-ALONE: since OVLINJ the listed inj{N, Gas} is a generator and Gas's count holds, but capGas's written one-way injectivity is equated by the overload axiom (ONEWAY), so Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS; that sentence is at N through its listed inj{N, Gas}, so N's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02). The partner capN is injective (N holds z alone), so no overload no-model follows and the ticket is the right one"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before): capGas's written injectivity (:90) and apartness from inf (:92) beside the read overload equality (:132) at the start capGas(inj(z)), which kore.k does not decide. The end is nomodel(kk:t836-written-facts-no-denotation) since C1810END, so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
@@ -1496,7 +1450,7 @@ program = "native/controls/c1811-kdoverload-t330-capn-not-redefined/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); capN is injective, so no overload no-model follows"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
@@ -1504,7 +1458,7 @@ program = "native/controls/c1812-kdoverload-t330-capgas-uncovered/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); capN is injective, so no overload no-model follows"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"

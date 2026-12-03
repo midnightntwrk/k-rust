@@ -18,8 +18,8 @@ J = -52; I * 5^52 = 8414709848078965048756572286947630345821380615234375, 52 dig
 {c(0.8414709848078965048756572286947630345821380615234375p53x11)}, the pinned [default_end].
 The end under t725's reading unnamed (one Float none names): {c(sn(1.0))}; not the datum.
 The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
-What kore.k answers: rule t725-nonzero-rounding-unread, ticketFloatPointUnread, as at logFloat(2.0), under
-the FLOW.toml expectation waiver. What this control tells: under t725-unnamed-taken and
+What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule t725-nonzero-nearest-even, the
+host's sinFloat(1.0), the pinned [default_end] (no waiver). What this control tells: under t725-unnamed-taken and
 t725-total-builtin-total-taken, {c(sn(1.0))}, a value, not the datum.
 '''
 

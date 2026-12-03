@@ -3416,7 +3416,12 @@ fn chain_completion_output<K: WireKore>(
         .pattern
         .term
         .sort();
-    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    let (diagnostics, mut readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    // The completion holds under the readings its path's steps took and those counting its last
+    // step's state took (`ChainCompletion::readings`), listed together, sorted, each once.
+    readings.extend(readings_output(found.readings));
+    readings.sort();
+    readings.dedup();
     Ok(super::ChainCompletionOutput {
         steps: found
             .steps
