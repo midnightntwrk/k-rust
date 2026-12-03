@@ -6876,3 +6876,27 @@ misunderstanding = "A read one-way sentence at a no-junk sentence's sort S, \\im
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)'''
   replace = '''    => false andBool njOneWayFree(Fu, F)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)'''
+
+[[mutation]]
+id = "wtbase2-nojunk-base-carrier-dropped"
+misunderstanding = "A no-junk sentence's generator, valued at every argument, is taken to be no base wherever it has an argument, as if an argument sort other than S could have no element in some model. Against kk:t192-sort-no-constructor (1), settled: every carrier is non-empty, so the generator's value at an element of each argument sort is an element of S in every model of the other sentences, which is k-rust-a8's condition (CONDNFNARROW: S known to keep an element); rule t423-condnf-nojunk-base-carrier (kore.k section 5b, WTBASE2). The edit makes that rule answer false (false andBool its body, every variable still used). Expected killer: native/controls/c1250-kdt764val-t764-rest-pair (Array's no-junk sentence, arr at (List, Int, KItem), KItem built only by an injection): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-BASE. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it. Not run (ruling 2)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> T =/=K S andBool njArgsIn(S, Xs)'''
+  replace = '''=> false andBool T =/=K S andBool njArgsIn(S, Xs)'''
+
+[[mutation]]
+id = "wtbase2-nojunk-alone-self-dropped"
+misunderstanding = "Another unread no-junk sentence Q at a no-junk sentence P's sort S (a generator of Q takes S) is taken to leave P undecided at the whole-text check even where Q is itself consistent by form with no exception (a base, no over-count, its read forms covered, no other unread sentence at its sort). Against the joint restriction argued at rule wtbase2-nojunk-alone-self (kore.k section 5, WTBASE2): restricting S to P's generators' image breaks at most such Q's, and each Q's own set-aside argument then applies to the restricted model, touching nothing at S, so P denies no model the others leave (the set-aside argument of [t423-condnf-nojunk-apart], k-rust-a8's rulings of 2026-12-02 05:45 Q2 and on HOOKSUP2). The edit makes the exception false (false andBool wtNjSelf, every variable still used). Expected killer: native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits (Cmd's no-junk sentence beside YCell's, whose y takes Cmd), with native/controls/c1903-kdcoll-t39-cell-elem-frame (XCell's beside S's, whose r takes XCell): kore.k answers their value ends, the mutant KK-WHOLETEXT-NOJUNK-ALONE. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): a ticket in place of a value, never another value. Not run (ruling 2)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),'''
+  replace = '''andBool notBool (false andBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q)),'''
+
+[[mutation]]
+id = "wtbase2-nojunk-at-sort-var-dropped"
+misunderstanding = "A sentence with a sort variable in some element's sort is taken to be at every no-junk sentence's sort S, even where no instance of that element sort can be S (a sort application of another head, MInt{W} at a plain S), as kore.k's no-junk readers took it before WTBASE2. Against rule wtbase2-nojunk-at-sort-var (kore.k section 5b): a sentence with sort variables holds where each instance holds, an instance of a sort application keeps its head, so no instance of such a sentence has an element at S and restricting S's carrier leaves each instance's truth as it was. The edit restores the old test beside the new one (orBool termSortVars(P) =/=K .Set). Expected killer: native/controls/c3653-param6-t296-no-width-schema (MINT's one-value schemas at MInt{W} beside S's no-junk sentence): kore.k answers its value end d, the mutant KK-WHOLETEXT-NOJUNK-READS. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): a ticket in place of a value, never another value. Not run (ruling 2)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)'''
+  replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P) orBool termSortVars(P) =/=K .Set'''
