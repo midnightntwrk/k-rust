@@ -84,8 +84,41 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     // such sentence, so the block holds only what the declarations give (one way at a symbol
     // of no argument).
     let mut stated_block: Option<usize> = None;
-    let rendered = rendered
-        .lines()
+    // `SymbolAttributes::class_apart_from_injections`, added later (kk:t401 over a bounded
+    // anywhere class, a8 Q3 of 2026-12-03): its unset block (no source, no reading) is left
+    // out, all seven lines; no symbol of these pins' definitions heads an anywhere equation, so
+    // the block is unset at every symbol. A set block (a source or a reading) still moves the
+    // pin.
+    const UNSET_CLASS_APARTNESS: [&str; 7] = [
+        "class_apart_from_injections: ClassApartness {",
+        "sources: {},",
+        "readings: ValueReadings {",
+        "production_value: false,",
+        "functional_axiom: false,",
+        "},",
+        "},",
+    ];
+    let lines = rendered.lines().collect::<Vec<_>>();
+    let mut kept = Vec::with_capacity(lines.len());
+    let mut index = 0;
+    while index < lines.len() {
+        let unset_block = lines
+            .get(index..index + UNSET_CLASS_APARTNESS.len())
+            .is_some_and(|block| {
+                block
+                    .iter()
+                    .zip(UNSET_CLASS_APARTNESS)
+                    .all(|(line, expected)| line.trim() == expected)
+            });
+        if unset_block {
+            index += UNSET_CLASS_APARTNESS.len();
+        } else {
+            kept.push(lines[index]);
+            index += 1;
+        }
+    }
+    let rendered = kept
+        .into_iter()
         .filter(|line| {
             let indent = line.len() - line.trim_start().len();
             if let Some(opened) = stated_block {
