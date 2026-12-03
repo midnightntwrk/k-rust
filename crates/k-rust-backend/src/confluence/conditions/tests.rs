@@ -679,8 +679,60 @@ const INTEGER_ELEMENT_DEFINITION: &str = r#"
   hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add")]
   axiom{R} \exists{R}(Result:SortInt{},
       \equals{SortInt{}, R}(addInt{}(A:SortInt{}, B:SortInt{}), Result:SortInt{})) [functional{}()]
+  hooked-symbol maxInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.max")]
+  axiom{R} \exists{R}(Result:SortInt{},
+      \equals{SortInt{}, R}(maxInt{}(A:SortInt{}, B:SortInt{}), Result:SortInt{})) [functional{}()]
 endmodule []
 "#;
+
+/// The lone positive `\equals(t, u)` names each atom of several elements once across both sides,
+/// counting atoms, not subterms (a8 2026-12-03, Q19): two distinct atoms are two choices of one
+/// valuation whatever subterms they share, since each occurrence of a subterm of several elements
+/// ranges on its own (application is pointwise per argument). `\equals(h(f(c)), h(f(c) +Int 1))`
+/// beside `h(f(c) +Int 1) <Int h(f(c))` required true, `f(c)` inside both atoms, is refuted by
+/// the check asking nothing, and records nothing in a default scope. The contrasts, which the
+/// check does not refute and a default scope refutes recording `one-value`:
+/// - one atom on both sides: `\equals(h(f(c)) +Int 1, h(f(c)))` holds at `h(f(c))` all of Int;
+/// - an atom inside a range fact's application: `\equals(maxInt(f(c), g(t)), f(c) +Int -1)`
+///   holds at `f(c)` = `g(t)` = all of Int, though `maxInt(x, y) >= x` of one valuation refutes
+///   it: the range fact relates the two atoms, so `f(c)` counts twice.
+#[test]
+fn a_lone_positive_equals_counts_atoms_not_shared_subterms() {
+    use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let a = "f{}(c{}())";
+    let b = r#"g{}(\dv{SortTok{}}("t"))"#;
+    let equals = |left: &str, right: &str| Predicate::Equals(term(d, left), term(d, right));
+    let plus = |left: &str, right: &str| format!("addInt{{}}({left}, {right})");
+    let ha = format!("h{{}}({a})");
+    let hb = format!("h{{}}({})", plus(a, &int("1")));
+    let shared = vec![equals(&ha, &hb), required(d, "ltInt", &hb, &ha, true)];
+    let contrasts = [
+        vec![equals(&plus(&ha, &int("1")), &ha)],
+        vec![equals(
+            &format!("maxInt{{}}({a}, {b})"),
+            &plus(a, &int("-1")),
+        )],
+    ];
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &shared), "a shared subterm");
+    for conjuncts in &contrasts {
+        assert!(!contradictory(d, conjuncts), "{conjuncts:?}");
+    }
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &shared), "a shared subterm");
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for conjuncts in &contrasts {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, conjuncts), "{conjuncts:?}");
+        assert!(scope.readings().contains(&ONE_VALUE), "{conjuncts:?}");
+    }
+}
 
 /// Asserts that `conjuncts(key)` is refuted only where `key` denotes at most one element: not in
 /// the critical-pair check (`ReadingScope::withholding_outside_runs`) at `f(c)`, resting on

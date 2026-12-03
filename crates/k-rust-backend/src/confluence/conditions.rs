@@ -121,10 +121,13 @@
 //!   ML `\equals(t, u)` instead, over terms that may denote several elements, every other
 //!   conjunct it reads holding of every element (a comparison required true or false, or a
 //!   statement over terms of one element), its terms shown defined, and, for the linear
-//!   arithmetic, each subterm of several elements named once in it (in both sides of the
-//!   `\equals` together). The `\not` then fails at one element, the value of one valuation; the
-//!   `\equals`, two equal nonempty sets, meets at one element, the value of `t` at one valuation
-//!   and of `u` at another over different subterms, so of both at their union. Every other
+//!   arithmetic, each subterm of several elements named once in a `\not`, and each atom of
+//!   several elements once in both sides of the `\equals` together (the operands of an
+//!   `INT.abs`, `INT.min` or `INT.max` atom counted too, which its range facts relate to it;
+//!   distinct atoms may share subterms: each occurrence ranges on its own). The `\not` then
+//!   fails at one element, the value of one valuation; the `\equals`, two equal nonempty sets,
+//!   meets at one element, the value of `t` at one valuation of its atoms and of `u` at one of
+//!   its own, over different atoms, so of both at their union. Every other
 //!   conjunct holds there, so a refutation of one valuation refutes the conjunction over any
 //!   number of elements: `\not(K <Int 5)` beside `K <Int 3` required true, and `\equals(K, L)`
 //!   beside `L <Int K` required true (what `K ==Int L` required true simplifies to);
@@ -784,8 +787,13 @@ fn one_element_asking_nothing(term: &Term) -> bool {
 ///   each subterm that may denote several elements at most once, so that each element of the
 ///   term is the value of one valuation of those subterms: application is pointwise, each
 ///   occurrence ranging on its own (`\not(K ==Int K +Int 0)` holds of a `K` of two elements,
-///   `K - K` of one valuation is 0). For an `\equals` this also makes its sides share no such
-///   subterm, so a valuation of `t`'s and one of `u`'s combine into one. The integer bounds read
+///   `K - K` of one valuation is 0). For an `\equals`, its two sides together name each *atom*
+///   that may denote several elements at most once ([`atoms_named_once`], a8 2026-12-03, Q19):
+///   the atoms are the refuter's variables, so a valuation of `t`'s atoms and one of `u`'s
+///   combine into one; distinct atoms sharing a subterm (`h(f(c))` and `h(f(c) +Int 1)`) are
+///   two independent choices, as each occurrence of a subterm of several elements is. The
+///   refuter relates two atoms by no fact but the range facts of an `INT.abs`, `INT.min` or
+///   `INT.max` atom about its operands' atoms, which are counted as occurrences. The integer bounds read
 ///   one key, named once by its comparison, and need no such test; they take no `\equals` as
 ///   witness (a8's approval is for the linear reader; they read an `\equals` only against an
 ///   integer literal, which forces its key to one element anyway);
@@ -822,13 +830,68 @@ fn lone_witness_terms(
     };
     let named_once = match witness {
         Predicate::Not(inner) => !pointwise || names_each_once(inner, &one),
-        Predicate::Equals(..) => pointwise && names_each_once(witness, &one),
+        Predicate::Equals(left, right) => {
+            pointwise && atoms_named_once(definition, &[left, right], &one)
+        }
         _ => false,
     };
     if !named_once {
         return BTreeSet::new();
     }
     terms.into_iter().collect()
+}
+
+/// Whether the integer terms `sides` together name each atom of their linear forms ([`linear`])
+/// that `one` does not hold of at most once, counting an occurrence wherever the linear reader
+/// reads one, before coefficients add up or cancel (`f(c) +Int 1` beside `f(c)`, or `K +Int K
+/// *Int -1`, name `f(c)` and `K` twice). The atoms are the refuter's variables: a fact the
+/// linear reader takes about an atom is read from the conjuncts, or it is a range fact
+/// ([`Differences::range_facts`]); the conjuncts hold at every element where a lone witness is
+/// read, and the only range facts that relate two atoms bound an `INT.abs`, `INT.min` or
+/// `INT.max` application by the atoms of its operands. So the operands of such an application
+/// are counted as occurrences too (`maxInt(S, R)` beside `S -Int 1` names `S` twice), and two
+/// distinct atoms are otherwise independent, whatever subterms they share: application is
+/// pointwise per argument, so each occurrence of a subterm of several elements ranges on its
+/// own, and `g(s) +Int h(s)` is `{x + y : x in g(s), y in h(s)}` (a8 2026-12-03, Q19).
+fn atoms_named_once(
+    definition: &BackendDefinition,
+    sides: &[&Term],
+    one: &dyn Fn(&Term) -> bool,
+) -> bool {
+    fn count(definition: &BackendDefinition, term: &Term, counts: &mut FxHashMap<Term, usize>) {
+        if integer(definition, term).is_some() {
+            return;
+        }
+        let atom = |counts: &mut FxHashMap<Term, usize>| {
+            *counts.entry(term.clone()).or_default() += 1;
+            if let Some(("INT.abs" | "INT.min" | "INT.max", operands)) = hooked(term) {
+                for operand in operands {
+                    count(definition, operand, counts);
+                }
+            }
+        };
+        match hooked(term) {
+            Some(("INT.add" | "INT.sub", [left, right])) => {
+                count(definition, left, counts);
+                count(definition, right, counts);
+            }
+            Some(("INT.mul", [left, right]))
+                if linear(definition, left).mentioned.is_empty()
+                    || linear(definition, right).mentioned.is_empty() =>
+            {
+                count(definition, left, counts);
+                count(definition, right, counts);
+            }
+            _ => atom(counts),
+        }
+    }
+    let mut counts = FxHashMap::default();
+    for side in sides {
+        count(definition, side, &mut counts);
+    }
+    counts
+        .into_iter()
+        .all(|(atom, occurrences)| occurrences == 1 || one(&atom))
 }
 
 /// Whether the terms of `predicate` name each subterm `one` does not hold of at most once, across
@@ -2399,6 +2462,10 @@ impl Differences {
 
     /// The range facts of the atoms (module documentation): each holds wherever its atom is
     /// defined, and every atom here occurs in a constraint that holds only where it is defined.
+    /// A fact relating two atoms holds of one valuation only where the atoms are read at related
+    /// elements, so a lone `\equals` witness counts the related atoms as occurrences
+    /// ([`atoms_named_once`]): a fact added here that relates atoms otherwise must be counted
+    /// there too.
     fn range_facts(&mut self, definition: &BackendDefinition) {
         let misread = super::switches::active().misread_range_fact;
         let lowest = BigInt::from(if misread { 1 } else { 0 });
