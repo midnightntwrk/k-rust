@@ -2298,6 +2298,12 @@ pub struct TermAttributes {
     /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
     /// Set only by `Term::allocate`, from the kind (`rigidity_reading`).
     rigidity_reading: bool,
+    /// Some set in this term holds an element at a `SET.Set` sort whose element symbol has a
+    /// value at an element only under the reading `hook-carries` of hook-at-declared-sort
+    /// ([`SetSortKind::element_open_point`]), so that a value claim the term carries rests on
+    /// that reading too ([`TermAttributes::value_claimed`]). Set only by `Term::allocate`, from
+    /// the kind (`element_value_reading`).
+    element_value_reading: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -2329,6 +2335,7 @@ impl Default for TermAttributes {
             hookless_literal: false,
             reading_float: false,
             rigidity_reading: false,
+            element_value_reading: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -2341,11 +2348,12 @@ impl Default for TermAttributes {
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
 /// already holds (a chain of conjunctions would print it again at every level), and
-/// `text_separation`, bits of sort hashes that the kind gives.
+/// `text_separation`, bits of sort hashes that the kind gives. `element_value_reading` is
+/// printed only where it holds, so a term holding no such set prints as before the field.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("TermAttributes")
+        let mut debug = formatter.debug_struct("TermAttributes");
+        debug
             .field("variables", &self.variables)
             .field("evaluated", &self.evaluated)
             .field("value_claimed", &self.value_claimed)
@@ -2359,7 +2367,11 @@ impl fmt::Debug for TermAttributes {
             .field("has_macro_or_alias", &self.has_macro_or_alias)
             .field("hookless_literal", &self.hookless_literal)
             .field("reading_float", &self.reading_float)
-            .field("rigidity_reading", &self.rigidity_reading)
+            .field("rigidity_reading", &self.rigidity_reading);
+        if self.element_value_reading {
+            debug.field("element_value_reading", &self.element_value_reading);
+        }
+        debug
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -2405,9 +2417,37 @@ impl TermAttributes {
     /// claim rests on the reading, and this asks it in the reader's scope
     /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
     /// strict run halts, and work that must hold in every reading withholds the claim.
+    ///
+    /// Likewise a set holding an element at a `SET.Set` sort whose element symbol has no
+    /// written one-value sentence (F1) has a value only under the reading `hook-carries` of
+    /// hook-at-declared-sort ([`SetSortKind::element_open_point`]): where the term holds one,
+    /// the claim rests on that reading, asked as the definedness walk asks it at the same set
+    /// (`definedness::element_value_stated`): a default run takes and records it, and strict
+    /// work and work that takes no reading withhold the claim, leaving the set's definedness to
+    /// the walk's one opaque `\ceil`.
     pub fn value_claimed(&self) -> bool {
         self.value_claimed
             && (!self.rigidity_reading || crate::open_point::rests_on_functional_axiom())
+            && (!self.element_value_reading || crate::definedness::element_value_stated())
+    }
+
+    /// Whether the term holds a set whose value rests on the reading `hook-carries` of
+    /// hook-at-declared-sort (`element_value_reading`), so that [`Self::value_claimed`] and
+    /// [`Self::constructor_like_claimed`] ask that reading.
+    pub(crate) fn rests_on_element_value_reading(&self) -> bool {
+        self.element_value_reading
+    }
+
+    /// Whether `constructor_like` holds as a claim about the value the term denotes: that it is
+    /// defined and apart from every other constructor-like term's. The stored mark is that
+    /// claim under the reading `hook-carries` of hook-at-declared-sort where the term holds a
+    /// set whose value rests on it (`element_value_reading`); there the reading is asked in the
+    /// reader's scope as [`Self::value_claimed`] asks it: a default run takes and records it,
+    /// strict work and work that takes no reading withhold the claim. A reader that concludes
+    /// a definedness or a disequality from the mark reads this.
+    pub fn constructor_like_claimed(&self) -> bool {
+        self.constructor_like
+            && (!self.element_value_reading || crate::definedness::element_value_stated())
     }
 
     /// Whether `definedness::ceil_term` of this term is empty for every definition, by
@@ -4387,6 +4427,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.hookless_literal = holds_hookless_literal(kind);
     attributes.reading_float = holds_reading_float(kind);
     attributes.rigidity_reading = rigidity_reading(kind);
+    attributes.element_value_reading = element_value_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -4731,6 +4772,21 @@ fn rigidity_reading(kind: &TermKind) -> bool {
     fold_children(kind, own, |found, child| {
         found || child.attributes().rigidity_reading
     })
+}
+
+/// The `element_value_reading` attribute of a node with this kind: whether the node is a set
+/// holding an element at a sort whose element symbol has a value only under the reading
+/// `hook-carries` ([`SetSortKind::element_open_point`]; the condition under which the
+/// definedness walk declines such a set, `definedness::ceil_term_node`), or some child's, or
+/// some item's of a collection, holds.
+fn element_value_reading(kind: &TermKind) -> bool {
+    let own = matches!(kind, TermKind::Set { definition, elements, .. }
+        if !elements.is_empty() && definition.set_kind.element_open_point().is_some());
+    own || held_below(
+        kind,
+        |attributes| attributes.element_value_reading,
+        items::ItemSummary::has_element_value_reading,
+    )
 }
 
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder

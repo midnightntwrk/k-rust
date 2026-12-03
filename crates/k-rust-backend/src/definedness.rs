@@ -2691,6 +2691,94 @@ fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     }
 }
 
+/// Whether a value claim on a set holding an element at a sort whose element symbol has a
+/// value only under the reading `hook-carries` of hook-at-declared-sort
+/// (`term::SetSortKind::element_open_point`) may be taken: asked exactly as the walk above asks
+/// it at such a set ([`repeat_reading_stated`]), so the claim and the walk agree in every scope.
+/// A default-mode scope takes the reading and records it; strict work and work that takes no
+/// reading withhold the claim (`term::TermAttributes::value_claimed`).
+pub(crate) fn element_value_stated() -> bool {
+    repeat_reading_stated(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+}
+
+/// Ask, as a step that depends on it asks, the reading `hook-carries` of hook-at-declared-sort
+/// at a rewrite attempt whose `conditions` stay undecided while one of them is the `\ceil` of a
+/// term holding a set whose value rests on that reading (`TermAttributes::value_claimed`): the
+/// opaque atom [`element_value_stated`] left where it withheld the reading. The atom holds
+/// exactly under that reading, so whether the rule applies there may differ between the
+/// parameter's readings: the step depends on the point. A strict run's scope stops at it (the
+/// attempt reads the stop, `crate::open_point::stopped_since`, and names the point and the
+/// rule); a default-mode scope takes the reading the walk took there already; work that takes
+/// no reading withholds and keeps the undecided outcome. Asked only where the choice gives
+/// `hook-carries`, the one reading under which the walk states the set's definedness
+/// ([`repeat_reading_stated`]): under `rest` the opaque atom is that reading's own answer.
+///
+/// An atom the conditions the step carries already imply adds no condition, so the step does
+/// not depend on the point there and asks nothing ([`element_value_implied`]): `subject` is the
+/// configuration the step rewrites and `carried` its constraints.
+pub(crate) fn ask_element_value_at_step(
+    conditions: &[Predicate],
+    subject: &Term,
+    carried: &[Predicate],
+) {
+    fn withheld(predicate: &Predicate, subject: &Term, carried: &[Predicate]) -> bool {
+        match predicate {
+            Predicate::Ceil(term) | Predicate::Defined(term) => {
+                term.attributes().rests_on_element_value_reading()
+                    && !element_value_implied(term, subject, carried)
+            }
+            Predicate::And(conjuncts) => conjuncts
+                .iter()
+                .any(|conjunct| withheld(conjunct, subject, carried)),
+            _ => false,
+        }
+    }
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::HOOK_CARRIES)
+        && conditions
+            .iter()
+            .any(|condition| withheld(condition, subject, carried))
+    {
+        crate::open_point::answer_readings(point, &[reading]);
+    }
+}
+
+/// Whether the definedness of `term`, a term holding a set whose value rests on the reading
+/// `hook-carries` of hook-at-declared-sort (`TermAttributes::rests_on_element_value_reading`),
+/// is implied by what a step from `subject` with constraints `carried` already carries: `term`
+/// is a subterm of `subject` or of a term whose `\ceil` (or definedness) `carried` states as a
+/// conjunct of its own, reached along argument positions of symbol applications only. A symbol
+/// application denotes an element only where each of its arguments does (KORE's `\ceil` of a
+/// symbol application: an application with a `\bottom` argument is `\bottom`), so the
+/// definedness of an application implies its arguments'. An injection and a collection (its
+/// items, units and concatenations) are such applications. The walk does not descend through a
+/// term `\and` (a8 Q69, 2026-12-04), and a `\ceil` carried under a predicate `\or`, `\not` or
+/// `\implies` is no carried condition: `\or(\ceil(t), P)` holds where `P` does and `t` has no
+/// value. `Term` has no binder (`\exists`, `\mu`, `\nu`), so no subterm sits under one and no
+/// variable of it is captured. The subject's own definedness is carried by
+/// the step whatever is known of it: assumed, or every part of the step restricted to the
+/// instances where its obligations hold (`rewrite::SubjectDefinedness`), which a run's start
+/// names by `UndefinedInitialInstances` and a later state holds among its constraints. A step
+/// that only moves such a set through a variable states its definedness of a subterm of the
+/// subject, so its right-hand side is defined exactly where its subject is, and the atom is
+/// that carried condition again: in every reading it adds nothing.
+pub(crate) fn element_value_implied(term: &Term, subject: &Term, carried: &[Predicate]) -> bool {
+    fn holds(within: &Term, term: &Term) -> bool {
+        within == term
+            || (within.attributes().rests_on_element_value_reading()
+                && !matches!(within.kind(), TermKind::And(..))
+                && crate::term::immediate_children(within.kind())
+                    .into_iter()
+                    .any(|child| holds(child, term)))
+    }
+    holds(subject, term)
+        || carried.iter().any(|predicate| match predicate {
+            Predicate::Ceil(defined) | Predicate::Defined(defined) => holds(defined, term),
+            _ => false,
+        })
+}
+
 /// A collection's own canonical obligations, without walking its strict operands again.
 /// Callers retain the operand domains separately and bound the footprint before this call.
 #[cfg(any(feature = "z3", test))]

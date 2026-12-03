@@ -1365,9 +1365,10 @@ pub enum SearchFailureOutput<K = Value> {
 /// The names of the points a stop is open at, as the wire writes them
 /// (`k_rust_backend::open_point::OpenPoints`). A stop at one point writes that parameter's name
 /// under the key a stop has always used, so every one-point output is as before; a stop open at
-/// several points together writes the list of their names, in the registry's row order, under
-/// the plural key instead, since such a stop is at no one of them and a reader of the one-point
-/// key must not take one of them for it.
+/// several points together writes the list of their names, in the set's dependency order (a
+/// point after one it bears under, the registry's row order the tie-break, `OpenPoints::iter`),
+/// under the plural key instead, since such a stop is at no one of them and a reader of the
+/// one-point key must not take one of them for it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenPointNames {
     One(String),
@@ -1427,7 +1428,7 @@ impl OpenPointNames {
     }
 
     /// The names an object's one-point field `one` and several-points field `several` carry, in
-    /// the registry's row order.
+    /// the order written ([`Self::of`]'s).
     pub fn read<'a>(one: Option<&'a String>, several: Option<&'a Vec<String>>) -> Vec<&'a str> {
         one.into_iter()
             .chain(several.into_iter().flatten())
