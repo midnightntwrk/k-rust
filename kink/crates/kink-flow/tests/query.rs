@@ -792,7 +792,8 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     assert_eq!(record["key"]["stop"], Value::Null);
     assert_eq!(record["key"]["pattern"], document["patterns"][0]["digest"]);
     assert_eq!(record["witness"]["steps"][1]["depth"], 5);
-    assert_eq!(record["witness"]["readings"], start_counter(), "{record:#}");
+    // The record keeps the witness's readings, the last step's count among them (above).
+    assert_eq!(record["witness"]["readings"], end_count_and_start(), "{record:#}");
     assert!(
         record["witness"]["steps"][0]["state"].is_string(),
         "{record:#}"
