@@ -33647,6 +33647,117 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default
+/// `at-least-one`, where the load read a `total{}()` alone as `states-nothing`) is refused before
+/// the run, the load's verdicts resting on its own reading, but the text's sentences are read by
+/// the load's readings and answer first: c1840's sentence decided false leaves the text no model
+/// under every reading, the granted one included, so `kore-exec` answers no model (exit 3); the
+/// undecided sentence of [`UNDECIDED_HOOK_TEXT`] refuses whatever the request asks (exit 6). Each
+/// keeps the conflict as secondary information. The cause: c1841, whose sentence is true of the
+/// hook, differs from c1840 only in the sentence, and is refused at the conflict (exit 1).
+#[test]
+fn kore_exec_answers_the_text_over_a_load_conflict() {
+    let (root, _) = fixture();
+    // The text with a sort and a symbol of their own declared `total{}()` alone in its module,
+    // which makes the load record `states-nothing`.
+    let with_total_alone = |name: &str, text: &str| {
+        let mut kore = parse_definition(text).unwrap();
+        let declarations = parse_definition(
+            "[] module ALONE sort SortKrustAlone{} [] \
+             symbol krustTotalAlone{}() : SortKrustAlone{} [total{}()] endmodule []",
+        )
+        .unwrap()
+        .modules
+        .remove(0)
+        .sentences;
+        kore.modules
+            .last_mut()
+            .expect("the text has a module")
+            .sentences
+            .extend(declarations);
+        let path = root.join(name);
+        fs::write(
+            &path,
+            k_rust::kore::printer::Printer::pretty(100).print_definition(&kore),
+        )
+        .unwrap();
+        path
+    };
+    let control = |name: &str| {
+        let directory = native_control(name);
+        let text = fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
+        (
+            with_total_alone(&format!("{name}.kore"), &text),
+            name.to_uppercase(),
+            directory.join("start.kore"),
+        )
+    };
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    let undecided = (
+        with_total_alone("undecided.kore", UNDECIDED_HOOK_TEXT),
+        "UNDECIDED".to_owned(),
+        start,
+    );
+    let conflict = "kk:t464-total-attribute-alone#at-least-one";
+    let run = |(text, module, start): &(PathBuf, String, PathBuf)| {
+        krust_command(&[
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+            "--reading".as_ref(),
+            conflict.as_ref(),
+        ])
+    };
+    let secondary = "the request's own refusal, which the text's answer stands over: --reading: \
+                     krust cannot apply the hypothesis kk:t464-total-attribute-alone#at-least-one";
+    let no_model = run(&control("c1840-hookeqb-t340-bool-eq-false"));
+    assert_no_model(
+        &no_model,
+        &[
+            "(hook-not-joined), false ",
+            "no model (kk:t340-hook-eq-values)",
+            secondary,
+        ],
+        "c1840 under the conflict",
+    );
+    let refused = run(&undecided);
+    assert_eq!(
+        refused.0,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{}{}",
+        refused.1,
+        refused.2
+    );
+    assert!(
+        refused.1.is_empty()
+            && refused.2.contains("error: undecided text: ")
+            && refused
+                .2
+                .contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+            && refused.2.contains(secondary),
+        "{}",
+        refused.2
+    );
+    let (status, stdout, stderr) = run(&control("c1841-hookeqb-t193-bool-eq-true"));
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        stdout.is_empty()
+            && stderr.contains(
+                "error: --reading: krust cannot apply the hypothesis \
+                 kk:t464-total-attribute-alone#at-least-one: the definition's load read \
+                 total-attribute-meaning by states-nothing"
+            )
+            && !stderr.contains("no model")
+            && !stderr.contains("undecided text"),
+        "{stderr}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// An equation at `INT.min` whose pair with the hook's written meaning stays open under its
 /// condition (`hook_condition_open`'s text): not shown to hold, it may be false of the hook at
 /// some valuation, leaving the text no model, so it bears on every answer of every run on the

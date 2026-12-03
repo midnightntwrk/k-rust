@@ -681,7 +681,7 @@ module KORE-NATIVE
   syntax Scope ::= scope(Set, Set, Check, List) [symbol(scope)]
 
   syntax Scope ::= visit(Map, List, Scope)                [function, symbol(visit)]  // a List of KoreId
-                 | visitEntry(Map, List, ModEntry, Scope) [function, total, symbol(visitEntry)]
+                 | visitEntry(Map, List, ModEntry, Scope) [function, symbol(visitEntry)]   // partial as visit is: no value at a List item that is no KoreId
   rule visit(_, .List, Sc) => Sc
   rule visit(Ms, ListItem(N:KoreId) Q, scope(V, X, C, L)) => visit(Ms, Q, scope(V, X, C, L))
     requires N in V
@@ -6778,10 +6778,13 @@ module KORE-NATIVE
   // A failed COUNT, READS or ALONE is tried once more over several sorts at once (wtMulti, MULTISORT,
   // below): where that passes, the sentence is consistent by form; elsewhere the single-sort ticket stands.
   rule [a8-wholetext-nojunk-count]: wtNjB(false, Fa:Facts, All:List, Pf:KorePattern, _) => wtMultiOr(wtMulti(Fa, All, Pf), SetItem(ticketWtNjCount()))
-  rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All),
-                          wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, wtNjSort(Pf), All),
-                    facts(Fu, Di, In, At, Sy), All, Pf)
+  // The count's pass (wtCountOk) holds only at an \or, so the flattened sentence is read as one here
+  // and its sort is the \or's: wtNjSort, the same, has no value at another pattern, and the total
+  // wtNjB has none of its own at a true flag beside another pattern (no caller passes one).
+  rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
+    => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All),
+                          wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, S, P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, S, All),
+                    facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ))
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -7343,9 +7346,11 @@ module KORE-NATIVE
   rule wtNjSelf(false, _, _, _) => false
   rule wtNjSelf(true, Fa:Facts, All:List, Q:KorePattern) => wtNjSelfBy(njAt(wtFlat(Q)), Fa, All, wtFlat(Q), Q)
   rule wtNjSelfBy(false, _, _, _, _) => false
-  rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, Qf:KorePattern, Q:KorePattern)
-    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, At, Sy, Qf, All)
-       andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, wtNjSort(Qf), Q, All)
+  // njAt holds only at an \or, so the flattened sentence is read as one and its sort is the \or's
+  // (wtNjSort has no value at another pattern; no caller passes one beside a true flag).
+  rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
+    => njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool njReadsAt(Fu, At, Sy, \or { S } ( Ds ), All)
+       andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, S, Q, All)
   // An apart-positive sentence (NJALONE, rule [wtfam-nojunk-apart-positive]): \not{T}(phi), phi built
   // only from element and set variables, \dv, \top, \bottom, applications, \and, \or, \exists, \ceil
   // and \in. By meaning: the axiom holds in a model exactly where phi denotes the empty set at every
@@ -7438,6 +7443,7 @@ module KORE-NATIVE
                | wtFam0By(Bool, Facts, List, Set, KorePattern)               [function, total, symbol(wtFam0By)]
                | wtFamStep(Facts, List, Set, List)                           [function, total, symbol(wtFamStep)]     // .., the family, the List to visit
                | wtFamStepBy(Bool, Facts, List, Set, KorePattern)            [function, total, symbol(wtFamStepBy)]
+               | wtFamStepAt(KorePattern, Facts, List, Set, KorePattern)     [function, total, symbol(wtFamStepAt)]   // the flattened sentence, .., as written
                | wtNjSorts(List)                                             [function, total, symbol(wtNjSorts)]
                | wtNjSortIf(Bool, KorePattern)                               [function, total, symbol(wtNjSortIf)]
                | wtSetIf(Bool, KorePattern)                                  [function, total, symbol(wtSetIf)]
@@ -7489,8 +7495,12 @@ module KORE-NATIVE
   rule wtFamStep(_, _, _, .List) => .Set
   rule wtFamStep(Fa, All, F, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamStepBy(Q in F, Fa, All, F, Q) |Set wtFamStep(Fa, All, F, L)
   rule wtFamStep(Fa, All, F, ListItem(_) L) => wtFamStep(Fa, All, F, L) [owise]
-  rule wtFamStepBy(true, Fa, All, F, Q:KorePattern) => wtSetIf(wtFamAlone(Fa, All, F, wtNjSort(wtFlat(Q)), Q, All), Q)
+  rule wtFamStepBy(true, Fa, All, F, Q:KorePattern) => wtFamStepAt(wtFlat(Q), Fa, All, F, Q)
   rule wtFamStepBy(false, _, _, _, _) => .Set
+  // A member of the family passed wtFamOne, which holds only at a flattened \or, so the sentence is
+  // read as one and its sort is the \or's. wtNjSort, the same, has no value at another pattern; there
+  // wtFamStepAt has no equation (its value asserted, not stated), and no family member reaches it.
+  rule wtFamStepAt(\or { S:KoreSort } ( _:KorePatterns ), Fa, All, F, Q:KorePattern) => wtSetIf(wtFamAlone(Fa, All, F, S, Q, All), Q)
   // (e)
   rule wtFamAlone(_, _, _, _, _, .List) => true
   rule wtFamAlone(facts(Fu, Di, In, At, Sy), All:List, F:Set, S:KoreSort, Q:KorePattern, ListItem(stated(_, R:KorePattern, As:List)) L)
@@ -10729,7 +10739,11 @@ module KORE-NATIVE
   rule njDisjs(_, .KorePatterns) => true
   rule njDisjs(S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njDisj(S, D, .Set) andBool njDisjs(S, Ds)
   rule njDisj(S:KoreSort, \bottom { S2:KoreSort } ( ), _) => S2 ==K S
-  rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B SetItem(`kore'ElemVar`(V, T)))
+  // B is the variables bound so far, joined by |Set: a binder of a variable already bound (an inner
+  // \exists of the same variable, which shadows the outer one) leaves it bound, and the outer binder
+  // binds nothing the body reads. Set concatenation has no value at an element of both sides
+  // (kk:t35-set-concat-overlap), which would leave the total njDisj without one there.
+  rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B |Set SetItem(`kore'ElemVar`(V, T)))
     requires S2 ==K S
   rule njDisj(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), B) => njArgs(Xs, B)
   rule njDisj(_, _, _) => false [owise]
