@@ -6261,9 +6261,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their

@@ -11431,8 +11431,9 @@ module KORE-NATIVE
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC), and then a
-  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4), and last the library's
-  // own lemmas over its hooks, by the table of their forms (plKeep, section 9, HOOKKEPT).
+  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4); first of all the
+  // library's own lemmas over its hooks are dropped, by the table of their forms (plKeep, section 9,
+  // HOOKKEPT).
   // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
@@ -11444,14 +11445,14 @@ module KORE-NATIVE
   // completes (ctxRead) and whose record ovlInvSens reads back (ctxSens, Rd); both read the
   // sentences as written, as before T244STEP.
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
-  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, plKeep(hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy), Ex, At, Sy))
+  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, plKeep(hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -14910,10 +14911,10 @@ module KORE-NATIVE
   //     one set, the empty one (\equals). emod's divisor shl(1, V3) is 2 to the V3, never 0.
   // Such a sentence states nothing the hooks do not: it is dropped, by its number, from the equation axioms
   // and from the equalities (where it is held also as an equality of its right side's head, section 6),
-  // after hbKeep, ccKeep and hlKeep (plKeep, ctxBy and ctxSens), so no reader keeps it and the whole-text
-  // check finds no form open (rule [hookkept-library-lemma-true]). A lemma of the table that a reader
-  // above already decided (BOOL.ne's) is dropped there first. A sentence of no entry's form is left as it
-  // was.
+  // before hbKeep, ccKeep and hlKeep read the rest (plKeep, ctxBy and ctxSens), so no reader keeps it and
+  // the whole-text check finds no form open (rule [hookkept-library-lemma-true]). Dropping a true
+  // sentence first changes no other reader's verdict, and spares hbKeep's integer witnesses at these
+  // sentences, which were most of such a text's time. A sentence of no entry's form is left as it was.
   // Alternative (MUTATIONS.toml hookkept-library-lemma-kept): no sentence dropped here, as before.
   syntax Map ::= plKeep(Map, Map, Map, Map)        [function, total, symbol(plKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
                | plDrop(Map, Set, List)            [function, total, symbol(plDrop)]   // .., the numbers proven, the keys
