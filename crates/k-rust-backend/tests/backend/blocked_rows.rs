@@ -217,9 +217,10 @@ fn leaves(
 /// constructors no one-value sentence speaks of, whose count the end asks (kk:t400 and kk:t397,
 /// ruling a8, 2026-12-02): a default run records only the count's pair, `one-value` and
 /// `functional-axiom`, and stops there `Stuck`; a strict run reaches the same term and halts
-/// there at the pair's chosen point, kk:t397's `functional-attribute-meaning` (no sentence
-/// states the count), taking no reading. So a step that reads no row of its own is told by the
-/// end's readings being the count's alone.
+/// there at the pair's points jointly, kk:t397's `functional-attribute-meaning` and t400's
+/// `constructor-term-value-count`, either of which a named reading answers (no sentence states
+/// the count; ruling STOPSET: a stop names its whole set), taking no reading. So a step that
+/// reads no row of its own is told by the end's readings being the count's alone.
 fn steps_to_an_end_asking_only_the_count(
     definition: &BackendDefinition,
     initial: &str,
@@ -232,7 +233,7 @@ fn steps_to_an_end_asking_only_the_count(
             leaves.as_slice(),
             [leaf] if leaf.pattern.term == *end
                 && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
-                    if names_point(reason, "functional-attribute-meaning"))
+                    if names_point(reason, COUNT_PAIR_POINTS))
                 && leaf.readings().is_empty()
         ),
         _ => matches!(
@@ -2164,8 +2165,9 @@ fn a_direct_match_through_an_overloaded_production_asks_the_row() {
 /// Whether `leaves` is one leaf at `done`, past a step that read no row of
 /// overload-uncovered-arguments: a default run records no `overload-equal` of it and is stuck
 /// there; a strict run reaches `done` too and halts there only because `done()`, an end at a
-/// functional{}() constructor, asks the count, at kk:t397's point (ruling a8, asked at an end;
-/// re-recorded from a strict run stuck at `done()`).
+/// functional{}() constructor, asks the count, at the pair's points (ruling a8, asked at an end;
+/// re-recorded from a strict run stuck at `done()`, then from kk:t397's point alone to the pair,
+/// STOPSET: [`COUNT_PAIR_POINTS`]).
 fn past_the_step_reading_no_overload_row(
     leaves: &[ExecutionLeaf],
     done: &k_rust_backend::term::Term,
@@ -2177,7 +2179,7 @@ fn past_the_step_reading_no_overload_row(
             && !leaf.readings().contains(&OVERLOAD_EQUAL)
             && match mode {
                 ReadingMode::Strict => matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
-                    if names_point(reason, "functional-attribute-meaning")),
+                    if names_point(reason, COUNT_PAIR_POINTS)),
                 _ => matches!(leaf.halt_reason, HaltReason::Stuck),
             }
     )
@@ -3295,6 +3297,13 @@ fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
     )
 }
 
+/// The open set a strict run naming neither reading stops at where an end's count is of a
+/// `functional{}()` constructor no one-value sentence speaks of (or one t400's reader's test
+/// selects): kk:t397's `functional-attribute-meaning` and kk:t400's
+/// `constructor-term-value-count` jointly, either reading giving the count (ruling a8,
+/// 2026-12-02; STOPSET: a stop names its whole set), as [`names_point`] compares it.
+const COUNT_PAIR_POINTS: &str = "functional-attribute-meaning, constructor-term-value-count";
+
 /// binder-middle-variable-position (kk:t796-binder-middle-nonterminals, point kvar-position,
 /// decided variable-last): `(let x = x in x)[y / x]`. The middle `x` lies outside the bound term
 /// and is replaced, the last is bound and kept; which argument is the KVar decides the value
@@ -3382,10 +3391,12 @@ fn a_binder_middle_capture_keeps_the_inserted_variable_free() {
 
 /// What a default run's final `done(let ..)` records past a substitution resting on
 /// binder-middle-variable-position: its `variable-last` and substitution-variable-position's,
-/// and, the final being an end at a constructor term (`done`, and `letE`, also written
-/// `functional{}()`), the count's pair, `one-value` and `functional-axiom` (kk:t400 and kk:t397,
-/// asked at an end, ruling a8, 2026-12-02), sorted. Re-recorded (ruling a8): the end asks the
-/// count.
+/// and, the final being an end at the constructor `done` the rule wrote, its count, `one-value`
+/// (kk:t400, asked at an end, ruling a8, 2026-12-02; `done` carries no `functional{}()`), sorted.
+/// The `letE` term under it is the substitution's value, which the rule did not write: a
+/// function's value owes nothing (T400-BOUND, kk:t244 (5)), so kk:t397's `functional-axiom` at
+/// `letE` is not read. Re-recorded twice: the end asks the count (ruling a8), then T400-BOUND
+/// dropped `letE`'s pair.
 fn binder_middle_readings() -> Vec<ParameterReading> {
     vec![
         ParameterReading {
@@ -3393,7 +3404,6 @@ fn binder_middle_readings() -> Vec<ParameterReading> {
             reading: "variable-last",
         },
         ONE_VALUE,
-        FUNCTIONAL_AXIOM,
         SUBSTITUTION_VARIABLE_LAST,
     ]
 }
@@ -3444,8 +3454,9 @@ fn a_substitution_records_its_variable_position() {
 /// Contrast: `(let x = w in x)[y / x]`, whose middle holds neither `x` nor `y`, is the same
 /// middle under every reading of binder-middle-variable-position, so the step reads no row
 /// of kk:t796-binder-middle-nonterminals: both modes step to `done(let x = w in x)` and record
-/// no row of it. The final, an end at constructor terms, rests on the count's pair (ruling a8,
-/// asked at an end; re-recorded): default records `one-value` and `functional-axiom`, and a
+/// no row of it. The final, an end at the constructor `done` the rule wrote, rests on its count
+/// (ruling a8, asked at an end; re-recorded): default records `one-value` alone (the `letE`
+/// under `done` is the substitution's value, which owes nothing: T400-BOUND, re-recorded), and a
 /// strict run halts at that final, past the step, at the count's point, not before the step.
 #[test]
 fn a_binder_middle_holding_neither_kvar_reads_no_row() {
@@ -3458,7 +3469,7 @@ fn a_binder_middle_holding_neither_kvar_reads_no_row() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == unchanged
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+                && leaf.readings() == [ONE_VALUE]
         ),
         "{default:#?}"
     );
@@ -3638,7 +3649,7 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
     );
     // Granted: a strict run under the named reading start-counter=initializer-value takes it at
     // the start and steps on, recording it; it is the start the default run takes. It steps to
-    // `done()` and halts there at the count's point, which it was not granted.
+    // `done()` and halts there at the count's points (the pair, STOPSET), not granted either.
     let granted = k_rust_backend::open_point::NamedReadings::from_ids(&[
         k_rust_backend::open_point::Parameter::named("start-counter")
             .unwrap()
@@ -3652,7 +3663,7 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             strict_granted.as_slice(),
             [leaf] if leaf.pattern.term == done
                 && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
-                    if names_point(reason, "functional-attribute-meaning"))
+                    if names_point(reason, COUNT_PAIR_POINTS))
                 && leaf.readings() == counter
         ),
         "{strict_granted:#?}"
@@ -5040,24 +5051,24 @@ fn functional_constructor_text(stated: bool) -> BackendDefinition {
 
 /// Which entry governs a constructor's count (ruling a8, ruling 1) is one choice at a collection
 /// hook that reads two occurrences of it as one element. `c` is a constructor kk:t400's reader's
-/// test selects, declared `functional{}()`.
+/// test selects, declared `functional{}()`, its one-value sentence (F1) written or not.
 ///
-/// - With its one-value sentence (F1) written, t400's reading is the chosen one: a strict scope
-///   stops at `constructor-term-value-count`.
-/// - With no sentence speaking of it, kk:t397's is: a strict scope stops at
-///   `functional-attribute-meaning`.
-///
-/// In both, `c` is written `functional{}()`, so its at-most part rests on the pair {kk:t400
+/// In both texts `c` is written `functional{}()`, so its at-most part rests on the pair {kk:t400
 /// `one-value`, kk:t397 `functional-axiom`}, either sufficing (ruling a8, 2026-12-02: the pair
-/// comes from the symbol, at every site): `SET.in` records both in default, and a strict scope
-/// naming `one-value` alone answers. Re-recorded from one reading in default and, without F1, a
-/// stop under named `one-value`.
+/// comes from the symbol, at every site; f67851f3d2: a written F1 at a selected constructor
+/// states only its at-least part, so it changes nothing here): `SET.in` records both in
+/// default, a strict scope stops open at both points jointly, and a strict scope naming
+/// `one-value` alone answers. The one choice is the pair's: either reading named gives the
+/// answer. Re-recorded from one reading in default and, without F1, a stop under named
+/// `one-value`; then from a strict stop at the one point chosen by whether F1 is written
+/// (`constructor-term-value-count` with it, `functional-attribute-meaning` without) to the pair
+/// (STOPSET: a stop names its whole set).
 ///
 /// Contrast, same texts: the step `e() => c()` writes one occurrence of `c` and decides nothing
 /// by identity between occurrences or by a count, so it asks no count (ruling a8, which sites
 /// ask t400): it reaches `c()` in both modes. There, at the end, the count is asked (re-recorded,
-/// ruling a8): default records the pair, and a strict run stops at `c()`, past the step, where
-/// at the hook it stops before the hook answers.
+/// ruling a8): default records the pair, and a strict run stops at `c()`, past the step, open at
+/// both points of the pair (STOPSET), where at the hook it stops before the hook answers.
 #[test]
 fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step() {
     let c = "inj{SortP{}, SortKItem{}}(c{}())";
@@ -5065,14 +5076,14 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         || NamedReadings::from_ids(&[ONE_VALUE_ID]).expect("the reading is named");
     for stated in [true, false] {
         let definition = functional_constructor_text(stated);
-        let point = if stated {
-            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
-        } else {
-            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
-        };
+        let pair_points = OpenPoints::of([
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+        ]);
         // The step. It asks no count; its end `c()` does (ruling a8, asked at an end;
         // re-recorded from no reading in both modes): default records the count's pair there,
-        // and a strict run gets past the step and stops at `c()`, at the count's point.
+        // and a strict run gets past the step and stops at `c()`, open at both points of the
+        // pair, F1 written or not (re-recorded from the one chosen point, STOPSET).
         let end = internal_term(&definition, "c{}()");
         let pair = [ONE_VALUE, FUNCTIONAL_AXIOM]
             .map(|reading| (reading.parameter.to_owned(), reading.reading.to_owned()));
@@ -5085,7 +5096,7 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         let leaves = read_leaves(&definition, "e{}()", ReadingMode::Strict);
         assert!(
             matches!(leaves.as_slice(), [(term, readings, Some(stop))]
-                if *term == end && readings.is_empty() && stop == point.parameter_name()),
+                if *term == end && readings.is_empty() && stop == COUNT_PAIR_POINTS),
             "stated {stated}, step Strict: {leaves:#?}"
         );
         // The hook.
@@ -5111,11 +5122,7 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         let strict = ReadingScope::enter(ReadingMode::Strict);
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
         assert!(!valued(&result), "stated {stated}, hook strict: {result:?}");
-        assert_eq!(
-            strict.opened(),
-            Some(point.into()),
-            "stated {stated}, hook strict"
-        );
+        assert_eq!(strict.opened(), pair_points, "stated {stated}, hook strict");
         drop(strict);
         let named = ReadingScope::enter_named(ReadingMode::Strict, one_value_named());
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);

@@ -848,6 +848,7 @@ fn run_driver(
             start_readings: Vec::new(),
             reading_mode: Default::default(),
             named_readings: Default::default(),
+            undecided: None,
         },
     )
 }

@@ -54,8 +54,9 @@
 #   may be two elements, go steps to one of them, and two models alike in every symbol's interpretation
 #   that differ only in which, have different finals while every pattern without \next, \rewrites or \mu
 #   denotes one set in both: t423 (7)'s pair. So the strict end is open on both entries, and their
-#   defaults give the [default_end] below. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a
-#   FLOW.toml expectation waiver.
+#   defaults give the [default_end] below. Until UNSTATED kore.k answered KK-WAVE0-L3-UNSTATED there,
+#   under a FLOW.toml expectation waiver; since UNSTATED it holds the application as a residual of
+#   unknown definedness (rule t423-tok-at-most-held) and answers this end.
 #   What this control tells. It is kore.k's branch tokOff(false) (section 17): at a literal the value
 #   needs no one-value fact (the same text with "07" in place of "abc" ends at {c(\dv{N}("7"))}, krust
 #   krun at STR2TOK2), so the ticket here is the off-literal string's, not the step's. A reading of

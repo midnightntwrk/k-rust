@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c4466-singlesb3-owise-tie-apart-union (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SINGLESB3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4466-SINGLESB3-OWISE-TIE-APART-UNION"
+argument = '''
+The text (a bare line number is a line of c4466-singlesb3-owise-tie-apart-union.kore): at the one
+sort SortS{}, constants a, b, c and d, each with a written one-value sentence (:10-13), no two
+sharing an element by the written no-confusion sentences (:15-20); f a function symbol (:8). e1
+(:22), f(X0) = b where X0 is a, and e2 (:24), f(X0) = c where X0 is a, each with owise{}(); the
+rewrite axiom d => f(a) (:26). The start is d. It is native/controls/c11-t210-tie-agrees's text with
+e2 stating c, a fourth constant, where c11's states b.
+The numbers. Both equations have 200 (kk:t12-eq-priority-owise [ruling.kore]: owise{}() 200), and f
+has no other equation axiom, so neither restricts the other and both enter as written (kk:t426-eq-
+owise-beside-numbered-sibling (5): "At exactly 200 neither of two siblings restricts the other").
+At a both premises hold, so each states its right side there (kk:t11-eq-applies): f(a) is b's set
+and f(a) is c's set.
+The values are apart. :16 is written: no element is both b's and c's. :11 and :12 give each at least
+one element; that at-least part stands under each reading of kk:t400-ctor-functional (its at-least-
+one reading sets aside only the at-most part, [ruling.kore] (1), (4)), so under either reading b's
+set and c's are non-empty and disjoint. No set is both, so no interpretation of f satisfies e1 and
+e2 at a's element, and the text has no model.
+The entries that state it. kk:t210-eq-several-owise [ruling] (settled): "Two [owise] equations that
+both apply at an argument state both their right sides there, so a text whose [owise] equations
+disagree where both apply has no model there." kk:t836-written-facts-no-denotation [ruling] (settled),
+clause (a): "two equations of one priority that both apply at an argument and state two values the
+text makes apart"; owise{}() gives both the one number 200, and (a) counts the number, not the mark
+(k-rust-a8's ruling of 2026-12-02, SINGLESB2: "An owise tie of two values whose apartness is written
+or settled: nomodel {t210, t836} (t836 (a) counts owise as one number); supersedes 2026-12-01 c129
+'t210 alone'"). Both statements deny the text a model, so the end names their union (NOMODELSET;
+k-rust-a8's ruling of 2026-12-02, AUDIT13: every entry whose statement denies the model). The
+apartness here is written (:16), so neither half rests on an unsettled point, and no reading of
+t400 parts the end (above): the end is strict, nomodel of {kk:t210-eq-several-owise,
+kk:t836-written-facts-no-denotation}.
+What kore.k computes. The walk reaches f(a) at d's one step; both members of f's least number 200
+apply (allOwiseOnly), each states one element, and oneOf finds b and c apart (twoValues, from the
+written no-confusion fact): rule [t210-owise-tie-no-model] answers evNoModelAt of both ids.
+What this control kills. t210-owise-tie-drops-t836 (the 2026-12-01 reading, t210 alone): it answers
+nomodel({kk:t210-eq-several-owise}). t210-owise-tie-named-t836 (t836 alone): it answers
+nomodel({kk:t836-written-facts-no-denotation}). A different decided id set is a different value
+(k-rust-a8's ruling of 2026-12-01). native/controls/c129-t409-nomodel-ids-differ, whose classes at
+and below 50 name t836 already, cannot tell the first of these from this end.
+'''
+
+[[end]]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]

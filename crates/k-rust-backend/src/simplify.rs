@@ -3857,7 +3857,23 @@ fn decompose_free_application(
             };
             let left_defined = left_defined || (!unary && !right_defined && defined(left));
             let right_defined = right_defined || (!unary && !left_defined && defined(right));
-            if unary || left_defined || right_defined {
+            // Equal applications of a free constructor have equal arguments by its
+            // injectivity: where only `constructor{}()` states it, no written sentence, the
+            // step holds only under kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+            // (ruling a8), asked once the step is otherwise taken; where that default states
+            // nothing of it (a constructor with `unit{}()`, ruling a8 2026-12-01) the step is
+            // never taken, after the same ask (`ConstructorGround::decomposition_read`). Not
+            // read, the pair is kept whole, which holds in every reading.
+            let injectivity_read = || match (pairs, left.kind()) {
+                (
+                    SamePairs::Arguments(_),
+                    TermKind::Application {
+                        symbol, arguments, ..
+                    },
+                ) => crate::term::head::ConstructorGround::decomposition_read(symbol, arguments),
+                _ => true,
+            };
+            if (unary || left_defined || right_defined) && injectivity_read() {
                 decomposed = true;
                 let start = pending.len();
                 let differing = |(left, right): &(&Term, &Term)| left != right;
@@ -4422,25 +4438,33 @@ fn equality_of_sides(
     let equality = normalize_injection_equality(definition, equality, &known);
     let equality = match equality {
         Predicate::Equals(left, right) => {
-            let (equality, resimplify) =
-                match terms_apart(Some(definition.sort_graph()), &left, &right) {
-                    // R-eq: disjoint denotations are equal exactly where both are empty;
-                    // a provably defined side makes that condition false.
-                    Some(apart) => {
-                        let equality = apart.equality(left, right, provably_defined);
-                        let resimplify = matches!(equality, Predicate::And(_));
-                        (equality, resimplify)
+            // A route that rests on a free constructor's no confusion that only
+            // `constructor{}()` states (`ConstructorGround::AttributeOnly`) separates the terms
+            // only under kk:t396's `constructors-unless-equated`: a default run records it, a
+            // strict run stops there, and work no run answers with keeps the equality; one the
+            // default states nothing of (`ConstructorGround::DefaultStatesNothing`) keeps it
+            // after the same ask (`ConstructorGround::separates`).
+            let apart = terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
+                crate::term::head::ConstructorGround::separates(apart.constructor_ground())
+            });
+            let (equality, resimplify) = match apart {
+                // R-eq: disjoint denotations are equal exactly where both are empty;
+                // a provably defined side makes that condition false.
+                Some(apart) => {
+                    let equality = apart.equality(left, right, provably_defined);
+                    let resimplify = matches!(equality, Predicate::And(_));
+                    (equality, resimplify)
+                }
+                // Decomposition is an equivalence, so with the budget spent
+                // the equality is kept as it is.
+                None if *remaining > 0 => {
+                    match decompose_free_application(&left, &right, provably_defined) {
+                        Some(decomposed) => (decomposed, true),
+                        None => (Predicate::Equals(left, right), false),
                     }
-                    // Decomposition is an equivalence, so with the budget spent
-                    // the equality is kept as it is.
-                    None if *remaining > 0 => {
-                        match decompose_free_application(&left, &right, provably_defined) {
-                            Some(decomposed) => (decomposed, true),
-                            None => (Predicate::Equals(left, right), false),
-                        }
-                    }
-                    None => (Predicate::Equals(left, right), false),
-                };
+                }
+                None => (Predicate::Equals(left, right), false),
+            };
             if resimplify {
                 // Re-enter under the same budget so negated ceils reach ceil theory
                 // and argument equalities reach injection and path-condition theory.
@@ -6773,6 +6797,7 @@ fn match_predicate(
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
             | UndecidedReason::ConstructorAttribute
+            | UndecidedReason::UnstatedApartness
             | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_),
         )
@@ -15421,6 +15446,8 @@ mod tests {
                 symbol kCeil{}(SortP{}) : SortP{} [constructor{}(), functional{}()]
                 symbol wrap{}(SortId{}, SortList{}) : SortP{} [constructor{}(), functional{}()]
                 symbol g{}(SortP{}) : SortP{} []
+                symbol cell{}(SortP{}, SortP{}) : SortP{}
+                    [constructor{}(), functional{}(), unit{}(pA{}())]
             endmodule []"#;
         BackendDefinition::internalize(
             &parse_definition(source).expect("definition should parse"),
@@ -15445,6 +15472,11 @@ mod tests {
     /// counts. An item pair nothing decides leaves the equation of those items.
     #[test]
     fn written_ground_lists_are_equal_exactly_when_their_items_are_in_order() {
+        // The text writes no no-confusion sentence for `pA`, `pB`, `kNot` and `kCeil`: items
+        // apart by their roots are apart by kk:t396-ctor-attribute-alone's reading, which a
+        // default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = library_lists_definition();
         let equality = |left: &[&str], right: &[&str]| {
             unstopped(simplify_predicates_with_solver(
@@ -15480,6 +15512,162 @@ mod tests {
                 term(&definition, "g{}(pA{}())"),
                 term(&definition, "g{}(pB{}())"),
             ))]
+        );
+    }
+
+    /// How `predicate_truth` decides `\equals(l, r)` of two constructor-like terms in each
+    /// reading mode: the truth outside a run, whether a strict run stops at
+    /// kk:t396-ctor-attribute-alone, and the readings a default-mode run records with its truth.
+    fn constructor_like_equality_in_each_mode(
+        left: &Term,
+        right: &Term,
+    ) -> (
+        crate::rewrite::Truth,
+        bool,
+        (
+            crate::rewrite::Truth,
+            Vec<crate::open_point::ParameterReading>,
+        ),
+    ) {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use crate::rewrite::predicate_truth;
+        assert!(left.attributes().constructor_like, "{left:?}");
+        assert!(right.attributes().constructor_like, "{right:?}");
+        let equality = Predicate::Equals(left.clone(), right.clone());
+        let outside = predicate_truth(&equality);
+        let stops = {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let _ = predicate_truth(&equality);
+            scope.opened() == Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        };
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let truth = predicate_truth(&equality);
+        (outside, stops, (truth, scope.readings().to_vec()))
+    }
+
+    /// Two written lists of different lengths are apart by LIST's theory alone: equal lists
+    /// have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so their equality is
+    /// `false` reading nothing of kk:t396-ctor-attribute-alone, whatever their items are: even
+    /// where an item is `cell(pB, pB)`, a constructor carrying `unit{}()`, whose no confusion
+    /// the default `constructors-unless-equated` does not state (t396 (11), ruling a8). Two
+    /// lists of one length are compared item by item: `pA` and `pB`, which no sentence equates,
+    /// are apart in every reading (t396 (4)), so reversing them gives `false` reading nothing
+    /// too. The contrast is the cause: lists of one length whose items differ only by
+    /// `cell(pB, pB)` against `pA` are apart only under `no-confusion`, so the default leaves
+    /// the equation open after recording its reading, and a strict run stops there.
+    #[test]
+    fn written_lists_of_different_lengths_are_apart_reading_nothing_of_the_constructor_attribute() {
+        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
+        use crate::rewrite::Truth;
+        let definition = library_lists_definition();
+        let list = |items: &[&str]| term(&definition, &written_list(items));
+        let cell = "cell{}(pB{}(), pB{}())";
+        for (left, right) in [
+            (list(&[]), list(&["pA{}()"])),
+            (list(&["pA{}()", "pB{}()"]), list(&["pA{}()"])),
+            (list(&[cell, "pB{}()"]), list(&["pA{}()"])),
+            (list(&["pA{}()", "pB{}()"]), list(&["pB{}()", "pA{}()"])),
+        ] {
+            assert_eq!(
+                constructor_like_equality_in_each_mode(&left, &right),
+                (Truth::False, false, (Truth::False, Vec::new())),
+                "{left:?} = {right:?}"
+            );
+        }
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &list(&[cell, "pB{}()"]),
+                &list(&["pA{}()", "pB{}()"])
+            ),
+            (
+                Truth::Unknown,
+                true,
+                (Truth::Unknown, vec![CONSTRUCTORS_UNLESS_EQUATED])
+            )
+        );
+    }
+
+    /// Two maps of one sort and different key sets are apart reading nothing where their keys
+    /// are apart reading nothing, whatever their values hold: `kA` and `kB`, which a written
+    /// sentence states apart, and `pA` and `pB`, which no sentence equates, so that their
+    /// distinctness holds in every reading of kk:t396-ctor-attribute-alone (t396 (4)). One
+    /// parametric constructor at two sort arguments names two such symbols, of one sort, so
+    /// it is apart reading nothing too. The contrast is the cause: where a key is apart from
+    /// the other map's only by the no confusion of `cell`, a constructor carrying `unit{}()`,
+    /// which the default `constructors-unless-equated` does not state (t396 (11), ruling a8),
+    /// the equation stays open in every scope, after the default records that reading; a
+    /// strict run stops there.
+    #[test]
+    fn map_key_sets_are_apart_reading_nothing_only_where_their_keys_are() {
+        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
+        use crate::rewrite::Truth;
+        let definition = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module MAIN
+                    sort SortP{} []
+                    sort SortQ{} []
+                    hooked-sort SortMap{}
+                        [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()),
+                         concat{}(mapConcat{}())]
+                    hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                    hooked-symbol mapItem{}(SortP{}, SortP{}) : SortMap{}
+                        [function{}(), total{}(), hook{}("MAP.element")]
+                    hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                        [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                    symbol pA{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol pB{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol kA{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol kB{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol par{S}() : SortP{} [constructor{}(), functional{}()]
+                    symbol cell{}(SortP{}, SortP{}) : SortP{}
+                        [constructor{}(), functional{}(), unit{}(pA{}())]
+                    axiom{} \not{SortP{}}(\and{SortP{}}(kA{}(), kB{}())) [constructor{}()]
+                endmodule []"#,
+            )
+            .expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let map = |entries: &[(&str, &str)]| {
+            let source = entries
+                .iter()
+                .map(|(key, value)| format!("mapItem{{}}({key}, {value})"))
+                .reduce(|map, entry| format!("mapConcat{{}}({map}, {entry})"))
+                .unwrap_or_else(|| "mapUnit{}()".to_owned());
+            term(&definition, &source)
+        };
+        let free = (Truth::False, false, (Truth::False, Vec::new()));
+        for (left, right) in [
+            (
+                map(&[("kA{}()", "pA{}()"), ("kB{}()", "pB{}()")]),
+                map(&[("kA{}()", "pA{}()")]),
+            ),
+            (
+                map(&[("pA{}()", "pA{}()"), ("pB{}()", "pB{}()")]),
+                map(&[("pA{}()", "pA{}()")]),
+            ),
+            (
+                term(&definition, "par{SortP{}}()"),
+                term(&definition, "par{SortQ{}}()"),
+            ),
+        ] {
+            assert_eq!(
+                constructor_like_equality_in_each_mode(&left, &right),
+                free,
+                "{left:?} = {right:?}"
+            );
+        }
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &map(&[("pA{}()", "pA{}()"), ("cell{}(pB{}(), pB{}())", "pB{}()")]),
+                &map(&[("pA{}()", "pA{}()"), ("pB{}()", "pB{}()")])
+            ),
+            (
+                Truth::Unknown,
+                true,
+                (Truth::Unknown, vec![CONSTRUCTORS_UNLESS_EQUATED])
+            )
         );
     }
 
