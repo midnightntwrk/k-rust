@@ -6117,7 +6117,7 @@ module KORE-NATIVE
   // t192-nojunk-one-collapse), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
-  // (t465, rule t465-hook-no-value-no-model).
+  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
   // nomodel. Its id set is part of its value (NOMODELSET): where two entries each state that the text
   // has no model, the set is the union of the entries that state it. Each check reads its own
@@ -6166,7 +6166,7 @@ module KORE-NATIVE
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
        wholeJoin(wholeIf(cbNoModel(Sy, St), cbBoundEntry()),
        wholeJoin(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()),
-                 wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry())))))))))))))))))
+                 wholeJoin(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()), wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))))))))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -6192,8 +6192,14 @@ module KORE-NATIVE
   // there t465's exactly one and the graph's none are both demanded: no interpretation satisfies
   // both, and the theory has no model whatever its rules and start. t465's statement (its reason
   // (5): a fact giving the symbol no value at some argument leaves the text no model) is the entry
-  // that states it. kk:t836-written-facts-no-denotation's clause (c) asks a written one-value
-  // sentence, which the attributes are not, so it is not named (c35's end.toml). Read only at INT.add
+  // that states it. kk:t836-written-facts-no-denotation's clause (c) (no value beside a one-value
+  // fact, the empty value stated by K's text through the symbol's hook) states it too: t836 (c)
+  // covers existence basis (e), function{}() together with total{}() (k-rust-a8's ruling of
+  // 2026-12-02 08:30, SINGLESB3 (1)). t465 reads those attributes as stating existence, and
+  // function{}() adds at most one, so the one-value fact is stated by t465's reading, as t397's
+  // reading states it for basis (d). Both entries' statements deny the text a model, so the id set
+  // is their union (NOMODELSET; AUDIT13): the same check gives t465's id and t836's
+  // (writtenFactsNoDen) in wholeNoModel. Read only at INT.add
   // with INT.add's arity, two arguments (HOOK-PLAN section 1, rule 3, addGate's symbol); every other
   // signature and hook keeps its answer. The alternative (mutation t465-hook-no-value-unread): the
   // check never holds, and the run goes on to the gate's KK-WAVE0-S2-ADD-SIG.

@@ -22,17 +22,21 @@ The theory, by t207's readings, exactly as c35's argument reads it.
   and total{}() and no sort parameter, so kk:t465-total-with-function (settled) gives it exactly one
   value at every argument. L's carrier is not empty (introduction-to-matching-logic.tex:704-707), so
   at some x both are demanded, and no interpretation of plus satisfies both: the theory has no model,
-  whatever the rules and the start. The entry that states that no model is t465 (its statement and
-  reason (5): a fact giving its symbol no value at some argument leaves the text no model).
-  kk:t836-written-facts-no-denotation's clause (c) asks a written one-value sentence, which the
-  attributes are not, so it is not named (c35's argument).
+  whatever the rules and the start. The entries that state that no model are t465 (its statement
+  and reason (5): a fact giving its symbol no value at some argument leaves the text no model) and
+  kk:t836-written-facts-no-denotation's clause (c), no value (here K's text through the hook)
+  beside a one-value fact, which covers existence basis (e), function{}() together with total{}():
+  t465's reading states the one value as t397's states it for basis (d) (k-rust-a8's ruling of
+  2026-12-02 08:30, SINGLESB3 (1); c35's argument). Both statements deny the model, so the id set
+  is their union (NOMODELSET; AUDIT13).
 - rest: the hook states nothing at (7); plus is an ordinary total function, which has models; go
   steps to done (kk:t02-step-successors's conventions), which has no successor (kk:t06-final-
   configuration): the end is {done}.
 So t207's readings part the end: the strict end is open on kk:t207-hook-result-sort. No other point
 bears: no \dv of L is written (c35's kk:t815-dv-outside-domain does not arise), and go's right side
 done always has a value, so kk:t03-applied-rule-blocks does not part the end.
-The [default_end], under hook-carries: the no model of the one id kk:t465-total-with-function.
+The [default_end], under hook-carries: the no model of the ids kk:t465-total-with-function and
+kk:t836-written-facts-no-denotation.
 What this control tells. The no model is a fact of the whole text, read before the rules and the
 start (wholeNoModel, rule t465-hook-no-value-no-model): it holds though no sentence applies plus, so
 a reading that finds it only where a run meets plus answers {done} here. The mutation
@@ -44,5 +48,5 @@ default end by meaning; at c35 itself that mutant answers the gate's ticket, no 
 open = ["kk:t207-hook-result-sort"]
 
 [default_end]
-nomodel = ["kk:t465-total-with-function"]
+nomodel = ["kk:t465-total-with-function", "kk:t836-written-facts-no-denotation"]
 defaults = { hook-at-declared-sort = "hook-carries" }
