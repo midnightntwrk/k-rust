@@ -6789,7 +6789,11 @@ module KORE-NATIVE
   // Not read (left as before): right sides that are not ground constructor terms (a variable, a \dv,
   // a function symbol's application: f(X) = Q(X) beside f(a) = Q(b)), whose apartness the head test
   // cannot see; ticketing every such pair would answer the ticket at each pair of one number with
-  // complementary requires, which is a8's call. Two bare equalities with no equation axiom at a point
+  // complementary requires, which is a8's call. Such a pair can deny every model (f(X) = X beside
+  // f(X) = s(X) at one number, under no-confusion and t710), so its not being read is a gap, not a
+  // decision; a pair whose overlap is decided empty (complementary requires) needs no ticket. The
+  // class is being counted (FNMEET-COUNT, k-rust-a8 2026-12-04) before a ticket, an overlap reader
+  // or a narrower read is chosen. Two bare equalities with no equation axiom at a point
   // are read, but there the walk's own answer is the bare evNoModel (rule agreed(jFails, _, false), no
   // named entry), which WHOLE836's mapping leaves undecided, so they answer the ticket.
   // The alternative (MUTATIONS.toml): fnmeet-check-dropped (the List item removed: kore.k before
