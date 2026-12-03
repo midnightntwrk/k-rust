@@ -6273,12 +6273,14 @@ module KORE-NATIVE
   rule wtNoOther(_, _, _, _, .List, _) => true
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
     => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
+        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
         orBool wtOnto(At, Sy, S, Gs, D, All))
        andBool wtNoOther(At, Sy, S, Gs, L, All)
     requires D in_keys(Sy)
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L, All:List) => wtNoOther(At, Sy, S, Gs, L, All) [owise]
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
-    => cycResIs(Sy, D, S) andBool wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId"))
+    => cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+                                   orBool wtFreeOk(At, Sy, S, Gs, D))
        andBool wtOntoAll(Sy, S, Gs, D, All)
     requires D in_keys(Sy)
   rule wtOnto(_, _, _, _, _, _) => false [owise]
@@ -6355,6 +6357,74 @@ module KORE-NATIVE
                   `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
     => Y2 ==K Y andBool X =/=K Y andBool wtPrem(Sy, S, Gs, Q)
   rule wtPremOwise(_, _, _, _, _) => false [owise]
+  // Three more symbols at S that are no over-count (COUNT2; the construction above: M' keeps every
+  // other carrier and symbol, the generators at C, S's carrier C).
+  //   - FFI.free at S, with no sort parameter and declared a function (worldSym, section 11), where
+  //     S is not SortK{} or the generators list the text's dotk{}() : SortK{} (rule
+  //     [wt-nojunk-count-free], read inside [wt-nojunk-count-onto], so D's sentences are wtOntoAll's
+  //     forms as for any D there). Every reading of its value lies within what the construction
+  //     gives D': .K at K's signature (kk:t778-ffi-hooks-ffitype (2)) and below KItem under
+  //     kk:t207-hook-result-sort (7)'s hook-carries, which is dotk{}()'s element (kk:t104-kseq-attributes),
+  //     a generator's value, so in C, and D'(x) = D(x); no value where the graph holds no pair
+  //     (another argument sort, a result other than K: .K is no element of it), so D'(x) = D(x),
+  //     empty; and a value the interpretation chooses (t207 (7)'s rest, t405 B's third kind at
+  //     another arity, kk:t296-total-silent-hook), which the construction may choose within C. The
+  //     dotk condition is written at every arity, so it holds under each reading at once. Without it
+  //     .K may be an element C lacks, which the hook fixes, and the count is not shown.
+  //   - KEQUAL.ite, declared with one sort parameter V at (B, V, V) : V, the instance at S passing
+  //     the hook's signature test (iteSig, section 11, KEQSLICE), where every sentence that applies
+  //     some parametric-result symbol at S, or at a sort variable, and applies ite is ite's one-value
+  //     sentence at element variables (rule [wt-nojunk-count-ite]). ite{S}(b, x, y) is x or y
+  //     (kk:t32-keq-ite, at every instance passing the test, kk:t454-sort-parametric-hook-signature
+  //     (2)), so at x and y in C its value lies in C: ite is kept as it is, as a generator is, and its
+  //     one-value sentence holds at C. One sort parameter, the result, makes V = S its one instance
+  //     at S; a declaration of two (c623's pick{X, Y}) has instances at S that fail the test, whose
+  //     value is t207's point, and stays out. A sentence of ite at S of any other form (an equation,
+  //     an apartness) could deny a model and stops the reader.
+  //   - an alias that no sentence of the List applies (rule [wt-nojunk-count-alias]). An alias is a
+  //     notation, its application standing for its body (kore-language.md's alias sentence): the
+  //     model interprets symbols, not aliases, so an alias puts no element in S's carrier; and one
+  //     never applied says nothing of S at all.
+  // Alternatives (MUTATIONS.toml count2-free-dropped, count2-ite-dropped, count2-alias-dropped):
+  // each counts as an over-count, as before COUNT2.
+  syntax Bool ::= wtFreeOk(Map, Map, KoreSort, Set, KoreSymbolId)   [function, total, symbol(wtFreeOk)]   // attributes, symbols, S, the generators, D
+                | wtIteAt(Map, Map, KoreSort, KoreSymbolId, List)    [function, total, symbol(wtIteAt)]    // attributes, symbols, S, D, the List
+                | wtIteDecl(Map, SymDecl, KoreSort)                  [function, total, symbol(wtIteDecl)]
+                | wtIteAll(Map, KoreSort, KoreSymbolId, List)        [function, total, symbol(wtIteAll)]
+                | wtIteSen(Map, KoreSort, KoreSymbolId, KorePattern) [function, total, symbol(wtIteSen)]
+                | wtIteOne(KoreSymbolId, KorePattern)                [function, total, symbol(wtIteOne)]
+                | wtAliasOff(Map, KoreSymbolId, List)                [function, total, symbol(wtAliasOff)]
+                | wtIsAlias(SymDecl)                                 [function, total, symbol(wtIsAlias)]
+                | wtUnapplied(KoreSymbolId, List)                    [function, total, symbol(wtUnapplied)]
+  rule [wt-nojunk-count-free]: wtFreeOk(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
+    => hookIs(At, D, "FFI.free") andBool worldSym(Sy, At, D)
+       andBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) orBool (#token("dotk", "KoreId") in Gs andBool dotkDecl(Sy)))
+  rule [wt-nojunk-count-ite]: wtIteAt(At, Sy, S:KoreSort, D:KoreSymbolId, All:List)
+    => hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S) andBool wtIteAll(Sy, S, D, All)
+    requires D in_keys(Sy)
+  rule wtIteAt(_, _, _, _, _) => false [owise]
+  rule wtIteDecl(At, sym(`kore'SortVars`(V:KoreId, .KoreSortVars), As:KoreSorts, R:KoreSort, H:Bool), S:KoreSort)
+    => R ==K V andBool iteSig(At, sym(`kore'SortVars`(V, .KoreSortVars), As, R, H), `kore'Sorts`(S, .KoreSorts))
+  rule wtIteDecl(_, _, _) => false [owise]
+  rule wtIteAll(_, _, _, .List) => true
+  rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
+  rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
+  rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(_) L) => wtIteAll(Sy, S, D, L) [owise]
+  rule wtIteSen(Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => notBool (D in symsIn(P) andBool njInjInto(Sy, S, P)) orBool wtIteOne(D, P)
+  rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D, _:KoreSorts, Xs:KorePatterns) ) )) => wtVarArgs(Xs)
+  rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, _:KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, T) ) )) => wtVarArgs(Xs)
+  rule wtIteOne(_, _) => false [owise]
+  rule [wt-nojunk-count-alias]: wtAliasOff(Sy, D:KoreSymbolId, All:List) => wtIsAlias({Sy:Map [ D ]}:>SymDecl) andBool wtUnapplied(D, All)
+    requires D in_keys(Sy)
+  rule wtAliasOff(_, _, _) => false [owise]
+  rule wtIsAlias(ali(_, _, _)) => true
+  rule wtIsAlias(_) => false [owise]
+  rule wtUnapplied(_, .List) => true
+  rule wtUnapplied(D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => notBool D in symsIn(P) andBool wtUnapplied(D, L)
+  rule wtUnapplied(D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => notBool D in symsIn(P) andBool wtUnapplied(D, L)
+  rule wtUnapplied(D:KoreSymbolId, ListItem(_) L) => wtUnapplied(D, L) [owise]
   // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
   // for one-way sentences (wtOneWay's shape, a constructor's injectivity) that njOneWayOk leaves out
   // (since ONEWAY: a symbol an equation equates, or not factOf's exact form).

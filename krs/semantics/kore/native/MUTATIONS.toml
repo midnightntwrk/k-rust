@@ -7069,6 +7069,33 @@ misunderstanding = "A symbol D of result S that is no generator of S's no-junk s
   find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
   replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
 
+# COUNT2 (2026-12-03): three more symbols at S that are no over-count in the whole-text check
+# (kore.k, rules wt-nojunk-count-free, wt-nojunk-count-ite, wt-nojunk-count-alias). Support
+# removals: retired-by-construction (k-rust-a8's ruling 2 of 2026-12-02 06:25).
+[[mutation]]
+id = "count2-free-dropped"
+misunderstanding = "An FFI.free symbol of result S (no sort parameter, a function, S not K or dotk among S's generators) is taken as an over-count of S's no-junk sentence, though every reading of its value is dotk's element, none, or the interpretation's choice, each within the generators' carrier (kore.k rule wt-nojunk-count-free). Expected killer: native/controls/c3581-ffifree-t405-free-arity-total-unnamed (kore.k its value end, the mutant KK-WHOLETEXT-NOJUNK-COUNT). Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''                                   orBool wtFreeOk(At, Sy, S, Gs, D))'''
+  replace = '''                                   orBool (false andBool wtFreeOk(At, Sy, S, Gs, D)))'''
+
+[[mutation]]
+id = "count2-ite-dropped"
+misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Expected killer: native/controls/c620-keqite-values (kore.k its value end, the mutant KK-WHOLETEXT-NOJUNK-COUNT); also c730, c1283. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25). Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''        orBool (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
+
+[[mutation]]
+id = "count2-alias-dropped"
+misunderstanding = "An alias of result S that no sentence applies is taken as an over-count of S's no-junk sentence, though an alias is a notation the model does not interpret (kore.k rule wt-nojunk-count-alias). Expected killer: native/controls/c95-alias-validity-undecided (if it reaches its end under COUNT2; else survivor, needs killer). Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25). Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
 # ruling 2 of 2026-12-02 06:25); the two guards' mutants survive, needing a killer.
