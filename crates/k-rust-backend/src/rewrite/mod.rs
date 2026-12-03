@@ -31,16 +31,15 @@ pub(crate) use apply::reads_hookless_literal;
 use apply::{
     BooleanSplit, EqualitySplit, MapNotInKeysSplit, PartialRuleMatch, RuleAttempt, apply_rule,
 };
+#[cfg(test)]
+pub(crate) use execute::PHASE_RAISES;
 use execute::execute_using;
 pub(crate) use execute::{
     SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
     UndefinedPart, conjoins_bottom, decide_undefined_step, entry_undefined_part,
-    note_undefined_result, polled_phase,
-    sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
-    successor_undefinedness,
+    note_undefined_result, polled_phase, sibling_undefined_parts, simplify_leaf_pattern,
+    simplify_result_pattern_holding, successor_undefinedness,
 };
-#[cfg(test)]
-pub(crate) use execute::PHASE_RAISES;
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
     Refutation, UndecidedCause, alpha_normal, check_concreteness,
@@ -663,9 +662,9 @@ pub enum OpenPointAt {
     #[default]
     Step,
     /// At an end: the state is reached by its path and reported (a final or bound leaf, a
-    /// terminal, cut-point or branch leaf, a search's result, bound entry or witness), and the
-    /// claim that each element of its pattern is a reached state rests on the count its path owes
-    /// (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
+    /// terminal, cut-point or branch leaf, a probe's leaf or the mark of its latch, a search's
+    /// result, bound entry or witness), and the claim that each element of its pattern is a
+    /// reached state rests on the count its path owes (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
     /// where the path stops anyway, and only the claim about the state is open.
     End,
 }
@@ -1182,11 +1181,16 @@ pub enum HaltReason {
     /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.
     /// The mark's leaf is the leaf a [`ProbeDecision::Differs`] answer would have made there,
     /// with this halt in place of [`Self::ProbeDifference`]. It is never a leaf of the run: only
-    /// a mark has it ([`ExecutionResult::marks`]).
+    /// a mark has it ([`ExecutionResult::marks`]). The mark reports its state as reached, as that
+    /// leaf does, so it is an end site of the claim that each element of its pattern is a reached
+    /// state (ruling T400-END (C): a probe's Latch is an end site, a8 2026-12-03): `open` is the
+    /// open point a strict run stopped that claim at, as for [`Self::ProbeDifference`], while the
+    /// path goes on. `None` where the claim owes nothing or a reading answered it.
     ProbeMark {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
     /// The path reached the depth bound the request asked for: the leaf is the state there, not
     /// stepped. It is the user's limit whatever the state's claim rests on. `open` is the open
@@ -1611,7 +1615,7 @@ pub(crate) fn initial_definedness(
     solver: &dyn SmtSolver,
 ) -> Stoppable<InitialDefinedness> {
     let (definedness, stopped) = crate::open_point::polled(
-        || initial_definedness_unpolled(definition, pattern, options, solver),
+        || initial_definedness_unpolled(definition, pattern, options, solver, None),
         |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
     );
     Ok(match (definedness?, stopped) {
@@ -1623,7 +1627,7 @@ pub(crate) fn initial_definedness(
         ) => raised,
         (_, Some(point)) => {
             InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
-                points: point.into(),
+                points: point,
                 term: pattern.term.clone(),
             })
         }
@@ -1631,11 +1635,99 @@ pub(crate) fn initial_definedness(
     })
 }
 
+/// [`initial_definedness`] for a caller that may withdraw a stop of the start's definedness at
+/// the run's end (`search`'s deferred start stops): the definedness, with the point its work
+/// stopped at where the caller may run on and decide at the end whether any result rests on it.
+///
+/// The decision only refutes: where it is not refuted, the start is run on the instances where
+/// its obligations hold, and an instance where they fail denotes no configuration, in every
+/// reading. So a stop is deferrable where the verdict is [`InitialDefinedness::Where`]: its
+/// obligations, decided in work that read the stop as an undecided outcome, denote the start's
+/// definedness in every reading.
+///
+/// Where the obligations' own simplification raised a point (c425's `\ceil` of `f()`, a8's
+/// ruling of 2026-12-02 for the start's step), the obligations it left are not decided, and
+/// carried into the start's step as its restriction they would be asked again there. They are
+/// given apart instead (the third value), with the point and an empty restriction
+/// (`InitialDefinedness::Where` of none): the start's step leaves them unasked, so none of its
+/// choices (its matches, which rule applies, the rules' conditions) takes them as knowledge;
+/// a rule whose match or condition rests on the undecided subterm asks the point itself and
+/// stops there. The caller holds the point, and a result keeps the start's definedness only by
+/// keeping its term (`search::DeferredStartStop`): an instance where the start denotes nothing
+/// then has a result that denotes nothing, pointwise. Any other verdict that stopped is the
+/// start's halt, as [`initial_definedness`] gives it, with no point returned.
+pub(crate) fn initial_definedness_deferrable(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> Stoppable<(
+    InitialDefinedness,
+    Option<crate::open_point::OpenPoints>,
+    Vec<Predicate>,
+)> {
+    let mut raised_open = Vec::new();
+    let (definedness, stopped) = crate::open_point::polled(
+        || {
+            initial_definedness_unpolled(
+                definition,
+                pattern,
+                options,
+                solver,
+                Some(&mut raised_open),
+            )
+        },
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    let definedness = definedness?;
+    if !raised_open.is_empty() {
+        let raised = match &definedness {
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                points,
+                ..
+            }) => Some(*points),
+            _ => None,
+        };
+        if let (false, Some(point)) = (
+            matches!(definedness, InitialDefinedness::Undefined),
+            stopped.or(raised),
+        ) {
+            return Ok((
+                InitialDefinedness::Where(Vec::new()),
+                Some(point),
+                raised_open,
+            ));
+        }
+    }
+    Ok(match (definedness, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => (raised, None, Vec::new()),
+        (definedness @ InitialDefinedness::Where(_), stopped) => (definedness, stopped, Vec::new()),
+        (_, Some(points)) => (
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            }),
+            None,
+            Vec::new(),
+        ),
+        (definedness, None) => (definedness, None, Vec::new()),
+    })
+}
+
+/// [`initial_definedness`]'s work, unpolled. Where `raised_open` is given and the obligations'
+/// simplification raised a point, the obligations it left open are written there
+/// ([`initial_definedness_deferrable`]).
 fn initial_definedness_unpolled(
     definition: &BackendDefinition,
     pattern: &Pattern,
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
+    raised_open: Option<&mut Vec<Predicate>>,
 ) -> Stoppable<InitialDefinedness> {
     let obligations = match crate::definedness::ceil_term(definition, &pattern.term) {
         Ok(obligations) => obligations,
@@ -1672,6 +1764,11 @@ fn initial_definedness_unpolled(
     let (open, failure) = open;
     if open.is_empty() {
         return Ok(InitialDefinedness::Where(open));
+    }
+    if let (Some(raised_open), Some(crate::simplify::SimplificationError::OpenPoint { .. })) =
+        (raised_open, &failure)
+    {
+        raised_open.clone_from(&open);
     }
     // The simplification decides each obligation alone; the solver decides them together under
     // `φ`. No instance where they all hold: the configuration has no instance. No instance where

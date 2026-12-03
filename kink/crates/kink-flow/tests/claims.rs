@@ -1255,6 +1255,15 @@ mod kink_tier {
     /// `execution::admitted_start`), so the definition's side of every difference carries it.
     const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
 
+    /// The readings a default-mode end at a rule-written selected constructor declared
+    /// `functional{}()` records since INTEG9 (T400-END (C), main 3cd3079e18): its claim that each
+    /// element of its pattern is a reached state rests on the count its path owes, t400's
+    /// `one-value` beside t397's `functional-axiom`. Decided readings, so no verdict moves.
+    const END_COUNT: [&str; 2] = [
+        "kk:t397-functional-attribute-alone#functional-axiom",
+        "kk:t400-ctor-functional#one-value",
+    ];
+
     /// The lock's `[compare]` section holds each check row (`[[compare.check]]`: the
     /// determination before any waiver, its classes), and `--locked` checks them: a row that
     /// moves while no row against the definition does is `stale`, also under `--only` naming
@@ -1415,7 +1424,13 @@ mod kink_tier {
         assert_eq!(again, status, "{locked:#}");
         assert_eq!(
             entry(&locked, "b", "print", "out")["difference"]["readings"],
-            json!({"definition": [START_COUNTER], "implementation": [READING]}),
+            // Re-pin INTEG9 (judged, a8 2026-12-03): the definition's end now also records the
+            // end-count pair (`END_COUNT`); the lock stays unchanged byte for byte above and
+            // below, so readings still move no lock.
+            json!({
+                "definition": [END_COUNT[0], END_COUNT[1], START_COUNTER],
+                "implementation": [READING]
+            }),
             "{locked:#}"
         );
         assert_eq!(

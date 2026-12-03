@@ -219,6 +219,30 @@ impl HaltClass {
         matches!(self, Self::ProbeDifference | Self::ProbeDone)
     }
 
+    /// Whether a leaf of this halt, a stop the request asked for, may carry an open point in its
+    /// `cause` ([`AdaptedLeaf::open_point`]): the point at which a strict run stopped the claim
+    /// that the leaf's state is the configurations its term writes, the leaf keeping the user's
+    /// halt (e1's T400-END, ruling a8: that claim rests on the count of kk:t400-ctor-functional
+    /// the leaf's path owes). Since INTEG9 (T400-END (C), `at: end` on the wire) every end site
+    /// does: a depth-bound, terminal, cut-point or branch leaf and a probe's difference or done
+    /// leaf, whose wire cause names the point (k-rust `wire.rs`, a leaf's `cause`). A probe's
+    /// mark is one as well (a8 2026-12-03: a latch stands for the `Differs` leaf, e1's LATCHEND);
+    /// until k-rust gives it a cause it carries none. Every other halt with a cause, an
+    /// `Indeterminate` step or a failed simplification, is no end and is read by its halt.
+    #[must_use]
+    pub const fn carries_open_point(self) -> bool {
+        matches!(
+            self,
+            Self::DepthBound
+                | Self::TerminalRule
+                | Self::CutPoint
+                | Self::Branch
+                | Self::ProbeDifference
+                | Self::ProbeDone
+                | Self::ProbeMark
+        )
+    }
+
     /// Convert the public backend enum exhaustively.
     #[must_use]
     pub const fn from_output(reason: HaltReasonOutput) -> Self {
@@ -786,7 +810,9 @@ pub struct AdaptedLeaf {
     pub branch: AdaptedBranch,
     /// `Unknown` for every leaf of a timed-out run, whose states are not read.
     pub feasibility: LeafFeasibility,
-    /// Why the step stopped, exactly for an `Indeterminate` halt.
+    /// Why the step stopped, for an `Indeterminate` halt; for a halt that carries an open point
+    /// ([`HaltClass::carries_open_point`]), the point its state's claim stopped at, where it did
+    /// ([`Self::open_point`]).
     pub cause: Option<SearchFailureOutput<Pattern>>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
     pub candidate_diagnostics: Vec<Vec<BackendDiagnosticOutput<Pattern>>>,
@@ -952,7 +978,39 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
+/// An open point in plain words: the registry parameters a run took no reading of (every one of
+/// a stop open at several together, in the registry's row order), or, for any other cause, that
+/// k-rust could not decide there.
+#[must_use]
+pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
+    match cause {
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => format!(
+            "{}, taking no reading of it (open-point)",
+            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .join(", ")
+        ),
+        _ => "a point k-rust could not decide (indeterminate)".to_owned(),
+    }
+}
+
 impl AdaptedLeaf {
+    /// The open point the leaf's halt carries, or `None`: a stop the request asked for whose
+    /// state's claim, that it is the configurations its term writes, a strict run stopped at a
+    /// point it took no reading of ([`HaltClass::carries_open_point`]). Such a leaf keeps the
+    /// user's halt, but its state is not shown to be what the run reached: a leaf read as an end,
+    /// or its state read as a reached configuration, is undecided where it has one, as an
+    /// `Indeterminate` leaf at that point is.
+    #[must_use]
+    pub fn open_point(&self) -> Option<&SearchFailureOutput<Pattern>> {
+        self.cause
+            .as_ref()
+            .filter(|_| self.halt.carries_open_point())
+    }
+
     /// `leaf`, a leaf of halt `halt` the request admits, with `feasibility`. A probe's leaf
     /// gets its point from the probe's own answer ([`attach_probe_ends`], [`adapt_marks`]); the
     /// result does not carry it.

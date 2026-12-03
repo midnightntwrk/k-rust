@@ -889,6 +889,10 @@ t35-set-void-named-t340-taken = ["hooks"]
 t35-set-overlap-defined-taken = ["hooks"]
 t35-set-void-void-fails-taken = ["hooks"]
 t34-set-values-order-taken = ["hooks"]
+# ITEINST2: KEQUAL.ite's sentences decided against the conditional (kk:t336-ite-own-hook (4),
+# kk:t30-hooks-strict, kk:t340-hook-eq-values).
+t336-ite-sentence-unchecked-taken = ["hooks"]
+t336-ite-untaken-branch-unguarded = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -1052,6 +1056,14 @@ t841-inj-ctor-apart-any-injection-taken = ["conventions"]
 t841-inj-inj-apart-any-injection-taken = ["conventions"]
 t841-range-key-non-int-any-injection-taken = ["conventions"]
 t841-range-key-int-any-injection-taken = ["conventions"]
+oneway-nojunk-reads-uncovered = ["ends"]
+wtbase2-nojunk-base-carrier-dropped = ["ends"]
+wtbase2-nojunk-alone-self-dropped = ["ends"]
+wtbase2-nojunk-at-sort-var-dropped = ["ends"]
+wtbase3-nojunk-base-stated-dropped = ["ends"]
+wtbase3-nojunk-base-instance-dropped = ["ends"]
+njparam-nojunk-onevalue-inst-dropped = ["ends"]
+wtcount-onto-unread = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
 forcedeq-pigeonhole-dropped = ["ml-meaning"]
@@ -1065,3 +1077,8 @@ t834-syntax-taken = ["defaults"]
 # HOOKSUP3 (kore.k section 18): STRING.token2string at a sort hooked INT.Int read as naming the
 # integer's text, where kk:t527-token2string (4) states nothing; killed by c1262.
 t527-hooked-text-named = ["hooks"]
+# C2186 (kore.k section 12, c1Decl): r|-> at a declared signature (Range, V) : R unread (support
+# removal, retired-by-construction; c2186's ticket), at every value sort, and at every injection count.
+t207-hook-at-declared-sort-element-range-unread = ["ends"]
+t207-element-range-any-value-sort-taken = ["hooks"]
+t207-element-range-any-injection-taken = ["hooks"]

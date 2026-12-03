@@ -1094,6 +1094,17 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
     /// instances denote no configuration and have no result.
     UndefinedInitialInstances { definedness: Vec<K> },
+    /// The start stopped at `parameter`'s point while its own facts or definedness were
+    /// decided, and the stop was withdrawn: no claim rests on it (start-phase, not refuted, the
+    /// end keeps the definedness) (`BackendDiagnostic::WithdrawnStartStop`). It answers nothing.
+    /// A stop open at several parameters together names them in `parameters` instead, as an
+    /// `open-point` failure does ([`OpenPointNames`]): exactly one of the two is present.
+    WithdrawnStartStop {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameters: Option<Vec<String>>,
+    },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
     /// that agrees with the request's inputs and k-rust's order of console effects this leaf may
@@ -2413,6 +2424,13 @@ fn diagnostic_output<K: WireKore>(
                     .collect::<Result<_, _>>()?,
             }
         }
+        BackendDiagnostic::WithdrawnStartStop { points } => {
+            let (parameter, parameters) = OpenPointNames::of(points).fields();
+            BackendDiagnosticOutput::WithdrawnStartStop {
+                parameter,
+                parameters,
+            }
+        }
         BackendDiagnostic::ImplementationChosenValue { hook, class } => {
             BackendDiagnosticOutput::ImplementationChosenValue {
                 row: super::chosen_row(&hook, class),
@@ -3219,6 +3237,11 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         }
         | HaltReason::ProbeDone {
             open: Some(reason), ..
+        }
+        // A mark's leaf is the probe-difference leaf of its point but for the halt, its cause
+        // included (ruling T400-END (C), a8 2026-12-03).
+        | HaltReason::ProbeMark {
+            open: Some(reason), ..
         } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
             Some(simplification_failure_output(error.clone(), &result_sort)?)
@@ -3236,7 +3259,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::StopUndecided { .. }
         | HaltReason::ProbeDifference { open: None, .. }
         | HaltReason::ProbeDone { open: None, .. }
-        | HaltReason::ProbeMark { .. }
+        | HaltReason::ProbeMark { open: None, .. }
         | HaltReason::DepthBound { open: None }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => None,
