@@ -60,6 +60,16 @@ t525-min-no-positive-datum-rest-taken (a residual of unknown definedness) each a
 d.
 What this control tells. Its reference legs record what the Haskell and LLVM backends give at
 minValueFloat(1, 1). A backend that gives some Float there takes some-value or rest, not the decision.
+What the open set above does not say (k-rust-a8, 2026-12-02; ticket E5-SCHEMA-EXACT-STRICT-DEFAULT, LOW,
+as at native/controls/c291-kkcollq-map-difference-removeall-keys). A final holding an application
+carries its definedness pointwise (k-rust-a8's EXISTLOSS correction): where mv(1, 1) has no value,
+c(mv(1, 1)) denotes nothing. So the one list {c(mv(1, 1)), d} denotes exactly the finals under no-value,
+some-value and rest alike, and under both readings of thin-format-finite-data; by SCHEMA 2.3's "Where a
+point bears" neither t525 point parts the end, which is then exact, as c1337's is for the same reason.
+The default end {d} is what the registry's no-value gives, what kore.k answers, and what kills the
+min-point mutants. SCHEMA has no form for an exact strict end that differs from the default end (a
+[default_end] stands only beside an open end), so this file keeps the open set and that default end
+until SCHEMA next changes; then the strict end becomes {c(mv(1, 1)), d}, beside a default end {d}.
 '''
 
 [[end]]
