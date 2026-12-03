@@ -969,15 +969,22 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 }
 
 /// A sentence decided false beside a unit law that leaves the theory no model (c106's,
-/// kk:t100-ctor-unit (3), answered before the search): both no models are the text's under every
-/// reading, so the answer is `nomodel` of both entries (`combine`'s union), in both modes, the
-/// unit law's record (it rests on no reading) standing. The cause: without the whole-text step
-/// the same text answers the unit law's entry alone.
+/// kk:t100-ctor-unit (3)): the unit law's meeting reads the written facts alone, so it rests on
+/// no reading and is itself a sentence of the text's decided false
+/// ([`UndecidedForm::UnitLaw`]). Both no models are the text's under every reading, so the
+/// answer is `nomodel` of both entries (`combine`'s union), in both modes, recording no reading.
+/// The cause: without the whole-text step the run does not answer the unit law's no model, which
+/// is the text's, and refuses the law it reads only in a fragment where the theory has a model
+/// (`unit_law_run`); with it, c106's own text answers the unit law's entry alone.
 #[test]
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
     let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
     let (definition, start, module) = &inputs;
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -994,10 +1001,42 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
         let unrefused =
             direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
                 .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit{}(..)"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
+}
+
+/// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
+/// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
+/// of that entry alone in both modes, recording no reading.
+fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
         assert_eq!(
-            no_model_entries(&format!("{mode:?} without the step"), &unrefused.answer),
-            unit_law,
-            "{mode:?}"
+            no_model_entries(&format!("{context} {mode:?}"), &record.answer),
+            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            "{context} {mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context} {mode:?}: {:?}",
+            record.readings
         );
     }
 }
@@ -1474,6 +1513,58 @@ fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
     assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
 }
 
+/// The heads whose existence equations the text `EXISTENCE_PROBE` names as `PATH:MODULE` (a
+/// compiled text, kore.k's) leaves decided false, against `EXISTENCE_PROBE_HEADS`, a
+/// comma-separated list of symbol names: each must be decided false, and where
+/// `EXISTENCE_PROBE_ONLY` is set no other head may be (an empty list then asserts none is). Prints
+/// each witness and the wall time of [`read_sentences`], whose cost the whole-text answer pays on
+/// every run.
+#[test]
+#[ignore = "reads a compiled text named by EXISTENCE_PROBE, run by hand"]
+fn the_existence_probe_on_a_compiled_text() {
+    let probe = std::env::var("EXISTENCE_PROBE").expect("EXISTENCE_PROBE is PATH:MODULE");
+    let (path, module) = probe
+        .rsplit_once(':')
+        .expect("EXISTENCE_PROBE is PATH:MODULE");
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let start = std::time::Instant::now();
+    let sentences = read_sentences(&parsed, module, &loaded);
+    let elapsed = start.elapsed();
+    // The decision is a function of the text, stops forgone within the probe included.
+    assert_eq!(read_sentences(&parsed, module, &loaded), sentences);
+    let mut found = BTreeSet::new();
+    for sentence in &sentences.decided_false {
+        if sentence.form == UndecidedForm::ExistenceNoValue {
+            println!("decided false: {sentence}");
+            let (_, head) = sentence.sentence.rsplit_once(" at ").unwrap();
+            found.insert(head.to_owned());
+        }
+    }
+    let undecided = sentences
+        .undecided
+        .iter()
+        .filter(|sentence| sentence.form == UndecidedForm::ExistenceNoValue)
+        .count();
+    println!(
+        "read_sentences {elapsed:?}: {} existence heads decided false, {undecided} existence \
+         equations undecided",
+        found.len()
+    );
+    let expected: BTreeSet<String> = std::env::var("EXISTENCE_PROBE_HEADS")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|head| !head.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let missing: Vec<&String> = expected.difference(&found).collect();
+    assert!(missing.is_empty(), "not decided false: {missing:?}");
+    if std::env::var_os("EXISTENCE_PROBE_ONLY").is_some() {
+        let extra: Vec<&String> = found.difference(&expected).collect();
+        assert!(extra.is_empty(), "decided false beyond the list: {extra:?}");
+    }
+}
+
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_existence_equations() {
@@ -1520,6 +1611,7 @@ fn measure_the_undecided_existence_equations() {
     // One line per obligation an undecided existence equation leaves (text, sentence, then
     // `cause_lines`), where `EXISTENCE_CAUSES` is set: the histogram's input.
     let mut obligations = Vec::new();
+    let mut obligation_texts = Vec::new();
     let mut loaded_count = 0;
     for (name, definition, module) in &texts {
         let Ok(parsed) = parse_definition(definition) else {
@@ -1571,6 +1663,9 @@ fn measure_the_undecided_existence_equations() {
                 for line in cause_lines(cause) {
                     obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
+                for line in obligation_lines(cause) {
+                    obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
             }
             let by_cause: Vec<String> = by_cause
                 .iter()
@@ -1602,10 +1697,34 @@ fn measure_the_undecided_existence_equations() {
         ids.push(String::new());
         fs::write(path, ids.join("\n")).unwrap();
     }
+    if let Ok(path) = std::env::var("EXISTENCE_OBLIGATIONS") {
+        obligation_texts.push(String::new());
+        fs::write(path, obligation_texts.join("\n")).unwrap();
+    }
     if let Ok(path) = std::env::var("EXISTENCE_CAUSES") {
         obligations.push(String::new());
         fs::write(path, obligations.join("\n")).unwrap();
     }
+}
+
+/// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
+/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
+/// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
+fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+    let ValueNotShown::Owed(owed) = cause else {
+        return Vec::new();
+    };
+    let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
+    cause_lines(cause)
+        .into_iter()
+        .zip(owed.iter())
+        .map(|(line, owed)| {
+            let pattern =
+                k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
+            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+        })
+        .collect()
 }
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its

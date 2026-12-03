@@ -353,11 +353,17 @@ impl BackendDefinition {
                             crate::evaluation::with_evaluation(
                                 crate::evaluation::EvaluationMode::Proof,
                                 || {
-                                    let _ = crate::simplify::simplify(
+                                    if let Err(stop) = crate::simplify::simplify(
                                         self,
                                         term,
                                         crate::simplify::SimplificationOptions::default(),
-                                    );
+                                    ) {
+                                        // The answer is the records collected, not the
+                                        // simplified term: a record found before the stop
+                                        // rests on no assumption, and the stop only cut the
+                                        // search for more short.
+                                        stop.forgo_refinement();
+                                    }
                                 },
                             );
                         });
@@ -2487,6 +2493,58 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
     ceil_theory_instance(definition, term).map(|(_, condition)| condition)
 }
 
+/// Where the instance of the ceil equation `rule` at `term` asks the at most one value of the
+/// constructors its bindings hold ([`crate::simplify::CountsAsked`]).
+///
+/// An instance that writes a bound pattern `P` into a predicate is the equation's instance only
+/// where `P` denotes at most one element (`matching::instance_missing_one_value`), so it asks
+/// that count by default ([`crate::simplify::CountsAsked::Matched`]). One shape needs none of
+/// a K-sequence constructor's: a checked selector's image-domain row
+/// `\ceil(project:S(X)) = \exists V. X = E[V]` at an input `kseq(a, dotk)` on `E`'s spine
+/// (`observation::selector_spine`; deeper layers alike). There `project:S(kseq(a, dotk))` is
+/// defined beyond `a` exactly where `\exists V. a = inj(V)` (`E`'s injections around `V`),
+/// under every reading of kk:t400-ctor-functional and kk:t397-functional-attribute-alone:
+/// - where `a = inj(v)`, `kseq(inj(v), dotk)` has at least one element (kk:t396-ctor-attribute-
+///   alone reason (5); kk:t104-kseq-attributes [ruling.kore], (a)'s at-least-one part, "no
+///   sentence of the theory giving those terms no value"), and the selector's forward equation,
+///   written with `\in`, gives each element the value `v`;
+/// - conversely, an element `x` of `kseq(a, dotk)` at which the row holds is the one element of
+///   some `kseq(inj(v), dotk)`, so by kseq's injectivity (t396 reason (4)) `a` and `inj(v)`
+///   share an element, and `a`, holding no constructor whose count is open, has at most one.
+///
+/// Both directions read the two attribute facts of `constructor{}()` at `kseq` and `dotk` that
+/// hold under every reading of t396 only where no sentence of the theory speaks of their terms:
+/// the free-constructor test t396's separations use
+/// (`term::head::separates_by_text_in_every_reading`; kompile's prelude passes it, its append
+/// equations having `append` at their head). Where it passes, nothing is asked of the spine
+/// ([`crate::simplify::CountsAsked::Used`]: a fact missing whatever a constructor's reading
+/// says is still asked). Where it fails, the lower bound is t396's default
+/// `constructors-unless-equated`'s, asked as at its other sites (recorded in default mode, a
+/// stop in strict mode); where that is not taken, and wherever the shape does not hold or `a`
+/// holds a constructor whose count is open, the instance asks the counts as at any other.
+fn spine_counts(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    term: &Term,
+) -> crate::simplify::CountsAsked {
+    use crate::simplify::CountsAsked;
+    let Some(spine) = crate::observation::selector_spine(definition, rule, term) else {
+        return CountsAsked::Matched;
+    };
+    if spine.residual.constructor_resting_on_one_value().is_some() {
+        return CountsAsked::Matched;
+    }
+    let free = spine
+        .constructors
+        .iter()
+        .all(|symbol| crate::term::head::separates_by_text_in_every_reading(symbol));
+    if free || crate::open_point::rests_on_constructors_unless_equated() {
+        CountsAsked::Used
+    } else {
+        CountsAsked::Matched
+    }
+}
+
 /// [`ceil_theory_condition`], with the ceil equation whose instance gives the condition.
 fn ceil_theory_instance(
     definition: &BackendDefinition,
@@ -2519,7 +2577,13 @@ fn ceil_theory_instance(
                 continue;
             }
             let written = rule;
-            let (rule, instances) = equation_instances(definition, rule, term, &[]);
+            let (rule, instances) = crate::simplify::equation_instances_counting(
+                definition,
+                rule,
+                term,
+                &[],
+                spine_counts(definition, rule, term),
+            );
             let instances = match instances {
                 EquationInstances::NotMatched(_) => continue,
                 EquationInstances::Undecided | EquationInstances::LiteralCandidate(_) => {
@@ -5229,6 +5293,133 @@ mod tests {
             set_equation("un", &cases[0].1)
         ));
         assert!(!head_gives_a_value(&other, "un"), "un at another Set sort");
+    }
+
+    /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
+    /// [`selector_text`].
+    fn spine_equation(head: &str, rhs: &str, result: &str) -> String {
+        format!(
+            r#"symbol {head}{{}}(SortInt{{}}) : {result} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}), \top{{R}}())),
+                    \equals{{{result}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{{result}}}({rhs}, \top{{{result}}}())))
+                    [label{{}}("{head}-eq")]"#
+        )
+    }
+
+    /// A kompiled-style text: the prelude's `kseq` and `dotk`, a sort `SortS` below `SortKItem`,
+    /// the checked selector `pj` (K's cast `{_}:>S`) with its forward equation, its image-domain
+    /// row and its guarded inverse, as kompile writes them for `project:S`; `q`, a partial
+    /// function with the same image-domain row as its only sentence (no selector); `lk`, a
+    /// partial function with no sentence (standing for a hooked lookup); `t`, a total one; and
+    /// `extra`.
+    fn selector_text(extra: &str) -> BackendDefinition {
+        let inj = |term: &str| format!("inj{{SortS{{}}, SortKItem{{}}}}({term})");
+        let singleton = |term: &str| format!("kseq{{}}({}, dotk{{}}())", inj(term));
+        let domain_row = |head: &str, label: &str, simplification: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
+                    \ceil{{SortS{{}}, R}}({head}{{}}(I:SortK{{}})),
+                    \exists{{R}}(V:SortS{{}}, \equals{{SortK{{}}, R}}(I:SortK{{}}, {}))))
+                    [label{{}}("{label}"){simplification}]"#,
+                singleton("V:SortS{}")
+            )
+        };
+        let source = format!(
+            r#"[]
+            module MAIN
+                sort SortK{{}} []
+                sort SortKItem{{}} []
+                sort SortS{{}} []
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+                symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol z{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol lk{{}}(SortInt{{}}) : SortKItem{{}} [function{{}}()]
+                symbol t{{}}(SortInt{{}}) : SortKItem{{}} [function{{}}(), total{{}}()]
+                symbol pj{{}}(SortK{{}}) : SortS{{}} [function{{}}()]
+                symbol q{{}}(SortK{{}}) : SortS{{}} [function{{}}()]
+                axiom{{R}} \exists{{SortKItem{{}}}}(Y:SortKItem{{}}, \equals{{SortKItem{{}}, SortKItem{{}}}}(Y:SortKItem{{}}, {}))
+                    [subsort{{SortS{{}}, SortKItem{{}}}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortK{{}}, R}}(X0:SortK{{}}, {}), \top{{R}}())),
+                    \equals{{SortS{{}}, R}}(pj{{}}(X0:SortK{{}}), \and{{SortS{{}}}}(K:SortS{{}}, \top{{SortS{{}}}}())))
+                    [label{{}}("pj-forward")]
+                {}
+                axiom{{R}} \implies{{R}}(\ceil{{SortS{{}}, R}}(pj{{}}(I:SortK{{}})),
+                    \equals{{SortK{{}}, R}}({}, \and{{SortK{{}}}}(I:SortK{{}}, \top{{SortK{{}}}}())))
+                    [label{{}}("pj-inverse"), simplification{{}}()]
+                {}
+                {}
+                {}
+                {}
+                {}
+            endmodule []"#,
+            inj("X:SortS{}"),
+            singleton("K:SortS{}"),
+            domain_row("pj", "pj-domain", ""),
+            singleton("pj{}(I:SortK{})"),
+            domain_row("q", "q-domain", r#", simplification{}()"#),
+            spine_equation("ka", "kseq{}(t{}(X:SortInt{}), dotk{}())", "SortK{}"),
+            spine_equation("kb", "pj{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
+            spine_equation("kc", "q{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
+            extra,
+        );
+        let syntax = parse_definition(&source).expect("the selector text parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the selector text loads")
+    }
+
+    /// The report of why the equation of `head` is not shown to give a value: the cause, and
+    /// for an answered point the readings a default-mode walk takes.
+    fn spine_report(definition: &BackendDefinition, head: &str) -> String {
+        let rule = definition
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| {
+                matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+            })
+            .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+        match definition.equation_value_not_shown(rule) {
+            None => "-".to_owned(),
+            Some(ValueNotShown::AnsweredOpenPoint(readings)) => format!(
+                "answered-open-point {}",
+                readings
+                    .iter()
+                    .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+            Some(other) => other.name().to_owned(),
+        }
+    }
+
+    /// An existence obligation asks of a K-sequence constructor only its at least one value.
+    /// `kseq(t(X), dotk)` at a total head, `t` total, gives a value with nothing asked. The cast
+    /// `pj(kseq(lk(X), dotk))` at a checked selector owes only what its domain row leaves of
+    /// `lk(X)` (`spine_counts`: `\exists V. lk(X) = inj(V)`), with no reading of
+    /// kk:t400-ctor-functional or kk:t397-functional-attribute-alone, since `kseq` and `dotk` pass
+    /// the free-constructor test of kk:t396-ctor-attribute-alone (kompile's prelude). Contrasts
+    /// that differ only in the cause: the same row at `q`, no checked selector, writes the bound
+    /// `kseq` term into a predicate and asks its count (the pair of t400's `one-value` and t397's
+    /// `functional-axiom`). The failing side of the free-constructor test (t396's default asked)
+    /// is not pinned yet: a variable-left equation does not load (`MalformedEquation`).
+    #[test]
+    fn a_cast_on_the_k_sequence_spine_asks_no_value_count() {
+        let definition = selector_text("");
+        assert_eq!(spine_report(&definition, "ka"), "-");
+        assert_eq!(spine_report(&definition, "kb"), "owed");
+        assert_eq!(
+            spine_report(&definition, "kc"),
+            "answered-open-point constructor-term-value-count#one-value,\
+             functional-attribute-meaning#functional-axiom"
+        );
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";
