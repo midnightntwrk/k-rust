@@ -1753,10 +1753,35 @@ pub(crate) fn run<T>(action: impl FnOnce() -> T) -> (T, Vec<PathFact>) {
             })
         }
     }
+    // A new stretch of work when the record opens and when it closes ([`run_segment`]), also
+    // when it closes by unwinding.
+    struct Segment;
+    impl Drop for Segment {
+        fn drop(&mut self) {
+            RUN_SEGMENT.set(RUN_SEGMENT.get().wrapping_add(1));
+        }
+    }
+    RUN_SEGMENT.set(RUN_SEGMENT.get().wrapping_add(1));
+    let _segment = Segment;
     let restore = Restore(Some(with_state(|state| state.run.replace(Vec::new()))));
     let result = action();
     let facts = restore.finish();
     (result, facts)
+}
+
+thread_local! {
+    /// How many times a run record opened or closed on this thread ([`run_segment`]).
+    static RUN_SEGMENT: Cell<u64> = const { Cell::new(0) };
+}
+
+/// The stretch of this thread's work between two openings or closings of a run record
+/// ([`run`]), `None` where none is open: two readings that agree name work of one run, and of no
+/// run nested in it, so whatever that run fixes for its work (its options, its reading mode, its
+/// definition) is the same at both.
+pub(crate) fn run_segment() -> Option<u64> {
+    STATE
+        .with_borrow(|state| state.run.is_some())
+        .then(|| RUN_SEGMENT.get())
 }
 
 #[cfg(test)]
