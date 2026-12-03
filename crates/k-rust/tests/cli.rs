@@ -33781,7 +33781,12 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
 /// `h(B)` is not true, which nothing states; or `B orBool true => true`, true of it. No rule
 /// applies `orBool`. The spec module claims that `go(5)` reaches `yes`, which it does, and that
 /// it reaches `no`, which its `yes` refutes.
-fn whole_text_hook_source(right: &str) -> String {
+/// The whole-text fixture: `[or-own]`'s right side `right`, and `tDiv`, written total, dividing 10
+/// by `divisor`. [`WHOLETEXT_HIDDEN_ZERO`] is zero only at 7, where `tDiv(7)` has no value: the text
+/// has no model, and the load, which values `I` only at two hook literals (0 and 1), does not
+/// decide it, so a run reaching `tDiv(7)` does. [`WHOLETEXT_NEVER_ZERO`] is zero nowhere, so the
+/// text's model rests on `[or-own]` alone.
+fn whole_text_hook_source(right: &str, divisor: &str) -> String {
     format!(
         r#"
 module WHOLETEXT
@@ -33790,7 +33795,7 @@ module WHOLETEXT
   syntax Pgm ::= go(Int) | "yes" | "no"
   syntax Int ::= tDiv(Int) [function, total]
   syntax Bool ::= h(Bool) [function]
-  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [tdiv-eq]: tDiv(I) => 10 /Int {divisor}
   rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
   rule [go-no]: <k> go(_) => no </k> [owise]
   rule [or-own]: B:Bool orBool true => {right}
@@ -33798,12 +33803,17 @@ endmodule
 
 module WHOLETEXT-SPEC
   imports WHOLETEXT
-  claim [reaches-yes]: <k> go(5) => yes </k>
-  claim [reaches-no]: <k> go(5) => no </k>
+  claim [reaches-yes]: <k> go(1) => yes </k>
+  claim [reaches-no]: <k> go(1) => no </k>
 endmodule
 "#
     )
 }
+
+/// [`whole_text_hook_source`]'s divisor that is zero at 7 only, out of the load's reach.
+const WHOLETEXT_HIDDEN_ZERO: &str = "(I -Int 7)";
+/// [`whole_text_hook_source`]'s divisor that is zero nowhere: `tDiv(1)` is 5.
+const WHOLETEXT_NEVER_ZERO: &str = "(I *Int I +Int 1)";
 
 /// `kprove` of [`whole_text_hook_source`]'s spec module in `definition`.
 fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
@@ -33821,17 +33831,19 @@ fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
 /// false of every model (kk:t340-hook-eq-values), `krun go(5)`, run or search, answers no model
 /// naming it and its entry, though no step applies `orBool`: the sentence bears on every model.
 /// With `[or-own]` a sentence krust does not decide, `go(5)` refuses at the text
-/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(0)` rests
-/// on the contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no
-/// model under every reading of the sentence. Beside the sentence decided false, `go(0)` names
-/// both. The contrast, `[or-own]` true of the hook, differs only in the sentence: `go(5)` prints
-/// `yes`.
+/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(7)` rests
+/// on the contradicted `total` declaration of `tDiv` at 7, a ground record the run makes and the
+/// load does not ([`WHOLETEXT_HIDDEN_ZERO`]), which leaves the text no model under every reading
+/// of the sentence. Beside the sentence decided false, `go(7)` names both. The contrast,
+/// `[or-own]` true of the hook over a `tDiv` defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), a
+/// text with a model, prints `yes` for `go(1)`; over the hidden zero it would have none, so no
+/// final of it could be printed.
 #[test]
 fn krun_answers_the_whole_text_no_model_before_its_refusal() {
     let (root, definition) = fixture();
-    let compile = |right: &str, directory: &str| {
+    let compile_over = |right: &str, divisor: &str, directory: &str| {
         let compiled = root.join(directory);
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(&definition, whole_text_hook_source(right, divisor)).unwrap();
         kcompile_for_krun(
             &definition,
             &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
@@ -33839,9 +33851,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         compiled
     };
-    let decided = compile("B", "decided");
-    let undecided = compile("h(B)", "undecided");
-    let contrast = compile("true", "contrast");
+    let decided = compile_over("B", WHOLETEXT_HIDDEN_ZERO, "decided");
+    let undecided = compile_over("h(B)", WHOLETEXT_HIDDEN_ZERO, "undecided");
+    let contrast = compile_over("true", WHOLETEXT_NEVER_ZERO, "contrast");
     let sentence = "(hook-not-joined), false ";
     let entry = "no model (kk:t340-hook-eq-values)";
     let total = "the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int";
@@ -33854,9 +33866,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         assert!(!output.2.contains(total), "{}", output.2);
         assert_no_model(
-            &no_model_krun(&decided, "go(0)", search),
+            &no_model_krun(&decided, "go(7)", search),
             &[sentence, entry, total],
-            &format!("go(0) beside a false hook sentence, search {search}"),
+            &format!("go(7) beside a false hook sentence, search {search}"),
         );
         assert_whole_text_refusal(
             &no_model_krun(&undecided, "go(5)", search),
@@ -33864,20 +33876,20 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
             "hook-not-joined",
             &format!("go(5) beside an undecided hook sentence, search {search}"),
         );
-        let output = no_model_krun(&undecided, "go(0)", search);
+        let output = no_model_krun(&undecided, "go(7)", search);
         assert_no_model(
             &output,
             &[total],
-            &format!("go(0) beside an undecided hook sentence, search {search}"),
+            &format!("go(7) beside an undecided hook sentence, search {search}"),
         );
         assert!(!output.2.contains(sentence), "{}", output.2);
-        let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
-        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        let (status, stdout, stderr) = no_model_krun(&contrast, "go(1)", search);
+        assert_eq!(status, Some(0), "go(1), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
                 && !stderr.contains("undecided text")
                 && !stderr.contains("no model"),
-            "go(5), search {search}: {stdout}{stderr}"
+            "go(1), search {search}: {stdout}{stderr}"
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -33885,16 +33897,21 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
 
 /// A disproved claim claims a counterexample, an instance reaching a state outside its
 /// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
-/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(5)` reaches `no` no
+/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(1)` reaches `no` no
 /// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
-/// it refuses that claim at the text, with the refusal's status. The claim that `go(5)` reaches
+/// it refuses that claim at the text, with the refusal's status. The claim that `go(1)` reaches
 /// `yes` is proven over both: it holds in every model, vacuously where there is none. The
 /// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
+/// `tDiv` is defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), so the sentence alone decides.
 #[test]
 fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
     let (root, definition) = fixture();
     let run = |right: &str| {
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(
+            &definition,
+            whole_text_hook_source(right, WHOLETEXT_NEVER_ZERO),
+        )
+        .unwrap();
         whole_text_kprove(&definition)
     };
     // A claim's line names it by its label, which may carry its module's name.
