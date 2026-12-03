@@ -628,14 +628,19 @@ impl Display for BuiltinError {
 }
 
 /// What a stop open at `points` depends on, and its halt: at one point, the point, taking no
-/// reading of it (`open(<point>)`); at several, all of them together, since the answer there
-/// parts only if every one takes another reading than the one that restores it
-/// (`open_point::answer_either`), and the halt is open at the set.
+/// reading of it (`open(<point>)`); at alternatives, all of them together, since the answer
+/// there parts only if every one takes another reading than the one that restores it
+/// (`open_point::answer_either`); at a joint stop, every one of them, since the step needs a
+/// reading of each (`OpenPoints::joint`). The halt is open at the set.
 fn open_halt(points: crate::open_point::OpenPoints) -> String {
     match points.single() {
         Some(point) => {
             format!("{point}, taking no reading of it (open-point halt open({point}))")
         }
+        None if points.is_joint() => format!(
+            "every one of {points} (the step needs a reading of each, and a reading of some \
+             alone leaves it open), taking no reading of any (open-point halt open({points}))"
+        ),
         None => format!(
             "each of {points} together (the answer parts only if every one of them takes \
              another reading), taking no reading of any (open-point halt open({points}))"
@@ -644,11 +649,15 @@ fn open_halt(points: crate::open_point::OpenPoints) -> String {
 }
 
 /// What an evaluation that stopped at a step depending on `points` met there: at one point, what
-/// that point is; at several, the step whose successors depend on them. The arms name the point
-/// constants, so a renamed row fails the build here too.
+/// that point is; at alternatives, the step whose successors depend on them; at a joint stop,
+/// the step that needs each. The arms name the point constants, so a renamed row fails the build
+/// here too.
 fn open_point_what(points: crate::open_point::OpenPoints) -> &'static str {
     use crate::open_point::OpenPoint;
     let Some(point) = points.single() else {
+        if points.is_joint() {
+            return "a step that needs a reading of each of the parameters";
+        }
         return "a step whose successors depend on the parameters";
     };
     match point {

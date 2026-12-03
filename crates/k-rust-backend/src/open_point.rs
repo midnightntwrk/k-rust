@@ -831,18 +831,30 @@ const POINT_ROWS: usize = PARAMETERS.len() + FRONTEND_PARAMETERS.len();
 /// The words of [`OpenPoints`]' bits, one bit per row of [`POINT_ROWS`].
 const POINT_WORDS: usize = POINT_ROWS.div_ceil(64);
 
-/// The points at which work stopped, taking no reading of any: a nonempty set. An end's open
-/// set is a set of points (an end's `open` list), and the answer at a stop may rest on several
-/// at once: where it parts only if every one of them takes another reading than the one that
-/// restores it ([`answer_either`]), no single point is what the answer is open at. A stop at
-/// one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's.
+/// The points at which work stopped, taking no reading of any: a nonempty set. A stop names
+/// points, never readings. An end's open set is a set of points (an end's `open` list), and the
+/// answer at a stop may rest on several at once, in one of two ways that a set of several keeps
+/// apart ([`Self::is_joint`]):
 ///
-/// A set of rows of the registry's tables, one bit each, in row order, so that it is `Copy`
-/// and holds every point exactly, whatever its size. Its order ([`Ord`]) is a total order on
-/// the sets, which no meaning rests on.
+/// - alternatives ([`Self::of`]): the answer parts only where every one of them takes another
+///   reading than the one that restores it ([`answer_either`]), so a reading of any one suffices
+///   and no single point is what the answer is open at;
+/// - a joint stop ([`Self::joint`]): the step needs a reading of every one of them, and a
+///   reading of some alone leaves it open.
+///
+/// A stop at one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's, and
+/// which is neither.
+///
+/// A set of rows of the registry's tables, one bit each, in row order, and whether it is joint,
+/// so that it is `Copy` and holds every point exactly, whatever its size. Two sets are equal
+/// where they hold the same points in the same way. Its order ([`Ord`]) is a total order on the
+/// sets, which no meaning rests on.
 #[derive(Clone, Copy, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OpenPoints {
     rows: [u64; POINT_WORDS],
+    /// Whether the step needs a reading of every point ([`Self::joint`]); `false` for
+    /// alternatives and for a set of one.
+    joint: bool,
 }
 
 impl OpenPoints {
@@ -869,14 +881,32 @@ impl OpenPoints {
         }
     }
 
-    /// The set of `points`; `None` where there are none, since a stop is at some point.
+    /// The set of `points` as alternatives (a reading of any one suffices, [`answer_either`]);
+    /// `None` where there are none, since a stop is at some point.
     pub fn of(points: impl IntoIterator<Item = OpenPoint>) -> Option<Self> {
         let mut rows = [0; POINT_WORDS];
         for point in points {
             let row = Self::row(point);
             rows[row / 64] |= 1 << (row % 64);
         }
-        (rows != [0; POINT_WORDS]).then_some(Self { rows })
+        (rows != [0; POINT_WORDS]).then_some(Self { rows, joint: false })
+    }
+
+    /// The joint stop at `points`: the step needs a reading of every one. `None` where there
+    /// are none; a set of one where they are one point, which no combination qualifies. The
+    /// points are listed as every set's are ([`Self::iter`]).
+    pub fn joint(points: impl IntoIterator<Item = OpenPoint>) -> Option<Self> {
+        Self::of(points).map(|set| Self {
+            joint: set.single().is_none(),
+            ..set
+        })
+    }
+
+    /// Whether the set is a joint stop of several points ([`Self::joint`]): the step needs a
+    /// reading of every one. `false` for alternatives and for a set of one.
+    #[must_use]
+    pub fn is_joint(self) -> bool {
+        self.joint
     }
 
     /// Whether `point` is one of the set.
@@ -929,12 +959,16 @@ impl PartialEq<OpenPoint> for OpenPoints {
 
 impl std::fmt::Debug for OpenPoints {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_joint() {
+            formatter.write_str("joint ")?;
+        }
         formatter.debug_set().entries(self.iter()).finish()
     }
 }
 
 /// The points' names in the registry's row order, separated by `", "`: a set of one is written
-/// as its point is.
+/// as its point is. Whether a set of several is joint, the text around it says
+/// ([`OpenPoints::is_joint`]).
 impl std::fmt::Display for OpenPoints {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for (index, point) in self.iter().enumerate() {
@@ -2796,6 +2830,62 @@ impl PendingReads {
             debug_assert!(taken, "{ask:?} was found taken");
         }
         true
+    }
+
+    /// The asks of `self`, then those of `later` not among them: what one step asked, in the
+    /// order met, where its work was done provisionally in two parts, `self`'s first.
+    pub(crate) fn join(mut self, later: Self) -> Self {
+        for ask in later.0 {
+            if !self.0.contains(&ask) {
+                self.0.push(ask);
+            }
+        }
+        self
+    }
+
+    /// Where the innermost scope is a strict run's and every ask is a point's: stop the run
+    /// once, at the joint set ([`OpenPoints::joint`]) of the points it does not take, and give
+    /// `true`. The step needs a
+    /// reading of every point it asked, so it is open at all of them together, not at whichever
+    /// it met first; a later step's points are no ask of this one and are not named. The stop
+    /// names points, never readings, and takes none: a point the run's named readings take is
+    /// left out of the set and not recorded, since the step does not go on. Elsewhere (a
+    /// default-mode scope, a withholding one, no scope, or an ask that is not a point's) nothing
+    /// is asked and `false` is given: the caller computes its work again in the scope, as after
+    /// [`Self::record`], to which these asks are then put. Where the run's named readings take
+    /// every point, nothing stops, `false` is given, and [`Self::record`] takes them.
+    pub(crate) fn stop_jointly(&self) -> bool {
+        let stopped = SCOPE.with_borrow_mut(|scope| {
+            let Some(record) = scope else {
+                return false;
+            };
+            if record.mode != ReadingMode::Strict || !record.answers_open {
+                return false;
+            }
+            let mut points = Vec::with_capacity(self.0.len());
+            for ask in &self.0 {
+                let Ask::Point {
+                    point,
+                    decided,
+                    readings,
+                } = ask
+                else {
+                    return false;
+                };
+                if !takes_in(record.mode, *decided, readings, &record.named) {
+                    points.push(halt_point(record.mode, *point, readings, &record.named));
+                }
+            }
+            let Some(points) = OpenPoints::joint(points) else {
+                return false;
+            };
+            stop(record, points);
+            true
+        });
+        if stopped {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+        }
+        stopped
     }
 }
 
@@ -6613,6 +6703,95 @@ mod tests {
             let set = OpenPoints::of([point, signedness]).unwrap();
             assert!(set.contains(point) && set.contains(signedness));
             assert_eq!(OpenPoints::from(point), point);
+        }
+    }
+
+    /// A joint stop and alternatives at the same points are different stops: the one needs a
+    /// reading of each point, the other of any one. Both list the same points alike, whatever
+    /// the order given; a joint stop of one point is the set of that point.
+    #[test]
+    fn a_joint_stop_is_not_a_stop_at_alternatives() {
+        let alternatives = OpenPoints::of([
+            OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS,
+            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+        ])
+        .unwrap();
+        let registry: Vec<OpenPoint> = alternatives.iter().collect();
+        let joint = OpenPoints::joint(registry.iter().rev().copied()).unwrap();
+        assert!(joint.is_joint() && !alternatives.is_joint());
+        assert_ne!(joint, alternatives);
+        assert_eq!(joint.iter().collect::<Vec<_>>(), registry);
+        assert_eq!(joint.single(), None);
+        assert_eq!(joint.to_string(), alternatives.to_string());
+        let one = OpenPoints::joint([registry[0], registry[0]]).unwrap();
+        assert!(!one.is_joint());
+        assert_eq!(one, OpenPoints::from(registry[0]));
+        assert_eq!(OpenPoints::joint([]), None);
+    }
+
+    /// [`PendingReads::stop_jointly`]: work done provisionally that asked two points stops a
+    /// strict run once, at the joint set of both, recording nothing. A default run does not stop there and takes both by
+    /// [`PendingReads::record`]; work that takes no reading neither stops nor records.
+    #[test]
+    fn a_step_asking_two_points_stops_a_strict_run_once_at_both_jointly() {
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let unsigned = parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, UNSIGNED);
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let registry: Vec<OpenPoint> = OpenPoints::of([signedness, blocks])
+            .unwrap()
+            .iter()
+            .collect();
+        let asked: Vec<(OpenPoint, ParameterReading)> = registry
+            .iter()
+            .rev()
+            .map(|point| {
+                (
+                    *point,
+                    if *point == signedness {
+                        unsigned
+                    } else {
+                        applied
+                    },
+                )
+            })
+            .collect();
+        let step = || {
+            provisionally(|| {
+                asked
+                    .iter()
+                    .all(|(point, reading)| answer(*point, &[*reading]) == Answer::Read)
+            })
+        };
+        let joint = OpenPoints::joint(asked.iter().map(|(point, _)| *point)).unwrap();
+        {
+            let before = stops();
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            let (taken, pending) = step();
+            assert!(taken);
+            assert!(pending.stop_jointly());
+            assert_eq!(run.opened(), Some(joint));
+            assert_eq!(stopped_since(&before), Some(joint));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let (_, pending) = step();
+            assert!(!pending.stop_jointly());
+            assert!(pending.record());
+            assert_eq!(run.opened(), None);
+            let mut both = vec![unsigned, applied];
+            both.sort();
+            assert_eq!(run.readings(), both);
+        }
+        {
+            let work = ReadingScope::withholding();
+            let (_, pending) = step();
+            assert!(!pending.stop_jointly());
+            assert!(!pending.record());
+            assert_eq!(work.opened(), None);
+            assert_eq!(work.readings(), Vec::new());
         }
     }
 

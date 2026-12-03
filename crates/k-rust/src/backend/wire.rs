@@ -1367,7 +1367,8 @@ pub enum SearchFailureOutput<K = Value> {
 /// under the key a stop has always used, so every one-point output is as before; a stop open at
 /// several points together writes the list of their names, in the registry's row order, under
 /// the plural key instead, since such a stop is at no one of them and a reader of the one-point
-/// key must not take one of them for it.
+/// key must not take one of them for it. The wire does not yet say whether a list is a joint
+/// stop (`OpenPoints::is_joint`): it reads every list back as alternatives.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenPointNames {
     One(String),
