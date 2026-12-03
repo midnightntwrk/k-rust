@@ -155,10 +155,14 @@
 //! - A mutation some selected program kills is `killed`, its `killed_by` the selected killers. One
 //!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
 //!   kill it), in its own status and under each listed projection; its kill check is not run and
-//!   its expectation not checked. An O with no program, where no selected program is comparable,
-//!   is such a row ([`NO_SELECTED_PROGRAM`]); the run, which made no baseline of a program left
-//!   out, does not ask whether the corpus has one. A `timeout` or `unknown` that rests on the mutant's
-//!   runs of the selected programs (its `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
+//!   its expectation not checked. An O with no program runs the waived phase over the selected
+//!   waived programs (`search::waived`) as an O that kills nothing does: the row is `killed` by
+//!   the first that kills, else such a row with reason [`NO_SELECTED_COUNTING_PROGRAM`]
+//!   (`waiver_fixes` and `waiver_undecided` as on any row). Where the selection holds no waived
+//!   program the phase judges either, it is such a row with reason [`NO_SELECTED_PROGRAM`]; the
+//!   run, which made no baseline of a program left out, does not ask whether the corpus has one.
+//!   A `timeout` or `unknown` that rests on the mutant's runs of the selected programs (its
+//!   `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
 //!   with the status those runs give as `selected_status`, in its own status and under each
 //!   listed projection: no selected program kills it, a program left out may, so it says
 //!   nothing of the corpus either, and its kill check and expectation are no more run. A
@@ -510,9 +514,17 @@ pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
 /// decided. Not in [`STATUSES`], and counted only in a document with a selection.
 pub const UNDECIDED_ON_SELECTION: &str = "undecided-on-selection";
 
-/// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program: no selected program
-/// is comparable.
+/// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program and whose selection
+/// holds no waived program the waived phase judges (`search::waived`): no selected program has a
+/// result that can kill, so the mutant ran on none.
 pub const NO_SELECTED_PROGRAM: &str = "no-selected-comparable-program";
+
+/// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program but whose selection
+/// holds waived programs the waived phase judges (`search::waived`, `Search::waived_alone`), none
+/// of which kills: the mutant ran on those, judged by the one decision (its candidate fixes and
+/// undecided cells are the row's `waiver_fixes` and `waiver_undecided`), and no selected program
+/// counts towards a kill.
+pub const NO_SELECTED_COUNTING_PROGRAM: &str = "no-selected-counting-program";
 
 /// The runner's mutant status as the run document names it.
 pub const fn status_name(status: MutantStatus) -> &'static str {
