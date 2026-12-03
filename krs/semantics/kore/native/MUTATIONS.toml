@@ -7069,6 +7069,16 @@ misunderstanding = "A symbol D of result S that is no generator of S's no-junk s
   find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
   replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
 
+# OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
+# generator, admitted only where every written subsort pair below S is covered by one.
+[[mutation]]
+id = "ovlinj-unlisted-admitted"
+misunderstanding = "Every injection into S is taken to be listed by S's no-junk sentence, so a written subsort pair (F, S) whose injection the sentence does not list counts as covered, and inj{F, S}'s applications and subsort axiom count as a generator's in the whole-text check; against k-rust-a8's ruling of 2026-12-03 20:10: only a listed injection is a generator, and an unlisted pair keeps the guard, since under kk:t399-inj-coherence-convention [ruling.kore] (3)'s injectivity inj{F, S} may put more elements in S than the generators build. The edit makes rule [ovlinj-listed-injection] true at every sort. Expected killer: native/controls/c4500-ovlinj-nojunk-unlisted-inj-nomodel (S's no-junk sentence lists a and inj{E, S}, E one element; F < S written and unlisted, F holding three pairwise apart elements: end nomodel(kk:t192-sort-no-constructor, kk:t399-inj-coherence-convention)); taken, the sentence is consistent by form and the answer is the value {a}, where the head answers the waived ticket KK-WHOLETEXT-NOJUNK-COUNT."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [ovlinj-listed-injection]: njListedSrc(Ls:Set, A:KoreSort) => admSrc(A) in Ls'''
+  replace = '''rule [ovlinj-listed-injection]: njListedSrc(_:Set, _:KoreSort) => true'''
+
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
 # ruling 2 of 2026-12-02 06:25); the two guards' mutants survive, needing a killer.
