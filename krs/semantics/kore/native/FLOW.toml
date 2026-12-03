@@ -790,9 +790,9 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 check = "expectation"
 program = "native/controls/c4564-gateread2-t421-next-into-empty-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t421-next-control"
+cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
-reason = "c() = \\bottom makes \\next(c()) empty, so \\implies(a(), \\next(c())) makes a() empty against a's one-value sentence: the end is nomodel(kk:t421-next-control) (end.toml's argument; k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, no closure used); c() has no value, so rule [gateread2-next-implied] does not read the sentence, the rule a => c() is the sentence's own sides so the closure check gr2NextNoModel finds no head apart, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
+reason = "c() = \\bottom makes \\next(c()) empty, so \\implies(a(), \\next(c())) makes a() empty against a's one-value sentence: the end is nomodel(kk:t836-written-facts-no-denotation) by its clause (h) (end.toml's argument; t836 at main e74b01e2f9, hash 7c7816a17b, reason (6h); k-rust-a8's correction of 2026-12-03 superseding its GATEREAD2 ruling (2), no closure used, t421 only the premise that the implication is a sentence); c() has no value, so rule [gateread2-next-implied] does not read the sentence, the rule a => c() is the sentence's own sides so the closure check gr2NextNoModel finds no head apart, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
 
 # The two mutants of gr2Keep that c4561 and c4564 kill by value, each a value where kore.k answers a
 # waived ticket (the waived-kill rule, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1; krust
@@ -813,7 +813,7 @@ mutation = "gateread2-next-q-unvalued"
 while_waived = ["native/controls/c4564-gateread2-t421-next-into-empty-nomodel/kore-k.toml"]
 cites = "kk:t421-next-control"
 ticket = "KK-EQ-OFF-FORM"
-reason = "depends on c4564's waived expectation: taken, rule [gateread2-next-implied] reads \\implies(a(), \\next(c())) whatever c's value, a() steps into c(), which is \\bottom, and the answer is done of the empty set, a value against c4564's end nomodel(kk:t421-next-control) and against kore.k's KK-EQ-OFF-FORM; at c4563 the mutant answers as kore.k does, so no unwaived program tells the two apart"
+reason = "depends on c4564's waived expectation: taken, rule [gateread2-next-implied] reads \\implies(a(), \\next(c())) whatever c's value, a() steps into c(), which is \\bottom, and the answer is done of the empty set, a value against c4564's end nomodel(kk:t836-written-facts-no-denotation) and against kore.k's KK-EQ-OFF-FORM; at c4563 the mutant answers as kore.k does, so no unwaived program tells the two apart"
 
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
