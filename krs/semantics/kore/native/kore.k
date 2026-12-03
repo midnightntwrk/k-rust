@@ -11215,8 +11215,15 @@ module KORE-NATIVE
   syntax EvRes ::= worseEv(EvRes, EvRes) [function, total, symbol(worseEv)]
   rule worseEv(E1, E2) => E1 requires evRank(E1) >Int evRank(E2)
   rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires ticketBefore(T1, T2)
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires notBool ticketBefore(T1, T2)
+  // The two ticket rules require evRank(E1) ==Int evRank(E2) too, as the open and unwritable rules
+  // below do (CRITPAIR5, EVGUARD's form): both operands are evStop(unsupported(_)), ranked 5 by
+  // isUnsupported alone, so the guard is true wherever they match and changes no result.
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1))
+    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+     andBool ticketBefore(T1, T2)
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2))
+    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+     andBool notBool ticketBefore(T1, T2)
   // The open rule and the two unwritable rules below each require evRank(E1) ==Int evRank(E2), the
   // rank rules' complement written in the rule itself, as the no-model rules below do (EVGUARD).
   // The guard is true wherever these rules match: their left sides fix both operands to one
@@ -11553,7 +11560,39 @@ module KORE-NATIVE
   rule writtenVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns, .List) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(E:EqAx) Ws) => writtenBy(jdgEq(Cx, Sg, Stk, E, Vs), Cx, Sg, Stk, F, Vs, E, Ws)
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
-  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
+  // A written equation applies at Q(Vs), and Q has a written no-confusion sentence: its injectivity
+  // (factOf's one-way form, Q in the one-way Set) or a written apart pair naming Q, \not(\and(Q(..),
+  // G(..))) (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04). Every written axiom holds at every
+  // valuation, so the equation and the no-confusion both hold, and together with the text's other
+  // written sentences they may leave the text no model: with k's injectivity, k(a) = c and k(b) = c
+  // beside a apart from b, k(a) /\ k(b) is c's element, so by the injectivity a /\ b is not empty,
+  // against the apartness (native/controls/c4512-injguard-ctor-eqs-injective-nomodel,
+  // kk:t836-written-facts-no-denotation (g)). Whether the written sentences together leave a model
+  // kore.k does not decide here (the whole-text check of Q's written equations, a8's ruling 2, is
+  // not written yet), so the equation's value is not the answer: the ticket KK-EQ-CTOR-NOCONF (rule
+  // [injguard-written-no-confusion-holds]), never a value where the text may have none. Where the
+  // text has a model the ticket stands against a value end (native/controls/c4530-injguard-ctor-
+  // eqs-injective-consistent, under a FLOW waiver). A stop or a no model from the right side stands.
+  // The test reads only what is written: the one-way Set and the apart pairs hold only what factOf
+  // reads of written sentences (section 3), so an injectivity or apartness an attribute or a
+  // convention implies (constructor{}(), injective{}(), t493, t801) is in neither, and where Q's
+  // no-confusion is unwritten the equation's value is given as before. The analogue at a
+  // constructor overloading a function is T330FIX's [t330-written-no-confusion-holds] (ctorEqsVal,
+  // above). The alternative, the value given whatever Q's written no-confusion (kore.k before
+  // INJGUARD), is mutation injguard-written-no-confusion-ignored, an edit of rule
+  // [injguard-written-no-confusion-holds]: false.
+  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
+    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th))))
+  syntax Bool ::= ctorEqNoConf()                        [function, total, symbol(ctorEqNoConf)]
+                | ctorConfWritten(Facts, KoreSymbolId)  [function, total, symbol(ctorConfWritten)]
+  syntax EvRes ::= ctorConfVal(Bool, EvRes)             [function, total, symbol(ctorConfVal)]
+  syntax String ::= ticketCtorEqNoConf()                [function, total, symbol(ticketCtorEqNoConf)]
+  rule [injguard-written-no-confusion-holds]: ctorEqNoConf() => true
+  rule ctorConfWritten(facts(_, Di, In, At, _), Q:KoreSymbolId) => Q in In orBool finApartAny(Di, Q, symIds(At))
+  rule ctorConfWritten(_, _) => false [owise]
+  rule ctorConfVal(true, R) => evStop(unsupported(ticketCtorEqNoConf())) requires coveredVal(R)
+  rule ctorConfVal(_, R) => R [owise]
+  rule ticketCtorEqNoConf() => "KK-EQ-CTOR-NOCONF"
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Ws)
     => ctorPremBy(notBool ctorMatchStands(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
@@ -13689,8 +13728,13 @@ module KORE-NATIVE
   // application). Against a side with no value too, both denote none and the equality holds there.
   rule [t30-hook-eq-strict-fails]: hbAtBy(hBool(true), hAbs(S:Set), V:HVal) => hbStrict(S) requires hbHasVal(V)
   rule [t30-hook-eq-strict-fails-right]: hbAtBy(hBool(true), V:HVal, hAbs(S:Set)) => hbStrict(S) requires hbHasVal(V)
+  // Its last two conjuncts state no further condition (CRITPAIR5): hbIsNone holds of hDivNone, hVoid
+  // and hAbs alone, hbHasVal of none of them, so where the disjunction holds both sides have no value.
+  // They are written so that this rule's guard and the fails rules' hbHasVal(V) are complementary
+  // literals at the same V, which the critical-pair check refutes without unfolding either function.
   rule [t30-hook-eq-strict-holds]: hbAtBy(hBool(true), A:HVal, B:HVal) => hbHolds
-    requires (hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B))
+    requires ((hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B)))
+     andBool notBool hbHasVal(A) andBool notBool hbHasVal(B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -20756,8 +20800,13 @@ module KORE-NATIVE
     => collRestOf(E, Sg, F, `kore'Patterns`(standTerm(collList, Cx, Sg, Stk, Th, L), Vs))
     requires collKept(E)
   rule collRestBy(E, _, _, _, _, _, _, _) => E requires notBool collKept(E)
+  // The two constant rules require collKept of their own constant, true by collKept's rule
+  // (CRITPAIR5): it changes no result, and it makes each guard the complement literal of the third
+  // rule's notBool collKept(E) at the same E.
   rule collRestOf(evCollRest, Sg, F:KoreSymbolId, Ps:KorePatterns) => collResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+    requires collKept(evCollRest)
   rule collRestOf(evCollHeld, _, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+    requires collKept(evCollHeld)
   rule collRestOf(E, _, _, _) => E requires notBool collKept(E)
   rule collResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
   rule collResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)

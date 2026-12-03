@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c4512-injguard-ctor-eqs-injective-nomodel
+# (README.md, "Controls"; INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, from T330FIX2's probe A1):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4512-INJGUARD-CTOR-EQS-INJECTIVE-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4512-injguard-ctor-eqs-injective-nomodel.kore): one sort S;
+constants a, b, c, s and the unary k (:5-9), no symbol carrying an attribute, no overload axiom and no
+no-junk sentence. One-value sentences of a, b, c and s (:11-14) and of k at every argument (:15); a and
+b written apart (:17), s and c written apart (:18); k's written no confusion with itself, its
+injectivity in kompile's \implies form (:20); the written equations k(a) = c (:22) and k(b) = c (:23),
+bare \equals axioms; one rewrite axiom r, s => k(a) (:25). The start is s.
+Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+2026-12-03): no reading of an attribute or a convention removes or narrows a written sentence, and
+here no symbol carries an attribute. The theory has no model:
+- c has an element (:13), and :22 and :23 make k(a) and k(b) both c's set
+  (introduction-to-matching-logic.tex:880-885), so k(a) /\ k(b) is not empty.
+- :20 at X0 = a, Y0 = b puts k(a) /\ k(b) inside k(a /\ b), so k(a /\ b) is not empty; a symbol applied
+  to the empty set is empty, so a /\ b is not empty.
+- :17 states a /\ b empty: a contradiction.
+That is kk:t836-written-facts-no-denotation's clause (g) (a8, 2026-12-03, from T330FIX2): a symbol's
+written injectivity beside written sentences k(a) = c and k(b) = c', c and c' sharing an element (here
+one term), a and b written apart, and c's element given by a written one-value sentence. No reading adds
+a model to a set of written sentences that has none, so the end is no model whatever the start and the
+route (kk:t340-hook-eq-values [ruling] (6): a theory with no model has no final configuration in any
+model): nomodel(kk:t836-written-facts-no-denotation).
+No open point bears: the injectivity is written, not read of injective{}() (kk:t493-injective-attribute-
+alone is not reached), and c's element is written at :13, not read of functional{}()
+(kk:t397-functional-attribute-alone is not reached).
+What this control kills. Before INJGUARD kore.k gave k(a) its written equation's value c (section 7,
+writtenVal, writtenBy at eqHolds) and answered done({c}), a value on a text with no model (main
+d80ccb654c and kdt330fix bf6f53b420, T330FIX2's probe). Since INJGUARD k has a written no-confusion
+sentence (:20), so the equation's value is not given and kore.k answers the ticket KK-EQ-CTOR-NOCONF
+(rule [injguard-written-no-confusion-holds]; a FLOW waiver: a ticket against the no-model end, no value
+answered). The mutation injguard-written-no-confusion-ignored answers done({c}) here (its killer).
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

@@ -16,20 +16,10 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 # oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here before;
 # README.md, "The kink flow"). assume_joined names the undecided findings below, each an overlap
 # whose conditions cannot both hold, which kink's check does not refute because it does not unfold
-# the functions the guards call:
-#   worseEv (kore.k, section 7): the rank rules `worseEv(E1, E2) => E1 requires evRank(E1) >Int
-#     evRank(E2)` and `=> E2 requires evRank(E1) <Int evRank(E2)` against the two ticket rules
-#     `worseEv(evStop(unsupported(T1)), evStop(unsupported(T2)))` (guards ticketBefore(T1, T2) and
-#     its negation). Where the ticket rules match, both operands are evStop(unsupported(_)), and
-#     evRank(evStop(A)) is 5 wherever isUnsupported(A) holds, which it does of every unsupported(_):
-#     the ranks are equal, so neither strict comparison holds and the overlap is empty. (The same
-#     pairs stood unassumed under main's earlier ticket guards, `T2 <String T1` and its negation;
-#     CTORPREM2's ticketBefore changed the sentences and so the names.)
-#   collRestOf (kore.k, collRestBy, lane COLLRESID): `collRestOf(evCollRest, ...)` and
-#     `collRestOf(evCollHeld, ...)` against `collRestOf(E, _, _, _) => E requires notBool
-#     collKept(E)`. collKept(E) is `E ==K evCollRest orBool E ==K evCollHeld`, true at both
-#     constants, so the third rule's guard is false exactly where the first two match: the overlap
-#     is empty, and the third rule is the other two's complement.
+# the functions the guards call. (CRITPAIR5 dropped the worseEv rank-against-ticket and collRestOf
+# entries: the ticket rules now require evRank(E1) ==Int evRank(E2) and collRestOf's constant rules
+# collKept of their own constant, each a tautology at its site, so the check refutes those overlaps
+# as written.)
 #   mintOp (kore.k, MINTWIDTH's t828 signed division): rule t828-mint-signed-division-negative,
 #     `mintOp(H, N, X, Y) => mintSDivNeg(...) requires isMintSDiv(H) andBool Y =/=Int 0 andBool
 #     mintSignedNeg(N, X, Y)`, against the general rule `mintOp(H, N, X, Y) => mint2(H, N, X, Y)
@@ -41,12 +31,6 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 #     unfolding either function, and the general rule is the complement of this rule and the
 #     mintDivZero rule.
 assume_joined = [
-  # worseEv: rank rules against the ticket rules
-  "root:id:15c0fefaa72fa6668284175d6bdb9e41f383c2feb7ec86e05471aa2ce935c3d2,id:83eb9b81970194828735821c5fddd65e236c65bea3f1f1da47f9f250d508a71b#db0116ec171fa424f273e62a1ffc55bd",
-  "root:id:2fa2c852d5f5273775ddb28f331a3b5f9eab7cd50679bc28f1847f5a9474a27f,id:c88723750607bbc2ce3aa1d40dc2b4c4cf897a91f44d4c66f66b52e9556dba18#502ea39ecf2bb62e43cf27a73d1d1942",
-  # collRestOf: the two constant rules against the complement rule
-  "root:id:8d46459231c12a1d09462c8c48d1019ca0088aaf8c9153f37ebe0b7c3e546011,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#d12c80baec6dfeb7eb5adc1ec9edba7c",
-  "root:id:af106cfb26ce6e90e81b0d9f23daa3733baa6b3f2320772c4f0eab7d3d382fcb,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#f552ab33fd98c3d49b2ea3f65d0a05f4",
   # mintOp: the t828 signed-division rule against the general rule, its complement
   "root:KORE-NATIVE.t828-mint-signed-division-negative,id:7287e74a82f6caf55d4eb24ef79144b3faa70912ff4eac4d3cf8a92d90ec0560#a83d4fe3202a4ca404765d894b0eb680",
 ]
@@ -638,6 +622,28 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FOR
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-EQ-OFF-FORM"
 reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (t192 (3)'s union; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
+
+# INJGUARD (k-rust-a8's ruling 1 of 2026-12-04: the site guard, a soundness stopgap; ticket flips
+# fixed forward, the whole-text check of ruling 2 deciding most back to values). A written equation
+# between constructor terms that applies at Q(Vs), where Q has a written no-confusion sentence (its
+# injectivity or a written apart pair naming Q), gives no value: kore.k answers KK-EQ-CTOR-NOCONF
+# (rule injguard-written-no-confusion-holds). `reaches` by krust 48414cea98 krun of kdinjguard
+# a6e39d25b0's kore.k at nice 19 on the desktop, read by answer.ts --expect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4512-injguard-ctor-eqs-injective-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): k's written injectivity (:20) beside the written equations k(a) = c (:22) and k(b) = c (:23), a and b written apart (:17); the run reaches k(a), where :22 applies, and kore.k does not decide whether k's written sentences leave a model, so it answers the ticket, not :22's value. The end is nomodel(kk:t836-written-facts-no-denotation), clause (g); the ticket stands against it, no value answered. Before INJGUARD kore.k answered done({c}); the mutation injguard-written-no-confusion-ignored answers it again (its killer). Closed by a8's ruling 2's whole-text check, which decides no model here"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4530-injguard-ctor-eqs-injective-consistent/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. Closed by a8's ruling 2's whole-text check, which decides this text consistent (the two equations' arguments apart and their right sides written apart) and returns {c}"
 
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
