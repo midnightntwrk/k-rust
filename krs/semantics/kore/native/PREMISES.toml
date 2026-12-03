@@ -1082,3 +1082,10 @@ t527-hooked-text-named = ["hooks"]
 t207-hook-at-declared-sort-element-range-unread = ["ends"]
 t207-element-range-any-value-sort-taken = ["hooks"]
 t207-element-range-any-injection-taken = ["hooks"]
+# MUTFLOAT (kore.k section 15, fGapNan, fPart; FLOATREST, fExpoAt): t837's nan-no-value at ^Float,
+# t824's unnamed-or-none at fPart's unread rounding, t825's field and exponent-leading-bit at a
+# subnormal datum, each against its entry's decided default.
+t837-nan-no-value-taken-pow = ["defaults"]
+t824-unnamed-or-none-taken = ["defaults"]
+t825-field-taken = ["defaults"]
+t825-exponent-leading-bit-taken = ["defaults"]
