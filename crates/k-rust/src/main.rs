@@ -4927,6 +4927,18 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             result.explored_states,
             result.unexplored_states,
         )?;
+        // A proof holds where the claim's start is defined; a condition its constraints leave
+        // open is reported with the status, never hidden behind it (a8 Q69).
+        if result.status == ProofStatus::Proven && !result.start_defined_where.is_empty() {
+            writeln!(
+                output,
+                "  {}",
+                k_rust::backend::execution::proven_where_start_defined_message(
+                    &result.start_defined_where,
+                    &claim.lhs.term.sort(),
+                )
+            )?;
+        }
         // The status holds under the readings the proof's steps took (default reading mode).
         // Every claim of the run is a circularity of every proof of it, so a proven claim rests
         // on the readings of every proof of the run that proves its claim (`run_readings`).
