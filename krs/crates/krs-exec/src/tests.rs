@@ -1996,6 +1996,7 @@ fn a_one_point_run_keeps_its_bytes() {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             },
         ),
     );
@@ -2078,6 +2079,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
         parameters: None,
         rule: None,
         term: None,
+        at: None,
     };
     let incomplete = vec![
         IncompleteSearchOutput::Indeterminate {
@@ -2120,6 +2122,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
         parameters: Some(parameters.iter().map(|&name| name.to_owned()).collect()),
         rule: None,
         term: None,
+        at: None,
     };
     let (p, q) = ("overload-uncovered-arguments", "int-pow-negative");
     let joint = vec![
@@ -2179,6 +2182,7 @@ fn open_cause(
         parameters: parameters.map(|names| names.iter().map(|&name| name.to_owned()).collect()),
         rule: None,
         term: None,
+        at: None,
     }
 }
 
