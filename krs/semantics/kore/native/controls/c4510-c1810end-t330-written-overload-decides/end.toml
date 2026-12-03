@@ -6,28 +6,29 @@ module = "C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES"
 argument = '''
 The text (a bare :N is a line of c4510-c1810end-t330-written-overload-decides.kore): the control
 native/controls/c1810-kdoverload-t330-capgas-overload's text, kk:t330-ovl-fun-ctor's kompiled
-sentences of the cap pair, without capGas's no confusion with inf (kore.txt:92). capGas of (Gas) to
-Gas with anywhere{}(), functional{}() and injective{}(), and no function{}() or constructor{}() (:8);
-capN of (N) to Gas with function{}() and total{}() (:9); the constants inf of Gas and z of N (:10,
-:11); the subsort axiom of inj{N, Gas} (:14); capGas's functional axiom (:16) and its no confusion
-with itself (:17); the functional axioms of capN, inf and z (:19-21); the no-junk axioms of Gas and N
-(:23, :24); the overload axiom capGas(inj(K0)) = capN(K0) (:26), carrying
-symbol-overload{}(LblcapGas{}(), LblcapN{}()); and capN's equation capN(X0) = \and(inf, \top) where
-X0 is in z (:28). No rewrite axiom. The start is capGas(inj(z)).
+sentences of the cap pair, without capGas's no confusion with inf (kore.txt:92) and without the
+no-junk axioms of Gas and N (kore.txt:124, 128), which the derivation below does not use. capGas of
+(Gas) to Gas with anywhere{}(), functional{}() and injective{}(), and no function{}() or
+constructor{}() (:10); capN of (N) to Gas with function{}() and total{}() (:11); the constants inf of
+Gas and z of N (:12, :13); the subsort axiom of inj{N, Gas} (:15); capGas's functional axiom (:17) and
+its no confusion with itself (:18); the functional axioms of capN, inf and z (:20-22); the overload
+axiom capGas(inj(K0)) = capN(K0) (:24), carrying symbol-overload{}(LblcapGas{}(), LblcapN{}()); and
+capN's equation capN(X0) = \and(inf, \top) where X0 is in z (:26). No rewrite axiom. The start is
+capGas(inj(z)).
 Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
 2026-12-03): no reading of an attribute removes or narrows a written sentence. The overload equality
-(:26) is a bare \equals axiom with no premise; its attribute names the overload pair, and no entry of
+(:24) is a bare \equals axiom with no premise; its attribute names the overload pair, and no entry of
 the attribute symbol-overload makes it a claim, as kk:t217-simp-ens makes a simplification axiom one.
 It is no equation axiom by kk:t12-eq-priority-owise [ruling.kore]'s classification (no \implies), so
-it is a sentence of the theory as written, at every element K0 of N. capN's equation (:28) is alone
+it is a sentence of the theory as written, at every element K0 of N. capN's equation (:26) is alone
 at capN with no priority mark, so t12's restriction leaves it whole.
 The theory has a model. M: the carrier of Gas is {g} and of N is {e}; inj, capGas, capN and inf denote
-{g} at every argument, z denotes {e}. Each functional axiom (:14, :16, :19-21) holds (one element
-each), :17 holds (both sides are {g}), the no-junk axioms hold (:23 by inf's disjunct, :24 by z's),
-:26 holds (capGas(inj(e)) and capN(e) are both {g}), and :28 holds (capN(e) is {g}, inf's set).
+{g} at every argument, z denotes {e}. Each functional axiom (:15, :17, :20-22) holds (one element
+each), :18 holds (both sides are {g}), :24 holds (capGas(inj(e)) and capN(e) are both {g}), and :26
+holds (capN(e) is {g}, inf's set).
 In every model the start denotes inf's set:
-- z's set is not empty (:21, its at-least part). For each element x of z, the premise of :28 holds at
-  X0 = x, so capN(x) is inf's set (kk:t11-eq-applies; \and with \top is its operand), and :26 at
+- z's set is not empty (:22, its at-least part). For each element x of z, the premise of :26 holds at
+  X0 = x, so capN(x) is inf's set (kk:t11-eq-applies; \and with \top is its operand), and :24 at
   K0 = x makes capGas(inj(x)) that same set. An application is its symbol's interpretation extended
   to sets pointwise, so capGas(inj(z)) is the union of capGas(inj(x)) over the elements x of z's set:
   inf's set.
@@ -37,22 +38,23 @@ No open point bears.
 - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
   source's convention for an overload: overload-equal, that the constructor sentences hold at the
   arguments the overload does not cover, and distinct, that the overload axiom does not hold. Neither
-  removes or narrows a written KORE sentence, and the overload equality (:26) is written: under every
+  removes or narrows a written KORE sentence, and the overload equality (:24) is written: under every
   reading it holds, and capGas(inj(z)) is capN(z), inf. The text writes no constructor sentence of
   capGas that the equality contradicts (c1810's :92 is left out), so the theory keeps its model. This
   is the end the mutation t330-distinct-taken, which reads a written overload axiom as no sentence,
   answers otherwise.
 - kk:t400-ctor-functional. The derivation uses only the at-least part of z's one-value sentence
-  (:21); under at-least-one inf's set may hold several elements, and the start is that set, the
+  (:22); under at-least-one inf's set may hold several elements, and the start is that set, the
   finals inf, under both readings.
 - kk:t493-injective-attribute-alone, kk:t396-ctor-attribute-alone and
   kk:t397-functional-attribute-alone. capGas carries injective{}() and functional{}(), inf and z
-  constructor{}(). capGas's injectivity and one value are written (:17, :16) and hold in M; under
+  constructor{}(). capGas's injectivity and one value are written (:18, :17) and hold in M; under
   t493's default injectivity-unless-equated the overload axiom, a no-claim sentence whose left side
   capGas heads, equates capGas's terms, and the attribute states nothing beyond the sentences. inf
   and z are each the one constructor of their sort, and capGas carries no constructor{}(), so no
-  reading of t396 states capGas apart from inf. M satisfies each sentence these readings add, and
-  the derivation uses none of them.
+  reading of t396 states capGas apart from inf; the no junk constructors-for-sort states (every
+  element of Gas inf's, of N z's) holds in M, whose carriers are inf's and z's sets. M satisfies each
+  sentence these readings add, and the derivation uses none of them.
 - The derivation uses no other unsettled entry: its steps are written sentences, KORE's meaning, and
   the settled entries named.
 '''

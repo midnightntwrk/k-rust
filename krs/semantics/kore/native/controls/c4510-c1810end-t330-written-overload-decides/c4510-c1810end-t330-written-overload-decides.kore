@@ -1,7 +1,8 @@
 []
 module C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES
   // c1810's text (texts/t330-ovl-fun-ctor/kore.txt's sentences of the cap pair) without capGas's
-  // no confusion with inf (kore.txt:92): the written overload equality decides the start's value
+  // no confusion with inf (kore.txt:92) and without the no-junk axioms of Gas and N (kore.txt:124,
+  // 128): the written overload equality decides the start's value
   sort SortGas{} []
   sort SortN{} []
   symbol inj{From, To}(From) : To [sortInjection{}()]
@@ -19,9 +20,6 @@ module C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES
   axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapN{}(K0:SortN{}))) [functional{}()]
   axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, Lblinf{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblz{}())) [functional{}()]
-  // kore.txt:124, 128: the no-junk axioms of Gas and N
-  axiom{} \or{SortGas{}} (\exists{SortGas{}} (X0:SortGas{}, LblcapGas{}(X0:SortGas{})), Lblinf{}(), \exists{SortGas{}} (Val:SortN{}, inj{SortN{}, SortGas{}} (Val:SortN{})), \bottom{SortGas{}}()) [constructor{}()]
-  axiom{} \or{SortN{}} (Lblz{}(), \bottom{SortN{}}()) [constructor{}()]
   // kore.txt:132, the overload axiom
   axiom{R} \equals{SortGas{}, R} (LblcapGas{}(inj{SortN{}, SortGas{}} (K0:SortN{})), LblcapN{}(K0:SortN{})) [symbol-overload{}(LblcapGas{}(),LblcapN{}())]
   // kore.txt:134-150, capN(z) => inf
