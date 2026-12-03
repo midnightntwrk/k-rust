@@ -739,38 +739,31 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
 }
 
-/// [`overload_family_text`]'s family without `m` (not closed under meets), with `r` an equation
-/// head and a fourth production `r2(Exp, Nat)`, `SortNat < SortInt < SortExp`, that `r`
-/// overloads. The axioms of `q` over `l` and over `r` write their overload equations as kompile
-/// writes them; that of `r` over `r2` writes the step at the one argument `zero()` alone, so the
-/// pair `(r, r2)` is named by the attribute only (kk:t197-overload-ctor), a step the text does not
-/// write. The family is still not closed under meets: `l` and `r` share the lower bound
-/// `(Int, Int)`, and `l` and `r2` the lower bound `(Int, Nat)`, with no production at either.
+/// [`overload_family_text`]'s family without `m` (not closed under meets), with a fourth
+/// production, the constructor `p(Exp, Exp)`, that overloads `r`. The axioms of `q` over `l` and
+/// over `r` write their overload equations as kompile writes them; that of `p` over `r` writes
+/// the step at the one argument `one()` alone, so the pair `(p, r)` is named by the attribute
+/// only (kk:t197-overload-ctor), a step the text does not write. `l`, `r` and `p` are
+/// constructors, so every subject below is a value whose root is fixed and no equation of an
+/// `anywhere` root is in question; only the overload steps are. The family is still not closed
+/// under meets: `l` and `r` share the lower bound `(Int, Int)` with no production there.
 fn per_step_overload_text() -> BackendDefinition {
     load(
         r#"
-  sort SortNat{} []
   sort SortInt{} []
   sort SortExp{} []
   symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
-  symbol zero{}() : SortNat{} [constructor{}(), functional{}()]
   symbol one{}() : SortInt{} [constructor{}(), functional{}()]
   symbol c{}() : SortExp{} [constructor{}(), functional{}()]
   symbol done{}() : SortExp{} [constructor{}(), functional{}()]
   symbol go{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
   symbol q{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
   symbol l{}(SortInt{}, SortExp{}) : SortExp{} [constructor{}(), functional{}()]
-  symbol r{}(SortExp{}, SortInt{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
-  symbol r2{}(SortExp{}, SortNat{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol r{}(SortExp{}, SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
   axiom{R} \exists{R}(Val:SortExp{},
       \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{})))
       [subsort{SortInt{}, SortExp{}}()]
-  axiom{R} \exists{R}(Val:SortInt{},
-      \equals{SortInt{}, R}(Val:SortInt{}, inj{SortNat{}, SortInt{}}(From:SortNat{})))
-      [subsort{SortNat{}, SortInt{}}()]
-  axiom{R} \exists{R}(Val:SortExp{},
-      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortNat{}, SortExp{}}(From:SortNat{})))
-      [subsort{SortNat{}, SortExp{}}()]
   axiom{R} \equals{SortExp{}, R}(
       q{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Y:SortExp{}),
       l{}(X:SortInt{}, Y:SortExp{})
@@ -780,9 +773,9 @@ fn per_step_overload_text() -> BackendDefinition {
       r{}(X:SortExp{}, Y:SortInt{})
   ) [symbol-overload{}(q{}(), r{}())]
   axiom{R} \equals{SortExp{}, R}(
-      r{}(X:SortExp{}, inj{SortNat{}, SortInt{}}(zero{}())),
-      r2{}(X:SortExp{}, zero{}())
-  ) [symbol-overload{}(r{}(), r2{}())]
+      p{}(X:SortExp{}, inj{SortInt{}, SortExp{}}(one{}())),
+      r{}(X:SortExp{}, one{}())
+  ) [symbol-overload{}(p{}(), r{}())]
   axiom{} \rewrites{SortExp{}}(
       \and{SortExp{}}(go{}(l{}(X:SortInt{}, E:SortExp{})), \top{SortExp{}}()),
       \and{SortExp{}}(done{}(), \top{SortExp{}}())
@@ -791,51 +784,115 @@ fn per_step_overload_text() -> BackendDefinition {
     )
 }
 
-/// overload-uncovered-arguments per step (k-rust-a8's ruling Q43c of 2026-12-04), in a family
-/// not closed under meets ([`per_step_overload_text`]). The rule `go(l(X, E)) => done()` at
-/// `go(r(c(), inj(zero())))`: `l` and `r` lift to `q` through the steps `(q, l)` and `(q, r)`, both
-/// written equations, so `l(X, E)` is `q(inj(X), E)` and `r(c(), ..)` is `q(c(), ..)` by
-/// sentences of the text, and the lifted pair is refuted at `inj(X)` against `c()` reading
-/// nothing of kk:t407-overload-uncovered: the subject is stuck in both modes, with no
-/// overload-equal (the default run lists what the load and the roots' rigidity take). At
-/// `go(r2(c(), zero()))` the subject `r2(..)` lifts to `q` only through `(r, r2)` as well, which
-/// the text does not write: the separation rests on that step's reading, which the family's
-/// policy (`overload-equal-covered-only`, not closed under meets) does not give, and the match
-/// names the point in both modes, taking no overload-equal.
+/// What a match of `pattern` against `subject` over `definition` in a scope of `mode` gives: the
+/// result's kind, the readings the scope took, and the point it opened.
+fn observe_match(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+    pattern: &str,
+    subject: &str,
+) -> (&'static str, Vec<ParameterReading>, Option<OpenPoints>) {
+    let pattern = internal_term(definition, pattern);
+    let subject = internal_term(definition, subject);
+    let scope = ReadingScope::enter(mode);
+    let result = match_terms_in_definition(MatchMode::Rewrite, definition, &pattern, &subject);
+    let kind = match result {
+        MatchResult::Success(_) => "success",
+        MatchResult::Failed(_) => "failed",
+        MatchResult::Indeterminate { .. } => "indeterminate",
+        MatchResult::Undecided(_) => "undecided",
+    };
+    (kind, scope.readings(), scope.opened())
+}
+
+/// overload-uncovered-arguments and overload-covered-arguments per step (k-rust-a8's rulings Q43c
+/// and Q48 of 2026-12-04), in a family not closed under meets ([`per_step_overload_text`]), whose
+/// steps `(q, l)` and `(q, r)` are written and `(p, r)` is not. Each case is matched in both
+/// modes.
+///
+/// - Lift, written: `go(l(X, E))` at `go(r(c(), one()))`. `l` and `r` lift to `q` through
+///   `(q, l)` and `(q, r)`, so `l(X, E)` is `q(inj(X), E)` and `r(c(), one())` is
+///   `q(c(), inj(one()))` by sentences of the text; decomposing `q` crosses the steps `q` is the
+///   greater of, both written, and `inj(X)` is apart from `c()` by kk:t401-inj-ctor-distinct: the
+///   match fails reading nothing of either overload row.
+/// - Lift matched, written (Q48 (b)): at `go(r(inj(one()), one()))` the lift matches, each side
+///   an instance of its written sentence at arguments in the lesser's sorts: no
+///   overload-covered-arguments reading is taken. (A written sentence quantifies over exactly
+///   the lesser's argument sorts, `written_overload_equation`, so a lift at arguments outside it
+///   does not arise.)
+/// - Decomposition per step (Q48 (a)): `go(l(X, c()))` at `go(l(one(), done()))` decomposes `l`,
+///   the greater of no step, though its family has an attribute-only step: it fails reading
+///   nothing.
+/// - Separation, whole family (Q48 (a)): `go(c())` at `go(l(one(), c()))` separates `l`'s class
+///   from `c`'s. `l`'s own step `(q, l)` is written, but its class reaches through `q` the terms
+///   of `r` and through them those of `p` by the attribute-only `(p, r)`: the match names
+///   overload-uncovered-arguments in both modes (the policy of a family not closed under meets,
+///   `overload-equal-covered-only`, gives no reading), taking no overload-equal. Contrast: the
+///   same pair in [`overload_family_text`] without `m`, every step of which is written, fails
+///   reading nothing of either overload row.
+///
+/// (Not pinned here: a decomposition or lift through `p`, the greater of the attribute-only
+/// step. Its own sentence `p(X, inj(one())) = r(X, one())` is an equation at the root of a
+/// constructor, which leaves `p`'s applications uninterpreted whatever the overload rows say.)
 #[test]
 fn a_written_step_separates_reading_nothing_and_an_unwritten_one_asks_the_row() {
-    const WRITTEN: &str = "go{}(r{}(c{}(), one{}()))";
-    const UNWRITTEN: &str = "go{}(r2{}(c{}(), zero{}()))";
     let text = per_step_overload_text();
-    let pattern = internal_term(&text, "go{}(l{}(X:SortInt{}, E:SortExp{}))");
+    let written = overload_family_text(false);
+    let uncovered = || Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into());
+    let covered = || Some(OpenPoint::OVERLOAD_COVERED_ARGUMENTS.into());
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let written = internal_term(&text, WRITTEN);
-        let scope = ReadingScope::enter(mode);
-        let result = match_terms_in_definition(MatchMode::Rewrite, &text, &pattern, &written);
+        let observations = [
+            (
+                &text,
+                "go{}(l{}(X:SortInt{}, E:SortExp{}))",
+                "go{}(r{}(c{}(), one{}()))",
+            ),
+            (
+                &text,
+                "go{}(l{}(X:SortInt{}, E:SortExp{}))",
+                "go{}(r{}(inj{SortInt{}, SortExp{}}(one{}()), one{}()))",
+            ),
+            (
+                &text,
+                "go{}(l{}(X:SortInt{}, c{}()))",
+                "go{}(l{}(one{}(), done{}()))",
+            ),
+            (&text, "go{}(c{}())", "go{}(l{}(one{}(), c{}()))"),
+            (&written, "go{}(c{}())", "go{}(l{}(one{}(), c{}()))"),
+        ]
+        .map(|(definition, pattern, subject)| observe_match(definition, mode, pattern, subject));
+        let message = format!("{mode:?}: {observations:#?}");
+        let [
+            lift_refuted,
+            lift_matched,
+            written_decomposition,
+            separation,
+            written_separation,
+        ] = &observations;
+        let reads_no_overload_row =
+            |(kind, readings, opened): &(&str, Vec<ParameterReading>, Option<OpenPoints>),
+             expected: &str| {
+                *kind == expected
+                    && !readings.contains(&OVERLOAD_EQUAL)
+                    && !readings.contains(&COVERED_OVERLOAD_EQUAL)
+                    && *opened != uncovered()
+                    && *opened != covered()
+            };
+        assert!(reads_no_overload_row(lift_refuted, "failed"), "{message}");
+        assert!(reads_no_overload_row(lift_matched, "success"), "{message}");
         assert!(
-            matches!(result, MatchResult::Failed(_)),
-            "{mode:?}: {result:?}"
+            reads_no_overload_row(written_decomposition, "failed"),
+            "{message}"
         );
-        assert!(!scope.readings().contains(&OVERLOAD_EQUAL), "{mode:?}");
-        assert_ne!(
-            scope.opened(),
-            Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
-            "{mode:?}"
-        );
-        drop(scope);
-
-        let unwritten = internal_term(&text, UNWRITTEN);
-        let scope = ReadingScope::enter(mode);
-        let result = match_terms_in_definition(MatchMode::Rewrite, &text, &pattern, &unwritten);
         assert!(
-            matches!(result, MatchResult::Indeterminate { .. }),
-            "{mode:?}: {result:?}"
+            reads_no_overload_row(written_separation, "failed"),
+            "{message}"
         );
-        assert!(!scope.readings().contains(&OVERLOAD_EQUAL), "{mode:?}");
-        assert_eq!(
-            scope.opened(),
-            Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
-            "{mode:?}"
+        assert!(
+            separation.0 == "indeterminate"
+                && !separation.1.contains(&OVERLOAD_EQUAL)
+                && separation.2 == uncovered(),
+            "{message}"
         );
     }
 }

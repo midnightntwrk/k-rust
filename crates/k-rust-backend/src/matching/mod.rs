@@ -3200,7 +3200,8 @@ impl<'a> Matcher<'a> {
             // Comparing the lifted pair equates each lifted side with its own term through the
             // overload equation at covered arguments, which `distinct` denies of a constructor
             // production (kk:t197-overload-ctor, kk:t330-ovl-fun-ctor): a success rests on
-            // those rows' reading `overload-equal`, taken when the match concludes.
+            // those rows' reading `overload-equal`, taken when the match concludes. A lift
+            // through a written step is its sentence's instance and gives no row.
             self.overload_lifts.extend(covered);
             self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
@@ -4071,7 +4072,8 @@ impl<'a> Matcher<'a> {
     /// A subject whose head is not fixed is not lifted, and its lifted form, which an overload
     /// equation rewrites by construction, is given its head ([`GivenHeads::overload_lift`]).
     /// Beside the lifted pair it gives the rows whose reading each lift is
-    /// ([`crate::open_point::covered_overload_point`]), one per side lifted, and whether every
+    /// ([`crate::open_point::covered_overload_point`]), one per side lifted through a step the
+    /// text does not write, and whether every
     /// lift is a written step ([`crate::definition::OverloadGraph::step_written`]).
     fn resolve_overloads(
         &mut self,
@@ -4150,19 +4152,26 @@ impl<'a> Matcher<'a> {
         {
             return None;
         }
-        let covered = [&pattern_view.symbol, &subject_view.symbol]
-            .into_iter()
-            .filter(|lesser| lesser.name != common.name)
-            .filter_map(|lesser| crate::open_point::covered_overload_point(&common, lesser))
-            .collect();
-        let written = [&pattern_view.symbol, &subject_view.symbol]
-            .into_iter()
-            .filter(|lesser| lesser.name != common.name)
-            .all(|lesser| {
-                definition
+        // A written step's sentence quantifies over the lesser's declared argument sorts
+        // (`written_overload_equation`: each of its arguments a variable, at the argument's own
+        // sort in a well-sorted pattern), so a lift through it, at an application of the lesser,
+        // is at arguments the sentence states, and the lift is that sentence's instance: it asks
+        // no covered-arguments row (k-rust-a8's ruling Q48 (b) of 2026-12-04). Only a lift
+        // through a step the attribute alone names gives its row.
+        let lifted_by = |lesser: &&Arc<crate::term::Symbol>| {
+            lesser.name != common.name
+                && !definition
                     .overloads()
                     .step_written(&common.name, &lesser.name)
-            });
+        };
+        let covered = [&pattern_view.symbol, &subject_view.symbol]
+            .into_iter()
+            .filter(lifted_by)
+            .filter_map(|lesser| crate::open_point::covered_overload_point(&common, lesser))
+            .collect();
+        let written = ![&pattern_view.symbol, &subject_view.symbol]
+            .into_iter()
+            .any(|lesser| lifted_by(&lesser));
         let pattern = pattern_view.lift(common.clone(), sort_arguments, self.sorts)?;
         let subject = subject_view.lift(common, sort_arguments, self.sorts)?;
         if let Some(lifted) = overload_application(&subject) {

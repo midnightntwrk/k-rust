@@ -5038,8 +5038,9 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
 /// are all one production, the work decomposes two of its applications, which rests on that
 /// production's injectivity: no overload equation makes two of its terms one, and only a step
 /// it is the greater of restricts its terms, so those steps alone are crossed. Elsewhere the work
-/// separates a production's terms from another root's, which any step the production is a
-/// member of may relate to it, so every such step is crossed.
+/// separates a production's terms from another root's, which must account for every term of the
+/// production's class, so every step of its family is crossed, chains included (k-rust-a8's
+/// ruling Q48 (a) of 2026-12-04).
 pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
     use crate::definition::FamilyClosure;
     use crate::term::{OverloadStepsWritten, TermKind};

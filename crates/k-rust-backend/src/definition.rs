@@ -4811,14 +4811,18 @@ impl BackendDefinition {
                             index,
                             equations_written: !attribute_only_families.contains(&index),
                         });
-                // Per step (k-rust-a8's ruling Q43c of 2026-12-04): which of the pairs the
-                // production is a member of only the attribute names.
+                // Per step (k-rust-a8's rulings Q43c, Q48 (a) of 2026-12-04): whether some pair
+                // the production is the greater of, or else some pair of its family, only the
+                // attribute names.
                 attributes.overload_steps = if unwritten_overloads
                     .iter()
                     .any(|(greater, _)| greater == name)
                 {
                     crate::term::OverloadStepsWritten::NotAsGreater
-                } else if unwritten_overloads.iter().any(|(_, lesser)| lesser == name) {
+                } else if overloads
+                    .family_index(name)
+                    .is_some_and(|index| attribute_only_families.contains(&index))
+                {
                     crate::term::OverloadStepsWritten::AsGreater
                 } else {
                     crate::term::OverloadStepsWritten::All

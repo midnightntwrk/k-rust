@@ -929,15 +929,22 @@ pub(crate) struct OverloadFamilyKey {
 /// `symbol-overload` attribute names the pair, the step is kk:t197-overload-ctor's reading of
 /// K's text, and so is the restriction under which kk:t407-overload-uncovered's readings speak
 /// of the greater production's terms (k-rust-a8's rulings Q35, Q43c of 2026-12-04).
+///
+/// A decomposition of two applications of the production crosses the steps it is the greater
+/// of alone: only those restrict its own terms. A separation of its terms from another root's
+/// crosses every step of its family: its class is every term an overload equation equates with
+/// one of its terms, which reaches, through each greater production's other lessers and each
+/// lesser's own steps, every production connected to it, so every step of the connected
+/// relation, chains included (k-rust-a8's ruling Q48 (a) of 2026-12-04).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum OverloadStepsWritten {
-    /// Every step the production is a member of is written; so for every symbol outside the
+    /// Every step of the production's family is written; so for every symbol outside the
     /// overload relation.
     #[default]
     All,
-    /// Every step the production is the greater of is written, and some step it is the lesser
-    /// of is not: its own terms are restricted by written sentences alone, but some greater
-    /// production's terms are its terms through K's text only.
+    /// Every step the production is the greater of is written, and some step of its family is
+    /// not: its own terms are restricted by written sentences alone, but its class reaches terms
+    /// some step relates through K's text only.
     AsGreater,
     /// Some step the production is the greater of is not written: its terms at the arguments
     /// that step covers are the lesser's by K's text alone.
