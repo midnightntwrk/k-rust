@@ -18138,8 +18138,13 @@ module KORE-NATIVE
   rule mintAt8("MINT.shl", A, B)  => hMInt(8, MInt2Unsigned(A <<MInt B))
   rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))
   rule mintAt8("MINT.lshr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))
-  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  // CRITMINT (2026-12-04): each width's signed div/rem value rules also state MInt2Unsigned(B) =/=Int 0,
+  // which their MInt2Signed(B) >Int 0 already implies (B's signed reading is 0 exactly where its
+  // unsigned reading is). Written out, it is the negation of the zero-divisor rule's literal
+  // MInt2Unsigned(B) ==Int 0, so the critical-pair check refutes the overlap as written (as CRITPAIR8
+  // wrote worseEv's guards); the check does not relate the two readings of one MInt.
+  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt8(H, A, B) => mintDivZero(H, 8, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt8(_, _, _) => hNone [owise]
@@ -18174,8 +18179,8 @@ module KORE-NATIVE
   rule mintAt64("MINT.shl", A, B)  => hMInt(64, MInt2Unsigned(A <<MInt B))
   rule mintAt64("MINT.ashr", A, B) => hMInt(64, MInt2Unsigned(A >>aMInt B))
   rule mintAt64("MINT.lshr", A, B) => hMInt(64, MInt2Unsigned(A >>lMInt B))
-  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt64(H, A, B) => mintDivZero(H, 64, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt64(_, _, _) => hNone [owise]
@@ -18210,8 +18215,8 @@ module KORE-NATIVE
   rule mintAt256("MINT.shl", A, B)  => hMInt(256, MInt2Unsigned(A <<MInt B))
   rule mintAt256("MINT.ashr", A, B) => hMInt(256, MInt2Unsigned(A >>aMInt B))
   rule mintAt256("MINT.lshr", A, B) => hMInt(256, MInt2Unsigned(A >>lMInt B))
-  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt256(H, A, B) => mintDivZero(H, 256, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt256(_, _, _) => hNone [owise]
@@ -18247,8 +18252,8 @@ module KORE-NATIVE
   rule mintAt13("MINT.smin", A, B) => hMInt(13, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt13("MINT.umax", A, B) => hMInt(13, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt13("MINT.umin", A, B) => hMInt(13, MInt2Unsigned(uMinMInt(A, B)))
-  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt13(H, A, B) => mintDivZero(H, 13, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt13(_, _, _) => hNone [owise]
