@@ -861,6 +861,34 @@ point = "neg-nan"
 reading = "kk:t143-float-special-operands/neg-nan#neg-nan"
 labels = ["KORE-NATIVE.t143-neg-nan-of-format"]
 
+# DEFCITE (kore.k, FLOATNAN4, fArithNan and fGapNan): +Float, -Float, *Float, /Float and ^Float at a
+# NaN literal beside a datum of its format are a NaN of the operands' format whose datum no sentence
+# names (hNaNAny): t837-arith-nan-propagates at the four, t837-pow-nan-propagates at ^Float, and
+# t837-pow-unit-pair-nan-propagates at its unit pairs (NaN ^Float 0.0, NaN ^Float -0.0, 1.0 ^Float
+# NaN). A NaN dividend at a zero divisor stays t143's zero-divisor point (t837 (5)), and two formats
+# t145's. Alternatives: nan-no-value, t837-arith-nan-no-value-taken (c3930-floatnan3-add-nan-rest);
+# unit-power-one, t837-unit-power-one-taken (c3939-floatnan4-pow-nan-unit-pair); the declaration
+# reading FLOATNAN3 took before the row, t837-arith-declaration-taken (c3930) and
+# t837-pow-declaration-taken (c3933-floatnan3-pow-nan-rest).
+[[default]]
+entry = "kk:t837-float-arith-nan-operand"
+parameter = "float-arith-nan-operand"
+reading = "kk:t837-float-arith-nan-operand#nan-propagates"
+labels = ["KORE-NATIVE.t837-arith-nan-propagates", "KORE-NATIVE.t837-pow-nan-propagates", "KORE-NATIVE.t837-pow-unit-pair-nan-propagates"]
+
+# DEFCITE (kore.k, FLOATNAN3, fGapNan): %Float at a NaN literal beside a datum of its format is a NaN
+# of the operands' format whose datum no sentence names (hNaNAny; rule t809-nan-operand-nan). Two
+# formats are t145's. Alternative: nan-operand-no-value, t809-nan-operand-nan-operand-no-value-taken,
+# killed by native/controls/c3934-floatnan3-rem-nan-operand. t809's other four points
+# (zero-result-sign, zero-divisor, infinite-dividend, infinite-divisor) have no rule yet: kore.k
+# answers a ticket there (fGapBy), so no row cites them.
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-nan-operand"
+point = "nan-operand"
+reading = "kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan"
+labels = ["KORE-NATIVE.t809-nan-operand-nan"]
+
 # KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
 # an exact zero sum or difference is the negative zero where both addends are negative zeros
 # (nan-and-negative-zero; the host's sum there), else the positive zero of the format (signed-limits,
@@ -1076,15 +1104,21 @@ labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 # one bit of precision and one of exponent, its two zeros (t525 (3)), the premise both p1x1 rules
 # read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
 # t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
-# Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both rules answer a residual
-# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
+# DEFCITE (kore.k, fOverTBy): the encoding keeps the all-ones exponent code for the infinities, which
+# at M = 1 is the one nonzero code, so the finite data are the zeros and the subnormals, and a
+# literal's overflow threshold is stated from them (t525-thin-exponent-one-ieee-encoding; at N = 1,
+# every positive literal overflows, t525-p1x1-ieee-encoding-overflow). Those two rules sit behind
+# fFmtTk's ticket at a field of 1, so no thin format reaches them today; they are cited as the
+# reading's sites, not edited by its mutant.
+# Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both p1x1 rules answer a
+# residual of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
 # T525MUT); c1337-float-maxvalue-t525-p1x1 gives the same answer under both readings.
 [[default]]
 entry = "kk:t525-float-bounds-no-positive-datum"
 parameter = "float-thin-format-finite-data"
 point = "thin-format-finite-data"
 reading = "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding"
-labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value", "KORE-NATIVE.t525-thin-exponent-one-ieee-encoding", "KORE-NATIVE.t525-p1x1-ieee-encoding-overflow"]
 
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
@@ -1306,9 +1340,10 @@ overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-c
 # KDOVERLOAD (kore.k section 3b, ovlFnAxiom and rule [t330-overload-equal]; section 6, rule
 # [t330-overload-equal-read]; section 7, ctorEqs): a constructor overloading a function takes the
 # overload axiom's right side at the arguments it covers, the axiom read as an equality of the
-# constructor alone. Alternative: distinct, t330-distinct-taken (c1616-kdt493ctl-t330-plusexp-overload,
-# c1810-kdoverload-t330-capgas-overload). Controls of no reading: c1811 (capN(z), {inf} under both),
-# c1812 (capGas(inf), uncovered, {capGas(inf)} under both).
+# constructor alone. Alternative: distinct, t330-distinct-taken (c1810-kdoverload-t330-capgas-overload).
+# Controls of no reading: c1811 (capN(z), {inf} under both), c1812 (capGas(inf), uncovered,
+# {capGas(inf)} under both), c1616-kdt493ctl-t330-plusexp-overload (plusExp(inj(1), inj(2)), no model
+# under both since C1616END: its overload axiom and plusExp's injectivity are both written).
 [[default]]
 entry = "kk:t330-ovl-fun-ctor"
 parameter = "constructor-overloading-function"
