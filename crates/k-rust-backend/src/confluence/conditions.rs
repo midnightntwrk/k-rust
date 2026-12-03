@@ -93,7 +93,15 @@
 //!   it is. The element is asked last ([`refuted_asking_last`]); where a term holds a
 //!   constructor resting on kk:t400-ctor-functional's `one-value` or a hookless literal
 //!   (kk:t440-hookless-token-dv's sentence (b)), a scope withholding the readings reads the
-//!   `\not` literal as nothing;
+//!   `\not` literal as nothing. One valuation thus needs exactly one element, both halves: at
+//!   most one element ([`Term::at_most_one_element_read`]) admits the empty term, over which
+//!   `\not(A <Int 5)` and `\not(A >=Int 5)` both hold (`A <Int 5` is then empty, not `true`),
+//!   and it asks only the hookless literals and the constructors, so a partial function's
+//!   application, at most one element by `function{}()`, may still be empty. The definedness
+//!   above is the other half; `ceil_free` is a variable or a term each of whose symbols has a
+//!   written existence fact (`function{}()` beside `total{}()`, or a one-value sentence), and
+//!   a sibling conjunct not under `\not` holds only where its terms are nonempty. A partial
+//!   `p(c)` with neither is read under `\not` by no rule, in any mode;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
