@@ -24569,12 +24569,14 @@ module KORE-NATIVE
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
   rule unwrAt(_, _, R) => R [owise]
   // The entry that states the value of each of section 12 (c)'s hooks whose value is a collection.
+  // MAP.remove and MAP.update (MAPSET7) name none: their values rest on the case ruling
+  // kk:c22-map-hooks, and a case id is no settled t-entry, so E = "" keeps their unwritten answer a
+  // ticket until one is named (k-rust-a8's Q3 of 2026-12-04, under Q66).
   syntax String ::= queryEntry(String) [function, total, symbol(queryEntry)]
   rule queryEntry(H) => "kk:t501-map-difference-removeall" requires H ==String "MAP.keys" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.difference"
   rule queryEntry(H) => "kk:t502-map-update-all" requires H ==String "MAP.updateAll"
   rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection"
   rule queryEntry(H) => "kk:t504-list-membership-list2set" requires H ==String "SET.list2set"
-  rule queryEntry(H) => "kk:c22-map-hooks" requires H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
   rule queryEntry(_) => "" [owise]
   // A sort's KORE text: a sort variable its name, an application its name and its arguments in braces.
   syntax String ::= sortText(KoreSort)    [function, total, symbol(sortText)]
