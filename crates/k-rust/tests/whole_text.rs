@@ -1280,6 +1280,58 @@ fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
     assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
 }
 
+/// The heads whose existence equations the text `EXISTENCE_PROBE` names as `PATH:MODULE` (a
+/// compiled text, kore.k's) leaves decided false, against `EXISTENCE_PROBE_HEADS`, a
+/// comma-separated list of symbol names: each must be decided false, and where
+/// `EXISTENCE_PROBE_ONLY` is set no other head may be (an empty list then asserts none is). Prints
+/// each witness and the wall time of [`read_sentences`], whose cost the whole-text answer pays on
+/// every run.
+#[test]
+#[ignore = "reads a compiled text named by EXISTENCE_PROBE, run by hand"]
+fn the_existence_probe_on_a_compiled_text() {
+    let probe = std::env::var("EXISTENCE_PROBE").expect("EXISTENCE_PROBE is PATH:MODULE");
+    let (path, module) = probe
+        .rsplit_once(':')
+        .expect("EXISTENCE_PROBE is PATH:MODULE");
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let start = std::time::Instant::now();
+    let sentences = read_sentences(&parsed, module, &loaded);
+    let elapsed = start.elapsed();
+    // The decision is a function of the text, stops forgone within the probe included.
+    assert_eq!(read_sentences(&parsed, module, &loaded), sentences);
+    let mut found = BTreeSet::new();
+    for sentence in &sentences.decided_false {
+        if sentence.form == UndecidedForm::ExistenceNoValue {
+            println!("decided false: {sentence}");
+            let (_, head) = sentence.sentence.rsplit_once(" at ").unwrap();
+            found.insert(head.to_owned());
+        }
+    }
+    let undecided = sentences
+        .undecided
+        .iter()
+        .filter(|sentence| sentence.form == UndecidedForm::ExistenceNoValue)
+        .count();
+    println!(
+        "read_sentences {elapsed:?}: {} existence heads decided false, {undecided} existence \
+         equations undecided",
+        found.len()
+    );
+    let expected: BTreeSet<String> = std::env::var("EXISTENCE_PROBE_HEADS")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|head| !head.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let missing: Vec<&String> = expected.difference(&found).collect();
+    assert!(missing.is_empty(), "not decided false: {missing:?}");
+    if std::env::var_os("EXISTENCE_PROBE_ONLY").is_some() {
+        let extra: Vec<&String> = found.difference(&expected).collect();
+        assert!(extra.is_empty(), "decided false beyond the list: {extra:?}");
+    }
+}
+
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_existence_equations() {

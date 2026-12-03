@@ -337,11 +337,17 @@ impl BackendDefinition {
                             crate::evaluation::with_evaluation(
                                 crate::evaluation::EvaluationMode::Proof,
                                 || {
-                                    let _ = crate::simplify::simplify(
+                                    if let Err(stop) = crate::simplify::simplify(
                                         self,
                                         term,
                                         crate::simplify::SimplificationOptions::default(),
-                                    );
+                                    ) {
+                                        // The answer is the records collected, not the
+                                        // simplified term: a record found before the stop
+                                        // rests on no assumption, and the stop only cut the
+                                        // search for more short.
+                                        stop.forgo_refinement();
+                                    }
                                 },
                             );
                         });
