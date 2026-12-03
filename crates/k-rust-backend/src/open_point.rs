@@ -3619,20 +3619,42 @@ pub(crate) fn anywhere_apart_readings(
 /// [`rests_on_functional_axiom`]: that function answers by the reading at the load inside
 /// [`marking_functional_axiom`], where `congruence-apart` withholds, and the decision needs
 /// both. Through this one answer, work no run answers (the load) withholds the decision whole.
+///
+/// Where the apartness compared overloaded applications apart below the roots
+/// (`ValueReadings::overload_equal`), it rests on kk:t407-overload-uncovered's `overload-equal`
+/// too, under which the overload equations are bounded steps (k-rust-a8's ruling Q29 of
+/// 2026-12-04): that row is asked first ([`separates_overload_family`], for the families closed
+/// under meets that alone are compared so), so a strict run stops at it.
 pub(crate) fn rests_on_anywhere_apart(values: crate::term::ValueReadings) -> bool {
-    answer(
-        OpenPoint::KORE_ANYWHERE_APART,
-        anywhere_apart_readings(values),
-    ) == Answer::Read
+    (!values.overload_equal || separates_overload_family(true))
+        && answer(
+            OpenPoint::KORE_ANYWHERE_APART,
+            anywhere_apart_readings(values),
+        ) == Answer::Read
 }
 
-/// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]).
+/// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]):
+/// overload-uncovered-arguments first where the apartness rests on `overload-equal`, as it is
+/// asked first.
 pub(crate) fn anywhere_apart_halt_point(values: crate::term::ValueReadings) -> OpenPoint {
-    let readings = anywhere_apart_readings(values)
-        .iter()
-        .map(|reading| (OpenPoint::listed(reading), Some(reading.reading)))
+    let overload = values.overload_equal.then_some((
+        OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+        Some(OVERLOAD_EQUAL),
+    ));
+    let readings = overload
+        .into_iter()
+        .chain(
+            anywhere_apart_readings(values)
+                .iter()
+                .map(|reading| (OpenPoint::listed(reading), Some(reading.reading))),
+        )
         .collect::<Vec<_>>();
-    halt_point_of(OpenPoint::KORE_ANYWHERE_APART, &readings)
+    let first = if values.overload_equal {
+        OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+    } else {
+        OpenPoint::KORE_ANYWHERE_APART
+    };
+    halt_point_of(first, &readings)
 }
 
 /// [`value_count_answer`] where a decision outside a rewrite step's successor count asks it (a

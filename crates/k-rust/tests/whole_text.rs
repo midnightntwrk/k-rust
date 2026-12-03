@@ -969,15 +969,22 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 }
 
 /// A sentence decided false beside a unit law that leaves the theory no model (c106's,
-/// kk:t100-ctor-unit (3), answered before the search): both no models are the text's under every
-/// reading, so the answer is `nomodel` of both entries (`combine`'s union), in both modes, the
-/// unit law's record (it rests on no reading) standing. The cause: without the whole-text step
-/// the same text answers the unit law's entry alone.
+/// kk:t100-ctor-unit (3)): the unit law's meeting reads the written facts alone, so it rests on
+/// no reading and is itself a sentence of the text's decided false
+/// ([`UndecidedForm::UnitLaw`]). Both no models are the text's under every reading, so the
+/// answer is `nomodel` of both entries (`combine`'s union), in both modes, recording no reading.
+/// The cause: without the whole-text step the run does not answer the unit law's no model, which
+/// is the text's, and refuses the law it reads only in a fragment where the theory has a model
+/// (`unit_law_run`); with it, c106's own text answers the unit law's entry alone.
 #[test]
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
     let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
     let (definition, start, module) = &inputs;
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -994,10 +1001,42 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
         let unrefused =
             direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
                 .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit{}(..)"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
+}
+
+/// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
+/// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
+/// of that entry alone in both modes, recording no reading.
+fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
         assert_eq!(
-            no_model_entries(&format!("{mode:?} without the step"), &unrefused.answer),
-            unit_law,
-            "{mode:?}"
+            no_model_entries(&format!("{context} {mode:?}"), &record.answer),
+            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            "{context} {mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context} {mode:?}: {:?}",
+            record.readings
         );
     }
 }
@@ -1275,6 +1314,177 @@ fn laws_of_the_bitwise_and_are_decided() {
     );
 }
 
+/// A text with K's sequence (`kseq`, `dotk`), the injection, `eqk` hooked `KEQUAL.eq` and the
+/// equalities of three domains, `Int < KItem` and `Bool < KItem` written as subsort axioms, and
+/// `String < KItem` written where `string_subsort`, with the sentences `extra` added.
+fn keq_text(string_subsort: bool, extra: &str) -> String {
+    let string_subsort = if string_subsort {
+        r"  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortString{}, SortKItem{}} (From:SortString{}))) [subsort{SortString{}, SortKItem{}}()]
+"
+    } else {
+        ""
+    };
+    format!(
+        r#"[]
+module KEQTWINS
+  sort SortK{{}} []
+  sort SortKItem{{}} []
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int")]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool")]
+  hooked-sort SortString{{}} [hook{{}}("STRING.String")]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortInt{{}}, SortKItem{{}}}} (From:SortInt{{}}))) [subsort{{SortInt{{}}, SortKItem{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortBool{{}}, SortKItem{{}}}} (From:SortBool{{}}))) [subsort{{SortBool{{}}, SortKItem{{}}}}()]
+{string_subsort}  hooked-symbol Lbleqk{{}}(SortK{{}}, SortK{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("KEQUAL.eq")]
+  hooked-symbol Lbleqint{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("INT.eq")]
+  hooked-symbol Lblneint{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("INT.ne")]
+  hooked-symbol Lbleqbool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("BOOL.eq")]
+  hooked-symbol Lbleqstring{{}}(SortString{{}}, SortString{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("STRING.eq")]
+{extra}endmodule []
+"#
+    )
+}
+
+/// `kseq(inj{S, KItem}(X), dotk) ==K kseq(inj{S, KItem}(Y), dotk) = X ==S Y`, kore.k's lemma at
+/// `S` one of `Int`, `String` and `Bool`, with `==S` the hooked symbol `equality`.
+fn keq_twin(sort: &str, equality: &str) -> String {
+    keq_twin_through(sort, equality, &format!("inj{{{sort}, SortKItem{{}}}}"))
+}
+
+/// [`keq_twin`] with the item `item(X)` in place of the injection's.
+fn keq_twin_through(sort: &str, equality: &str, item: &str) -> String {
+    let wrap = |variable: &str| format!("kseq{{}}({item}({variable}:{sort}), dotk{{}}())");
+    simplification(
+        "SortBool{}",
+        &format!("Lbleqk{{}}({}, {})", wrap("VarX"), wrap("VarY")),
+        &format!("{equality}{{}}(VarX:{sort}, VarY:{sort})"),
+    )
+}
+
+/// The hook-never-paired sentences of `text`, module `KEQTWINS`, and its sentences decided false.
+fn keq_found(text: &str) -> (Vec<String>, Vec<String>) {
+    let parsed = parse_definition(text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "KEQTWINS").unwrap();
+    let sentences = read_sentences(&parsed, "KEQTWINS", &loaded);
+    let never_paired = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.clone())
+        .collect();
+    let decided_false = sentences
+        .decided_false
+        .iter()
+        .map(|found| format!("{found:?}"))
+        .collect();
+    (never_paired, decided_false)
+}
+
+/// kore.k's three `==K` lemmas, at Int, String and Bool, are decided true on one basis: `==K` is
+/// the equality of K's elements (kk:t32-keq-ite), `kseq` is injective (kk:t104-kseq-attributes
+/// [ruling.kore], under every reading of kk:t396-ctor-attribute-alone where no sentence of the
+/// theory equates two `kseq` terms) and so is each injection along the written subsort relation
+/// (kk:t399-inj-coherence-convention [ruling] (3), settled), so the left side is true exactly
+/// where `X` and `Y` are one element, as the hooked equality is. None is found and none is
+/// false. The causes are the contrasts below.
+#[test]
+fn the_k_equality_lemmas_over_domain_values_are_decided_on_one_basis() {
+    let extra = [
+        keq_twin("SortInt{}", "Lbleqint"),
+        keq_twin("SortString{}", "Lbleqstring"),
+        keq_twin("SortBool{}", "Lbleqbool"),
+    ]
+    .concat();
+    let (never_paired, decided_false) = keq_found(&keq_text(true, &extra));
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+}
+
+/// The contrast of the wrapping's ground: the Int and Bool lemmas with the item built by `wrap`,
+/// a symbol that does not carry `constructor{}()`, in place of the injection. No reading of
+/// kk:t396-ctor-attribute-alone states anything of such a symbol (its reason (6)), so no basis
+/// makes `wrap` one-to-one: both are found, the Bool twin with the Int one (the Bool carrier
+/// does not decide it on another basis).
+#[test]
+fn the_k_equality_lemmas_through_a_symbol_of_no_stated_injectivity_are_found() {
+    let extra = [
+        "  symbol Lblwrapint{}(SortInt{}) : SortKItem{} []\n  symbol Lblwrapbool{}(SortBool{}) : SortKItem{} []\n".to_owned(),
+        keq_twin_through("SortInt{}", "Lbleqint", "Lblwrapint{}"),
+        keq_twin_through("SortBool{}", "Lbleqbool", "Lblwrapbool{}"),
+    ]
+    .concat();
+    let (never_paired, _) = keq_found(&keq_text(true, &extra));
+    assert_eq!(never_paired.len(), 2, "{never_paired:?}");
+    assert!(
+        never_paired
+            .iter()
+            .all(|found| found.ends_with("at the hooked symbol Lbleqk, hooked KEQUAL.eq")),
+        "{never_paired:?}"
+    );
+}
+
+/// The precondition of `kseq`'s injectivity in the decision above: no sentence of the theory that
+/// is no claim equates two `kseq` terms (kk:t104-kseq-attributes [ruling.kore], second bullet).
+/// The load guarantees it: a text that writes one, as a function equation headed by the
+/// constructor or as `X = kseq(..)` under `\forall`, is refused, so no decision is ever made of
+/// its sentences.
+#[test]
+fn a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load() {
+    use k_rust::k_rust_backend::definition::DefinitionError;
+    use k_rust::k_rust_backend::rule::AxiomError;
+    let headed = r"  axiom{R} \implies{R} (\top{R}(), \equals{SortK{}, R} (kseq{}(VarX:SortKItem{}, VarY:SortK{}), dotk{}())) []
+";
+    let parsed = parse_definition(&keq_text(true, headed)).unwrap();
+    match BackendDefinition::internalize(&parsed, "KEQTWINS") {
+        Err(DefinitionError::Verification(error)) => assert_eq!(
+            error.message, "Expected function symbol, but found constructor symbol:",
+            "{error:?}"
+        ),
+        other => panic!("the constructor-headed equation is not refused: {other:?}"),
+    }
+    let bound = r#"  axiom{R} \forall{R} (VarZ:SortK{}, \equals{SortK{}, R} (VarZ:SortK{}, kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")), dotk{}()))) []
+"#;
+    let parsed = parse_definition(&keq_text(true, bound)).unwrap();
+    assert!(
+        matches!(
+            BackendDefinition::internalize(&parsed, "KEQTWINS"),
+            Err(DefinitionError::Axiom(AxiomError::Unexpected))
+        ),
+        "the bound equation is not refused"
+    );
+    // The cause: the same text without either sentence loads.
+    let parsed = parse_definition(&keq_text(true, "")).unwrap();
+    assert!(BackendDefinition::internalize(&parsed, "KEQTWINS").is_ok());
+}
+
+/// The contrast of the injection's scope: the String lemma where the text writes no subsort
+/// axiom for `String < KItem`. kk:t399-inj-coherence-convention states the injectivity along the
+/// written subsort relation only (its [ruling.kore] (3), (4)), so the lemma is found, alone; the
+/// Int lemma beside it, whose pair is written, is decided.
+#[test]
+fn a_k_equality_lemma_through_an_unwritten_subsort_is_found() {
+    let extra = [
+        keq_twin("SortInt{}", "Lbleqint"),
+        keq_twin("SortString{}", "Lbleqstring"),
+    ]
+    .concat();
+    let (never_paired, _) = keq_found(&keq_text(false, &extra));
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+}
+
+/// The false contrast: `==K` of the two sequences said equal to `X =/=Int Y` is false at
+/// `X = Y`, where the left side is true and the right false, so the text has no model
+/// (kk:t340-hook-eq-values): decided false, not found.
+#[test]
+fn a_k_equality_lemma_false_of_the_hooks_is_decided_false() {
+    let (never_paired, decided_false) =
+        keq_found(&keq_text(true, &keq_twin("SortInt{}", "Lblneint")));
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert_eq!(decided_false.len(), 1, "{decided_false:?}");
+}
+
 /// A simplification equation at a hooked symbol that the hooks' values show false answers
 /// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
 /// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
@@ -1532,7 +1742,8 @@ fn measure_the_undecided_existence_equations() {
 }
 
 /// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
-/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// [`cause_lines`] writes it followed by its outermost shape ([`obligation_shape`]) and the
+/// obligation itself, printed as a KORE pattern by
 /// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
 /// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
 fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
@@ -1546,9 +1757,46 @@ fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
         .map(|(line, owed)| {
             let pattern =
                 k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
-            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+            format!(
+                "{line}\t{}\t{}",
+                obligation_shape(&owed.obligation),
+                Printer::compact().print_pattern(&pattern)
+            )
         })
         .collect()
+}
+
+/// The outermost shape of an obligation, for bucketing: the predicate's kind and, under a
+/// `\ceil` (or a deferred operand's definedness, `defined`), the head of its term
+/// ([`term_head`]).
+fn obligation_shape(obligation: &k_rust::k_rust_backend::rule::Predicate) -> String {
+    use k_rust::k_rust_backend::rule::Predicate;
+    match obligation {
+        Predicate::Ceil(term) => format!("ceil:{}", term_head(term)),
+        Predicate::Defined(term) => format!("defined:{}", term_head(term)),
+        Predicate::Equals(..) => "equals".to_owned(),
+        Predicate::In(..) => "in".to_owned(),
+        Predicate::Not(_) => "not".to_owned(),
+        Predicate::And(_) => "and".to_owned(),
+        Predicate::Or(_) => "or".to_owned(),
+        Predicate::Exists(..) => "exists".to_owned(),
+        Predicate::Absent(_) => "absent".to_owned(),
+        _ => "other".to_owned(),
+    }
+}
+
+/// A term's head: an application's symbol, an injection's (`inj>` before its operand's head), or
+/// what kind of term it is.
+fn term_head(term: &k_rust::k_rust_backend::term::Term) -> String {
+    use k_rust::k_rust_backend::term::TermKind;
+    match term.kind() {
+        TermKind::Application { symbol, .. } => symbol.name.to_string(),
+        TermKind::Injection { term, .. } => format!("inj>{}", term_head(term)),
+        TermKind::DomainValue { .. } => "dv".to_owned(),
+        TermKind::Variable(_) => "variable".to_owned(),
+        TermKind::And(..) => "and".to_owned(),
+        _ => "collection".to_owned(),
+    }
 }
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
