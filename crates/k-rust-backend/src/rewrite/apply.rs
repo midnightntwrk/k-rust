@@ -729,12 +729,19 @@ fn refuse_carried_uncomputed_applications(
 /// The solver's outcome is true as well, so it is kept beside the refusal, as the
 /// `UndecidedPredicate` diagnostic of the conditions, where it is one a
 /// [`ConditionIndeterminacy`] names ([`solver_outcome`]).
+///
+/// A condition that is the opaque `\ceil` of a set whose value rests on the reading
+/// `hook-carries` of hook-at-declared-sort, left so where that reading was withheld, makes the
+/// step depend on the point: it is asked there
+/// ([`crate::definedness::ask_element_value_at_step`]), so that a strict run stops at the step
+/// naming the point and the rule instead of ending undecided.
 #[cold]
 fn undecided_conditions(
     context: RuleContext<'_>,
     conditions: &[Predicate],
     undecided: IndeterminateReason,
 ) -> PhaseExit {
+    crate::definedness::ask_element_value_at_step(conditions);
     match refuse_uncomputed_applications(context.definition, None, conditions) {
         Err(stop) => PhaseExit::Stop(stop),
         Ok(Err(error)) => {

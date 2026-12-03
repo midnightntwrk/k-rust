@@ -2318,6 +2318,34 @@ pub(crate) fn element_value_stated() -> bool {
     repeat_reading_stated(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
 }
 
+/// Ask, as a step that depends on it asks, the reading `hook-carries` of hook-at-declared-sort
+/// at a rewrite attempt whose `conditions` stay undecided while one of them is the `\ceil` of a
+/// term holding a set whose value rests on that reading (`TermAttributes::value_claimed`): the
+/// opaque atom [`element_value_stated`] left where it withheld the reading. The atom holds
+/// exactly under that reading, so whether the rule applies there may differ between the
+/// parameter's readings: the step depends on the point. A strict run's scope stops at it (the
+/// attempt reads the stop, `crate::open_point::stopped_since`, and names the point and the
+/// rule); a default-mode scope takes the reading the walk took there already; work that takes
+/// no reading withholds and keeps the undecided outcome. Asked only where the choice gives
+/// `hook-carries`, the one reading under which the walk states the set's definedness
+/// ([`repeat_reading_stated`]): under `rest` the opaque atom is that reading's own answer.
+pub(crate) fn ask_element_value_at_step(conditions: &[Predicate]) {
+    fn withheld(predicate: &Predicate) -> bool {
+        match predicate {
+            Predicate::Ceil(term) | Predicate::Defined(term) => {
+                term.attributes().rests_on_element_value_reading()
+            }
+            Predicate::And(conjuncts) => conjuncts.iter().any(withheld),
+            _ => false,
+        }
+    }
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::HOOK_CARRIES) && conditions.iter().any(withheld) {
+        crate::open_point::answer_readings(point, &[reading]);
+    }
+}
+
 /// A collection's own canonical obligations, without walking its strict operands again.
 /// Callers retain the operand domains separately and bound the footprint before this call.
 #[cfg(any(feature = "z3", test))]

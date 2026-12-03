@@ -3434,12 +3434,44 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     let symbolic = "goX{}(Y:SortInt{})";
     let ground = "go{}()";
     let with_rest = "goSet{}(S:SortSet{})";
+    // The fourth field: the readings, beside the end's count, a default-mode run records for
+    // the value of the application's own operand. `SortISet`'s element symbol `isetItem` has
+    // no one-value sentence, so the value of a set of it rests on the reading `hook-carries` of
+    // hook-at-declared-sort (kk:t207-hook-result-sort; a8 Q47 (b), Q50), recorded where the
+    // end is written; the library's Set and the `MAP.Map` sorts rest on none.
+    let none: &[(&str, &str)] = &[];
+    let carried: &[(&str, &str)] = &[("hook-at-declared-sort", "hook-carries")];
     let elsewhere = [
-        ("doneK", format!("setChoice{{}}({symbolic_set})"), symbolic),
-        ("doneK", format!("mapChoice{{}}({symbolic_map})"), symbolic),
-        ("doneL", format!("setToList{{}}({symbolic_set})"), symbolic),
-        ("doneL", format!("keysList{{}}({symbolic_map})"), symbolic),
-        ("doneL", format!("valuesMap{{}}({symbolic_map})"), symbolic),
+        (
+            "doneK",
+            format!("setChoice{{}}({symbolic_set})"),
+            symbolic,
+            none,
+        ),
+        (
+            "doneK",
+            format!("mapChoice{{}}({symbolic_map})"),
+            symbolic,
+            none,
+        ),
+        (
+            "doneL",
+            format!("setToList{{}}({symbolic_set})"),
+            symbolic,
+            none,
+        ),
+        (
+            "doneL",
+            format!("keysList{{}}({symbolic_map})"),
+            symbolic,
+            none,
+        ),
+        (
+            "doneL",
+            format!("valuesMap{{}}({symbolic_map})"),
+            symbolic,
+            none,
+        ),
         // Keys of sort `Int`, and a `SET.Set` sort of `Int` elements: no order on `KItem`.
         (
             "doneI",
@@ -3451,6 +3483,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 int(0)
             ),
             ground,
+            none,
         ),
         (
             "doneI",
@@ -3460,6 +3493,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 int(10)
             ),
             ground,
+            carried,
         ),
         // Two stored items beside an opaque rest.
         (
@@ -3470,9 +3504,10 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 item(10)
             ),
             with_rest,
+            none,
         ),
     ];
-    for (wrap, application, initial) in &elsewhere {
+    for (wrap, application, initial, operand_readings) in &elsewhere {
         let left = *initial;
         let initial = *initial;
         let definition = definition(&format!("{declarations}\n{}", go(left, wrap, application)));
@@ -3515,18 +3550,33 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             let unevaluated = printed(&format!("{wrap}{{}}({application})"));
             assert_eq!(
                 default,
-                [ended_at(unevaluated.clone(), ReadingMode::Default, &[])],
+                [ended_at(
+                    unevaluated.clone(),
+                    ReadingMode::Default,
+                    operand_readings
+                )],
                 "{application}: default"
             );
             // That answer rests on no reading of the point, so a strict run does not stop
             // there: it reaches the end the default-mode run does (moved: it stopped at the
             // point whatever the collection, ruling a8), and stops there at the end's count
             // (re-pinned, ruling a8).
-            assert_eq!(
-                strict,
-                [ended_at(unevaluated, ReadingMode::Strict, &[])],
-                "{application}: strict"
-            );
+            // Where the operand's value rests on `hook-carries` (the set of `isetItem`), a strict
+            // run withholds it, so `go`'s right-hand side may have no value there, and the step
+            // stops at `go()` at rule-blocks-with-undefined-result, the point the step asks of
+            // an applied rule whose right-hand side is not shown defined (re-recorded, a8 Q50).
+            let expected = if operand_readings.is_empty() {
+                ended_at(unevaluated, ReadingMode::Strict, &[])
+            } else {
+                (
+                    printed(initial),
+                    vec![],
+                    Some(OpenPoints::from(
+                        OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                    )),
+                )
+            };
+            assert_eq!(strict, [expected], "{application}: strict");
         }
     }
 }
@@ -7505,14 +7555,21 @@ mod cell_set_overlap {
         }
     }
 
-    /// The leaf at `end`, a state a rule wrote, of a run in `mode` that reads nothing before it:
-    /// the pair [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded in default mode; a strict run's
+    /// The leaf at `end`, a state a rule wrote from `two(1, 2)`, of a run in `mode`: the pair
+    /// [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded in default mode, beside [`HOOK_CARRIES`]:
+    /// the step reads the value of the start's cell set `<x> 1 </x> <x> 2 </x>`, whose element
+    /// symbol has no one-value sentence of the set's element (F1), so that value rests on the
+    /// reading `hook-carries` (kk:t207-hook-result-sort; a8 Q47 (b), Q50); a strict run's
     /// stop at the end, open at both points of the pair together, either reading sufficing
     /// (kk:t397's and kk:t400's ends: open on both; re-pinned from the one point
     /// functional-attribute-meaning when the pair's stop became a set).
     fn ended(end: String, mode: ReadingMode) -> Leaf {
         match mode {
-            ReadingMode::Default => (end, vec![ONE_VALUE, FUNCTIONAL_AXIOM], Halt::Other),
+            ReadingMode::Default => (
+                end,
+                vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES],
+                Halt::Other,
+            ),
             ReadingMode::Strict => (
                 end,
                 vec![],
@@ -7555,15 +7612,26 @@ mod cell_set_overlap {
                 Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT.into())
             )]
         );
-        // The end `join` wrote asks its count (re-pinned, ruling a8).
+        // The end `join` wrote asks its count (re-pinned, ruling a8), recorded in default mode.
+        // A strict run withholds `hook-carries`, on which the value of the cell set `join`
+        // writes rests, so `join`'s right-hand side may have no value, and whether it blocks
+        // `fallback` is the point rule-blocks-with-undefined-result: the step stops there at
+        // `two(1, 2)` (re-recorded, a8 Q50). Beside a rule of its own priority
+        // (`a_join_of_equal_cell_set_instances_has_no_successor_beside_a_rule_that_steps`) no
+        // rule waits on `join`, and a strict run reaches the ends.
         let joined = printed(&definition, &top("joined{}()", &[1, 2]));
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(
-                run(&definition, &two(1, 2), mode),
-                [ended(joined.clone(), mode)],
-                "{mode:?}"
-            );
-        }
+        assert_eq!(
+            run(&definition, &two(1, 2), ReadingMode::Default),
+            [ended(joined, ReadingMode::Default)]
+        );
+        assert_eq!(
+            run(&definition, &two(1, 2), ReadingMode::Strict),
+            [(
+                printed(&definition, &two(1, 2)),
+                vec![],
+                Halt::Open(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT.into())
+            )]
+        );
     }
 }
 
@@ -7892,16 +7960,20 @@ mod set_overlap_readings {
     /// one element and `R` the other, two successors, a default-mode run recording the reading;
     /// under `dedup` `R` may also hold the element `X` took, so those two are all the solutions
     /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule.
-    /// The contrasts: `one-i`'s `oneI({X})`
-    /// against `oneI({1})` has the one solution in every reading and takes none, in strict mode
-    /// too; `drop-k`, the frame rule at the library's Set, gives the two successors in every
-    /// mode, taking no reading of the point (kk:t35-set-concat-overlap).
+    /// The contrasts: `one-i`'s `oneI({X})` against `oneI({1})` has the one solution in every
+    /// reading, but its subject `{1}` is a set of `isetItem`, whose element symbol no sentence
+    /// gives one value, so the set's value, and with it the step, rests on `hook-carries` of the
+    /// same point (kk:t207-hook-result-sort; a8 Q50): a default-mode run takes and records it,
+    /// and a strict run stops at `one-i` naming the point, the set's `\ceil` left opaque being
+    /// what the step lacks (`definedness::ask_element_value_at_step`); `drop-k`, the frame rule
+    /// at the library's Set, gives the two successors in every mode, taking no reading of the
+    /// point (kk:t35-set-concat-overlap).
     ///
     /// Each successor is an end the step wrote (`builtI(..)`, `got(..)`, `builtK(..)`), a
     /// constructor no sentence gives one value, so its claim rests on its count (T400-END,
     /// re-recorded): a default-mode run records [`END_COUNT`](super::END_COUNT) there, and a
-    /// strict run whose step took no reading of the point reaches the end and stops there, at the
-    /// count, naming the rule that wrote it, not at hook-at-declared-sort.
+    /// strict run whose step took no reading of the point (`drop-k`'s) reaches the end and stops
+    /// there, at the count, naming the rule that wrote it, not at hook-at-declared-sort.
     #[test]
     fn a_set_pattern_with_a_frame_beside_an_element_is_the_point() {
         let definition = definition();
@@ -7932,13 +8004,19 @@ mod set_overlap_readings {
         assert_eq!(
             run(&definition, &single, ReadingMode::Strict),
             [(
+                printed(&definition, &single),
+                vec![],
+                vec![],
+                Some(("one-i".to_owned(), POINT.into()))
+            )]
+        );
+        assert_eq!(
+            run(&definition, &single, ReadingMode::Default),
+            [(
                 printed(&definition, &format!("got{{}}({})", int(1))),
                 vec![],
-                vec![],
-                Some((
-                    "one-i".to_owned(),
-                    OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()
-                ))
+                vec![super::END_COUNT, CARRIES],
+                None
             )]
         );
 
@@ -7983,9 +8061,11 @@ mod set_overlap_readings {
 
     /// `matchStates` over `dropI({1, 2})` with the pattern `dropI({X} R)`, `drop-i`'s frame
     /// beside an element, at depth zero: the run takes no step, so only the match reads the
-    /// point. The match is part of the run's answer and reads in the run's mode, apart from the
-    /// run. A default run's match takes `hook-carries` and reaches, and the verdict lists that
-    /// reading while the run's leaf lists none. A strict run's match withholds and leaves the
+    /// point's overlap. The match is part of the run's answer and reads in the run's mode, apart
+    /// from the run. A default run's match takes `hook-carries` and reaches, and the verdict lists
+    /// that reading; the run's leaf lists it too (re-recorded, a8 Q47 (b), Q50): the start's set
+    /// is of `isetItem`, which no sentence gives one value, so the start's value, which the run
+    /// reads of its leaf, rests on the same reading. A strict run's match withholds and leaves the
     /// state undecided. In every mode every other field of the result is the field of the run
     /// without `matchStates`.
     #[test]
@@ -8014,8 +8094,15 @@ mod set_overlap_readings {
             }),
             ..ExecutionOptions::default()
         };
-        // The run's one leaf, as the run without `matchStates` gives it: no reading.
-        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        // The run's one leaf, as the run without `matchStates` gives it: the start's value's
+        // reading in default mode.
+        let unread = |mode: ReadingMode| {
+            let readings = match mode {
+                ReadingMode::Default => vec![CARRIES],
+                ReadingMode::Strict => vec![],
+            };
+            vec![(printed(&definition, &initial), vec![], readings, None)]
+        };
         // The matches of a run in `mode`, after checking that the rest of its result is the
         // result without `matchStates`.
         let matched = |mode: ReadingMode, proof_agreement: bool| -> StateMatches {
@@ -8031,7 +8118,7 @@ mod set_overlap_readings {
             let mut with = run(true);
             let found = with.state_matches.take().expect("the run matched states");
             assert_eq!(with, plain, "{mode:?}");
-            assert_eq!(leaves(&plain), unread, "{mode:?}");
+            assert_eq!(leaves(&plain), unread(mode), "{mode:?}");
             found
         };
         let reach_readings = |found: &StateMatches| {
@@ -8092,7 +8179,16 @@ mod set_overlap_readings {
             |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
         let initial = format!("dropT{{}}(tsetConcat{{}}({}, {}))", tag(2, 5), tag(3, 6));
         let start = pattern(&initial);
-        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        // The run's leaf: in default mode it records `hook-carries`, on which the value of the
+        // start's set of `tsetItem`, whose element no sentence gives one value, rests (a8 Q47 (b),
+        // Q50; re-recorded).
+        let unread = |mode: ReadingMode| {
+            let readings = match mode {
+                ReadingMode::Default => vec![CARRIES],
+                ReadingMode::Strict => vec![],
+            };
+            vec![(printed(&definition, &initial), vec![], readings, None)]
+        };
         let options = |target: &str, matching: bool, mode: ReadingMode, proof_agreement: bool| {
             ExecutionOptions {
                 max_depth: 0,
@@ -8118,7 +8214,7 @@ mod set_overlap_readings {
             let mut with = run(true);
             let found = with.state_matches.take().expect("the run matched states");
             assert_eq!(with, plain, "{target} {mode:?}");
-            assert_eq!(leaves(&plain), unread, "{target} {mode:?}");
+            assert_eq!(leaves(&plain), unread(mode), "{target} {mode:?}");
             found
         };
         let refuted = |found: &StateMatches| {
@@ -8279,7 +8375,9 @@ mod set_overlap_readings {
 
         // Under the registry's default `no-value`, `start` has no successor: a default run
         // stays at `startI({1, 2, 3})`, recording it, and `applied-blocks`, since `start` then
-        // applies there with a right-hand side that has no value.
+        // applies there with a right-hand side that has no value. Before them it records
+        // `hook-carries`, on which the value of the set of `isetItem` the step reads rests
+        // (a8 Q47 (b), Q50; re-recorded).
         let start = format!("startI{{}}({})", set(&[1, 2, 3]));
         assert_eq!(
             leaves(&k_rust_backend::rewrite::execute_with_solver(
@@ -8291,7 +8389,7 @@ mod set_overlap_readings {
             [(
                 printed(&definition, &start),
                 vec![],
-                vec![("list-off-range", "no-value"), APPLIED_BLOCKS],
+                vec![CARRIES, ("list-off-range", "no-value"), APPLIED_BLOCKS],
                 None
             )]
         );
@@ -8408,31 +8506,37 @@ mod set_overlap_readings {
             listed(&reach.readings)
         };
 
-        // Default: the end records the count, and the reach lists it.
+        // Default: the end records the count, and the reach lists it. Both also take
+        // `hook-carries`, on which the value of the set of `isetItem` rests (a8 Q47 (b), Q50;
+        // re-recorded).
         let (result, found) = run(&held, 1, ReadingMode::Default);
         assert_eq!(
             leaves(&result),
             [(
                 printed(&definition, &dropped),
                 vec![],
-                vec![super::END_COUNT],
+                vec![super::END_COUNT, CARRIES],
                 None
             )]
         );
         assert_eq!((found.matched, found.refuted), (2, 1));
-        assert_eq!(reach_readings(&found), [super::END_COUNT]);
+        assert_eq!(reach_readings(&found), [super::END_COUNT, CARRIES]);
 
         // Strict: the bound carries the open point, and the match is left undecided.
         let (result, found) = run(&held, 1, ReadingMode::Strict);
         let [leaf] = result.leaves.as_slice() else {
             panic!("one leaf");
         };
-        assert!(matches!(
-            leaf.halt_reason,
-            HaltReason::DepthBound {
-                open: Some(IndeterminateReason::OpenPoint { points, .. })
-            } if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
-        ));
+        assert!(
+            matches!(
+                leaf.halt_reason,
+                HaltReason::DepthBound {
+                    open: Some(IndeterminateReason::OpenPoint { points, .. })
+                } if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            ),
+            "{:?}",
+            leaf.halt_reason
+        );
         assert_eq!((found.matched, found.refuted), (2, 1));
         assert!(found.first_clean_reach.is_none());
         assert!(found.count_readings.is_empty());
@@ -8476,7 +8580,7 @@ mod set_overlap_readings {
     fn a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none() {
         chain_through_a_written_end(
             "I",
-            &[super::END_COUNT],
+            &[super::END_COUNT, CARRIES],
             OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
         );
     }
@@ -8507,6 +8611,7 @@ mod set_overlap_readings {
             &[
                 super::END_COUNT,
                 ("functional-attribute-meaning", "functional-axiom"),
+                CARRIES,
             ],
             k_rust_backend::open_point::OpenPoints::of([
                 OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
@@ -8518,7 +8623,9 @@ mod set_overlap_readings {
 
     /// The chain pins above, at the path from `hold<suffix>({1, 2, 3}, .List)` to
     /// `drop<suffix>({1, 2, 3})`, whose end's count a default run records as `counted` and a
-    /// strict run's bound leaves open at `open`.
+    /// strict run's bound leaves open at `open`. `counted` ends with `hook-carries`, on which the
+    /// value of the set of `isetItem`, whose element no sentence gives one value, rests (a8
+    /// Q47 (b), Q50; re-recorded).
     fn chain_through_a_written_end(
         suffix: &str,
         counted: &[(&'static str, &'static str)],
@@ -8733,9 +8840,17 @@ mod set_overlap_readings {
                 },
                 &k_rust_backend::smt::NoSolver,
             );
+            // The refutation reads no reading; the start's own value, a set of `tsetItem`, whose
+            // element no sentence gives one value, rests on `hook-carries`, which a default run
+            // takes and records (a8 Q47 (b), Q50; re-recorded), and a strict run leaves to the
+            // start's opaque `\ceil`.
+            let readings = match mode {
+                ReadingMode::Default => vec![CARRIES],
+                ReadingMode::Strict => vec![],
+            };
             assert_eq!(
                 leaves(&result),
-                [(start.clone(), vec![], vec![], None)],
+                [(start.clone(), vec![], readings, None)],
                 "{mode:?}"
             );
             assert!(

@@ -2395,6 +2395,13 @@ impl TermAttributes {
             && (!self.element_value_reading || crate::definedness::element_value_stated())
     }
 
+    /// Whether the term holds a set whose value rests on the reading `hook-carries` of
+    /// hook-at-declared-sort (`element_value_reading`), so that [`Self::value_claimed`] and
+    /// [`Self::constructor_like_claimed`] ask that reading.
+    pub(crate) fn rests_on_element_value_reading(&self) -> bool {
+        self.element_value_reading
+    }
+
     /// Whether `constructor_like` holds as a claim about the value the term denotes: that it is
     /// defined and apart from every other constructor-like term's. The stored mark is that
     /// claim under the reading `hook-carries` of hook-at-declared-sort where the term holds a
