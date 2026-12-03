@@ -259,7 +259,7 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
 /// reading of kk:t396-ctor-attribute-alone (t396 (4)). The start's definedness and the loop
 /// head's constraint are decided reading nothing: in either mode the execution ends stuck on
 /// the start, the search reaches it as a final state, and the loop head steps to `done`, with
-/// no stop and no reading.
+/// no stop and no reading of kk:t396; only the end's count is asked there (T400-END).
 #[test]
 fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
     let definition = load_free();
@@ -316,6 +316,38 @@ fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
         };
         assert_eq!(leaf.depth, 1, "{reading_mode:?}: {leaf:#?}");
         assert_eq!(leaf.pattern.term, term(&definition, r#"done{}()"#));
-        assert_eq!(leaf.readings(), Vec::new(), "{reading_mode:?}");
+        // The step itself reads nothing of kk:t396. Its end `done()`, a constructor the rule
+        // writes and declares `functional{}()` with no one-value sentence, owes its count
+        // (T400-END, ruling a8 2026-12-02): a default run records the pair {t400 `one-value`,
+        // t397 `functional-axiom`} there, and a strict run ends open at both points together.
+        let open = match &leaf.halt_reason {
+            HaltReason::Indeterminate(crate::rewrite::IndeterminateReason::OpenPoint {
+                points,
+                ..
+            }) => Some(*points),
+            _ => None,
+        };
+        if reading_mode == ReadingMode::Strict {
+            assert_eq!(leaf.readings(), Vec::new(), "{reading_mode:?}");
+            assert_eq!(
+                open,
+                OpenPoints::of([
+                    OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                ]),
+                "{:#?}",
+                leaf.halt_reason
+            );
+        } else {
+            assert_eq!(
+                leaf.readings(),
+                vec![
+                    crate::open_point::ONE_VALUE,
+                    crate::open_point::FUNCTIONAL_AXIOM
+                ],
+                "{reading_mode:?}"
+            );
+            assert_eq!(open, None, "{:#?}", leaf.halt_reason);
+        }
     }
 }
