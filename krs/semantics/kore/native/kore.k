@@ -9350,6 +9350,17 @@ module KORE-NATIVE
   // 5b) or KK-WHOLETEXT-NOJUNK-COUNT is the end (the whole-text check, wtCountOk). Alternative
   // (MUTATIONS.toml listhole-nojunk-coll-closed-dropped): no collection sort is asked anything, as
   // before LISTHOLE, which lets c4503 through to the value d at a text with no model.
+  // A sort hooked RANGEMAP.RangeMap is such a sort too (LISTHOLE3): kore.k reads it as a collection
+  // (section 12 (d), kk:t405 [ruling.kore] (2), kk:t798 (2)), its elements the finite maps whose values
+  // are elements of its element symbol's KItem argument (r|->, hooked RANGEMAP.elementRng at (Range,
+  // KItem)), so its carrier follows KItem's as a List's does and a constant of it may hold a value
+  // outside C. Its own unit, elementRng and concat keep the restricted maps (no map; one range bound to
+  // an argument in C; the bindings of both operands, or none where they overlap), so they are its own
+  // symbols here. ARRAY needs no clause: K's library declares Array with no hook (domains.md, module
+  // ARRAY-SYNTAX), so it is a plain sort the restriction keeps, and "ARRAY.Array" written on a sort is
+  // no library hook (libraryHook), a foreign one whose carrier is the model's (rule t405-foreign-hook);
+  // arr at arguments in the restricted carriers stays in Array's kept carrier, and Array's no-junk
+  // sentence, quantifying over KItem and List, is at S (njAtS) or at a collection over S (njCollAt).
   syntax Bool ::= njCollClosed(Set, Map, Map, KoreSort, List)  [function, total, symbol(njCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys
                 | njCollOver(Map, Map, KoreSort, KoreSort)     [function, total, symbol(njCollOver)]     // attributes, symbols, S, a symbol's result sort
                 | njCollElem(Map, Map, KoreSort, ElemOf)       [function, total, symbol(njCollElem)]     // .., the collection's element symbol
@@ -9379,10 +9390,12 @@ module KORE-NATIVE
   rule njCollSortHooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollHooked(At, N) requires N in_keys(At)
   rule njCollSortHooked(_, _) => false [owise]
   rule njCollHooked(At, N:KoreId) => hookIs(At, N, "LIST.List") orBool hookIs(At, N, "SET.Set") orBool hookIs(At, N, "MAP.Map")
+                                     orBool hookIs(At, N, "RANGEMAP.RangeMap")
   rule njCollOwn(At, D:KoreSymbolId, `kore'Sort'App`(N:KoreId, .KoreSorts))
     => (hookIs(At, N, "LIST.List") andBool (hookIs(At, D, "LIST.unit") orBool hookIs(At, D, "LIST.element") orBool hookIs(At, D, "LIST.concat")))
        orBool (hookIs(At, N, "SET.Set") andBool (hookIs(At, D, "SET.unit") orBool hookIs(At, D, "SET.element") orBool hookIs(At, D, "SET.concat")))
        orBool (hookIs(At, N, "MAP.Map") andBool (hookIs(At, D, "MAP.unit") orBool hookIs(At, D, "MAP.element") orBool hookIs(At, D, "MAP.concat")))
+       orBool (hookIs(At, N, "RANGEMAP.RangeMap") andBool (hookIs(At, D, "RANGEMAP.unit") orBool hookIs(At, D, "RANGEMAP.elementRng") orBool hookIs(At, D, "RANGEMAP.concat")))
   rule njCollOwn(_, _, _) => false [owise]
   // No read sentence injects into a collection sort over S (LISTHOLE2, a8's ruling of 2026-12-03 on
   // LISTHOLE's open item (1); CONDNFINJ's hole one sort up). njCollClosed counts the symbols whose
