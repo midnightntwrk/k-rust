@@ -4038,6 +4038,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             },
         };
         incomplete(
@@ -4608,6 +4609,7 @@ mod tests {
             parameters: None,
             rule: None,
             term: None,
+            at: None,
         };
         for entry in [
             IncompleteSearchOutput::Indeterminate {
