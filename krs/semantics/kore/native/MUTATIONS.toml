@@ -7324,6 +7324,10 @@ misunderstanding = "UNSTG5: the split gate's test of an unread sentence (rule t4
 [[mutation]]
 id = "unstg6-meet-key-asks-ticket"
 misunderstanding = "UNSTG6: the rule t423-meet-key-asks is removed: a map's (set's) concatenation with two undecided pairs of keys (items), each asked, answers the missing fact's ticket KK-WAVE0-L3-UNSTATED instead of asking the lesser of the two meets, so the run does not split on the product of the two conditions. By meaning each pair meets or not in each model, the concatenation has no value where either meets and is the union where neither does (kk:t36-map-concat, kk:t35-set-concat-overlap), and the end is the list conditioned on those facts (kk:t423-unstated-fact-conditional-end (5); k-rust-a8's ruling of 2026-12-02, UNSTG4: several asks split on the product of their conditions, no ticket). Expected killer native/controls/c4476-unstg6-map-two-asks; removed, the ticket, which is no kill (OVERASK). Measured once (krust 48414cea98 krun on mac-worker of scratch branch m-unstg6-2 at 0ee8a72ae3, read with answer.ts --expect at UNSTG7): c66-c1-map-key-undecided, one ask, equal to its end as at kore.k (the rule is not reached there); c4476 was not run (its kore-k.toml was not yet written). Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket, never to another value; the final full run confirms no value differs"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t423-meet-key-asks]: keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => askLesser(P1, P2, askOrder(P1, P2)) requires P1 =/=K P2'''
+  replace = '''rule [t423-meet-key-asks]: keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kUndec(why(unsupported(ticketUnstated()))) requires P1 =/=K P2'''
 
 [[mutation]]
 id = "unstg7-meet-pair-whole-unnamed"
@@ -7332,10 +7336,6 @@ misunderstanding = "UNSTG7: the rule t423-meet-pair-whole is removed: below a sh
   file = "kore.k"
   find = '''  rule [t423-meet-pair-whole]: meetArgBy(Fa, As, Bs, P:MeetPair, A:KorePattern, B:KorePattern, undecided(unsupported(T:String))) => meetArgs(Fa, As, Bs, pairMany)'''
   replace = '''  rule [t423-meet-pair-whole]: meetArgBy(Fa, _, _, P:MeetPair, A:KorePattern, B:KorePattern, undecided(unsupported(T:String))) => noPair'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t423-meet-key-asks]: keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => askLesser(P1, P2, askOrder(P1, P2)) requires P1 =/=K P2'''
-  replace = '''rule [t423-meet-key-asks]: keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kUndec(why(unsupported(ticketUnstated()))) requires P1 =/=K P2'''
 
 [[mutation]]
 id = "c446-top-axiom-unread"
