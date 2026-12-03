@@ -3843,6 +3843,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
         OpenPoint::FLOAT_INEXACT_CONVERSION,
         OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
