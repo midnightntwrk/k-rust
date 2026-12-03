@@ -1094,6 +1094,17 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
     /// instances denote no configuration and have no result.
     UndefinedInitialInstances { definedness: Vec<K> },
+    /// The start stopped at `parameter`'s point while its own facts or definedness were
+    /// decided, and the stop was withdrawn: no claim rests on it (start-phase, not refuted, the
+    /// end keeps the definedness) (`BackendDiagnostic::WithdrawnStartStop`). It answers nothing.
+    /// A stop open at several parameters together names them in `parameters` instead, as an
+    /// `open-point` failure does ([`OpenPointNames`]): exactly one of the two is present.
+    WithdrawnStartStop {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameters: Option<Vec<String>>,
+    },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
     /// that agrees with the request's inputs and k-rust's order of console effects this leaf may
@@ -2411,6 +2422,13 @@ fn diagnostic_output<K: WireKore>(
                     .iter()
                     .map(|predicate| encode_predicate(predicate, result_sort))
                     .collect::<Result<_, _>>()?,
+            }
+        }
+        BackendDiagnostic::WithdrawnStartStop { points } => {
+            let (parameter, parameters) = OpenPointNames::of(points).fields();
+            BackendDiagnosticOutput::WithdrawnStartStop {
+                parameter,
+                parameters,
             }
         }
         BackendDiagnostic::ImplementationChosenValue { hook, class } => {

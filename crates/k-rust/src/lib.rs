@@ -47,6 +47,7 @@ pub mod provenance;
 mod stack;
 pub mod timings;
 pub mod unparse;
+pub mod whole_text;
 
 pub use build_identity::{UNVERIFIED_BUILD, build_identity, is_verified_build};
 
