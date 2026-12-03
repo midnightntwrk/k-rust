@@ -1786,35 +1786,56 @@ fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhe
                 "{mode:?}: {subject}"
             );
         }
-        // A shared key: no value, stated at the library's Map and at the cell Map collection,
-        // with no reading of hook-at-declared-sort (the cell instances' own equality may read
-        // the points it rests on, which are not this test's).
-        for shared in [
-            concat(
-                "Lbl'Unds'Map'Unds'",
-                &library_binding(1),
-                &library_binding(1),
-            ),
-            concat(
-                cell_concat,
-                &binding("LblAcctCellMapItem", 1),
-                &binding("LblAcctCellMapItem", 1),
-            ),
-        ] {
-            let (decided, readings, stopped) = ceil_in(&definition, &shared, mode);
-            assert_eq!(
-                (decided, stopped),
-                (Some(Predicate::False), None),
-                "{mode:?}: {shared}"
-            );
-            assert!(
-                readings
-                    .iter()
-                    .all(|(parameter, _)| *parameter != "hook-at-declared-sort"),
-                "{mode:?}: {shared}: {readings:?}"
-            );
-        }
+        // A shared key at the library's Map: no value (kk:t36-map-concat), with no reading.
+        let shared = concat(
+            "Lbl'Unds'Map'Unds'",
+            &library_binding(1),
+            &library_binding(1),
+        );
+        assert_eq!(
+            ceil_in(&definition, &shared, mode),
+            (Some(Predicate::False), vec![], None),
+            "{mode:?}: {shared}"
+        );
     }
+    // A shared key at the cell Map collection: two Map collections with a key in common have no
+    // concatenation (kk:t405-hook-attribute [ruling] A), so hook-at-declared-sort is not read.
+    // That the two bindings share a key is what rests on readings: the key is the content of
+    // the `<id>` cell, `Lbl'-LT-'id'-GT-'(1)`, which denotes one element only by its
+    // constructor's one value (kk:t400-ctor-functional, constructor-term-value-count) or by the
+    // meaning of its `functional` attribute with its written functional axiom
+    // (kk:t397-functional-attribute-alone, functional-attribute-meaning). A default-mode scope
+    // takes and records both; a strict one stops on both, as at any equality of two cell
+    // instances' keys.
+    let shared = concat(
+        cell_concat,
+        &binding("LblAcctCellMapItem", 1),
+        &binding("LblAcctCellMapItem", 1),
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Default),
+        (
+            Some(Predicate::False),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+            ],
+            None
+        ),
+        "default: {shared}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Strict),
+        (
+            None,
+            vec![],
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        ),
+        "strict: {shared}"
+    );
     // The contrasts, each differing from a stated case only in its sort.
     let read = [
         // The List cell collection's element: no F1 sentence, and t405 (5) states no LIST hook.
@@ -1854,7 +1875,10 @@ fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhe
         );
     }
     // A shared key at the Map sort of the text's own: no value under `hook-carries`, which a
-    // default-mode scope takes and records; a strict scope withholds it.
+    // default-mode scope takes and records, with the two readings on which the keys' equality
+    // rests, as at the cell Map above; a strict scope stops at the keys' equality, on the two
+    // points it rests on, as at the cell Map (re-recorded: an opaque `\ceil` was expected
+    // before the keys were asked).
     let shared = concat(
         "zMapConcat",
         &binding("zMapItem", 1),
@@ -1864,7 +1888,11 @@ fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhe
         ceil_in(&definition, &shared, ReadingMode::Default),
         (
             Some(Predicate::False),
-            vec![("hook-at-declared-sort", "hook-carries")],
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+                ("hook-at-declared-sort", "hook-carries"),
+            ],
             None
         ),
         "default: {shared}"
@@ -1872,9 +1900,12 @@ fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhe
     assert_eq!(
         ceil_in(&definition, &shared, ReadingMode::Strict),
         (
-            Some(Predicate::Ceil(internal_term(&definition, &shared))),
+            None,
             vec![],
-            None
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
         ),
         "strict: {shared}"
     );

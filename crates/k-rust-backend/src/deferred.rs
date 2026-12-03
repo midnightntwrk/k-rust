@@ -2322,11 +2322,16 @@ mod tests {
     /// takes `hook-carries` of hook-at-declared-sort and refutes, recording it; a strict scope
     /// leaves the decision open. The set of `1` and `2` at a cell collection's sort is
     /// established in every mode with no reading: its element is stated one element (t405
-    /// [ruling] A, [ruling.kore] (2), (5)), the contrast that differs only in the elements.
+    /// [ruling] A, [ruling.kore] (2), (5)), the contrast that differs only in the elements; at
+    /// another `SET.Set` sort it is established only under `hook-carries` (t207 (7): no
+    /// concatenation is stated there, of distinct elements either). Maps alike: a shared key is
+    /// refuted and apart keys established with no reading at the library's and a cell
+    /// collection's Map sort (kk:t36-map-concat; t405 [ruling] A), and only under
+    /// `hook-carries` at another.
     #[test]
     fn a_ground_set_holding_an_element_twice_is_refuted_only_where_the_text_states_it() {
         use crate::open_point::{ReadingMode, ReadingScope};
-        use crate::term::{CollectionSortKind, CollectionSymbols, ListDefinition};
+        use crate::term::{CollectionSortKind, CollectionSymbols, ListDefinition, MapDefinition};
         let definition =
             BackendDefinition::internalize(&parse_definition(MAIN_ONLY).unwrap(), "MAIN").unwrap();
         let set = |kind: CollectionSortKind, values: &[&str]| {
@@ -2382,6 +2387,78 @@ mod tests {
         let apart = set(CollectionSortKind::CellCollection, &["1", "2"]);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(decided(&apart, mode), (Some(true), vec![]), "{mode:?}");
+        }
+        // At another `SET.Set` sort K's text states no concatenation of distinct elements
+        // either (kk:t207-hook-result-sort (7)), the element's F1 sentence written or not: the
+        // set of `1` and `2` is established only under `hook-carries`.
+        let other = CollectionSortKind::Other {
+            element_value_written: true,
+        };
+        let other_apart = set(other, &["1", "2"]);
+        assert_eq!(
+            decided(&other_apart, ReadingMode::Default),
+            (Some(true), carried.clone())
+        );
+        assert_eq!(decided(&other_apart, ReadingMode::Strict), (None, vec![]));
+
+        // Maps keyed on the integers. A shared key has no value at the library's Map
+        // (kk:t36-map-concat) and at a cell Map collection's sort (kk:t405-hook-attribute
+        // [ruling] A, [ruling.kore] (5)), and apart keys give a value there: no reading in
+        // either mode. At another `MAP.Map` sort neither is stated (t207 (7)): both rest on
+        // `hook-carries`, which a default-mode scope takes and records and a strict one leaves
+        // open.
+        let map = |kind: CollectionSortKind, keys: &[&str]| {
+            let shape = Arc::new(MapDefinition {
+                symbols: CollectionSymbols {
+                    unit: "unit".into(),
+                    element: "element".into(),
+                    concat: "concat".into(),
+                },
+                key_sort: Sort::simple("SortInt"),
+                value_sort: Sort::simple("SortInt"),
+                map_sort: "SortM".into(),
+                map_kind: kind,
+            });
+            let entries = keys
+                .iter()
+                .map(|key| {
+                    (
+                        Term::raw_domain_value(Sort::simple("SortInt"), *key),
+                        Term::raw_domain_value(Sort::simple("SortInt"), "0"),
+                    )
+                })
+                .collect();
+            Term::map(shape, entries, None)
+        };
+        for kind in [
+            CollectionSortKind::Library,
+            CollectionSortKind::CellCollection,
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    decided(&map(kind, &["1", "1"]), mode),
+                    (Some(false), vec![]),
+                    "{kind:?} {mode:?}"
+                );
+                assert_eq!(
+                    decided(&map(kind, &["1", "2"]), mode),
+                    (Some(true), vec![]),
+                    "{kind:?} {mode:?}"
+                );
+            }
+        }
+        for (keys, value) in [(["1", "1"], false), (["1", "2"], true)] {
+            let other_map = map(other, &keys);
+            assert_eq!(
+                decided(&other_map, ReadingMode::Default),
+                (Some(value), carried.clone()),
+                "{keys:?}"
+            );
+            assert_eq!(
+                decided(&other_map, ReadingMode::Strict),
+                (None, vec![]),
+                "{keys:?}"
+            );
         }
     }
 

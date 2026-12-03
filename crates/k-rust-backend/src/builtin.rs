@@ -1285,19 +1285,27 @@ pub enum HostSort {
     /// A sort of the machine integers of one width (`MINT.MInt`); every `MInt` operand and result
     /// of one signature is the same sort.
     MInt,
-    /// The library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)), as the symbol's
-    /// collection names it ([`crate::term::SetSortKind::Library`]); a sort of sets has no domain
-    /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
+    /// A Set sort at which K's text states the SET hooks, as the symbol's collection names it:
+    /// the library's (kk:t405-hook-attribute [ruling.kore] (2),
+    /// [`crate::term::SetSortKind::Library`]) and a Set cell collection's
+    /// ([`crate::term::SetSortKind::CellCollection`]), where t405 [ruling] A and [ruling.kore]
+    /// (5) state the concatenation of two collections with no instance in common, the
+    /// collection of the instances of both. A shared instance there is not stated
+    /// (kk:t207-hook-result-sort (5)), so a row of this sort states only what its evaluator
+    /// shows at both kinds ([`DomainEvaluator::DisjointSetOperands`]). A sort of sets has no
+    /// domain values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
+    /// Not read at another Set sort (t207 (7)).
     Set,
-    /// The library's Map sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its
-    /// element declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of, as the symbol's
-    /// collection names it ([`crate::term::CollectionSortKind::Library`], the kind every reader
-    /// of a map's sort takes). A row of this sort is not read at another Map sort, whose element
-    /// takes other sorts and at which K's text does not state the MAP hooks
-    /// (kk:t207-hook-result-sort (7)). At a cell Map collection's sort kk:t405-hook-attribute
-    /// [ruling.kore] (5) states kk:t36's sentences with the key cell's and the instance's sorts
-    /// in place of `KItem`; the row is not read there yet (the term builder and the walk decide
-    /// such maps).
+    /// A Map sort at which K's text states the MAP hooks, as the symbol's collection names it:
+    /// the library's (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its element
+    /// declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of
+    /// ([`crate::term::CollectionSortKind::Library`]), and a Map cell collection's
+    /// ([`crate::term::CollectionSortKind::CellCollection`]), where t405 [ruling] A and
+    /// [ruling.kore] (5) state t36's sentences with the key cell's and the instance's sorts in
+    /// place of `KItem`: the concatenation of two collections with no key in common is the
+    /// collection of both, and at a key in common there is none. A row of this sort is not read
+    /// at another Map sort, whose element takes other sorts and at which K's text does not
+    /// state the MAP hooks (kk:t207-hook-result-sort (7)).
     Map,
 }
 
@@ -1325,9 +1333,10 @@ impl HostSort {
         )
     }
 
-    /// Whether `sort`, a sort of `symbol`'s signature, is of this builtin sort: [`Self::Set`] where
-    /// `symbol` is of the library's Set collection and `sort` is that collection's sort; every
-    /// other one as [`Self::declares`] reads it.
+    /// Whether `sort`, a sort of `symbol`'s signature, is of this builtin sort: [`Self::Set`]
+    /// ([`Self::Map`]) where `symbol` is of the library's or a cell collection's Set (Map)
+    /// collection and `sort` is that collection's sort; every other one as [`Self::declares`]
+    /// reads it.
     fn declared_at(
         self,
         definition: &BackendDefinition,
@@ -1338,14 +1347,19 @@ impl HostSort {
             Self::Set => matches!(
                 &symbol.attributes.collection,
                 Some(crate::term::CollectionMetadata::Set(set))
-                    if set.set_kind == crate::term::SetSortKind::Library
-                        && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
+                    if matches!(
+                        set.set_kind,
+                        crate::term::SetSortKind::Library | crate::term::SetSortKind::CellCollection
+                    ) && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
             ),
             Self::Map => matches!(
                 &symbol.attributes.collection,
                 Some(crate::term::CollectionMetadata::Map(map))
-                    if map.map_kind == crate::term::CollectionSortKind::Library
-                        && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
+                    if matches!(
+                        map.map_kind,
+                        crate::term::CollectionSortKind::Library
+                            | crate::term::CollectionSortKind::CellCollection
+                    ) && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
             ),
             _ => self.declares(definition, sort),
         }
@@ -1371,15 +1385,18 @@ pub enum DomainAtom {
 /// A named evaluator of a [`DomainAtom::Evaluated`] condition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DomainEvaluator {
-    /// The two operands of a concatenation of the library's Set share no item, shown where one
-    /// is a difference whose subtrahend is the other (`definedness::disjoint_set_concatenation`:
-    /// `Y -Set X` shares no item with `X`, kk:t503-set-difference-intersection).
-    /// Also shown where both operands list their items and every item of one is apart from every
-    /// item of the other (`definedness::keys_disjoint`).
+    /// The two operands of a concatenation of sets share no item, shown at the library's Set
+    /// where one is a difference whose subtrahend is the other
+    /// (`definedness::disjoint_set_concatenation`: `Y -Set X` shares no item with `X`,
+    /// kk:t503-set-difference-intersection), and at the library's Set and a Set cell
+    /// collection's sort where both operands list their items and every item of one is apart
+    /// from every item of the other (`definedness::keys_disjoint`; kk:t405-hook-attribute
+    /// [ruling] A at the cell collection).
     DisjointSetOperands,
-    /// The two operands of a concatenation of the library's Map have no key in common, shown
-    /// where both list their keys and every key of one is apart from every key of the other
-    /// (`definedness::disjoint_map_concatenation`, `definedness::keys_disjoint`).
+    /// The two operands of a concatenation of maps have no key in common, at the library's Map
+    /// (kk:t36-map-concat) or a Map cell collection's sort (kk:t405-hook-attribute [ruling] A),
+    /// shown where both list their keys and every key of one is apart from every key of the
+    /// other (`definedness::disjoint_map_concatenation`, `definedness::keys_disjoint`).
     DisjointMapKeys,
 }
 
@@ -1630,7 +1647,9 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
                 DomainEvaluator::DisjointSetOperands,
             )]),
             entry: "kk:t35-set-concat-overlap (1), (2): a value where the two sets share no \
-                item, none where they share one",
+                item, none where they share one; at a Set cell collection's sort \
+                kk:t405-hook-attribute [ruling] A: the collection of both where no instance is \
+                shared (a shared one is kk:t207-hook-result-sort (5)'s, never shown here)",
         },
         HookDomainRow {
             hook: "MAP.concat",
@@ -1638,7 +1657,8 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             result: Map,
             domain: HookDomain::Exactly(&[DomainAtom::Evaluated(DomainEvaluator::DisjointMapKeys)]),
             entry: "kk:t36-map-concat [ruling] and [ruling.kore] (2), (3): a value where the two \
-                maps have no key in common, none where they have one",
+                maps have no key in common, none where they have one; at a Map cell \
+                collection's sort the same, by kk:t405-hook-attribute [ruling] A",
         },
     ]
 };
