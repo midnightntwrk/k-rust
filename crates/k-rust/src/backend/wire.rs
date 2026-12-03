@@ -3237,6 +3237,11 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         }
         | HaltReason::ProbeDone {
             open: Some(reason), ..
+        }
+        // A mark's leaf is the probe-difference leaf of its point but for the halt, its cause
+        // included (ruling T400-END (C), a8 2026-12-03).
+        | HaltReason::ProbeMark {
+            open: Some(reason), ..
         } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
             Some(simplification_failure_output(error.clone(), &result_sort)?)
@@ -3254,7 +3259,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::StopUndecided { .. }
         | HaltReason::ProbeDifference { open: None, .. }
         | HaltReason::ProbeDone { open: None, .. }
-        | HaltReason::ProbeMark { .. }
+        | HaltReason::ProbeMark { open: None, .. }
         | HaltReason::DepthBound { open: None }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => None,
