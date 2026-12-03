@@ -53,24 +53,23 @@
 #   2.3, the nomodel row; k-rust-a8's ruling of 2026-12-01, NOMODELSET): kk:t465-total-with-function
 #   states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
 #   statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
-#   kk:t836-written-facts-no-denotation does not state it. Its clause (c), no value beside a one-value
-#   fact, takes the empty value from an equation that applies or from K's text through a hook that
-#   reaches the symbol, but asks the one-value fact to be a written sentence (its statement's last
-#   sentence; reason (6), "Narrowed (the hook form)", which names this control). Here the one value is
-#   the attributes' (function{}() and total{}(), t465), no written sentence, so (c) does not reach it,
-#   whatever t207's reading makes of the hook at L{N}. That is where c35 parts from
-#   c2206-worseev-t12-default-nomodel-beside-ticket, which names t836 since NOMODELSET: there a written
-#   equation axiom and a written equality state the two values (t836 (e)), and a decided default
-#   supplies only their apartness, under which reading t836's no model holds (its statement's last
-#   sentence: an apartness resting on an unsettled entry's point gives the no model under the readings
-#   that state it). Nor is it
-#   c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
-#   states its clash, only the definition of a model. The [default_end]: the no model of the one id
-#   kk:t465-total-with-function.
+#   kk:t836-written-facts-no-denotation states it too. Its clause (c), no value beside a one-value fact,
+#   takes the empty value from an equation that applies or from K's text through a hook that reaches the
+#   symbol (here hook-carries' graph at every element of L{N}), and its one-value fact covers existence
+#   basis (e), function{}() together with total{}() (k-rust-a8's ruling of 2026-12-02 08:30, SINGLESB3
+#   (1)): t465 reads those attributes as stating existence, and function{}() adds at most one, so the
+#   one-value fact is stated by t465's reading, just as t397's reading states it for basis (d). Both
+#   entries' statements deny the text a model, so by NOMODELSET (and AUDIT13: every entry whose statement
+#   denies the model) the id set is their union. (Before that ruling this argument read (c) as asking a
+#   written one-value sentence, t836's reason (6), "Narrowed (the hook form)", and named t465 alone.) Nor
+#   is it c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled
+#   entry states its clash, only the definition of a model. The [default_end]: the no model of the ids
+#   kk:t465-total-with-function and kk:t836-written-facts-no-denotation.
 #   What kore.k answers. Since SINGLESB3 the clash is one of the whole-text checks, read before the
 #   rules and the start (wholeNoModel, rule t465-hook-no-value-no-model: a symbol hooked INT.add with
 #   function{}() and total{}() and no sort parameter, whose argument sort L{N} carries no hook and lies in
-#   no subsort pair), so the answer is the [default_end], nomodel({kk:t465-total-with-function}), before
+#   no subsort pair; the check gives t465's id and t836's), so the answer is the [default_end],
+#   nomodel({kk:t465-total-with-function, kk:t836-written-facts-no-denotation}), before
 #   the gate's walk would meet plus at the failing signature or the \dv at a sort with sort parameters.
 #   The \dv bears on none of it: the no model holds whatever it denotes, under t815's no-sentence. (Before
 #   SINGLESB3 the gate's walk kept the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV by String order,
@@ -85,4 +84,4 @@ MODULE = "C35-H0B-INT-ADD-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
