@@ -1,16 +1,13 @@
 []
 module C4821-WORSEUNION2-NOMODELS-THEN-TICKET
   sort SortS{} []
-  hooked-sort SortN{} [hook{}("INT.Int")]
   symbol Lbla{}() : SortS{} []
   symbol Lble{}() : SortS{} []
   symbol Lblk{}(SortS{}, SortS{}, SortS{}, SortS{}) : SortS{} []
-  symbol Lblc{}(SortN{}) : SortS{} []
   symbol Lblf{}(SortS{}) : SortS{} [function{}()]
   symbol Lblg{}(SortS{}) : SortS{} [function{}()]
   symbol Lblz{}(SortS{}) : SortS{} [function{}()]
-  // plus is declared at (N, N) : N with a hook attribute that holds no string: it names no hook
-  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}(), functional{}()]
+  symbol Lblh{}(SortS{}) : SortS{} [function{}()]
   // a and e each denote exactly one element, and they are apart
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
@@ -23,6 +20,6 @@ module C4821-WORSEUNION2-NOMODELS-THEN-TICKET
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) [owise{}()]
   // z(a) denotes nothing, and no sentence gives z a value
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblz{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
-  // plus has exactly one value at every pair of arguments
-  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblplus{}(K0:SortN{}, K1:SortN{}))) []
+  // h's one equation: its argument pattern applies the function symbol z
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblh{}(Lblz{}(X0:SortS{})), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
 endmodule []
