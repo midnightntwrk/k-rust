@@ -5293,19 +5293,28 @@ impl<'a> Matcher<'a> {
                 // denote different values only under that reading
                 // (`TermAttributes::constructor_claimed`): the refutation is held back and asked
                 // when the match concludes, beside the ground's own reading where that is short
-                // of every reading too.
+                // of every reading too. A ground that refutes nothing in any scope
+                // (`Unstated`, `DefaultStatesNothing`) makes no refutation to rest on it, so
+                // nothing is asked of the point there.
                 let reason = FailReason::VariableConflict(variable, old.clone(), term.clone());
                 if old.attributes().rests_on_element_value_reading()
                     || term.attributes().rests_on_element_value_reading()
                 {
-                    self.element_clash.get_or_insert(reason.clone());
-                    if matches!(
-                        ground,
-                        None | Some(
-                            ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree
-                        )
-                    ) {
-                        return Ok(());
+                    match ground {
+                        None
+                        | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                            self.element_clash.get_or_insert(reason);
+                            return Ok(());
+                        }
+                        Some(
+                            ConstructorGround::AttributeOnly
+                            | ConstructorGround::AnywhereCongruence,
+                        ) => {
+                            self.element_clash.get_or_insert(reason.clone());
+                        }
+                        Some(
+                            ConstructorGround::Unstated | ConstructorGround::DefaultStatesNothing,
+                        ) => {}
                     }
                 }
                 return self.hold_back(reason, ground);
