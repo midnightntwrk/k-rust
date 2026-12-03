@@ -1,9 +1,9 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4520-injguard-ctor-eqs-injective-consistent.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4530-injguard-ctor-eqs-injective-consistent.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text (a bare :N is a line of c4520-injguard-ctor-eqs-injective-consistent.kore): the consistent
+#   The text (a bare :N is a line of c4530-injguard-ctor-eqs-injective-consistent.kore): the consistent
 #   shape of native/controls/c4512-injguard-ctor-eqs-injective-nomodel. One sort S; constants a, b, c, d, s
 #   and the unary k (:5-10), no symbol carrying an attribute, no overload axiom and no no-junk sentence.
 #   One-value sentences of a, b, c, d and s (:12-16) and of k at every argument (:17); a and b written apart
@@ -31,9 +31,9 @@
 #   injguard-written-no-confusion-ignored does.
 
 [inputs]
-DEF = { "$file" = "c4520-injguard-ctor-eqs-injective-consistent.kore" }
+DEF = { "$file" = "c4530-injguard-ctor-eqs-injective-consistent.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C4520-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT"
+MODULE = "C4530-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT"
 READINGS = "readings{}()"
 
 [expect]

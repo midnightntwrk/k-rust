@@ -1,10 +1,10 @@
-# The end the native kore.k must give the control c4520-injguard-ctor-eqs-injective-consistent
+# The end the native kore.k must give the control c4530-injguard-ctor-eqs-injective-consistent
 # (README.md, "Controls"; INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): the module whose theory is
 # read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
 # catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
-module = "C4520-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT"
+module = "C4530-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT"
 argument = '''
-The text (a bare :N is a line of c4520-injguard-ctor-eqs-injective-consistent.kore): the consistent
+The text (a bare :N is a line of c4530-injguard-ctor-eqs-injective-consistent.kore): the consistent
 shape of native/controls/c4512-injguard-ctor-eqs-injective-nomodel. One sort S; constants a, b, c, d, s
 and the unary k (:5-10), no symbol carrying an attribute, no overload axiom and no no-junk sentence.
 One-value sentences of a, b, c, d and s (:12-16) and of k at every argument (:17); a and b written apart

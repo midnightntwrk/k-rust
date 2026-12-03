@@ -11564,7 +11564,7 @@ module KORE-NATIVE
   // kore.k does not decide here (the whole-text check of Q's written equations, a8's ruling 2, is
   // not written yet), so the equation's value is not the answer: the ticket KK-EQ-CTOR-NOCONF (rule
   // [injguard-written-no-confusion-holds]), never a value where the text may have none. Where the
-  // text has a model the ticket stands against a value end (native/controls/c4520-injguard-ctor-
+  // text has a model the ticket stands against a value end (native/controls/c4530-injguard-ctor-
   // eqs-injective-consistent, under a FLOW waiver). A stop or a no model from the right side stands.
   // The test reads only what is written: the one-way Set and the apart pairs hold only what factOf
   // reads of written sentences (section 3), so an injectivity or apartness an attribute or a

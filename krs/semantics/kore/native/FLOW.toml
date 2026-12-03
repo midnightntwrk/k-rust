@@ -655,7 +655,7 @@ reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): k's 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4520-injguard-ctor-eqs-injective-consistent/kore-k.toml"
+program = "native/controls/c4530-injguard-ctor-eqs-injective-consistent/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CTOR-NOCONF"

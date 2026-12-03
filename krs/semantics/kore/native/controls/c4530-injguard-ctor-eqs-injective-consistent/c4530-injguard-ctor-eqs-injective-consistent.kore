@@ -1,5 +1,5 @@
 []
-module C4520-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT
+module C4530-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT
   sort SortS{} []
   // no symbol carries an attribute; no overload, no no-junk sentence
   symbol Lbla{}() : SortS{} []
