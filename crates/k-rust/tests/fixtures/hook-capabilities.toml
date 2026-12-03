@@ -54,7 +54,9 @@ implemented = [
   "BYTES.update",
   "BYTES.updateMInt",
   "FLOAT.abs",
+  "FLOAT.acos",
   "FLOAT.add",
+  "FLOAT.asin",
   "FLOAT.atan",
   "FLOAT.atan2",
   "FLOAT.ceil",
@@ -70,6 +72,7 @@ implemented = [
   "FLOAT.int2float",
   "FLOAT.isNaN",
   "FLOAT.le",
+  "FLOAT.log",
   "FLOAT.lt",
   "FLOAT.max",
   "FLOAT.maxValue",
@@ -85,6 +88,7 @@ implemented = [
   "FLOAT.sign",
   "FLOAT.sin",
   "FLOAT.sub",
+  "FLOAT.tan",
   "FLOAT.trunc",
   "INT.abs",
   "INT.add",
@@ -279,16 +283,12 @@ hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
 # where it is a datum of that format (kk:t535-float-pow-exact). FLOAT.exp, sin,
 # cos, atan and atan2 are implemented: at binary64 they take the datum nearest
 # the real value (kk:t725-float-exp-sin-cos-atan, kk:t532-float-atan2); at other
-# formats they compute nothing.
+# formats they compute nothing. FLOAT.log, tan, asin and acos are implemented the
+# same way: at a finite binary64 operand where the value is irrational they take
+# the datum nearest it (kk:t824-float-log-tan-asin-acos-operands).
 [[unsupported]]
-reason = "WASM-unused arbitrary-precision, transcendental, and exponent hooks are not implemented"
-hooks = [
-  "FLOAT.acos",
-  "FLOAT.asin",
-  "FLOAT.exponent",
-  "FLOAT.log",
-  "FLOAT.tan",
-]
+reason = "the WASM-unused exponent hook is not implemented"
+hooks = ["FLOAT.exponent"]
 
 [[unsupported]]
 reason = "randomness is not implemented"

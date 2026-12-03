@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4601-hookkept-collection-axioms.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: List, Map and Set declared with their hooks, KItem plain, each hooked symbol at the library's
+#   signature (kk:t405-hook-attribute [ruling.kore] (2)); constructors go and done at S with their one-value
+#   axioms and the apart axiom; the rewrite axiom go => done; and, as kompile writes them in c58's module
+#   CASE: the associativity and the two unit axioms of _List_, _Map_ and _Set_, Set's idempotency axiom
+#   \equals{SortSet{}, R}(_Set_(K, K), K), the functional axioms of .List, _List_, ListItem, pushList, .Map,
+#   |->, sizeMap, .Set, SetItem, |Set, Set:difference and Set:in, and lemmas 955 and 749. No name is read.
+#   Set's idempotency axiom is kk:t35-set-concat-overlap [ruling.kore] (4)'s erratum, by its form: unconditional,
+#   _Set_ declared with hook{}("SET.concat") at (Set, Set) : Set, Set declared with hook{}("SET.Set") and its
+#   element symbol SetItem at (KItem), no cell collection's sort (kk:t405-hook-attribute [ruling.kore] (2), (5)).
+#   Read as a sentence it is false at K = SetItem(x) (t35 [ruling.kore] (3)); t35 (4) leaves it out of the
+#   theory, and the end is the meaning of the text without it.
+#   The other sentences are true at every valuation of the hooks, so they take no model away
+#   (kk:t340-hook-eq-values):
+#   - The written assoc and unit laws are sentences of the theory like any other
+#     (kk:t398-hooked-algebraic-attribute (1)). List concatenation is total and associative with unit .List
+#     (kk:t34-collection-values). Map and Set concatenation are partial (kk:t36-map-concat,
+#     kk:t35-set-concat-overlap [ruling]): (K1 K2) K3 and K1 (K2 K3) each have a value exactly where the three
+#     share no key (item), the same map (set) there, and none elsewhere, two sides with no value being equal
+#     (kk:t34-collection-values [ruling.kore] (2)(b)); .Map and .Set share nothing with any K, so each unit
+#     law holds at every K.
+#   - Each functional axiom states one value at every argument; each of these hooks gives one at every
+#     argument at its library signature (kk:t34-collection-values; kk:t405-hook-attribute A; Set:in, size and
+#     difference kk:t503-set-difference-intersection and its library sentences; |Set its (3u)).
+#   - 955: kk:t564-list-push. 749: kk:t503-set-difference-intersection (3u) and (4), with the disjoint
+#     concatenation of kk:t35-set-concat-overlap [ruling].
+#   So the text has models, go steps to done alone (kk:t02-step-successors) and done is final
+#   (kk:t06-final-configuration). The end: done alone, as at c4600-hookkept-prelude-lemmas.
+#   The count of done (T400-END, a8 2026-12-01): go and done carry functional{}() and kk:t400-ctor-functional's
+#   test selects them, so the strict end is open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional, and the end above is the [default_end] under their decided defaults.
+#   What this control guards. A kore.k that kept the idempotency axiom would read a text with no model:
+#   nomodel(kk:t35-set-concat-overlap) where the end is done. A kore.k that read the partial concatenations'
+#   assoc law as false where a side has no value would answer nomodel too. Any ticket here (a reader missing
+#   for a functional axiom of a hooked symbol) names what c58, c95 and c100 still lack.
+
+[inputs]
+DEF = { "$file" = "c4601-hookkept-collection-axioms.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4601-HOOKKEPT-COLLECTION-AXIOMS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
