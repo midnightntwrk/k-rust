@@ -50,16 +50,22 @@
 #   states its right side there (kk:t11-eq-applies), g(a) = a and g(a) = e, two elements. "Two
 #   [owise] equations that both apply at an argument state both their right sides there, so a text
 #   whose [owise] equations disagree where both apply has no model there" (kk:t210-eq-several-owise
-#   [ruling], settled). The run reaches g(a) at c: no model, ruled by kk:t210-eq-several-owise
-#   (k-rust-a8's ruling of 2026-12-01: t210 is the entry for this class). f(a) has a model's value c
-#   here, so no fact at f(a) bears at the point this run reaches.
+#   [ruling], settled). g1 and g2 are also two equations of one number, 200, that both apply at a
+#   and state two values the text makes apart (a and e, by their written no-confusion and one-value
+#   sentences), kk:t836-written-facts-no-denotation's clause (a), which counts the number and not the
+#   owise mark. Both entries' statements deny the model, so the run reaches g(a) at c: no model, ruled
+#   by both, {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation} (k-rust-a8's ruling of
+#   2026-12-02, SINGLESB2: an owise tie of two values whose apartness is written or settled is nomodel
+#   {t210, t836}, superseding its ruling of 2026-12-01 that t210 alone is the entry for this class;
+#   native/controls/c4466-singlesb3-owise-tie-apart-union is the tie alone). f(a) has a model's value
+#   c here, so no fact at f(a) bears at the point this run reaches.
 #   The end. Every class ends in no model, so no interpretation of any number is a model, and the text
 #   has none there (rule t409-unstated-ends). t409's fork is what makes the set below exhaustive: e1's
 #   number is fixed by each interpretation, and the three classes (below 50, at 50, above 50) cover
 #   every natural number it may be. The class decides which entry rules the no model: below and at 50,
 #   kk:t836-written-facts-no-denotation (an equation against an applying \equals, and a tie of apart
-#   values, both at f(a)); above 50, kk:t210-eq-several-owise (two owise equations disagreeing where
-#   both apply, at g(a)). Each is the reason the text has no model under the interpretations of its
+#   values, both at f(a)); above 50, kk:t210-eq-several-owise beside t836 (two owise equations
+#   disagreeing where both apply, a tie of apart values at one number, at g(a)). Each is the reason the text has no model under the interpretations of its
 #   class, and each alone suffices. By k-rust-a8's ruling of 2026-12-01 (NOMODELSET), an end may be
 #   nomodel with a set of entry ids, compared as a set: the end is nomodel of both,
 #   {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}. Nothing here reads the order of
@@ -67,7 +73,8 @@
 #   2026-11-25, case 2: the ids differ.)
 #   What this control tells. A fork whose classes reach no model under two ids answers nomodel of both,
 #   neither the first class's id alone (mutations nomodel-first-reading-id, nomodel-union-drops-id) nor
-#   another entry for the owise tie (t210-owise-tie-named-t836), nor kk:t12-eq-priority-owise for the
+#   the owise tie named t836 alone (t210-owise-tie-named-t836; its t210 alone, t210-owise-tie-drops-t836,
+#   is hidden here by the lower classes' t836 and killed at c4466), nor kk:t12-eq-priority-owise for the
 #   tie at 50 (t836-tie-named-t12) or the equality below 50 (t836-equality-named-t12), and is no open
 #   point though its parameter forks.
 

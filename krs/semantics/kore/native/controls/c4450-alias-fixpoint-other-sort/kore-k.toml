@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4450-alias-fixpoint-other-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c95-alias-validity-undecided's with one change. A second sort SortT{} is declared, and the
+#   alias is declared fix{}(SortS{}) : SortT{}, with the same sides, fix{}(X:SortS{}) :=
+#   \mu{}(@Z:SortS{}, X:SortS{}); no pattern of the text applies it. The start is a.
+#   Validity. 4a, 4b and 4d hold as at c95 (one left-side variable, of the argument sort SortS{}; the right
+#   side's one free variable is X:SortS{}). The right side is a valid pattern: it applies nothing, its
+#   sorts are declared, and @Z has no free occurrence in the body (condition 5). Its sort is SortS{}: the
+#   implicits' signature \mu{}(@X:S, S) : S makes the pattern of its variable's sort
+#   (kk:t690-mu-nu-meaning (1)), and the body X:SortS{} is of that sort. 4c asks that sort to agree with
+#   the declared result sort SortT{} (kore-syntax.md:313), and it does not: kk:t832-alias-fixpoint-right-side
+#   (3) rules this case, "it fails where it is not, the latter kk:t419-alias-sentence's invalid text,
+#   refused naming that entry". Validity is a condition on the whole text whether a pattern applies the
+#   alias or not (t832 (2)).
+#   The end: the text is no valid KORE definition, so the request is refused naming
+#   kk:t419-alias-sentence.
+#   What this control tells. Read without the sort of the fixpoint (4c undecided), the text would be a
+#   ticket; read with the right side's sort taken as the declared one, or with 4c left unchecked, the
+#   text is valid and a steps to b, {b}. It pins the sort kore.k gives a fixpoint ([t690-fixpoint-sort])
+#   where an alias's 4c reads it.
+
+[inputs]
+DEF = { "$file" = "c4450-alias-fixpoint-other-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4450-ALIAS-FIXPOINT-OTHER-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t419-alias-sentence\\\"\",\"String\"))" } }]

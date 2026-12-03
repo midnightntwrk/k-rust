@@ -295,12 +295,16 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
             })
         }
         Command::KoreGetModel(options) => kore_get_model(options).map(|()| ExitCode::SUCCESS),
-        Command::KoreImplies(options) => run_kore_measured(
-            "kore-implies",
-            options.timings.clone(),
-            options.trace_aggregate.clone(),
-            move || kore_implies(options).map(|()| ExitCode::SUCCESS),
-        ),
+        Command::KoreImplies(options) => {
+            with_readings_report("kore-implies", options.report.target(), || {
+                run_kore_measured(
+                    "kore-implies",
+                    options.timings.clone(),
+                    options.trace_aggregate.clone(),
+                    move || kore_implies(options).map(|()| ExitCode::SUCCESS),
+                )
+            })
+        }
         Command::KoreRpc(options) => run_kore_measured(
             "kore-rpc",
             options.timings.clone(),
@@ -1295,6 +1299,12 @@ struct KoreImpliesArgs {
     /// Write the JSON result to this file instead of standard output.
     #[arg(short, long, value_name = "OUTPUT_JSON")]
     output: Option<PathBuf>,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
+
+    #[command(flatten)]
+    report: ReportReadingsArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -3914,12 +3924,42 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let antecedent_syntax = load_kore_syntax(&options.antecedent, "antecedent")?;
     let consequent_syntax = load_kore_syntax(&options.consequent, "consequent")?;
-    let (verdict, result_sort) = backend.implies_kore(
+    let (verdict, result_sort) = match backend.implies_kore_reading(
         None,
         &antecedent_syntax,
         &consequent_syntax,
         Admission::Verified,
-    )?;
+        options.readings.mode(),
+    )? {
+        // The check took no reading of a parameter a step depends on (strict mode, or an
+        // undecided parameter): no verdict is the answer, so nothing is written.
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            return Err(match points.single() {
+                Some(point) => format!(
+                    "the implication check stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+                    parameter = point.parameter_name()
+                ),
+                None => format!(
+                    "the implication check stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
+                ),
+            }
+            .into());
+        }
+        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+            // The readings the verdict rests on go to the readings report (`--report-readings`),
+            // and a reading that is not decided is also a warning, once per reading.
+            for reading in &readings {
+                if !k_rust::backend::readings::take(*reading) {
+                    continue;
+                }
+                eprintln!(
+                    "warning: the implication check took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
+                    reading.reading, reading.parameter, reading.parameter
+                );
+            }
+            value
+        }
+    };
     let output = k_rust::backend::implication::cli_output(
         &antecedent_syntax,
         &consequent_syntax,
