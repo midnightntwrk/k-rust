@@ -297,7 +297,10 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
 /// as defined at defined operands: the existence walk under every `Requires`, the simplifier and
 /// the solver's domain plan ([`apply_ceil_equation`]).
-pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
+///
+/// The concatenation of two sets that list their elements, every element of one apart from every
+/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item.
+pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
     let TermKind::Application {
@@ -324,7 +327,73 @@ pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
                     && arguments[1] == *subtrahend
         )
     };
-    subtracts(&arguments[1], &arguments[0]) || subtracts(&arguments[0], &arguments[1])
+    subtracts(&arguments[1], &arguments[0])
+        || subtracts(&arguments[0], &arguments[1])
+        || keys_disjoint(definition, &arguments[0], &arguments[1])
+}
+
+/// Whether `term` is a concatenation of maps (`MAP.concat`) of two operands with no key in
+/// common, shown by [`keys_disjoint`]: such a concatenation has a value at defined operands
+/// (kk:t36-map-concat [ruling.kore] (3), settled). It is the evaluator of `MAP.concat`'s row of
+/// `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`), which reads it only
+/// at the library's Map sort (`builtin::HostSort::Map`). The operands' own obligations stay
+/// owed, as at [`disjoint_set_concatenation`].
+pub(crate) fn disjoint_map_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return false;
+    };
+    let Some(crate::term::CollectionMetadata::Map(map)) = &symbol.attributes.collection else {
+        return false;
+    };
+    symbol.attributes.hook.as_deref() == Some("MAP.concat")
+        && symbol.name == map.symbols.concat
+        && matches!(arguments.as_slice(), [left, right] if keys_disjoint(definition, left, right))
+}
+
+/// The keys of `operand` where it lists them all: a map's keys or a set's elements, where it has
+/// no rest. `None` for every other term, whose keys are unknown (a variable, an application, a
+/// collection with a rest).
+fn listed_keys(operand: &Term) -> Option<Vec<&Term>> {
+    match operand.kind() {
+        TermKind::Map {
+            entries,
+            rest: None,
+            ..
+        } => Some(entries.iter().map(|(key, _)| key).collect()),
+        TermKind::Set {
+            elements,
+            rest: None,
+            ..
+        } => Some(elements.iter().collect()),
+        _ => None,
+    }
+}
+
+/// Whether two operands of a concatenation of maps or of sets share no key (element): both list
+/// their keys ([`listed_keys`]), and every key of one is apart from every key of the other, each
+/// pair decided by the apartness the definedness walk reads of a collection's own keys
+/// ([`elements_are_apart_read`]: a separation that rests on a reading is taken only where the
+/// work takes that reading). Where a pair is not shown apart, or an operand's keys are unknown,
+/// the answer is no: disjointness is never assumed, and the caller leaves the concatenation's
+/// definedness open (never false). One function for both rows, `SET.concat`'s and `MAP.concat`'s
+/// (kk:t35-set-concat-overlap, kk:t36-map-concat), whose conditions are one: no key in common.
+///
+/// The term builder merges a concatenation with an operand of listed keys into one collection
+/// (`Term::collection_application`), so an application built by it never holds such an operand;
+/// this decides the applications built otherwise, and an operand of unlisted keys stays
+/// undecided.
+pub(crate) fn keys_disjoint(definition: &BackendDefinition, left: &Term, right: &Term) -> bool {
+    let (Some(left), Some(right)) = (listed_keys(left), listed_keys(right)) else {
+        return false;
+    };
+    left.iter().all(|one| {
+        right
+            .iter()
+            .all(|other| elements_are_apart_read(definition, one, other))
+    })
 }
 
 /// The conjuncts of `predicate`, flattened through `\and`, pushed onto `output`.
@@ -2740,6 +2809,46 @@ pub(crate) fn int_at_least(
             definition.domain_value(operand.sort(), bound).ok()?,
         ],
     );
+    required_true(definition, comparison)
+}
+
+/// `left R right` as a predicate of `definition`, `R` the integer comparison `hook` names
+/// (`INT.lt`, `INT.le`, `INT.gt`, `INT.ge`): the application of a symbol the definition declares
+/// with that hook, without sort parameters, at the operands' sort twice, to the two operands,
+/// required true. The hook gives the symbol its value, the comparison of two integers
+/// (kk:t405-hook-attribute A), where the operands' sort is hooked `INT.Int` and its result sort
+/// is the Booleans. `None` where the definition declares no such symbol, or the operands are of
+/// two sorts or of a sort that is not the integers.
+#[must_use]
+pub fn int_comparison(
+    definition: &BackendDefinition,
+    hook: &str,
+    left: &Term,
+    right: &Term,
+) -> Option<Predicate> {
+    let sort = left.sort();
+    if right.sort() != sort
+        || definition.domain_kind(&sort) != Some(crate::term::DomainKind::Int)
+        || !matches!(hook, "INT.lt" | "INT.le" | "INT.gt" | "INT.ge")
+    {
+        return None;
+    }
+    let symbol = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some(hook)
+            && candidate.argument_sorts == [sort, sort]
+            && definition.has_domain(&candidate.result_sort, crate::term::DomainKind::Bool)
+    })?;
+    let comparison = Term::application(
+        symbol.clone(),
+        Vec::new(),
+        vec![left.clone(), right.clone()],
+    );
+    required_true(definition, comparison)
+}
+
+/// `comparison`, a term of a sort of the Booleans, required true.
+fn required_true(definition: &BackendDefinition, comparison: Term) -> Option<Predicate> {
     // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
     // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
     // another name states its truth by that sort's own `true`.
@@ -6082,6 +6191,131 @@ mod tests {
             set_equation("un", &cases[0].1)
         ));
         assert!(!head_gives_a_value(&other, "un"), "un at another Set sort");
+    }
+
+    /// A text with the library's Map and Set (elements at `SortKItem`), Int keys injected.
+    fn library_collections_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortSet{}
+                    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+                hooked-symbol setUnit{}() : SortSet{}
+                    [function{}(), total{}(), hook{}("SET.unit")]
+                hooked-symbol setItem{}(SortKItem{}) : SortSet{}
+                    [function{}(), total{}(), hook{}("SET.element")]
+                hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the library collections' text parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the library collections' text loads")
+    }
+
+    /// `MAP.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (kk:t36-map-concat: a value exactly
+    /// where the two maps have no key in common). The shared key test, [`keys_disjoint`], shows
+    /// two maps that list their keys pairwise apart disjoint (`1 |-> 2` and `3 |-> 4`), not two
+    /// with a key in common (`1 |-> 2` and `1 |-> 3`), and never an operand of unknown keys (a
+    /// map variable); sets alike. The term builder merges the first two concatenations into one
+    /// map each, so their definedness is the map's own, which the walk states: nothing at apart
+    /// keys, and no value at the repeated key `1`. The row meets only `M N`, two operands of
+    /// unknown keys, where it gives no domain and the walk leaves the opaque `\ceil`. At a Map sort
+    /// whose element is not at `KItem` (`collection_definition`'s) the row is not read: the
+    /// contrast differs only in the sort.
+    #[test]
+    fn map_concatenation_is_defined_where_its_listed_keys_are_apart() {
+        let definition = library_collections_definition();
+        let term = |source: &str| {
+            definition
+                .internalize_term(&parse_pattern(source).unwrap(), &[])
+                .unwrap()
+        };
+        let key =
+            |n: u8| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{n}"))"#);
+        let binding = |k: u8, v: u8| format!("mapItem{{}}({}, {})", key(k), key(v));
+        let concat = |left: &str, right: &str| format!("mapConcat{{}}({left}, {right})");
+        let map_variable = term("M:SortMap{}");
+        assert!(keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &term(&binding(3, 4))
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &term(&binding(1, 3))
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &map_variable
+        ));
+        let item = |n: u8| term(&format!("setItem{{}}({})", key(n)));
+        assert!(keys_disjoint(&definition, &item(1), &item(2)));
+        assert!(!keys_disjoint(&definition, &item(1), &item(1)));
+        assert!(!keys_disjoint(&definition, &item(1), &term("S:SortSet{}")));
+
+        let apart = term(&concat(&binding(1, 2), &binding(3, 4)));
+        assert!(
+            matches!(apart.kind(), TermKind::Map { rest: None, .. }),
+            "{apart:?}"
+        );
+        assert_eq!(ceil_term(&definition, &apart).unwrap(), Vec::new());
+        let shared = term(&concat(&binding(1, 2), &binding(1, 3)));
+        assert!(
+            matches!(shared.kind(), TermKind::Map { rest: None, .. }),
+            "{shared:?}"
+        );
+        // The repeated key's disequality with itself, `\not(1 = 1)`: false at every valuation.
+        let one = term(&key(1));
+        let walked = ceil_term(&definition, &shared).unwrap();
+        assert!(
+            walked.contains(&Predicate::Not(Arc::new(Predicate::Equals(
+                one.clone(),
+                one
+            )))),
+            "{walked:?}"
+        );
+
+        let opaque = term(&concat("M:SortMap{}", "N:SortMap{}"));
+        let TermKind::Application { symbol, .. } = opaque.kind() else {
+            panic!("two map variables stay one application: {opaque:?}");
+        };
+        assert_eq!(
+            crate::builtin::host_hook_row(&definition, symbol).map(|row| row.hook),
+            Some("MAP.concat")
+        );
+        assert!(crate::builtin::host_hook_domain(&definition, &opaque).is_none());
+        assert!(!disjoint_map_concatenation(&definition, &opaque));
+        let walked = ceil_term(&definition, &opaque).unwrap();
+        assert!(
+            walked.contains(&Predicate::Ceil(opaque.clone())),
+            "{walked:?}"
+        );
+
+        let other = collection_definition("");
+        let other_opaque = other
+            .internalize_term(
+                &parse_pattern("mapConcat{}(M:SortMap{}, N:SortMap{})").unwrap(),
+                &[],
+            )
+            .unwrap();
+        let TermKind::Application { symbol, .. } = other_opaque.kind() else {
+            panic!("two map variables stay one application: {other_opaque:?}");
+        };
+        assert!(crate::builtin::host_hook_row(&other, symbol).is_none());
     }
 
     /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
