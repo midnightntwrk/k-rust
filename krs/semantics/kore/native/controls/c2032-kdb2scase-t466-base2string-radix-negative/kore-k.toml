@@ -36,7 +36,7 @@
 #   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 #   What this control tells. A kore.k that applied the sign before the radix guard, writing "-" before
 #   whatever the radix 1 gave, or that gave some value at radix 1 (the probe mutant
-#   t466-base2string-radix-some-value-taken, a string no sentence names, which kore.k does not carry),
+#   t466-base2string-radix-some-value-taken, a string no sentence names, the unnamed application, {c(b2s(-5, 1))}),
 #   or left the radix waiting on the host (a ticket), does not end {}.
 
 [inputs]

@@ -2282,15 +2282,15 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
 
 [[mutation]]
 id = "t174-some-value-evidence"
-misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. kore.k carries no value no sentence names, so the edit answers KK-WAVE0-S2-STR-UNNAMED there. Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
+misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. The value is one no sentence names, so each application is the unnamed application (h2Unnamed, read as hUnnamed, the form of t175-some-value-taken; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value, and a8 ruled the form applied precedent here, 2026-12-03). Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it by value at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the unnamed application, done({c(chr(-1))}). native/controls/c202-strslice-t174-ord-no-value kills it by value at ordChar, ord(\"ab\"), the same way; taken, done({c(ord(\"ab\"))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t174 d409dc4077 over kdstrmint e18ecfaa4b, answer.ts --expect: both differ)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111'''
-  replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketStrUnnamed()) requires V <Int 0 orBool V >Int 1114111'''
+  replace = '''chrDom(ListItem(hInt(V))) => h2Unnamed requires V <Int 0 orBool V >Int 1114111'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1'''
-  replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
+  replace = '''ordDom(ListItem(hStr(S))) => h2Unnamed requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
 id = "t802-rest-taken"
@@ -2598,27 +2598,28 @@ misunderstanding = "kk:t466-string-int-conversions-off-syntax's reading uppercas
 
 [[mutation]]
 id = "t466-base2string-radix-some-value-taken"
-misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-syntax (10): some value at the point of (6) is no reading): Base2String at a radix outside 2 to 36 is taken to have some value, a string no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-STR-UNNAMED there, as t174-some-value-taken does; against (6), which settles the point base2string-radix-off-range in the text column: \"This radix can be anywhere between 2 and 36\" (domains.md:1826) states the radix domain and no sentence names digits elsewhere, so Base2String(5, 1) and Base2String(5, 37) have no value. It stands too for a kore.k that left the point waiting on the host there (a ticket in place of no value). The edit is at the labelled rule t466-base2string-radix-no-value. native/controls/c2031-kdb2scase-t466-base2string-radix-below kills it: b2s(5, 1) has no value, go's rule applies and gives go no successor, {}; taken, KK-WAVE0-S2-STR-UNNAMED (krust krun of the mutant's own kcompile, KDB2SCASE). So do native/controls/c2032-kdb2scase-t466-base2string-radix-negative (b2s(-5, 1)) and native/controls/c773-strslice-t466-base2string-radix (radix 37)"
+misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-syntax (10): some value at the point of (6) is no reading): Base2String at a radix outside 2 to 36 is taken to have some value, a string no sentence names, so the application is the unnamed application (h2Unnamed, read as hUnnamed, the form of t175-some-value-taken and t174-some-value-evidence; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value, and a8 ruled the form applied precedent here, 2026-12-03); against (6), which settles the point base2string-radix-off-range in the text column: \"This radix can be anywhere between 2 and 36\" (domains.md:1826) states the radix domain and no sentence names digits elsewhere, so Base2String(5, 1) and Base2String(5, 37) have no value. The edit is at the labelled rule t466-base2string-radix-no-value. native/controls/c2031-kdb2scase-t466-base2string-radix-below kills it by value: b2s(5, 1) has no value, go's rule applies and gives go no successor, {}; taken, the unnamed application, done({c(b2s(5, 1))}). So do native/controls/c2032-kdb2scase-t466-base2string-radix-negative (b2s(-5, 1); taken, done({c(b2s(-5, 1))})) and native/controls/c773-strslice-t466-base2string-radix (radix 37; taken, done({c(b2s(5, 37))})). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t466 9e0dbfdb85 over kdstrmint e18ecfaa4b, answer.ts --expect: all three differ)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires notBool radixIn(N)'''
-  replace = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2Open(ticketStrUnnamed()) requires notBool radixIn(N)'''
+  replace = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2Unnamed requires notBool radixIn(N)'''
 
 # --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
 # substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),
 # substr-end-past-length (t182) and substr-negative-start (t183), both characters-in-range. Each
 # decided answer is one labelled rule of substrDom, and each alternative reading a -taken mutant of
 # that rule; each find starts after the label, so a mutant keeps the label of the rule it edits.
-# substrString is total, so rest states one value no sentence names, which kore.k does not carry:
-# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-evidence answers.
+# Under rest each interpretation gives substrString its own string there, so the application stays a
+# residual of unknown definedness, h2Rest, as t176-rest-taken's (STRMINT's restatement of the
+# KK-WAVE0-S2-STR-UNNAMED edits, measured by STRMINT2).
 
 [[mutation]]
 id = "t170-rest-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it by value: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, the residual, done({c(sub(\"abc\", 2, 1))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t170 bd62682fd0 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
-  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest requires B >Int E'''
 
 [[mutation]]
 id = "t171-prose-holds-taken"
@@ -2630,27 +2631,27 @@ misunderstanding = "kk:t171-substr-empty-range's reading prose-holds is taken: t
 
 [[mutation]]
 id = "t171-rest-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it: the end is {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, so at an empty range inside the string each interpretation gives substrString its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it by value: go => c(sub(\"abc\", 1, 1)) ends {c(\"\")}; taken, the residual, done({c(sub(\"abc\", 1, 1))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t171 02c69842e7 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest requires B ==Int E andBool notBool substrEdge(S, B)'''
 
 [[mutation]]
 id = "t182-rest-taken"
-misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it by value: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, the residuals, done({c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t182 ec8457a15c over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(suffixFrom(S, B))'''
-  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest'''
 
 [[mutation]]
 id = "t183-rest-taken"
-misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it by value: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, the residuals, done({c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t183 1d79b82619 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
-  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest'''
 
 # --- the empty needle (KDSTR4; R51A): kk:t176-count-empty-needle's row count-empty-needle (decided
 # description, kind depart) and kk:t186-replace-empty-needle's row replace-empty-needle (decided
@@ -3112,11 +3113,11 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the
 
 [[mutation]]
 id = "t441-some-value-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero and native/controls/c343-mintslice-t441-div-zero tell it apart only by a ticket (each the end {} under the default); taken, each answers the ticket, no kill by meaning: no value kill is recorded until kore.k carries an unnamed MInt (AUDIT2; READINGS-BASELINE.toml [code_mutant])"
+misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, so each application is the unnamed application (hUnnamed, written directly at this HVal site, as t442-some-value-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-MINT-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it by value: go => c(urem(7p8, 0p8), srem(7p8, 0p8)) ends {} under the default; taken, the unnamed applications, done({c(urem(7p8, 0p8), srem(7p8, 0p8))}). native/controls/c343-mintslice-t441-div-zero kills it the same way: go => c(udiv(7p8, 0p8)) ends {}; taken, done({c(udiv(7p8, 0p8))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t441 46debf40c6 over kdstrmint e18ecfaa4b, answer.ts --expect: both differ)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
+  replace = '''mintDivZero(H, _, _) => hUnnamed requires'''
 
 [[mutation]]
 id = "t441-modulus-dividend-taken"
@@ -7533,7 +7534,7 @@ misunderstanding = "An FFI.free symbol of result S (no sort parameter, a functio
 
 [[mutation]]
 id = "count2-ite-dropped"
-misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. Its killer is c620 once the read forms take ite's one-value sentence. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
+misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect): the read forms take ite's one-value sentence, so c620, c730 and c1283 reach their value ends c(1, 2); under this mutant the count fails at ite, so each would answer KK-WHOLETEXT-NOJUNK-COUNT, a ticket where kore.k gives a value, the support-removal shape (no kill under the OVERASK ruling); still not built, and c620 is not its killer. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
   find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
@@ -7546,6 +7547,16 @@ misunderstanding = "An alias of result S that no sentence applies is taken as an
   file = "kore.k"
   find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
   replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+
+# ITEREAD (2026-12-03): section 5b's read form for ite's one-value sentence (kore.k rule
+# iteread-nojunk-onevalue; k-rust-a8's ITEREAD ruling of 2026-12-03). A support removal.
+[[mutation]]
+id = "iteread-nojunk-onevalue-dropped"
+misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol, \\exists V. V = ite{..}(C, X, Y) at ite's sort parameter (so at a no-junk sentence's sort S through a sort variable), is taken to be a form the no-junk sentence's set-aside does not cover, as kore.k took it before ITEREAD (njInjInto holds every application of a parametric-result symbol at S as building elements no generator need build). Against rule iteread-nojunk-onevalue (kore.k section 5b; k-rust-a8's ITEREAD ruling of 2026-12-03): at the instance S, ite{S}(b, x, y) is x or y (kk:t32-keq-ite) with b in BOOL's carrier {true, false}, so restricting S's carrier to the generators' image leaves it closed under ite and the sentence holds there; every other instance speaks of carriers the restriction keeps. The edit makes the form never apply. Expected killer native/controls/c620-keqite-values (with c730 and c1283 in the same run): kore.k answers their end c(1, 2) (kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect: equal); the mutant (scratch commit b73953b425, desktop kcompile, krust 48414cea98, answer.ts --expect) answers KK-WHOLETEXT-NOJUNK-READS at all three, a ticket where kore.k gives a value, no other value: no kill under the OVERASK ruling. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing the form moves kore.k from a value to the READS ticket only, never to another value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''orBool njIteOne(At, Sy, S, P) orBool'''
+  replace = '''orBool (false andBool njIteOne(At, Sy, S, P)) orBool'''
 
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
