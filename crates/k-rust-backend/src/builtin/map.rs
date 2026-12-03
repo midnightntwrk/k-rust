@@ -38,7 +38,7 @@ use super::{
 };
 use crate::{
     matching::SortGraph,
-    term::{Items, MapDefinition, Term, TermKind, chunked::Item, items::RootKind},
+    term::{Items, MapDefinition, Term, TermKind, chunked::Item},
 };
 
 pub(super) fn evaluate(
@@ -265,13 +265,15 @@ where
 /// Whether `key`, which binds none of `entries` syntactically, is bound nowhere in the map.
 ///
 /// Without a rest, every possible key is among the entries. Strict operands make apartness a
-/// difference of values, so a key different from each entry's key is absent. Two
-/// constructor-like terms whose roots are of one kind (`items::RootKind`) denote different
-/// values where they differ syntactically, so a constructor-like key of the kind every
-/// constructor-like key of the entries shares differs from each of them already, and is
-/// compared only with the keys that are not constructor-like: the entries' summary counts them
-/// and leads to them (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such keys among `n`.
-/// A key that is not constructor-like is compared with each entry.
+/// difference of values, so a key different from each entry's key is absent. Two different
+/// constructor-like terms are apart by their texts in every reading where what they hold
+/// together separates them (`items::TextSeparation`: no sort at both a domain value and a built
+/// node, and every application a constructor whose no confusion every reading of
+/// kk:t396-ctor-attribute-alone states), so a constructor-like key that is so apart from every
+/// constructor-like key of the entries is compared only with the keys that are not
+/// constructor-like: the entries' summary counts them and leads to them
+/// (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such keys among `n`. Any other key is
+/// compared with each entry.
 fn absent(
     sorts: Option<&SortGraph>,
     key: &Term,
@@ -308,12 +310,12 @@ fn absent(
                     }
                     (!silent, silent)
                 };
-                // Only a key of the root kind every constructor-like key shares (`RootKind`) is
-                // apart from them by its text: a free constructor's application against a domain
-                // value is apart under no reading of kk:t396-ctor-attribute-alone (its (13)).
+                // Only a key whose text separates it from every constructor-like key's
+                // (`items::TextSeparation`) is apart from them by it: a free constructor's
+                // application against a domain value, at any position, is apart under no reading
+                // of kk:t396-ctor-attribute-alone (its (13)).
                 let summary = &entries.summary().extra;
-                if key.attributes().constructor_like
-                    && summary.constructor_like_keys_of_kind(RootKind::of(key))
+                if summary.constructor_like_keys_apart_from(key)
                     && !(key.holds_reading_pair_value() && summary.holds_reading_pair_key())
                 {
                     compared(&mut entries.symbolic_keyed())

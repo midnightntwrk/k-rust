@@ -1913,6 +1913,9 @@ pub struct TermAttributes {
     /// a subterm of the kind, which [`Term`]'s `Drop` releases before it reads the kind's
     /// subterms' counts.
     first_conjunct: Option<Term>,
+    /// See [`TermAttributes::text_separation`]; set only by `Term::allocate`, from the kind
+    /// ([`items::TextSeparation::of_kind`]).
+    text_separation: items::TextSeparation,
     hash: u64,
 }
 
@@ -1934,13 +1937,15 @@ impl Default for TermAttributes {
             may_be_rigid: false,
             shape: head::Shape::Variable,
             first_conjunct: None,
+            text_separation: items::TextSeparation::OPAQUE,
             hash: 0,
         }
     }
 }
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
-/// already holds (a chain of conjunctions would print it again at every level).
+/// already holds (a chain of conjunctions would print it again at every level), and
+/// `text_separation`, bits of sort hashes that the kind gives.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -1973,6 +1978,16 @@ impl TermAttributes {
     #[must_use]
     pub(crate) fn shape(&self) -> head::Shape {
         self.shape
+    }
+
+    /// The sorts at which this term holds domain values and built nodes, or opaque where some
+    /// node is of another kind ([`items::TextSeparation`]): a collection hook separates two
+    /// different constructor-like terms by their texts only where theirs combine to one that
+    /// [`items::TextSeparation::separates`].
+    #[inline]
+    #[must_use]
+    pub(crate) fn text_separation(&self) -> items::TextSeparation {
+        self.text_separation
     }
 
     /// Whether the backend makes a value claim about this term: whether the `evaluated` mark of
@@ -3902,6 +3917,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
+    attributes.text_separation = items::TextSeparation::of_kind(kind);
     attributes.first_conjunct = match kind {
         TermKind::And(left, _) => Some(left.first_conjunct().clone()),
         _ => None,

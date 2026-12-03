@@ -81,28 +81,111 @@ use super::{
     has_key_header, same_apart_skeleton,
 };
 
-/// The kind of a constructor-like term's root, which decides whether two different such terms
-/// are different values by their texts. Two domain values of one sort that differ are different
-/// values (a pair apart only by a reading, `head::ReadingPair`, is set apart by its own test),
-/// and two applications or injections that differ at their roots are apart by those roots. A
-/// free constructor's application against a domain value or a collection is apart under no
-/// reading of kk:t396-ctor-attribute-alone (its (13)), so a step that separates keys by their
-/// texts takes only keys of one kind ([`ItemSummary::constructor_like_keys_of_kind`]).
+/// What a set of constructor-like terms holds that decides whether any two different ones are
+/// apart by their texts alone, in every reading: the sorts (by [`super::Sort::bit`]) at which
+/// they hold domain values, and those at which they hold built nodes (injections and
+/// applications of free constructors), or [`Self::OPAQUE`] where some node is of another kind.
+///
+/// Two different terms of one sort differ at some pair of nodes reached from their roots
+/// through pairs of one free constructor's applications, or of injections of one source and
+/// target sort; each such pair is of one sort (an argument's sort is fixed by the symbol and its
+/// sort arguments, which the pair shares). At the first pair that differs:
+/// - two applications of different free constructors clash, and decomposing one constructor's
+///   two applications is its injectivity: both separate in every reading of
+///   kk:t396-ctor-attribute-alone where every symbol carries what
+///   [`super::head::separates_by_text_in_every_reading`] asks, and a term holding another
+///   application is opaque;
+/// - two domain values of one sort that differ are different values (a pair apart only by a
+///   reading, `head::ReadingPair`, is set apart by the callers' own test);
+/// - an injection against an application is apart by kk:t401-inj-ctor-distinct and kk:t399,
+///   settled, reading nothing, and two injections of different source sorts are compared
+///   through the sort graph;
+/// - a built node against a domain value is apart under no reading (t396 (13): "Nothing makes a
+///   constructor apart from a domain value"), so no sort may hold both: where the sorts of the
+///   domain values and of the built nodes are disjoint ([`Self::separates`]), no such pair
+///   occurs. A collection is opaque: it differs from another where its members do, which may
+///   be such a pair.
+///
+/// So two different terms whose combined separation [`Self::separates`] are apart at their
+/// first differing pair, reading nothing, as a comparison of the two would find them. Sorts
+/// sharing a bit only withhold that conclusion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum RootKind {
-    DomainValue,
-    Collection,
-    /// An application or an injection.
-    Built,
+pub(crate) struct TextSeparation {
+    /// The bits of the sorts of the domain values.
+    values: u32,
+    /// The bits of the sorts of the built nodes: an application's result sort, an injection's
+    /// target sort.
+    built: u32,
 }
 
-impl RootKind {
+impl TextSeparation {
+    /// Nothing held: the separation of no term.
+    pub(crate) const NONE: Self = Self {
+        values: 0,
+        built: 0,
+    };
+
+    /// A term with a node of another kind: separated from no other by its text, alone or
+    /// together with others.
+    pub(crate) const OPAQUE: Self = Self {
+        values: u32::MAX,
+        built: u32::MAX,
+    };
+
+    /// The separation `term` stores (`TermAttributes::text_separation`).
     pub(crate) fn of(term: &Term) -> Self {
-        match term.kind() {
-            TermKind::DomainValue { .. } => Self::DomainValue,
-            TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. } => Self::Collection,
-            _ => Self::Built,
+        term.attributes().text_separation()
+    }
+
+    /// The separation of a node with this kind, from its children's stored ones.
+    #[deny(clippy::wildcard_enum_match_arm)]
+    pub(crate) fn of_kind(kind: &TermKind) -> Self {
+        match kind {
+            TermKind::DomainValue { sort, .. } => Self {
+                values: sort.bit(),
+                built: 0,
+            },
+            TermKind::Injection { target, term, .. } => Self::of(term).with(Self {
+                values: 0,
+                built: target.bit(),
+            }),
+            TermKind::Application {
+                symbol,
+                sort_arguments,
+                arguments,
+            } => {
+                if !super::head::separates_by_text_in_every_reading(symbol) {
+                    return Self::OPAQUE;
+                }
+                let root = Self {
+                    values: 0,
+                    built: super::instantiate_result_sort(symbol, sort_arguments).bit(),
+                };
+                arguments
+                    .iter()
+                    .fold(root, |held, argument| held.with(Self::of(argument)))
+            }
+            TermKind::Variable(_)
+            | TermKind::And(..)
+            | TermKind::Map { .. }
+            | TermKind::List { .. }
+            | TermKind::Set { .. } => Self::OPAQUE,
         }
+    }
+
+    /// What `self` and `other` hold together.
+    #[must_use]
+    pub(crate) fn with(self, other: Self) -> Self {
+        Self {
+            values: self.values | other.values,
+            built: self.built | other.built,
+        }
+    }
+
+    /// Whether any two different terms of one sort whose separations combine to this are apart
+    /// by their texts in every reading: no sort holds both a domain value and a built node.
+    pub(crate) fn separates(self) -> bool {
+        self.values & self.built == 0
     }
 }
 
@@ -756,9 +839,9 @@ pub(crate) struct ItemSummary {
     rigidity_reading: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
-    /// The root kind every constructor-like key shares, or `Mixed`; a key that is not
+    /// What the constructor-like keys hold together ([`TextSeparation`]); a key that is not
     /// constructor-like gives nothing.
-    constructor_like_root: Uniform<RootKind>,
+    constructor_like_text: TextSeparation,
     /// Debug builds: the sorts of an item's first and last term (a map entry's key and value, an
     /// element twice), shared by all items or `Mixed`.
     #[cfg(debug_assertions)]
@@ -790,9 +873,7 @@ impl ItemSummary {
             reading_float: Any(terms
                 .iter()
                 .any(|term| term.attributes().holds_reading_float())),
-            rigidity_reading: Any(terms
-                .iter()
-                .any(|term| term.attributes().rigidity_reading)),
+            rigidity_reading: Any(terms.iter().any(|term| term.attributes().rigidity_reading)),
             k_cells: Saturating::of(
                 terms
                     .iter()
@@ -800,10 +881,10 @@ impl ItemSummary {
                     .sum(),
             ),
             symbolic_keys: Count::of(!key.attributes().constructor_like),
-            constructor_like_root: if key.attributes().constructor_like {
-                Uniform::One(RootKind::of(key))
+            constructor_like_text: if key.attributes().constructor_like {
+                TextSeparation::of(key)
             } else {
-                Uniform::Empty
+                TextSeparation::NONE
             },
             #[cfg(debug_assertions)]
             sorts: Uniform::One((
@@ -879,32 +960,25 @@ impl ItemSummary {
         self.symbolic_keys.0
     }
 
-    /// Whether every constructor-like key's root is of `kind`, a domain value or a built term
-    /// ([`RootKind`]); true for no such key. Where it holds, a constructor-like key of that kind
-    /// that is none of them syntactically differs from each of them at the first position
-    /// where the two texts differ, and a step may take that without comparing it with each.
-    /// Two collections are never taken so: they differ where their members do, which may be a
-    /// constructor against a domain value.
-    pub(crate) fn constructor_like_keys_of_kind(&self, kind: RootKind) -> bool {
-        kind != RootKind::Collection
-            && match self.constructor_like_root {
-                Uniform::Empty => true,
-                Uniform::One(shared) => shared == kind,
-                Uniform::Mixed => false,
-            }
+    /// Whether the constructor-like `key` is apart by its text, in every reading, from each
+    /// constructor-like key of these items that it is not ([`TextSeparation`]: it and they
+    /// together hold no sort at both a domain value and a built node, and no node of another
+    /// kind). Where it holds, a step may take that without comparing it with each. False for a
+    /// key that is not constructor-like.
+    pub(crate) fn constructor_like_keys_apart_from(&self, key: &Term) -> bool {
+        key.attributes().constructor_like
+            && self
+                .constructor_like_text
+                .with(TextSeparation::of(key))
+                .separates()
     }
 
-    /// Whether every constructor-like key of these items and of `other`'s is of one kind
-    /// ([`Self::constructor_like_keys_of_kind`]): a domain value or a built term throughout, or
-    /// no such key on one side.
-    pub(crate) fn constructor_like_keys_of_one_kind_with(&self, other: &Self) -> bool {
-        match self.constructor_like_root {
-            Uniform::Empty => true,
-            Uniform::One(kind) => {
-                kind != RootKind::Collection && other.constructor_like_keys_of_kind(kind)
-            }
-            Uniform::Mixed => false,
-        }
+    /// Whether any two different constructor-like keys of these items and of `other`'s are
+    /// apart by their texts in every reading ([`Self::constructor_like_keys_apart_from`]).
+    pub(crate) fn constructor_like_keys_apart_with(&self, other: &Self) -> bool {
+        self.constructor_like_text
+            .with(other.constructor_like_text)
+            .separates()
     }
 }
 
@@ -921,7 +995,7 @@ impl Summary for ItemSummary {
             rigidity_reading: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
-            constructor_like_root: Uniform::identity(),
+            constructor_like_text: TextSeparation::NONE,
             #[cfg(debug_assertions)]
             sorts: Uniform::identity(),
         }
@@ -939,9 +1013,7 @@ impl Summary for ItemSummary {
             rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
-            constructor_like_root: self
-                .constructor_like_root
-                .combine(&right.constructor_like_root),
+            constructor_like_text: self.constructor_like_text.with(right.constructor_like_text),
             #[cfg(debug_assertions)]
             sorts: self.sorts.combine(&right.sorts),
         }

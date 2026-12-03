@@ -1774,6 +1774,24 @@ fn free_constructor(symbol: &super::Symbol) -> bool {
         && !symbol.attributes.unit_law()
 }
 
+/// Whether every clash of an application of `symbol` with an application of another such symbol
+/// of its sort, and every decomposition of two of its applications, separates in every reading
+/// of kk:t396-ctor-attribute-alone and asks no other row: a free constructor ([`free_constructor`])
+/// that carries `constructor{}()`, of which the default states its no confusion (no
+/// [`ConstructorGround::DefaultStatesNothing`]), and that is no production of an overload
+/// family (whose distinctness and injectivity at uncovered arguments rest on
+/// kk:t407-overload-uncovered). Two such symbols clash on [`ConstructorGround::WrittenAxiom`] or
+/// [`ConstructorGround::ReadingFree`] ([`ConstructorGround::of_clash`]: both carry the
+/// attribute, neither is one the default states nothing of, both are free constructors), and
+/// one decomposes on one of the two ([`ConstructorGround::of_decomposition`]), reason (4) of
+/// krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml.
+pub(crate) fn separates_by_text_in_every_reading(symbol: &super::Symbol) -> bool {
+    free_constructor(symbol)
+        && (symbol.attributes.declares_constructor() || k_sequence_constructor(symbol))
+        && !ConstructorGround::default_states_nothing(symbol)
+        && symbol.attributes.overload_family.is_none()
+}
+
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
 fn k_sequence_constructor(symbol: &super::Symbol) -> bool {
     use k_rust_kore::names::WellKnownSymbol;
