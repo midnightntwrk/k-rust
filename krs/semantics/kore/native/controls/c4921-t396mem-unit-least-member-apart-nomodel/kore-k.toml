@@ -41,7 +41,10 @@
 #   end is the finals e. Under overload-equal, L's term, which has an element, shares none with e(),
 #   while every element of S is e()'s: no model, nomodel("kk:t100-ctor-unit") by case (b).
 #   The strict end. t407's readings give different ends, so its point bears: open on
-#   kk:t407-overload-uncovered. In default mode the end is the finals e.
+#   kk:t407-overload-uncovered. t396's point bears too, as at native/controls/c170-nomodel-t396-unit-ctor:
+#   under constructors-for-sort c and e are apart whatever sentences stand, and the unit law leaves no
+#   model (case (a)); the end above is taken under t396's default constructors-unless-equated as well.
+#   In default mode the end is the finals e.
 #   What kore.k reaches. Since T396MEM (rule [t396-members-left-out]) apartWhy(L, e) is the unstated
 #   fact of a family decided not meet-closed (ovlFamOpen), and no other pair of valued symbols of S is
 #   apart, so kore.k's unit-law check finds no meeting and the run answers {e}. Before T396MEM, kore.k
