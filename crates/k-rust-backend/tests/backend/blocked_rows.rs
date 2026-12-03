@@ -147,8 +147,7 @@ use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
 /// head is apart by no written sentence, and still reads kk:t396 where a test meets one.
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
-    let syntax =
-        with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -920,7 +919,10 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()))
+                (
+                    Vec::new(),
+                    Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+                )
             );
         }
     }
@@ -4555,9 +4557,11 @@ fn kequal_text(stated: bool) -> BackendDefinition {
 /// equation `notBool (K1 ==K K2)` in every scope: it withholds exactly where `==K` does and is
 /// its negation where `==K` decides. Checked at the hooks themselves, through the simplifier
 /// (`neK` applied, against the equation's right side), and as predicates (`eqK(..) = true`,
-/// `neK(..) = false`). The reading is the one the constructor's written facts choose: t400's
-/// `one-value` at `c`, and at `e` where its F1 sentence is written; kk:t397's
-/// `functional-axiom` at `e` written `functional{}()` with no F1 sentence. The cause is the
+/// `neK(..) = false`). The readings are those that give the constructor's at most one value: t400's
+/// `one-value` alone at `c`, which carries no `functional{}()`; at `e`, written `functional{}()`,
+/// the pair t400's `one-value` and kk:t397's `functional-axiom`, either of which gives the
+/// count, F1 written or not (T400-END's pair): a default-mode scope records both, a strict
+/// scope stops at both points jointly. The cause is the
 /// pair's identity: `c` against `d` differs in every reading, so it is decided in every scope
 /// and reads nothing.
 #[test]
@@ -4567,6 +4571,7 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
     use k_rust_backend::rule::Predicate;
     use k_rust_backend::simplify::SimplificationOptions;
     use k_rust_backend::term::Term;
+    use std::collections::BTreeSet;
 
     let k = |constructor: &str| {
         format!("kseq{{}}(inj{{SortP{{}}, SortKItem{{}}}}({constructor}{{}}()), dotk{{}}())")
@@ -4617,15 +4622,21 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
             ("d", "c", Some(false)),
         ] {
             let case = format!("{left} against {right}, F1 written: {stated}");
-            // The reading `true` rests on, where the pair is one term: `None` where the answer
-            // holds in every reading.
-            let reading = expected.is_none().then(|| {
-                if left == "e" && !stated {
-                    FUNCTIONAL_AXIOM
-                } else {
-                    ONE_VALUE
-                }
-            });
+            // The readings `true` rests on, where the pair is one term, sorted: none where the
+            // answer holds in every reading. `e`'s at most one value is given by either of the
+            // pair, so its use asks both, F1 written or not.
+            let mut readings: Vec<ParameterReading> = match (expected, left) {
+                (Some(_), _) => vec![],
+                (None, "e") => vec![ONE_VALUE, FUNCTIONAL_AXIOM],
+                (None, _) => vec![ONE_VALUE],
+            };
+            readings.sort();
+            // The points a strict scope stops at: the parameters of those readings, as a set.
+            let points: Option<BTreeSet<&str>> = (!readings.is_empty())
+                .then(|| readings.iter().map(|reading| reading.parameter).collect());
+            let point_names = |points: OpenPoints| -> BTreeSet<&str> {
+                points.iter().map(OpenPoint::parameter_name).collect()
+            };
             let arguments = [
                 internal_term(&definition, &k(left)),
                 internal_term(&definition, &k(right)),
@@ -4654,7 +4665,6 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
                     truth(false)
                 ),
             );
-            let readings: Vec<ParameterReading> = reading.into_iter().collect();
 
             // The hooks in a default-mode scope: both decide, as negations, recording the
             // reading `true` rests on.
@@ -4673,11 +4683,8 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
             assert_eq!(equal, expected, "{case}: eq strict");
             assert_eq!(differ, expected.map(|equal| !equal), "{case}: ne strict");
             assert_eq!(
-                scope
-                    .opened()
-                    .and_then(OpenPoints::single)
-                    .map(OpenPoint::parameter_name),
-                reading.map(|reading| reading.parameter),
+                scope.opened().map(point_names),
+                points,
                 "{case}: hooks strict"
             );
             assert!(scope.readings().is_empty(), "{case}: hooks strict");
@@ -4719,13 +4726,9 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
                     }
                     open => panic!("{case}: {term:?} default: {open:?}"),
                 }
-                match (request(ReadingMode::Strict, term), reading) {
-                    (RequestAnswer::Open(point), Some(reading)) => {
-                        assert_eq!(
-                            point.single().map(OpenPoint::parameter_name),
-                            Some(reading.parameter),
-                            "{case}: {term:?}"
-                        );
+                match (request(ReadingMode::Strict, term), &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}: {term:?}");
                     }
                     (
                         RequestAnswer::Answered {
@@ -4786,13 +4789,9 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
                 let strict = read_request(ReadingMode::Strict, &definition, &[], || {
                     simplified_predicate(&definition, stated_predicate)
                 });
-                match (strict, reading) {
-                    (RequestAnswer::Open(point), Some(reading)) => {
-                        assert_eq!(
-                            point.single().map(OpenPoint::parameter_name),
-                            Some(reading.parameter),
-                            "{case}"
-                        );
+                match (strict, &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}");
                     }
                     (
                         RequestAnswer::Answered {
