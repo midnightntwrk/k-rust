@@ -13,9 +13,9 @@ use k_rust::{
         Backend, BackendOptions, ChainRequest, ChainStepRequest, CollectionRoleOutput,
         ExecuteRequest, HeldExecutionMark, HeldExecutionResult, InProcess, KoreExecutionMark,
         KoreExecutionResult, KoreSearchResponse, ObservationEventOutput, ObservedRequest,
-        PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark, ProbeRules,
-        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, StateMatchRequest,
-        UnwritableOutput,
+        OpenPointNames, PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark,
+        ProbeRules, ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse,
+        StateMatchRequest, UnwritableOutput,
     },
     builtin::embedded,
     direct_answer::{
@@ -79,6 +79,82 @@ fn printed(finals: &[Pattern]) -> Vec<String> {
 
 fn compact(text: &str) -> String {
     Printer::compact().print_pattern(&parse_pattern(text).unwrap())
+}
+
+/// The parameter kk:t400-ctor-functional's count of a constructor term is read at.
+const VALUE_COUNT: &str = "constructor-term-value-count";
+/// The parameter kk:t397-functional-attribute-alone's meaning of `functional{}()` is read at.
+const FUNCTIONAL_MEANING: &str = "functional-attribute-meaning";
+/// The reading id of t400's `one-value`, the registry's decided default of [`VALUE_COUNT`].
+const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
+/// The reading id of t397's `functional-axiom`, the decided default of [`FUNCTIONAL_MEANING`].
+const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+/// What a default run records at an end whose constructor term carries `functional{}()` too: its
+/// at most one value rests on the pair, t400's `one-value` or t397's `functional-axiom`, either
+/// sufficing (ruling a8, 2026-12-02: the pair at every site asking t400's at-most part).
+const ONE_VALUE_PAIR: [&str; 2] = [FUNCTIONAL_AXIOM, ONE_VALUE];
+
+/// `record`, a strict run's, stops at the count of the end its rule wrote: the strict-stop
+/// ticket at `parameter` ([`VALUE_COUNT`], or [`FUNCTIONAL_MEANING`] where no one-value sentence
+/// speaks of the constructor), taking no reading. A rewrite gives each element of its left side
+/// a successor among the elements of its right side, so an end claiming that its finals are the
+/// constructor term `b` over-claims wherever `b` may denote several elements, which a strict
+/// run, taking no reading of kk:t400-ctor-functional, cannot exclude (ruling a8, 2026-12-02: the
+/// catalogue ends change, the answer form stays; the strict end at a rule-written, t400-selected
+/// constructor is this stop, at the final leaf, end site C1). A default run reads `one-value`
+/// there and answers the end. The answer's cause does not tell an end's stop from a step's;
+/// the backend's own tests pin the place.
+#[track_caller]
+fn assert_stops_at_end_count(record: &DirectRecord, parameter: &str, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(
+                cause.contains(&format!("strict stop at the parameter {parameter})")),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        record.readings.is_empty(),
+        "{context}: {:?}",
+        record.readings
+    );
+}
+
+/// `record`, a strict run's, stops at the count of an end whose constructor term carries
+/// `functional{}()` too ([`ONE_VALUE_PAIR`]): either reading sufficing, the end parts only
+/// where both points take another reading, so the stop is at [`VALUE_COUNT`] and
+/// [`FUNCTIONAL_MEANING`] together (kk:t397's and kk:t400's ends: open on both), not at one of
+/// them, taking no reading. Re-pinned from [`assert_stops_at_end_count`] at one point when the
+/// pair's stop became a set (STOPSET with T400-END).
+#[track_caller]
+fn assert_stops_at_end_pair(record: &DirectRecord, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(
+                cause.contains("strict stop at the parameters ")
+                    && cause.contains(" together)")
+                    && cause.contains(VALUE_COUNT)
+                    && cause.contains(FUNCTIONAL_MEANING),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        record.readings.is_empty(),
+        "{context}: {:?}",
+        record.readings
+    );
+}
+
+/// The records of a strict and a default run of `start` in `definition`'s module `module`.
+fn strict_and_default(definition: &str, module: &str, start: &str) -> (DirectRecord, DirectRecord) {
+    let run = |mode| direct_record(definition, module, start, BUDGET, mode).unwrap();
+    (run(ReadingModeArg::Strict), run(ReadingModeArg::Default))
 }
 
 /// Every malformed program of the native flow is refused naming the entry its `end.toml` states:
@@ -238,6 +314,60 @@ fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     }
 }
 
+/// [`TOTAL_CHR_OFF_RANGE`]'s text with a second rule from `go` that writes the constructor `d`,
+/// at `ARGUMENT`: `chrChar`'s argument in `go => doneS(totalChrChar(ARGUMENT))`.
+const TOTAL_CHR_BESIDE_AN_END: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortString{} [hasDomainValues{}(), hook{}("STRING.String")]
+  sort SortS{} []
+  hooked-symbol LbltotalChrChar{}(SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.chr")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lbld{}() : SortS{} [constructor{}()]
+  symbol LbldoneS{}(SortString{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), LbldoneS{}(LbltotalChrChar{}(\dv{SortInt{}}("ARGUMENT")))) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lbld{}()) []
+endmodule []
+"#;
+
+/// A no model whose derivation takes no reading pre-empts the count an end owes (ruling a8,
+/// 2026-12-02 ~03:50): the theory has no model under every reading, so no claim about a reached
+/// state is made and the count bears on nothing. At `-1`, off the code points, `chrChar` has no
+/// value (kk:t174-chr-off-range) against its `total` declaration (kk:t190-eq-ens-total), which
+/// leaves the text no model, found with no reading taken, so a strict run answers that no model,
+/// not the stop at the count of the end `d` its other rule wrote. The contrast differs only in the
+/// argument: at `65`, a code point, the declaration holds, the text keeps its models, and the
+/// strict run stops at the count of its rule-written ends (`d`, and `doneS` of the one-character
+/// string). A default run answers the no model too. Whether its record should list the
+/// `one-value` the end `d` read, which bears on no claim the answer makes, is left open: the
+/// record does not tell an end's reading from a step's. Where a no model rests on a reading, a
+/// strict run stops on that reading instead
+/// (`a_no_model_that_rests_on_t400s_one_value_records_it`).
+#[test]
+fn a_reading_free_no_model_pre_empts_an_ends_count() {
+    let off_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "-1");
+    let (strict, default) = strict_and_default(&off_range, "M", "Lblgo{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        match &record.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                    "{mode}: {cause}"
+                );
+                assert!(cause.contains("contradicted claim"), "{mode}: {cause}");
+            }
+            other => panic!("{mode}: {other:?}"),
+        }
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let in_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "65");
+    let (strict, _) = strict_and_default(&in_range, "M", "Lblgo{}()");
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict, in range");
+}
+
 const GROWING: &str = r"
 []
 module M
@@ -248,17 +378,22 @@ module M
 endmodule []
 ";
 
-/// A valid text with constructors ends at both successors of its start.
+/// A valid text with constructors ends at both successors of its start: a default run answers
+/// them, reading `one-value` of the ends its rules wrote; a strict run stops at their count
+/// ([`assert_stops_at_end_count`]).
 #[test]
 fn a_run_of_constructors_answers_its_finals() {
-    match answer(CONSTRUCTORS, "M", "Lbla{}()") {
+    let (strict, default) = strict_and_default(CONSTRUCTORS, "M", "Lbla{}()");
+    match &default.answer {
         DirectAnswer::Finals(finals) => {
-            let mut finals = printed(&finals);
+            let mut finals = printed(finals);
             finals.sort();
             assert_eq!(finals, [compact("Lblb{}()"), compact("Lblc{}()")]);
         }
         other => panic!("{other:?}"),
     }
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
 }
 
 /// A plain symbol (no constructor, function or anywhere role) that carries a hook is valid KORE
@@ -341,37 +476,44 @@ fn hooked(rule: &str, roles: &[&str]) -> String {
 
 /// Only the element is hooked: the unit and the concatenation are played by no symbol
 /// (kk:t794-collection-sort-keys), but the list the run ends at has one item, written with the
-/// element alone, so the run answers its finals.
+/// element alone, so a default run answers its finals, reading `one-value` of the `wrap(..)` its
+/// rule wrote; a strict run stops at that count ([`assert_stops_at_end_count`]).
 #[test]
 fn a_final_whose_list_needs_only_played_roles_answers_its_finals() {
-    match answer(&hooked(BUILDS_A_LIST, &["element"]), "M", "Lbla{}()") {
+    let (strict, default) =
+        strict_and_default(&hooked(BUILDS_A_LIST, &["element"]), "M", "Lbla{}()");
+    match &default.answer {
         DirectAnswer::Finals(finals) => assert_eq!(
-            printed(&finals),
+            printed(finals),
             [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
         ),
         other => panic!("{other:?}"),
     }
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
 }
 
 /// The element and the concatenation are hooked, the unit is played by no symbol
 /// (kk:t794-collection-sort-keys): the run ends at the empty list `LIST.make` builds, a settled
 /// value the signature names no symbol to write (`Lbldot` is a plain symbol), so the end is
-/// `unwritable(SortL{}, kk:t794-collection-sort-keys)`.
+/// `unwritable(SortL{}, kk:t794-collection-sort-keys)` in a default run, which reads `one-value`
+/// of the `wrap(..)` its rule wrote. A strict run stops at that count
+/// ([`assert_stops_at_end_count`]) before any end, so it states no `unwritable`.
 #[test]
 fn a_final_holding_an_unwritable_list_answers_unwritable() {
     let definition = hooked(BUILDS_AN_EMPTY_LIST, &["element", "concat"]);
-    match answer(&definition, "M", "Lbla{}()") {
+    let (strict, default) = strict_and_default(&definition, "M", "Lbla{}()");
+    match &default.answer {
         DirectAnswer::Unwritable { sort, entry, cause } => {
             assert_eq!(sort.to_string(), "SortL{}", "{cause}");
-            assert_eq!(entry, "kk:t794-collection-sort-keys", "{cause}");
+            assert_eq!(*entry, "kk:t794-collection-sort-keys", "{cause}");
             assert!(cause.contains("unit"), "{cause}");
         }
         other => panic!("{other:?}"),
     }
-    let record = direct_record(&definition, "M", "Lbla{}()", BUDGET, ReadingModeArg::Strict)
-        .unwrap()
-        .document()
-        .unwrap();
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
+    let record = default.document().unwrap();
     let json = serde_json::to_value(&record).unwrap();
     assert_eq!(json["answer"], "unwritable", "{json}");
     assert_eq!(json["sort"], "SortL{}", "{json}");
@@ -399,32 +541,42 @@ fn a_run_that_builds_an_unwritable_list_only_in_an_unused_axiom_answers_its_fina
     }
 }
 
-/// Every role hooked: the run ends at the list it builds, written with the role symbols.
+/// Every role hooked: a default run ends at the list it builds, written with the role symbols,
+/// reading `one-value` of the `wrap(..)` its rule wrote; a strict run stops at that count
+/// ([`assert_stops_at_end_count`]).
 #[test]
 fn a_run_that_builds_a_list_of_hooked_roles_answers_its_finals() {
-    match answer(
+    let (strict, default) = strict_and_default(
         &hooked(BUILDS_A_LIST, &["unit", "element", "concat"]),
         "M",
         "Lbla{}()",
-    ) {
+    );
+    match &default.answer {
         DirectAnswer::Finals(finals) => assert_eq!(
-            printed(&finals),
+            printed(finals),
             [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
         ),
         other => panic!("{other:?}"),
     }
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
 }
 
 /// No role hooked and no hooked symbol of the sort applied: nothing builds a list, and the run
 /// answers its finals. `SortL` is a list sort of `SortInt` by its hook and its `element{}()` key
 /// (kk:t794-collection-sort-keys (3)) though no symbol plays a role, so the load takes
 /// `LIST.make` into it and `LIST.size` from it as declarations that denote values of their sorts.
+/// The finals are a default run's, which reads `one-value` of the `b` its rule wrote; a strict
+/// run stops at that count ([`assert_stops_at_end_count`]).
 #[test]
 fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
-    match answer(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()") {
-        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lblb{}()")]),
+    let (strict, default) = strict_and_default(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()");
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lblb{}()")]),
         other => panic!("{other:?}"),
     }
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
 }
 
 /// The unit is played by no symbol: the empty list the run ends at has no writing.
@@ -1077,17 +1229,22 @@ fn a_state_match_and_a_chain_step_holding_an_unwritable_list_are_marked() {
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
 /// the finals of `WRAPPED_LEFT`, the same rule written with the conjunction, and neither is
-/// unsupported or refused.
+/// unsupported or refused. The finals are a default run's, which reads `one-value` of the `b`
+/// the rule wrote; a strict run of either stops at that count ([`assert_stops_at_end_count`]).
 #[test]
 fn a_bare_left_side_answers_the_finals_of_its_conjunction_with_top() {
-    let bare = answer(BARE_LEFT, "M", "Lbla{}()");
-    match &bare {
+    let (strict, bare) = strict_and_default(BARE_LEFT, "M", "Lbla{}()");
+    match &bare.answer {
         DirectAnswer::Finals(finals) => {
             assert_eq!(printed(finals), [compact("Lblb{}()")]);
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(bare, answer(WRAPPED_LEFT, "M", "Lbla{}()"));
+    assert_eq!(bare.readings, [ONE_VALUE]);
+    let (wrapped_strict, wrapped) = strict_and_default(WRAPPED_LEFT, "M", "Lbla{}()");
+    assert_eq!(bare, wrapped);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "bare strict");
+    assert_eq!(strict, wrapped_strict);
 }
 
 // A plain constant, whose definedness no sentence states: it may denote no element, one or
@@ -1133,7 +1290,9 @@ endmodule []
 /// take no reading. The contrasts still answer that the definedness is undecided: the same start
 /// stepped to `Lblb{}()`, which denotes one element where `Lbla{}()` may denote none; and a start
 /// at no step under a rule the load does not take, where that no rule rewrites it is more than
-/// the theory states.
+/// the theory states. The first is a default run's, which reads `one-value` of the `b` the rule
+/// wrote; a strict run stops at that count before it ([`assert_stops_at_end_count`]). The second
+/// asks no count, in either mode.
 #[test]
 fn a_start_of_a_theory_with_no_rewrite_is_its_own_end_whatever_it_denotes() {
     for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
@@ -1144,16 +1303,20 @@ fn a_start_of_a_theory_with_no_rewrite_is_its_own_end_whatever_it_denotes() {
         }
         assert!(record.readings.is_empty(), "{:?}", record.readings);
     }
-    for (text, start) in [
-        (PLAIN_START_STEPS, "Lbla{}()"),
-        (PLAIN_START_UNTAKEN_RULE, "Lblb{}()"),
-    ] {
-        match answer(text, "M", start) {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
-            }
-            other => panic!("{other:?}"),
+    let undecided = |record: &DirectRecord| match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::UNDECIDED, "{cause}");
         }
+        other => panic!("{other:?}"),
+    };
+    let (strict, default) = strict_and_default(PLAIN_START_STEPS, "M", "Lbla{}()");
+    undecided(&default);
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "steps strict");
+    let (strict, default) = strict_and_default(PLAIN_START_UNTAKEN_RULE, "M", "Lblb{}()");
+    for record in [&strict, &default] {
+        undecided(record);
+        assert!(record.readings.is_empty(), "{:?}", record.readings);
     }
 }
 
@@ -1200,7 +1363,10 @@ endmodule []
 /// meets no application of the law's symbol once the start is in the law's normal form, answers
 /// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
 /// `x`, no rewrite axiom; the ground terms modulo the law are a model) and c98 (the same start,
-/// then `x => .E`).
+/// then `x => .E`). The `.E` c98's rule writes is one element under both of
+/// kk:t400-ctor-functional's readings, the unit law at `plus`, which that entry's test selects,
+/// bounding it (its end.toml; `SymbolAttributes::one_element_by_unit_law`), so its end owes no
+/// count. Each finals are end.toml's for a default-mode run ([`control_default_mode_finals`]).
 ///
 /// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
 /// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
@@ -1209,24 +1375,41 @@ endmodule []
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
     for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
-        let directory = catalogue().join(format!("native/controls/{control}"));
-        let (text, start, module) = case_inputs(&directory.join("kore-k.toml"));
-        // The control's one end, its `[[end]]` block's finals.
-        let stated: toml::Table = fs::read_to_string(directory.join("end.toml"))
-            .unwrap()
-            .parse()
-            .unwrap();
-        let [end] = stated["end"].as_array().unwrap().as_slice() else {
-            panic!("{control}: one end block");
-        };
-        let end: Vec<String> = end["finals"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|pattern| compact(pattern.as_str().unwrap()))
-            .collect();
+        let end = control_default_mode_finals(control);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c7, c11, c15 and c77 (c11's text): `d => f(a)`, `f` written `function{}()`, whose equation
+/// gives `f(a)` the value `b`. The rule writes `f(a)`, not `b`: the equation states `f(x) = b`
+/// at each element `x` of `a`, and `function{}()` bounds `f(x)` to at most one element
+/// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so `b` is one element under both of
+/// kk:t400-ctor-functional's readings and the end `{b}` rests on no count. Each control's run
+/// answers end.toml's finals in both modes, recording no reading.
+#[test]
+fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
+    for control in [
+        "c7-t425-disjoint",
+        "c11-t210-tie-agrees",
+        "c15-simplification-claim",
+        "c77-dd-t03-unmet-applied",
+    ] {
+        let end = control_default_mode_finals(control);
         for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            let record = control_record(control, mode);
             match &record.answer {
                 DirectAnswer::Finals(finals) => {
                     assert_eq!(printed(finals), end, "{control} {mode:?}");
@@ -1349,9 +1532,10 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
         for mode in both {
             let named = direct_record_under(&text, &module, &start, BUDGET, mode, &[T396]).unwrap();
             match &named.answer {
-                DirectAnswer::CouldNotApply { parameter, .. } => {
+                DirectAnswer::CouldNotApply { points, .. } => {
                     assert_eq!(
-                        *parameter, "constructor-attribute-meaning",
+                        *points,
+                        OpenPointNames::One("constructor-attribute-meaning".to_owned()),
                         "{control} {mode:?}"
                     );
                 }
@@ -1464,35 +1648,44 @@ fn a_rule_whose_left_side_a_one_way_sentence_separates_leaves_no_remainder() {
     }
 }
 
-/// kk:t401-inj-ctor-distinct's convention (settled, so no reading is recorded and the strict
-/// run answers as the default one): c444's constants `c` and `d` of `T` are plain, with no
-/// attribute, and its text writes `S < T`, so each is apart from every `inj{S, T}(y)`. At the
-/// start `inj{S, T}(a)` r1 applies and r2's left side `d` does not meet it; at `c` neither left
-/// side meets it, so `{c}` is the end (its end.toml). c448 writes `A < B` and `B < M` only, and
-/// the closure's `A < M` puts `c` apart from r's left side `inj{A, M}(a)`, so the start `c` is
-/// final (its end.toml).
+/// kk:t401-inj-ctor-distinct's convention (settled, so no reading of it is recorded): c444's
+/// constants `c` and `d` of `T` are plain, with no attribute, and its text writes `S < T`, so
+/// each is apart from every `inj{S, T}(y)`. At the start `inj{S, T}(a)` r1 applies and r2's left
+/// side `d` does not meet it; at `c` neither left side meets it, so `{c}` is the end of a default
+/// run (its end.toml's `[default_end]`), which reads `one-value` of the `c` r1 wrote; a strict
+/// run stops at that count ([`assert_stops_at_end_count`]), its end.toml's end open on
+/// kk:t400-ctor-functional. c448 writes `A < B` and `B < M` only, and the closure's `A < M` puts
+/// `c` apart from r's left side `inj{A, M}(a)`, so the start `c` is final (its end.toml) in
+/// either mode, no rule writing it.
 #[test]
 fn a_symbol_in_the_injection_convention_is_apart_from_an_injection_into_its_sort() {
-    for case in ["c444-inj-ctor-apart", "c448-inj-ctor-chain"] {
-        let document = catalogue().join(format!("native/controls/{case}/kore-k.toml"));
-        let (text, start, module) = case_inputs(&document);
-        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-            match direct_record(&text, &module, &start, BUDGET, mode)
-                .unwrap()
-                .answer
-            {
-                DirectAnswer::Finals(finals) => {
-                    assert_eq!(printed(&finals), [compact("Lblc{}()")], "{case} {mode:?}");
-                }
-                other => panic!("{case} {mode:?}: {other:?}"),
-            }
+    let finals_of = |record: &DirectRecord, case: &str| match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), [compact("Lblc{}()")], "{case}");
         }
+        other => panic!("{case}: {other:?}"),
+    };
+    let case = "c444-inj-ctor-apart";
+    let default = control_record(case, ReadingModeArg::Default);
+    finals_of(&default, case);
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(
+        &control_record(case, ReadingModeArg::Strict),
+        VALUE_COUNT,
+        case,
+    );
+    let case = "c448-inj-ctor-chain";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = control_record(case, mode);
+        finals_of(&record, case);
+        assert!(record.readings.is_empty(), "{case}: {:?}", record.readings);
     }
 }
 
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
-/// finals.
+/// finals in a default run (a strict one stops at the count of the ends its rules wrote,
+/// [`assert_stops_at_end_count`]).
 #[test]
 fn a_module_the_text_lacks_is_refused_by_its_entry() {
     match answer(CONSTRUCTORS, "N", "Lbla{}()") {
@@ -1506,10 +1699,12 @@ fn a_module_the_text_lacks_is_refused_by_its_entry() {
         }
         other => panic!("{other:?}"),
     }
-    assert!(matches!(
-        answer(CONSTRUCTORS, "M", "Lbla{}()"),
-        DirectAnswer::Finals(_)
-    ));
+    let (strict, default) = strict_and_default(CONSTRUCTORS, "M", "Lbla{}()");
+    assert!(
+        matches!(default.answer, DirectAnswer::Finals(_)),
+        "{default:?}"
+    );
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
 }
 
 /// A start that is no valid pattern of the module's theory denotes no state to run from: the
@@ -1644,7 +1839,8 @@ fn a_run_past_the_depth_budget_is_exhausted() {
 
 /// A frontier wider than the breadth budget answers exhausted, whatever the host: the start's two
 /// successors under a budget of one state. The contrast, the same text and start under a budget
-/// of two, finishes with both.
+/// of two, finishes with both in a default run, reading `one-value` of the ends the rules wrote;
+/// a strict run stops at that count ([`assert_stops_at_end_count`]), not at the budget.
 #[test]
 fn a_run_past_the_breadth_budget_is_exhausted() {
     let narrow = Budget {
@@ -1659,8 +1855,12 @@ fn a_run_past_the_breadth_budget_is_exhausted() {
         max_breadth: 2,
         ..BUDGET
     };
+    let run = |mode| direct_record(CONSTRUCTORS, "M", "Lbla{}()", wide, mode).unwrap();
+    assert_stops_at_end_count(&run(ReadingModeArg::Strict), VALUE_COUNT, "wide strict");
+    let default = run(ReadingModeArg::Default);
+    assert_eq!(default.readings, [ONE_VALUE]);
     assert!(matches!(
-        direct_answer(CONSTRUCTORS, "M", "Lbla{}()", wide).unwrap(),
+        default.answer,
         DirectAnswer::Finals(ref finals) if finals.len() == 2
     ));
 }
@@ -1705,8 +1905,11 @@ fn compile(source: &str, program: &str) -> (String, String) {
 
 /// A strict run stopped at an open point (chrChar of a surrogate's number, the parameter
 /// string-surrogate-code-points) answers the strict-stop ticket, never `open`: krust does not
-/// run the readings to compare their ends. The contrast, chrChar inside its range, answers
-/// finals. Moved: the stop was chrChar off its range, kk:t174's former row; settled, it has no
+/// run the readings to compare their ends. The contrast, chrChar inside its range, asks no
+/// string point: a default run answers finals, reading the pair of the `done(..)` its rule wrote,
+/// and a strict run stops at that count instead ([`assert_stops_at_end_count`]; moved by the
+/// end site's ruling, a8 2026-12-02). Moved: the stop was chrChar off its range, kk:t174's
+/// former row; settled, it has no
 /// value and the strict run stops at the step's rule-blocks-with-undefined-result instead
 /// (cause: CHRROWS).
 #[test]
@@ -1731,9 +1934,13 @@ fn a_strict_stop_is_unsupported_until_the_readings_are_compared() {
         other => panic!("{other:?}"),
     }
     let (definition, start) = compile(HOOKS, "chr(65)");
+    let (strict, default) = strict_and_default(&definition, "MAIN", &start);
     assert!(
-        matches!(answer(&definition, "MAIN", &start), DirectAnswer::Finals(ref finals) if finals.len() == 1)
+        matches!(default.answer, DirectAnswer::Finals(ref finals) if finals.len() == 1),
+        "{default:?}"
     );
+    assert_eq!(default.readings, ONE_VALUE_PAIR);
+    assert_stops_at_end_pair(&strict, "chr(65) strict");
 }
 
 /// A search response over JSON values, its states and entries as given.
@@ -2069,7 +2276,9 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 /// rule-blocks-with-undefined-result at the step that writes chrChar(-1), which has no value,
 /// kk:t174 settled; string-surrogate-code-points' default `scalar-values-only` at chrChar(55296))
 /// and a strict run record none, and the document writes `picks` as `[]`. A find from a
-/// negative index searches from 0 and reads no row. Moved: chrChar(-1) also recorded kk:t174's
+/// negative index searches from 0 and reads no row of its own; its end, the `doneI(0)` its rule
+/// wrote, records the decided pair of that constructor's count (ruling a8, 2026-12-02), and no
+/// pick. Moved: chrChar(-1) also recorded kk:t174's
 /// former row's `no-value`, and chrChar(55296) kk:t712's former row's (cause: CHRROWS). Moved:
 /// chrChar(55296) recorded the pick `no-value` and
 /// find(-1) the pick `from-start` of find-negative-index; the first is now the row's default,
@@ -2109,7 +2318,7 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
                 "kk:t802-string-surrogate-characters#scalar-values-only",
             ][..],
         ),
-        ("find(-1)", &[][..]),
+        ("find(-1)", &ONE_VALUE_PAIR[..]),
     ] {
         let (definition, start) = compile(PICKS, program);
         let decided =
@@ -2322,12 +2531,16 @@ fn a_final_that_fails_the_shape_is_a_defect() {
 /// A run from a start with a variable, whose one rule applies only where `X` is `a`, ends in
 /// conditioned finals (the untaken branch keeps `f(X)` under the condition that the rule's left
 /// side does not hold): krust answers them, in normal form, where it answered `unsupported`
-/// before.
+/// before. The finals are a default run's, which reads `one-value` of the `b` the rule wrote; a
+/// strict run stops at that count ([`assert_stops_at_end_count`]).
 #[test]
 fn a_symbolic_run_answers_its_end_in_normal_form() {
     let definition = parse_definition(SYMBOLIC).unwrap();
     let laws = CollectionLaws::of(&definition);
-    match answer(SYMBOLIC, "M", "Lblf{}(X:SortS{})") {
+    let (strict, default) = strict_and_default(SYMBOLIC, "M", "Lblf{}(X:SortS{})");
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
+    assert_eq!(default.readings, [ONE_VALUE]);
+    match default.answer {
         DirectAnswer::Finals(finals) => {
             assert!(
                 finals
@@ -2372,13 +2585,17 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
         assert!(record.picks.is_empty(), "{mode:?}");
         let document = record.document().unwrap();
         assert_eq!(document.parameter, None);
+        assert_eq!(document.parameters, None);
 
         let other = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block";
         let record =
             direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[other]).unwrap();
         match &record.answer {
-            DirectAnswer::CouldNotApply { parameter, cause } => {
-                assert_eq!(parameter, "rule-blocks-with-undefined-result");
+            DirectAnswer::CouldNotApply { points, cause } => {
+                assert_eq!(
+                    *points,
+                    OpenPointNames::One("rule-blocks-with-undefined-result".to_owned())
+                );
                 assert!(cause.contains(other), "{cause}");
             }
             answer => panic!("{answer:?}"),
@@ -2390,6 +2607,7 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
             document["parameter"],
             json!("rule-blocks-with-undefined-result")
         );
+        assert!(document.get("parameters").is_none(), "{document}");
 
         for malformed in [
             &["kk:t03-applied-rule-blocks#no-such-reading"][..],
@@ -2423,25 +2641,23 @@ endmodule []
 /// `hasDomainValues{}()`: kk:t405-hook-attribute [ruling.kore] (3) keys the sort convention on the
 /// hook attribute alone, and KORE's validity conditions name no attribute
 /// (kk:t440-hookless-token-dv (2)). So `\dv{SortN{}}("07")` in the text is the integer 7, its
-/// canonical text `7`, and the run answers finals; before, the load refused the text for the
-/// missing attribute. A start that writes such a literal is read too. The contrast: a `\dv` of a
-/// sort with neither attribute is still refused at the start.
+/// canonical text `7`, and a default run answers finals, reading `one-value` of the `c(..)` its
+/// rule wrote (a strict run stops at that count, [`assert_stops_at_end_count`]); before, the
+/// load refused the text for the missing attribute. A start that writes such a literal is read
+/// too, and is its own end in either mode. The contrast: a `\dv` of a sort with neither
+/// attribute is still refused at the start.
 #[test]
 fn a_domain_value_at_a_sort_hooked_alone_is_its_hooks_value() {
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match direct_record(HOOK_ALONE, "M", "Lblgo{}()", BUDGET, mode)
-            .unwrap()
-            .answer
-        {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(
-                    printed(&finals),
-                    [compact(r#"Lblc{}(\dv{SortN{}}("7"))"#)],
-                    "{mode:?}"
-                );
-            }
-            other => panic!("{mode:?}: {other:?}"),
+    let (strict, default) = strict_and_default(HOOK_ALONE, "M", "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), [compact(r#"Lblc{}(\dv{SortN{}}("7"))"#)]);
         }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(default.readings, [ONE_VALUE]);
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
         let start = r#"Lblc{}(\dv{SortN{}}("5"))"#;
         match direct_record(HOOK_ALONE, "M", start, BUDGET, mode)
             .unwrap()
@@ -2530,21 +2746,24 @@ fn control_default_mode_finals(control: &str) -> Vec<String> {
 /// `SortF`, the declared result sort. Before, the readers read a Float only at `SortFloat`, so
 /// both runs of both controls answered `KK-KRUST-L3-HOOK`.
 ///
-/// c510's four results are exact data, its one end in both modes. c505's `0.1 + 0.2` is inexact,
+/// c510's four results are exact data, its end in a default run, which reads the pair of the
+/// `c(..)` its rule wrote (`c` is written `functional{}()` too); a strict run stops at that count
+/// ([`assert_stops_at_end_count`]). c505's `0.1 + 0.2` is inexact,
 /// the open point float-inexact-arithmetic-rounding: a default-mode run records `nearest-even`
 /// and ends in end.toml's `[default_end]`; a strict run stops there, its end being open on
 /// kk:t804-float-inexact-arithmetic.
 #[test]
 fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
     let control = "c510-floatslice-arith-exact";
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
-            }
-            other => panic!("{control} {mode:?}: {other:?}"),
+    let default = control_record(control, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_mode_finals(control));
         }
+        other => panic!("{control} default: {other:?}"),
     }
+    assert_eq!(default.readings, ONE_VALUE_PAIR);
+    assert_stops_at_end_pair(&control_record(control, ReadingModeArg::Strict), control);
     let control = "c505-floatslice-t140-inexact-sum";
     let record = control_record(control, ReadingModeArg::Default);
     match &record.answer {
@@ -2693,6 +2912,25 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
     })
 }
 
+/// The entries end.toml's one `[[end]]` states `control`'s strict end open on (its `open`, a
+/// string or a list of them); empty where the end is decided.
+fn control_open_entries(control: &str) -> Vec<String> {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    match end["end"].as_array().unwrap()[0].get("open") {
+        None => Vec::new(),
+        Some(toml::Value::String(entry)) => vec![entry.clone()],
+        Some(toml::Value::Array(entries)) => entries
+            .iter()
+            .map(|entry| entry.as_str().unwrap().to_owned())
+            .collect(),
+        Some(other) => panic!("{control}: open {other:?}"),
+    }
+}
+
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
 /// application
@@ -2702,6 +2940,13 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 /// and ends in `[default_end]`, the application's definedness the condition of its final; a
 /// strict run stops there. Moved: before, krust gave IEEE 754's NaN at floor, round, root, max
 /// and min, and refused exponent, log, exp and atan2 as hooks with no evaluator.
+///
+/// Which point a strict end is open on is read from end.toml's `[[end]] open`, not inferred from
+/// its finals' absence: an end open on kk:t400-ctor-functional (the count of the constructor term
+/// a rule wrote, T400-END) is not t468's. There a default-mode run records t400's `one-value`
+/// and ends in `[default_end]`'s finals, and a strict run stops at t400's point,
+/// constructor-term-value-count. Moved: c3488's end was decided (cause: KRS T400K3 0aebe06592
+/// opened c3488 on t400).
 ///
 /// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
 /// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
@@ -2730,12 +2975,25 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3932-floatnan3-root-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
+        let open = control_open_entries(control);
+        let open_on = |entry: &str| open.iter().any(|open| open == entry);
+        let (on_rest, on_count) = (
+            open_on("kk:t468-rand-uuid-results"),
+            open_on("kk:t400-ctor-functional"),
+        );
+        assert!(
+            open.iter().all(|entry| {
+                entry == "kk:t468-rand-uuid-results" || entry == "kk:t400-ctor-functional"
+            }),
+            "{control}: open {open:?}"
+        );
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
             let rest = record
                 .readings
                 .iter()
                 .any(|taken| taken == "kk:t468-rand-uuid-results#rest");
+            let one_value = record.readings.iter().any(|taken| taken == ONE_VALUE);
             match (control_end_in(control, mode), record.answer) {
                 (Some(expected), DirectAnswer::Finals(finals)) => {
                     // The finals are compared by count: krust writes each Float literal in its
@@ -2748,8 +3006,10 @@ fn floatnan_controls_reach_their_declaration_readings() {
                         "{control} {mode:?}: {:?} against {expected:?}",
                         printed(&finals)
                     );
-                    let open = control_end_in(control, ReadingModeArg::Strict).is_none();
-                    assert_eq!(rest, open, "{control} {mode:?}: {:?}", record.readings);
+                    assert_eq!(rest, on_rest, "{control} {mode:?}: {:?}", record.readings);
+                    if on_count {
+                        assert!(one_value, "{control} {mode:?}: {:?}", record.readings);
+                    }
                     // Under rest the final is conditioned on the application's definedness: an
                     // `\and` one of whose operands is a `\ceil`, as end.toml's.
                     if rest {
@@ -2767,10 +3027,20 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 }
                 (None, DirectAnswer::Unsupported { ticket, cause }) => {
                     assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-                    assert!(
-                        cause.contains("random-and-uuid-results"),
-                        "{control}: {cause}"
-                    );
+                    // The stop names the point the end is open on: t468's, or t400's count
+                    // (beside t397's where the constructor is written `functional{}()` too).
+                    if on_count {
+                        assert!(
+                            cause.contains(VALUE_COUNT)
+                                && !cause.contains("random-and-uuid-results"),
+                            "{control}: {cause}"
+                        );
+                    } else {
+                        assert!(
+                            on_rest && cause.contains("random-and-uuid-results"),
+                            "{control}: {cause}"
+                        );
+                    }
                 }
                 (expected, other) => panic!("{control} {mode:?}: {other:?}, end {expected:?}"),
             }
@@ -3196,7 +3466,16 @@ fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
+    // `k` is written `functional{}()` too, so its at most one value rests on the pair, t400's
+    // `one-value` or t397's `functional-axiom`, either sufficing (ruling a8, 2026-12-02: the
+    // pair at every site asking t400's at-most part): a default run records both.
+    assert_eq!(
+        default.readings,
+        [
+            "kk:t397-functional-attribute-alone#functional-axiom",
+            "kk:t400-ctor-functional#one-value"
+        ]
+    );
     match control_record(control, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
@@ -3232,72 +3511,73 @@ endmodule []
 /// `KEQUAL.ne` of two different sequences at `(K, K) : B`, `B` hooked `BOOL.Bool`. The values
 /// `false` and `true` are Booleans, elements of `B`, and stand at the declared sort
 /// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
-/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments.
+/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in a
+/// default run, which reads the pair of the `d(..)` its rule wrote (`d` is written
+/// `functional{}()`). A strict run stops there at both points of the pair together
+/// ([`assert_stops_at_end_pair`]).
 #[test]
 fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode)
-            .unwrap()
-            .answer
-        {
-            DirectAnswer::Finals(finals) => assert_eq!(
-                printed(&finals),
-                [compact(
-                    r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
-                )],
-                "{mode:?}"
-            ),
-            other => panic!("{mode:?}: {other:?}"),
-        }
+    let (strict, default) = strict_and_default(KEQ_CTORS_APART, "M", "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(finals),
+            [compact(
+                r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
+            )]
+        ),
+        other => panic!("{other:?}"),
     }
+    assert_eq!(default.readings, ONE_VALUE_PAIR);
+    assert_stops_at_end_pair(&strict, "strict");
 }
 
 /// c57-h3-keq-literals-apart: `KEQUAL.eq` and `KEQUAL.ne` of `kseq(k(7), dotk)` and
 /// `kseq(k(8), dotk)` at `(K, K) : B`. The two literals of `N`, a sort hooked `INT.Int` alone, are
 /// different integers and so apart (kk:t405-hook-attribute [ruling.kore] (3)); `k` and `kseq` are
 /// one way by written facts, which carry that apartness up to the sequences. The default-mode end
-/// is end.toml's `c(false, true)`. Where end.toml's strict end is open on kk:t400-ctor-functional
-/// (the final's `c(..)` reaching one element in one model and two in another, t400's
-/// at-least-one), krust's strict run still answers the default's finals, recording no reading
-/// of constructor-term-value-count there. An ordinary step does not ask the count (ruling a8,
-/// which sites ask t400): the end it writes is the same under both readings, and a `false`
-/// equality is no decision by identity. This pins that answer. Whether the end, read as a single
-/// end, is a site that asks is left to a8.
+/// is end.toml's `c(false, true)`, read by a default run as `one-value` of the `c(..)` its rule
+/// wrote. end.toml's strict end is open on kk:t400-ctor-functional (the final's `c(..)` reaching
+/// one element in one model and two in another, t400's at-least-one). An ordinary step does not
+/// ask the count (ruling a8, which sites ask t400: the end it writes is the same under both
+/// readings, and a `false` equality is no decision by identity), but the end does: a8 ruled
+/// (2026-12-02) that the strict end at a rule-written, t400-selected constructor is the stop at
+/// its count, so the strict run stops there ([`assert_stops_at_end_count`]).
 #[test]
 fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
-    let control = "c57-h3-keq-literals-apart";
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(
-                    printed(&finals),
-                    control_default_mode_finals(control),
-                    "{mode:?}"
-                );
-            }
-            other => panic!("{mode:?}: {other:?}"),
-        }
-    }
+    end_at_a_rule_written_constructor("c57-h3-keq-literals-apart");
 }
 
 /// c58-h3-keq-ctors-apart: `KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)`, where the text writes
 /// that `a` and `b` are apart and that `kseq` is one way, so the sequences are different elements.
-/// The default-mode end is end.toml's `c(false)`; the strict run answers it too, as at c57.
+/// The default-mode end is end.toml's `c(false)`; the strict run stops at the count of the `c(..)`
+/// its rule wrote, as at c57.
 #[test]
 fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
-    let control = "c58-h3-keq-ctors-apart";
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(
-                    printed(&finals),
-                    control_default_mode_finals(control),
-                    "{mode:?}"
-                );
-            }
-            other => panic!("{mode:?}: {other:?}"),
+    end_at_a_rule_written_constructor("c58-h3-keq-ctors-apart");
+}
+
+/// The native control `control`'s default run ends in end.toml's finals for a default-mode run,
+/// reading `one-value` alone, and its strict run stops at the count of the end its rule wrote
+/// ([`assert_stops_at_end_count`]).
+#[track_caller]
+fn end_at_a_rule_written_constructor(control: &str) {
+    let default = control_record(control, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_mode_finals(control),
+                "{control}"
+            );
         }
+        other => panic!("{control}: {other:?}"),
     }
+    assert_eq!(default.readings, [ONE_VALUE], "{control}");
+    assert_stops_at_end_count(
+        &control_record(control, ReadingModeArg::Strict),
+        VALUE_COUNT,
+        control,
+    );
 }
 
 // c58-h3-keq-ctors-apart without its fact that `a` and `b` are apart: some models make them one
@@ -3444,14 +3724,21 @@ fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
 /// the disagreement was spelling alone, which SCHEMA.md 2.3 ("What stays out") leaves to the
 /// writers. krust now writes a final's Float `\dv`s in kore.k's spelling
 /// (`direct_answer::normal_end`, stage 2), as the Haskell and LLVM legs do, and each pinned mode's
-/// end is end.toml's (`control_end_in`): c326 and c932 in both modes, the t142 pair in the
-/// default mode, its `[default_end]`.
+/// end is end.toml's (`control_end_in`): c932 in both modes, c326 and the t142 pair in the
+/// default mode (the pair's `[default_end]`). A strict run of c326 stops at the count of the
+/// `c(..)` its rule wrote ([`assert_stops_at_end_count`]).
 #[test]
 fn float_controls_answer_their_values_in_kore_ks_spelling() {
     let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
     let default = [ReadingModeArg::Default];
+    let control = "c326-floatslice-host-values";
+    assert_stops_at_end_count(
+        &control_record(control, ReadingModeArg::Strict),
+        VALUE_COUNT,
+        control,
+    );
     for (control, modes) in [
-        ("c326-floatslice-host-values", &both[..]),
+        (control, &default[..]),
         ("c932-kdnank-nan-spelling-map", &both[..]),
         ("c327-floatslice-t142-int2float-inexact", &default[..]),
         ("c1756-kdfollowa-t142-int2float-down", &default[..]),
@@ -3472,30 +3759,30 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
 /// c323-floatslice-host-format: `go => c(abs(1.5p20x8))`, a Float of the format p20x8, 20 bits
 /// of precision and 8 of exponent (domains.md:1484-1490). 3/2 is `1.1` in binary, a datum of
 /// every format of precision at least 2, so the literal's value is 3/2 and `absFloat` of it is
-/// 3/2 (domains.md:1578), a number, which reads no Float open point: both modes end in the one
-/// final `c` of 3/2 in p20x8, written in kore.k's one spelling. krust computes the exact
+/// 3/2 (domains.md:1578), a number, which reads no Float open point: a default run ends in the
+/// one final `c` of 3/2 in p20x8, written in kore.k's one spelling, reading only the pair of the
+/// `c(..)` its rule wrote; a strict run stops at that count ([`assert_stops_at_end_count`]), no
+/// Float point before it. krust computes the exact
 /// operations at every format whose fields are at least 2, so this is the end end.toml's argument
-/// names for a host that computes the format; end.toml still states the ticket kore.k's run
-/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+/// names for a host that computes the format; end.toml's strict end is open on {t397, t400} and
+/// its [default_end] is this final; kore.k's run answers the FLOAT-FORMAT ticket under FLOW's
+/// expectation waiver, since kore.k calls its host at binary32 and binary64 alone
+/// (`ticketFloatFormat`).
 #[test]
 fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
     let control = "c323-floatslice-host-format";
     let expected = vec![compact(r#"Lblc{}(\dv{SortF{}}("1.5p20x8"))"#)];
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        let record = control_record(control, mode);
-        match &record.answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(finals), expected, "{control} {mode:?}");
-            }
-            other => panic!("{control} {mode:?}: {other:?}"),
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), expected, "{control}");
         }
-        // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands'.
-        assert!(
-            !record.readings.iter().any(|taken| taken.contains("t143")),
-            "{control} {mode:?}: {:?}",
-            record.readings
-        );
+        other => panic!("{control}: {other:?}"),
     }
+    // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands':
+    // the run reads none of them.
+    assert_eq!(record.readings, ONE_VALUE_PAIR, "{control}");
+    assert_stops_at_end_pair(&control_record(control, ReadingModeArg::Strict), control);
 }
 
 /// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
@@ -3522,9 +3809,11 @@ fn control_finals_by_value(control: &str, finals: &[String]) -> Vec<String> {
 
 /// The KDFLOAT8 and KDFLOAT10 controls, whose finals hold a Float literal above range:
 /// c831's `1.0e39f` and `-1.0e309`, c833's `1.0e39f` and c836's binary32 threshold T itself. Each
-/// literal is one element, held as written (end.toml), and no hook reads it, so the end is the
-/// c-term (d-term) of the literals in both modes for c831 and c836, and in the default mode for
-/// c833, whose strict end is open on kk:t90-float-literal-forms (whether 1.0e39f is 1.0f).
+/// literal is one element, held as written (end.toml), and no hook reads it, so the end of a
+/// default run is the c-term (d-term) of the literals, reading the pair of the term its rule
+/// wrote. A strict run of c831 and c836 stops at that count ([`assert_stops_at_end_count`]);
+/// c833's stops before it, its strict end open on kk:t90-float-literal-forms (whether 1.0e39f is
+/// 1.0f).
 ///
 /// krust writes such a literal in kore.k's spelling of its rational (`direct_answer::normal_end`,
 /// k-rust-a8's ruling of 2026-11-30): the exact decimal, unrounded, and `pNxM`, which every
@@ -3545,29 +3834,36 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
     ));
     let c836 = compact(&format!("Lblc{{}}(\\dv{{SortF{{}}}}(\"{threshold}\"))"));
     let c833 = compact(&format!("Lbld{{}}(\\dv{{SortF{{}}}}(\"{e39}\"))"));
-    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
-    let default = [ReadingModeArg::Default];
-    for (control, modes, expected) in [
-        ("c831-kdfloat8-range-one-value", &both[..], &c831),
-        ("c836-kdfloat10-threshold-one-value", &both[..], &c836),
-        ("c833-kdfloat8-range-match-number", &default[..], &c833),
+    for (control, expected) in [
+        ("c831-kdfloat8-range-one-value", &c831),
+        ("c836-kdfloat10-threshold-one-value", &c836),
+        ("c833-kdfloat8-range-match-number", &c833),
     ] {
-        for &mode in modes {
-            let stated = control_end_in(control, mode)
-                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
-            match control_record(control, mode).answer {
-                DirectAnswer::Finals(finals) => {
-                    let finals = printed(&finals);
-                    assert_eq!(finals, std::slice::from_ref(expected), "{control} {mode:?}");
-                    assert_eq!(
-                        control_finals_by_value(control, &finals),
-                        control_finals_by_value(control, &stated),
-                        "{control} {mode:?}"
-                    );
-                }
-                other => panic!("{control} {mode:?}: {other:?}"),
+        let mode = ReadingModeArg::Default;
+        let stated = control_end_in(control, mode)
+            .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                let finals = printed(&finals);
+                assert_eq!(finals, std::slice::from_ref(expected), "{control} {mode:?}");
+                assert_eq!(
+                    control_finals_by_value(control, &finals),
+                    control_finals_by_value(control, &stated),
+                    "{control} {mode:?}"
+                );
             }
+            other => panic!("{control} {mode:?}: {other:?}"),
         }
+    }
+    for control in [
+        "c831-kdfloat8-range-one-value",
+        "c836-kdfloat10-threshold-one-value",
+    ] {
+        assert_stops_at_end_count(
+            &control_record(control, ReadingModeArg::Strict),
+            VALUE_COUNT,
+            control,
+        );
     }
     match control_record("c833-kdfloat8-range-match-number", ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {

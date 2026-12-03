@@ -1812,10 +1812,15 @@ impl<'a> BaselineRunner<'a> {
         // (`crate::report::census_clause`): the leaf's `SearchFailureOutput::OpenPoint` cause.
         let mut open_points = BTreeMap::new();
         for leaf in leaves {
-            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
-                &leaf.cause
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter,
+                parameters,
+                ..
+            }) = &leaf.cause
             {
-                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+                let names =
+                    k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref());
+                *open_points.entry(names.join(", ")).or_insert(0) += 1;
             }
         }
         let open = crate::report::open_point_clause(&open_points);

@@ -830,7 +830,7 @@ fn a_failing_equality_with_true_at_an_unhooked_sort_bool_rests_on_hookless_apart
         Ok(Predicate::False),
         "strict: no reading decides it"
     );
-    assert_eq!(opened, Some(point), "strict: {decided:?}");
+    assert_eq!(opened, Some(point.into()), "strict: {decided:?}");
     assert_eq!(readings, []);
     let (decided, opened, readings) = decide_in(ReadingMode::Default, &failing);
     assert_eq!(decided, Ok(Predicate::False));

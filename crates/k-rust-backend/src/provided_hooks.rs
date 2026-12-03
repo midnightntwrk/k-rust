@@ -496,7 +496,7 @@ mod tests {
             let _ = Totality::RestsOnFunctionalAttribute.read();
             assert_eq!(
                 scope.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         // Unasked, the defined unspecified result is recorded: exempt only under the reading

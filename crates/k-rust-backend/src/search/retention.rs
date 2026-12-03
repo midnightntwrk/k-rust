@@ -21,9 +21,9 @@ use super::{
 use crate::{
     builtin::BuiltinEffect,
     definition::BackendDefinition,
-    diagnostic::BackendDiagnostic,
+    diagnostic::{BackendDiagnostic, extend_distinct},
     fresh::{RequestNames, SolutionKey},
-    rewrite::Pattern,
+    rewrite::{OwedCount, Pattern, ask_owed_count},
     smt::SmtSolver,
     stop::StopCause,
     transition::{ObservationLog, ObservationOptions},
@@ -119,19 +119,31 @@ pub(super) fn remaining<F: Frontier + ?Sized>(
 
 /// When `frontier` holds more than `max_breadth` states, drain it, unexplored, into one
 /// [`IncompleteSearch::BreadthBound`] entry and return the token; `None` otherwise.
+/// `materialize` gives each state with the count its path owes (`rewrite::OwedCount`), read
+/// beside the term the entry reports: each frontier state claims that term's elements are
+/// reached, so each asks it as a depth-bound entry does ([`bound_state`]; ruling a8,
+/// 2026-12-02), the token minted whatever the answers.
 #[must_use]
 pub(super) fn breadth_exceeded<T>(
     frontier: &mut VecDeque<T>,
     incomplete: &mut Vec<IncompleteSearch>,
     max_breadth: Option<usize>,
-    materialize: impl FnMut(T) -> SearchState,
+    mut materialize: impl FnMut(T) -> (SearchState, Option<OwedCount>),
 ) -> Option<BreadthExceeded> {
     if !max_breadth.is_some_and(|bound| frontier.len() > bound) {
         return None;
     }
-    incomplete.push(IncompleteSearch::BreadthBound(
-        frontier.drain(..).map(materialize).collect(),
-    ));
+    let mut states = Vec::with_capacity(frontier.len());
+    let mut open = Vec::new();
+    for queued in frontier.drain(..) {
+        let (state, owed) = materialize(queued);
+        let (state, reason) = bound_state(state, owed.as_ref());
+        if let Some(reason) = reason {
+            open.push((states.len(), reason));
+        }
+        states.push(state);
+    }
+    incomplete.push(IncompleteSearch::BreadthBound { states, open });
     Some(BreadthExceeded(()))
 }
 
@@ -161,20 +173,52 @@ pub(super) enum StateRetention {
 ///
 /// A result dropped as a duplicate gives its path facts (`crate::path_facts`) to the result kept
 /// for its key ([`union_path_facts`]): it is dropped anyway, so this changes no result but the
-/// kept one's marks. Returns, with the retention, the index in `states` of the result that
-/// holds `state`'s path: its own, or the one kept for its key.
+/// kept one's marks.
+///
+/// A new result claims that each element of its pattern is a reached state, and a result bound
+/// reached here (`max_results`) counts the retained patterns as states: both rest on how many
+/// elements the selected applications its path's steps introduced denote (`owed`,
+/// `rewrite::OwedCount`), which is asked before the result is retained
+/// (`rewrite::ask_owed_count`). A default-mode search records the reading on the result; a
+/// strict one with no named reading retains no result here, and reports the state instead as an
+/// [`IncompleteSearch::Indeterminate`] entry at the open point, so that the bound counts only
+/// results whose count is answered; work no search answers with retains it as it is. A
+/// duplicate asks nothing: the result kept for its key already makes its claim, which rests on
+/// the kept one's path alone.
+///
+/// `by_bound` holds where the state is a result only because the depth bound stops it (a
+/// `Final` search's state at the bound, `SearchType::Final`): its claim is then the one its
+/// depth-bound entry makes, a limit the user asked for, and a strict stop is reported on that
+/// entry ([`depth_bound_entry`]) rather than as an `Indeterminate` entry of its own.
+///
+/// Returns, with the retention, the index in `states` of the result that holds `state`'s path:
+/// its own, or the one kept for its key; `None` where it was not retained.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn retain_state_result(
     states: &mut Vec<SearchState>,
     retained: &mut HashMap<Pattern, usize>,
+    incomplete: &mut Vec<IncompleteSearch>,
     request: &RequestNames,
-    state: SearchState,
+    mut state: SearchState,
+    owed: Option<&OwedCount>,
+    by_bound: bool,
     max_results: Option<usize>,
     pattern_bound_reached: &mut impl FnMut(&SearchState) -> bool,
-) -> (StateRetention, usize) {
+) -> (StateRetention, Option<usize>) {
     let key = request.state_key(&state.pattern);
     if let Some(&index) = retained.get(&key) {
         union_path_facts(&mut states[index].diagnostics, &state.diagnostics);
-        return (StateRetention::Continue, index);
+        return (StateRetention::Continue, Some(index));
+    }
+    if let Some(owed) = owed {
+        let (stopped, facts) = ask_owed_count(owed);
+        extend_distinct(&mut state.diagnostics, &facts);
+        if let Some(reason) = stopped {
+            if !by_bound {
+                incomplete.push(IncompleteSearch::Indeterminate { state, reason });
+            }
+            return (StateRetention::Continue, None);
+        }
     }
     let index = states.len();
     retained.insert(key, index);
@@ -187,7 +231,36 @@ pub(super) fn retain_state_result(
     } else {
         StateRetention::Continue
     };
-    (retention, index)
+    (retention, Some(index))
+}
+
+/// The entry of `state`, reached at the depth bound, which `owed` its path owes
+/// (`rewrite::OwedCount`). The entry reports the term the state reached, so it claims what a
+/// final result claims, that after its depth's steps the configuration is that term's elements
+/// (as `krun --depth N` reports it), which rests on the count (ruling a8, 2026-12-02: every
+/// depth-bound entry asks, as a result does), asked by [`bound_state`]. The search hit the
+/// bound the user asked for, so the entry stays a depth-bound one whatever the answer: a
+/// strict search's open point is carried on it (`IncompleteSearch::DepthBound::open`), never
+/// turned into a failure of its own.
+pub(super) fn depth_bound_entry(state: SearchState, owed: Option<&OwedCount>) -> IncompleteSearch {
+    let (state, open) = bound_state(state, owed);
+    IncompleteSearch::DepthBound { state, open }
+}
+
+/// Ask `owed`, the count the path of `state`, a state a bound left unexplored, owes, where the
+/// bound's entry reports the state's term (`rewrite::ask_owed_count`): a default-mode search
+/// records the reading on the state; a strict one with no named reading returns the open point
+/// its claim stopped at; work no search answers with takes the state as it is.
+pub(super) fn bound_state(
+    mut state: SearchState,
+    owed: Option<&OwedCount>,
+) -> (SearchState, Option<super::IndeterminateReason>) {
+    let Some(owed) = owed else {
+        return (state, None);
+    };
+    let (stopped, facts) = ask_owed_count(owed);
+    extend_distinct(&mut state.diagnostics, &facts);
+    (state, stopped)
 }
 
 /// Add the path facts among `diagnostics` (`BackendDiagnostic::is_path_fact`), those
@@ -214,6 +287,11 @@ pub(super) enum WitnessRetention {
     Further(FurtherResult),
     /// The caller's collector reached its own bound on this witness.
     PatternBound,
+    /// The witness's claim rests on a count its path owes and stopped at the open point: no
+    /// witness was retained, and the path's state is reported as an
+    /// [`IncompleteSearch::Indeterminate`] entry at the point, or, for a witness only the depth
+    /// bound selects, on its depth-bound entry ([`retain_state_result`]'s `by_bound`).
+    Open,
     /// The witness's externalisation stopped with this cause, published as the path's `Stopped`
     /// entry; no witness was retained.
     Stopped(StopCause),
@@ -229,12 +307,14 @@ pub(super) enum WitnessRetention {
 ///
 /// The witness is externalised in the simplifier's normal form (`externalise_result`); an
 /// empty witness is not retained, a failed simplification is reported as incomplete, and a
-/// stopped one is reported as the path's `Stopped` entry.
+/// stopped one is reported as the path's `Stopped` entry. `by_bound` is as for
+/// [`retain_state_result`].
 #[allow(clippy::too_many_arguments)]
 pub(super) fn retain_witness(
     definition: &BackendDefinition,
     witnesses: &mut Vec<PathWitness>,
     path: &PathSearchState,
+    by_bound: bool,
     options: &SearchOptions,
     solver: &dyn SmtSolver,
     effects: &mut Vec<BuiltinEffect>,
@@ -267,7 +347,21 @@ pub(super) fn retain_witness(
         Ok(externalised) => externalised,
         Err(cause) => return WitnessRetention::Stopped(cause),
     };
-    if let Some(state) = externalised {
+    if let Some(mut state) = externalised {
+        // A witness claims that each element of its pattern is reached along its path, which
+        // rests on the count its path owes, asked as for a state result
+        // ([`retain_state_result`]): a strict search with no named reading retains no witness
+        // here and reports the path's state at the open point instead.
+        if let Some(owed) = path.owed.owed.as_ref() {
+            let (stopped, facts) = ask_owed_count(owed);
+            extend_distinct(&mut state.diagnostics, &facts);
+            if let Some(reason) = stopped {
+                if !by_bound {
+                    incomplete.push(IncompleteSearch::Indeterminate { state, reason });
+                }
+                return WitnessRetention::Open;
+            }
+        }
         let witness = PathWitness {
             id: path.id.to_vec(),
             pattern: state.pattern,
