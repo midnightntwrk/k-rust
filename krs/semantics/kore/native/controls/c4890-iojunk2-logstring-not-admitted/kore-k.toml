@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4890-iojunk2-logstring-not-admitted.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. K and KItem declared by those names; String declared with hook{}("STRING.String"); kseq at
+#   (KItem, K) : K and dotk at () : K (kk:t104-kseq-attributes); a and b, two constant constructors at
+#   KItem; go and d, two constant constructors at S; the text K-shaped (each constructor one value,
+#   injective, no confusion, and the no-junk axioms of S, K and KItem); lg with hook{}("IO.logString") at
+#   (String) : K, #log's signature (domains.md:2678), and tr with hook{}("IO.traceTerm") at (KItem) : K,
+#   #trace's (domains.md:2689), each function{}() and total{}() with the functional axiom kompile writes
+#   for a symbol declared total; and the one rewrite axiom go => d. No sentence applies lg or tr but its
+#   functional axiom. The start is go.
+#   The hooks' values. tr(I) is .K, dotk{}(), at every KItem (kk:t740-io-logtofile-trace-unit (3),
+#   settled). lg(S) is one K at every string that no sentence names: .K is stated of #logToFile and of
+#   #trace, not of #log (kk:t524-io-log-string, settled). So the text has models: K's carrier the finite
+#   sequences of KItem's two elements, KItem = {a, b}, S = {go, d}, tr everywhere dotk's value, lg at each
+#   string any one element of K (dotk's value, say); each axiom holds there, the functional axioms
+#   included.
+#   The end. In every model go and d are two elements (one value each, apart). go's one rewrite axiom
+#   has no requires and no competitor, so it applies at go and gives d (kk:t02-step-successors); no
+#   rewrite axiom's left side is d, so d is final (kk:t06-final-configuration). The end is {d}, strict.
+#   What this control checks. kore.k's whole-text check admits a hook at K's no-junk sort only where a
+#   settled entry states its value at every argument as an element the generators build (rule
+#   iojunk2-hook-value-admitted, k-rust-a8's ruling Q66): tr is admitted (t740, .K = dotk{}(), a generator
+#   of K's sentence), lg is not (t524 states no value). So lg is an over-count of K's sentence and kore.k
+#   answers a KK-WHOLETEXT-NOJUNK ticket (a waiver, native/FLOW.toml): the admission does not reach a hook
+#   no settled entry states. A rule that re-chose lg's unnamed value within the generators' image, as
+#   NJCOUNT does for the hooks rule njcount-kept-hook keeps, would reach {d}; no such rule takes
+#   IO.logString now.
+
+[inputs]
+DEF = { "$file" = "c4890-iojunk2-logstring-not-admitted.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4890-IOJUNK2-LOGSTRING-NOT-ADMITTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

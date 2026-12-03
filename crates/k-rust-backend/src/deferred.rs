@@ -1662,6 +1662,13 @@ fn ceil_equation_decision(
         }
         // The instance's condition is decided below (`crate::coverage`); an outcome from
         // it uses the equation.
+        // A ceil claim at a hooked symbol, in a definedness decision's walk, is used only at an
+        // instance binding each set variable to at most one element
+        // (`definedness::check_ceil_claim_instance`), recorded where it decides.
+        let claim = crate::definedness::check_ceil_claim_instance(&rule, &substitution);
+        if matches!(claim, crate::definedness::ClaimInstanceCheck::NotAdmitted) {
+            return Ok(None);
+        }
         let rule_id = rule.attributes.unique_id.as_str();
         crate::coverage::note_matched(rule_id);
         let mut conjuncts = Vec::new();
@@ -1675,6 +1682,7 @@ fn ceil_equation_decision(
         for conjunct in conjuncts {
             match fold_predicate(definition, &conjunct, arguments)? {
                 Some(false) => {
+                    claim.note();
                     crate::coverage::note_applied(rule_id);
                     return Ok(Some(DeferredDecision::Refuted));
                 }
@@ -1683,6 +1691,7 @@ fn ceil_equation_decision(
             }
         }
         if residual.is_empty() {
+            claim.note();
             crate::coverage::note_applied(rule_id);
             return Ok(Some(DeferredDecision::Established));
         }
@@ -1701,6 +1710,7 @@ fn ceil_equation_decision(
                 arithmetic
             })
         {
+            claim.note();
             crate::coverage::note_applied(rule_id);
             return Ok(Some(DeferredDecision::Replaced(residual)));
         }
