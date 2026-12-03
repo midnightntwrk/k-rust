@@ -3032,23 +3032,27 @@ fn declaration_reading_at_two_formats(
 /// at a finite nonzero operand, t725 (4), (6), [`nearest_datum`]), so they are evaluated hooks:
 /// at an operand that is no Float domain value (a variable, an application) they answer
 /// `NotApplicable`, as every hook with a step does (`evaluated::NOT_EVALUATED` does not list
-/// them; a8's ruling 2026-12-02). The other five take no step at any operand.
+/// them; a8's ruling 2026-12-02). `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` take steps
+/// too, the correctly rounded datum at a finite binary64 operand where the value is irrational
+/// (kk:t824-float-log-tan-asin-acos-operands, its default `nearest-even`; [`nearest_datum`]), and
+/// are evaluated hooks the same way. `exponentFloat` takes no step at any operand.
 fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         ))
     };
+    let evaluated = EXP_SIN_COS_ATAN.contains(&hook) || LOG_TAN_ASIN_ACOS.contains(&hook);
     let [operand] = arguments else {
         // The hooks with an evaluator report a wrong arity, as every evaluated hook does; the
-        // others have none to reach.
-        return if EXP_SIN_COS_ATAN.contains(&hook) {
+        // other has none to reach.
+        return if evaluated {
             expect_arity(hook, arguments, 1).map(|()| BuiltinResult::NotApplicable)
         } else {
             not_implemented()
         };
     };
-    if EXP_SIN_COS_ATAN.contains(&hook) && float_text(operand).is_none() {
+    if evaluated && float_text(operand).is_none() {
         return Ok(BuiltinResult::NotApplicable);
     }
     let Ok(Some(value)) = read_float(hook, operand) else {
@@ -3299,10 +3303,11 @@ enum RealValue {
 ///   (`logFloat(2.0)`, `tanFloat(1.0)`, `asinFloat(0.5)`, `acosFloat(0.5)`), which t531 (4) and
 ///   t824 (9) now place under t824's point (a8's ruling, 2026-12-02; landed in the catalogue at
 ///   223ac71756). Row float-transcendental-rounding's point: the default `nearest-even` states the
-///   datum nearest the real value, which krust has no evaluator for. A default-mode run records
-///   the reading and leaves the application unevaluated, its value existing by that reading
-///   (`ValueUncomputed`); a strict run stops at the row. `unnamed-or-none`, the other reading,
-///   states nothing ([`irrational_value`]).
+///   datum nearest the real value (t824's reading `nearest-even`), which the correctly rounded
+///   evaluator computes ([`nearest_datum`]). A default-mode run records the reading and the
+///   application is that datum (`ValueUncomputed` only past the evaluator's ceiling); a strict
+///   run stops at the row. `unnamed-or-none`, the other reading, states nothing
+///   ([`irrational_value`]).
 fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResult<BuiltinResult> {
     if value.infinite() {
         return super::declaration_reading(
@@ -3346,7 +3351,6 @@ fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResu
                     "{hook} at a finite binary64 operand whose real value is irrational is the \
                      datum of binary64 nearest it under {point}'s reading nearest-even"
                 ),
-                // The evaluator computes none of these four: `None`, so `ValueUncomputed`.
                 || nearest_datum(hook, std::slice::from_ref(value)),
             )
         }
@@ -3355,10 +3359,12 @@ fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResu
 
 /// The datum of the operands' format nearest the real value `hook` names at `operands`, which
 /// `k_rust_domain`'s correctly rounded evaluator ([`transcendental::nearest_datum`]) computes:
-/// the operand of `expFloat`, `sinFloat`, `cosFloat` and `atanFloat`, and for `atan2Float` the
-/// ordinate and then the abscissa, as row atan2-argument-order assigns them. `None` at another
-/// hook, at operands the evaluator does not compute, and past its ceiling. The one route from a
-/// hook to the evaluator, which a rounding row's `nearest-even` ([`irrational_value`]) reads.
+/// the operand of `expFloat`, `sinFloat`, `cosFloat`, `atanFloat`, `logFloat`, `tanFloat`,
+/// `asinFloat` and `acosFloat`, and for `atan2Float` the ordinate and then the abscissa, as row
+/// atan2-argument-order assigns them. `None` at another hook, at operands the evaluator does not
+/// compute (where the value is 0 or there is none among them), and past its ceiling. The one
+/// route from a hook to the evaluator, which a rounding row's `nearest-even`
+/// ([`irrational_value`]) reads.
 fn nearest_datum(hook: &str, operands: &[FloatValue]) -> Option<FloatValue> {
     let function = match hook {
         "FLOAT.exp" => Transcendental::Exp,
@@ -3366,6 +3372,10 @@ fn nearest_datum(hook: &str, operands: &[FloatValue]) -> Option<FloatValue> {
         "FLOAT.cos" => Transcendental::Cos,
         "FLOAT.atan" => Transcendental::Atan,
         "FLOAT.atan2" => Transcendental::Angle,
+        "FLOAT.log" => Transcendental::Log,
+        "FLOAT.tan" => Transcendental::Tan,
+        "FLOAT.asin" => Transcendental::Asin,
+        "FLOAT.acos" => Transcendental::Acos,
         _ => return None,
     };
     transcendental::nearest_datum(function, operands)
@@ -8368,22 +8378,23 @@ mod tests {
     }
 
     /// `hook` at the one operand `operand` is at the rounding row `point`, decided
-    /// `nearest-even`: a default-mode run records that reading alone and leaves the application
-    /// unevaluated, its value existing by the row and uncomputed (`ValueUncomputed`); a strict
-    /// run stops at the row.
-    fn assert_reads_the_rounding_row(hook: &str, operand: &str, point: OpenPoint) {
+    /// `nearest-even`: a default-mode run records that reading alone and the application is the
+    /// datum `expected` (its text); a strict run stops at the row.
+    fn assert_reads_the_rounding_row(hook: &str, operand: &str, point: OpenPoint, expected: &str) {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{NEAREST_EVEN, ParameterReading, ReadingMode};
         let arguments = [float(operand)];
         let evaluation = || evaluate(hook, &arguments);
-        assert!(
-            matches!(
-                in_mode(ReadingMode::Default, evaluation),
-                Ok((
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed { .. }),
-                    ref readings,
-                )) if readings == &[ParameterReading::of(point, NEAREST_EVEN)]
-            ),
+        let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+            .unwrap_or_else(|stop| panic!("{hook}({operand}) stopped at {stop}"));
+        assert_eq!(
+            readings,
+            [ParameterReading::of(point, NEAREST_EVEN)],
+            "{hook}({operand})"
+        );
+        assert_eq!(
+            datum_text(&result).as_deref(),
+            Some(expected),
             "{hook}({operand})"
         );
         assert_eq!(
@@ -8429,9 +8440,12 @@ mod tests {
     /// t725 (3a)). The four take a step (sin and atan the correctly rounded datum at a finite
     /// nonzero operand), so at an operand that is no Float domain value they are symbolic
     /// (`NotApplicable`), as every evaluated hook is (a8's ruling 2026-12-02 delisted them from
-    /// `evaluated::NOT_EVALUATED`); the contrast `logFloat`, which takes none, is refused by name.
-    /// Moved (cause: lane FLOAT-STATED, t725 (3) applied): every zero was the unsupported hook;
-    /// (cause: the delisting) `sinFloat(X)` and `atanFloat(X)` were refused by name.
+    /// `evaluated::NOT_EVALUATED`), and so is `logFloat`, which takes one too (the correctly
+    /// rounded datum, kk:t824-float-log-tan-asin-acos-operands); the contrast `exponentFloat`,
+    /// which takes none, is refused by name. Moved (cause: lane FLOAT-STATED, t725 (3) applied):
+    /// every zero was the unsupported hook; (cause: the delisting) `sinFloat(X)` and
+    /// `atanFloat(X)` were refused by name; (cause: the evaluator computes `logFloat`) `logFloat(X)`
+    /// was the contrast refused by name.
     #[test]
     fn exp_sin_cos_atan_at_a_zero_of_binary64_are_the_values_t725_states() {
         let one = binary64_term(1.0);
@@ -8454,8 +8468,9 @@ mod tests {
             ("FLOAT.cos", BuiltinResult::NotApplicable),
             ("FLOAT.sin", BuiltinResult::NotApplicable),
             ("FLOAT.atan", BuiltinResult::NotApplicable),
+            ("FLOAT.log", BuiltinResult::NotApplicable),
             (
-                "FLOAT.log",
+                "FLOAT.exponent",
                 BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
             ),
         ] {
@@ -8602,8 +8617,11 @@ mod tests {
     /// - no real value (t531 (4), t824 (5), t820): the declaration's reading, here `rest` of
     ///   kk:t468-rand-uuid-results (the symbols are not `total`);
     /// - an irrational value (t824 (4), t531 (4)): row float-transcendental-rounding, decided
-    ///   `nearest-even`, recorded by a default-mode run, the value uncomputed
-    ///   (`ValueUncomputed`), and stopped at by a strict one.
+    ///   `nearest-even`, recorded by a default-mode run, the application the datum of binary64
+    ///   nearest the value as the domain's correctly rounded evaluator gives it (its values are
+    ///   pinned against hand-checked ones in `k_rust_domain`'s `transcendental` tests; ln 2, pi/6,
+    ///   pi/2 and pi here), and stopped at by a strict one. Moved (cause: the evaluator computes
+    ///   the four): the value was uncomputed (`ValueUncomputed`).
     ///
     /// Contrasts differing only in the operand's format, reading nothing in either mode and
     /// staying the unsupported hook: finite binary32 and p113x15 operands, which every entry of
@@ -8654,7 +8672,27 @@ mod tests {
             ("FLOAT.acos", "-1.0"),
             ("FLOAT.acos", "0.5"),
         ] {
-            assert_reads_the_rounding_row(hook, operand, point);
+            let function = match hook {
+                "FLOAT.log" => Transcendental::Log,
+                "FLOAT.tan" => Transcendental::Tan,
+                "FLOAT.asin" => Transcendental::Asin,
+                _ => Transcendental::Acos,
+            };
+            let exact = read_float_value(operand).unwrap().unwrap();
+            let datum = transcendental::correctly_rounded(function, &exact)
+                .unwrap_or_else(|| panic!("{hook}({operand}) is computed"));
+            assert_reads_the_rounding_row(hook, operand, point, &datum.text());
+        }
+        // Hand-checked: the data of binary64 nearest ln 2, pi/6, pi/2 and pi
+        // (`std::f64::consts`).
+        let binary64 = |value: f64| KFloat::Binary64(value).token();
+        for (hook, operand, value) in [
+            ("FLOAT.log", "2.0", std::f64::consts::LN_2),
+            ("FLOAT.asin", "0.5", std::f64::consts::FRAC_PI_6),
+            ("FLOAT.acos", "0.0", std::f64::consts::FRAC_PI_2),
+            ("FLOAT.acos", "-1.0", std::f64::consts::PI),
+        ] {
+            assert_reads_the_rounding_row(hook, operand, point, &binary64(value));
         }
         for hook in ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"] {
             for operand in ["2.0f", "0.0f", "1.0f", "-3.0f", "2.0p113x15"] {

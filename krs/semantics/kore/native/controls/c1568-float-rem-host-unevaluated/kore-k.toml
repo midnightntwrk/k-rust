@@ -39,14 +39,13 @@
 #   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
 #   end, where the c-term is final (C1); rem's values are t536's and need none.
 #   What kore.k answers today. Main's krust backend, kore.k's host, evaluates FLOAT.rem since
-#   FLOATBATCH (main d8946b7fab; crates/k-rust-backend/src/builtin/float.rs, remainder), but no rule of
-#   kore.k applies the hook yet, and a missing rule is never a reason to compute the hook in K: inside
-#   the ruled domain (one format, the divisor nonzero) kore.k answers
-#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap, fGapBy, which never asks the host), the waiver of this
-#   control in native/FLOW.toml. That is kore.k's open work; this end is the text's. The waiver goes once
-#   kore.k's rule applying FLOAT.rem inside the ruled domain, with t146's tie test, stands. Once
-#   reached the end tells the nearest integer from truncation (5.0 %Float 3.0 is 2.0 under fmod's
-#   truncated quotient) and the operand order.
+#   FLOATBATCH (main d8946b7fab; crates/k-rust-backend/src/builtin/float.rs, remainder), and since
+#   FLOATSUP5 kore.k applies it inside the ruled domain (one format, the divisor nonzero) at a nonzero
+#   remainder whose quotient is no tie (fRemNz, t146's tie test in K first; rule t536-rem-non-tie-host).
+#   Both applications here are such points, and the control reaches its end (FLOATSUP5's head
+#   kdfloatsup5 4bda4c573e, desktop kcompile and krun with krust at main f9e2574b24, answer.ts --expect:
+#   equal), so it has no waiver. The end tells the nearest integer from truncation (5.0 %Float 3.0 is
+#   2.0 under fmod's truncated quotient) and the operand order.
 
 [inputs]
 DEF = { "$file" = "c1568-float-rem-host-unevaluated.kore" }

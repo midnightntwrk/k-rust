@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4643-floatsup5-t809-two-infinities (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. FLOATSUP5 carries it from T809's c2228 (branch kdt809), renumbered: main's other
+# t809 controls hold no pair where two points meet and give different values.
+module = "C4643-FLOATSUP5-T809-TWO-INFINITIES"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); rem at (F, F) : F declared with
+hook{}("FLOAT.rem"), function and not total, as K's text declares %Float (domains.md:1567);
+constructors go and c of one argument, K-shaped; and the one rewrite axiom
+go => c(rem(Infinity, -Infinity)), each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Infinity and -Infinity are the tokens of binary64, the ends of the order under
+kk:t144-float-comparisons's decided reading ends. The pair is of one format.
+Two kinds of kk:t809-float-rem-special-operands meet here: an infinite dividend (point
+infinite-dividend, t809 (5)) and an infinite divisor (point infinite-divisor, t809 (6)). t809 (8)
+gives two infinities to infinite-dividend (Infinity %Float -Infinity is its own example, t809's
+subject): its argument holds whatever the divisor, while infinite-divisor's speaks of a finite
+dividend. So the readings are infinite-dividend's: no value under infinite-dividend-no-value (no
+finals), a NaN of binary64 under infinite-dividend-nan. The strict end is open on t809.
+The registry decides infinite-dividend-nan (parameter float-rem-infinite-dividend): the unnamed
+application rem(Infinity, -Infinity) (kore.k rule t809-infinite-dividend-nan, tested before the
+infinite divisor).
+What this control tells. It holds t809 (8)'s order at this pair: under
+t809-infinite-dividend-infinite-dividend-no-value-taken the end is {}, where a reader taking the dividend back at an
+infinite divisor would answer Infinity.
+'''
+
+[[end]]
+open = "kk:t809-float-rem-special-operands"
+
+[default_end]
+finals = ['Lblc{}(Lblrem{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("-Infinity")))']
+defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-infinity-token-order = "ends", rule-blocks-with-undefined-result = "applied-blocks" }

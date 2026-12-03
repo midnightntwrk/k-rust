@@ -862,6 +862,14 @@ t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t827-canonical-denominator-only-taken = ["hooks"]
+# FLOATSUP5 (kore.k, fR2f, fRemNz): #Rat2Float on the host, the quotient's sign past the range, the
+# rational 0's positive zero; %Float's tie at t146's even integer and its probes.
+t827-overflow-sign-numerator-only = ["hooks"]
+t537-zero-sign-unnamed = ["hooks"]
+t827-zero-sign-from-denominator = ["hooks"]
+t827-denominator-sign-dropped = ["hooks"]
+t146-tie-odd-integer = ["hooks"]
+t146-tie-interpretation-rest = ["hooks"]
 # FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
 # reversal of t535's step (2) that t535 (4) names (the right operand the base).
 t535-right-operand-base-taken = ["hooks"]
@@ -1211,6 +1219,11 @@ t809-zero-divisor-zero-divisor-no-value-taken = ["defaults"]
 t809-infinite-dividend-infinite-dividend-no-value-taken = ["defaults"]
 t809-infinite-divisor-infinite-divisor-no-value-taken = ["defaults"]
 t537-above-range-nearest-finite-taken = ["defaults"]
+# HOOKKEPT: the library's lemmas over its hooks decided true by the table; \in over a conjunction read.
+hookkept-library-lemma-kept = ["hooks"]
+hookkept-in-and-unread = ["hooks", "ml-meaning"]
+# HOOKKEPT2: a false form in the table (BOOL.ne as eq) drops a false lemma (c4604's kill by value).
+hookkept-table-false-form = ["hooks"]
 # GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
 # (support removal, retired-by-construction; c4565's ticket).
 gateread2-next-no-step-unread = ["conventions"]
