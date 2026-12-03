@@ -1227,6 +1227,54 @@ fn simplifications_true_of_the_hooks_are_decided() {
     );
 }
 
+/// Simplification equations at a symbol hooked `INT.and` that state a law of the bitwise and
+/// (kk:t452-int-bitwise-twos-complement: bit k of the value is the and of the arguments' bits k)
+/// are not found: `bitand(I1, bitand(I2, C)) = bitand(bitand(I1, I2), C)`, kore.k's
+/// associativity lemma in its orientation, and `bitand(I, I) = I`. The cause:
+/// beside them the same associativity at `bitxor`, hooked `INT.xor`, a hook with no row of laws,
+/// is still found, alone.
+#[test]
+fn laws_of_the_bitwise_and_are_decided() {
+    let extra = [
+        r#"  hooked-symbol Lblbitand{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.and"), functional{}()]
+  hooked-symbol Lblbitxor{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.xor"), functional{}()]
+"#
+        .to_owned(),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI1:SortInt{}, Lblbitand{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitand{}(Lblbitand{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI:SortInt{}, VarI:SortInt{})",
+            "VarI:SortInt{}",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitxor{}(VarI1:SortInt{}, Lblbitxor{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitxor{}(Lblbitxor{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+    ]
+    .concat();
+    let text = hook_condition_open::joined_text_with(&extra);
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let never_paired: Vec<&str> = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.as_str())
+        .collect();
+    assert_eq!(never_paired.len(), 1, "{sentences:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblbitxor, hooked INT.xor"),
+        "{never_paired:?}"
+    );
+}
+
 /// A simplification equation at a hooked symbol that the hooks' values show false answers
 /// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
 /// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
@@ -1289,6 +1337,58 @@ fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
     assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
 }
 
+/// The heads whose existence equations the text `EXISTENCE_PROBE` names as `PATH:MODULE` (a
+/// compiled text, kore.k's) leaves decided false, against `EXISTENCE_PROBE_HEADS`, a
+/// comma-separated list of symbol names: each must be decided false, and where
+/// `EXISTENCE_PROBE_ONLY` is set no other head may be (an empty list then asserts none is). Prints
+/// each witness and the wall time of [`read_sentences`], whose cost the whole-text answer pays on
+/// every run.
+#[test]
+#[ignore = "reads a compiled text named by EXISTENCE_PROBE, run by hand"]
+fn the_existence_probe_on_a_compiled_text() {
+    let probe = std::env::var("EXISTENCE_PROBE").expect("EXISTENCE_PROBE is PATH:MODULE");
+    let (path, module) = probe
+        .rsplit_once(':')
+        .expect("EXISTENCE_PROBE is PATH:MODULE");
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let start = std::time::Instant::now();
+    let sentences = read_sentences(&parsed, module, &loaded);
+    let elapsed = start.elapsed();
+    // The decision is a function of the text, stops forgone within the probe included.
+    assert_eq!(read_sentences(&parsed, module, &loaded), sentences);
+    let mut found = BTreeSet::new();
+    for sentence in &sentences.decided_false {
+        if sentence.form == UndecidedForm::ExistenceNoValue {
+            println!("decided false: {sentence}");
+            let (_, head) = sentence.sentence.rsplit_once(" at ").unwrap();
+            found.insert(head.to_owned());
+        }
+    }
+    let undecided = sentences
+        .undecided
+        .iter()
+        .filter(|sentence| sentence.form == UndecidedForm::ExistenceNoValue)
+        .count();
+    println!(
+        "read_sentences {elapsed:?}: {} existence heads decided false, {undecided} existence \
+         equations undecided",
+        found.len()
+    );
+    let expected: BTreeSet<String> = std::env::var("EXISTENCE_PROBE_HEADS")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|head| !head.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let missing: Vec<&String> = expected.difference(&found).collect();
+    assert!(missing.is_empty(), "not decided false: {missing:?}");
+    if std::env::var_os("EXISTENCE_PROBE_ONLY").is_some() {
+        let extra: Vec<&String> = found.difference(&expected).collect();
+        assert!(extra.is_empty(), "decided false beyond the list: {extra:?}");
+    }
+}
+
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_existence_equations() {
@@ -1335,6 +1435,7 @@ fn measure_the_undecided_existence_equations() {
     // One line per obligation an undecided existence equation leaves (text, sentence, then
     // `cause_lines`), where `EXISTENCE_CAUSES` is set: the histogram's input.
     let mut obligations = Vec::new();
+    let mut obligation_texts = Vec::new();
     let mut loaded_count = 0;
     for (name, definition, module) in &texts {
         let Ok(parsed) = parse_definition(definition) else {
@@ -1386,6 +1487,9 @@ fn measure_the_undecided_existence_equations() {
                 for line in cause_lines(cause) {
                     obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
+                for line in obligation_lines(cause) {
+                    obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
             }
             let by_cause: Vec<String> = by_cause
                 .iter()
@@ -1417,10 +1521,34 @@ fn measure_the_undecided_existence_equations() {
         ids.push(String::new());
         fs::write(path, ids.join("\n")).unwrap();
     }
+    if let Ok(path) = std::env::var("EXISTENCE_OBLIGATIONS") {
+        obligation_texts.push(String::new());
+        fs::write(path, obligation_texts.join("\n")).unwrap();
+    }
     if let Ok(path) = std::env::var("EXISTENCE_CAUSES") {
         obligations.push(String::new());
         fs::write(path, obligations.join("\n")).unwrap();
     }
+}
+
+/// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
+/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
+/// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
+fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+    let ValueNotShown::Owed(owed) = cause else {
+        return Vec::new();
+    };
+    let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
+    cause_lines(cause)
+        .into_iter()
+        .zip(owed.iter())
+        .map(|(line, owed)| {
+            let pattern =
+                k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
+            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+        })
+        .collect()
 }
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its

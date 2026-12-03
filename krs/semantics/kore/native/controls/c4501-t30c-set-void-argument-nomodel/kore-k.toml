@@ -40,7 +40,8 @@
 #   What this control kills. t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's
 #   id, so the run answers nomodel(kk:t35-set-concat-overlap) alone, a different id set: the second killer
 #   of that mutant beside c1285, on the path where the absence is concat's own void (t35) rather than a
-#   zero divisor (t31).
+#   zero divisor (t31). Since HOOKT836 it is that mutant's only killer: c1285's ite path names t836 and
+#   no absence id (rule t836-ite-absent-no-model), while this hook path still names t30.
 
 [inputs]
 DEF = { "$file" = "c4501-t30c-set-void-argument-nomodel.kore" }
