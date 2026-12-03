@@ -3692,10 +3692,14 @@ impl BackendDefinition {
     /// are no restriction: `A_p` is `\bottom` when no other rewrite axiom of sort S may have a
     /// number smaller than the axiom's (each candidate number of every other one is at least
     /// each of its own), and `\ceil(ψ)` holds wherever φ does when the load discharged the
-    /// definedness of each of the axiom's rules (`definedness_discharged`, on no reading of the
-    /// load), its right side a term with no ensures. A rule the load does not take on every
-    /// instance of φ (not executable, or under a `concrete` or `symbolic` constraint) is not
-    /// read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
+    /// definedness of each of the axiom's rules (`definedness_discharged`) on no reading: neither
+    /// kk:t491's `is-value` nor kk:t397-functional-attribute-alone's `functional-axiom`, which
+    /// the discharge takes inside `open_point::marking_functional_axiom` and leaves for each step
+    /// by the rule to ask. The refusal is the load's own conclusion, kept past every run, so it
+    /// must hold in every reading, and no run is there to record one; a discharge that rested on
+    /// either reading leaves `\ceil(ψ)` unshown. Its right side is a term with no ensures. A
+    /// rule the load does not take on every instance of φ (not executable, or under a `concrete`
+    /// or `symbolic` constraint) is not read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
     /// closure would entail through several, is refused though it may be entailed.
     fn check_next_axioms(&self, next_axioms: &[ClassifiedAxiom]) -> Result<(), DefinitionError> {
         let refused = |why| Err(DefinitionError::Axiom(AxiomError::NextNotEntailed(why)));
@@ -3773,6 +3777,7 @@ impl BackendDefinition {
                         && rule.ensures.is_empty()
                         && rule.computed_attributes.definedness_discharged
                         && !rule.computed_attributes.discharge_rests_on_production_value
+                        && !rule.computed_attributes.discharge_rests_on_functional_axiom
                 });
             if !defined {
                 return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);

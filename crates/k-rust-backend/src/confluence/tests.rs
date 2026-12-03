@@ -882,6 +882,54 @@ fn a_rewrite_rule_over_a_withdrawn_head_whose_one_value_is_written_is_discharged
     ));
 }
 
+/// The same withdrawn head written `functional{}()` and no sentence: its one value rests on that
+/// attribute alone, which is kk:t397-functional-attribute-alone's reading `functional-axiom`, not
+/// a sentence of the text. A discharge that rests on it stands only under that reading, so the
+/// load marks the rule (`discharge_rests_on_functional_axiom`), and a step by the rule asks the
+/// reading where it uses it (`rewrite::apply`). The contrast is the written sentence above, which
+/// discharges and marks nothing.
+#[test]
+fn a_withdrawn_head_written_functional_alone_marks_its_rules_discharge() {
+    let marks = |equations: &[String]| {
+        let definition = definition(&format!(
+            r#"symbol vp{{}}(SortNat{{}}) : SortS{{}} [anywhere{{}}(), functional{{}}()]
+            {}
+            axiom{{}} \rewrites{{SortS{{}}}}(
+                \and{{SortS{{}}}}(m{{}}(s{{}}(z{{}}())), \top{{SortS{{}}}}()),
+                \and{{SortS{{}}}}(vp{{}}(s{{}}(z{{}}())), \top{{SortS{{}}}}())
+            ) [label{{}}("r")]"#,
+            equations.join(" "),
+        ));
+        assert_eq!(
+            definition.value_claims().tainted_symbols(),
+            [crate::term::Name::from("vp")]
+        );
+        definition
+            .rewrite_theory()
+            .values()
+            .flat_map(|groups| groups.values().flatten())
+            .map(|rule| {
+                (
+                    rule.rule.computed_attributes.definedness_discharged,
+                    rule.rule
+                        .computed_attributes
+                        .discharge_rests_on_functional_axiom,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let withdrawn = [
+        vp_equation("z{}()", "m{}(z{}())"),
+        vp_equation("z{}()", "m{}(s{}(z{}()))"),
+    ];
+    assert_eq!(marks(&withdrawn), [(true, true)]);
+    let written = r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, vp{}(K0:SortNat{})))
+        [functional{}()]";
+    let mut stated = withdrawn.to_vec();
+    stated.push(written.to_owned());
+    assert_eq!(marks(&stated), [(true, false)]);
+}
+
 /// With `vp(z) = m(z)` alone the check leaves the plain `vp` untainted, and the rule over the
 /// irreducible `vp(s(z))` is discharged: an irreducible `value-production` application with
 /// defined arguments at an untainted index is defined (`kk:t491`), and the discharge reads no
