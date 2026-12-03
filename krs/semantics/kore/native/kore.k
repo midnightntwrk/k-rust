@@ -6975,14 +6975,20 @@ module KORE-NATIVE
   //   - Q is in no other written equality of the forms wieSen reads (wovOther, symIn at both sides;
   //     a claim, with simplification, is no sentence of the theory and is not read);
   //   - the right side's head, the injection, has no written no-confusion sentence (else that side
-  //     is (iv)'s by itself, and nothing below decides it).
-  // The hook's value, cited at its step (Q66): the settled kk:t237-hook-eq-owed ([ruling.kore], and
-  // reason (3)) states that hook{}("INT.mul") gives _*Int_ the product at every pair of integers
-  // (kk:t405-hook-attribute (A)) and that INT.Int's carrier holds the integers and nothing else
-  // (kk:t405-hook-attribute (D)). So g's one equation gives g(k) = c * k at every element k of S1,
-  // and only there is the value used. Derived from it: the integers' cancellation. c * k1 = c * k2
-  // gives c * (k1 - k2) = 0, and the integers have no zero divisors, so at c non-zero k1 = k2:
-  // g is one-to-one. At c = 0 there is no cancellation (0 * 1 = 0 * 2).
+  //     is (iv)'s by itself, and nothing below decides it);
+  //   - every written no-junk sentence of S2 (a stated \or at S2) is the one naming Q and
+  //     inj{S1, S2} alone, \or{S2}(\exists X:S2. Q(X), \exists V:S1. inj{S1, S2}(V), \bottom),
+  //     either order (ovlGenOne, wovNoJunk); where none is written there is nothing to satisfy
+  //     (k-rust-a8's condition on T332OVL2: the model below must satisfy each such sentence as
+  //     written, and it satisfies that one).
+  // The hook's value, cited at its step (Q66). kk:t405-hook-attribute (D): INT.Int's carrier is
+  // exactly the integers, each literal its integer and no other element. kk:t237-hook-eq-owed
+  // ([ruling.kore], and reason (3)), settled: hook{}("INT.mul") gives _*Int_ the product at every
+  // pair of integers (by kk:t405-hook-attribute (A)). So g's one equation gives g(k) = c * k at
+  // every element k of S1, and only there is the value used. Derived from those two statements,
+  // the integers' cancellation: the integers form an integral domain, so c * k = c * k' with
+  // c =/= 0 gives c * (k - k') = 0 with c =/= 0, hence k - k' = 0 and k = k'. So at c non-zero g
+  // is one-to-one. At c = 0 there is no cancellation (0 * 1 = 0 * 2).
   // Why the overload axiom then leaves nothing open against Q's injectivity ((iv)'s worry: two
   // valuations of one sentence equating Q-terms at apart arguments). At valuations K = k1 and
   // K = k2 the axiom gives Q(inj(k1)) = inj(g(k1)) and Q(inj(k2)) = inj(g(k2)), and at k1 =/= k2
@@ -6994,10 +7000,12 @@ module KORE-NATIVE
   // inj(c * k). The overload axiom holds at every k; Q's injectivity holds, since Q(inj(k1)) and
   // Q(inj(k2)) meet only where c * k1 = c * k2, so k1 = k2, where \and(inj(k1), inj(k2)) is
   // inj(k1) (the cancellation above); Q's one-value sentence holds (Q is total and one-valued);
-  // g's equation holds, as an implication at every valuation; and a no-junk sentence of S2 naming
-  // Q and inj{S1, S2} holds where written (every element is an injected integer). No other equality
-  // and no apart sentence names Q, so no other sentence constrains Q's values. The class does not
-  // ask for S2's no-junk sentence: nothing above uses it. As every WHOLEINJ "consistent", this
+  // g's equation holds, as an implication at every valuation; and S2's no-junk sentence, where
+  // written, holds as written: by the class it names Q and inj{S1, S2} alone, and every element of
+  // S2 is an injected integer, inj(k) itself. No other equality and no apart sentence names Q, so
+  // no other sentence constrains Q's values. The class does not ask that a no-junk sentence of S2
+  // be written (c4895 has none): the argument above does not use one, and a text with none leaves
+  // the model nothing to satisfy there. As every WHOLEINJ "consistent", this
   // decides the sentence's verdict only, not that the text has a model (the site guard of section 7
   // and the other whole-text checks are unchanged).
   // The four controls this answers, each of the class: native/controls/c1881-kdjsoninj-t332-even-
@@ -7018,6 +7026,7 @@ module KORE-NATIVE
                 | wovApart(Set, KoreSymbolId, List)                     [function, total, symbol(wovApart)]  // the apart Set, Q, the symbols
                 | wovOther(KoreSymbolId, KorePattern, List)             [function, total, symbol(wovOther)]  // Q, the sentence, the stated List
                 | wovEqIn(KoreSymbolId, KorePattern)                    [function, total, symbol(wovEqIn)]
+                | wovNoJunk(List, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(wovNoJunk)]   // the stated List, Q, the injection, S1, S2
   rule wovMark(_, _, .List) => .List
   rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
     requires wovClass(Fa, St, P, As)
@@ -7031,8 +7040,14 @@ module KORE-NATIVE
                 `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
                 `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)))
     => wovBy(facts(Fu, Di, In, At, Sy), St, Q, P, Y, invLit(At, eqsAt(eqsOf(St, 0, At, .Map), G), eqsAt(equalitiesOf(St, 0, Sy, At, .Map), G)))
-    requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
+    requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2 andBool wovNoJunk(St, Q, I, S1, S2)
   rule wovSides(_, _, _, _, _, _) => false [owise]
+  // Every stated \or at S2 is S2's no-junk sentence naming Q and inj{S1, S2} alone (none: true).
+  rule wovNoJunk(.List, _, _, _, _) => true
+  rule wovNoJunk(ListItem(stated(_, \or { Y:KoreSort } ( Ps:KorePatterns ), _)) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlGenOne(\or { Y } ( Ps ), Q, I, S1, S2) andBool wovNoJunk(L, Q, I, S1, S2)
+    requires Y ==K S2
+  rule wovNoJunk(ListItem(_) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => wovNoJunk(L, Q, I, S1, S2) [owise]
   rule [wholeinj-ovl-consistent]: wovBy(facts(Fu, Di, In, At, Sy), St, Q:KoreSymbolId, P:KorePattern, Y:KorePattern, dvLitInt(C:Int))
     => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)
        andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)
