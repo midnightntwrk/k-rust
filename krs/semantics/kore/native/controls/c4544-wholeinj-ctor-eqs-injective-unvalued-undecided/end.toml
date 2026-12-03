@@ -1,5 +1,5 @@
 # The end the native kore.k must give the control c4544-wholeinj-ctor-eqs-injective-unvalued-undecided
-# (README.md, "Controls"; WHOLEINJ3, k-rust-a8's WHOLEINJ review (1)): the module whose theory is
+# (README.md, "Controls"; WHOLEINJ3 and WHOLEINJ4, k-rust-a8's WHOLEINJ3 ruling): the module whose theory is
 # read, the end, and the argument for it from the entries' rulings.
 # Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
 module = "C4544-WHOLEINJ-CTOR-EQS-INJECTIVE-UNVALUED-UNDECIDED"
@@ -25,14 +25,14 @@ left side is d, and d's element is apart from s's, so d has no successor: the fi
 No open point bears: no symbol carries an attribute; kk:t400-ctor-functional's test selects k, and its
 default one-value would give k one value at every argument, but neither the model M nor the finals
 rest on k's value count.
-What kore.k answers. The whole-text check (kore.k section 5) separates two sides k(a) and k(b) by k's
-written injectivity only where k's one-value sentence is written (wieOneValued, the at-most-one-value
-basis k-rust-a8's WHOLEINJ review (1) asks), so the pair c, e facing them is left open (case (iii))
-and the value end becomes the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket), under
-a FLOW waiver: a value-to-ticket over-strictness, no wrong value.
-What this control tells apart. Without the conjunct (mutation wholeinj-separated-one-value-dropped)
-the check separates the pair and the run answers {d}, the end: no kill by value. The mutant is a
-survivor, since a separation by the one-way form never rests on k's value count.
+What kore.k answers. The whole-text check (kore.k section 5) separates the pair c, e by k's written
+injectivity, the one-way sentence :21, and a and b written apart, asking no one-value sentence of k
+(k-rust-a8's WHOLEINJ3 ruling: the meet form gives k(u) and k(w) only k of the empty set for distinct
+u and w, at any value count), so the check adds nothing and the run answers {d}, the end.
+What this control tells apart. It is c4541 without k's one-value sentence: a check that asked one of k
+before separating the pair (kore.k at WHOLEINJ3, 1e7dcb2638) leaves the pair open and turns the value
+end into the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, no value; the name's "undecided" is that kore.k's
+answer, kept so the control's name does not move.
 '''
 
 [[end]]
