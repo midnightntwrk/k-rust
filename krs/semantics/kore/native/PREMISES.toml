@@ -1217,3 +1217,9 @@ gateread2-next-no-step-unread = ["conventions"]
 # without their remainder (c4561's and c4564's kills by value, waived-kill rule; GATEREAD4).
 gateread2-inj-basis-dropped = ["t413"]
 gateread2-next-q-unvalued = ["conventions"]
+# MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
+multisort-r-per-sort = ["collections"]
+multisort-inhabited-other-sort = ["collections"]
+multisort-h1-update-any-hook = ["collections"]
+multisort-coll-count-free-symbol = ["collections"]
+multisort-h2-related = ["hooks"]
