@@ -1314,6 +1314,100 @@ fn laws_of_the_bitwise_and_are_decided() {
     );
 }
 
+/// `emod`, `tmod`, `shl` and `shr`, hooked `INT.emod`, `INT.tmod`, `INT.shl` and `INT.shr`, each
+/// partial, and `and` hooked `BOOL.and`, for the value laws below.
+const VALUE_LAW_HOOKS: &str = r#"  hooked-symbol Lblemod{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.emod")]
+  hooked-symbol Lbltmod{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tmod")]
+  hooked-symbol Lblshl{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.shl")]
+  hooked-symbol Lblshr{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.shr")]
+  hooked-symbol Lbland{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+"#;
+
+/// The simplification equation `left = right` at `SortInt{}` requiring `condition` true.
+fn conditional_simplification(condition: &str, left: &str, right: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\equals{{SortBool{{}}, R}} ({condition}, \\dv{{SortBool{{}}}}(\"true\")), \\equals{{SortInt{{}}, R}} ({left}, \\and{{SortInt{{}}}} ({right}, \\top{{SortInt{{}}}}()))) [simplification{{}}()]\n"
+    )
+}
+
+/// The hook-never-paired and decided-false sentences of the HOOKOPEN text with `extra` added.
+fn value_law_found(extra: &str) -> (Vec<String>, Vec<String>) {
+    let text = hook_condition_open::joined_text_with(&[VALUE_LAW_HOOKS, extra].concat());
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    let never_paired = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.clone())
+        .collect();
+    let decided_false = sentences
+        .decided_false
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    (never_paired, decided_false)
+}
+
+/// kore.k's conditional value lemmas at the integer hooks are decided true by the hooks' value
+/// laws under their premises (kk:t31-int-division: `X modInt N` and `X %Int N` are `X` at
+/// `0 <= X < N`; kk:t200-int-shift-log2: `X <<Int 0` and `X >>Int 0` are `X`, and `0 <<Int Y` and
+/// `0 >>Int Y` are `0` at `Y >= 0`), each premise shown from the equation's `requires` by the
+/// integer readers: none is found. The causes: the same `emod` and `shl` lemmas whose `requires`
+/// does not imply the premise (`X <=Int N` in place of `X <Int N`, which admits `X = N`, where
+/// `X modInt N` is 0; `-1 <=Int Y`, which admits `Y = -1`, where `0 <<Int Y` has no value) are
+/// still found, and nothing else is, and nothing is decided false.
+#[test]
+fn conditional_value_laws_of_the_integer_hooks_are_decided() {
+    let x = "VarX:SortInt{}";
+    let n = "VarN:SortInt{}";
+    let y = "VarY:SortInt{}";
+    let zero = r#"\dv{SortInt{}}("0")"#;
+    let below =
+        |upper: &str| format!("Lbland{{}}(Lblle{{}}({zero}, {x}), Lbl{upper}{{}}({x}, {n}))");
+    let at_least = |bound: &str| format!(r#"Lblle{{}}(\dv{{SortInt{{}}}}("{bound}"), {y})"#);
+    let apply = |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+    let extra = [
+        conditional_simplification(&below("lt"), &apply("Lblemod", x, n), x),
+        conditional_simplification(&below("lt"), &apply("Lbltmod", x, n), x),
+        simplification("SortInt{}", &apply("Lblshl", x, zero), x),
+        simplification("SortInt{}", &apply("Lblshr", x, zero), x),
+        conditional_simplification(&at_least("0"), &apply("Lblshl", zero, y), zero),
+        conditional_simplification(&at_least("0"), &apply("Lblshr", zero, y), zero),
+        conditional_simplification(&below("le"), &apply("Lblemod", x, n), x),
+        conditional_simplification(&at_least("-1"), &apply("Lblshl", zero, y), zero),
+    ]
+    .concat();
+    let (never_paired, decided_false) = value_law_found(&extra);
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+    assert_eq!(never_paired.len(), 2, "{never_paired:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblemod, hooked INT.emod"),
+        "{never_paired:?}"
+    );
+    assert!(
+        never_paired[1].ends_with("at the hooked symbol Lblshl, hooked INT.shl"),
+        "{never_paired:?}"
+    );
+}
+
+/// The unconditional count-0 law's form at another count is no law: `shl(X, 1) = X` is false at
+/// `X = 1`, where `1 <<Int 1` is 2 (kk:t200-int-shift-log2), so the text has no model
+/// (kk:t340-hook-eq-values). The contrast, `shl(X, 0) = X`, differs only in the count and is
+/// decided true (`conditional_value_laws_of_the_integer_hooks_are_decided`).
+#[test]
+fn a_shift_by_a_nonzero_count_said_to_be_its_operand_has_no_model() {
+    let extra = simplification(
+        "SortInt{}",
+        r#"Lblshl{}(VarX:SortInt{}, \dv{SortInt{}}("1"))"#,
+        "VarX:SortInt{}",
+    );
+    let (_, decided_false) = value_law_found(&extra);
+    assert_eq!(decided_false.len(), 1, "{decided_false:?}");
+    assert!(decided_false[0].contains("Lblshl"), "{decided_false:?}");
+}
+
 /// A text with K's sequence (`kseq`, `dotk`), the injection, `eqk` hooked `KEQUAL.eq` and the
 /// equalities of three domains, `Int < KItem` and `Bool < KItem` written as subsort axioms, and
 /// `String < KItem` written where `string_subsort`, with the sentences `extra` added.

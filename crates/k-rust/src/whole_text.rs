@@ -657,8 +657,21 @@ fn hook_sentences(
             // A simplification equation decided by the hooks' values (`never_paired`): true, it
             // adds nothing; false, the text has no model. A ceil equation is not decided.
             let verdict = match axiom {
-                ClassifiedAxiom::Simplification { requires, rhs, .. } => {
-                    match never_paired::decide(loaded, &claims, requires, lhs, rhs, attributes) {
+                ClassifiedAxiom::Simplification {
+                    sort_parameters,
+                    requires,
+                    rhs,
+                    ..
+                } => {
+                    match never_paired::decide(
+                        loaded,
+                        &claims,
+                        sort_parameters,
+                        requires,
+                        lhs,
+                        rhs,
+                        attributes,
+                    ) {
                         never_paired::NeverPaired::Holds => continue,
                         never_paired::NeverPaired::False(witness) => {
                             Some((HOOK_SENTENCE_ENTRY, witness))
@@ -1368,6 +1381,185 @@ fn hooked_law_holds(
             ground_value(loaded, claims, &unit).is_some_and(|value| value == expected)
         }
     }
+}
+
+/// The value laws of integer hooks that hold where a premise over their arguments does, each a
+/// fact of the operation the hook names (kk:t405-hook-attribute A) stated by the settled entry it
+/// cites; a sibling of [`HOOK_LAWS`], whose laws hold at every argument. The domain table
+/// (`builtin::HOST_HOOK_DOMAINS`) states where an application has a value; this one states which
+/// value it has there, two kinds of fact in two tables.
+///
+/// - `A modInt B = A` and `A %Int B = A` where `0 <= A` and `A < B`: then `B > 0`, so `B` is not
+///   0 and `|B| = B`. The Euclidean remainder is the one `r` in `0 .. |B| - 1` with `A = q B + r`
+///   (kk:t31-int-division), and `q = 0`, `r = A` is such a pair; the truncated quotient `A /Int B`
+///   is 0, as `0 <= A / B < 1`, so `A %Int B = A -Int B *Int 0 = A` (t31).
+/// - `X <<Int 0 = X` and `X >>Int 0 = X`, with no premise: at the count 0, which is `>= 0`, the
+///   shifts are `X` times `2^0` and the floor of `X / 2^0` (kk:t200-int-shift-log2).
+/// - `0 <<Int N = 0` and `0 >>Int N = 0` where `N >= 0`: `0` times `2^N` and the floor of
+///   `0 / 2^N` (t200).
+const CONDITIONAL_VALUE_LAWS: [ConditionalValueLaw; 6] = [
+    ConditionalValueLaw::new(
+        "INT.emod",
+        ValueLawForm::BelowDivisor,
+        "kk:t31-int-division",
+    ),
+    ConditionalValueLaw::new(
+        "INT.tmod",
+        ValueLawForm::BelowDivisor,
+        "kk:t31-int-division",
+    ),
+    ConditionalValueLaw::new("INT.shl", ValueLawForm::CountZero, "kk:t200-int-shift-log2"),
+    ConditionalValueLaw::new("INT.shr", ValueLawForm::CountZero, "kk:t200-int-shift-log2"),
+    ConditionalValueLaw::new(
+        "INT.shl",
+        ValueLawForm::ZeroShifted,
+        "kk:t200-int-shift-log2",
+    ),
+    ConditionalValueLaw::new(
+        "INT.shr",
+        ValueLawForm::ZeroShifted,
+        "kk:t200-int-shift-log2",
+    ),
+];
+
+/// A row of [`CONDITIONAL_VALUE_LAWS`]: a hook of the integers, its law, and the entry that
+/// states it.
+struct ConditionalValueLaw {
+    hook: &'static str,
+    form: ValueLawForm,
+    entry: &'static str,
+}
+
+impl ConditionalValueLaw {
+    const fn new(hook: &'static str, form: ValueLawForm, entry: &'static str) -> Self {
+        Self { hook, form, entry }
+    }
+}
+
+/// The form of a value law of [`CONDITIONAL_VALUE_LAWS`] at a symbol `f`, its variables distinct
+/// element variables and `0` the integer zero, with its premise.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ValueLawForm {
+    /// `f(A, B) = A` where `0 <= A` and `A < B`.
+    BelowDivisor,
+    /// `f(A, 0) = A`, no premise.
+    CountZero,
+    /// `f(0, B) = 0` where `0 <= B`.
+    ZeroShifted,
+}
+
+/// The entry stating the law, where the simplification equation `left = right requires requires`,
+/// at a symbol hooked with an integer hook of [`CONDITIONAL_VALUE_LAWS`], is one of that hook's
+/// value laws whose premise `requires` implies: `left` the application of a symbol without sort parameters at
+/// `(S, S) : S`, `S` declared with the sort hook `INT.Int` (the signature at which the hook gives
+/// the symbol its values, as [`hooked_law_holds`] checks it), of the law's form, and each
+/// conjunct of the premise shown by the integer readers from `requires`
+/// (`confluence::conditions::implied_by_integers`, which take no reading). At every valuation at
+/// which `requires` holds, the premise holds, and the law gives both sides one value: the
+/// equation is true of the hook's values there and adds nothing. A premise not shown leaves the
+/// equation to the other deciders. `requires` is read under the axiom's `sort_parameters`, which
+/// it may name.
+fn conditional_value_law_holds(
+    loaded: &BackendDefinition,
+    sort_parameters: &[k_rust_backend::term::Name],
+    requires: &Pattern,
+    left: &Term,
+    right: &Term,
+) -> Option<&'static str> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = left.kind()
+    else {
+        return None;
+    };
+    let hook = symbol.attributes.hook.as_deref()?;
+    let sort = symbol.result_sort;
+    let SortNode::Application { name, .. } = sort.node() else {
+        return None;
+    };
+    if !symbol.sort_variables.is_empty()
+        || symbol.argument_sorts.as_slice() != [sort, sort]
+        || loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref())
+            != Some("INT.Int")
+    {
+        return None;
+    }
+    let [first, second] = arguments.as_slice() else {
+        return None;
+    };
+    let variable = |term: &Term| match term.kind() {
+        TermKind::Variable(variable)
+            if variable.kind == k_rust_backend::term::VariableKind::Element =>
+        {
+            Some(variable.clone())
+        }
+        _ => None,
+    };
+    let zero = |term: &Term| {
+        matches!(term.kind(), TermKind::DomainValue { sort: at, value }
+            if *at == sort
+                && value
+                    .as_utf8()
+                    .ok()
+                    .and_then(never_paired::integer)
+                    .is_some_and(|value| value == num_bigint::BigInt::default()))
+    };
+    let compare = |hook: &str, left: &Term, right: &Term| {
+        k_rust_backend::definedness::int_comparison(loaded, hook, left, right)
+    };
+    CONDITIONAL_VALUE_LAWS
+        .iter()
+        .filter(|law| law.hook == hook)
+        .find_map(|law| {
+            let premise = match law.form {
+                ValueLawForm::BelowDivisor => {
+                    let (a, b) = (variable(first)?, variable(second)?);
+                    if a == b || variable(right) != Some(a) {
+                        return None;
+                    }
+                    let zero = loaded.domain_value(sort, "0").ok()?;
+                    vec![
+                        compare("INT.le", &zero, first)?,
+                        compare("INT.lt", first, second)?,
+                    ]
+                }
+                ValueLawForm::CountZero => {
+                    let a = variable(first)?;
+                    if !zero(second) || variable(right) != Some(a) {
+                        return None;
+                    }
+                    Vec::new()
+                }
+                ValueLawForm::ZeroShifted => {
+                    variable(second)?;
+                    if !zero(first) || !zero(right) {
+                        return None;
+                    }
+                    let zero = loaded.domain_value(sort, "0").ok()?;
+                    vec![compare("INT.le", &zero, second)?]
+                }
+            };
+            if premise.is_empty() {
+                return Some(law.entry);
+            }
+            let (known, _) = loaded
+                .admit_unverified(requires, sort_parameters)
+                .internalize_predicate()
+                .ok()?;
+            premise
+                .iter()
+                .all(|conjunct| {
+                    k_rust_backend::confluence::conditions::implied_by_integers(
+                        loaded,
+                        std::slice::from_ref(&known),
+                        conjunct,
+                    )
+                })
+                .then_some(law.entry)
+        })
 }
 
 /// The value every model gives the ground `term`: the evaluation's result where it reaches a
