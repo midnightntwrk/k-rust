@@ -1090,9 +1090,13 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
 
     // `upper` as `ground-overload.kore`'s `exps` is declared, `anywhere{}(), functional{}()`: the
     // lifted subject `upper(inj(value))` is compared as a rigid normal form of that anywhere
-    // head, which rests on `functional{}()` alone, so beside the overload equation's reading the
-    // default scope records kk:t397's `functional-axiom` (re-expected from the overload reading
-    // alone, which `upper` declared a free constructor gave).
+    // head, which rests on `functional{}()` alone, so the default scope records kk:t397's
+    // `functional-axiom`. The lift itself is an instance of the written overload sentence
+    // `upper(inj(Y)) = inj(lower(Y))`, which quantifies `Y` at `lower`'s argument sort: a written
+    // axiom holds at every valuation and no reading narrows it (kk:t330-ovl-fun-ctor
+    // [ruling.kore]; k-rust-a8's rulings Q38b, Q48 (b) of 2026-12-04), so the lift records no
+    // reading of `constructor-overloading-function` (re-expected from its `overload-equal`
+    // beside `functional-axiom`).
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
@@ -1101,10 +1105,7 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
             Term::injection(Sort::simple("SortSub"), Sort::simple("SortTop"), value,),
         )]))
     );
-    assert_eq!(
-        scope.readings(),
-        [function_overload_equal(), crate::support::FUNCTIONAL_AXIOM]
-    );
+    assert_eq!(scope.readings(), [crate::support::FUNCTIONAL_AXIOM]);
     drop(scope);
 
     // `upper` declared a constructor heads its overload axiom, so it is equated (a8's left-side
@@ -1130,18 +1131,6 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
         MatchResult::Indeterminate { .. }
     ));
-}
-
-/// The reading the lift of an application of the function `lower` to the production `upper`
-/// overloading it rests on: `upper(inj(V)) = inj(lower(V))` is the overload equation at
-/// covered arguments, which `distinct` denies (kk:t330-ovl-fun-ctor, its decided default
-/// `overload-equal`). A default-mode scope, as a run's, takes and records it; outside every
-/// scope the lift withholds, the definition's load recording no reading of that row.
-fn function_overload_equal() -> k_rust_backend::open_point::ParameterReading {
-    k_rust_backend::open_point::ParameterReading {
-        parameter: "constructor-overloading-function",
-        reading: "overload-equal",
-    }
 }
 
 /// `upper(X)` on a rule's left side against `inj(value)`: `upper` is a constructor overloading

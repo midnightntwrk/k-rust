@@ -14409,16 +14409,20 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
 /// `overloadState(inj(lower(token("value"))))`: the match lifts `inj(lower(..))` to
 /// `upper(inj(..))` and decomposes the two applications of `upper`, binding `X`, which the right
 /// side reads. The rule applies by that binding in every reading; that `X = inj(token("value"))`
-/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity,
-/// kk:t407-overload-uncovered's row overload-uncovered-arguments (`X` may be an application
-/// no production more specific than `upper` covers). So a default-mode step reads the row and
-/// records overload-equal, and a step outside every reading scope, which takes no reading, ends
-/// undecided at the point. (Before, the match's binding was read as forced outside every scope.)
+/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity. A
+/// decomposition of two applications of `upper` crosses only the steps `upper` is the greater
+/// of, here the one written step `upper(inj(Y)) = inj(lower(Y))`, a sentence of the text, so it
+/// asks no reading of overload-uncovered-arguments (k-rust-a8's ruling Q48 (a) of 2026-12-04):
+/// the step is decided outside every reading scope, and a default-mode step records no
+/// overload row. (Re-expected from overload-equal recorded and the unscoped step undecided at
+/// the point. The purpose, a decomposition through the greater of a step the text does not
+/// write asks the row, is pinned by blocked_rows'
+/// `an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_on_it`.)
 /// `upper` is declared [`KOMPILED_UPPER`]; declared a constructor it is equated and takes no step
 /// ([`an_equated_constructor_greater_takes_no_overload_step`]).
 #[test]
 fn rewrites_through_a_direct_symbol_overload() {
-    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let definition = overload_rewrite_definition(KOMPILED_UPPER);
     let value = r#"token{}(\dv{SortToken{}}("value"))"#;
     let subject = Pattern {
@@ -14428,41 +14432,33 @@ fn rewrites_through_a_direct_symbol_overload() {
         ),
         constraints: Vec::new(),
     };
+    let successor = internal_term(
+        &definition,
+        &format!("overloadResult{{}}(inj{{SortSub{{}}, SortTop{{}}}}({value}))"),
+    );
     let mut fresh = FreshCounter::default();
 
-    let withheld = rewrite_step(&definition, &subject, &mut fresh);
-    assert!(
-        matches!(
-            &withheld,
-            RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { points, .. },
-                ..
-            } if *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-        ),
-        "{withheld:?}"
-    );
+    let unscoped = rewrite_step(&definition, &subject, &mut fresh);
+    let RewriteResult::Finished(applied) = unscoped else {
+        panic!("the written step decides the binding outside every scope: {unscoped:?}");
+    };
+    assert_eq!(applied.pattern.term, successor);
+    assert!(applied.pattern.constraints.is_empty());
 
     let scope = ReadingScope::enter(ReadingMode::Default);
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("directly overloaded constructors should match during rewriting");
     };
     assert!(
-        scope.readings().iter().any(
-            |reading| reading.parameter == "overload-uncovered-arguments"
-                && reading.reading == "overload-equal"
-        ),
+        !scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "overload-uncovered-arguments"),
         "{:?}",
         scope.readings()
     );
     drop(scope);
-
-    assert_eq!(
-        applied.pattern.term,
-        internal_term(
-            &definition,
-            &format!("overloadResult{{}}(inj{{SortSub{{}}, SortTop{{}}}}({value}))"),
-        )
-    );
+    assert_eq!(applied.pattern.term, successor);
     assert!(applied.pattern.constraints.is_empty());
 }
 

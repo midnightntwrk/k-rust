@@ -7972,3 +7972,115 @@ fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
         );
     }
 }
+
+/// A match in `mode`'s scope over `definition`: its result, readings and opened points.
+fn scoped_match(
+    definition: &BackendDefinition,
+    match_mode: MatchMode,
+    mode: ReadingMode,
+    pattern: &str,
+    subject: &str,
+) -> (MatchResult, Vec<ParameterReading>, Option<OpenPoints>) {
+    let pattern = internal_term(definition, pattern);
+    let subject = internal_term(definition, subject);
+    let scope = ReadingScope::enter(mode);
+    let result = match_terms_in_definition(match_mode, definition, &pattern, &subject);
+    (result, scope.readings(), scope.opened())
+}
+
+/// A strict scope refutes after opening a point only where the refutation holds under every
+/// reading of it (k-rust-a8's ruling Q52 of 2026-12-04), the side where it does not. In the
+/// written closed family, `go(l(X, E))` against `go(r(c(), one()))`: the clash of `l(X, E)`
+/// with `r(c(), one())` is refuted in default mode reading kk:t397's `functional-axiom` (the
+/// rigid normal forms of `l` and `r`, anywhere heads whose one value rests on `functional{}()`
+/// alone), and on nothing else. Strict mode does not take that reading, so it must not refute:
+/// the match stops naming functional-attribute-meaning, the point the answer needs.
+#[test]
+fn a_strict_refutation_that_needs_the_opened_reading_stops_at_its_point() {
+    let written = overload_family_text(true);
+    let (pattern, subject) = (
+        "go{}(l{}(X:SortInt{}, E:SortExp{}))",
+        "go{}(r{}(c{}(), one{}()))",
+    );
+    for match_mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        let (result, readings, opened) =
+            scoped_match(&written, match_mode, ReadingMode::Default, pattern, subject);
+        assert!(
+            matches!(result, MatchResult::Failed(FailReason::DifferentSymbols(_))),
+            "{match_mode:?}: {result:?}"
+        );
+        assert_eq!((readings, opened), (vec![FUNCTIONAL_AXIOM], None));
+        let (result, readings, opened) =
+            scoped_match(&written, match_mode, ReadingMode::Strict, pattern, subject);
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{match_mode:?}: {result:?}"
+        );
+        assert_eq!(
+            (readings, opened),
+            (
+                Vec::new(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+            )
+        );
+    }
+}
+
+/// The other side of [`a_strict_refutation_that_needs_the_opened_reading_stops_at_its_point`]
+/// (Q52): a refutation the opened fact never enters stands in strict mode and records nothing.
+/// `pair(c(), f(X))` against `pair(done(), c())`: the free constructors `c` and `done` clash,
+/// apart by their written attributes in every reading of `f`'s `functional{}()`, so the match
+/// fails in both modes, taking no reading and naming no point, though `f(X)` against `c()`
+/// alone would ask functional-attribute-meaning (contrast: strict stops there).
+///
+/// Not pinned: with the arguments swapped, `pair(f(X), c())` against `pair(c(), done())`, the
+/// matcher meets `f(X)` against `c()` first and asks the reading there before the clash
+/// refutes the pair, so a default match records `functional-axiom` and a strict one notes the
+/// stop beside its `Failed` (an over-record, left as a note of the OVERREC-4D hand-back).
+#[test]
+fn a_strict_refutation_the_opened_point_never_enters_stands_reading_nothing() {
+    let extra = r#"
+  symbol pair{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol f{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+"#;
+    let written = overload_family_text_with(true, extra);
+    for match_mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = scoped_match(
+                &written,
+                match_mode,
+                mode,
+                "pair{}(c{}(), f{}(X:SortExp{}))",
+                "pair{}(done{}(), c{}())",
+            );
+            assert!(
+                matches!(result, MatchResult::Failed(FailReason::DifferentSymbols(_))),
+                "{match_mode:?} {mode:?}: {result:?}"
+            );
+            assert_eq!(
+                (readings, opened),
+                (Vec::new(), None),
+                "{match_mode:?} {mode:?}"
+            );
+        }
+    }
+    // Contrast: the pair whose answer needs the reading stops in strict mode.
+    let (result, readings, opened) = scoped_match(
+        &written,
+        MatchMode::Rewrite,
+        ReadingMode::Strict,
+        "f{}(X:SortExp{})",
+        "c{}()",
+    );
+    assert!(
+        matches!(result, MatchResult::Indeterminate { .. }),
+        "{result:?}"
+    );
+    assert_eq!(
+        (readings, opened),
+        (
+            Vec::new(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        )
+    );
+}
