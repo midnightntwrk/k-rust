@@ -1,0 +1,13 @@
+[]
+module C4475-UNSTG6-PARAM-HEAD-SPLITS
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // a symbol at one sort parameter, no injection, no attribute
+  symbol Lblp{X}(X) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // r: p{S}(a) => c; nothing is written of whether c is p{S}(a)'s element
+  axiom{} \rewrites{SortS{}} (Lblp{SortS{}}(Lbla{}()), Lblc{}()) []
+endmodule []

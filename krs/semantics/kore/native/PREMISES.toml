@@ -1108,6 +1108,17 @@ unstg4-key-ask-unasked = ["collections"]
 unstg4-meet-held-unread = ["ends"]
 unstg4-meet-cut-unread = ["ends"]
 unstg4-inj-head-unsplit = ["ends"]
+# UNSTG5: SPLITGATE2 loosened to the denotation test (k-rust-a8, 2026-12-02): a constructor
+# equation whose premise asks a free function symbol is read by the gate; dropping the gate's test
+# entirely splits where an unread sentence leaves the text no model (kk:t192-sort-no-constructor).
+unstg5-free-premise-gated = ["ends"]
+unstg5-split-gate-dropped = ["ends"]
+# UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
+# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
+unstg6-meet-key-asks-ticket = ["collections"]
+# UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
+# the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
+unstg7-meet-pair-whole-unnamed = ["kequal"]
 # C446: an axiom \top{R}() read (it states nothing: every structure satisfies it), not held unread
 # by the split gate.
 c446-top-axiom-unread = ["ml-meaning"]
