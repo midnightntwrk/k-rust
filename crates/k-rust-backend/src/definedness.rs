@@ -139,8 +139,6 @@ fn right_side_left_owing(
             && !lhs.contains(predicate)
             && !owed.contains(predicate)
             && !atoms.contains(predicate)
-            && !(requires == Requires::Holds
-                && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
     });
     // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
     // the integer readers refute the facts beside its negation, asking nothing
@@ -174,7 +172,12 @@ fn right_side_left_owing(
 /// walk states them separately ([`ceil_term_node`] walks an application's arguments), so they
 /// stay owed. At any other `SET.Set` sort K's text does not state the hooks' values
 /// ([`crate::term::SetSortKind`]), and the shape is not taken.
-fn disjoint_set_concatenation(term: &Term) -> bool {
+///
+/// It is the evaluator of `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`
+/// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
+/// as defined at defined operands: the existence walk under every `Requires`, the simplifier and
+/// the solver's domain plan ([`apply_ceil_equation`]).
+pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
     let TermKind::Application {
@@ -403,7 +406,8 @@ impl BackendDefinition {
     /// states by a ceil equation at the hooked symbol owes that equation's condition, which the
     /// `requires` may state (`X /Int Y` under `requires Y =/=Int 0`). A concatenation of the
     /// library's Set of a set `X` and of `Y -Set X`, in either order, owes nothing of its own
-    /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
+    /// (`SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`, shown by
+    /// `disjoint_set_concatenation`: the difference shares no item with `X`,
     /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
     /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
     /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. The
@@ -5544,6 +5548,22 @@ mod tests {
             BackendDefinition::internalize(&syntax, "MAIN").expect("the set equations' text loads");
         for (head, _, gives) in &cases {
             assert_eq!(head_gives_a_value(&definition, head), *gives, "{head}");
+        }
+        // The shape is `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (kk:t35-set-concat-overlap
+        // (1), (2)), so the walk states nothing of it outside an equation's instance too: its own
+        // definedness is no obligation, where the contrasts' stays the opaque `\ceil`.
+        for (head, rhs, gives) in &cases {
+            let subject = definition
+                .internalize_term(&parse_pattern(rhs).unwrap(), &[])
+                .unwrap();
+            let own = apply_ceil_equation(&definition, &subject);
+            assert_eq!(own.as_deref() == Some(&[][..]), *gives, "{head}: {own:?}");
+            let walked = ceil_term(&definition, &subject).unwrap();
+            assert_eq!(
+                walked.contains(&Predicate::Ceil(subject.clone())),
+                !*gives,
+                "{head}: {walked:?}"
+            );
         }
         // The same shape at `collection_definition`'s `SortSet`, whose element is `SortKey`.
         let other = collection_definition(&format!(

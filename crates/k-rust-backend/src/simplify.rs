@@ -5622,6 +5622,32 @@ fn apply_ceil_theory(
             GroupScan::NotCacheable | GroupScan::Unused | GroupScan::NotApplicable => {}
         }
     }
+    // No ceil equation states it: a backend hook's row does (`builtin::HOST_HOOK_DOMAINS`), each
+    // application at defined arguments, which `ceil_term` states beside it. A row that states the
+    // whole domain is an equivalence, so the `\ceil` is its condition
+    // (`definedness::exact_hook_domain`, the walk's form). A row that states part of it is read one
+    // way only: where the known predicates imply its condition the application has a value, and
+    // elsewhere the `\ceil` stays as it is, never replaced by a condition that is only sufficient.
+    if let Some(condition) = crate::definedness::exact_hook_domain(definition, term) {
+        return Ok(Some(match condition.len() {
+            0 => Predicate::True,
+            1 => condition.into_iter().next().expect("one condition"),
+            _ => Predicate::And(condition.into()),
+        }));
+    }
+    if let Some(crate::builtin::TableDomain::Includes(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+        && condition.iter().all(|atom| {
+            known_predicates.contains(atom)
+                || crate::confluence::conditions::implied_by_integers(
+                    definition,
+                    known_predicates,
+                    atom,
+                )
+        })
+    {
+        return Ok(Some(Predicate::True));
+    }
     Ok(None)
 }
 

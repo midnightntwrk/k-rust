@@ -8464,6 +8464,70 @@ fn a_condition_over_a_hook_shortcut_becomes_its_definedness_obligation() {
     assert_eq!(result, ten_by_x_is_defined(&definition));
 }
 
+/// A row of the host hook-domain table that states the whole domain is read as an equivalence:
+/// `\ceil(tdiv(10, X))` is `X =/=Int 0`, and its negation is the negation of that condition, the
+/// division having no value exactly at the zero divisor (kk:t31-int-division).
+#[test]
+fn an_exact_hook_domain_row_is_read_as_an_equivalence() {
+    let definition = hook_definedness_definition();
+    let ceil = Predicate::Ceil(term(&definition, TEN_BY_X));
+    let simplify = |predicate: &Predicate| {
+        simplify_predicate_with_solver(
+            &definition,
+            predicate,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+    };
+    assert_eq!(simplify(&ceil), ten_by_x_is_defined(&definition));
+    let Predicate::Not(defined) = ten_by_x_is_defined(&definition) else {
+        unreachable!("the condition is a disequality")
+    };
+    assert_eq!(
+        simplify(&Predicate::Not(Arc::new(ceil))),
+        Arc::unwrap_or_clone(defined)
+    );
+}
+
+/// A row that states only part of the domain is read one way: `\ceil(X /sMInt Y)` holds where
+/// the known facts give `Y =/=MInt 0p8` (kk:t828-mint-signed-division-negative: a value at every
+/// divisor whose signed reading is not 0), and with no such fact it stays the opaque `\ceil`, not
+/// that condition, since at the zero divisor the definedness is kk:t441-mint-division-by-zero's
+/// open point. The contrast differs only in the known fact.
+#[test]
+fn a_partial_hook_domain_row_discharges_a_ceil_one_way() {
+    let definition = definition(
+        r#"
+            sort Sort8{} []
+            hooked-sort SortMInt{S} [hasDomainValues{}(), hook{}("MINT.MInt")]
+            hooked-symbol sdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+                [function{}(), hook{}("MINT.sdiv")]
+        "#,
+    );
+    let ceil = Predicate::Ceil(term(
+        &definition,
+        "sdivMInt{}(X:SortMInt{Sort8{}}, Y:SortMInt{Sort8{}})",
+    ));
+    let nonzero = Predicate::Not(Arc::new(Predicate::Equals(
+        term(&definition, "Y:SortMInt{Sort8{}}"),
+        term(&definition, r#"\dv{SortMInt{Sort8{}}}("0p8")"#),
+    )));
+    let simplify = |known: &[Predicate]| {
+        simplify_predicate_with_solver(
+            &definition,
+            &ceil,
+            known,
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+    };
+    assert_eq!(simplify(std::slice::from_ref(&nonzero)), Predicate::True);
+    assert_eq!(simplify(&[]), ceil);
+}
+
 /// `(a andThenBool b) = true` holds exactly where `a = true` and `b = true` do, and
 /// `(a orElseBool b) = false` exactly where `a = false` and `b = false` do, whatever the
 /// definedness of `b` where `a` decides the connective: asserted, each reads as the conjunction
