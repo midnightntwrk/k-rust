@@ -577,6 +577,14 @@ reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and wheth
 # function no other sentence applies and stating no value, is read by the gate (rule
 # t423-condnf-free-premise), so kore.k splits there and c2068 reaches its default end (krust krun on
 # mac-worker of kdunstg4 f9a1381fa6's kore.k and answer.ts --expect, UNSTG6); its waiver is gone.
+# kdunstg1 (UNSTG3) listed c2068 among the programs that must stay at the ticket; that entry was
+# written under the stricter SPLITGATE2, where any unread sentence applying the split's symbols kept
+# the ticket. Under the loosened gate an unread sentence holds a split only where (a) a branch's own
+# steps would apply the unread equation, or (b) it could deny every model (whole-text: decide or
+# ticket); c2068's premise f() meets neither, so c2068 wins (k-rust-a8's ruling 5 of 2026-12-02
+# 06:25) and no must-stay-ticket entry holds it. On merging kdunstg1's line (batch 3a) its c2068
+# waiver is dropped by this ruling, provided c2068 still reaches its end there (CTORPREM's
+# t12-ctor-premise-undecided answers the premise b = f() before the split gate; re-measured then).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"

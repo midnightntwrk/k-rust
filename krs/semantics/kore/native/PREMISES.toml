@@ -906,3 +906,6 @@ unstg5-split-gate-dropped = ["ends"]
 # UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
 # widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
 unstg6-meet-key-asks-ticket = ["collections"]
+# UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
+# the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
+unstg7-meet-pair-whole-unnamed = ["kequal"]

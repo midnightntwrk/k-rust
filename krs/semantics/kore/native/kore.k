@@ -6924,7 +6924,8 @@ module KORE-NATIVE
   //     are two.
   // The pair asked is the smallest one the verdict rests on (meetPairOf): below a head shared by
   // both terms at its sort arguments and one way (oneWayWhy), where every other argument pair
-  // matches and exactly one is undecided, that one; at two heads whose apart fact is the missing
+  // matches and exactly one is undecided, that one (where two or more are, each nameable, the two
+  // whole terms: rule [t423-meet-pair-whole], UNSTG7); at two heads whose apart fact is the missing
   // one (apartAt), the two terms themselves. There, by the one-way and one-value facts, the two
   // terms are one element exactly where the pair is, so the predicate on the pair is the fact the
   // value needs, written as a pattern of the text's symbols (t423 (5)). Any other shape is no pair,
@@ -6950,6 +6951,7 @@ module KORE-NATIVE
   syntax MeetPair ::= mpair(KoreSort, KorePattern, KorePattern) [symbol(mpair)]
                     | "noPair"   [symbol(noPair)]     // no pair is nameable
                     | "pairNone" [symbol(pairNone)]   // none met yet, below a shared head
+                    | "pairMany" [symbol(pairMany)]   // two or more met below a shared head (UNSTG7)
   syntax Ask ::= ask(Param) [symbol(ask)]
                | "noAsk"    [symbol(noAsk)]
   syntax KorePattern ::= meetKey(KoreSort, KorePattern, KorePattern) [function, total, symbol(meetKey)]
@@ -6960,7 +6962,7 @@ module KORE-NATIVE
                     | meetArgBy(Facts, KorePatterns, KorePatterns, MeetPair, KorePattern, KorePattern, Match) [function, total, symbol(meetArgBy)]
                     | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
   rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
-    => meetArgs(Fa, As, Bs, pairNone)
+    => meetWhole(Fa, `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs), meetArgs(Fa, As, Bs, pairNone))
     requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
   rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
@@ -6975,7 +6977,33 @@ module KORE-NATIVE
   rule meetArgBy(Fa, As, Bs, P, _, _, matched(_)) => meetArgs(Fa, As, Bs, P)
   rule meetArgBy(Fa, As, Bs, pairNone, A:KorePattern, B:KorePattern, undecided(unsupported(T:String))) => meetArgs(Fa, As, Bs, meetPairOf(Fa, A, B))
     requires T ==String ticketUnstated()
-  rule meetArgBy(_, _, _, _, _, _, _) => noPair [owise]   // a second undecided pair, or another verdict
+  // A second undecided pair below the shared head (UNSTG7). Below a one-way head F the two terms
+  // F(A1, .., An) and F(B1, .., Bn) are one element exactly where every argument pair is (F one way:
+  // the terms meet only in the F-term of the arguments' meets; each term and each argument one element
+  // by the one-value facts, so F of the meets is the one element both denote), so where two pairs
+  // are left undecided no single argument pair is the fact the value rests on: whichever were asked,
+  // its predicate would hold in models where the other pair is apart, and there [t423-meet-held]
+  // would match two terms that share no element. The two whole terms are: each is one element
+  // (valuesIn, checked by the ask), so \ceil(\and(F(As), F(Bs))) holds exactly where they share it,
+  // and it denotes the product of the pairs' conditions (each pair meets) in every model, the same
+  // set as a split on each pair in turn (k-rust-a8's ruling of 2026-12-02, UNSTG4: several asks split
+  // on the product of their conditions, no ticket; kk:t423-unstated-fact-conditional-end (5),
+  // (6)(ii)). So such a pair is marked pairMany, and meetWhole names the two whole terms at the head
+  // that saw it. Every undecided pair must itself be nameable (an mpair, as the first one is through
+  // [t423-meet-pair-below]'s pairNone rule above), so the answer does not rest on the order the
+  // arguments are listed in; another verdict, or an unnameable pair, is still no pair, and the
+  // ticket stands. Scope, not meaning: meetSorts names a pair only at heads at no sort arguments
+  // (stateSort), so a shared head at sort arguments keeps the ticket.
+  rule [t423-meet-pair-whole]: meetArgBy(Fa, As, Bs, P:MeetPair, A:KorePattern, B:KorePattern, undecided(unsupported(T:String))) => meetArgs(Fa, As, Bs, pairMany)
+    requires P =/=K pairNone andBool T ==String ticketUnstated() andBool isMpair(meetPairOf(Fa, A, B))
+  rule meetArgBy(_, _, _, _, _, _, _) => noPair [owise]   // an unnameable second pair, or another verdict
+  rule meetArgs(_, .KorePatterns, .KorePatterns, pairMany) => pairMany
+  syntax Bool ::= isMpair(MeetPair) [function, total, symbol(isMpair)]
+  rule isMpair(mpair(_:KoreSort, _:KorePattern, _:KorePattern)) => true
+  rule isMpair(_) => false [owise]
+  syntax MeetPair ::= meetWhole(Facts, KorePattern, KorePattern, MeetPair) [function, total, symbol(meetWhole)]
+  rule meetWhole(facts(_, _, _, _, Sy), X:KorePattern, Y:KorePattern, pairMany) => meetSorts(stateSort(Sy, X), stateSort(Sy, Y), X, Y)
+  rule meetWhole(_, _, _, P:MeetPair) => P [owise]
   rule meetSorts(condSortOf(K:KoreSort), condSortOf(K2:KoreSort), X:KorePattern, Y:KorePattern) => mpair(K, X, Y) requires K ==K K2
   rule meetSorts(_, _, _, _) => noPair [owise]
   // The matcher, reading the state's predicates (condMatch): only where it leaves the verdict to the
