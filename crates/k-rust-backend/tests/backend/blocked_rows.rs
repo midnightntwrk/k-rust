@@ -147,8 +147,7 @@ use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
 /// head is apart by no written sentence, and still reads kk:t396 where a test meets one.
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
-    let syntax =
-        with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -920,7 +919,10 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()))
+                (
+                    Vec::new(),
+                    Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+                )
             );
         }
     }
@@ -932,13 +934,16 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
 /// `function{}()` nor `constructor{}()` and heads the anywhere equation
 /// `get(arr(L), N) = right` (SIMPLE's `array(L, _)[N] => lookup(L +Int N)` in miniature), and
 /// the production `g(Num)` of `SortExp`, which heads the anywhere equations `g(0) = look(0)` and
-/// `g(1) = go(c())`, every one with no requires clause. The texts differ only in `right`.
-fn anywhere_root_classes_text(right: &str) -> BackendDefinition {
+/// `g(1) = go(c())`. `get`'s equation has the requires clause `requires` (`\top` for none), the
+/// others none. The texts differ only in `right` and `requires`.
+fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition {
     overload_family_text_with(
         true,
         &format!(
             r#"
   hooked-sort SortNum{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  hooked-symbol gtNum{{}}(SortNum{{}}, SortNum{{}}) : SortBool{{}} [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
   symbol plus{{}}(SortNum{{}}, SortNum{{}}) : SortNum{{}} [function{{}}(), functional{{}}()]
   symbol fexp{{}}(SortNum{{}}) : SortExp{{}} [function{{}}(), functional{{}}()]
   symbol look{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
@@ -948,7 +953,7 @@ fn anywhere_root_classes_text(right: &str) -> BackendDefinition {
   axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, get{{}}(X:SortExp{{}}, Y:SortNum{{}}))) []
   axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, g{{}}(X:SortNum{{}}))) []
   axiom{{R}} \implies{{R}}(
-      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, arr{{}}(L:SortNum{{}})), \and{{R}}(\in{{SortNum{{}}, R}}(X1:SortNum{{}}, N:SortNum{{}}), \top{{R}}()))),
+      \and{{R}}({requires}, \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, arr{{}}(L:SortNum{{}})), \and{{R}}(\in{{SortNum{{}}, R}}(X1:SortNum{{}}, N:SortNum{{}}), \top{{R}}()))),
       \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortNum{{}}), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))
   ) [label{{}}("array-lookup"), anywhere{{}}()]
   axiom{{R}} \implies{{R}}(
@@ -979,12 +984,23 @@ fn anywhere_root_classes_text(right: &str) -> BackendDefinition {
 ///   every mode, with no reading recorded and no point opened.
 /// - `get(arr(L), N) = fexp(plus(L, N))`, a function at the right side's root: its terms may be
 ///   any term of the sort, so the class has no bound, and `done()` is unstated as well.
+/// - Each of the two under the requires clause `N >Int 0` (a8 2026-12-02 Q2): the clause narrows
+///   the instances the equation relates, never its sides' roots, so the classes are the same
+///   and so is every verdict: `look` bounds the class and the row decides `done()`, `fexp`
+///   leaves it without bound and `done()` is unstated. Before Q2 a requires clause left the
+///   class without bound.
 ///
-/// The overloaded constructor `m` against the normal form is unstated on both texts, as within
+/// The overloaded constructor `m` against the normal form is unstated on every text, as within
 /// (7) (the rows of `m`'s family do not reach `get`). And the same-root pair `look(3)` against
 /// `look(plus(1, 2))` never reaches the row: it decomposes at the free constructor `look`, and
 /// `3` against the unevaluated `plus(1, 2)` is left as the match's one remainder, the
 /// function's value being no anywhere equation's.
+///
+/// `look(X)` against `get(done(), 5)` is the leaf of SIMPLE's array programs in miniature
+/// (simple.md's `lvalue(lookup(L:Int) => loc(L))` tried at `lvalue(a[i])`, `a` and `i` still
+/// identifiers): the classes meet, the rule has no requires clause that could decide the
+/// instances reaching `get`'s equation (a8 2026-12-02 Q1), and the match stays undecided,
+/// KK-KRUST-L3-UNSTATED-APARTNESS.
 #[test]
 fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
     use k_rust_backend::matching::{MissingFact, UndecidedReason};
@@ -1000,11 +1016,15 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
         )
     };
     const SUBJECT: &str = r#"get{}(done{}(), \dv{SortNum{}}("5"))"#;
-    for (right, bounded) in [
-        (r"look{}(plus{}(L:SortNum{}, N:SortNum{}))", true),
-        (r"fexp{}(plus{}(L:SortNum{}, N:SortNum{}))", false),
+    const NONE: &str = r"\top{R}()";
+    const POSITIVE: &str = r#"\equals{SortBool{}, R}(gtNum{}(N:SortNum{}, \dv{SortNum{}}("0")), \dv{SortBool{}}("true"))"#;
+    for (right, requires, bounded) in [
+        (r"look{}(plus{}(L:SortNum{}, N:SortNum{}))", NONE, true),
+        (r"fexp{}(plus{}(L:SortNum{}, N:SortNum{}))", NONE, false),
+        (r"look{}(plus{}(L:SortNum{}, N:SortNum{}))", POSITIVE, true),
+        (r"fexp{}(plus{}(L:SortNum{}, N:SortNum{}))", POSITIVE, false),
     ] {
-        let definition = anywhere_root_classes_text(right);
+        let definition = anywhere_root_classes_text(right, requires);
         let matching = |pattern: &str, subject: &str| {
             match_terms_in_definition(
                 MatchMode::Rewrite,
@@ -1019,7 +1039,7 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
                 let result = matching(pattern, SUBJECT);
                 assert!(
                     unstated(&result, "get", constructor),
-                    "{right} {pattern} {mode:?}: {result:?}"
+                    "{right} {requires} {pattern} {mode:?}: {result:?}"
                 );
                 if let Some(scope) = scope {
                     assert_eq!(
@@ -1033,11 +1053,17 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
 
         if bounded {
             let open = matching("done{}()", SUBJECT);
-            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+            assert!(
+                crate::support::open_on_anywhere_row(&open),
+                "{right} {requires}: {open:?}"
+            );
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);
                 let refuted = matching("done{}()", SUBJECT);
-                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                assert!(
+                    matches!(refuted, MatchResult::Failed(_)),
+                    "{right} {requires}: {refuted:?}"
+                );
                 assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
             }
             {
@@ -1116,20 +1142,23 @@ fn anywhere_production_of_exp_to(argument: &str) -> BackendDefinition {
 ///   in the scope by k-rust-a8's ruling of 2026-12-02 (scope by root-head closures): both
 ///   sides are rooted at `wrapE`, so the congruence relates `wrapE` terms to `wrapE` terms
 ///   alone whatever `lookup` computes, and `done` is outside that class.
-/// - `wrapE(pair(1, 2))`, a `comm{}()` symbol's: out of the scope (the ruling relaxes
-///   functions and overloaded symbols below the roots, not algebraic ones).
+/// - `wrapE(pair(1, 2))`, a `comm{}()` symbol's below the root: outside (7)'s words, but in the
+///   scope by a8 2026-12-02 Q2: an algebraic symbol below a side's root bears on no root head,
+///   as a function there does not, so `wrapE`'s class is `wrapE` alone. Before Q2 it was out of
+///   the scope (unstated).
 ///
-/// Out of the scope the match is undecided for the unstated apartness of `wrapE` and `done`
-/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened.
+/// Out of the scope the match would be undecided for the unstated apartness of `wrapE` and
+/// `done` (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point
+/// opened; [`anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor`] and
+/// [`an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope`] pin that contrast.
 ///
 /// Inside the scope, the family's constructor `m` against the same normal form is out of it too:
 /// (7) leaves symbols named by an overload attribute out, and kk:t407-overload-uncovered's
 /// readings do not reach a production with anywhere rules (kk:t228-ctor-distinct (4)), so the
 /// match is undecided by the same unstated fact, naming `m`, with no reading recorded; the
-/// contrast is `done()`, which reads the row on the same text. Outside the scope `m` is
-/// undecided likewise.
+/// contrast is `done()`, which reads the row on the same text.
 #[test]
-fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_overloaded_symbols() {
+fn kk_t818_scope_takes_domain_values_and_symbols_below_the_root_but_not_overloaded_constructors() {
     let unstated = |result: &MatchResult, constructor_name: &str| {
         matches!(
             result,
@@ -1144,10 +1173,10 @@ fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_over
     };
     const SUBJECT: &str = r#"wrapE{}(\dv{SortNum{}}("5"))"#;
     const OVERLOADED: &str = "m{}(X:SortInt{}, Y:SortInt{})";
-    for (argument, in_scope) in [
-        (r#"\dv{SortNum{}}("1")"#, true),
-        (r#"lookup{}(\dv{SortNum{}}("1"))"#, true),
-        (r#"pair{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2"))"#, false),
+    for argument in [
+        r#"\dv{SortNum{}}("1")"#,
+        r#"lookup{}(\dv{SortNum{}}("1"))"#,
+        r#"pair{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2"))"#,
     ] {
         let definition = anywhere_production_of_exp_to(argument);
         let matching = |pattern: &str| {
@@ -1176,18 +1205,149 @@ fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_over
             assert!(unstated(&unscoped, constructor), "{argument}: {unscoped:?}");
         };
 
-        if in_scope {
-            let open = matching("done{}()");
-            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
-            let scope = ReadingScope::enter(ReadingMode::Default);
-            let refuted = matching("done{}()");
-            assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
-            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
-            drop(scope);
-        } else {
-            undecided_unread("done{}()", "done");
-        }
+        let open = matching("done{}()");
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{argument}: {open:?}"
+        );
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching("done{}()");
+        assert!(
+            matches!(refuted, MatchResult::Failed(_)),
+            "{argument}: {refuted:?}"
+        );
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+        drop(scope);
         undecided_unread(OVERLOADED, "m");
+    }
+}
+
+/// [`overload_family_text`] closed under meets, with the hooked sort `SortNum`, the symbol
+/// `s(Exp, Exp)` of `SortExp`, neither `function{}()` nor `constructor{}()`, declared with
+/// the attributes `attribute` (empty, or ending in `, `) and stated the law `law`, and the
+/// production `h(Num)` of `SortExp`, which carries
+/// neither `function{}()` nor `constructor{}()` and heads the equation `h(0) = s(c(), go(c()))`
+/// carrying the axiom attribute `anywhere{}()`, with no requires clause: `s` is the right side's
+/// root.
+fn anywhere_equation_to_algebraic_root(attribute: &str, law: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  hooked-sort SortNum{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  symbol s{{}}(SortExp{{}}, SortExp{{}}) : SortExp{{}} [{attribute}functional{{}}()]
+  symbol h{{}}(SortNum{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, h{{}}(X:SortNum{{}}))) []
+  {law}
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("0")), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(h{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(s{{}}(c{{}}(), go{{}}(c{{}}())), \top{{SortExp{{}}}}()))
+  ) [label{{}}("h-s"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// a8 2026-12-02 Q2 at a side's root, on [`anywhere_equation_to_algebraic_root`]: the free
+/// constructor `done()` against the normal form `h(5)` (no equation applies: `5` is not `0`),
+/// with `h`'s anywhere equation rooted at `s` on its right side.
+///
+/// - `s` with `comm{}()` and its law `s(X, Y) = s(Y, X)`, or `assoc{}()` and its law
+///   `s(s(X, Y), Z) = s(X, s(Y, Z))`: each law relates `s` terms to `s` terms alone, so `s` keeps
+///   its head, `h`'s class is `h` and `s`, `done` is outside it, and kk:t818's row decides the
+///   pair: open on its point with no scope, refuted under `congruence-apart` in a default
+///   scope, the point opened and nothing refuted in a strict one.
+/// - `s` with `idem{}()` and its law `s(X, X) = X`, or with the law `s(X, c()) = X` tagged
+///   `unit{}()`: the law relates an `s` term to its argument, which may be any term, so the class
+///   has no bound and the pair's apartness is unstated (`UnstatedAnywhereApartness`, naming `h`
+///   and `done`) in every mode, with no reading recorded and no point opened.
+#[test]
+fn an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const SUBJECT: &str = r#"h{}(\dv{SortNum{}}("5"))"#;
+    const X: &str = "X:SortExp{}";
+    const Y: &str = "Y:SortExp{}";
+    const Z: &str = "Z:SortExp{}";
+    let law = |attribute: &str, left: String, right: String| {
+        format!(r"axiom{{R}} \equals{{SortExp{{}}, R}}({left}, {right}) [{attribute}{{}}()]")
+    };
+    let s = |left: &str, right: &str| format!("s{{}}({left}, {right})");
+    for (attribute, law, keeps_head) in [
+        ("comm{}(), ", law("comm", s(X, Y), s(Y, X)), true),
+        (
+            "assoc{}(), ",
+            law("assoc", s(&s(X, Y), Z), s(X, &s(Y, Z))),
+            true,
+        ),
+        ("idem{}(), ", law("idem", s(X, X), X.to_owned()), false),
+        ("", law("unit", s(X, "c{}()"), X.to_owned()), false),
+    ] {
+        let definition = anywhere_equation_to_algebraic_root(attribute, &law);
+        let matching = || {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, "done{}()"),
+                &internal_term(&definition, SUBJECT),
+            )
+        };
+        if keeps_head {
+            let open = matching();
+            assert!(
+                crate::support::open_on_anywhere_row(&open),
+                "{law}: {open:?}"
+            );
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = matching();
+                assert!(
+                    matches!(refuted, MatchResult::Failed(_)),
+                    "{law}: {refuted:?}"
+                );
+                assert_eq!(
+                    scope.readings(),
+                    [crate::support::CONGRUENCE_APART],
+                    "{law}"
+                );
+            }
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let stopped = matching();
+            assert!(
+                !matches!(stopped, MatchResult::Failed(_)),
+                "{law}: {stopped:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                "{law}"
+            );
+        } else {
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching();
+                assert!(
+                    matches!(
+                        &result,
+                        MatchResult::Undecided(UndecidedReason::UnstatedFact(
+                            MissingFact::Apartness {
+                                head,
+                                ground: UnvaluedHead::UnstatedAnywhereApartness,
+                                constructor,
+                            }
+                        )) if &**head == "h" && &**constructor == "done"
+                    ),
+                    "{law} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!(
+                        (scope.readings(), scope.opened()),
+                        (Vec::new(), None),
+                        "{law} {mode:?}"
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -4334,6 +4494,377 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
                     && point == "constructor-term-value-count"),
             "Strict: {strict:#?}"
         );
+    }
+}
+
+/// `K` with `kseq` and `dotk`, `KEQUAL.eq` (`eqK`) and `KEQUAL.ne` (`neK`) on it with `=/=K`'s
+/// equation `neK(K1, K2) = notBool(eqK(K1, K2))`, and the user sort `P` below `KItem` with three
+/// constructors kk:t400-ctor-functional's reader's test selects: `c`, `e` declared
+/// `functional{}()`, and `d`, whose one-value sentence (form F1) is written. Where `stated`, the
+/// F1 sentences of `c` and `e` are written too.
+fn kequal_text(stated: bool) -> BackendDefinition {
+    let f1 = |symbol: &str| {
+        format!(
+            r#"axiom{{R}} \exists{{R}}(Val:SortP{{}}, \equals{{SortP{{}}, R}}(Val:SortP{{}}, {symbol}{{}}())) []"#
+        )
+    };
+    let stated_f1 = if stated {
+        format!("{}\n  {}", f1("c"), f1("e"))
+    } else {
+        String::new()
+    };
+    let d_f1 = f1("d");
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  sort SortK{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortP{{}}, SortKItem{{}}}}(From:SortP{{}})))
+      [subsort{{SortP{{}}, SortKItem{{}}}}()]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortP{{}} [constructor{{}}()]
+  symbol d{{}}() : SortP{{}} [constructor{{}}()]
+  symbol e{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  {d_f1}
+  {stated_f1}
+  hooked-symbol notBool{{}}(SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.not")]
+  hooked-symbol eqK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.eq")]
+  hooked-symbol neK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.ne")]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(),
+        \and{{R}}(\in{{SortK{{}}, R}}(X0:SortK{{}}, K1:SortK{{}}),
+          \and{{R}}(\in{{SortK{{}}, R}}(X1:SortK{{}}, K2:SortK{{}}), \top{{R}}()))),
+      \equals{{SortBool{{}}, R}}(neK{{}}(X0:SortK{{}}, X1:SortK{{}}),
+        \and{{SortBool{{}}}}(notBool{{}}(eqK{{}}(K1:SortK{{}}, K2:SortK{{}})), \top{{SortBool{{}}}}()))
+  ) [label{{}}("ne-equation")]
+"#
+    ))
+}
+
+/// What `fresh(1) ==K fresh(1)` and `fresh(1) =/=K fresh(1)` mean at a constructor
+/// kk:t400-ctor-functional's reader's test selects, F1 written or not (ruling a8 (ii); a8
+/// 2026-12-02 KEQUAL). `==K` applies pointwise, and under `at-least-one` the operand may denote
+/// several elements, so `true` (and `=/=K`'s `false`) rests on the operand's at most one value:
+/// a default-mode scope takes the reading that gives it and records it, a strict scope stops at
+/// its point, and work in no scope leaves both applications unevaluated. `=/=K` agrees with its
+/// equation `notBool (K1 ==K K2)` in every scope: it withholds exactly where `==K` does and is
+/// its negation where `==K` decides. Checked at the hooks themselves, through the simplifier
+/// (`neK` applied, against the equation's right side), and as predicates (`eqK(..) = true`,
+/// `neK(..) = false`). The readings are those that give the constructor's at most one value: t400's
+/// `one-value` alone at `c`, which carries no `functional{}()`; at `e`, written `functional{}()`,
+/// the pair t400's `one-value` and kk:t397's `functional-axiom`, either of which gives the
+/// count, F1 written or not (T400-END's pair): a default-mode scope records both, a strict
+/// scope stops at both points jointly. The cause is the
+/// pair's identity: `c` against `d` differs in every reading, so it is decided in every scope
+/// and reads nothing.
+#[test]
+fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
+    use k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
+    use k_rust_backend::open_point::{RequestAnswer, read_request};
+    use k_rust_backend::rule::Predicate;
+    use k_rust_backend::simplify::SimplificationOptions;
+    use k_rust_backend::term::Term;
+    use std::collections::BTreeSet;
+
+    let k = |constructor: &str| {
+        format!("kseq{{}}(inj{{SortP{{}}, SortKItem{{}}}}({constructor}{{}}()), dotk{{}}())")
+    };
+    let truth = |value: bool| format!(r#"\dv{{SortBool{{}}}}("{value}")"#);
+    // The value of a hook in the scope it is evaluated in: `Some(b)` where it gives the Boolean
+    // `b`, `None` where it leaves the application.
+    let hook_value =
+        |definition: &BackendDefinition, hook: &str, arguments: &[Term]| match evaluate_hook(
+            hook, arguments,
+        ) {
+            Ok(Ok(BuiltinResult::Value(value))) => {
+                Some(value == internal_term(definition, &truth(true)))
+            }
+            Ok(Ok(BuiltinResult::NotApplicable)) => None,
+            other => panic!("{hook}: {other:?}"),
+        };
+    // A simplification's term, `None` where it stopped (at an open point, in a strict request).
+    let simplified = |definition: &BackendDefinition, term: &Term| {
+        crate::support::unstopped::simplify(definition, term, SimplificationOptions::default())
+            .ok()
+            .map(|simplification| simplification.term)
+    };
+    let predicate = |definition: &BackendDefinition, source: &str| {
+        let syntax = k_rust_kore::kore::parser::parse_pattern(source).expect("parses");
+        definition
+            .admit_unverified(&syntax, &[])
+            .internalize_predicate()
+            .expect("internalizes")
+            .0
+    };
+    let simplified_predicate = |definition: &BackendDefinition, predicate: &Predicate| {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            definition,
+            predicate,
+            &[],
+            SimplificationOptions::default(),
+            &k_rust_backend::smt::NoSolver,
+        )
+        .ok()
+    };
+    for stated in [false, true] {
+        let definition = kequal_text(stated);
+        for (left, right, expected) in [
+            ("c", "c", None),
+            ("e", "e", None),
+            ("c", "d", Some(false)),
+            ("d", "c", Some(false)),
+        ] {
+            let case = format!("{left} against {right}, F1 written: {stated}");
+            // The readings `true` rests on, where the pair is one term, sorted: none where the
+            // answer holds in every reading. `e`'s at most one value is given by either of the
+            // pair, so its use asks both, F1 written or not.
+            let mut readings: Vec<ParameterReading> = match (expected, left) {
+                (Some(_), _) => vec![],
+                (None, "e") => vec![ONE_VALUE, FUNCTIONAL_AXIOM],
+                (None, _) => vec![ONE_VALUE],
+            };
+            readings.sort();
+            // The points a strict scope stops at: the parameters of those readings, as a set.
+            let points: Option<BTreeSet<&str>> = (!readings.is_empty())
+                .then(|| readings.iter().map(|reading| reading.parameter).collect());
+            let point_names = |points: OpenPoints| -> BTreeSet<&str> {
+                points.iter().map(OpenPoint::parameter_name).collect()
+            };
+            let arguments = [
+                internal_term(&definition, &k(left)),
+                internal_term(&definition, &k(right)),
+            ];
+            let eq = internal_term(&definition, &format!("eqK{{}}({}, {})", k(left), k(right)));
+            let ne = internal_term(&definition, &format!("neK{{}}({}, {})", k(left), k(right)));
+            let by_equation = internal_term(
+                &definition,
+                &format!("notBool{{}}(eqK{{}}({}, {}))", k(left), k(right)),
+            );
+            let eq_true = predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(eqK{{}}({}, {}), {})"#,
+                    k(left),
+                    k(right),
+                    truth(true)
+                ),
+            );
+            let ne_false = predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(neK{{}}({}, {}), {})"#,
+                    k(left),
+                    k(right),
+                    truth(false)
+                ),
+            );
+
+            // The hooks in a default-mode scope: both decide, as negations, recording the
+            // reading `true` rests on.
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let equal = hook_value(&definition, "KEQUAL.eq", &arguments);
+            let differ = hook_value(&definition, "KEQUAL.ne", &arguments);
+            assert_eq!(equal, Some(expected.unwrap_or(true)), "{case}: eq default");
+            assert_eq!(differ, equal.map(|equal| !equal), "{case}: ne default");
+            assert_eq!(scope.readings(), readings, "{case}: hooks default");
+            assert_eq!(scope.opened(), None, "{case}: hooks default");
+            drop(scope);
+            // In a strict scope: both stop at the reading's point where `true` rests on it.
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let equal = hook_value(&definition, "KEQUAL.eq", &arguments);
+            let differ = hook_value(&definition, "KEQUAL.ne", &arguments);
+            assert_eq!(equal, expected, "{case}: eq strict");
+            assert_eq!(differ, expected.map(|equal| !equal), "{case}: ne strict");
+            assert_eq!(
+                scope.opened().map(point_names),
+                points,
+                "{case}: hooks strict"
+            );
+            assert!(scope.readings().is_empty(), "{case}: hooks strict");
+            drop(scope);
+            // In no scope: both leave the application where `true` rests on the reading.
+            assert_eq!(
+                hook_value(&definition, "KEQUAL.eq", &arguments),
+                expected,
+                "{case}: eq no scope"
+            );
+            assert_eq!(
+                hook_value(&definition, "KEQUAL.ne", &arguments),
+                expected.map(|equal| !equal),
+                "{case}: ne no scope"
+            );
+
+            // Through the simplifier, as a request in each mode: `neK` and its equation's right
+            // side give one answer, `eqK` its negation.
+            let value = |term: &str| internal_term(&definition, term);
+            let request = |mode, term: &Term| {
+                read_request(mode, &definition, &[], || simplified(&definition, term))
+            };
+            for (term, value_of) in [
+                (&eq, expected.unwrap_or(true)),
+                (&ne, !expected.unwrap_or(true)),
+                (&by_equation, !expected.unwrap_or(true)),
+            ] {
+                match request(ReadingMode::Default, term) {
+                    RequestAnswer::Answered {
+                        value: simplified,
+                        readings: taken,
+                    } => {
+                        assert_eq!(
+                            simplified,
+                            Some(value(&truth(value_of))),
+                            "{case}: {term:?}"
+                        );
+                        assert_eq!(taken, readings, "{case}: {term:?} default");
+                    }
+                    open => panic!("{case}: {term:?} default: {open:?}"),
+                }
+                match (request(ReadingMode::Strict, term), &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}: {term:?}");
+                    }
+                    (
+                        RequestAnswer::Answered {
+                            value: simplified,
+                            readings: taken,
+                        },
+                        None,
+                    ) => {
+                        assert_eq!(
+                            simplified,
+                            Some(value(&truth(value_of))),
+                            "{case}: {term:?}"
+                        );
+                        assert!(taken.is_empty(), "{case}: {term:?} strict");
+                    }
+                    other => panic!("{case}: {term:?} strict: {other:?}"),
+                }
+            }
+            let ne_simplified = simplified(&definition, &ne).expect("no scope stops nowhere");
+            assert_eq!(
+                Some(ne_simplified.clone()),
+                simplified(&definition, &by_equation),
+                "{case}: =/=K and its equation, no scope"
+            );
+            let decided =
+                |term: &Term| *term == value(&truth(true)) || *term == value(&truth(false));
+            assert_eq!(
+                !decided(&ne_simplified),
+                expected.is_none(),
+                "{case}: no scope: {ne_simplified:?}"
+            );
+
+            // As predicates: `eqK(..) = true` and `neK(..) = false` hold where the operands are
+            // one value, read as the hooks read it.
+            for stated_predicate in [&eq_true, &ne_false] {
+                let holds = expected.is_none();
+                let expected_predicate = if holds {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                };
+                match read_request(ReadingMode::Default, &definition, &[], || {
+                    simplified_predicate(&definition, stated_predicate)
+                }) {
+                    RequestAnswer::Answered {
+                        value: simplified,
+                        readings: taken,
+                    } => {
+                        assert_eq!(
+                            simplified,
+                            Some(expected_predicate.clone()),
+                            "{case}: {stated_predicate:?}"
+                        );
+                        assert_eq!(taken, readings, "{case}: {stated_predicate:?} default");
+                    }
+                    open => panic!("{case}: {stated_predicate:?} default: {open:?}"),
+                }
+                let strict = read_request(ReadingMode::Strict, &definition, &[], || {
+                    simplified_predicate(&definition, stated_predicate)
+                });
+                match (strict, &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}");
+                    }
+                    (
+                        RequestAnswer::Answered {
+                            value: simplified, ..
+                        },
+                        None,
+                    ) => {
+                        assert_eq!(
+                            simplified,
+                            Some(expected_predicate.clone()),
+                            "{case}: {stated_predicate:?}"
+                        );
+                    }
+                    other => panic!("{case}: {stated_predicate:?} strict: {other:?}"),
+                }
+                let unscoped = simplified_predicate(&definition, stated_predicate)
+                    .expect("no scope stops nowhere");
+                assert_eq!(
+                    matches!(unscoped, Predicate::True | Predicate::False),
+                    !holds,
+                    "{case}: {stated_predicate:?} no scope: {unscoped:?}"
+                );
+            }
+        }
+        // A variable denotes one element: `X ==K c = true` is the equation `X = c` in every
+        // scope, reading nothing, while `X ==K c = false` (`X` not among `c`'s elements) is the
+        // disequation only where `c` denotes one element too, which no scope leaves as it is
+        // and a default-mode scope reads.
+        let x = Term::variable(k_rust_backend::term::Variable::new(
+            "X",
+            k_rust_backend::term::Sort::simple("SortP"),
+        ));
+        let c = internal_term(&definition, "c{}()");
+        let equation = Predicate::Equals(x.clone(), c.clone());
+        let comparison = |value: bool| {
+            predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(eqK{{}}({}, {}), {})"#,
+                    "kseq{}(inj{SortP{}, SortKItem{}}(X:SortP{}), dotk{}())",
+                    k("c"),
+                    truth(value)
+                ),
+            )
+        };
+        let is_equation = |predicate: &Predicate| match predicate {
+            Predicate::Equals(left, right) => {
+                (*left == x && *right == c) || (*left == c && *right == x)
+            }
+            _ => false,
+        };
+        let is_disequation = |predicate: &Predicate| matches!(predicate, Predicate::Not(inner) if is_equation(inner));
+        let unscoped =
+            simplified_predicate(&definition, &comparison(true)).expect("no scope stops nowhere");
+        assert!(
+            is_equation(&unscoped),
+            "{stated}: {unscoped:?} {equation:?}"
+        );
+        let unscoped =
+            simplified_predicate(&definition, &comparison(false)).expect("no scope stops nowhere");
+        assert!(!is_disequation(&unscoped), "{stated}: {unscoped:?}");
+        match read_request(ReadingMode::Default, &definition, &[], || {
+            simplified_predicate(&definition, &comparison(false))
+        }) {
+            RequestAnswer::Answered {
+                value: Some(simplified),
+                readings,
+            } => {
+                assert!(is_disequation(&simplified), "{stated}: {simplified:?}");
+                assert_eq!(readings, [ONE_VALUE], "{stated}");
+            }
+            other => panic!("{stated}: {other:?}"),
+        }
     }
 }
 

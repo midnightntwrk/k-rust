@@ -118,16 +118,35 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
 /// gives `_Map_` no `idem` (t35 (4)).
 fn idempotent_set_concatenation(declarations: &Declarations<'_>, sentence: &Sentence) -> bool {
     let definition = declarations.definition;
+    set_concatenation_idempotency(declarations, sentence).is_some_and(|result_name| {
+        library_set_sort(definition, result_name) && !cell_collection_sort(definition, result_name)
+    })
+}
+
+/// The name of the result sort `S` of `f` when `sentence` is [`Erratum::T35`]'s form in everything
+/// but the two tests of `S` (a library Set sort, no cell collection's sort): the axiom
+/// `axiom{R} \equals{S, R}(f(K:S, K:S), K:S)`, unconditional, matched up to the names of `R` and
+/// `K`, with `f` applied with no sort arguments and declared once without sort parameters, with
+/// `hook{}("SET.concat")`, at a result sort applied to no arguments.
+///
+/// It is the idempotency sentence keyed on the hook alone: the shape that one implementation
+/// reads, for a reader that asks of it at a sort where [`Erratum::T35`]'s ruling does not yet name
+/// it (a cell Set collection's, kk:t207-hook-result-sort (5)). It is no erratum by itself.
+#[must_use]
+pub fn set_concatenation_idempotency<'d>(
+    declarations: &Declarations<'d>,
+    sentence: &Sentence,
+) -> Option<&'d str> {
     let Sentence::Axiom {
         parameters,
         pattern,
         ..
     } = sentence
     else {
-        return false;
+        return None;
     };
     let [result_parameter] = parameters.as_slice() else {
-        return false;
+        return None;
     };
     let Pattern::Equals {
         operand_sort,
@@ -136,18 +155,18 @@ fn idempotent_set_concatenation(declarations: &Declarations<'_>, sentence: &Sent
         right,
     } = pattern.as_ref()
     else {
-        return false;
+        return None;
     };
     if result_variable != result_parameter {
-        return false;
+        return None;
     }
     let (Pattern::Application { symbol, arguments }, Pattern::Variable(variable)) =
         (left.as_ref(), right.as_ref())
     else {
-        return false;
+        return None;
     };
     let [Pattern::Variable(first), Pattern::Variable(second)] = arguments.as_slice() else {
-        return false;
+        return None;
     };
     if variable.kind != VariableKind::Element
         || first != variable
@@ -155,26 +174,22 @@ fn idempotent_set_concatenation(declarations: &Declarations<'_>, sentence: &Sent
         || variable.sort != **operand_sort
         || !symbol.sort_parameters.is_empty()
     {
-        return false;
+        return None;
     }
-    let Some((declared, result_sort, attributes)) = declarations.sole(&symbol.name) else {
-        return false;
-    };
+    let (declared, result_sort, attributes) = declarations.sole(&symbol.name)?;
     if !declared.sort_parameters.is_empty()
         || attribute_string(attributes, "hook") != Some("SET.concat")
     {
-        return false;
+        return None;
     }
     let Sort::Application {
         name: result_name,
         arguments: result_arguments,
     } = result_sort
     else {
-        return false;
+        return None;
     };
-    result_arguments.is_empty()
-        && library_set_sort(definition, result_name)
-        && !cell_collection_sort(definition, result_name)
+    result_arguments.is_empty().then_some(result_name.as_str())
 }
 
 /// Whether `sentence` has [`Erratum::T446`]'s form in `definition`

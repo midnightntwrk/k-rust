@@ -282,6 +282,7 @@ fn apply_priority_group<'r>(
     if !restriction.is_empty() && predicates_truth(&remainder) != Truth::False {
         extend_unique(&mut remainder, restriction);
     }
+    let stops = crate::open_point::stops();
     let remainder_result = if predicates_truth(&remainder) == Truth::False {
         Ok(Satisfiability::Unsat)
     } else {
@@ -295,6 +296,18 @@ fn apply_priority_group<'r>(
             solver.is_sat(&predicates, &Substitution::new())?
         }
     };
+    // A query undecided at a point its work stopped at (a8's T400-SMT (7)): whether the
+    // remainder has an instance may differ between the readings, so the group is undecided
+    // there, at `open(<parameter>)`, not by the solver.
+    if let Some(points) = super::predicates::undecided_at_point(&stops, &remainder_result) {
+        return Ok(PriorityGroupOutcome::Undecided {
+            step: UndecidedStep::Simplification(SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            }),
+            stopped_at: None,
+        });
+    }
     if !matches!(
         remainder_result,
         Ok(Satisfiability::Unsat | Satisfiability::Sat)
@@ -940,7 +953,7 @@ fn blocking_entry<'t>(
             // The emptiness query itself may need a reading the work does not take (a hookless
             // literal, `UndecidedCause::Point`), which no stop marks.
             let unread = match emptiness {
-                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point.into()),
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
                 Refutation::Undecided(UndecidedCause::Solver(_))
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
@@ -2904,7 +2917,7 @@ fn rewrite_step_any_ranked(
                                 pattern: remaining.into_pattern(),
                                 reason: IndeterminateReason::OpenPoint {
                                     rule_id: application.applied.unique_id.clone(),
-                                    points: point.into(),
+                                    points: point,
                                     at: super::OpenPointAt::Step,
                                 },
                             });
@@ -3188,6 +3201,7 @@ fn rewrite_step_any_ranked(
         return stuck_subject(definition, pattern, restriction);
     }
 
+    let stops = crate::open_point::stops();
     let remainder_result = if predicates_truth(&remaining.pattern().constraints) == Truth::False
         || violates_finite_constructor_domain(definition, &remaining.pattern().constraints)
     {
@@ -3196,6 +3210,17 @@ fn rewrite_step_any_ranked(
         // A stop leaves the remainder, and so the step's successor set, without an answer.
         solver.is_sat(&remaining.pattern().constraints, &Substitution::new())?
     };
+    // Undecided at a point the query's work stopped at (a8's T400-SMT (7)), as a priority
+    // group's remainder is (`super::predicates::undecided_at_point`).
+    if let Some(points) = super::predicates::undecided_at_point(&stops, &remainder_result) {
+        return Ok(RewriteResult::Simplification {
+            pattern: pattern.clone(),
+            error: SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            },
+        });
+    }
     if !matches!(
         remainder_result,
         Ok(Satisfiability::Unsat | Satisfiability::Sat)
