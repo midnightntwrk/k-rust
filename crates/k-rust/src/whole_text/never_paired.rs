@@ -6,12 +6,17 @@
 //! of its variables at which `R` holds, `l` and `r` denote one element
 //! (introduction-to-matching-logic.tex:767-768). Where every symbol it applies is hooked, the
 //! hook attributes give each application its value (kk:t405-hook-attribute A), so the sentence
-//! is decided by those values alone, under every reading. Three deciders show it true:
+//! is decided by those values alone, under every reading. These deciders show it true:
 //!
 //! - **A law of the hook.** An equation of the form of an associativity, commutativity,
 //!   idempotency or unit law at its hooked head, where the hook's operation satisfies that law at
 //!   every argument ([`super::hooked_law_holds`], its table `HOOK_LAWS`), holds at every
 //!   valuation, whatever `R` and the axiom's marks narrow.
+//! - **A value law under its premise.** An equation of the form of a value law of an integer
+//!   hook that holds where a premise over its arguments does (`X modInt N = X` where
+//!   `0 <= X < N`, `0 <<Int Y = 0` where `Y >= 0`, ...: [`super::conditional_value_law_holds`],
+//!   its table `CONDITIONAL_VALUE_LAWS`), whose premise the integer readers show from `R`, holds
+//!   at every valuation at which `R` does.
 //! - **The Bool carrier.** A sort hooked `BOOL.Bool` has exactly two elements, `true` and `false`
 //!   (kk:t405-hook-attribute D). An unconditional equation whose variables are all of such sorts
 //!   holds exactly where it holds at each of the finitely many valuations at those two literals;
@@ -45,11 +50,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::rule::{Concreteness, RuleAttributes};
-use k_rust_backend::term::{Sort as BackendSort, SortNode, Term, TermKind, Variable};
+use k_rust_backend::term::{Name, Sort as BackendSort, SortNode, Term, TermKind, Variable};
 use k_rust_kore::kore::ast::Pattern;
 use num_bigint::BigInt;
 
-use super::{HOOK_VARIABLES, ground_value, hook_literals, hooked_law_holds, hooked_sentence_false};
+use super::{
+    HOOK_VARIABLES, conditional_value_law_holds, ground_value, hook_literals, hooked_law_holds,
+    hooked_sentence_false,
+};
 
 /// What krust reads of a simplification equation at a hooked symbol.
 pub(super) enum NeverPaired {
@@ -63,10 +71,12 @@ pub(super) enum NeverPaired {
 
 /// The decision of the simplification equation `lhs = rhs requires requires` (module
 /// documentation). `claims` are the ids of the text's claims, which an evaluation read as every
-/// model's value must not apply.
+/// model's value must not apply. `sort_parameters` are the axiom's sort variables, which
+/// `requires` may name (the sort of its `\equals`).
 pub(super) fn decide(
     loaded: &BackendDefinition,
     claims: &BTreeSet<&str>,
+    sort_parameters: &[Name],
     requires: &Pattern,
     lhs: &Pattern,
     rhs: &Pattern,
@@ -98,6 +108,11 @@ pub(super) fn decide(
     // decided by its one basis at every sort, the Bool carrier's included, and by nothing else.
     let k_equality = k_equality_of_wrapped_values(loaded, claims, &left, &right);
     if k_equality == Some(true) {
+        return NeverPaired::Holds;
+    }
+    // A value law of the hook's operation holds wherever its premise does, so the equation holds
+    // at every valuation at which `requires` implies that premise.
+    if conditional_value_law_holds(loaded, sort_parameters, requires, &left, &right).is_some() {
         return NeverPaired::Holds;
     }
     if !matches!(requires, Pattern::Top { .. }) {
@@ -429,7 +444,7 @@ impl LinearForm {
 
 /// The integer an Int literal writes: an optional sign `+` or `-` and one or more decimal digits
 /// (kk:t405-hook-attribute D).
-fn integer(text: &str) -> Option<BigInt> {
+pub(super) fn integer(text: &str) -> Option<BigInt> {
     let (negative, digits) = match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
         Some(b'+') => (false, &text[1..]),
