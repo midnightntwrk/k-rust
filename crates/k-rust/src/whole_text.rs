@@ -760,8 +760,6 @@ fn existence_sentences(
         })
         .collect();
     let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
-    let print =
-        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     let mut evaluated = BTreeSet::<Term>::new();
     let mut found = Vec::new();
     for rule in loaded
@@ -770,8 +768,12 @@ fn existence_sentences(
         .flat_map(BTreeMap::values)
         .flatten()
     {
+        // A `preserves-definedness` declaration clears the rule's partial symbols
+        // (`ComputedRuleAttributes::undefined_symbols`); it is the author's claim, no sentence of
+        // the text, so such an equation is judged by its terms.
         if rule.ensures.is_empty()
             && rule.computed_attributes.undefined_symbols.is_empty()
+            && !rule.attributes.preserves_definedness
             && matches!(rule.rhs, RuleRhs::Term(_))
         {
             continue;
@@ -782,6 +784,13 @@ fn existence_sentences(
         if !exists(&symbol.name) {
             continue;
         }
+        let sentence = UndecidedSentence {
+            form: UndecidedForm::ExistenceNoValue,
+            sentence: format!(
+                "the equation {} at {}",
+                rule.attributes.unique_id, symbol.name
+            ),
+        };
         let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
         let mut valued = true;
         for variable in rule.lhs.attributes().variables.iter() {
@@ -790,53 +799,64 @@ fn existence_sentences(
                 None => valued = false,
             }
         }
-        if !valued || variables.len() > HOOK_VARIABLES {
-            continue;
-        }
-        let witness = (0..1_u32 << variables.len()).find_map(|bits| {
-            let valuation: Substitution = variables
-                .iter()
-                .enumerate()
-                .map(|(index, (variable, literals))| {
-                    (
-                        variable.clone(),
-                        literals[usize::from((bits >> index) & 1 == 1)].clone(),
-                    )
-                })
-                .collect();
-            let instance = substitute(&rule.lhs, &valuation);
-            if !evaluated.insert(instance.clone()) {
-                return None;
-            }
-            loaded
-                .ground_total_refutations(&instance)
-                .into_iter()
-                .find(|refuted| exists(refuted.symbol()))
-                .map(|refuted| {
-                    format!(
-                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
-                         sentence",
-                        print(&instance),
-                        print(&refuted.application),
-                        refuted.rule_id,
-                        refuted.symbol()
-                    )
-                })
-        });
-        if let Some(witness) = witness {
-            found.push((
-                UndecidedSentence {
-                    form: UndecidedForm::ExistenceNoValue,
-                    sentence: format!(
-                        "the equation {} at {}",
-                        rule.attributes.unique_id, symbol.name
-                    ),
-                },
-                Some((EXISTENCE_ENTRY, witness)),
-            ));
+        let witness = (valued && variables.len() <= HOOK_VARIABLES)
+            .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
+            .flatten();
+        match witness {
+            Some(witness) => found.push((sentence, Some((EXISTENCE_ENTRY, witness)))),
+            // Not refuted at the instances searched: the equation gives every instance a value
+            // where the load shows its right side defined and its `ensures` true wherever its
+            // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
+            // not decided.
+            None if loaded.equation_gives_a_value(rule) => {}
+            None => found.push((sentence, None)),
         }
     }
     found
+}
+
+/// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
+/// one of its two `literals`, gives an application of a symbol whose existence sentence is
+/// written (`exists`) no value, where one does ([`existence_sentences`]).
+fn existence_witness(
+    loaded: &BackendDefinition,
+    rule: &k_rust_backend::rule::RewriteRule,
+    variables: &[(BackendVariable, [Term; 2])],
+    exists: &dyn Fn(&str) -> bool,
+    evaluated: &mut BTreeSet<Term>,
+) -> Option<String> {
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    (0..1_u32 << variables.len()).find_map(|bits| {
+        let valuation: Substitution = variables
+            .iter()
+            .enumerate()
+            .map(|(index, (variable, literals))| {
+                (
+                    variable.clone(),
+                    literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                )
+            })
+            .collect();
+        let instance = substitute(&rule.lhs, &valuation);
+        if !evaluated.insert(instance.clone()) {
+            return None;
+        }
+        loaded
+            .ground_total_refutations(&instance)
+            .into_iter()
+            .find(|refuted| exists(refuted.symbol()))
+            .map(|refuted| {
+                format!(
+                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                     sentence",
+                    print(&instance),
+                    print(&refuted.application),
+                    refuted.rule_id,
+                    refuted.symbol()
+                )
+            })
+    })
 }
 
 /// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves

@@ -68,19 +68,124 @@ pub(crate) fn rule_is_defined(definition: &BackendDefinition, rule: &RewriteRule
     let RuleRhs::Term(rhs) = &rule.rhs else {
         return false;
     };
-    // A rule whose definedness depends on an impure application in an operand a conditional
-    // never evaluates is not shown defined.
+    right_side_owes_nothing(definition, rule, rhs, Requires::OwesNothing)
+}
+
+/// What [`right_side_owes_nothing`] takes of a rule's `requires`.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Requires {
+    /// The requires owes no obligation itself, and its atoms are not assumed: the load's
+    /// discharge of a rewrite rule's definedness ([`rule_is_defined`]).
+    OwesNothing,
+    /// The requires holds: its atoms and its own obligations are known (an atom
+    /// `\equals(c, true)` holds only where `c` denotes, so each obligation of `c` holds there too).
+    Holds,
+}
+
+/// Whether every definedness obligation of `rhs`, the right side of `rule`, is one the rule's
+/// instance already has: an obligation of its left side (an instance where the rule applies is
+/// one where the left side denotes), or, where `requires` is [`Requires::Holds`], one of the
+/// requires' atoms (flattened through `\and`) or of their obligations. A rule whose definedness
+/// depends on an impure application in an operand a conditional never evaluates is not shown
+/// defined.
+fn right_side_owes_nothing(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    rhs: &Term,
+    requires: Requires,
+) -> bool {
     let defined = || -> Result<bool, DeferredOutcome> {
         let lhs = ceil_term(definition, &rule.lhs)?;
-        let mut requires = Vec::new();
+        let mut owed = Vec::new();
         for predicate in rule.requires.iter() {
-            requires.extend(ceil_predicate(definition, predicate)?);
+            owed.extend(ceil_predicate(definition, predicate)?);
+        }
+        if requires == Requires::OwesNothing && !owed.is_empty() {
+            return Ok(false);
+        }
+        // The requires' atoms as written, and as the simplification a ceil equation's condition
+        // takes (`simplified_ceil_condition`) states them, so that an obligation an instance of
+        // one states is compared with the atom in the same form.
+        let mut atoms: Vec<Predicate> = Vec::new();
+        if requires == Requires::Holds {
+            let mut written = Vec::new();
+            for predicate in rule.requires.iter() {
+                conjuncts(predicate, &mut written);
+            }
+            let written: Vec<Predicate> = written.into_iter().cloned().collect();
+            for predicate in simplified_ceil_condition(definition, written.clone()) {
+                let mut simplified = Vec::new();
+                conjuncts(&predicate, &mut simplified);
+                atoms.extend(simplified.into_iter().cloned());
+            }
+            atoms.extend(written);
         }
         let mut rhs = ceil_term(definition, rhs)?;
-        rhs.retain(|predicate| !lhs.contains(predicate) && !requires.contains(predicate));
-        Ok(requires.is_empty() && rhs.is_empty())
+        rhs.retain(|predicate| {
+            !(requires == Requires::Holds && *predicate == Predicate::True)
+                && !lhs.contains(predicate)
+                && !owed.contains(predicate)
+                && !atoms.contains(predicate)
+                && !(requires == Requires::Holds
+                    && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
+        });
+        Ok(rhs.is_empty())
     };
     defined().unwrap_or(false)
+}
+
+/// Whether `term` is a concatenation of the library's Set (`SET.concat`, kk:t405-hook-attribute
+/// [ruling.kore] (2)) of a set `X` and of a difference `Y -Set X` (`SET.difference`) whose
+/// subtrahend is that same `X`, in either order: a shape whose own definedness holds wherever
+/// its operands denote, whatever they are.
+///
+/// `Y -Set X` is the set of the items of `Y` that are not items of `X`, a value at every two
+/// sets (kk:t503-set-difference-intersection, settled), so it shares no item with `X`; the
+/// concatenation of two sets with no item in common has a value
+/// (kk:t35-set-concat-overlap, settled). The operands' own obligations are not this shape's: the
+/// walk states them separately ([`ceil_term_node`] walks an application's arguments), so they
+/// stay owed. At any other `SET.Set` sort K's text does not state the hooks' values
+/// ([`crate::term::SetSortKind`]), and the shape is not taken.
+fn disjoint_set_concatenation(term: &Term) -> bool {
+    let hooked =
+        |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return false;
+    };
+    let Some(crate::term::CollectionMetadata::Set(set)) = &symbol.attributes.collection else {
+        return false;
+    };
+    if !hooked(symbol, "SET.concat")
+        || set.set_kind.repeat_open_point().is_some()
+        || arguments.len() != 2
+    {
+        return false;
+    }
+    let subtracts = |difference: &Term, subtrahend: &Term| {
+        matches!(
+            difference.kind(),
+            TermKind::Application { symbol, arguments, .. }
+                if hooked(symbol, "SET.difference")
+                    && arguments.len() == 2
+                    && arguments[1] == *subtrahend
+        )
+    };
+    subtracts(&arguments[1], &arguments[0]) || subtracts(&arguments[0], &arguments[1])
+}
+
+/// The conjuncts of `predicate`, flattened through `\and`, pushed onto `output`.
+fn conjuncts<'a>(predicate: &'a Predicate, output: &mut Vec<&'a Predicate>) {
+    match predicate {
+        Predicate::And(members) => {
+            for member in members.iter() {
+                conjuncts(member, output);
+            }
+        }
+        _ => output.push(predicate),
+    }
 }
 
 /// The definedness obligations of `term`, deduplicated: the ceil of every partial application
@@ -251,6 +356,106 @@ impl BackendDefinition {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether the equation `rule` (a function's or an `anywhere` one) is shown to give every
+    /// instance where it applies a value, in every model and under every reading: its right side
+    /// is a term that denotes wherever its `requires` holds, and its `ensures` holds there.
+    ///
+    /// The right side denotes where each obligation its definedness walk states ([`ceil_term`])
+    /// is one the instance has: an obligation of the left side, an atom of the `requires`, or an
+    /// obligation of one (`Requires::Holds`). So a right side of constructors and symbols with
+    /// one value at every argument owes nothing; an application of a hook whose domain the text
+    /// states by a ceil equation at the hooked symbol owes that equation's condition, which the
+    /// `requires` may state (`X /Int Y` under `requires Y =/=Int 0`). A concatenation of the
+    /// library's Set of a set `X` and of `Y -Set X`, in either order, owes nothing of its own
+    /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
+    /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
+    /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
+    /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. The
+    /// `ensures` holds where each of its atoms is one of the `requires`' atoms; any other
+    /// `ensures` is not decided.
+    ///
+    /// A decision that rests on a ceil equation the text states at a hooked symbol is
+    /// conditional on that equation: it holds of the models of the text's own sentences, and
+    /// whether the sentence agrees with the hook's meaning is the hook-never-paired form's
+    /// question (`k_rust::whole_text`), which this does not answer. A text is not consistent on
+    /// this decision alone. The disjoint concatenation rests on the hooks' values as K's text
+    /// states them in those two entries, likewise.
+    ///
+    /// The walk runs as the load's discharge does (detached, under the check's budget), and in
+    /// `Proof` mode with no reading. It shows nothing where any step answered an open point, or
+    /// rested on a reading of the load (kk:t491's production value, or kk:t397's
+    /// functional-axiom, which is not taken here: it withholds, and the obligation stays), where
+    /// it met a budget or stack stop, or where it applied a ceil equation at a symbol that is not
+    /// hooked: such an equation is a lemma about the equations' models, true in some and false in
+    /// others, and a definedness it gives would rest on it. A rule declared
+    /// `preserves-definedness` is judged by its terms, not by the declaration, and one holding an
+    /// open literal or resting on a reading of its K text is not shown.
+    #[must_use]
+    pub fn equation_gives_a_value(&self, rule: &RewriteRule) -> bool {
+        let RuleRhs::Term(rhs) = &rule.rhs else {
+            return false;
+        };
+        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
+        {
+            return false;
+        }
+        let mut atoms = Vec::new();
+        for predicate in rule.requires.iter() {
+            conjuncts(predicate, &mut atoms);
+        }
+        let mut ensured = Vec::new();
+        for predicate in rule.ensures.iter() {
+            conjuncts(predicate, &mut ensured);
+        }
+        if !ensured
+            .iter()
+            .all(|atom| **atom == Predicate::True || atoms.contains(atom))
+        {
+            return false;
+        }
+        let answered = crate::open_point::rested_mark();
+        let ((defined, coverage), stops) = crate::stop::detached(|| {
+            crate::confluence::budgeted(|| {
+                crate::coverage::collect(|| {
+                    crate::open_point::reading_free(|| {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || right_side_owes_nothing(self, rule, rhs, Requires::Holds),
+                        )
+                    })
+                })
+            })
+        });
+        defined
+            && !stops.any()
+            && !answered.answered_otherwise()
+            && !answered.rested()
+            && !answered.rested_on_functional_axiom()
+            && coverage
+                .applied
+                .iter()
+                .all(|id| self.is_hooked_ceil_equation(id))
+    }
+
+    /// Whether `id` names a ceil equation of this definition at an application of a hooked
+    /// symbol ([`Self::equation_gives_a_value`]).
+    fn is_hooked_ceil_equation(&self, id: &str) -> bool {
+        let mut named = self
+            .ceil_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+            .peekable();
+        named.peek().is_some()
+            && named.all(|rule| {
+                matches!(
+                    rule.lhs.kind(),
+                    TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
+                )
+            })
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -4400,8 +4605,14 @@ mod tests {
     /// `⌈divInt(I1, I2)⌉ = (neInt(I2, 0) = true)`, and the total `gtInt`, `plusInt` and `neInt`,
     /// over the hooked `SortInt` and `SortBool`.
     fn division_definition() -> BackendDefinition {
-        let syntax = parse_definition(
-            r#"[]
+        let syntax = parse_definition(&DIVISION_TEXT.replace("$EXTRA", ""))
+            .expect("the division definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the division definition internalizes")
+    }
+
+    /// [`division_definition`]'s text, with `$EXTRA` for further sentences.
+    const DIVISION_TEXT: &str = r#"[]
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -4421,11 +4632,154 @@ mod tests {
                             \dv{SortBool{}}("true")),
                         \top{R}())))
                     [label{}("ceil-div"), simplification{}()]
-            endmodule []"#,
+                $EXTRA
+            endmodule []"#;
+
+    /// An equation `head(X, Y) = rhs` of a `total` head, under `requires` (a predicate, `\top`
+    /// for none) and with `ensures` (`\top` for none), over [`division_definition`]'s symbols.
+    fn total_equation(head: &str, requires: &str, rhs: &str, ensures: &str) -> String {
+        format!(
+            r#"symbol {head}{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}, Y0:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, {ensures})))
+                    [label{{}}("{head}-eq")]"#
         )
-        .expect("the division definition parses");
-        BackendDefinition::internalize(&syntax, "MAIN")
-            .expect("the division definition internalizes")
+    }
+
+    /// `X /Int Y` under `requires Y =/=Int 0` owes the hook's domain the ceil equation at the
+    /// hooked `divInt` states, which the `requires` states: the equation gives every instance
+    /// where it applies a value. Under `requires Y >Int 0`, which implies it but is not one of
+    /// the `requires`' atoms, and under no `requires`, it is not shown; an `ensures` that is a
+    /// `requires` atom holds, and one that is not is not decided.
+    #[test]
+    fn an_equation_gives_a_value_where_its_requires_states_the_obligations() {
+        let ne = r#"\equals{SortBool{}, R}(neInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
+        let gt = r#"\equals{SortBool{}, R}(gtInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
+        let gt_sort = gt.replace("SortBool{}, R", "SortBool{}, SortInt{}");
+        let top = r"\top{R}()";
+        let top_int = r"\top{SortInt{}}()";
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
+        let cases = [
+            ("tq", ne, quotient, top_int.to_owned(), true),
+            ("tr", gt, quotient, top_int.to_owned(), false),
+            ("ts", top, quotient, top_int.to_owned(), false),
+            ("te", gt, sum, gt_sort.clone(), true),
+            ("tf", top, sum, gt_sort.clone(), false),
+        ];
+        let equations: String = cases
+            .iter()
+            .map(|(head, requires, rhs, ensures, _)| total_equation(head, requires, rhs, ensures))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = DIVISION_TEXT.replace("$EXTRA", &equations);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        for (head, _, _, _, gives) in cases {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            assert_eq!(definition.equation_gives_a_value(rule), gives, "{head}");
+        }
+    }
+
+    /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
+    /// `requires` or `ensures`.
+    fn set_equation(head: &str, rhs: &str) -> String {
+        format!(
+            r#"symbol {head}{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortSet{{}}, R}}(X0:SortSet{{}}, X:SortSet{{}}),
+                        \and{{R}}(\in{{SortSet{{}}, R}}(Y0:SortSet{{}}, Y:SortSet{{}}), \top{{R}}()))),
+                    \equals{{SortSet{{}}, R}}(
+                        {head}{{}}(X0:SortSet{{}}, Y0:SortSet{{}}),
+                        \and{{SortSet{{}}}}({rhs}, \top{{SortSet{{}}}}())))
+                    [label{{}}("{head}-eq")]"#
+        )
+    }
+
+    /// Whether the equation of `head` in `definition` gives every instance a value.
+    fn head_gives_a_value(definition: &BackendDefinition, head: &str) -> bool {
+        let rule = definition
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| {
+                matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+            })
+            .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+        definition.equation_gives_a_value(rule)
+    }
+
+    /// The disjoint concatenation of the library's Set: `X (Y -Set X)` and `(Y -Set X) X` owe
+    /// nothing of their own (the difference shares no item with `X`,
+    /// kk:t503-set-difference-intersection; a concatenation of sets with no item in common has a
+    /// value, kk:t35-set-concat-overlap), so DOMAINS' `X |Set Y = X (Y -Set X)` gives every
+    /// instance a value. The contrasts differ only in the shape: `X Y` (no difference) and
+    /// `X (X -Set Y)` (a difference whose subtrahend is not the other operand) are not shown;
+    /// nor is `X (Y -Set X)` at a `SET.Set` sort that is not the library's, where K's text does
+    /// not state the hooks' values.
+    #[test]
+    fn a_concatenation_of_a_set_and_a_difference_by_it_gives_a_value() {
+        let concat = |left: &str, right: &str| format!("setConcat{{}}({left}, {right})");
+        let difference = |left: &str, right: &str| format!("setDiff{{}}({left}, {right})");
+        let (x, y) = ("X:SortSet{}", "Y:SortSet{}");
+        let cases = [
+            ("un", concat(x, &difference(y, x)), true),
+            ("wn", concat(&difference(y, x), x), true),
+            ("vn", concat(x, y), false),
+            ("xn", concat(x, &difference(x, y)), false),
+        ];
+        let equations: String = cases
+            .iter()
+            .map(|(head, rhs, _)| set_equation(head, rhs))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = format!(
+            r#"[]
+            module MAIN
+                sort SortKItem{{}} []
+                hooked-sort SortSet{{}}
+                    [hook{{}}("SET.Set"), unit{{}}(setUnit{{}}()), element{{}}(setItem{{}}()), concat{{}}(setConcat{{}}())]
+                hooked-symbol setUnit{{}}() : SortSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+                hooked-symbol setItem{{}}(SortKItem{{}}) : SortSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+                hooked-symbol setConcat{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+                    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}()]
+                hooked-symbol setDiff{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.difference")]
+                {equations}
+            endmodule []"#
+        );
+        let syntax = parse_definition(&source).expect("the set equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the set equations' text loads");
+        for (head, _, gives) in &cases {
+            assert_eq!(head_gives_a_value(&definition, head), *gives, "{head}");
+        }
+        // The same shape at `collection_definition`'s `SortSet`, whose element is `SortKey`.
+        let other = collection_definition(&format!(
+            r#"hooked-symbol setDiff{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.difference")]
+                {}"#,
+            set_equation("un", &cases[0].1)
+        ));
+        assert!(!head_gives_a_value(&other, "un"), "un at another Set sort");
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";
