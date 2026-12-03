@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4580-njcount-world-list-unapplied-consistent.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
+#   sort List hooked LIST.List whose unit, element (at KItem) and concatenation are the hooked symbols
+#   unit, el and cat as kompile writes a List's; a plain sort K with a constant k1 and its one-value
+#   axiom; w : K -> List with function{}() and hook{}("UNIFICATION.variables"), applied by no sentence;
+#   the no-junk sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S
+#   with constants go and d, each with its one-value axiom, apart, and go => d. The start is go.
+#   The theory has a model. KItem = {e}, a = e (the no-junk sentence and a's one-value axiom); List's
+#   elements are the finite sequences e^n and unit, el and cat the library's (kk:t34-collection-values
+#   [ruling.kore] (2), (3), settled); K = {k1's element}; w at k1 is whatever the reading of
+#   kk:t789-unification-world-results allows (closure-none: no value; any-member: one sequence, say the
+#   empty one; rest: either): no sentence applies w, so every choice keeps every sentence; S = {go, d}
+#   two elements. Every axiom holds there.
+#   The end. In every model go has one element, apart from d's, so go => d applies at go and gives d
+#   (kk:t02-step-successors [ruling.kore] (3)); no rewrite axiom's left side is d and d is apart from go,
+#   so d is final: the finals are {d}. No open point bears: w's reading changes no sentence's truth, no
+#   symbol carries an attribute kore.k must read, and every fact used is written.
+#   What this control checks. The whole-text check takes KItem's no-junk sentence as consistent where a
+#   world hook whose every reading leaves its value unnamed has its result at a collection sort over KItem
+#   and no sentence but (here none) its one-value sentence applies it (kore.k rule [njcount-kept-hook]).
+#   Before NJCOUNT w counted as an over-count of KItem and the end was KK-WHOLETEXT-NOJUNK-COUNT.
+
+[inputs]
+DEF = { "$file" = "c4580-njcount-world-list-unapplied-consistent.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4580-NJCOUNT-WORLD-LIST-UNAPPLIED-CONSISTENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

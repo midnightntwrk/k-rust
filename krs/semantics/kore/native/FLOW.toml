@@ -1253,36 +1253,16 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # (kk:t691-assoc-chain (1)(a)-(d), (2)) and refuse a request of a module whose scope holds an axiom
 # that is a string literal alone (kk:t751-string-literal-pattern (3), (7)): c1041 and c1044 equal their
 # ends (krust krun of kore.k at kdassocstr, answer.ts --expect), and their waivers are gone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, not measured then; FLOATSUP measured it with krust 77629ddb59 on mac-worker, answer.ts: the run answers -RAT2FLOAT's, the lesser ticket, and the waiver names it; under the krust pin 48414cea98, which does not evaluate FLOAT.pow, the run halts at that hook, not comparable, so the waiver stands for a pin of 7c1849b94d or later). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
-
-# FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
-# shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
-# answer by krust krun on the control's text and start (READINGS readings{}()), of kore.k at
-# kdfloathost 8175e42ca5, read with answer.ts. c1569's waiver goes when krust evaluates FLOAT.rat2float
-# and kore.k applies it; krust evaluates FLOAT.rem since FLOATBATCH (main d8946b7fab), so c1568's
-# waiver now waits on kore.k alone: its rule applying FLOAT.rem inside the ruled domain (CLEAN1,
-# 2026-12-01).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1568-float-rem-host-unevaluated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\"))" } }] }
-cites = "kk:t536-float-rem-non-tie"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
-reason = "t536 (settled) makes F %Float G f - n*g with n the integer nearest f/g, at quotients no tie: the end is c(-1.0, 1.0); kore.k answers the ticket of FLOAT.rem (fGapBy, which never asks the host). Its host krust evaluates FLOAT.rem since FLOATBATCH, so what is missing is kore.k's: the rule that applies FLOAT.rem inside t536's domain, with a labelled tie test citing kk:t146-float-rem-tie and a zero result kept off the host (kk:t809-float-rem-special-operands's zero-result-sign). The waiver goes when that rule stands"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1569-float-rat2float-host-unevaluated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+# FLOATSUP5 (2026-12-03): kore.k applies FLOAT.rem at a nonzero remainder that is no tie on its host
+# (rule t536-rem-non-tie-host; a tie in K, rule t146-rem-tie-quotient-2) and FLOAT.rat2float inside
+# the range (rule t827-rat2float-nonzero-denominator; the rational 0 in K, rule
+# t537-rat2float-zero-positive), and the host tickets -REM and -RAT2FLOAT are retired: the waivers of
+# c1002, c1568 and c1569 (FLOATHOST2's host-gap controls) are gone, and those of c1567 and c1310-c1313
+# below. Measured on FLOATSUP5's head kdfloatsup5 4bda4c573e (FLOATSUP6 read it): one desktop kcompile
+# and krun with krust at main f9e2574b24, answer.ts --expect, 22 controls equal to their ends (c1002,
+# c1310-c1313, c1567-c1569, c4640-c4643, and the %Float and #Rat2Float controls c1566, c1340, c3934,
+# c4271, c4521-c4525, c4550), no ticket among them. A merged head is a different kore.k text and is
+# not covered by that measure.
 
 # FLOATFMT-K (2026-12-01) ended c4090-c4093 by meaning (the reader and writer at formats other than
 # binary32 and binary64) under waivers on KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk). FLOATHOSTK's fFmtTk admits
@@ -1340,47 +1320,8 @@ reason = "t839 (settled) reads a free element variable that only the right side 
 # that krust does not evaluate (unsupported hook): no answer, not comparable, never does-not-hold; c1565
 # and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
 # (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
-# their waivers state.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t827-rat2float-nonpositive-denominator"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at the pair's quotient: 1 / -2 is -1/2, the end c(-0.5); since FLOATSUP kore.k's fR2f reads that domain (rule t827-rat2float-nonzero-denominator) and answers #Rat2Float's host ticket there, as at a positive denominator, until kore.k applies FLOAT.rat2float on its host"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: two binary32 ties to the even significand: the end is c(16777216.0f, 16777220.0f); kore.k's fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1311-float-rat2float-overflow/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); since FLOATSUP4 kore.k writes those two infinities in K (rule t537-above-range-overflow-to-infinity), but at MAX plus a quarter ulp, inside the range, its fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT, and the run answers that ticket (FLOATSUP4, krust at main f9e2574b24 krun of kore.k at kdfloatsup4, answer.ts --expect)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1312-float-rat2float-underflow/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: -2^-151 to -0.0f and the tie 2^-150 to 0.0f at binary32; kore.k's fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1313-float-rat2float-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
-cites = "kk:t537-rat2float-nearest"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: the rational 0 to the positive zero at binary64 and binary32; kore.k's fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT"
+# their waivers state. Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
+# FLOAT.rat2float inside the range on its host and writes the rational 0's positive zero in K.
 
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
 # reach yet. Each `reaches` is kore.k's answer by krust krun on the control's text and start
@@ -1538,6 +1479,29 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
+# NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
+# equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
+# over-count ticket. The end nomodel {t34, t836} is the text's meaning.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+
+# NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)): an IO hook g at a plain sort R whose
+# no-junk sentence lists one constant and no inj{SortIOError{}, R}: C holds no form kk:t771-io-world-hooks
+# allows g's value, so rule njcount-io-form keeps g an over-count. The end is open at t787; under the
+# default reading rest it is {d}.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4582-njcount-io-no-error-form/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t787-io-world-results"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: g, an IO hook at R, is no over-count only where R's generators build an IOError form (rule njcount-io-form); R's one constant is none, so R's no-junk sentence is not consistent by form; the default end {d} stands, reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4505-listhole2-nojunk-list-exists-nomodel/kore-k.toml"
@@ -1560,7 +1524,10 @@ reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no 
 # answers the ticket naming its form, never the bare value. These are the sample's controls still at
 # such a ticket on the merged def (8722e9df67, krust 48414cea98 krun at nice 19 on the desktop,
 # answer.ts --expect); each end.toml's end stands, reached once the form is decided. The corpus's
-# other flips are measured on main after the land by kink's baselines.
+# other flips are measured on main after the land by kink's baselines. NJCOUNT2 (2026-12-04) dropped
+# the waivers of c1023, c580, c581, c582, c1123 and c1300, which reach their ends since rule
+# njcount-kept-hook (NJCOUNT's def of 27dfd29e75, krust 48414cea98 at nice 19, answer.ts --expect).
+# MULTISORT4 dropped sixteen more on main (among them c243, c1243 and c1244), each reaching its end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1062-sort-id-kvar-token/kore-k.toml"
@@ -1730,27 +1697,11 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: string2json's unnamed value is related by t
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1123-world-t789-unification-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: IO/world: a world text with a SET-hooked Set and hooked Int and Bool; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c12-t03-false-ensures/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1300-world-t787-io-hookless-results/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: IO/world: K-IO's result sorts, with Int, String and IOError injected below them; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
 [[waiver]]
 check = "expectation"

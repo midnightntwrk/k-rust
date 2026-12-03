@@ -34,16 +34,16 @@
 #   part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
 #   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
 #   end, where the c-term is final (C1); r2f's value is t827's and needs none.
-#   What kore.k answers today. Since FLOATSUP fR2f admits every nonzero denominator (rule
-#   t827-rat2float-nonzero-denominator), so at -2 the application answers #Rat2Float's host ticket,
-#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, as at a positive denominator: the waiver of this
-#   control in native/FLOW.toml, open work, never coverage. It moves when kore.k applies FLOAT.rat2float
-#   on its host.
+#   What kore.k answers. Since FLOATSUP fR2f admits every nonzero denominator (rule
+#   t827-rat2float-nonzero-denominator), and since FLOATSUP5 that rule applies FLOAT.rat2float on its
+#   host at the pair as written, so at -2 the control reaches its end (FLOATSUP5's head kdfloatsup5
+#   4bda4c573e, desktop kcompile and krun with krust at main f9e2574b24, answer.ts --expect: equal), and
+#   it has no waiver.
 #   What this control tells. Before t827 it killed mutation t537-denominator-sign-unchecked (fR2f at any
 #   nonzero denominator), which t827 rules the meaning of; that mutant is replaced by
-#   t827-canonical-denominator-only-taken (the positive denominator alone), which this control is
-#   expected to kill once reached. The end tells a reader that drops the denominator's sign (0.5) or
-#   refuses a pair outside RAT's canonical form.
+#   t827-canonical-denominator-only-taken (the positive denominator alone), which answers the ticket
+#   KK-WAVE0-S2-FLOAT-POINT-UNREAD here (derived, not measured), a ticket and no kill. The end kills by value a reader that drops
+#   the denominator's sign (t827-denominator-sign-dropped: 0.5, measured by FLOATSUP5).
 
 [inputs]
 DEF = { "$file" = "c1567-float-rat2float-negative-denominator.kore" }

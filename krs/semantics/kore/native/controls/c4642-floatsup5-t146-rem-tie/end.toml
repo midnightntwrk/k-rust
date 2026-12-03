@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4642-floatsup5-t146-rem-tie (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file. FLOATSUP5 carries it from T146REM's c2120 (branch kdt146rem), renumbered; kore.k's
+# rule is FLOATSUP5's fRemTie (rule t146-rem-tie-quotient-2).
+module = "C4642-FLOATSUP5-T146-REM-TIE"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); rem at (F, F) : F declared with
+hook{}("FLOAT.rem"), function and not total, as K's text declares %Float (domains.md:1567);
+constructors go and c of four arguments, K-shaped; and the one rewrite axiom
+go => c(rem(5.0, 2.0), rem(7.0, 2.0), rem(-5.0, 2.0), rem(1.5f, 1.0f)), each literal a \dv of F.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals are data of binary64, the last two of binary32 (kk:t90-float-literal-forms (2); the
+suffix f, 1484-1490), none a zero, each pair of one format.
+The quotients. 5/2 = 2.5, 7/2 = 3.5, -5/2 = -2.5 and 1.5/1 = 1.5: each is halfway between two
+integers, k and k + 1 with k = 2, 3, -3 and 1, so "the integer nearest" the quotient
+(domains.md:1557-1558) names neither, and the remainder f - n*g (kk:t536-float-rem-non-tie (2)) is
+kk:t146-float-rem-tie's point: g/2 at n = k, -g/2 at n = k + 1.
+kk:t146-float-rem-tie (settled) computes the remainder at a tie from the even integer of the two:
+n = 2 at 2.5, 4 at 3.5, -2 at -2.5 and 2 at 1.5. So the remainders are 5 - 2*2 = 1, 7 - 4*2 = -1,
+-5 - (-2)*2 = -1 (t146's three points) and 1.5 - 2*1 = -0.5, each the value of a datum of its
+operands' format (t146's statement; kk:t536-float-rem-non-tie (4)), and the end is
+{c(1.0p53x11, -1.0p53x11, -1.0p53x11, -0.5p24x8)}, settled (c is a constructor, go's rule has no
+requires and c-terms are no left side, so the one successor is final,
+kk:t06-final-configuration). k is even at the first and odd at the other three, so both of the even
+integer's places, k and k + 1, are read, at both signs of the quotient and at both formats.
+What this control tells. t146 (5)'s probes: the odd integer (mutation t146-tie-odd-integer) makes
+5.0 %Float 2.0 -1.0 and moves every slot; each interpretation's own choice (mutation
+t146-tie-interpretation-rest) leaves each application a residual of unknown definedness. A reader
+that hands the tie to the host reads the host's choice, never the text's (HOOK-PLAN rule 2).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("-1.0p53x11"), \dv{SortF{}}("-1.0p53x11"), \dv{SortF{}}("-0.5p24x8"))']

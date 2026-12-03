@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4640-floatsup5-r2f-threshold-sign.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1311-float-rat2float-overflow's: sorts F and N declared with hook{}("FLOAT.Float") and
+#   hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with hook{}("FLOAT.rat2float"), function and not
+#   total, as K's text declares #Rat2Float (rat.md:226); constructors go and c of three arguments, K-shaped;
+#   and the one rewrite axiom go => c(r2f(T, 1, 24, 8), r2f(2^128, -1, 24, 8), r2f(-2^128, -1, 24, 8)), the
+#   integers written in full as \dv's of N, T = 2^128 - 2^103 = 340282356779733661637539395458142568448. No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. The hook gives what K's text states of Rat2Float at the rational the pair stands for
+#   (kk:t537-rat2float-nearest (1)), and kk:t827-rat2float-nonpositive-denominator (settled) makes that
+#   rational the quotient Num / Dem at every nonzero Dem, whatever its sign: T / 1 = T, 2^128 / -1 = -2^128
+#   and -2^128 / -1 = 2^128. 24, 8 are binary32's fields. binary32's largest finite float is MAX = 2^128 -
+#   2^104, its last place 2^104, so T is MAX plus half a unit in its last place, the threshold itself, and
+#   2^128 lies past it: all three magnitudes are at or above the threshold, t537 (4)'s open point
+#   above-range. Under overflow-to-infinity each is the infinity of the rational's sign: Infinityf,
+#   -Infinityf, Infinityf. Under nearest-finite each is MAX of that sign. The c-term differs between the
+#   readings, so the strict end is t537's open point, open("kk:t537-rat2float-nearest") (../SCHEMA.md 2.3,
+#   `open`).
+#   T itself belongs to the point: t537's readings state it "at or above" the threshold, and IEEE 754's
+#   rounding to nearest takes the tie at T to the even significand, 2^128 (MAX's significand 2^24 - 1 is
+#   odd), past MAX. The second and third arguments tell the quotient's sign from the numerator's: t827
+#   gives 2^128 / -1 the negative sign and -2^128 / -1 the positive one.
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). In default mode the registry decides the point overflow-to-infinity
+#   (row rat2float-above-range), and the end is {c(Infinityp24x8, -Infinityp24x8, Infinityp24x8)}, the
+#   [default_end] below.
+#   What kore.k answers (FLOATSUP4's fR2fAt). kore.k decides the threshold in integers (fOverQ, fOverT)
+#   before any host call and writes the infinity of the quotient's sign itself (rule
+#   t537-above-range-overflow-to-infinity), so
+#   this control asks the host nothing: it kills t537-above-range-nearest-finite-taken (c(MAX, -MAX, MAX)
+#   of binary32) and t827-overflow-sign-numerator-only (c(Infinityp24x8, Infinityp24x8, -Infinityp24x8)).
+
+[inputs]
+DEF = { "$file" = "c4640-floatsup5-r2f-threshold-sign.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4640-FLOATSUP5-R2F-THRESHOLD-SIGN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
