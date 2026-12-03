@@ -26189,10 +26189,11 @@ module KORE-NATIVE
 
   // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which
   // krust, kore.k's host, evaluates, are called inside the domain their entries rule, each guard
-  // decided before the host is asked; ^Float, %Float and #Rat2Float, which it does not evaluate
-  // (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), answer a kore.k ticket at their
-  // hook, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml), as MINT's host gaps do: a
-  // limit of the host, never a reason to compute the hook in K, closing when krust evaluates it.
+  // decided before the host is asked; a hook it did not evaluate (crates/k-rust-backend/src/builtin/
+  // evaluated.rs, NOT_EVALUATED) answered a kore.k ticket at that hook,
+  // KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml), as MINT's host gaps do: a limit of
+  // the host, never a reason to compute the hook in K, closing when krust evaluates it. ^Float's closed
+  // with FLOATHOSTK, #Rat2Float's and %Float's with FLOATSUP5 (fR2f and fRemNz, below).
   rule hookSig("FLOAT.floor") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
   rule hookSig("FLOAT.ceil")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
   rule hookSig("FLOAT.trunc") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
@@ -26218,8 +26219,8 @@ module KORE-NATIVE
   // its last place, a tie there going past MAX), kk:t537-rat2float-nearest's point above-range, decided
   // overflow-to-infinity (registry parameter rat2float-above-range): the infinity of r's sign, negative
   // where exactly one of N and D is (fAboveRange, rule t537-above-range-overflow-to-infinity), written
-  // in K with no host call. Every other argument goes to fR2f as before (the host ticket inside the
-  // domain, a zero numerator included).
+  // in K with no host call. Every other argument goes to fR2f (below, FLOATSUP5: the host's value inside
+  // the range, the positive zero at a zero numerator).
   syntax HVal ::= fR2fAt(Bool, Int, Int, Int, Int)  [function, total, symbol(fR2fAt)]     // r past the range, N, D, P, E
                 | fAboveRange(Bool, Int, Int)       [function, total, symbol(fAboveRange)]   // negative, the format
   syntax Bool ::= fR2fPast(FField, Int, Int, Int, Int)      [function, total, symbol(fR2fPast)]     // the format, N, D, P, E
@@ -26227,7 +26228,7 @@ module KORE-NATIVE
                 | fOverQ(Int, Int, Int, Int)                [function, total, symbol(fOverQ)]       // A / B > 0 overflows (P, E): A, B, P, E
                 | fOverQBy(Bool, Int, Int, Int, Int)        [function, total, symbol(fOverQBy)]     // A / B >= 2^emax possible, A, B, P, E
   rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)
-  rule fR2fAt(false, _, D, P, E) => fR2f(fField(P, E), D)
+  rule fR2fAt(false, N, D, P, E) => fR2f(fField(P, E), N, D, P, E)
   rule fR2fPast(fldHost, N, D, P, E) => fR2fPastBy(N =/=Int 0 andBool D =/=Int 0, N, D, P, E)
   rule fR2fPast(_, _, _, _, _) => false [owise]
   rule fR2fPastBy(true, N, D, P, E) => fOverQ(absInt(N), absInt(D), P, E)
@@ -26448,19 +26449,16 @@ module KORE-NATIVE
   rule fPowSel(false, false, _, _, _, _, _) => false
   // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226). Main's krust, the host,
   // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside
-  // that domain (fPowAt, below; FLOATHOSTK). It
-  // does not evaluate #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
-  // applies FLOAT.rem at a nonzero remainder yet: that rule, with t146's tie test, is kore.k's own
-  // open work, and until it stands fGapBy answers the ticket without asking the host (a zero
-  // remainder is written in K, below: kk:t809-float-rem-special-operands's zero-result-sign). Inside the domain their entries rule the value is the
-  // host's: ^Float at two data of one format, the exponent positive, the base positive
-  // (kk:t535-float-pow-exact) or negative at an integer exponent (kk:t826-float-pow-negative-base),
-  // where the power is a datum (fPowAt), %Float at two
-  // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
-  // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
-  // too), #Rat2Float at a nonzero denominator and a format the host computes
-  // (kk:t537-rat2float-nearest at the pair's quotient, kk:t827-rat2float-nonpositive-denominator):
-  // the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
+  // that domain (fPowAt, below; FLOATHOSTK); %Float since FLOATBATCH, which kore.k applies at a
+  // nonzero remainder that is no tie (fRemNz, below; FLOATSUP5), a tie and a zero remainder written in
+  // K; and #Rat2Float since RAT2FLOAT, which kore.k applies inside the range (fR2f, below; FLOATSUP5).
+  // Inside the domain their entries rule the value is the host's: ^Float at two data of one format,
+  // the exponent positive, the base positive (kk:t535-float-pow-exact) or negative at an integer
+  // exponent (kk:t826-float-pow-negative-base), where the power is a datum (fPowAt), %Float at two
+  // finite data of one format, the divisor nonzero, the remainder nonzero and the quotient no tie
+  // (kk:t536-float-rem-non-tie), #Rat2Float at a nonzero rational below the threshold and a format the
+  // host computes (kk:t537-rat2float-nearest at the pair's quotient,
+  // kk:t827-rat2float-nonpositive-denominator). Elsewhere ticketFloatPointUnread (two
   // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
   // read here yet; a value of ^Float outside the domain (%Float's there are t809's decided points,
   // below); a nonpositive field, which t442 rules at its four Int-field operations and not at
@@ -26468,7 +26466,7 @@ module KORE-NATIVE
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
                 | fGapBy(Bool, FGap, Float, Float) [function, total, symbol(fGapBy)]   // inside the ruled domain, the operands
-                | fR2f(FField, Int)          [function, total, symbol(fR2f)]     // the format, the denominator
+                | fR2f(FField, Int, Int, Int, Int) [function, total, symbol(fR2f)]   // the format, N, D, P, E
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
   rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G, X, Y)
   rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
@@ -26513,7 +26511,7 @@ module KORE-NATIVE
   rule fGapDom(fgPow, X, Y) => Y >Float 0.0 andBool (X >Float 0.0 orBool (X <Float 0.0 andBool floorFloat(Y) ==Float Y))
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
   rule fGapBy(true, fgPow, X, Y) => fPowAt(fPowDatum(X, Y), X, Y)
-  rule fGapBy(true, fgRem, X, Y) => fRemZero(fRemExact(X, Y), X)
+  rule fGapBy(true, fgRem, X, Y) => fRemNz(fRemExact(X, Y), X, Y)
   rule fGapBy(false, fgPow, _, _) => hTicket(ticketFloatPointUnread())
   rule fGapBy(false, fgRem, X, Y) => fRemZd(fOneFmt(X, Y), X)
   // %Float at kk:t809-float-rem-special-operands's four points past nan-operand (FLOATSUP4,
@@ -26547,7 +26545,7 @@ module KORE-NATIVE
   //     I * 2^U and |g| = J * 2^V, I and J odd (fOddQ), f/g = (I/J) * 2^(U-V), an integer exactly where J
   //     divides I and U >= V (J odd shares no factor 2 with the power). At a zero divisor, which the
   //     domain excludes (no caller but a mutant of fGapDom), no quotient is a number: false. A
-  //     nonzero remainder keeps the host ticket (t536's value, t146's tie: kore.k's open work).
+  //     nonzero remainder is fRemNz's (below, FLOATSUP5: t146's tie in K, t536's non-tie on the host).
   //     Alternative: positive-zero (t809-zero-result-sign-positive-zero-taken).
   rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNaNAny(P, E) requires fRemFmt(B, P, E)
   rule [t809-infinite-divisor-dividend]: fGap(fgRem, fVal(X), fInf(_, P, E)) => hFloat(X)
@@ -26564,13 +26562,62 @@ module KORE-NATIVE
   rule [t809-zero-divisor-nan]: fRemZd(true, X) => hNaNAny(precisionFloat(X), exponentBitsFloat(X))
   rule fRemZd(false, _) => hTicket(ticketFloatPointUnread())
   rule [t809-zero-result-dividend-sign]: fRemZero(true, X) => fZeroOf(signFloat(X), precisionFloat(X), exponentBitsFloat(X))
-  rule fRemZero(false, _) => hTicket(ticketFloatUnevaluatedRem())
   rule fRemExact(X, Y) => fRemExactBy(Y ==Float 0.0, X ==Float 0.0, X, Y)
   rule fRemExactBy(true, _, _, _) => false
   rule fRemExactBy(false, true, _, _) => true
   rule fRemExactBy(false, false, X, Y)
     => fRemDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
   rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V
+  // %Float at a nonzero remainder (FLOATSUP5, 2026-12-03; the port of T146REM by meaning): two finite
+  // data X and Y of one format, of values f and g, g nonzero, f/g no integer (fRemExact false). "The
+  // remainder is computed based on rounding the quotient of the two floats to the nearest integer"
+  // (1557-1558): f - n*g, n the integer nearest q = f/g (kk:t536-float-rem-non-tie (2)). Which
+  // integers are nearest q is a question of q alone, asked in integers before any host call, from the
+  // odd forms fRemDiv reads, |f| = I * 2^U and |g| = J * 2^V, I and J odd: 2q = +-(I/J) * 2^(U-V+1),
+  // and since J is odd that is an integer only where J divides I, then odd exactly where U - V + 1 = 0
+  // (at U >= V q is an integer, fRemExact's case, already taken). So (fRemTieQ):
+  //   - q halfway between two integers exactly where J divides I and U + 1 = V: 2q = M, odd, with
+  //     M = (I/J) of the quotient's sign (negative where exactly one operand is). "The integer nearest"
+  //     names neither k = (M - 1)/2 nor k + 1; kk:t146-float-rem-tie (settled) computes the remainder
+  //     from the even one: k where M mod 4 = 1, else k + 1 (rule t146-rem-tie-quotient-2). At n = k the
+  //     remainder is g * (q - k) = g/2, at n = k + 1 it is -g/2 (fRemEven). g/2 = J * 2^U, a datum of
+  //     the format (J has no more bits than I, and 2^U is f's least bit, so g/2 lies between f's least
+  //     bit and |f|), which kore.k builds from Y by the exact halving fScale makes. The tie is decided in
+  //     K and not asked of the host: it is the one point inside the function its entry rules apart
+  //     (HOOK-PLAN 6.2 (a)), and a host's own tie rule is never the meaning (HOOK-PLAN rule 2). So
+  //     5.0 %Float 2.0 is 1.0 (q 2.5, n 2), 7.0 %Float 2.0 is -1.0 (q 3.5, n 4) and -5.0 %Float 2.0 is
+  //     -1.0 (q -2.5, n -2). Probes (t146 (5), alternatives no sentence reads): the odd integer
+  //     (t146-tie-odd-integer) and each interpretation's own choice, the residual (t146-tie-interpretation-rest).
+  //   - otherwise one integer is nearest q, and f - n*g, nonzero, is t536's value: a datum of the format
+  //     (a multiple of the lesser quantum of the two operands, at most |g|/2 and at most |f| in
+  //     magnitude), so t536's "where that is a datum" holds, and the value is the host's, krust
+  //     evaluating FLOAT.rem since FLOATBATCH (rule t536-rem-non-tie-host). The host ticket
+  //     KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM is retired.
+  // At a zero divisor or a zero dividend, which no caller brings here (fGapDom, fRemExact; a mutant of
+  // fGapDom does), no quotient is halfway: fRemTieQ is false there before any division.
+  syntax HVal ::= fRemNz(Bool, Float, Float)   [function, total, symbol(fRemNz)]     // the remainder is 0, X, Y
+                | fRemTie(Bool, Float, Float)  [function, total, symbol(fRemTie)]    // q halfway, X, Y
+                | fRemEven(Bool, Float)        [function, total, symbol(fRemEven)]   // the even integer is k (not k + 1), Y
+  syntax Bool ::= fRemTieQ(Float, Float)              [function, total, symbol(fRemTieQ)]     // q halfway between two integers
+                | fRemTieBy(Bool, Float, Float)       [function, total, symbol(fRemTieBy)]    // g or f a zero, X, Y
+                | fRemHalfDiv(FQ, FQ)                 [function, total, symbol(fRemHalfDiv)]  // |f|'s odd form, |g|'s
+  syntax Int ::= fRemTwice(Float, Float)              [function, total, symbol(fRemTwice)]    // 2q at a tie, X, Y
+               | fRemTwiceQ(Bool, FQ, FQ)             [function, total, symbol(fRemTwiceQ)]   // 2q at a tie: negative, |f|'s odd form, |g|'s
+  rule fRemNz(true, X, _) => fRemZero(true, X)
+  rule fRemNz(false, X, Y) => fRemTie(fRemTieQ(X, Y), X, Y)
+  rule fRemTieQ(X, Y) => fRemTieBy(Y ==Float 0.0 orBool X ==Float 0.0, X, Y)
+  rule fRemTieBy(true, _, _) => false
+  rule fRemTieBy(false, X, Y)
+    => fRemHalfDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
+  rule fRemHalfDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U +Int 1 ==Int V
+  rule [t536-rem-non-tie-host]: fRemTie(false, X, Y) => hFloat(X %Float Y)
+  rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)
+  rule fRemEven(true, Y)  => hFloat(fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
+  rule fRemEven(false, Y) => hFloat(--Float fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
+  rule fRemTwice(X, Y)
+    => fRemTwiceQ(signFloat(X) =/=Bool signFloat(Y), fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
+  rule fRemTwiceQ(false, fq(I, _, _), fq(J, _, _)) => I /Int J
+  rule fRemTwiceQ(true, fq(I, _, _), fq(J, _, _)) => 0 -Int (I /Int J)
   // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
   // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
   // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real
@@ -26635,24 +26682,38 @@ module KORE-NATIVE
   rule fIsqrt(I) => 0 requires I <Int 1
   rule fIsqrtN(I, X) => fIsqrtN(I, (X +Int I /Int X) /Int 2) requires (X +Int I /Int X) /Int 2 <Int X
   rule fIsqrtN(I, X) => X requires notBool ((X +Int I /Int X) /Int 2 <Int X)
-  // #Rat2Float at a nonzero denominator (FLOATSUP): kk:t827-rat2float-nonpositive-denominator
-  // (settled) states the hook at every nonzero denominator Rat2Float at the pair's quotient, a
-  // negative denominator and a pair not in lowest terms included (RAT's pair stands for the quotient
-  // of its two integers, rat.md:8-9, 100), so its domain is t537's at that rational: the host's
-  // value, whose host ticket is answered here as at a positive denominator. At a zero denominator no
-  // rational is the quotient and no entry rules the hook (t827 (7)): ticketFloatPointUnread. Rule
-  // t827-rat2float-nonzero-denominator; its alternative, the canonical pairs alone
-  // (t827-canonical-denominator-only-taken).
-  rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0
-  rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0
-  rule fR2f(fldTk(T), _) => hTicket(T)
-  rule fR2f(fldNone, _) => hTicket(ticketFloatPointUnread())
+  // #Rat2Float(N, D, P, E) inside the range (FLOATSUP5, 2026-12-03; fR2fAt sends the quotient past the
+  // range to fAboveRange first). Which entry decides what:
+  //   - kk:t827-rat2float-nonpositive-denominator (settled): at every nonzero D the hook is Rat2Float
+  //     at the rational N / D, a negative denominator and a pair not in lowest terms included (RAT's
+  //     pair stands for the quotient of its two integers, rat.md:8-9, 100); so #Rat2Float(1, -2, 53, 11)
+  //     is -0.5.
+  //   - kk:t537-rat2float-nearest (3), (4) (settled but at above-range): the float of the format nearest
+  //     that rational, a tie to the even significand, below the least normal float the subnormals and
+  //     the zero of the rational's sign. Inside the range that is the host's value: krust evaluates
+  //     FLOAT.rat2float (since main 232fd3663b) as the exact quotient rounded once at every format of
+  //     fields >= 2 (fField's fldHost), and kore.k calls it at the four arguments it receives
+  //     (r2fHost; rule t827-rat2float-nonzero-denominator; mutants t827-canonical-denominator-only-taken,
+  //     the canonical pairs alone, and t827-denominator-sign-dropped, the host asked at |D|).
+  //   - N = 0: the rational 0, which has no sign, is the positive zero (t537 (4)), at a negative D too
+  //     (t827 (4): 0 / -2 is 0, the denominator's sign no sign of the rational's). kore.k writes it
+  //     (hPosZero) and asks the host nothing, as t143-int2float-zero-positive does (rule
+  //     t537-rat2float-zero-positive; mutants t537-zero-sign-unnamed, t827-zero-sign-from-denominator).
+  // Not ruled, a ticket: D = 0, where no rational is the quotient (t827 (7)), ticketFloatPointUnread;
+  // a nonpositive field (fldNone; t442 rules its four Int-field operations, not #Rat2Float) likewise; a
+  // format the host does not compute (a field of 1), fField's format ticket. The three fldHost rules
+  // hold at D = 0, at D =/= 0 with N = 0, and at D =/= 0 with N =/= 0, so the host is asked only at a
+  // nonzero rational below the threshold. The host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT
+  // is retired (native/TICKETS.toml).
+  syntax Float ::= r2fHost(Int, Int, Int, Int) [function, hook(FLOAT.rat2float), symbol(r2fHost)]   // the host's #Rat2Float
+  rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D =/=Int 0
+  rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0
+  rule fR2f(fldHost, _, D, _, _) => hTicket(ticketFloatPointUnread()) requires D ==Int 0
+  rule fR2f(fldTk(T), _, _, _, _) => hTicket(T)
+  rule fR2f(fldNone, _, _, _, _) => hTicket(ticketFloatPointUnread())
   // (^Float's host ticket, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, is retired by FLOATHOSTK: its host
-  // krust evaluates FLOAT.pow where t535 and t826 state the value, and kore.k applies it there.)
-  syntax String ::= ticketFloatUnevaluatedRem()       [function, total, symbol(ticketFloatUnevaluatedRem)]        // %Float
-                  | ticketFloatUnevaluatedRat2float() [function, total, symbol(ticketFloatUnevaluatedRat2float)]  // #Rat2Float
-  rule ticketFloatUnevaluatedRem()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
-  rule ticketFloatUnevaluatedRat2float() => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+  // krust evaluates FLOAT.pow where t535 and t826 state the value, and kore.k applies it there.
+  // #Rat2Float's, -RAT2FLOAT, and %Float's, -REM, are retired by FLOATSUP5 the same way.)
 
   // ================================================================ 16. injections (PARAM)
   //

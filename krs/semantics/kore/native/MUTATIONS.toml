@@ -6066,7 +6066,7 @@ misunderstanding = "^Float is read with the right operand as the base, X ^Float 
 
 [[mutation]]
 id = "t536-zero-divisor-unchecked"
-misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile). Since FLOATSUP4 c1566's end is t809's decided zero-divisor-nan, the unnamed NaN, which kore.k gives (rule t809-zero-divisor-nan); under this mutant the zero divisor enters the domain, where fRemExact finds no integer quotient by a zero and the host ticket answers: a ticket against a value, no kill by meaning (derived from the rules, not measured). Survivor, needs killer"
+misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile). Since FLOATSUP4 c1566's end is t809's decided zero-divisor-nan, the unnamed NaN, which kore.k gives (rule t809-zero-divisor-nan); under this mutant the zero divisor enters the domain, where fRemExact finds no integer quotient by a zero and the host ticket answers: a ticket against a value, no kill by meaning (derived from the rules, not measured). Since FLOATSUP5 the nonzero-remainder path asks the host at a non-tie (rule t536-rem-non-tie-host), and fRemTieQ finds no tie at a zero divisor, so under this mutant the host is asked at f %Float 0.0: krust's value there is t809's NaN (its row float-rem-zero-divisor), which kore.k's writer does not carry (floatDvBy: KK-WAVE0-S2-FLOAT-NAN), or no value where krust declines; either way a ticket against c1566's and c4521's NaN ends, never another value (derived, not measured). No control can kill it by value while every path of a zero divisor ends in the NaN or a ticket: the edit only moves the decided NaN onto the host. Survivor, needs killer (none possible by value; FLOATSUP5)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0'''
@@ -6074,15 +6074,71 @@ misunderstanding = "%Float's ruled domain is read without its nonzero divisor, t
 
 [[mutation]]
 id = "t827-canonical-denominator-only-taken"
-misunderstanding = "#Rat2Float is read as stated at RAT's canonical pairs alone, the pairs Rat2Float's equations pass (rat.md:227-228), whose denominator is positive, so a negative denominator is a point no entry rules, the reading kk:t827-rat2float-nonpositive-denominator (3) rejects: RAT's pair stands for the quotient of its two integers (rat.md:8-9, 100) at every nonzero denominator, and the equations tell where RAT applies the hook, not what it is elsewhere. The edits are at rule t827-rat2float-nonzero-denominator and its zero-denominator sibling (kore.k, FLOATSUP), restoring the positive-denominator domain FLOATHOST read (formerly mutation t537-denominator-sign-unchecked, the other way round). Expected killer native/controls/c1567-float-rat2float-negative-denominator, end c(-0.5): taken, KK-WAVE0-S2-FLOAT-POINT-UNREAD; under kore.k the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, a ticket too, so no kill yet (a8's OVERASK). Survivor, needs killer: c1567 kills it by value once kore.k applies FLOAT.rat2float on the host (the krust-side host lane), where kore.k gives -0.5 and the mutant the ticket"
+misunderstanding = "#Rat2Float is read as stated at RAT's canonical pairs alone, the pairs Rat2Float's equations pass (rat.md:227-228), whose denominator is positive, so a negative denominator is a point no entry rules, the reading kk:t827-rat2float-nonpositive-denominator (3) rejects: RAT's pair stands for the quotient of its two integers (rat.md:8-9, 100) at every nonzero denominator, and the equations tell where RAT applies the hook, not what it is elsewhere. The edits are at the three fldHost rules of fR2f (kore.k, FLOATSUP5: rule t827-rat2float-nonzero-denominator, rule t537-rat2float-zero-positive and the zero-denominator rule), restoring the positive-denominator domain FLOATHOST read (formerly mutation t537-denominator-sign-unchecked, the other way round): a negative denominator answers KK-WAVE0-S2-FLOAT-POINT-UNREAD. Expected answer at native/controls/c1567-float-rat2float-negative-denominator, end c(-0.5): taken, the ticket; and at c4641-floatsup5-r2f-zero-negative-denominator, end c(0.0p53x11, 0.0p24x8): taken, the ticket. A ticket is no kill (a8's OVERASK), and the reading gives no value at a negative denominator, so no control kills it by value; t827-denominator-sign-dropped carries the value kill of a misread negative denominator. Survivor (FLOATSUP5: edits moved to the new sites; derived, not measured)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
-  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
+  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D >Int 0'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
-  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D >Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, _, D, _, _) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+  replace = '''rule fR2f(fldHost, _, D, _, _) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+
+# --- FLOATSUP5 (2026-12-03): #Rat2Float on the host (fR2f) and %Float at a nonzero remainder (fRemNz),
+# the ports of R2FHOST's and T146REM's mutants to main's sites. Each edit is new text (not identical
+# to the old branches' as TOML data), so no recorded kill carries over: each is measured anew.
+
+[[mutation]]
+id = "t827-overflow-sign-numerator-only"
+misunderstanding = "Past #Rat2Float's threshold the infinity takes the numerator's sign alone, the denominator's sign dropped, against kk:t827-rat2float-nonpositive-denominator (settled): the pair stands for its quotient Num / Dem at every nonzero Dem, so 2^128 over -1 is -2^128 and its infinity, under the decided overflow-to-infinity (kk:t537-rat2float-nearest, row rat2float-above-range), the negative one. The edit is at fR2fAt's past-the-range rule (kore.k, FLOATSUP4). native/controls/c4524-floatsup4-t537-rat2float-above-range kills it by value: c(Infinityp24x8, -Infinityp24x8); taken, c(Infinityp24x8, Infinityp24x8); and c4640-floatsup5-r2f-threshold-sign"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)'''
+  replace = '''rule fR2fAt(true, N, _, P, E) => fAboveRange(N <Int 0, P, E)'''
+
+[[mutation]]
+id = "t537-zero-sign-unnamed"
+misunderstanding = "#Rat2Float at the rational 0 is read as a zero of the format whose sign no sentence names, against kk:t537-rat2float-nearest (4) (a8, 2026-11-30, stated under both readings of its open point): the result takes the sign of the exact rational, and 0 has none, so the positive zero, as IEEE 754 converts an exact zero. The edit is at rule t537-rat2float-zero-positive (kore.k, FLOATSUP5, fR2f). native/controls/c4641-floatsup5-r2f-zero-negative-denominator kills it by value: c(0.0p53x11, 0.0p24x8); taken, a zero of unnamed sign at each place; c1313-float-rat2float-zero too, at 0 over 1"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hZeroAny(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t827-zero-sign-from-denominator"
+misunderstanding = "#Rat2Float at a zero numerator over a negative denominator is read as the negative zero, the denominator's sign taken for the rational's, against kk:t827-rat2float-nonpositive-denominator (4) (settled): 0 / -2 is the rational 0, which has no sign, so the positive zero (kk:t537-rat2float-nearest (4)), 0.0 and not -0.0. The edit is at rule t537-rat2float-zero-positive (kore.k, FLOATSUP5, fR2f). native/controls/c4641-floatsup5-r2f-zero-negative-denominator kills it by value: c(0.0p53x11, 0.0p24x8); taken, c(-0.0p53x11, -0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => hPosZero(P, E) requires N ==Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t537-rat2float-zero-positive]: fR2f(fldHost, N, D, P, E) => fZeroOf(D <Int 0, P, E) requires N ==Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t827-denominator-sign-dropped"
+misunderstanding = "#Rat2Float at a negative denominator is read at the rational of the denominator's magnitude, 1 over -2 taken for 1/2, against kk:t827-rat2float-nonpositive-denominator (settled): the pair stands for its quotient whatever the denominator's sign, so #Rat2Float(1, -2, 53, 11) is -0.5. The edit is at rule t827-rat2float-nonzero-denominator (kore.k, FLOATSUP5, fR2f), the host asked at |Dem|. native/controls/c1567-float-rat2float-negative-denominator kills it by value: c(-0.5p53x11); taken, c(0.5p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, D, P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, N, D, P, E) => hFloat(r2fHost(N, absInt(D), P, E)) requires N =/=Int 0 andBool D =/=Int 0'''
+
+[[mutation]]
+id = "t146-tie-odd-integer"
+misunderstanding = "A probe (kk:t146-float-rem-tie (5), an alternative no sentence reads): at a quotient halfway between two integers %Float computes the remainder from the odd one, against t146's settled statement, the even one (5.0 %Float 2.0 is 1.0, n = 2). The edit is at rule t146-rem-tie-quotient-2 (kore.k, FLOATSUP5, fRemTie), which then takes k + 1 where M mod 4 = 1 and k elsewhere. native/controls/c4642-floatsup5-t146-rem-tie kills it by value: c(1.0p53x11, -1.0p53x11, -1.0p53x11, -0.5p24x8); taken, c(-1.0p53x11, 1.0p53x11, 1.0p53x11, 0.5p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)'''
+  replace = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 3, Y)'''
+
+[[mutation]]
+id = "t146-tie-interpretation-rest"
+misunderstanding = "A probe (kk:t146-float-rem-tie (5)): at a quotient halfway between two integers each interpretation chooses its own integer, so the application is a residual of unknown definedness, against t146's settled statement, the even integer. The edit is at rule t146-rem-tie-quotient-2 (kore.k, FLOATSUP5, fRemTie), which then answers hRest. native/controls/c4642-floatsup5-t146-rem-tie kills it by value: c(1.0p53x11, -1.0p53x11, -1.0p53x11, -0.5p24x8); taken, the residual c of the four rem applications"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)'''
+  replace = '''rule [t146-rem-tie-quotient-2]: fRemTie(true, _, _) => hRest'''
 
 [[mutation]]
 id = "t454-mint-instance-unread"

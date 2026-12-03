@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4641-floatsup5-r2f-zero-negative-denominator.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1313-float-rat2float-zero's, the denominators negative: sorts F and N declared with
+#   hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with
+#   hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+#   constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(r2f(0, -2, 53, 11), r2f(0, -1, 24, 8)), each literal a \dv of N. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. kk:t827-rat2float-nonpositive-denominator (settled) gives #Rat2Float at a nonzero
+#   denominator what K's text states of Rat2Float at the pair's quotient (its statement and (2)): 0 / -2
+#   and 0 / -1 are the rational 0. kk:t537-rat2float-nearest (4) (a8 2026-11-30, stated under both
+#   readings of its one open point, above-range, which 0 does not reach) gives the result the sign of the
+#   exact rational, and 0 has none, so the value is the positive zero of the format; t827 (4) states it at
+#   #Rat2Float(0, -2, 53, 11): 0.0, not -0.0, the denominator's sign being no sign of the rational's. So the
+#   values are 0.0 at binary64 (53, 11) and 0.0f at binary32 (24, 8).
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). The end is {c(0.0p53x11, 0.0p24x8)}, settled.
+#   What kore.k answers (FLOATSUP5). kore.k writes the positive zero at a zero numerator and a nonzero
+#   denominator itself (rule t537-rat2float-zero-positive), asking the host nothing, so this control
+#   tells the zero's sign from the denominator's: it kills t827-zero-sign-from-denominator
+#   (c(-0.0p53x11, -0.0p24x8)) and t537-zero-sign-unnamed (a zero of each format whose sign is unnamed).
+
+[inputs]
+DEF = { "$file" = "c4641-floatsup5-r2f-zero-negative-denominator.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4641-FLOATSUP5-R2F-ZERO-NEGATIVE-DENOMINATOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

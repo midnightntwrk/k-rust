@@ -864,6 +864,14 @@ t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t827-canonical-denominator-only-taken = ["hooks"]
+# FLOATSUP5 (kore.k, fR2f, fRemNz): #Rat2Float on the host, the quotient's sign past the range, the
+# rational 0's positive zero; %Float's tie at t146's even integer and its probes.
+t827-overflow-sign-numerator-only = ["hooks"]
+t537-zero-sign-unnamed = ["hooks"]
+t827-zero-sign-from-denominator = ["hooks"]
+t827-denominator-sign-dropped = ["hooks"]
+t146-tie-odd-integer = ["hooks"]
+t146-tie-interpretation-rest = ["hooks"]
 # FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
 # reversal of t535's step (2) that t535 (4) names (the right operand the base).
 t535-right-operand-base-taken = ["hooks"]
