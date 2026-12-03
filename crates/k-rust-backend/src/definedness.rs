@@ -236,7 +236,7 @@ fn literals_apart(definition: &BackendDefinition, predicate: &Predicate) -> bool
         return false;
     };
     let literal = |term: &Term| match term.kind() {
-        TermKind::Injection { source, term, .. } => (Some(source.clone()), term.clone()),
+        TermKind::Injection { source, term, .. } => (Some(*source), term.clone()),
         _ => (None, term.clone()),
     };
     let ((left_from, left), (right_from, right)) = (literal(&left), literal(&right));
