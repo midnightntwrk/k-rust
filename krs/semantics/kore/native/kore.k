@@ -763,16 +763,20 @@ module KORE-NATIVE
   // is a SymDecl. A reader takes the entry as a KItem, Sy[F] orDefault F (F, a KoreSymbolId, is no
   // SymDecl), and dispatches on it by a typed match; the helpers that read a declaration take a KItem.
   // An entry of another sort would mean this invariant broke, and no text reaches that case. What a
-  // head answers there is fixed per head (k-rust-a8's ruling 1 of 2026-12-04; CASTS1B): where its
-  // result can carry a ticket, KK-INVARIANT-OFF-SORT (ticketOffSort), never a value (declEv at
-  // mintParamAt, listMIntParamAt and noWidthAt; declHArgs at hookArgsOf); where it cannot (a Bool,
-  // a sort, a set, a list), the head's own answer at an absent key. A widened helper's [owise] is
-  // there for an alias or a declaration of another shape, and gives that answer through the head only
-  // where the two coincide; where they would not, the head hands the entry to a dispatcher of its own
-  // whose [owise] is the absent answer (assocHeadDecl, njAppDeclSorts, wtGenDecl, njOneValDecl,
-  // finOtherDecl, njVarAtDecl, njCollElemDecl, appAloneDecl; wtNoOtherDecl, msNoOtherDecl,
-  // njNoOtherDecl and msCollDecl, whose bodies read cycResIs). finAllTake still casts (no default is
-  // argued for it yet, ruling 2 of 2026-12-04), as do the readers of the other cast families.
+  // reader answers there is fixed per head (k-rust-a8's ruling 1 of 2026-12-04; CASTS1B). Four
+  // evaluation sites answer KK-INVARIANT-OFF-SORT (ticketOffSort), never a value: declEv at
+  // mintParamAt, listMIntParamAt and noWidthAt, declHArgs at hookArgsOf. Every other head answers
+  // its own answer at an absent key, whatever its result's sort; that includes listVal's LIST.update
+  // rules, which read the entry in a requires and answer ticketHook as at an absent key, concatKind,
+  // whose requires fails as at an absent key, and finMintClash, whose requires fails so too once
+  // the resultOf cast beside it (another family) answers. A widened helper's [owise]
+  // is there for an alias or a declaration of another shape, and gives that answer through the head
+  // only where the two coincide. Where they would not, the head hands the entry to a dispatcher of
+  // its own whose [owise] is the absent answer: assocHeadDecl, njAppDeclSorts, wtGenDecl,
+  // njOneValDecl, finOtherDecl, njCollElemDecl and appAloneDecl, and wtNoOtherDecl, msNoOtherDecl,
+  // njNoOtherDecl and msCollDecl, whose bodies read cycResIs. njVarAtDecl gives the value
+  // njDeclMayBe's [owise] gave, by a rule of its own. finAllTake still casts (no default is argued
+  // for it yet, ruling 2 of 2026-12-04), as do the readers of the other cast families.
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
   // A claim sentence (kk:t692-claim-sentence, settled): its form and the validity conditions on it
