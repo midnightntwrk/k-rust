@@ -108,14 +108,14 @@ fn the_sign_of_a_nan_halts_a_strict_run() {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let result = with_evaluation(mode, || attempt(&definition, &source));
             assert!(
-                matches!(&result, Err(SimplificationError::OpenPoint { point, .. })
-                    if *point == OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
+                matches!(&result, Err(SimplificationError::OpenPoint { points, .. })
+                    if *points == OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
                 "{mode:?} {source}: {result:?}"
             );
             assert_eq!(taken(&scope), vec![], "{mode:?} {source}");
             assert_eq!(
                 scope.opened(),
-                Some(OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
+                Some(OpenPoint::FLOAT_NAN_LITERAL_IDENTITY.into()),
                 "{mode:?} {source}"
             );
         }
@@ -333,14 +333,14 @@ fn a_negated_nan_halts_strict_and_withholds_in_no_scope() {
         let scope = ReadingScope::enter(ReadingMode::Strict);
         let result = with_evaluation(mode, || attempt(&definition, &source));
         assert!(
-            matches!(&result, Err(SimplificationError::OpenPoint { point, .. })
-                if *point == OpenPoint::FLOAT_NEG_NAN),
+            matches!(&result, Err(SimplificationError::OpenPoint { points, .. })
+                if *points == OpenPoint::FLOAT_NEG_NAN),
             "{mode:?} strict: {result:?}"
         );
         assert_eq!(taken(&scope), vec![], "{mode:?} strict");
         assert_eq!(
             scope.opened(),
-            Some(OpenPoint::FLOAT_NEG_NAN),
+            Some(OpenPoint::FLOAT_NEG_NAN.into()),
             "{mode:?} strict"
         );
         drop(scope);
