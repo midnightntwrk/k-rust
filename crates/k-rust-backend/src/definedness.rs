@@ -944,10 +944,19 @@ impl BackendDefinition {
         let Predicate::Ceil(subject) = owed else {
             return None;
         };
+        // The aliases of the rule's left side hold at every instance the rule applies at: the
+        // subject and the facts are taken there (`left_side_aliases`).
+        let aliases = left_side_aliases(&rule.lhs);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the rule's requires at its left side's aliases, which hold wherever the rule applies"
+        )]
+        let facts =
+            substitute_predicates(&rule.requires.iter().cloned().collect::<Vec<_>>(), &aliases);
         let start = SplitCase {
             lhs: rule.lhs.clone(),
-            subject: subject.clone(),
-            facts: rule.requires.iter().cloned().collect(),
+            subject: substitute(subject, &aliases),
+            facts,
             passed_over: Vec::new(),
         };
         let mut used = SplitUse::default();
@@ -1715,6 +1724,66 @@ fn innermost_equation_application(term: &Term) -> Option<Term> {
             (symbol.attributes.is_computed() && symbol.attributes.hook.is_none())
                 .then(|| term.clone())
         })
+}
+
+/// The aliases a left side `lhs` states: for each term-level conjunction in it without a set
+/// variable, each of its element-variable conjuncts bound to one other conjunct (its first that
+/// is no variable, or else its first variable), where that conjunct does not hold the variable
+/// and owes nothing (`ceil_free`: the substitution brings no obligation into the subject).
+/// Reached through applications, injections and the conjunctions' own conjuncts.
+///
+/// A term without a set variable denotes at most one element, and `left /\ right` denotes the
+/// elements both sides denote (`and_side`). So at every valuation where the left side denotes an
+/// element, which is every instance the rule applies at, a conjunction in it denotes one, which
+/// each of its conjuncts denotes: its variable conjuncts have the value of each other conjunct
+/// there. A left side `f(\and("p", X), L)`, kompile's premise `\in(X0, \and("p", X))`, applies
+/// exactly where `X0 = "p"` and `X0 = X`, so `X = "p"` at every instance it applies at: a fact
+/// of the left side, which a case split of its right side may substitute (ruling a8 Q71,
+/// 2026-12-04). One binding per variable: a later conjunction that binds it again states an
+/// equality the substitution does not need.
+fn left_side_aliases(lhs: &Term) -> crate::substitution::Substitution {
+    let mut aliases = crate::substitution::Substitution::new();
+    let mut pending = vec![lhs];
+    while let Some(term) = pending.pop() {
+        match term.kind() {
+            TermKind::And(..) => {
+                let mut conjuncts = Vec::new();
+                let mut chain = vec![term];
+                while let Some(node) = chain.pop() {
+                    if let TermKind::And(left, right) = node.kind() {
+                        chain.extend([right, left]);
+                    } else {
+                        conjuncts.push(node);
+                    }
+                }
+                let representative = conjuncts
+                    .iter()
+                    .find(|conjunct| !matches!(conjunct.kind(), TermKind::Variable(_)))
+                    .or_else(|| conjuncts.first())
+                    .copied();
+                if let Some(representative) = representative
+                    && representative.attributes().ceil_free()
+                    && !holds_set_variable(term)
+                {
+                    for conjunct in &conjuncts {
+                        if let TermKind::Variable(variable) = conjunct.kind()
+                            && variable.kind == VariableKind::Element
+                            && !std::ptr::eq(*conjunct, representative)
+                            && !representative.attributes().variables.contains(variable)
+                            && !aliases.contains_key(variable)
+                        {
+                            aliases.insert(variable.clone(), representative.clone());
+                        }
+                    }
+                }
+                pending.extend(conjuncts);
+            }
+            TermKind::Application { arguments, .. } => pending.extend(arguments),
+            TermKind::Injection { term, .. } => pending.push(term),
+            _ => {}
+        }
+    }
+    aliases
 }
 
 /// Whether `patterns` are distinct element variables: a left side of them matches every
@@ -7104,6 +7173,79 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,
+    /// 2026-12-04). `v(H, X)`, partial, is `0` at `H = 1` and `10 /Int X` at `H = 2`. In kompile's
+    /// premise form, `ha(\and(1, G), X) = v(G, X)` applies only where `G = 1`: the split meets
+    /// `v`'s row at 1 alone, which matches outright, and `ha` gives a value. `hb`'s alias is 2:
+    /// only the division row is met, and its obligation `X =/= 0` stays owed. The contrast
+    /// `hc(G, X) = v(G, X)`, the alias absent, leaves `G` free: both rows narrow it, no equation
+    /// covers, and the obligation stays owed as before.
+    #[test]
+    fn a_left_side_alias_is_a_fact_of_the_split() {
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let equation = |head: &str, first: &str, rhs: &str, id: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, {first}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}")]"#
+            )
+        };
+        let alias = |value: &str| format!(r"\and{{SortInt{{}}}}({}, G:SortInt{{}})", int(value));
+        let call = "v{}(G:SortInt{}, X:SortInt{})";
+        let extra = [
+            "symbol v{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]".to_owned(),
+            equation("v", &int("1"), &int("0"), "v-1"),
+            equation(
+                "v",
+                &int("2"),
+                &format!("divInt{{}}({}, X:SortInt{{}})", int("10")),
+                "v-2",
+            ),
+            "symbol ha{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hb{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol hc{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
+                .to_owned(),
+            equation("ha", &alias("1"), call, "ha-eq"),
+            equation("hb", &alias("2"), call, "hb-eq"),
+            equation("hc", "G:SortInt{}", call, "hc-eq"),
+        ];
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let ha = row("ha-eq");
+        let TermKind::Application { arguments, .. } = ha.lhs.kind() else {
+            panic!("ha's left side is an application");
+        };
+        assert!(
+            matches!(arguments[0].kind(), TermKind::And(..)),
+            "the premise's alias stays a conjunction of the left side"
+        );
+        assert_eq!(definition.equation_value_not_shown(&ha), None);
+        for id in ["hb-eq", "hc-eq"] {
+            let owed = definition.equation_value_not_shown(&row(id));
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{id}: {owed:?}"
+            );
+        }
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
