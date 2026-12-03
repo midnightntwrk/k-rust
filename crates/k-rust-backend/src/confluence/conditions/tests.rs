@@ -894,6 +894,26 @@ fn functional_axiom_definedness_is_asked_only_where_a_refutation_rests_on_it() {
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert!(contradictory(d, &pair("q{}(X:SortP{})")));
     assert!(scope.readings().is_empty());
+    drop(scope);
+    // Both readings (KEQUAL-7): `fa(c)` is defined only under `functional-axiom` and one element
+    // only under kk:t400's `one-value` at `c`. Asked last, both are recorded, and the check,
+    // withholding them, does not refute and opens nothing.
+    let both = "fa{}(c{}())";
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!contradictory(d, &pair(both)));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &pair(both)));
+    let readings = scope
+        .readings()
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        readings,
+        [FUNCTIONAL_AXIOM, crate::open_point::ONE_VALUE].into()
+    );
 }
 
 /// A positive ML `\equals(a, b)` is equality of the sets `a` and `b` denote, not of one valuation
@@ -970,7 +990,9 @@ fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
 /// asking nothing; the causes, each a contrast differing in the equality alone: through
 /// `*Int 0` (`\equals(f(c) *Int 0, 0)` holds of any nonempty `f(c)`) or under a function symbol
 /// (`\equals(h(f(c)), 2)` makes `h(f(c))` one element, not `f(c)`) the check does not refute
-/// and a default scope refutes recording `one-value`.
+/// and a default scope refutes recording `one-value`; nor under `\not`
+/// (`\not(\equals(f(c) +Int 1, 2))` holds of every `f(c)` other than `{1}`, several elements
+/// included) or as a comparison required under `\not` (`\not(f(c) +Int 1 ==Int 2)`).
 #[test]
 fn a_positive_equals_with_a_literal_forces_its_summands_to_one_element() {
     use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
@@ -992,6 +1014,13 @@ fn a_positive_equals_with_a_literal_forces_its_summands_to_one_element() {
     let unforced = [
         equals(format!("mulInt{{}}({key}, {})", int("0")), "0"),
         equals(format!("h{{}}({key})"), "2"),
+        Predicate::Not(std::sync::Arc::new(forcing())),
+        not_required(
+            d,
+            "eqInt",
+            &format!("addInt{{}}({key}, {})", int("1")),
+            &int("2"),
+        ),
     ];
     let check = ReadingScope::withholding_outside_runs();
     assert!(contradictory(d, &bounded));

@@ -450,6 +450,41 @@ fn a_not_literal_over_a_partial_item_is_read_only_where_it_is_defined() {
     assert!(contradictory(&definition, &conjuncts));
 }
 
+/// The item of a `\not` membership literal may be shown defined only by kk:t397's
+/// `functional-axiom` (KEQUAL-7): `fa` is written `functional{}()` with no written existence
+/// fact, so `fa(X)` is defined wherever `X` is only under that reading. A default scope refutes
+/// `\not(isA(fa(X)) = false)` beside `\not(isD(fa(X)) = false)` recording it alone; the check,
+/// withholding it, does not refute and opens nothing. The cause, the item `X` itself, is refuted
+/// asking nothing in both. The item's own definedness is the path observed here: the
+/// Application branch of the membership definedness, which counts a `functional{}()` symbol
+/// over arguments shown defined, is unobservable with this prelude, since every Bool
+/// connective a membership atom can be wrapped in is declared total and is defined asking
+/// nothing.
+#[test]
+fn a_not_membership_item_defined_by_functional_axiom_alone_records_it() {
+    use crate::open_point::{FUNCTIONAL_AXIOM, ReadingMode, ReadingScope};
+    let definition = fixed("symbol fa{}(SortT{}) : SortT{} [function{}(), functional{}()]\n");
+    let not = |predicate: &str, item: &str| {
+        Predicate::Not(Arc::new(literal(&definition, predicate, item, false)))
+    };
+    let conjuncts = |item: &str| [not("isA", item), not("isD", item)];
+    let applied = "fa{}(X:SortT{})";
+    let variable = "X:SortT{}";
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!contradictory(&definition, &conjuncts(applied)));
+    assert!(contradictory(&definition, &conjuncts(variable)));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(&definition, &conjuncts(variable)));
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(&definition, &conjuncts(applied)));
+    assert_eq!(scope.readings(), [FUNCTIONAL_AXIOM]);
+}
+
 /// A random poset of sorts below `KItem`, its membership predicates and near misses, and the
 /// same definition with a witness constructor per sort.
 struct Case {
