@@ -6271,7 +6271,9 @@ module KORE-NATIVE
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model).
+  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
+  // into a term written empty beside its left side's written element (t836 (h), rule
+  // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
   // nomodel. Its id set is part of its value (NOMODELSET): where two entries each state that the text
   // has no model, the set is the union of the entries that state it. Each check reads its own
@@ -6316,6 +6318,7 @@ module KORE-NATIVE
          ListItem(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()))
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), stepSuccessorsEntry()))   // GATEREAD2: a \next sentence no rule meets (section 6)
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
+         ListItem(wholeIf(gr2EmptyNoModel(cxFa(Cx), St, St), writtenFactsNoDen()))    // NEXTEMPTY: a \next sentence into a term written empty, t836 (h) (section 6)
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -12195,14 +12198,16 @@ module KORE-NATIVE
   // closure (2) reads it so). With Q non-empty in every model (someIn) \ceil(Q) is the whole carrier,
   // so P -> \next(Q) holds in every model of the rule, whatever else the text states: the sentence
   // states nothing more, and is read (rule [gateread2-next-implied]). Where no rule from P has a
-  // successor in Q by the closure, the text has no model ((3) below, a whole-text check). Elsewhere
+  // successor in Q by the closure, the text has no model ((3) below, a whole-text check), and where
+  // Q is written empty beside P's written element, too ((4) below, a whole-text check). Elsewhere
   // (no such rule, Q's value not known in every model, a rule the check cannot judge) the sentence
   // stays unread and the gates answer KK-EQ-OFF-FORM, no value.
   //
   // The alternatives: mutation gateread2-inj-basis-dropped (rule [gateread2-inj-eq-basis] keeps the
   // sentence whatever T's value) and gateread2-next-q-unvalued (rule [gateread2-next-implied] keeps
-  // it whatever Q's value), each a value where the text has no model; gateread2-next-no-step-unread
-  // at (3).
+  // it whatever Q's value), each a value where the text has no model (the latter only where (4)
+  // does not decide it first: Q empty by no written equality, or P's element resting on a
+  // reading); gateread2-next-no-step-unread at (3) and gateread2-next-into-empty-unread at (4).
   syntax KItem ::= "gr2Key" [symbol(gr2Key)]
   syntax KItem ::= injEqAt(KorePattern, KorePattern)  [symbol(injEqAt)]     // the sentence, T
                  | injEqSame(KorePattern)             [symbol(injEqSame)]   // the sentence
@@ -12395,6 +12400,44 @@ module KORE-NATIVE
   rule gr2RwInAll(.List) => false
   rule gr2RwInAll(ListItem(P:KorePattern) L) => gr2RwIn(P) orBool gr2RwInAll(L)
   rule gr2RwInAll(ListItem(_) L) => gr2RwInAll(L) [owise]
+  //
+  // (4) A \next sentence into a term written empty (NEXTEMPTY, k-rust-a8's ruling of 2026-12-04 on
+  // c4564). The sentence \implies{S}(P, \next{S}(Q)) of no sort variable, S ground, P and Q ground
+  // terms (as at (3)), where P denotes a non-empty set in every model by written sentences alone
+  // (someIn and gr2Written, as at (3): each symbol P applies has its written one-value sentence,
+  // whose at-least part stands under every reading, so no entry's reading is P's existence basis),
+  // and Q is written empty: a stated sentence, no claim, \equals{S', R}(Q, B) or \equals{S', R}(B,
+  // Q), with Q as written (through andTop) and B \bottom by its form (rhsNothing). An equality holds
+  // at a valuation exactly where its two sides denote one set (introduction-to-matching-logic.tex:
+  // 880-885), and the sentence holds at every valuation, so Q denotes the empty set in every model.
+  // \next{S}(Q) is the set of states with a successor in Q's set (introduction-to-matching-logic.tex:
+  // 1954-1962), so it is empty; the written implication holds at a valuation where P's set is
+  // contained in \next(Q)'s, so it makes P's set empty, against P's written element. No model,
+  // whatever the rules and the start: no closure (kk:t02-step-successors) is used, and no rewrite
+  // axiom, nor any reading of a stated \rewrites (gr2RwStated is not asked). The entry that states
+  // this no model is kk:t836-written-facts-no-denotation, clause (h), a next into the empty set
+  // (k-rust-a8's correction of 2026-12-03; kk:t421-next-control only the premise that the written
+  // implication is a sentence a model must satisfy), so the id set is {t836} (writtenFactsNoDen, one
+  // line of wholeNoModel, section 5). Q's emptiness by any other producer (an equation of Q's
+  // function read by the evaluation, an emptiness that rests on a chain of equalities or a reading)
+  // is not read here, and the sentence stays to (2), (3) or the gates' ticket. The alternative
+  // (mutation gateread2-next-into-empty-unread: rule [gateread2-next-into-empty] false) leaves such
+  // a text to (2), (3) or the gates.
+  syntax Bool ::= gr2EmptyNoModel(Facts, List, List)                        [function, total, symbol(gr2EmptyNoModel)]   // the facts, stated to visit, stated
+                | gr2EmptyNo(Facts, KoreSortVars, KorePattern, List, List)  [function, total, symbol(gr2EmptyNo)]        // the facts, the sentence, its attributes, stated
+                | gr2EmptyIn(List, KorePattern)                             [function, total, symbol(gr2EmptyIn)]        // stated, Q
+  rule gr2EmptyNoModel(_, .List, _) => false
+  rule gr2EmptyNoModel(Fa, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, St) => gr2EmptyNo(Fa, Vs, P, As, St) orBool gr2EmptyNoModel(Fa, L, St)
+  rule gr2EmptyNoModel(Fa, ListItem(_) L, St) => gr2EmptyNoModel(Fa, L, St) [owise]
+  rule [gateread2-next-into-empty]: gr2EmptyNo(Fa, .KoreSortVars, \implies { S:KoreSort } ( P:KorePattern , \next { S2:KoreSort } ( Q:KorePattern ) ), As, St)
+    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)
+    requires notBool gr2Claim(As) andBool S ==K S2 andBool gr2Ground(S) andBool gr2Term(P) andBool gr2Term(Q)
+  rule gr2EmptyNo(_, _, _, _, _) => false [owise]
+  rule gr2EmptyIn(.List, _) => false
+  rule gr2EmptyIn(ListItem(stated(_, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), As)) L, Q:KorePattern)
+    => (notBool gr2Claim(As) andBool ((andTop(X) ==K Q andBool rhsNothing(Y)) orBool (andTop(Y) ==K Q andBool rhsNothing(X))))
+       orBool gr2EmptyIn(L, Q)
+  rule gr2EmptyIn(ListItem(_) L, Q:KorePattern) => gr2EmptyIn(L, Q) [owise]
   rule ctorHold(E, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As)
     => E:Map [ F <- eqsAt(E, F) ListItem(written(eqn(I, F, Ts, P, B, As))) ]
   rule ctorHold(E, _, _, _, _, _) => E [owise]   // not reached: ctorEqForm holds only of an application
