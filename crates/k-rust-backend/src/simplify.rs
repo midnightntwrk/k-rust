@@ -10372,6 +10372,7 @@ fn unspecified_function_scan(
         options,
         excluded: &excluded,
         path_condition_empty: assumptions.path_condition.is_empty(),
+        active_conditions,
     };
     let mut scan = scan_term_theory::<FunctionTheory>(
         definition,
@@ -11909,6 +11910,7 @@ fn apply_theory<K: TermTheory>(
         options,
         excluded: &[],
         path_condition_empty: assumptions.path_condition.is_empty(),
+        active_conditions,
     };
     scan_term_theory::<K>(
         definition,
@@ -11967,6 +11969,7 @@ fn apply_theory_noting_cuts<K: TermTheory>(
         options,
         excluded: &[],
         path_condition_empty: assumptions.path_condition.is_empty(),
+        active_conditions,
     };
     scan_term_theory::<K>(
         definition,
