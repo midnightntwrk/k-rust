@@ -7501,7 +7501,8 @@ module KORE-NATIVE
   //       K's text states the value it is built only of items of D's collection arguments and of its
   //       KItem arguments (an element at an offset, a list with a place replaced, a sublist, an element
   //       prepended, copies of an argument, bindings minus or over another map's, a map's keys or
-  //       values, a set's elements minus or meet another's, a list's elements as a set, a set's as a
+  //       values, a map's value at a key or else the default argument, bindings minus one key's or
+  //       over one binding of the key and value arguments (MAPSET7), a set's elements minus or meet another's, a list's elements as a set, a set's as a
   //       list; domains.md's LIST, MAP and SET), so at restricted arguments it lies within the restricted
   //       carrier and D'(x) = D(x). Where it states none (off a list's range, kk:t356-list-off-range:
   //       no-value, from-back-update, rest), each reading gives no value, the library's, or one the
@@ -7641,6 +7642,7 @@ module KORE-NATIVE
                         orBool H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt"
                         orBool H ==String "MAP.lookup" orBool H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                         orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
+                        orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
                         orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
   rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
   rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
