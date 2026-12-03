@@ -721,6 +721,19 @@ parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
 
+# FLOATSUP (kore.k, FLOATREST, fExpoAt): exponentFloat at a subnormal datum, nonzero and finite with
+# its leading bit below emin, is the exponent the representation 0.f x 2^emin records, emin =
+# 2 - 2^(M-1) (-1022 at binary64, -126 at binary32), at every format (rule
+# t825-exponent-subnormal-emin). Alternatives: field, t825-field-taken (0, the all-zeros code), and
+# exponent-leading-bit, t825-exponent-leading-bit-taken (floor(log2 |F|)), each a one-site flip of
+# that rule, both killed by value by native/controls/c4432-floatsup-t825-exponent-subnormal ({c(0)}
+# and {c(-1074)} against {c(-1022)}).
+[[default]]
+entry = "kk:t825-float-exponent-subnormal"
+parameter = "float-exponent-subnormal"
+reading = "kk:t825-float-exponent-subnormal#exponent-emin"
+labels = ["KORE-NATIVE.t825-exponent-subnormal-emin"]
+
 # T797REST (kore.k, FLOATREST, fFmtHexAt): Float2String at "%Ra" and "%RA" of a nonzero number (a
 # power of two at T797REST, every nonzero number since KDFLOATFMT, under t472's decided
 # own-precision; c2076 at 1.5 and -0.75) is one string, its leading hexadecimal digit each
