@@ -3588,6 +3588,158 @@ fn an_overload_family_refutation_follows_the_family_closure() {
     }
 }
 
+/// The text `fixtures/overload-members-unstated.kore`: a family closed under meets whose
+/// productions all carry `constructor{}()`, the general `g(Exp)` over the least `p(Int)` and
+/// `s(Key)`, with `Int < Exp` and `Key < Exp` sharing no lower sort, beside the constructors
+/// `c()` and `done()` outside it. The text writes the no-confusion of `c` and `done` alone and
+/// the one-way sentence of each member: no sentence states a member apart from anything. With
+/// `written`, kompile's no-confusion of every two constructors of one sort is written too,
+/// members included (`support::with_constructor_axioms`).
+fn member_kind_text(written: bool) -> BackendDefinition {
+    let syntax = parse_definition(include_str!("../fixtures/overload-members-unstated.kore"))
+        .expect("the definition parses");
+    let syntax = if written {
+        with_constructor_axioms(syntax)
+    } else {
+        syntax
+    };
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+}
+
+/// How a pair of roots is answered, as [`an_overload_familys_separation_follows_its_text`] pins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Separation {
+    /// Refuted in every scope, nothing recorded, nothing open: a written sentence decides it.
+    Written,
+    /// kk:t407-overload-uncovered's separation in a family closed under meets: refuted with
+    /// `overload-equal` recorded in a default scope, the point open in a strict one.
+    OverloadEqual,
+    /// Not refuted in any scope.
+    NotRefuted,
+    /// Left undecided in every scope, nothing recorded, nothing open.
+    LiftedUndecided,
+}
+
+/// The separation of an overload family's members ([`member_kind_text`]), in both reading modes
+/// and both match modes. kk:t407-overload-uncovered governs every member of a family, least
+/// members included: kk:t228 scopes the constructor sentence to productions without an overload
+/// attribute, so no reading of an attribute states a member apart from anything (k-rust-a8's
+/// rulings of 2026-12-04 on OVERREC-8). A written no-confusion sentence is the text's theory,
+/// read by its form (`StatedSymbolFacts::apart_from`), and decides its pair by itself
+/// (kk:t197-overload-ctor [ruling.kore] (3)).
+///
+/// Where the text writes no sentence of a member:
+/// - a least member against an injection, `p(X)` against `inj{Key, Exp}(key())` (t407 (5)
+///   carrying kk:t401-inj-ctor-distinct (3)), and the general member against a constructor
+///   outside the family, `g(X)` against `c()`: the separation is t407's (`overload-equal` where
+///   the family is closed under meets, Q68);
+/// - two least members, `p(X)` against `s(key())`: both are lifted through their written
+///   overload axioms to the general `g(inj(X))` and `g(inj(key()))`, whose uninterpreted root is
+///   not decomposed, so the pair is left undecided with nothing asked (sound; a refutation is
+///   open: through `g`'s written one-way sentence the arguments are two injections apart by
+///   t401, or by t407's separation);
+/// - the general member against a least one, `g(X)` against `s(key())`: at covered arguments
+///   the written overload axiom makes `g(inj(key()))` and `s(key())` one term, so the pair is
+///   never refuted (`X` may be `inj{Key, Exp}(key())`);
+/// - contrast, two constructors outside every family, `c()` against `done()`: apart by their
+///   written no-confusion sentence, nothing recorded.
+///
+/// Where kompile's no-confusion of every two constructors is written, members included, each
+/// pair of applications of two members, or of a member and `c()`, is apart by its sentence:
+/// refuted in every scope with nothing recorded, `g(X)` against `s(key())` too (that text has no
+/// model: the sentence and the overload axiom contradict at `X = inj(key())`). The injection,
+/// which no such sentence names, stays t407's.
+#[test]
+fn an_overload_familys_separation_follows_its_text() {
+    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    let injection = "inj{SortKey{}, SortExp{}}(key{}())";
+    let mut mismatches = Vec::new();
+    for written in [false, true] {
+        let definition = member_kind_text(written);
+        let symbols = definition.symbols();
+        assert_eq!(symbols["g"].attributes.head_role(), HeadRole::Uninterpreted);
+        assert_eq!(
+            symbols["p"].attributes.stated_facts().apart_from("s"),
+            written
+        );
+        assert_eq!(
+            symbols["g"].attributes.stated_facts().apart_from("c"),
+            written
+        );
+        let by_text = |unwritten| {
+            if written {
+                Separation::Written
+            } else {
+                unwritten
+            }
+        };
+        for (pattern, subject, expected) in [
+            (
+                "p{}(X:SortInt{})",
+                "s{}(key{}())",
+                by_text(Separation::LiftedUndecided),
+            ),
+            ("p{}(X:SortInt{})", injection, Separation::OverloadEqual),
+            (
+                "g{}(X:SortExp{})",
+                "c{}()",
+                by_text(Separation::OverloadEqual),
+            ),
+            (
+                "g{}(X:SortExp{})",
+                "s{}(key{}())",
+                by_text(Separation::NotRefuted),
+            ),
+            ("c{}()", "done{}()", Separation::Written),
+        ] {
+            let pattern_term = internal_term(&definition, pattern);
+            let subject_term = internal_term(&definition, subject);
+            for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let scope = ReadingScope::enter(mode);
+                    let result = match_terms_in_definition(
+                        match_mode,
+                        &definition,
+                        &pattern_term,
+                        &subject_term,
+                    );
+                    let recorded = (scope.readings(), scope.opened());
+                    drop(scope);
+                    let failed = matches!(result, MatchResult::Failed(_));
+                    let indeterminate = matches!(result, MatchResult::Indeterminate { .. });
+                    let holds = match (expected, mode) {
+                        (Separation::NotRefuted, _) => !failed,
+                        (Separation::LiftedUndecided, _) => {
+                            indeterminate && recorded == (Vec::new(), None)
+                        }
+                        (Separation::OverloadEqual, ReadingMode::Strict) => {
+                            indeterminate && recorded == (Vec::new(), Some(point.into()))
+                        }
+                        (Separation::OverloadEqual, _) => {
+                            failed && recorded == (vec![OVERLOAD_EQUAL], None)
+                        }
+                        (Separation::Written, _) => failed && recorded == (Vec::new(), None),
+                    };
+                    if !holds {
+                        let outcome = if failed {
+                            "Failed"
+                        } else if indeterminate {
+                            "Indeterminate"
+                        } else {
+                            "Success"
+                        };
+                        mismatches.push(format!(
+                            "written {written} {match_mode:?} {mode:?} {pattern} {subject}: \
+                             expected {expected:?}, got {outcome} {recorded:?}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
 /// A rule's pattern `q(X, Y)` against the least production's term `l(one(), c())`, lifted
 /// through the written step of `q` over `l` to `q(inj(one()), c())`, whose root the lift fixes.
 /// Rewrite mode may take the pattern's `q` (an `anywhere` head) as a rigid normal form, which
@@ -3600,117 +3752,6 @@ fn an_overload_family_refutation_follows_the_family_closure() {
 /// [`an_overload_family_refutation_follows_the_family_closure`], where the answer rests on the
 /// separation and records `overload-equal`; the joint step, where the refutation rests on the
 /// rigidity, is pinned by `open_point`'s `stop_jointly` unit tests.
-/// A family closed under meets whose productions all carry `constructor{}()`: the general
-/// `g(Exp)` over the least `p(Int)` and `s(Key)`, with `Int < Exp` and `Key < Exp` sharing no
-/// lower sort. `g` heads both overload axioms' left sides, so kk:t396's default
-/// `constructors-unless-equated` states no no confusion of it (its role is uninterpreted); `p`
-/// and `s` head none and are free constructors.
-fn member_kind_text() -> BackendDefinition {
-    overload_family_text_with(
-        true,
-        r#"
-  sort SortKey{} []
-  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
-  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
-      [subsort{SortKey{}, SortExp{}}()]
-  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
-  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
-  symbol s{}(SortKey{}) : SortExp{} [constructor{}(), functional{}()]
-  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
-      [symbol-overload{}(g{}(), p{}())]
-  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortKey{}, SortExp{}}(X:SortKey{})), s{}(X:SortKey{}))
-      [symbol-overload{}(g{}(), s{}())]
-"#,
-    )
-}
-
-/// The separation of a family's members by kind (k-rust-a8's ruling (2) of 2026-12-04 on
-/// OVERREC-7), in both reading modes and both match modes ([`member_kind_text`]):
-///
-/// - two different least productions, `p(X)` against `s(key())`: apart by kk:t396's no
-///   confusion, which every reading of `constructor-attribute-meaning` states of two free
-///   constructors of one sort that no sentence equates; refuted, nothing recorded, nothing open;
-/// - a least production against an injection, `p(X)` against `inj{Key, Exp}(key())`:
-///   kk:t407-overload-uncovered (5) carrying kk:t401-inj-ctor-distinct (3), `overload-equal`
-///   recorded where the family is closed under meets (Q68), the point open in a strict match;
-///   the contrast that shows the first pair's empty record is the member kind's;
-/// - the general production against a constructor outside the family, `g(X)` against `c()`:
-///   kk:t396 states nothing of `g`, which heads the overload axioms (its role is uninterpreted
-///   though it carries `constructor{}()`), so the separation is t407's alone, as the second's.
-#[test]
-fn an_overload_familys_separation_follows_the_member_kind() {
-    let definition = member_kind_text();
-    let symbols = definition.symbols();
-    assert_eq!(symbols["g"].attributes.head_role(), HeadRole::Uninterpreted);
-    assert_eq!(
-        symbols["p"].attributes.head_role(),
-        HeadRole::FreeConstructor
-    );
-    assert_eq!(
-        symbols["s"].attributes.head_role(),
-        HeadRole::FreeConstructor
-    );
-    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
-    for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
-        for (pattern, subject, free) in [
-            ("p{}(X:SortInt{})", "s{}(key{}())", true),
-            (
-                "p{}(X:SortInt{})",
-                "inj{SortKey{}, SortExp{}}(key{}())",
-                false,
-            ),
-            ("g{}(X:SortExp{})", "c{}()", false),
-        ] {
-            let pattern_term = internal_term(&definition, pattern);
-            let subject_term = internal_term(&definition, subject);
-            for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                let scope = ReadingScope::enter(mode);
-                let result = match_terms_in_definition(
-                    match_mode,
-                    &definition,
-                    &pattern_term,
-                    &subject_term,
-                );
-                let recorded = (scope.readings(), scope.opened());
-                drop(scope);
-                let case = format!("{match_mode:?} {mode:?} {pattern} {subject}");
-                if free || mode == ReadingMode::Default {
-                    assert!(
-                        matches!(result, MatchResult::Failed(_)),
-                        "{case}: {result:?}"
-                    );
-                } else {
-                    assert!(
-                        matches!(result, MatchResult::Indeterminate { .. }),
-                        "{case}: {result:?}"
-                    );
-                }
-                let expected = match (free, mode) {
-                    (true, _) => (Vec::new(), None),
-                    (false, ReadingMode::Default) => (vec![OVERLOAD_EQUAL], None),
-                    (false, _) => (Vec::new(), Some(point.into())),
-                };
-                assert_eq!(recorded, expected, "{case}");
-            }
-        }
-    }
-    // At covered arguments a general production's term is a least one's through the written
-    // overload axiom: `g(X)` against `s(key())` is no separation, and is not refuted in any
-    // scope (`X` may be `inj{Key, Exp}(key())`).
-    let pattern = internal_term(&definition, "g{}(X:SortExp{})");
-    let subject = internal_term(&definition, "s{}(key{}())");
-    for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let _scope = ReadingScope::enter(mode);
-            let result = match_terms_in_definition(match_mode, &definition, &pattern, &subject);
-            assert!(
-                !matches!(result, MatchResult::Failed(_)),
-                "{match_mode:?} {mode:?}: {result:?}"
-            );
-        }
-    }
-}
-
 #[test]
 fn a_decomposition_that_holds_up_to_equations_records_no_root_classification() {
     let definition = overload_family_text(false);

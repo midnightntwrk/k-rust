@@ -3218,14 +3218,20 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        // Two least productions of a family closed under meets, both free constructors, are not
-        // lifted: they are apart by kk:t396's no confusion as any two free constructors of one
-        // sort are, which the root policy below refutes and the run grounds
-        // ([`crate::open_point::least_members_apart`], k-rust-a8's ruling (2) of 2026-12-04 on
-        // OVERREC-7).
-        if !crate::open_point::least_members_apart(&pattern, &subject)
-            && let Some((lifted_pattern, lifted_subject, covered, lifts_written)) =
-                self.resolve_overloads(&pattern, &subject)
+        // A written no-confusion sentence of two applications' symbols (form F2) is the text's
+        // theory and decides the pair by itself, in every reading
+        // (kk:t197-overload-ctor [ruling.kore] (3)): of an overload family's member, too, it is
+        // read before any lift or kk:t407-overload-uncovered separation, which would ask a
+        // reading the answer does not rest on (k-rust-a8's ruling of 2026-12-04 on OVERREC-8).
+        if (self.overloaded_application(&pattern) || self.overloaded_application(&subject))
+            && let Some(witness) = crate::term::head::Apart::of_stated_symbols(&pattern, &subject)
+        {
+            return Err(FailReason::DifferentSymbols(HeadClash::stated_symbols(
+                witness, pattern, subject,
+            )));
+        }
+        if let Some((lifted_pattern, lifted_subject, covered, lifts_written)) =
+            self.resolve_overloads(&pattern, &subject)
         {
             // Two injections into one sort from sources with no common lower sort are apart by
             // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
@@ -3275,6 +3281,15 @@ impl<'a> Matcher<'a> {
             self.overload_lifts.extend(covered);
             self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
+        }
+        // A production against one it overloads, left unlifted because one side's role forbids
+        // the lift (an uninterpreted general production, which heads the overload axioms): at
+        // covered arguments the overload axiom makes the general's term the lesser's, so no
+        // separation of the two productions refutes the pair, and it is left undecided
+        // (k-rust-a8's ruling of 2026-12-04 on OVERREC-8: a general member with no lift is never
+        // refuted by the family's separation alone).
+        if self.related_by_overload_unlifted(&pattern, &subject) {
+            return self.defer(pattern, subject);
         }
         if let TermKind::Variable(variable) = pattern.kind() {
             return self.match_variable(variable.clone(), pattern, subject);
@@ -4419,6 +4434,43 @@ impl<'a> Matcher<'a> {
             self.normal_forms.given.overload_lift(lifted.clone());
         }
         Some((pattern, subject, covered, written))
+    }
+
+    /// Whether `term` is an application of a symbol some `symbol-overload{}()` attribute names.
+    fn overloaded_application(&self, term: &Term) -> bool {
+        match (self.definition, term.kind()) {
+            (Some(definition), TermKind::Application { symbol, .. }) => {
+                definition.overloads().is_overloaded(&symbol.name)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `pattern` and `subject` are applications, directly or under one injection, of two
+    /// productions one of which overloads the other, and [`Matcher::resolve_overloads`] leaves
+    /// them unlifted because one side is uninterpreted or plain.
+    fn related_by_overload_unlifted(&self, pattern: &Term, subject: &Term) -> bool {
+        let (Some(definition), Some(left), Some(right)) = (
+            self.definition,
+            overload_head(pattern),
+            overload_head(subject),
+        ) else {
+            return false;
+        };
+        let unliftable = |symbol: &crate::term::Symbol| {
+            matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            )
+        };
+        left.name != right.name
+            && (unliftable(left) || unliftable(right))
+            && (definition
+                .overloads()
+                .is_overloading(&left.name, &right.name)
+                || definition
+                    .overloads()
+                    .is_overloading(&right.name, &left.name))
     }
 
     /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a

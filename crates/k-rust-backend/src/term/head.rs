@@ -1042,6 +1042,14 @@ impl HeadClash {
         Self { left, right }
     }
 
+    /// A clash between two applications whose symbols a written sentence states apart
+    /// ([`Apart::of_stated_symbols`], form F2): the text's theory, no reading of an attribute,
+    /// so the clash holds in every reading.
+    #[must_use]
+    pub(crate) fn stated_symbols(_witness: Apart, left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
     /// A clash between a residual macro or alias root and another root, in either order. A
     /// residual application's value is its unknown expansion, so the clash holds only because
     /// the executable boundary rejects such terms first (open question Q3 of the classifier's
