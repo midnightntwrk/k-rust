@@ -33079,24 +33079,19 @@ fn assert_whole_text_refusal(
     );
 }
 
-/// `kore-exec` (with and without `--search-final`) of the native control `name`'s text and
-/// start, over its module.
-fn whole_text_kore_exec(name: &str, search: bool) -> (Option<i32>, String, String) {
-    let directory = std::env::var_os("KRS_KORE_ROOT")
+/// The directory of the native control `name`.
+fn native_control(name: &str) -> PathBuf {
+    std::env::var_os("KRS_KORE_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore"))
         .join("native/controls")
-        .join(name);
+        .join(name)
+}
+
+/// `krust ARGS`: its status, standard output and standard error.
+fn krust_command(args: &[&std::ffi::OsStr]) -> (Option<i32>, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .arg("kore-exec")
-        .arg(directory.join(format!("{name}.kore")))
-        .args(["--module", &name.to_uppercase(), "--pattern"])
-        .arg(directory.join("start.kore"))
-        .args(if search {
-            &["--search-final"][..]
-        } else {
-            &[][..]
-        })
+        .args(args)
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -33107,56 +33102,281 @@ fn whole_text_kore_exec(name: &str, search: bool) -> (Option<i32>, String, Strin
     )
 }
 
-/// A sentence of the text's own that could leave it no model and that krust does not decide
-/// (k-rust-a8's rule of 2026-12-02): a theory with no model has no final configuration in any
-/// model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or search, refuses at the
-/// text, whatever the run applies, rather than print finals the sentence may deny. One control of
-/// each refused form: c4053's BOOL hook sentence false of the hook (or(b, true) = b), which no rule
-/// applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence beside symbols
-/// written apart from every generator. The contrast c1841 differs from c4053's sibling c1840 only
-/// in the sentence being true of the hook (or(b, true) = true), which the pair check joins: its
-/// finals are printed.
+/// `kore-exec` (with and without `--search-final`) of `definition`'s module `module` from
+/// `start`.
+fn kore_exec_files(
+    definition: &Path,
+    module: &str,
+    start: &Path,
+    search: bool,
+) -> (Option<i32>, String, String) {
+    let mut args = vec![
+        "kore-exec".as_ref(),
+        definition.as_os_str(),
+        "--module".as_ref(),
+        module.as_ref(),
+        "--pattern".as_ref(),
+        start.as_os_str(),
+    ];
+    if search {
+        args.push("--search-final".as_ref());
+    }
+    krust_command(&args)
+}
+
+/// `kore-exec` (with and without `--search-final`) of the native control `name`'s text and
+/// start, over its module.
+fn whole_text_kore_exec(name: &str, search: bool) -> (Option<i32>, String, String) {
+    let directory = native_control(name);
+    kore_exec_files(
+        &directory.join(format!("{name}.kore")),
+        &name.to_uppercase(),
+        &directory.join("start.kore"),
+        search,
+    )
+}
+
+/// c1840's text with only its sentence's right side changed from `B` to `h(B)`, `h` a function
+/// at `B` the text declares with no sentence: or(B, true) = h(B) is false of the hook only where
+/// `h(B)` is not true, which nothing states, so krust does not decide it (the hook-not-joined
+/// form), where c1840's sentence is decided false. Its start is `go`.
+const UNDECIDED_HOOK_TEXT: &str = r#"[]
+module UNDECIDED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblh{}(SortB{}) : SortB{} [function{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (Lblh{}(VarB:SortB{}), \top{SortB{}}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []
+"#;
+
+/// [`UNDECIDED_HOOK_TEXT`] and the pattern `go` written in a new fixture directory: its root, the
+/// text and the start.
+fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
+    let (root, _) = fixture();
+    let text = root.join("undecided.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, UNDECIDED_HOOK_TEXT).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    (root, text, start)
+}
+
+/// A sentence of the text's own that krust decides false of every model leaves the text no model
+/// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
+/// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
+/// search, answers no model, naming the sentence and its entry, whatever the run applies. One
+/// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
+/// = b), which no rule applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence
+/// beside symbols written apart from every generator. The contrast c1841 differs from c4053's
+/// sibling c1840 only in the sentence being true of the hook (or(b, true) = true), which the pair
+/// check joins: its finals are printed.
 #[test]
-fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
-    use k_rust::direct_answer::tickets;
+fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
     for search in [false, true] {
-        for (name, ticket, form) in [
+        for (name, entry, form) in [
             (
                 "c4053-audit4-t340-bool-eq-false-unapplied",
-                tickets::HOOK_SENTENCE,
-                "hook-not-joined",
+                "kk:t340-hook-eq-values",
+                "(hook-not-joined), false ",
             ),
             (
                 "c1619-hookeqc-t34-list-unit-false-kept",
-                tickets::COLLECTION_SENTENCE,
-                "collection-law",
+                "kk:t340-hook-eq-values",
+                "(collection-law), false ",
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                tickets::NOJUNK_COUNT,
-                "nojunk-apart",
+                "kk:t192-sort-no-constructor",
+                "(nojunk-apart), false ",
             ),
         ] {
-            assert_whole_text_refusal(
-                &whole_text_kore_exec(name, search),
-                ticket,
-                form,
+            let output = whole_text_kore_exec(name, search);
+            assert_no_model(
+                &output,
+                &[
+                    "the text states a sentence of its own that is false of every model",
+                    form,
+                    &format!("no model ({entry})"),
+                ],
                 &format!("{name}, search {search}"),
             );
+            assert!(!output.2.contains("undecided text"), "{name}: {}", output.2);
         }
         let (status, stdout, stderr) =
             whole_text_kore_exec("c1841-hookeqb-t193-bool-eq-true", search);
         assert_eq!(status, Some(0), "c1841, search {search}: {stdout}{stderr}");
         assert!(
-            !stdout.is_empty() && !stderr.contains("undecided text"),
+            !stdout.is_empty()
+                && !stderr.contains("undecided text")
+                && !stderr.contains("no model"),
             "c1841, search {search}: {stdout}{stderr}"
         );
     }
 }
 
+/// A sentence of the text's own that could leave it no model and that krust does not decide
+/// (k-rust-a8's rule of 2026-12-02): `kore-exec`, run or search, refuses at the text, whatever
+/// the run applies, rather than print finals the sentence may deny. The text differs from
+/// c1840's, which answers no model, only in the sentence not being decided false
+/// ([`UNDECIDED_HOOK_TEXT`]).
+#[test]
+fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+    let (root, text, start) = undecided_hook_files();
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&text, "UNDECIDED", &start, search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            &format!("h(B), search {search}"),
+        );
+        assert_no_model(
+            &whole_text_kore_exec("c1840-hookeqb-t340-bool-eq-false", search),
+            &["(hook-not-joined), false "],
+            &format!("c1840, search {search}"),
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `kore-implies`, `kore-get-model` and `kore-simplify` of the text `text` (module `module`),
+/// their patterns written under `root`, with `consequent` the term `go` is checked to imply and
+/// the predicate `go = go`: the `invalid` implication of `go` to `consequent`, the valid one of
+/// `go` to `go`, the `Sat` model and the simplification of `go`, in that order.
+fn whole_text_claims(
+    root: &Path,
+    text: &Path,
+    module: &str,
+    consequent: &str,
+) -> [(Option<i32>, String, String); 4] {
+    let directory = root.join(format!("claims-{module}"));
+    fs::create_dir_all(&directory).unwrap();
+    let go = directory.join("go.kore");
+    let other = directory.join("consequent.kore");
+    let predicate = directory.join("predicate.kore");
+    fs::write(&go, "Lblgo{}()\n").unwrap();
+    fs::write(&other, consequent).unwrap();
+    fs::write(
+        &predicate,
+        "\\equals{SortS{}, SortS{}}(Lblgo{}(), Lblgo{}())\n",
+    )
+    .unwrap();
+    let implies = |right: &Path| {
+        krust_command(&[
+            "kore-implies".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--antecedent".as_ref(),
+            go.as_os_str(),
+            "--consequent".as_ref(),
+            right.as_os_str(),
+        ])
+    };
+    let outputs = [
+        implies(&other),
+        implies(&go),
+        krust_command(&[
+            "kore-get-model".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--pattern".as_ref(),
+            predicate.as_os_str(),
+        ]),
+        krust_command(&[
+            "kore-simplify".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--pattern".as_ref(),
+            go.as_os_str(),
+        ]),
+    ];
+    fs::remove_dir_all(directory).unwrap();
+    outputs
+}
+
+/// An `invalid` implication claims a countermodel and a `Sat` answer a model of the predicate,
+/// each a model of the text: over c1840's text, whose hook sentence is decided false of every
+/// model (kk:t340-hook-eq-values), `kore-implies` and `kore-get-model` answer no model; over
+/// [`UNDECIDED_HOOK_TEXT`], which differs only in the sentence not being decided, they refuse at
+/// the text. A valid implication holds in every model, vacuously where there is none, and a
+/// simplification states an equality of every model, so both stand over either text. The
+/// contrast c1841, whose sentence is true of the hook, answers `invalid` and `Sat`.
+#[test]
+fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
+    let (root, undecided, _) = undecided_hook_files();
+    let decided = native_control("c1840-hookeqb-t340-bool-eq-false")
+        .join("c1840-hookeqb-t340-bool-eq-false.kore");
+    let one_item = "Lblc{}(\\dv{SortB{}}(\"true\"))\n";
+    let [invalid, valid, sat, simplified] = whole_text_claims(
+        &root,
+        &decided,
+        "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
+        one_item,
+    );
+    for (output, context) in [(&invalid, "c1840 invalid"), (&sat, "c1840 sat")] {
+        assert_no_model(
+            output,
+            &[
+                "(hook-not-joined), false ",
+                "no model (kk:t340-hook-eq-values)",
+            ],
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "c1840 valid"), (&simplified, "c1840 simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
+    }
+    assert!(valid.1.contains("\"valid\""), "{}", valid.1);
+    let [invalid, valid, sat, simplified] =
+        whole_text_claims(&root, &undecided, "UNDECIDED", one_item);
+    for (output, context) in [(&invalid, "h(B) invalid"), (&sat, "h(B) sat")] {
+        assert_whole_text_refusal(
+            output,
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "h(B) valid"), (&simplified, "h(B) simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
+    }
+    let contrast = native_control("c1841-hookeqb-t193-bool-eq-true")
+        .join("c1841-hookeqb-t193-bool-eq-true.kore");
+    let [invalid, _, sat, _] = whole_text_claims(
+        &root,
+        &contrast,
+        "C1841-HOOKEQB-T193-BOOL-EQ-TRUE",
+        "Lblc{}(\\dv{SortB{}}(\"true\"), \\dv{SortB{}}(\"true\"))\n",
+    );
+    assert!(
+        invalid.0 == Some(0) && invalid.1.contains("\"invalid\""),
+        "c1841 invalid: {}{}",
+        invalid.1,
+        invalid.2
+    );
+    assert!(
+        sat.0 == Some(0) && sat.1.contains("\"Sat\""),
+        "c1841 sat: {}{}",
+        sat.1,
+        sat.2
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// [`NO_MODEL`]'s `go` with a sentence of the text's own at the hooked `_orBool_`, `[or-own]`:
-/// `B orBool true => B`, false of the hook at `false orBool true` (where the hook gives `true`),
-/// or `B orBool true => true`, true of it. No rule applies `orBool`.
+/// `B orBool true => B`, false of the hook at `false orBool true` (where the hook gives `true`);
+/// `B orBool true => h(B)`, `h` a function no sentence defines, false of the hook only where
+/// `h(B)` is not true, which nothing states; or `B orBool true => true`, true of it. No rule
+/// applies `orBool`. The spec module claims that `go(5)` reaches `yes`, which it does, and that
+/// it reaches `no`, which its `yes` refutes.
 fn whole_text_hook_source(right: &str) -> String {
     format!(
         r#"
@@ -33165,60 +33385,167 @@ module WHOLETEXT
   configuration <k> $PGM:Pgm </k>
   syntax Pgm ::= go(Int) | "yes" | "no"
   syntax Int ::= tDiv(Int) [function, total]
+  syntax Bool ::= h(Bool) [function]
   rule [tdiv-eq]: tDiv(I) => 10 /Int I
   rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
   rule [go-no]: <k> go(_) => no </k> [owise]
   rule [or-own]: B:Bool orBool true => {right}
 endmodule
+
+module WHOLETEXT-SPEC
+  imports WHOLETEXT
+  claim [reaches-yes]: <k> go(5) => yes </k>
+  claim [reaches-no]: <k> go(5) => no </k>
+endmodule
 "#
     )
 }
 
-/// The krun route of the whole-text refusal. With `[or-own]` false of the hook, `krun go(5)`, run
-/// or search, refuses at the text (KK-KRUST-L3-HOOK-SENTENCE), though no step applies `orBool`:
-/// the sentence bears on every model. A decided no model stands before it: `go(0)` rests on the
-/// contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no model
-/// under every reading of the sentence, so `krun` answers no model there. The contrast, `[or-own]`
-/// true of the hook, differs only in the sentence: `go(5)` prints `yes`.
+/// `kprove` of [`whole_text_hook_source`]'s spec module in `definition`.
+fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
+    krust_command(&[
+        "kprove".as_ref(),
+        definition.as_os_str(),
+        "--main-module".as_ref(),
+        "WHOLETEXT-SPEC".as_ref(),
+        "--definition-module".as_ref(),
+        "WHOLETEXT".as_ref(),
+    ])
+}
+
+/// The krun route of the whole text. With `[or-own]` false of the hook, a sentence krust decides
+/// false of every model (kk:t340-hook-eq-values), `krun go(5)`, run or search, answers no model
+/// naming it and its entry, though no step applies `orBool`: the sentence bears on every model.
+/// With `[or-own]` a sentence krust does not decide, `go(5)` refuses at the text
+/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(0)` rests
+/// on the contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no
+/// model under every reading of the sentence. Beside the sentence decided false, `go(0)` names
+/// both. The contrast, `[or-own]` true of the hook, differs only in the sentence: `go(5)` prints
+/// `yes`.
 #[test]
-fn krun_refuses_at_a_whole_text_sentence_unless_no_model_is_decided() {
+fn krun_answers_the_whole_text_no_model_before_its_refusal() {
     let (root, definition) = fixture();
-    let compiled = root.join("compiled");
-    fs::write(&definition, whole_text_hook_source("B")).unwrap();
-    kcompile_for_krun(
-        &definition,
-        &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
-        &compiled,
-    );
-    for search in [false, true] {
-        let context = format!("go(5) beside a false hook sentence, search {search}");
-        assert_whole_text_refusal(
-            &no_model_krun(&compiled, "go(5)", search),
-            k_rust::direct_answer::tickets::HOOK_SENTENCE,
-            "hook-not-joined",
-            &context,
+    let compile = |right: &str, directory: &str| {
+        let compiled = root.join(directory);
+        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        kcompile_for_krun(
+            &definition,
+            &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
+            &compiled,
         );
+        compiled
+    };
+    let decided = compile("B", "decided");
+    let undecided = compile("h(B)", "undecided");
+    let contrast = compile("true", "contrast");
+    let sentence = "(hook-not-joined), false ";
+    let entry = "no model (kk:t340-hook-eq-values)";
+    let total = "the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int";
+    for search in [false, true] {
+        let output = no_model_krun(&decided, "go(5)", search);
         assert_no_model(
-            &no_model_krun(&compiled, "go(0)", search),
-            &["the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int"],
+            &output,
+            &[sentence, entry],
+            &format!("go(5) beside a false hook sentence, search {search}"),
+        );
+        assert!(!output.2.contains(total), "{}", output.2);
+        assert_no_model(
+            &no_model_krun(&decided, "go(0)", search),
+            &[sentence, entry, total],
             &format!("go(0) beside a false hook sentence, search {search}"),
         );
-    }
-    let contrast = root.join("contrast");
-    fs::write(&definition, whole_text_hook_source("true")).unwrap();
-    kcompile_for_krun(
-        &definition,
-        &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
-        &contrast,
-    );
-    for search in [false, true] {
+        assert_whole_text_refusal(
+            &no_model_krun(&undecided, "go(5)", search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            &format!("go(5) beside an undecided hook sentence, search {search}"),
+        );
+        let output = no_model_krun(&undecided, "go(0)", search);
+        assert_no_model(
+            &output,
+            &[total],
+            &format!("go(0) beside an undecided hook sentence, search {search}"),
+        );
+        assert!(!output.2.contains(sentence), "{}", output.2);
         let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
         assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
-                && !stderr.contains("undecided text"),
+                && !stderr.contains("undecided text")
+                && !stderr.contains("no model"),
             "go(5), search {search}: {stdout}{stderr}"
         );
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A disproved claim claims a counterexample, an instance reaching a state outside its
+/// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
+/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(5)` reaches `no` no
+/// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
+/// it refuses that claim at the text, with the refusal's status. The claim that `go(5)` reaches
+/// `yes` is proven over both: it holds in every model, vacuously where there is none. The
+/// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
+#[test]
+fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
+    let (root, definition) = fixture();
+    let run = |right: &str| {
+        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        whole_text_kprove(&definition)
+    };
+    // A claim's line names it by its label, which may carry its module's name.
+    let claim = |stdout: &str, label: &str| {
+        stdout
+            .lines()
+            .filter(|line| line.starts_with("claim "))
+            .find_map(|line| line.split_once(&format!("{label}: ")))
+            .map(|(_, verdict)| verdict.to_owned())
+            .unwrap_or_else(|| panic!("no claim {label} in {stdout}"))
+    };
+    let (status, stdout, stderr) = run("B");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    let answer = claim(&stdout, "reaches-no");
+    assert!(
+        answer.starts_with("no model: the text states a sentence of its own")
+            && answer.contains("KK-KRUST-L3-NO-MODEL")
+            && answer.contains("no model (kk:t340-hook-eq-values)"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("Lblno'Unds'WHOLETEXT"), "{stdout}");
+    let (status, stdout, stderr) = run("h(B)");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    let answer = claim(&stdout, "reaches-no");
+    assert!(
+        answer.starts_with("undecided text: ")
+            && answer.contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+            && answer.ends_with(" (hook-not-joined)"),
+        "{stdout}"
+    );
+    let (status, stdout, stderr) = run("true");
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    assert!(
+        claim(&stdout, "reaches-no").starts_with("disproved"),
+        "{stdout}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
