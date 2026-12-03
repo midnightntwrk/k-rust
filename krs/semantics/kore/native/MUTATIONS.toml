@@ -2609,8 +2609,9 @@ misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-synt
 # substr-end-past-length (t182) and substr-negative-start (t183), both characters-in-range. Each
 # decided answer is one labelled rule of substrDom, and each alternative reading a -taken mutant of
 # that rule; each find starts after the label, so a mutant keeps the label of the rule it edits.
-# substrString is total, so rest states one value no sentence names, which kore.k does not carry:
-# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-evidence answers.
+# Under rest each interpretation gives substrString its own string there, so the application stays a
+# residual of unknown definedness, h2Rest, as t176-rest-taken's (STRMINT's restatement of the
+# KK-WAVE0-S2-STR-UNNAMED edits, measured by STRMINT2).
 
 [[mutation]]
 id = "t170-rest-taken"
@@ -2646,11 +2647,11 @@ misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the rang
 
 [[mutation]]
 id = "t183-rest-taken"
-misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it by value: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, the residuals, done({c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t183 1d79b82619 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
-  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest'''
 
 # --- the empty needle (KDSTR4; R51A): kk:t176-count-empty-needle's row count-empty-needle (decided
 # description, kind depart) and kk:t186-replace-empty-needle's row replace-empty-needle (decided
