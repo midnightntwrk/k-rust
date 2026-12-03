@@ -865,7 +865,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since
 # T465 (2026-12-01) kore.k gives h(go) t465's one value and the control ends at its [default_end],
 # nomodel(["kk:t836-written-facts-no-denotation"]) (kk:t12-eq-priority-owise before NOMODELSET;
-# krust krun of the merged kore.k and answer.ts --expect, T465RESTACK).
+# krust krun of the merged kore.k and answer.ts --expect, T465RESTACK). Since WORSEUNION2 (k-rust-a8's
+# ruling of 2026-12-04) a settled no model dominates every ticket beside it (rule
+# worseev-text-nomodel-rank, rank 6) and worseev-other-id-not-text decides no rank, so such a ticket
+# would not stand beside the no model either.
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it

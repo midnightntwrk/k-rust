@@ -58,7 +58,10 @@
 #   model that is not on the text alone does not dominate a ticket beside it, and kore.k cannot tell this
 #   no model from c2069's, which rests on written apart facts (rule [worseev-other-id-not-text];
 #   native/TICKETS.toml KK-NOMODEL-BESIDE-TICKET). That answer stood under a native/FLOW.toml expectation
-#   waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+#   waiver. Since WORSEUNION2 (k-rust-a8's ruling of 2026-12-04) that principle is replaced: a settled no
+#   model, derived under the readings the run is under (here the decided defaults), dominates every
+#   ticket beside it (rule [worseev-text-nomodel-rank]), so even with h(go)'s ticket kore.k would answer
+#   this no model; KK-NOMODEL-BESIDE-TICKET keeps only a no model by no settled id. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
 #   end, and t465 gives h(go) its value) this control expected that ticket, and so killed the mutation
 #   worseev-t12-text-alone-taken (MUTATIONS.toml), which answers that no model (named by t836 since NOMODELSET) here
 #   (krust krun of the mutant's own kcompile and answer.ts, WORSEEV): that answer is now this control's
