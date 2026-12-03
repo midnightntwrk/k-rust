@@ -8139,9 +8139,7 @@ mod tests {
             row.entry
         );
 
-        let partial = load(&format!(
-            r#"divInt{{}}(@VarL:SortInt{{}}, \dv{{SortInt{{}}}}("1"))"#
-        ));
+        let partial = load(r#"divInt{}(@VarL:SortInt{}, \dv{SortInt{}}("1"))"#);
         assert_eq!(
             crate::confluence::conditions::defined_comparison_conjuncts(
                 &partial,

@@ -3606,6 +3606,7 @@ mod tests {
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
                     tie: None,
+                    withheld_claim: false,
                 },
             );
             assert_eq!(

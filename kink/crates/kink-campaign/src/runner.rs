@@ -8730,6 +8730,7 @@ mod tests {
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Load,
                     tie: None,
+                    withheld_claim: false,
                 };
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
