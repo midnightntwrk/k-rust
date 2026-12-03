@@ -3,9 +3,10 @@
 //! a comparable program touched it (it starts at a position the step inspected, built or took as
 //! an operand and descends through the touched term), the frontier (an open path whose shorter
 //! prefix is reached) has the targets, and the measure counts every path. A collection breaks a
-//! path; depth 1 has no family; a universe above `max_obligations` is refused before any program
-//! runs; a waived production or prefix waives the paths it starts; a claim helper's step
-//! reaches none.
+//! path; depth 1 has no family; the universe is counted, never listed, and `max_obligations`
+//! bounds the listing (the reached paths, the frontier, the paths a waiver names), never the
+//! measure; a waived production or prefix waives the listed paths it starts; a claim helper's
+//! step reaches none.
 //!
 //! The fixture is written here: every program ends by itself within a few steps, and the
 //! manifest's `[budget] time_ms` is far above what such a run takes (R4-WALLCLOCK), so no result
@@ -151,9 +152,16 @@ mod kink_tier {
             "{text}"
         );
         assert_eq!(target["programs"], json!(["mov"]), "{target:#}");
-        let off = path(&document, "path:wrap/0/mov");
-        assert_eq!(off["frontier"], false, "{off:#}");
-        assert!(targets.iter().all(|target| target["item"] != off["id"]));
+        // `wrap` is unreached, so its paths are off the frontier: counted, not listed.
+        let listed = |document: &Value, id: &str| {
+            document["families"]["syntax_paths"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["id"] == id)
+        };
+        assert!(!listed(&document, "path:wrap/0/mov"), "{family:#}");
+        assert!(targets.iter().all(|target| target["item"] != "path:wrap/0/mov"));
         // Two registers at each of `mov`'s arguments and at `neg`'s, three operations at
         // `wrap`'s and `exec`'s and at `run`'s; `batch`'s list holds no production of its own.
         let obligations = family["obligations"].as_u64().unwrap();
@@ -258,32 +266,42 @@ mod kink_tier {
         );
     }
 
-    /// A universe above `[coverage] max_obligations` is refused before any program runs, with
-    /// the syntax paths family's counts by length and the grammar graph's size.
+    /// A listing above `[coverage] max_obligations` is no refusal: the 15 paths are counted, the
+    /// 3 reached ones listed with the first frontier path, and the other 3 frontier paths left
+    /// out, counted, and still open targets of the summary, with a warning.
     #[test]
     #[ignore = "kink"]
-    fn a_universe_above_max_obligations_is_refused_with_its_counts() {
+    fn a_listing_above_max_obligations_is_measured_with_a_warning() {
         let manifest = corpus(
             "bounded",
-            "[coverage]\ndepth = 2\nmax_obligations = 14\n",
+            "[coverage]\ndepth = 2\nmax_obligations = 4\n",
             &[("mov", "exec(mov(a(), b()))")],
         );
         let (document, status) = run(&manifest, &CoverageOptions::default());
-        assert_eq!(status, EXIT_UNASKED, "{document:#}");
-        assert_eq!(document["spec"]["stage"], "coverage");
-        assert_eq!(document["spec"]["reason"], "max-obligations");
-        assert_eq!(document["programs"], json!([]));
-        let detail = document["spec"]["detail"].as_str().unwrap();
-        assert!(
-            detail.contains("the syntax paths family has 15 obligations (length 2: 15"),
-            "{detail}"
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        let family = &document["families"]["syntax_paths"];
+        assert_eq!(
+            (&family["covered"], &family["obligations"]),
+            (&json!(3), &json!(15)),
+            "{family:#}"
         );
-        assert!(detail.contains("max_obligations = 14"), "{detail}");
-        assert!(!manifest.parent().unwrap().join(".kink-flow").exists());
+        assert_eq!(family["items"].as_array().unwrap().len(), 4, "{family:#}");
+        assert_eq!(family["counts"]["frontier"], 4, "{family:#}");
+        assert_eq!(family["counts"]["unlisted_frontier"], 3, "{family:#}");
+        let warning = family["warning"].as_str().unwrap_or_else(|| panic!("{family:#}"));
+        assert!(warning.contains("max_obligations = 4"), "{warning}");
+        assert_eq!(path_targets(&document).len(), 1, "{document:#}");
+        assert_eq!(
+            document["summary"]["open"].as_u64().unwrap(),
+            document["targets"].as_array().unwrap().len() as u64 + 3,
+            "{document:#}"
+        );
+        let text = kink_flow::coverage::text(&document).unwrap();
+        assert!(text.contains("syntax_paths: warning: "), "{text}");
     }
 
-    /// A waived production waives every path it starts, and a waived path every path it is a
-    /// prefix of; neither has a target. A path whose later production is waived is not waived
+    /// A waived production waives every listed path it starts, and a waived path every listed
+    /// path it is a prefix of; neither has a target. A path whose later production is waived is not waived
     /// by it: that production lies below a touched position without being touched.
     #[test]
     #[ignore = "kink"]
@@ -297,14 +315,18 @@ mod kink_tier {
             &[("mov", "exec(mov(a(), b()))")],
         );
         let document = document(&manifest);
-        let wrapped = path(&document, "path:wrap/0/mov");
-        assert_eq!(
-            (&wrapped["status"], &wrapped["waived_by"]),
-            (&json!("waived"), &json!("syntax:wrap")),
-            "{wrapped:#}"
-        );
-        let extension = path(&document, "path:exec/0/neg/0/a");
-        assert_eq!(extension["waived_by"], "path:exec/0/neg", "{extension:#}");
+        // The paths `wrap` starts, and the extensions of the waived path, are off the frontier:
+        // counted, not listed, so no waiver by a part is decided for them.
+        let listed = |id: &str| {
+            document["families"]["syntax_paths"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["id"] == id)
+        };
+        assert!(!listed("path:wrap/0/mov"), "{document:#}");
+        assert!(!listed("path:exec/0/neg/0/a"), "{document:#}");
+        assert_eq!(path(&document, "path:exec/0/neg")["status"], "waived");
         let below = path(&document, "path:exec/0/wrap");
         assert_eq!(below["status"], "unreached", "{below:#}");
         assert!(

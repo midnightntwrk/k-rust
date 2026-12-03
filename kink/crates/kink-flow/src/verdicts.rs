@@ -351,7 +351,10 @@ pub const FAMILIES_LEGEND: &[&str] = &[
     "waiver of FLOW.toml ([[waiver]] check = \"obligation\") stands in for, each with the",
     "`standing` it rests on (text: its text alone; connected, checked-on-runs or proved: its",
     "invariant's checks hold; unchecked: a check did not decide); `undecided`, those the records",
-    "cannot decide.",
+    "cannot decide. A family of depth above 1 counts its universe without listing it: its `open`",
+    "lists the frontier (an open item whose shorter prefix is covered) and the open items a waiver",
+    "names, `covered` the items some program covers, and `unlisted_frontier` the open frontier",
+    "items max_obligations left out of the listing.",
 ];
 
 /// The comment before `[coverage.flips]` where the flips ran: what a `[[coverage.flip]]` is and what each status
@@ -656,6 +659,12 @@ pub fn refusal_details(document: &Value) -> Vec<String> {
     details
 }
 
+/// [`coverage`], for the coverage module's tests of a derived document's families.
+#[cfg(test)]
+pub(crate) fn coverage_section_for_test(text: &mut String, document: &Value) {
+    coverage(text, document);
+}
+
 /// A coverage document's settings, each family's open, waived and undecided ids, and the flips
 /// (module documentation); nothing for a refused specification, which has no families.
 fn coverage(text: &mut String, document: &Value) {
@@ -682,6 +691,23 @@ fn coverage(text: &mut String, document: &Value) {
         // FB45-KINK: the work budget a flip's verdict was decided under.
         if let Some(factor) = settings["work_factor"].as_u64() {
             line(text, "work_factor", &factor.to_string());
+        }
+        // A deep family's own depth and scope, where the manifest sets one apart: they decide
+        // its universe, so a lock names them.
+        for (family, value) in settings["families"].as_object().into_iter().flatten() {
+            let scope = value["scope"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            line(
+                text,
+                family,
+                &format!("{{ depth = {}, scope = [{scope}] }}", value["depth"]),
+            );
         }
     }
     if !document["families"].is_object() {
@@ -725,6 +751,26 @@ fn coverage(text: &mut String, document: &Value) {
         line(text, "waived", &list(&waived));
         if !undecided.is_empty() {
             line(text, "undecided", &strings(&undecided));
+        }
+        // A deep family lists its frontier as open, not its universe: its covered ids say what
+        // the corpus does whatever the listing leaves out, and the open frontier items left out
+        // are counted.
+        if matches!(family, "rule_windows" | "syntax_paths") {
+            let value = &document["families"][family];
+            let covered = value["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| item["covered"] == true)
+                .filter_map(|item| item["id"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>();
+            line(text, "covered", &strings(&covered));
+            if let Some(unlisted) = value["listing"]["unlisted_frontier"]
+                .as_u64()
+                .filter(|unlisted| *unlisted > 0)
+            {
+                line(text, "unlisted_frontier", &unlisted.to_string());
+            }
         }
     }
     let flips = &document["families"]["flips"];

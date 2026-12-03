@@ -379,9 +379,20 @@ pub struct CoverageSection {
     /// `mcdc`: the guarded rules whose requirements gain unique-cause obligations
     /// ([`Mcdc`]); none by default.
     pub mcdc: Mcdc,
-    /// `max_obligations`: the most obligations a universe of depth above 1 may hold before
-    /// `coverage` refuses with the counts rather than guess a depth; 100 000 by default.
+    /// `max_obligations`: the most items a family of depth above 1 lists (its covered items,
+    /// those a waiver names, then its frontier up to the bound); 100 000 by default. It bounds
+    /// the listing, never the universe, which is counted whatever its size: past it, the frontier
+    /// items that come last are counted and not listed, with a warning (`crate::coverage`).
     pub max_obligations: NonZeroU64,
+    /// `[coverage.rule_windows]`: the rule windows family's own settings ([`DeepFamily`]).
+    pub rule_windows: DeepFamily,
+    /// `[coverage.syntax_paths]`: the syntax paths family's own settings ([`DeepFamily`]).
+    pub syntax_paths: DeepFamily,
+    /// `[coverage.equation_windows]`: the equation windows family's settings, where the manifest
+    /// declares the section. It is decoded so that a corpus can state it, and the `coverage`
+    /// command refuses it: equation windows need k-rust's recording of equation applications,
+    /// which does not exist yet.
+    pub equation_windows: Option<DeepFamily>,
     /// The flow's `[[waiver]]`s of `check = "obligation"`: the obligations the corpus's author
     /// waives instead of covering, in the order written, each item at most once; empty by default. Whether each names an item a
     /// family lists is the `coverage` command's to say, since the ids are the document's.
@@ -395,6 +406,174 @@ pub struct CoverageSection {
     /// `[citations] form`: under `kk`, `coverage` checks that each coverage id an obligation
     /// waiver cites is an obligation of the definition.
     pub citations: CitationForm,
+}
+
+/// The settings of one family of depth above 1 (`[coverage.rule_windows]`,
+/// `[coverage.syntax_paths]`, `[coverage.equation_windows]`). Each key it omits takes the
+/// `[coverage]` key of the same name, the shorthand for every deep family; a key it states
+/// overrides that shorthand for this family alone. `--depth` overrides every family's depth,
+/// stated or not ([`CoverageSection::depth_of`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeepFamily {
+    /// `depth`: the length of the sequences this family counts; `None`: `[coverage] depth`.
+    pub depth: Option<NonZeroU64>,
+    /// `max_obligations`: the most items this family lists; `None`: `[coverage]
+    /// max_obligations`.
+    pub max_obligations: Option<NonZeroU64>,
+    /// `scope`: the patterns that select the items' roots, in the order written, without
+    /// repeats; empty (the default) selects every root ([`ScopePattern`]).
+    pub scope: Vec<ScopePattern>,
+    /// Whether the manifest has the family's section.
+    pub declared: bool,
+}
+
+/// What a [`ScopePattern`] reads of an item's root.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum ScopeKey {
+    /// `module:<glob>`: the module that declares the root's sentence.
+    Module,
+    /// `sort:<glob>`: the sort of the root production (syntax paths only: a rule has no sort of
+    /// its own).
+    Sort,
+    /// `label:<glob>`: the root's label (a rule's `label` attribute, a production's K label).
+    Label,
+}
+
+impl ScopeKey {
+    /// The pattern's prefix, without its colon.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Module => "module",
+            Self::Sort => "sort",
+            Self::Label => "label",
+        }
+    }
+}
+
+/// One `scope` pattern of a deep family: `module:<glob>`, `sort:<glob>` or `label:<glob>`. The
+/// glob matches a whole name, `*` standing for any run of characters (none included) and `?` for
+/// any one character; every other character stands for itself.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScopePattern {
+    pub key: ScopeKey,
+    pub glob: String,
+}
+
+impl ScopePattern {
+    /// The pattern as written: `<key>:<glob>`.
+    #[must_use]
+    pub fn text(&self) -> String {
+        format!("{}:{}", self.key.name(), self.glob)
+    }
+
+    /// Whether the glob matches the whole of `name`.
+    #[must_use]
+    pub fn matches(&self, name: &str) -> bool {
+        glob_matches(&self.glob.chars().collect::<Vec<_>>(), &name.chars().collect::<Vec<_>>())
+    }
+}
+
+/// Whether `glob` (`*` any run, `?` any one character) matches the whole of `name`, by the
+/// classic two-pointer walk that backtracks to the last `*` only, so in time linear in the product
+/// of the lengths at worst.
+fn glob_matches(glob: &[char], name: &[char]) -> bool {
+    let (mut g, mut n) = (0, 0);
+    let mut star = None::<(usize, usize)>;
+    while n < name.len() {
+        if g < glob.len() && (glob[g] == '?' || (glob[g] != '*' && glob[g] == name[n])) {
+            g += 1;
+            n += 1;
+        } else if g < glob.len() && glob[g] == '*' {
+            star = Some((g, n));
+            g += 1;
+        } else if let Some((at, matched)) = star {
+            g = at + 1;
+            n = matched + 1;
+            star = Some((at, matched + 1));
+        } else {
+            return false;
+        }
+    }
+    glob[g..].iter().all(|c| *c == '*')
+}
+
+impl DeepFamily {
+    /// Whether the family's scope selects a root whose module, sort (`None`: the root has none)
+    /// and label (`None`: it has none) are these: some pattern matches, or there is no pattern.
+    #[must_use]
+    pub fn selects(&self, module: &str, sort: Option<&str>, label: Option<&str>) -> bool {
+        self.scope.is_empty()
+            || self.scope.iter().any(|pattern| {
+                let name = match pattern.key {
+                    ScopeKey::Module => Some(module),
+                    ScopeKey::Sort => sort,
+                    ScopeKey::Label => label,
+                };
+                name.is_some_and(|name| pattern.matches(name))
+            })
+    }
+
+    /// The document's `settings.families.<family>`: the depth and bound the command computes the
+    /// family at, its scope as written, and whether the manifest has its section.
+    #[must_use]
+    pub fn value(&self, depth: NonZeroU64, max_obligations: NonZeroU64) -> serde_json::Value {
+        serde_json::json!({
+            "depth": depth.get(),
+            "max_obligations": max_obligations.get(),
+            "scope": self.scope.iter().map(ScopePattern::text).collect::<Vec<_>>(),
+            "declared": self.declared,
+        })
+    }
+}
+
+/// The deep families a manifest can set apart, by their `[coverage.<family>]` names.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DeepKind {
+    RuleWindows,
+    SyntaxPaths,
+}
+
+impl CoverageSection {
+    /// The settings of the deep family `kind`.
+    #[must_use]
+    pub fn family(&self, kind: DeepKind) -> &DeepFamily {
+        match kind {
+            DeepKind::RuleWindows => &self.rule_windows,
+            DeepKind::SyntaxPaths => &self.syntax_paths,
+        }
+    }
+
+    /// The depth the deep family `kind` is computed at: `asked` (`--depth`) where given, else the
+    /// family's own `depth`, else `[coverage] depth`.
+    #[must_use]
+    pub fn depth_of(&self, kind: DeepKind, asked: Option<NonZeroU64>) -> NonZeroU64 {
+        asked
+            .or(self.family(kind).depth)
+            .unwrap_or(self.depth)
+    }
+
+    /// The most items the deep family `kind` lists: its own `max_obligations`, else `[coverage]
+    /// max_obligations`.
+    #[must_use]
+    pub fn max_obligations_of(&self, kind: DeepKind) -> NonZeroU64 {
+        self.family(kind)
+            .max_obligations
+            .unwrap_or(self.max_obligations)
+    }
+
+    /// The depth a baseline run collects at so that its record answers every family: the
+    /// greatest of the deep families' depths (`asked` standing for each, as in
+    /// [`Self::depth_of`]) and `[coverage] depth`.
+    #[must_use]
+    pub fn collection_depth(&self, asked: Option<NonZeroU64>) -> NonZeroU64 {
+        [DeepKind::RuleWindows, DeepKind::SyntaxPaths]
+            .into_iter()
+            .map(|kind| self.depth_of(kind, asked))
+            .chain([asked.unwrap_or(self.depth)])
+            .max()
+            .unwrap_or(self.depth)
+    }
 }
 
 /// `[coverage] mcdc`: which guarded rules' conditions gain the unique-cause obligations
@@ -491,6 +670,9 @@ impl Default for CoverageSection {
             mcdc: Mcdc::default(),
             max_obligations: NonZeroU64::new(DEFAULT_MAX_OBLIGATIONS)
                 .expect("the default is positive"),
+            rule_windows: DeepFamily::default(),
+            syntax_paths: DeepFamily::default(),
+            equation_windows: None,
             argued: Vec::new(),
             invariants: Vec::new(),
             declared: false,
@@ -2470,10 +2652,27 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
 /// obligation waivers are the top-level `[[waiver]]`s' (`waiver::distribute`).
 fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     let section = table(value, "coverage")?;
+    // The requirements deepen through `mcdc` alone: a table of their own would be a second
+    // spelling of the one setting.
+    if section.contains_key("requirements") {
+        return Err(ManifestError::new(
+            "coverage.requirements",
+            "the requirements family has no section of its own: its deeper level is unique-cause \
+             MC/DC, which [coverage] mcdc selects rule by rule",
+        ));
+    }
     known_keys(
         section,
         "coverage",
-        &["depth", "mcdc", "max_obligations", "invariant"],
+        &[
+            "depth",
+            "mcdc",
+            "max_obligations",
+            "invariant",
+            "rule_windows",
+            "syntax_paths",
+            "equation_windows",
+        ],
     )?;
     let positive = |name: &str, default: NonZeroU64| match section.get(name) {
         None => Ok(default),
@@ -2524,14 +2723,154 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         .map(invariants)
         .transpose()?
         .unwrap_or_default();
+    // Each family's keys are listed where its section is read, one list per table
+    // (`reference/manifests.toml`).
+    let rule_windows = match section.get("rule_windows") {
+        None => DeepFamily::default(),
+        Some(value) => {
+            let key = "coverage.rule_windows";
+            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            deep_family(value, "rule_windows", false, depth)?
+        }
+    };
+    let syntax_paths = match section.get("syntax_paths") {
+        None => DeepFamily::default(),
+        Some(value) => {
+            let key = "coverage.syntax_paths";
+            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            deep_family(value, "syntax_paths", true, depth)?
+        }
+    };
+    let equation_windows = match section.get("equation_windows") {
+        None => None,
+        Some(value) => {
+            let key = "coverage.equation_windows";
+            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            Some(deep_family(value, "equation_windows", false, depth)?)
+        }
+    };
     Ok(CoverageSection {
         depth,
         mcdc,
         max_obligations,
+        rule_windows,
+        syntax_paths,
+        equation_windows,
         argued: Vec::new(),
         invariants,
         declared: true,
         citations: CitationForm::Free,
+    })
+}
+
+/// `[coverage.<name>]`, a deep family's settings, whose keys its caller checked: `depth` and `max_obligations` positive
+/// integers, and `scope` an array of patterns without repeats, each `module:`, `label:`, or, where
+/// the family's roots are productions (`sorted`), `sort:`, followed by a nonempty glob. A family
+/// computed at depth 1 (its own `depth`, else `shorthand`, `[coverage] depth`) lists nothing, so a
+/// `scope` or `max_obligations` for it would state nothing: both are refused there.
+fn deep_family(
+    value: &Value,
+    name: &str,
+    sorted: bool,
+    shorthand: NonZeroU64,
+) -> Result<DeepFamily, ManifestError> {
+    let prefix = format!("coverage.{name}");
+    let section = table(value, &prefix)?;
+    let positive = |key: &str| {
+        section
+            .get(key)
+            .map(|value| {
+                value
+                    .as_integer()
+                    .and_then(|n| u64::try_from(n).ok())
+                    .and_then(NonZeroU64::new)
+                    .ok_or_else(|| {
+                        ManifestError::new(join(&prefix, key), "expected a positive integer")
+                    })
+            })
+            .transpose()
+    };
+    let depth = positive("depth")?;
+    let max_obligations = positive("max_obligations")?;
+    let key = join(&prefix, "scope");
+    let mut scope = Vec::<ScopePattern>::new();
+    match section.get("scope") {
+        None => {}
+        Some(Value::Array(entries)) => {
+            for (index, entry) in entries.iter().enumerate() {
+                let Some(text) = entry.as_str() else {
+                    return Err(ManifestError::new(
+                        &key,
+                        format!("entry {index} is not a string: write `module:`, `sort:` or `label:` and a glob"),
+                    ));
+                };
+                let parsed = text.split_once(':').and_then(|(head, glob)| {
+                    let key = match head {
+                        "module" => ScopeKey::Module,
+                        "sort" => ScopeKey::Sort,
+                        "label" => ScopeKey::Label,
+                        _ => return None,
+                    };
+                    (!glob.is_empty()).then(|| ScopePattern {
+                        key,
+                        glob: glob.to_owned(),
+                    })
+                });
+                let Some(pattern) = parsed else {
+                    return Err(ManifestError::new(
+                        &key,
+                        format!(
+                            "entry {index} (`{text}`) is no pattern: write `module:<glob>`, \
+                             `sort:<glob>` or `label:<glob>`, the glob nonempty"
+                        ),
+                    ));
+                };
+                if pattern.key == ScopeKey::Sort && !sorted {
+                    return Err(ManifestError::new(
+                        &key,
+                        format!(
+                            "entry {index} (`{text}`) selects by sort, and a rule has no sort of \
+                             its own: select the windows' first rules by `module:` or `label:`"
+                        ),
+                    ));
+                }
+                if scope.contains(&pattern) {
+                    return Err(ManifestError::new(&key, format!("names `{text}` twice")));
+                }
+                scope.push(pattern);
+            }
+        }
+        Some(_) => {
+            return Err(ManifestError::new(
+                &key,
+                "expected an array of patterns (`module:<glob>`, `sort:<glob>`, `label:<glob>`)",
+            ));
+        }
+    }
+    if depth.unwrap_or(shorthand) == NonZeroU64::MIN {
+        if let Some(stated) = ["scope", "max_obligations"]
+            .into_iter()
+            .find(|k| section.contains_key(*k))
+        {
+            return Err(ManifestError::new(
+                join(&prefix, stated),
+                format!(
+                    "the family is computed at depth 1 ({}), where it lists nothing, so its \
+                     `{stated}` states nothing: give the family a depth above 1, or remove the key",
+                    if depth.is_some() {
+                        format!("[coverage.{name}] depth")
+                    } else {
+                        "[coverage] depth, which it does not override".to_owned()
+                    }
+                ),
+            ));
+        }
+    }
+    Ok(DeepFamily {
+        depth,
+        max_obligations,
+        scope,
+        declared: true,
     })
 }
 
@@ -3521,5 +3860,170 @@ fn variables(entry: &Table, key: &str) -> Result<Vec<(String, String)>, Manifest
             join(key, "variables"),
             "expected a table of strings",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `[coverage]` section of `text`, decoded.
+    fn section(text: &str) -> Result<CoverageSection, ManifestError> {
+        let value: Value = toml::from_str(text).expect("the test's TOML decodes");
+        coverage(&value["coverage"])
+    }
+
+    /// `[coverage] depth = N` is the shorthand for every deep family at `N`: a manifest that
+    /// states each family's depth as `N` computes each family at the depth the shorthand gives,
+    /// collects at the same depth and lists under the same bound.
+    #[test]
+    fn the_shorthand_equals_the_per_family_form() {
+        let shorthand = section("[coverage]\ndepth = 3\nmax_obligations = 50\n").unwrap();
+        let spelled = section(
+            "[coverage]\nmax_obligations = 50\n[coverage.rule_windows]\ndepth = 3\n\
+             [coverage.syntax_paths]\ndepth = 3\n",
+        )
+        .unwrap();
+        for kind in [DeepKind::RuleWindows, DeepKind::SyntaxPaths] {
+            for asked in [None, NonZeroU64::new(2)] {
+                assert_eq!(shorthand.depth_of(kind, asked), spelled.depth_of(kind, asked));
+            }
+            assert_eq!(shorthand.depth_of(kind, None).get(), 3);
+            assert_eq!(
+                shorthand.max_obligations_of(kind),
+                spelled.max_obligations_of(kind)
+            );
+            assert!(shorthand.family(kind).selects("M", Some("S"), Some("l")));
+            assert!(spelled.family(kind).selects("M", Some("S"), Some("l")));
+        }
+        assert_eq!(
+            shorthand.collection_depth(None),
+            spelled.collection_depth(None)
+        );
+    }
+
+    /// A family's own `depth` and `max_obligations` override the shorthand for it alone, and
+    /// `--depth` overrides every family's depth; the run collects at the deepest.
+    #[test]
+    fn a_family_setting_overrides_the_shorthand_and_depth_overrides_both() {
+        let coverage = section(
+            "[coverage]\ndepth = 2\nmax_obligations = 10\n[coverage.syntax_paths]\ndepth = 4\n\
+             max_obligations = 7\nscope = [\"sort:Pattern\", \"module:IMP-*\"]\n",
+        )
+        .unwrap();
+        assert_eq!(coverage.depth_of(DeepKind::RuleWindows, None).get(), 2);
+        assert_eq!(coverage.depth_of(DeepKind::SyntaxPaths, None).get(), 4);
+        assert_eq!(coverage.max_obligations_of(DeepKind::RuleWindows).get(), 10);
+        assert_eq!(coverage.max_obligations_of(DeepKind::SyntaxPaths).get(), 7);
+        assert_eq!(coverage.collection_depth(None).get(), 4);
+        let asked = NonZeroU64::new(3);
+        assert_eq!(coverage.depth_of(DeepKind::SyntaxPaths, asked).get(), 3);
+        assert_eq!(coverage.collection_depth(asked).get(), 3);
+        let paths = coverage.family(DeepKind::SyntaxPaths);
+        assert!(paths.selects("WHILE", Some("Pattern"), None));
+        assert!(paths.selects("IMP-SYNTAX", Some("Stmt"), None));
+        assert!(!paths.selects("WHILE", Some("Patterns"), None));
+        assert!(!paths.selects("WHILE", None, Some("Pattern")));
+        // A family may be turned off by its own depth while the shorthand computes the other.
+        let off = section("[coverage]\ndepth = 3\n[coverage.rule_windows]\ndepth = 1\n").unwrap();
+        assert_eq!(off.depth_of(DeepKind::RuleWindows, None).get(), 1);
+        assert_eq!(off.depth_of(DeepKind::SyntaxPaths, None).get(), 3);
+        // `equation_windows` is decoded; the coverage command refuses it.
+        let equations = section(
+            "[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            equations.equation_windows.map(|family| family.scope[0].text()),
+            Some("label:t407-*".to_owned())
+        );
+    }
+
+    /// Unknown, ill-typed and contradictory keys of a deep family's section are refused, each
+    /// naming its key: a key the section does not know, a requirements section (they deepen
+    /// through `mcdc` alone), a pattern that is none, a sort for rules, a pattern named twice, and
+    /// a scope or bound for a family computed at depth 1.
+    #[test]
+    fn contradictory_or_unknown_family_keys_are_refused() {
+        for (text, key, says) in [
+            (
+                "[coverage]\ndepth = 2\n[coverage.rule_windows]\nwidth = 2\n",
+                "coverage.rule_windows.width",
+                "",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.requirements]\ndepth = 2\n",
+                "coverage.requirements",
+                "mcdc",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.windows]\ndepth = 2\n",
+                "coverage.windows",
+                "",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.syntax_paths]\nscope = [\"kind:x\"]\n",
+                "coverage.syntax_paths.scope",
+                "is no pattern",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.syntax_paths]\nscope = [\"sort:\"]\n",
+                "coverage.syntax_paths.scope",
+                "is no pattern",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.rule_windows]\nscope = [\"sort:K\"]\n",
+                "coverage.rule_windows.scope",
+                "a rule has no sort",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.rule_windows]\nscope = [\"label:a\", \"label:a\"]\n",
+                "coverage.rule_windows.scope",
+                "twice",
+            ),
+            (
+                "[coverage.syntax_paths]\nscope = [\"sort:Pattern\"]\n",
+                "coverage.syntax_paths.scope",
+                "depth 1",
+            ),
+            (
+                "[coverage]\ndepth = 3\n[coverage.rule_windows]\ndepth = 1\nmax_obligations = 9\n",
+                "coverage.rule_windows.max_obligations",
+                "depth 1",
+            ),
+            (
+                "[coverage]\ndepth = 2\n[coverage.rule_windows]\ndepth = 0\n",
+                "coverage.rule_windows.depth",
+                "positive",
+            ),
+        ] {
+            let error = section(text).expect_err(text);
+            assert_eq!(error.key, key, "{text}: {error}");
+            assert!(error.message.contains(says), "{text}: {error}");
+        }
+    }
+
+    /// A glob matches a whole name, `*` any run (none included), `?` any one character.
+    #[test]
+    fn a_scope_glob_matches_whole_names() {
+        let label = |glob: &str| ScopePattern {
+            key: ScopeKey::Label,
+            glob: glob.to_owned(),
+        };
+        for (glob, name, matches) in [
+            ("t407-*", "t407-a", true),
+            ("t407-*", "t407-", true),
+            ("t407-*", "xt407-a", false),
+            ("a?c", "abc", true),
+            ("a?c", "ac", false),
+            ("*", "", true),
+            ("*b*", "abc", true),
+            ("*b*c", "abcbd", false),
+            ("a*b*c", "aXbYbZc", true),
+            ("exact", "exact", true),
+            ("exact", "exactly", false),
+        ] {
+            assert_eq!(label(glob).matches(name), matches, "{glob} on {name}");
+        }
     }
 }

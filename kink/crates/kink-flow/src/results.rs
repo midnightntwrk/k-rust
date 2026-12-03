@@ -773,13 +773,16 @@ pub struct BaselineRunner<'a> {
 }
 
 impl<'a> BaselineRunner<'a> {
-    /// The runner of a command at the manifest's `[coverage] depth`.
+    /// The runner of a command at the depth the manifest's deep families need: the greatest of
+    /// `[coverage] depth` and each `[coverage.<family>] depth`
+    /// (`CoverageSection::collection_depth`), so that a record any command stores answers the
+    /// `coverage` command.
     pub fn new(spec: &'a AdmittedSpec, manifest: &'a FlowManifest) -> Result<Self, String> {
-        Self::with_depth(spec, manifest, manifest.coverage.depth)
+        Self::with_depth(spec, manifest, manifest.coverage.collection_depth(None))
     }
 
     /// The runner of a command whose baseline runs collect rule windows and syntax paths up to
-    /// `depth` (`coverage --depth`, else `[coverage] depth`): every run it makes records them,
+    /// `depth` (`coverage --depth`, else the deepest family's depth): every run it makes records them,
     /// and a stored record collected at a smaller depth does not answer, so its program runs
     /// again and its record is replaced by one at `depth` (kink-native `TestCoverage::depth`).
     pub fn with_depth(
