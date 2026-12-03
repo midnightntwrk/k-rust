@@ -461,7 +461,6 @@ impl Selectors {
         };
         let projected = candidate.project(input.clone())?;
         let inverse_left = candidate.embed(projected.clone());
-        let expected_domain = Predicate::Ceil(projected);
         // The inverse is conditioned on this selector's own definedness, `\ceil(p(I))`: only a
         // row at the inverse's index whose one condition is the definedness of an application
         // of `p` can be it, and those are exactly the candidates indexed under `p`. The rows
@@ -471,27 +470,40 @@ impl Selectors {
         // candidate of one head only, and each head is examined once (its one ceil row, above),
         // so the catalog's inverse work is linear in the simplification rows; their number
         // needs no bound of its own.
+        //
+        // Every such row must be an instance of the inverse `inj(p(I)) = I` under
+        // `\ceil(p(I))`: its right side `t` fixes the one substitution `I := t` (the inverse's
+        // only variable is `I`), under which its left side and its condition must be exactly
+        // the inverse's. A row that is not (a different image of `p`, `inj(p(X)) = other()`
+        // under `\ceil(p(X))`) means the inverse no longer fully determines `p`'s image, so the
+        // contract cannot be relied on and `p` is declined. A row the comparison cannot read
+        // (not `plain`, or not a term right side) counts as not an instance: the safe direction,
+        // since a declined selector only leaves its obligations owed.
         let inverses =
             candidates.get(&(crate::rule::term_index(&inverse_left), symbol.name.clone()))?;
-        let inverse = inverses.iter().copied().find(|rule| {
+        let instance = |rule: &Arc<RewriteRule>| -> Option<bool> {
             let RuleRhs::Term(result) = &rule.rhs else {
-                return false;
+                return None;
             };
-            let TermKind::Variable(found) = result.kind() else {
-                return false;
-            };
-            if found.sort != input.sort() || !plain(rule) {
-                return false;
+            if result.sort() != input.sort() || !plain(rule) {
+                return None;
             }
-            let renaming = Substitution::from([(found.clone(), input.clone())]);
-            substitute(&rule.lhs, &renaming) == inverse_left
-                && rule.requires.len() == 1
-                && rule.requires.iter().all(|condition| {
-                    matches!(condition, Predicate::Ceil(call)
-                            if Predicate::Ceil(substitute(call, &renaming)) == expected_domain)
-                })
-        });
-        let inverse = inverse?;
+            let at = Substitution::from([(input_variable.clone(), result.clone())]);
+            let [Predicate::Ceil(call)] = rule.requires.conjuncts() else {
+                return None;
+            };
+            (rule.lhs == substitute(&inverse_left, &at) && *call == substitute(&projected, &at))
+                .then(|| matches!(result.kind(), TermKind::Variable(_)))
+        };
+        // `Some(true)`: the exact inverse (`t` a variable); `Some(false)`: a ground or partial
+        // instance of it; `None`: not an instance.
+        let judged: Vec<_> = inverses.iter().map(|rule| (rule, instance(rule))).collect();
+        if judged.iter().any(|(_, verdict)| verdict.is_none()) {
+            return None;
+        }
+        let inverse = judged
+            .into_iter()
+            .find_map(|(rule, verdict)| (verdict == Some(true)).then_some(*rule))?;
         // Source variable names may differ between axioms. Compare by a checked renaming,
         // rather than requiring that the compiler happened to use identical spellings.
         let forwards = definition.function_theory().get(&index)?;
@@ -892,6 +904,62 @@ mod tests {
                 "missing {output}"
             );
         }
+        let admitted = definition
+            .selectors()
+            .map_or(0, |found| found.by_name.len());
+        eprintln!("selectors admitted: {admitted}");
+        if let Ok(expected) = std::env::var("SELECTOR_AUDIT_COUNT") {
+            assert_eq!(admitted, expected.parse::<usize>().unwrap());
+        }
+    }
+
+    /// A further row at the inverse's index, conditioned on `p`'s definedness, that is not an
+    /// instance of the inverse (`inj(p(X)) = other()` under `\ceil(p(X))`) states another image
+    /// of `p`: the inverse no longer fully determines it, so `p` is declined and its domain
+    /// obligation stays owed (undecided). The contrast differs only in the row being a ground
+    /// instance of the inverse (`inj(p(other())) = other()` under `\ceil(p(other()))`): admitted.
+    #[test]
+    fn a_row_conditioned_on_the_selector_that_is_not_an_inverse_instance_declines_it() {
+        let with_row = |lhs_input: &str| {
+            let row = format!(
+                r"axiom{{R}} \implies{{R}}(\ceil{{SortS{{}},R}}(p{{}}({lhs_input})),
+                  \equals{{SortC{{}},R}}(inj{{SortS{{}},SortC{{}}}}(p{{}}({lhs_input})),
+                    \and{{SortC{{}}}}(other{{}}(),\top{{SortC{{}}}}())))
+                  [simplification{{}}()]
+                "
+            );
+            let source = SOURCE.replace("    endmodule []", &format!("{row}endmodule []"));
+            assert_ne!(source, SOURCE);
+            load(&source)
+        };
+        let conditioned_on_p = |definition: &BackendDefinition| {
+            inverse_candidates(definition)
+                .get(&(TermIndex::Injection, Name::from("p")))
+                .map_or(0, Vec::len)
+        };
+        let obligation = "p{}(inj{SortS{},SortC{}}(Y:SortS{}))";
+        let declined = with_row("X:SortC{}");
+        assert_eq!(conditioned_on_p(&declined), 2);
+        assert!(
+            declined
+                .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                .is_none()
+        );
+        assert_eq!(
+            selector_domain(&declined, &term(&declined, obligation)),
+            None
+        );
+        let admitted = with_row("other{}()");
+        assert_eq!(conditioned_on_p(&admitted), 2);
+        assert!(
+            admitted
+                .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                .is_some()
+        );
+        assert_eq!(
+            selector_domain(&admitted, &term(&admitted, obligation)),
+            Some(true)
+        );
     }
 
     /// Other selectors' inverses share the inverse's index wherever the embeddings have a

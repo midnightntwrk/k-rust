@@ -1123,6 +1123,13 @@ prose = "NOT BUILT; no run answers this name. Owner: KRS. The Haskell and LLVM b
 # forms are open the least name is answered.
 
 [[ticket]]
+ticket = "KK-WHOLETEXT-EQ-FORM-UNDECIDED"
+family = "KK-WHOLETEXT"
+construct = "an empty equation beside a written one-value sentence, or two owise equations, that kore.k does not decide at the whole text"
+function = "ticketWtEqForm"
+prose = "WHOLE836 (k-rust-a8's ruling 1 of 2026-12-04, a whole-text check). A function symbol f has an equation axiom whose right side denotes nothing by its form (\\bottom, or its \\and with \\top: kk:t128-eq-rhs-bottom) beside a written one-value sentence of f (kk:t836-written-facts-no-denotation (c)), or two or more equation axioms marked owise{}() alone (kk:t210-eq-several-owise), and kore.k section 5's check (w836Ids) cannot decide the form: the empty equation, or both of an owise pair, name no point (an argument tuple of ground terms with written one-value sentences, given by the equation's own patterns or \\in conjuncts) and the pair's right sides are not one ground term, or the walk at the point gives no value and no named no model (a ticket, a fork on a parameter, the bare evNoModel), as where the requires or a priority sibling is undecided there. Every written axiom holds at every valuation, reached or not, so the form may leave the text no model; the run's value end is this ticket (rule a8-wholetext-ticket), never the value. Where the walk at a point names a no model, the check answers it (native/controls/c4830-whole836-empty-unapplied-nomodel, c4831-whole836-owise-unapplied-nomodel); where it gives a value, nothing (native/controls/c11-t210-tie-agrees); with no point, this ticket (native/controls/c4832-whole836-owise-no-point-ticket)."
+
+[[ticket]]
 ticket = "KK-WHOLETEXT-HOOK-KEPT"
 family = "KK-WHOLETEXT"
 construct = "a hooked symbol's own sentence that a reader of the hook keeps undecided"
