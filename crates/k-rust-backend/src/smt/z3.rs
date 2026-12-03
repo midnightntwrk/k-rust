@@ -1842,7 +1842,7 @@ mod tests {
             ));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         {
@@ -1927,7 +1927,7 @@ mod tests {
             ));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         {
@@ -2014,7 +2014,7 @@ mod tests {
             undecided(&solver);
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
             assert!(strict.readings().is_empty());
         }
@@ -2070,12 +2070,12 @@ mod tests {
         ));
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
         );
     }
 
-    /// `c`, `d` and `e` are constructors no sentence states one value of; a written sentence
-    /// states `c` and `d` apart, and none states `e` apart from `c`.
+    /// `c`, `d`, `e` and `u` are constructors no sentence states one value of; a written sentence
+    /// states `c` and `d` apart, and none states `e` apart from `c`. `u` carries `unit{}()`.
     const APART_OCCURRENCE_TEXT: &str = r#"[]
         module MAIN
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -2083,6 +2083,7 @@ mod tests {
             symbol c{}() : SortS{} [constructor{}()]
             symbol d{}() : SortS{} [constructor{}()]
             symbol e{}() : SortS{} [constructor{}()]
+            symbol u{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(c{}())]
             axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
         endmodule []"#;
 
@@ -2090,9 +2091,12 @@ mod tests {
     /// occurrences of `c()` may be one element (`X = c() ∧ Y = c() ∧ X = Y` is satisfiable) or
     /// two (`X = c() ∧ Y = c() ∧ ¬(X = Y)` is too), never an index that fixes either. An
     /// occurrence of `c()` and one of `d()`, which a written sentence states apart, are apart
-    /// (`X = c() ∧ X = d()` is unsatisfiable); one of `c()` and one of `e()`, apart by
-    /// `constructor{}()`'s reading alone, are left unrelated (satisfiable), the contrast that
-    /// differs only in the written sentence.
+    /// (`X = c() ∧ X = d()` is unsatisfiable); so are one of `c()` and one of `e()`, which no
+    /// sentence equates, so that their distinctness holds in every reading of
+    /// kk:t396-ctor-attribute-alone (t396 (4)). The contrast is the cause: one of `e()` and one
+    /// of `u(d(), d())`, `u` carrying `unit{}()`, whose distinctness the default
+    /// `constructors-unless-equated` does not state (t396 (11)), are left unrelated
+    /// (satisfiable), so the query rests on no reading.
     #[test]
     fn a_fresh_translation_lets_two_occurrences_coincide_and_keeps_written_apartness() {
         let definition = BackendDefinition::internalize(
@@ -2135,12 +2139,20 @@ mod tests {
         );
         assert_eq!(
             fresh(&[x_c, equals("X:SortS{}", "e{}()")]),
+            Satisfiability::Unsat
+        );
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "e{}()"),
+                equals("X:SortS{}", "u{}(d{}(), d{}())")
+            ]),
             Satisfiability::Sat
         );
     }
 
     /// [`APART_OCCURRENCE_TEXT`] with two unary constructors, `w` whose no confusion with itself
-    /// a written sentence states (form F3), and `v` of which none does.
+    /// a written sentence states (form F3), and `v` of which none does, and the binary
+    /// constructor `u` carrying `unit{}()`.
     const ONE_WAY_OCCURRENCE_TEXT: &str = r#"[]
         module MAIN
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -2149,16 +2161,20 @@ mod tests {
             symbol d{}() : SortS{} [constructor{}()]
             symbol w{}(SortS{}) : SortS{} [constructor{}()]
             symbol v{}(SortS{}) : SortS{} [constructor{}()]
+            symbol u{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(c{}())]
             axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
             axiom{} \implies{SortS{}}(\and{SortS{}}(w{}(X:SortS{}), w{}(Y:SortS{})), w{}(\and{SortS{}}(X:SortS{}, Y:SortS{}))) []
         endmodule []"#;
 
-    /// The translation that names each occurrence apart keeps a free constructor's written
-    /// injectivity (kk:t396-ctor-attribute-alone (4), ruling a8): two occurrences of `w` may be
-    /// one element only where their arguments are, so `X = w(c()) ∧ X = w(d())`, with `c()` and
-    /// `d()` written apart, is unsatisfiable. The same of `v`, whose injectivity only
-    /// `constructor{}()`'s reading states, is satisfiable: the contrast that differs only in the
-    /// written sentence.
+    /// The translation that names each occurrence apart keeps a free constructor's injectivity
+    /// where it holds in every reading of kk:t396-ctor-attribute-alone: two occurrences of `w`
+    /// may be one element only where their arguments are, so `X = w(c()) ∧ X = w(d())`, with
+    /// `c()` and `d()` written apart, is unsatisfiable. The same of `v`, whose injectivity no
+    /// sentence states but none stands against (no sentence equates two `v`-terms, t396 (4)),
+    /// is unsatisfiable too. The contrast is the cause: `u` carries `unit{}()`, whose
+    /// injectivity the default `constructors-unless-equated` does not state (t396 (11)), so
+    /// `X = u(w(c()), w(c())) ∧ X = u(w(d()), w(d()))` is left satisfiable and the query rests
+    /// on no reading.
     #[test]
     fn a_fresh_translation_keeps_written_injectivity_of_a_constructor() {
         let definition = BackendDefinition::internalize(
@@ -2184,7 +2200,15 @@ mod tests {
                 .unwrap();
             solver.solve_query(&query, None).unwrap().unwrap()
         };
-        for (constructor, expected) in [("w", Satisfiability::Unsat), ("v", Satisfiability::Sat)] {
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "u{}(w{}(c{}()), w{}(c{}()))"),
+                equals("X:SortS{}", "u{}(w{}(d{}()), w{}(d{}()))"),
+            ]),
+            Satisfiability::Sat
+        );
+        for (constructor, expected) in [("w", Satisfiability::Unsat), ("v", Satisfiability::Unsat)]
+        {
             assert_eq!(
                 fresh(&[
                     equals("X:SortS{}", &format!("{constructor}{{}}(c{{}}())")),
@@ -5841,7 +5865,7 @@ mod tests {
     ) -> (
         Validity,
         Vec<crate::open_point::ParameterReading>,
-        Option<crate::open_point::OpenPoint>,
+        Option<crate::open_point::OpenPoints>,
     ) {
         let checked = Predicate::Equals(
             term(definition, r#"p{}(\dv{SortInt{}}("4"))"#),

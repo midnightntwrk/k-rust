@@ -584,11 +584,16 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # section 12, framesRuled, rule t207-hook-at-declared-sort-cell-set-frames). Control:
 # native/controls/c3590-kdmultiframe-t812-cell-set-two-frames; dedup's reading there,
 # t207-dedup-taken-cellset-frames (nine finals, the overlapping splits too).
+# C2186 (t207 (7), the row's hook-carries at RANGEMAP.elementRng): r|-> declared at (Range, V) : R, V
+# below SortKItem{} and R a RangeMap sort whose element is that symbol, is read as r|-> at the declared
+# sorts (kore.k section 12, c1Decl, rule t207-hook-at-declared-sort-element-range). Control:
+# native/controls/c2186-kdt469apart-t469-hook-declared-sort. Removing the rule gives the gate's ticket
+# back (the mutation t207-hook-at-declared-sort-element-range-unread, a support removal).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value","KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -1064,6 +1069,20 @@ parameter = "float-min-value-off-domain"
 point = "min-no-positive-datum"
 reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
 labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+
+# T525MUT (kore.k, fMaxTk and fMinTk): p1x1's finite data are those of IEEE 754's binary encoding at
+# one bit of precision and one of exponent, its two zeros (t525 (3)), the premise both p1x1 rules
+# read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
+# t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
+# Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both rules answer a residual
+# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
+# T525MUT); c1337-float-maxvalue-t525-p1x1 gives the same answer under both readings.
+[[default]]
+entry = "kk:t525-float-bounds-no-positive-datum"
+parameter = "float-thin-format-finite-data"
+point = "thin-format-finite-data"
+reading = "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding"
+labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded

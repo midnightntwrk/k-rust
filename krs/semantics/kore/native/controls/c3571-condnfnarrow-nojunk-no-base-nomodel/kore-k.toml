@@ -26,11 +26,16 @@
 #   nothing of E (no one-value axiom is written at E, so the one-value axioms' sort variable R does not
 #   bring E in, and no other sentence is unread), the sentence was let through, and kore.k took the split
 #   and answered c3570's conditioned list, a value at a text with no model (krust krun of main's kore.k at
-#   48fa2b691f and answer.ts, measured).
+#   48fa2b691f and answer.ts, measured). Since UNSTG1 kore.k decides the no model by meaning, with the
+#   other whole-text no-model checks before any step (rule [t192-nojunk-empty]: a written no-junk
+#   sentence whose disjuncts are all \bottom), and answers this end (krust 48414cea98 krun on
+#   mac-worker, answer.ts); the gate is no longer reached here.
 #   What this control kills. The mutation t423-condnf-nojunk-base-dropped (MUTATIONS.toml) sets aside
 #   every no-junk sentence apart from the closure, base or none: here it takes the split and answers
 #   c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
-#   model.
+#   model. Since UNSTG1 the whole-text check answers nomodel before the gate is asked, under the
+#   mutation too, so this control no longer kills it (FLOW.toml's mutation waiver: survivor, needs
+#   killer).
 
 [inputs]
 DEF = { "$file" = "c3571-condnfnarrow-nojunk-no-base-nomodel.kore" }

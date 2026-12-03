@@ -15,11 +15,25 @@ The values, by kk:t821-float-max-min-formats (settled), its (3): at two finite f
 formats whose values differ, maxFloat and minFloat are the operand of larger and of smaller value, that
 operand itself, of its own format; no sentence brings the two operands into one format (t821 (6)). 2
 is above 1, so max(1.0, 2.0f) is 2.0f and min(1.0, 2.0f) is 1.0; 1/2 is above -3, so max(0.5f, -3.0)
-is 0.5f and min(-3.0, 0.5f) is -3.0. Each application has that one value, so c of them is one element,
-and c is a constructor that no rule rewrites: the one successor of go is final
-(kk:t06-final-configuration). Each datum is written in its one spelling, of its own format. No open
-point bears (t821 has none; no operand is a zero, so kk:t290-float-literal-neg-zero does not), so the
-end is strict.
+is 0.5f and min(-3.0, 0.5f) is -3.0. Each application has that one value, so c of them is one element
+under the count's default below, and c is a constructor that no rule rewrites: the one successor of go
+is final (kk:t06-final-configuration). Each datum is written in its one spelling, of its own format. No
+other open point bears (t821 has none; no operand is a zero, so kk:t290-float-literal-neg-zero does
+not), so the end is strict, open on the count below alone.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+every c-term denotes one value (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's
+functional-axiom, the registry's decided default (functional-attribute-meaning), the attribute states
+one value at every argument. Under either the argument above holds, and its end is the [default_end]
+below. Under at-least-one and stated-laws-only together, no sentence bounds the c-term: it may denote
+two elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1 alone in one
+model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test
+3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end only
+together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where the c-term
+is final (C1); the four values are t821's and need none.
 What this control tells. A reader that brings the two operands into one format, the wider one (t821
 (6)'s reversal: the host's maxFloat and minFloat at two formats, mutation t821-common-format-taken,
 and t523-two-formats-called, which drops the one-format guard before the zero tests), writes 2.0 and 0.5 of binary64 at the first and third arguments; a reader that takes the result for a
@@ -29,4 +43,8 @@ KK-WAVE0-S2-FLOAT-POINT-UNREAD here.
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortF{}}("2.0p24x8"), \dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("-3.0p53x11"))']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortF{}}("2.0p24x8"), \dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("-3.0p53x11"))']

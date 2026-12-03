@@ -128,7 +128,7 @@ use crate::{
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
         UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
         path_trace::PathTrace, polled_phase, predicates_truth, rewrite_step_restricted,
-        rewrite_step_with_options, simplify_result_pattern, stuck,
+        rewrite_step_with_options, simplify_result_pattern_holding, stuck,
     },
     rule::Predicate,
     simplify::{
@@ -145,8 +145,9 @@ mod retention;
 
 pub use retention::{BreadthExceeded, Exhausted, FurtherResult, Truncation, UnexploredWork};
 use retention::{
-    Remaining, StateRetention, WitnessRetention, breadth_exceeded, pop_or_exhausted, remaining,
-    retain_pattern_match, retain_state_result, retain_witness, union_path_facts,
+    Remaining, StateRetention, WitnessRetention, breadth_exceeded, depth_bound_entry,
+    pop_or_exhausted, remaining, retain_pattern_match, retain_state_result, retain_witness,
+    union_path_facts,
 };
 
 pub use crate::transition::{PatternDigest, TransitionId};
@@ -162,7 +163,9 @@ pub enum SearchType {
     /// A depth bound `N` is part of that system: a configuration reached at depth `N` takes no
     /// step, so it is a normal form of the bounded search and is reported as a result, without
     /// a rewrite attempt. It is also reported as an [`IncompleteSearch::DepthBound`] entry,
-    /// since it may still have successors without the bound, so the result is not complete.
+    /// since it may still have successors without the bound, so the result is not complete
+    /// (where the count its path owes stops a strict search, as an `Indeterminate` entry alone,
+    /// `retention::depth_bound_entry`).
     Final,
     /// Every reachable configuration, including the initial configuration.
     Star,
@@ -338,8 +341,24 @@ impl SearchState {
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IncompleteSearch {
-    DepthBound(SearchState),
-    BreadthBound(Vec<SearchState>),
+    /// A state the depth bound stopped, a limit the user asked for. The entry reports the term
+    /// the state reached, so it claims that after its depth's steps the configuration is that
+    /// term's elements, which rests on the count of kk:t400-ctor-functional its path owes
+    /// (`rewrite::OwedCount`). `open` is the open point a strict search with no named reading
+    /// stopped that claim at, `None` where it rests on none open (ruling a8, 2026-12-02: the
+    /// entry stays the user's limit, carrying the open point, never a failure of its own).
+    DepthBound {
+        state: SearchState,
+        open: Option<IndeterminateReason>,
+    },
+    /// The frontier a breadth bound left unexplored. Each state reports the term it reached and
+    /// asks the count its path owes as a depth-bound entry does: `open` lists, by their index in
+    /// `states`, those whose claim a strict search stopped at an open point (ruling a8,
+    /// 2026-12-02).
+    BreadthBound {
+        states: Vec<SearchState>,
+        open: Vec<(usize, IndeterminateReason)>,
+    },
     Indeterminate {
         state: SearchState,
         reason: IndeterminateReason,
@@ -382,8 +401,8 @@ impl IncompleteSearch {
     /// The states the entry reports.
     fn states_mut(&mut self) -> Vec<&mut SearchState> {
         match self {
-            Self::BreadthBound(states) => states.iter_mut().collect(),
-            Self::DepthBound(state)
+            Self::BreadthBound { states, .. } => states.iter_mut().collect(),
+            Self::DepthBound { state, .. }
             | Self::Indeterminate { state, .. }
             | Self::Stopped { state, .. }
             | Self::Simplification { state, .. }
@@ -978,20 +997,48 @@ fn search_graph_using(
     options: SearchOptions,
     solver: &dyn SmtSolver,
     observation: Option<&ObservationOptions>,
-    observe: impl FnMut(&BuiltinEffect),
+    mut observe: impl FnMut(&BuiltinEffect),
 ) -> SearchResult {
-    let (mut result, facts) = crate::path_facts::run(|| {
+    // A point the start's own decisions stopped at is held to the end ([`DeferredStartStop`]):
+    // where every result keeps the start's definedness, no claim rests on it, and the run
+    // stands with the withdrawal named on its paths. Otherwise the run is done again with the
+    // start's stops raised, as though none had been held; the held run's effects are observed
+    // only where it stands, and the stops it recorded are given back first.
+    let mark = crate::open_point::stops();
+    let mut deferred = Vec::new();
+    let mut held_effects = Vec::new();
+    let (held, held_facts) = crate::path_facts::run(|| {
         search_graph_collecting(
             definition,
-            initial,
+            initial.clone(),
             RequestNames::default(),
-            options,
+            options.clone(),
             solver,
             observation,
-            observe,
+            |effect: &BuiltinEffect| held_effects.push(effect.clone()),
             |_| false,
+            Some(&mut deferred),
         )
     });
+    let (mut result, facts) = if deferred.is_empty() || start_stops_withdrawn(&held, &deferred) {
+        held_effects.iter().for_each(&mut observe);
+        (held, held_facts)
+    } else {
+        crate::open_point::withdraw_stops(mark);
+        crate::path_facts::run(|| {
+            search_graph_collecting(
+                definition,
+                initial,
+                RequestNames::default(),
+                options,
+                solver,
+                observation,
+                observe,
+                |_| false,
+                None,
+            )
+        })
+    };
     result.implementation_chosen_values = chosen_values(&facts);
     let record = run_record(definition, &facts);
     result.contradicted_claims = record.contradicted_claims;
@@ -1040,7 +1087,7 @@ fn request_literal_readings(
 /// `point`, taking no reading of it (the `open(<parameter>)` halt).
 fn open_initial_state(state: SearchState, point: OpenPoint) -> IncompleteSearch {
     let error = crate::simplify::SimplificationError::OpenPoint {
-        point,
+        points: point.into(),
         term: state.pattern.term.clone(),
     };
     IncompleteSearch::Simplification { state, error }
@@ -1074,6 +1121,7 @@ fn search_graph_collecting(
     observation: Option<&ObservationOptions>,
     mut observe: impl FnMut(&BuiltinEffect),
     mut pattern_bound_reached: impl FnMut(&SearchState) -> bool,
+    mut deferred: Option<&mut Vec<DeferredStartStop>>,
 ) -> SearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
     let _readings = crate::open_point::ReadingScope::enter_named(
@@ -1137,6 +1185,7 @@ fn search_graph_collecting(
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let request_readings = match &request_readings {
@@ -1165,7 +1214,7 @@ fn search_graph_collecting(
     if options.max_breadth == Some(0)
         && let Some(exceeded) =
             pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                work.materialize(&observation_log)
+                work.materialize_unexplored(definition, &observation_log)
             })
     {
         return SearchResult {
@@ -1242,6 +1291,7 @@ fn search_graph_collecting(
             kind,
             rule,
             normalization: step_normalization,
+            owed,
             // Taken by `inherit` above.
             parent: _,
         } = work;
@@ -1271,6 +1321,12 @@ fn search_graph_collecting(
         // (`polled_phase`): the state's normal form may differ between the readings, so the
         // state stops there unless the phase refutes it, which holds in every reading.
         let mut phases = step_phases(step_normalization.as_deref(), &state.pattern, definition);
+        // A start's own normalization, where the run may hold its stops to the end
+        // ([`HeldStartNormalization`]): a point it stopped at is held, not raised, until both
+        // phases have given their result.
+        let mut held_start =
+            (deferred.is_some() && state.depth == 0 && is_rewritable && phases.is_none())
+                .then(|| HeldStartNormalization::before(&state.pattern));
         let normalization = crate::path_facts::marker();
         let (simplified_constraints, emitted) = match phases.as_mut() {
             Some(phases) => step_constraint_phase(phases),
@@ -1278,7 +1334,8 @@ fn search_graph_collecting(
                 crate::path_facts::observed_by(
                     || rule.clone(),
                     || {
-                        polled_phase(
+                        start_or_polled_phase(
+                            held_start.as_mut(),
                             &state.pattern.term,
                             || {
                                 simplify_predicates_with_solver(
@@ -1330,7 +1387,8 @@ fn search_graph_collecting(
                     normalization,
                     || rule.clone(),
                     || {
-                        polled_phase(
+                        start_or_polled_phase(
+                            held_start.as_mut(),
                             &state.pattern.term,
                             || {
                                 let simplified = simplify_with_solver(
@@ -1362,6 +1420,39 @@ fn search_graph_collecting(
         match simplified_term {
             Ok(Ok(simplified)) => {
                 let simplified = simplified.into_parts();
+                if let Some(held) = held_start.take()
+                    && let Some(point) = held.point
+                {
+                    match held.carried(&state.pattern.constraints, &simplified.term) {
+                        Some(start) => {
+                            crate::open_point::withdraw_stops(held.mark);
+                            if let Some(deferred) = deferred.as_deref_mut() {
+                                deferred.push(DeferredStartStop {
+                                    term: start.term,
+                                    definedness: simplified.conditions.as_slice().to_vec(),
+                                    carried: start.constraints,
+                                });
+                            }
+                            diagnostics
+                                .extend(&[BackendDiagnostic::WithdrawnStartStop { points: point }]);
+                        }
+                        None => {
+                            incomplete.push(IncompleteSearch::Simplification {
+                                state: materialize_search_state(
+                                    with_trace(state, trace),
+                                    observation_head,
+                                    &diagnostics,
+                                    &observation_log,
+                                ),
+                                error: SimplificationError::OpenPoint {
+                                    points: point,
+                                    term: pattern_before_simplification.term,
+                                },
+                            });
+                            continue;
+                        }
+                    }
+                }
                 state.pattern.term = simplified.term;
                 state.pattern.constraints.extend(simplified.conditions);
                 observation_head = observation_log.append_simplification(
@@ -1421,6 +1512,8 @@ fn search_graph_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed = owed.settle(definition, rule.as_ref(), &state.pattern);
         // An initial state whose own definedness is refuted is skipped for the same reason: it
         // has no instance either. Otherwise its decided definedness restricts its step.
         let defined_where = match initial_state_definedness(
@@ -1430,6 +1523,7 @@ fn search_graph_collecting(
             options.max_simplification_iterations,
             solver,
             &mut diagnostics,
+            deferred.as_deref_mut(),
         ) {
             Ok(Ok(None)) => {
                 initial_without_instance += 1;
@@ -1481,8 +1575,11 @@ fn search_graph_collecting(
         };
         current = Some((Rc::clone(&kept), incomplete.len()));
         let at_depth_bound = state.depth >= options.max_depth;
-        let is_result = selects_reachable_state(options.search_type, state.depth)
-            || (options.search_type == SearchType::Final && at_depth_bound);
+        // A result only the depth bound selects claims what its depth-bound entry claims.
+        let by_bound = !selects_reachable_state(options.search_type, state.depth)
+            && options.search_type == SearchType::Final
+            && at_depth_bound;
+        let is_result = selects_reachable_state(options.search_type, state.depth) || by_bound;
         let retention = if is_result {
             match externalise_result(
                 definition,
@@ -1497,17 +1594,22 @@ fn search_graph_collecting(
                 &mut incomplete,
                 &mut observation_log,
                 observation,
+                // A start selected as a result before its step: not held, its stop stands.
+                None,
             ) {
                 Ok(Some(result)) => {
                     let (retention, held_by) = retain_state_result(
                         &mut states,
                         &mut retained,
+                        &mut incomplete,
                         fresh_counter.request(),
                         result,
+                        owed.as_ref(),
+                        by_bound,
                         options.max_results,
                         &mut pattern_bound_reached,
                     );
-                    kept.results.borrow_mut().push(held_by);
+                    kept.results.borrow_mut().extend(held_by);
                     retention
                 }
                 Ok(None) => StateRetention::Continue,
@@ -1551,12 +1653,15 @@ fn search_graph_collecting(
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(materialize_search_state(
-                with_trace(state, trace),
-                observation_head,
-                &diagnostics,
-                &observation_log,
-            )));
+            incomplete.push(depth_bound_entry(
+                materialize_search_state(
+                    with_trace(state, trace),
+                    observation_head,
+                    &diagnostics,
+                    &observation_log,
+                ),
+                owed.as_ref(),
+            ));
             continue;
         }
 
@@ -1595,6 +1700,7 @@ fn search_graph_collecting(
                     continue;
                 }
                 state.pattern = pattern;
+                let start = state.depth == 0 && is_rewritable;
                 let retention = match externalise_result(
                     definition,
                     with_trace(state, trace),
@@ -1608,17 +1714,21 @@ fn search_graph_collecting(
                     &mut incomplete,
                     &mut observation_log,
                     observation,
+                    deferred.as_deref_mut().filter(|_| start),
                 ) {
                     Ok(Some(result)) => {
                         let (retention, held_by) = retain_state_result(
                             &mut states,
                             &mut retained,
+                            &mut incomplete,
                             fresh_counter.request(),
                             result,
+                            owed.as_ref(),
+                            false,
                             options.max_results,
                             &mut pattern_bound_reached,
                         );
-                        kept.results.borrow_mut().push(held_by);
+                        kept.results.borrow_mut().extend(held_by);
                         retention
                     }
                     Ok(None) => StateRetention::Continue,
@@ -1676,6 +1786,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         applied,
                         &mut observation_log,
                         observation,
@@ -1683,7 +1794,7 @@ fn search_graph_collecting(
                 });
                 if let Some(exceeded) =
                     pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                        work.materialize(&observation_log)
+                        work.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -1706,6 +1817,7 @@ fn search_graph_collecting(
                             observation_head,
                             diagnostics.clone(),
                             state.written.clone(),
+                            owed.clone(),
                             applied,
                             &mut observation_log,
                             observation,
@@ -1726,6 +1838,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         state.pattern,
                         remainder,
                         &mut observation_log,
@@ -1738,7 +1851,7 @@ fn search_graph_collecting(
                 }
                 if let Some(exceeded) =
                     pending.breadth_exceeded(&mut incomplete, options.max_breadth, |work| {
-                        work.materialize(&observation_log)
+                        work.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -1813,7 +1926,7 @@ impl SearchFrontier {
         &mut self,
         incomplete: &mut Vec<IncompleteSearch>,
         max_breadth: Option<usize>,
-        materialize: impl FnMut(SearchWorkState) -> SearchState,
+        materialize: impl FnMut(SearchWorkState) -> (SearchState, Option<crate::rewrite::OwedCount>),
     ) -> Option<BreadthExceeded> {
         let exceeded = breadth_exceeded(&mut self.pending, incomplete, max_breadth, materialize);
         if exceeded.is_some() {
@@ -1956,6 +2069,9 @@ struct SearchWorkState {
     /// for it (`SuccessorNormalization::search_phases`); `None` for an initial state and a
     /// remainder, and where the step did none.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the state owes on kk:t400-ctor-functional's count, carried from its path's steps
+    /// ([`OwedState`]).
+    owed: OwedState,
     /// The state this one was derived from by a step, as the deduplication kept it
     /// ([`KeptState`]): the path facts of the duplicates dropped for it are on this state's path
     /// too. `None` for an initial state.
@@ -2049,7 +2165,94 @@ enum QueuedStateKind {
     Remaining(Option<UndecidedStep>),
 }
 
+/// What a queued state owes on kk:t400-ctor-functional's `constructor-term-value-count`
+/// (`rewrite::OwedCount`), as an execution's state does: what its path owed before the step that
+/// built it, and that step's rule's right side as written with its match, read beside the
+/// state's term once its normalization settles it ([`Self::settle`]). A remainder carries its
+/// state's term, so it owes what its state owed; an initial state owes nothing.
+///
+/// A step owes nothing on the count: its successors lie among the elements of the term it built
+/// under `one-value` and `at-least-one` alike. A search's result claims that the reached states
+/// that match are its pattern's elements, `=>*`, `=>+` and `=>1` results as much as `=>!` ones,
+/// and its result bound counts them as states: those claims rest on the count, and it is asked
+/// there (`retention::retain_state_result`, `retention::retain_witness`; ruling a8, which sites
+/// ask t400). A depth-bound entry reports the term its state reached, the claim a result makes,
+/// and asks too (`retention::depth_bound_entry`).
+#[derive(Clone, Default)]
+struct OwedState {
+    owed: Option<crate::rewrite::OwedCount>,
+    written: Option<crate::rewrite::WrittenSuccessor>,
+}
+
+impl OwedState {
+    /// What the successor `applied` builds from a state owing `owed` owes, before its
+    /// normalization.
+    fn after_step(owed: Option<crate::rewrite::OwedCount>, applied: &AppliedRule) -> Self {
+        Self {
+            owed,
+            written: crate::rewrite::written_successor(applied),
+        }
+    }
+
+    /// What a remainder of a state owing `owed` owes: the state's own term, no step's.
+    const fn remainder(owed: Option<crate::rewrite::OwedCount>) -> Self {
+        Self {
+            owed,
+            written: None,
+        }
+    }
+
+    /// What the state whose normalization settled `pattern` owes, `rule` the rule whose step
+    /// built it (`None` for an initial state and a remainder, which no step built)
+    /// (`rewrite::carry_owed_count`).
+    fn settle(
+        self,
+        definition: &BackendDefinition,
+        rule: Option<&crate::path_facts::ObservingRule>,
+        pattern: &Pattern,
+    ) -> Option<crate::rewrite::OwedCount> {
+        match rule {
+            Some(rule) => crate::rewrite::carry_owed_count(
+                definition,
+                self.owed,
+                pattern,
+                self.written.as_ref(),
+                &rule.unique_id,
+            ),
+            None => self.owed,
+        }
+    }
+}
+
+/// What a queued state a breadth bound leaves unexplored owes, read beside its term as the
+/// bound's entry reports it, which no normalization of the state settled
+/// (`retention::breadth_exceeded`).
+fn unexplored_owed(
+    definition: &BackendDefinition,
+    owed: OwedState,
+    rule: Option<&crate::path_facts::ObservingRule>,
+    pattern: &Pattern,
+) -> Option<crate::rewrite::OwedCount> {
+    owed.settle(definition, rule, pattern)
+}
+
 impl SearchWorkState {
+    /// [`Self::materialize`] with the count its path owes ([`unexplored_owed`]), for a breadth
+    /// bound's entry.
+    fn materialize_unexplored(
+        mut self,
+        definition: &BackendDefinition,
+        observation_log: &ObservationLog,
+    ) -> (SearchState, Option<crate::rewrite::OwedCount>) {
+        let owed = unexplored_owed(
+            definition,
+            std::mem::take(&mut self.owed),
+            self.rule.as_ref(),
+            &self.state.pattern,
+        );
+        (self.materialize(observation_log), owed)
+    }
+
     /// Take the path facts of the duplicates dropped for the state this one was derived from
     /// ([`KeptState`]) onto this state's path.
     fn inherit(&mut self) {
@@ -2085,6 +2288,10 @@ impl SearchWorkState {
 /// definedness, and term simplification conjoins its own obligations. The initial states are
 /// exactly the rewritable states at depth 0, since a successor is queued at its step's depth + 1
 /// and a step's remainder, which carries its state's term, at the step's depth as `Remaining`.
+///
+/// With `deferred`, a point either decision stopped at where the start is not refuted is held
+/// there ([`DeferredStartStop`]) instead of halting the start, and the start runs on; the run
+/// decides at its end whether any result rests on it ([`start_stops_withdrawn`]).
 fn initial_state_definedness(
     definition: &BackendDefinition,
     state: &SearchState,
@@ -2092,6 +2299,7 @@ fn initial_state_definedness(
     max_simplification_iterations: usize,
     solver: &dyn SmtSolver,
     diagnostics: &mut PathDiagnostics,
+    deferred: Option<&mut Vec<DeferredStartStop>>,
 ) -> Stoppable<Result<Option<Vec<Predicate>>, SimplificationError>> {
     if state.depth != 0 || !is_rewritable {
         return Ok(Ok(Some(Vec::new())));
@@ -2102,7 +2310,8 @@ fn initial_state_definedness(
     };
     // A point the facts' decision stopped at without raising it is polled: whether a fact is
     // refuted may differ between the readings, so the start stops there
-    // (`open_point::polled`). The definedness below polls its own.
+    // (`open_point::polled`), unless the stop is deferred. The definedness below polls its own.
+    let mark = crate::open_point::stops();
     let ((verdict, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
         crate::open_point::polled(
             || {
@@ -2116,17 +2325,59 @@ fn initial_state_definedness(
     if let FactsVerdict::Refuted = verdict? {
         return Ok(Ok(None));
     }
-    if let Some(point) = stopped {
+    let Some(deferred) = deferred else {
+        if let Some(points) = stopped {
+            return Ok(Err(SimplificationError::OpenPoint {
+                points,
+                term: state.pattern.term.clone(),
+            }));
+        }
+        let (definedness, emitted) = crate::path_facts::collect_with_diagnostics(|| {
+            initial_definedness(definition, &state.pattern, options, solver)
+        });
+        diagnostics.extend(&emitted);
+        return Ok(decided_start_definedness(definedness?, diagnostics));
+    };
+    let (definedness, emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        crate::rewrite::initial_definedness_deferrable(definition, &state.pattern, options, solver)
+    });
+    diagnostics.extend(&emitted);
+    let (definedness, definedness_stopped, unasked) = definedness?;
+    if let (InitialDefinedness::Where(open), Some(point)) =
+        (&definedness, definedness_stopped.or(stopped))
+    {
+        // Held, not recorded: the run's end raises it again where a result rests on it, by
+        // doing the run again undeferred ([`start_stops_withdrawn`]). Obligations whose
+        // decision raised the point restrict no step (`unasked`): a result keeps them only by
+        // keeping the start's term.
+        crate::open_point::withdraw_stops(mark);
+        deferred.push(DeferredStartStop {
+            term: state.pattern.term.clone(),
+            definedness: if unasked.is_empty() {
+                open.clone()
+            } else {
+                unasked
+            },
+            carried: Vec::new(),
+        });
+        diagnostics.extend(&[BackendDiagnostic::WithdrawnStartStop { points: point }]);
+    } else if let (InitialDefinedness::Unsupported(_), Some(point)) = (&definedness, stopped) {
+        // The facts' stop with no definedness to run on: the start's halt, as undeferred.
         return Ok(Err(SimplificationError::OpenPoint {
-            point,
+            points: point,
             term: state.pattern.term.clone(),
         }));
     }
-    let (definedness, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        initial_definedness(definition, &state.pattern, options, solver)
-    });
-    diagnostics.extend(&emitted);
-    Ok(match definedness? {
+    Ok(decided_start_definedness(definedness, diagnostics))
+}
+
+/// The start's decided `definedness` as [`initial_state_definedness`] gives it, its open
+/// obligations named on the start's path (`diagnostics`).
+fn decided_start_definedness(
+    definedness: InitialDefinedness,
+    diagnostics: &mut PathDiagnostics,
+) -> Result<Option<Vec<Predicate>>, SimplificationError> {
+    match definedness {
         InitialDefinedness::Undefined => Ok(None),
         InitialDefinedness::Where(definedness) => {
             if !definedness.is_empty() {
@@ -2137,7 +2388,129 @@ fn initial_state_definedness(
             Ok(Some(definedness))
         }
         InitialDefinedness::Unsupported(error) => Err(error),
-    })
+    }
+}
+
+/// A point a search's start stopped at while its own facts or definedness were decided
+/// ([`initial_state_definedness`]), held until the run's end instead of halting the start.
+///
+/// That decision only refutes: a refuted start has no instance, in every reading where the
+/// refutation holds, and a start not refuted is run on the instances where its decided
+/// definedness holds. Where the decision met a point, whether the start is defined may differ
+/// between the point's readings; a claim rests on the point only where a result can denote a
+/// state where the start denotes nothing. A result whose term is the start's denotes nothing
+/// wherever the start's term does, at each valuation, since an application denotes nothing
+/// where an argument denotes nothing; a result that carries the start's decided definedness as
+/// a condition denotes nothing where it fails. So where every result keeps the definedness one of
+/// these ways, each denotes nothing wherever the start does, in every model under every reading,
+/// and the stop is withdrawn ([`start_stops_withdrawn`]); otherwise it stands.
+/// The held point itself is named on the start's path (`BackendDiagnostic::WithdrawnStartStop`).
+#[derive(Clone, Debug)]
+pub(crate) struct DeferredStartStop {
+    /// The start's term, as its own simplification left it.
+    term: crate::term::Term,
+    /// The start's decided definedness (`InitialDefinedness::Where`), which its step's results
+    /// carry as their condition (`rewrite::SubjectDefinedness::Where`).
+    definedness: Vec<Predicate>,
+    /// The start's own constraints, where its normalization stopped and left them as written
+    /// ([`HeldStartNormalization`]): where one fails the start denotes nothing, whatever its
+    /// term, so every result must carry each of them.
+    carried: Vec<Predicate>,
+}
+
+impl DeferredStartStop {
+    /// Whether `pattern`, a result of the run, keeps the start's definedness.
+    fn kept_by(&self, pattern: &Pattern) -> bool {
+        self.carried
+            .iter()
+            .all(|constraint| pattern.constraints.contains(constraint))
+            && (pattern.term == self.term
+                || (!self.definedness.is_empty()
+                    && self
+                        .definedness
+                        .iter()
+                        .all(|obligation| pattern.constraints.contains(obligation))))
+    }
+}
+
+/// A search start's own normalization (its constraints' phase, then its term's) where the run
+/// may hold the start's stops to its end ([`DeferredStartStop`]), as a8 ruled for the start's
+/// normalization (2026-12-02, STOPPOLL-5 item 6): a point either phase stopped at without
+/// raising it is held, and decided once both have given their result
+/// ([`HeldStartNormalization::carried`]).
+///
+/// Where the normalization only carried the start (its term as written, and each of its
+/// constraints kept), its result rests on nothing the stopped work decided: every route that
+/// met the point read the stop as no information and wrote nothing from it, so the normalized
+/// start is the start itself, with at most conditions conjoined, and denotes nothing wherever the
+/// start does, in every reading. The stop is then held like a start-phase one, and withdrawn
+/// only where every result keeps the start ([`start_stops_withdrawn`]). Where the normalization
+/// rewrote the term or a constraint, which rewrite rests on the point is not recorded, so the
+/// stop stands, at depth 0, as the undeferred poll raises it (`polled_phase`).
+struct HeldStartNormalization {
+    /// The start as written, before either phase.
+    start: Pattern,
+    /// The stops before the normalization, given back where the stop is held.
+    mark: crate::open_point::StopMark,
+    /// The first stop a phase met, unraised: one point, or several together.
+    point: Option<crate::open_point::OpenPoints>,
+}
+
+impl HeldStartNormalization {
+    fn before(start: &Pattern) -> Self {
+        Self {
+            start: start.clone(),
+            mark: crate::open_point::stops(),
+            point: None,
+        }
+    }
+
+    /// The start, where its normalization carried it: `term` is its term as written and
+    /// `constraints` keeps each of its constraints. `None` where the normalization rewrote it.
+    fn carried(&self, constraints: &[Predicate], term: &crate::term::Term) -> Option<Pattern> {
+        (*term == self.start.term
+            && self
+                .start
+                .constraints
+                .iter()
+                .all(|constraint| constraints.contains(constraint)))
+        .then(|| self.start.clone())
+    }
+}
+
+/// A phase of a state's normalization, polled (`polled_phase`), or where `held` is given (a
+/// search start's own normalization, [`HeldStartNormalization`]) with a point it stopped at held
+/// there instead of raised: a refutation withdraws its stops as there, and a raised point or a
+/// failure stands as the phase's value.
+fn start_or_polled_phase<T>(
+    held: Option<&mut HeldStartNormalization>,
+    term: &crate::term::Term,
+    work: impl FnOnce() -> Stoppable<Result<T, SimplificationError>>,
+    refuted: impl FnOnce(&T) -> bool,
+) -> Stoppable<Result<T, SimplificationError>> {
+    let Some(held) = held else {
+        return polled_phase(term, work, refuted);
+    };
+    let (value, stopped) = crate::open_point::polled(
+        work,
+        |value| matches!(value, Ok(Ok(value)) if refuted(value)),
+    );
+    if let (Ok(Ok(_)), Some(point)) = (&value, stopped) {
+        held.point.get_or_insert(point);
+    }
+    value
+}
+
+/// Whether the start stops `deferred` of a run that gave `result` are withdrawn: the run is
+/// complete (no state left unexplored or stopped elsewhere, so `result.states` is every result)
+/// and every result keeps each start's definedness ([`DeferredStartStop`]). Where not, the
+/// stops stand, and the run is done again with its start stops raised.
+fn start_stops_withdrawn(result: &SearchResult, deferred: &[DeferredStartStop]) -> bool {
+    result.is_complete()
+        && result
+            .states
+            .iter()
+            .all(|state| deferred.iter().all(|stop| stop.kept_by(&state.pattern)))
 }
 
 fn materialize_search_state(
@@ -2249,6 +2622,14 @@ const fn halts(rewrite: &RewriteResult) -> bool {
 /// The externalisation's diagnostics are on the reported entry only (the result, or the
 /// incomplete entry that replaces it), not on `diagnostics`' path, which the work state that
 /// continues the search keeps: its successors are not derived from the reported copy.
+///
+/// `start` is given for the start's own result (depth 0) in a run that holds the start's stops
+/// to its end: the externalisation is the start's normalization again, which a8's ruling for
+/// the start's normalization (2026-12-02, STOPPOLL-5 item 6 (1)) covers. A point it stopped at
+/// without raising it is held there ([`DeferredStartStop`], named `WithdrawnStartStop`) and the
+/// result is the state as written (`rewrite::simplify_leaf_pattern_holding`): it carries the
+/// start's normalized pattern and rests on nothing the stopped work decided, so the stop stands
+/// only where some result of the run does not keep it ([`start_stops_withdrawn`]).
 #[allow(clippy::too_many_arguments)]
 fn externalise_result(
     definition: &BackendDefinition,
@@ -2263,9 +2644,12 @@ fn externalise_result(
     incomplete: &mut Vec<IncompleteSearch>,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
+    start: Option<&mut Vec<DeferredStartStop>>,
 ) -> Result<Option<SearchState>, StopCause> {
+    let mut held = None;
+    let holds = start.is_some();
     let (simplified, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        simplify_result_pattern(
+        simplify_result_pattern_holding(
             definition,
             &state.pattern,
             max_iterations,
@@ -2275,9 +2659,18 @@ fn externalise_result(
             Some(&mut observation),
             observation_log,
             observation_options,
+            holds.then_some(&mut held),
         )
     });
     diagnostics.extend(&emitted);
+    if let (Some(points), Some(deferred)) = (held, start) {
+        deferred.push(DeferredStartStop {
+            term: state.pattern.term.clone(),
+            definedness: Vec::new(),
+            carried: state.pattern.constraints.clone(),
+        });
+        diagnostics.extend(&[BackendDiagnostic::WithdrawnStartStop { points }]);
+    }
     match simplified {
         Ok(Ok(simplified)) if predicates_truth(&simplified.pattern.constraints) == Truth::False => {
             record_effects(effects, simplified.effects, observe);
@@ -2320,11 +2713,13 @@ fn next_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     applied: AppliedRule,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
 ) -> SearchWorkState {
     diagnostics.extend(&applied.diagnostics);
+    let owed = OwedState::after_step(owed, &applied);
     let mut observation = observation;
     for simplification in &applied.remainder_simplifications {
         observation = observation_log.append_simplification(
@@ -2354,6 +2749,7 @@ fn next_search_work_state(
         kind: QueuedStateKind::Rewritable,
         rule,
         normalization,
+        owed,
         parent: None,
     }
 }
@@ -2397,6 +2793,7 @@ fn remaining_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     before: Pattern,
     remainder: RemainderBranch,
     observation_log: &mut ObservationLog,
@@ -2425,6 +2822,7 @@ fn remaining_search_work_state(
         kind,
         rule: None,
         normalization: None,
+        owed: OwedState::remainder(owed),
         parent: None,
     }
 }
@@ -2580,6 +2978,7 @@ fn search_paths_collecting(
         kind: QueuedStateKind::Rewritable,
         rule: None,
         normalization: None,
+        owed: OwedState::default(),
     };
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
@@ -2607,7 +3006,7 @@ fn search_paths_collecting(
     if options.max_breadth == Some(0)
         && let Some(exceeded) =
             breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                path.materialize_state(&observation_log)
+                path.materialize_unexplored(definition, &observation_log)
             })
     {
         return PathSearchResult {
@@ -2810,6 +3209,10 @@ fn search_paths_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed =
+            std::mem::take(&mut path.owed).settle(definition, rule.as_ref(), &path.state.pattern);
+        path.owed = OwedState::remainder(owed);
         let defined_where = match initial_state_definedness(
             definition,
             &path.state,
@@ -2817,6 +3220,9 @@ fn search_paths_collecting(
             options.max_simplification_iterations,
             solver,
             &mut path.diagnostics,
+            // follow-up: a path search raises its start stops; deferring them needs its own
+            // end check over its witnesses.
+            None,
         ) {
             Ok(Ok(None)) => {
                 initial_bottom = true;
@@ -2844,13 +3250,17 @@ fn search_paths_collecting(
         }
 
         let at_depth_bound = path.state.depth >= options.max_depth;
-        let is_result = selects_reachable_state(options.search_type, path.state.depth)
-            || (options.search_type == SearchType::Final && at_depth_bound);
+        // A witness only the depth bound selects claims what its depth-bound entry claims.
+        let by_bound = !selects_reachable_state(options.search_type, path.state.depth)
+            && options.search_type == SearchType::Final
+            && at_depth_bound;
+        let is_result = selects_reachable_state(options.search_type, path.state.depth) || by_bound;
         let retention = is_result.then(|| {
             retain_witness(
                 definition,
                 &mut witnesses,
                 &path,
+                by_bound,
                 &options,
                 solver,
                 &mut effects,
@@ -2892,14 +3302,17 @@ fn search_paths_collecting(
                     Remaining::Exhausted(_) => {}
                 }
             }
-            Some(WitnessRetention::Continue) | None => {}
+            // The witness's open claim is reported; the path's extensions can still be explored.
+            Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
         }
         if options.search_type == SearchType::One && path.state.depth == 1 {
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(
+            let owed = path.owed.owed.clone();
+            incomplete.push(depth_bound_entry(
                 path.materialize_state(&observation_log),
+                owed.as_ref(),
             ));
             continue;
         }
@@ -2933,6 +3346,7 @@ fn search_paths_collecting(
                         definition,
                         &mut witnesses,
                         &path,
+                        false,
                         &options,
                         solver,
                         &mut effects,
@@ -2957,7 +3371,7 @@ fn search_paths_collecting(
                         }
                         Remaining::Exhausted(_) => {}
                     },
-                    Some(WitnessRetention::Continue) | None => {}
+                    Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
                 }
             }
             RewriteResult::Trivial(_, _) | RewriteResult::Vacuous(_) => {}
@@ -2992,7 +3406,7 @@ fn search_paths_collecting(
                 ));
                 if let Some(exceeded) =
                     breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                        path.materialize_state(&observation_log)
+                        path.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -3032,7 +3446,7 @@ fn search_paths_collecting(
                 }
                 if let Some(exceeded) =
                     breadth_exceeded(&mut pending, &mut incomplete, options.max_breadth, |path| {
-                        path.materialize_state(&observation_log)
+                        path.materialize_unexplored(definition, &observation_log)
                     })
                 {
                     break SearchEnd::BreadthBound(exceeded);
@@ -3075,9 +3489,27 @@ struct PathSearchState {
     rule: Option<crate::path_facts::ObservingRule>,
     /// The step's normalization of this state, as for `SearchWorkState::normalization`.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the path's state owes, as for `SearchWorkState::owed`.
+    owed: OwedState,
 }
 
 impl PathSearchState {
+    /// [`Self::materialize_state`] with the count its path owes ([`unexplored_owed`]), for a
+    /// breadth bound's entry.
+    fn materialize_unexplored(
+        mut self,
+        definition: &BackendDefinition,
+        observation_log: &ObservationLog,
+    ) -> (SearchState, Option<crate::rewrite::OwedCount>) {
+        let owed = unexplored_owed(
+            definition,
+            std::mem::take(&mut self.owed),
+            self.rule.as_ref(),
+            &self.state.pattern,
+        );
+        (self.materialize_state(observation_log), owed)
+    }
+
     fn materialize_state(self, observation_log: &ObservationLog) -> SearchState {
         materialize_search_state(
             with_trace(self.state, self.trace),
@@ -3115,6 +3547,7 @@ fn next_path_state(
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
     path.normalization = applied.normalized.0.clone();
+    path.owed = OwedState::after_step(path.owed.owed.take(), &applied);
     let written = std::mem::take(&mut path.state.written);
     path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
@@ -3147,6 +3580,7 @@ fn remaining_path_state(
     path.kind = kind;
     path.rule = None;
     path.normalization = None;
+    path.owed = OwedState::remainder(path.owed.owed.take());
     path
 }
 
@@ -3414,6 +3848,9 @@ fn search_pattern_using(
             observation,
             |_| {},
             &mut collect_match,
+            // follow-up: a pattern search raises its start stops; its matches are collected as
+            // they are found, so holding them needs the end check to drop them too.
+            None,
         )
     });
     // A result's path facts may grow after its match was taken: a duplicate dropped later for
@@ -3629,13 +4066,10 @@ fn match_search_result(
     // readings, so the state's match states no solution and is left undecided at the point.
     // No way matching, reached all the same, holds in every reading.
     //
-    // over-stop: a way decided apart from the stopped work is dropped with the rest, since which
-    // ways rest on it is not tracked. It is conservative: the state is left undecided, never
-    // a solution or a non-solution the readings may part on, at the cost of solutions that
-    // hold in every reading. No probe pins it yet: in the probes tried, the other way rested on
-    // a reading of its own (a constructor key's apartness, a solver's sort encoding).
-    // follow-up: poll each way's condition on its own (`match_condition`), dropping only the
-    // ways that rest on a stop.
+    // Each way's own condition is polled on its own (`way_polled`): a way that rests on a stop is
+    // undecided at its point, and the other ways stand. What is polled here is left of the work
+    // that decides which ways there are (the term match, the collection placements): every way
+    // rests on it, so a stop there leaves the whole match undecided.
     let ((found, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
         crate::open_point::polled(
             || {
@@ -3659,7 +4093,7 @@ fn match_search_result(
             matches: Vec::new(),
             undecided: Some(PatternMatchError::Simplification(
                 SimplificationError::OpenPoint {
-                    point,
+                    points: point,
                     term: subject.term.clone(),
                 },
             )),
@@ -3844,7 +4278,10 @@ fn match_pattern_with_variables(
     };
     let mut matches = Vec::with_capacity(substitutions.len());
     for substitution in substitutions {
-        match match_condition(
+        // Where each decided way stands by itself (`Ways::Decided`), each way's stops are
+        // polled on their own (`way_polled`), so a way decided apart from a stop is kept.
+        let mark = (ways == Ways::Decided).then(crate::open_point::stops);
+        let condition = match_condition(
             definition,
             target,
             subject,
@@ -3854,7 +4291,12 @@ fn match_pattern_with_variables(
             solver,
             retain_unknown,
             subject_facts,
-        )? {
+        )?;
+        let condition = match mark {
+            Some(mark) => way_polled(condition, mark, subject),
+            None => condition,
+        };
+        match condition {
             Ok(Some(found)) => {
                 let unconditional = found.constraints.is_empty();
                 matches.push(found);
@@ -3870,6 +4312,37 @@ fn match_pattern_with_variables(
         }
     }
     Ok(PatternMatches { matches, undecided })
+}
+
+/// The outcome of one way of a match, `condition`, with the stops its work recorded since
+/// `mark` polled: a way whose condition the work decided while a point it met was read as
+/// undecided (a definedness fold, a solver's domain, an apartness not taken) may hold or fail
+/// differently between the point's readings, so it is undecided at the point, an
+/// `open(<parameter>)` cause naming `subject`'s term, and is no match. A way refuted all the
+/// same (no instance) is refuted in every reading, as a rule attempt's refutation is. Either way
+/// the way's stops are withdrawn: the cause carries the point, and the other ways, whose own
+/// work met none, rest on nothing it decided.
+fn way_polled(
+    condition: Result<Option<PatternMatch>, PatternMatchError>,
+    mark: crate::open_point::StopMark,
+    subject: &Pattern,
+) -> Result<Option<PatternMatch>, PatternMatchError> {
+    match (condition, crate::open_point::stopped_since(&mark)) {
+        (condition, None) => condition,
+        (Ok(None), Some(_)) => {
+            crate::open_point::withdraw_stops(mark);
+            Ok(None)
+        }
+        (_, Some(points)) => {
+            crate::open_point::withdraw_stops(mark);
+            Err(PatternMatchError::Simplification(
+                SimplificationError::OpenPoint {
+                    points,
+                    term: subject.term.clone(),
+                },
+            ))
+        }
+    }
 }
 
 /// What a match condition says of the facts of its subject: the definedness of the subject's
@@ -5201,10 +5674,10 @@ mod tests {
             prop_assert!(names(&bounded).is_subset(&selected_names));
             for marker in &bounded.incomplete {
                 match marker {
-                    IncompleteSearch::DepthBound(state) => {
+                    IncompleteSearch::DepthBound { state, .. } => {
                         prop_assert!(closure_names.contains(&state_name(state)));
                     }
-                    IncompleteSearch::BreadthBound(states) => {
+                    IncompleteSearch::BreadthBound { states, .. } => {
                         for state in states {
                             prop_assert!(closure_names.contains(&state_name(state)));
                         }
@@ -5355,6 +5828,7 @@ mod tests {
                 retained += 1;
                 retained == 2
             },
+            None,
         );
 
         assert_eq!(pattern_result.matches.len(), 2);
@@ -5929,7 +6403,7 @@ mod tests {
                 .states
                 .iter()
                 .chain(states.incomplete.iter().filter_map(|entry| match entry {
-                    IncompleteSearch::DepthBound(state) => Some(state),
+                    IncompleteSearch::DepthBound { state, .. } => Some(state),
                     _ => None,
                 }))
                 .collect::<Vec<_>>();
@@ -5968,8 +6442,10 @@ mod tests {
             result.states.iter_mut().for_each(clear);
             for entry in &mut result.incomplete {
                 match entry {
-                    IncompleteSearch::BreadthBound(states) => states.iter_mut().for_each(clear),
-                    IncompleteSearch::DepthBound(state)
+                    IncompleteSearch::BreadthBound { states, .. } => {
+                        states.iter_mut().for_each(clear)
+                    }
+                    IncompleteSearch::DepthBound { state, .. }
                     | IncompleteSearch::Indeterminate { state, .. }
                     | IncompleteSearch::Stopped { state, .. }
                     | IncompleteSearch::Simplification { state, .. }
@@ -6230,6 +6706,7 @@ mod tests {
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let mut frontier = SearchFrontier::with_capacity(4);
@@ -6328,7 +6805,7 @@ mod tests {
         assert!(
             matches!(
                 result.incomplete.as_slice(),
-                [IncompleteSearch::DepthBound(_)]
+                [IncompleteSearch::DepthBound { .. }]
             ),
             "{:?}",
             result.incomplete
@@ -6628,7 +7105,12 @@ mod tests {
         );
 
         assert!(result.states.is_empty());
-        let [IncompleteSearch::BreadthBound(frontier)] = result.incomplete.as_slice() else {
+        let [
+            IncompleteSearch::BreadthBound {
+                states: frontier, ..
+            },
+        ] = result.incomplete.as_slice()
+        else {
             panic!(
                 "expected a breadth-bound frontier, found {:?}",
                 result.incomplete
@@ -6664,7 +7146,12 @@ mod tests {
         );
 
         assert!(result.states.is_empty());
-        let [IncompleteSearch::BreadthBound(frontier)] = result.incomplete.as_slice() else {
+        let [
+            IncompleteSearch::BreadthBound {
+                states: frontier, ..
+            },
+        ] = result.incomplete.as_slice()
+        else {
             panic!(
                 "expected a breadth-bound frontier, found {:?}",
                 result.incomplete
@@ -6704,7 +7191,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );
@@ -6731,7 +7218,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );
@@ -6753,7 +7240,7 @@ mod tests {
         assert_eq!(names(&result), BTreeSet::from(["initial".into()]));
         assert!(matches!(
             result.incomplete.as_slice(),
-            [IncompleteSearch::DepthBound(state)] if state.depth == 0
+            [IncompleteSearch::DepthBound { state, .. }] if state.depth == 0
         ));
     }
 
@@ -6779,7 +7266,7 @@ mod tests {
                 result
                     .incomplete
                     .iter()
-                    .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                    .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                     .count(),
                 1,
                 "depth {max_depth}"
@@ -6804,7 +7291,7 @@ mod tests {
         assert_eq!(names(&result), BTreeSet::from(["initial".into()]));
         assert!(matches!(
             result.incomplete.as_slice(),
-            [IncompleteSearch::DepthBound(_)]
+            [IncompleteSearch::DepthBound { .. }]
         ));
     }
 
@@ -6863,7 +7350,7 @@ mod tests {
             .incomplete
             .iter()
             .map(|entry| match entry {
-                IncompleteSearch::DepthBound(state) => &state.pattern.term,
+                IncompleteSearch::DepthBound { state, .. } => &state.pattern.term,
                 other => panic!("expected a depth-bound report, found {other:?}"),
             })
             .collect::<Vec<_>>();
@@ -6921,7 +7408,7 @@ mod tests {
             result
                 .incomplete
                 .iter()
-                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+                .filter(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
                 .count(),
             2
         );
@@ -6992,13 +7479,43 @@ mod tests {
         assert!(matches.iter().all(|found| found.constraints.is_empty()));
     }
 
-    /// `initial` is apart from `final1` and `final2` by `constructor{}()` alone (no sentence of
-    /// [`definition`] states it), so the alternatives are refuted in a default scope, which
-    /// records kk:t396's `constructors-unless-equated`.
+    /// `initial` is apart from `final1` and `final2` in every reading of
+    /// kk:t396-ctor-attribute-alone: no sentence of [`definition`] equates those constructors
+    /// (t396 (4)), so the alternatives are refuted reading nothing. The contrast is the cause:
+    /// against `cell(final2, final2)`, `cell` carrying `unit{}()`, the default
+    /// `constructors-unless-equated` states no no confusion (t396 (11), ruling a8), so the
+    /// alternative is left undecided after a default scope records that reading.
     #[test]
     fn disjunction_matching_returns_top_only_for_an_exact_alternative() {
+        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, ReadingMode, ReadingScope};
+        let unit_cell = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module SEARCH
+                    sort SortS{} []
+                    symbol initial{}() : SortS{} [constructor{}()]
+                    symbol final1{}() : SortS{} [constructor{}()]
+                    symbol final2{}() : SortS{} [constructor{}()]
+                    symbol cell{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(final1{}())]
+                endmodule []"#,
+            )
+            .expect("definition should parse"),
+            "SEARCH",
+        )
+        .expect("definition should internalize");
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let found = match_disjunction(
+                &unit_cell,
+                &initial(&unit_cell),
+                &[pattern(&unit_cell, "cell{}(final2{}(), final2{}())")],
+            )
+            .expect("no stop is armed");
+            assert!(found.is_err(), "{found:?}");
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
         let definition = definition();
-        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        let scope = ReadingScope::enter(ReadingMode::Default);
         let target = initial(&definition);
         let absent = [
             pattern(&definition, "final1{}()"),
@@ -7021,10 +7538,7 @@ mod tests {
                 constraints: Vec::new(),
             }]
         );
-        assert_eq!(
-            scope.readings(),
-            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]
-        );
+        assert!(scope.readings().is_empty(), "{:?}", scope.readings());
     }
 
     #[test]

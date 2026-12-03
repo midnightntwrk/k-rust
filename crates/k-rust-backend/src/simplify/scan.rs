@@ -302,7 +302,7 @@ fn note_tie(
                 == crate::open_point::Answer::Open
             {
                 return Err(super::SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: term.clone(),
                 }
                 .into());
@@ -792,7 +792,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     match crate::open_point::answer(point, &[reading]) {
                         crate::open_point::Answer::Open => {
                             return Err(super::SimplificationError::OpenPoint {
-                                point,
+                                points: point.into(),
                                 term: term.clone(),
                             }
                             .into());
@@ -850,7 +850,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                         match crate::open_point::answer(point, &readings) {
                             crate::open_point::Answer::Open => {
                                 return Err(super::SimplificationError::OpenPoint {
-                                    point,
+                                    points: point.into(),
                                     term: term.clone(),
                                 }
                                 .into());

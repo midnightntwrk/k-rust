@@ -13,8 +13,13 @@
 //! - `started`: the claim the worker proves next (`claim`, its label);
 //! - `finished`: that claim's label (`claim`) and `verdict`, `dependent: true` when its proof
 //!   evaluated a provided hook ([`ProofReport::depends_on_provided_hooks`]; absent otherwise),
-//!   its `report` (a `krs-exec/9` proof report) when the output is JSON, the `text` the text
-//!   outputs print for it and the `warnings` its prints raised;
+//!   `reads: true` and `together: true` when its report holds what makes a proof document one of
+//!   a version of its own ([`ProofVersion`]; each absent otherwise),
+//!   its `report` (a claim's proof report, as [`ProofReport`] serializes) when the output is JSON,
+//!   the `text` the text outputs print for it and the `warnings` its prints raised. A `finished`
+//!   event whose `together` disagrees with its report's own `open_together` is refused: the
+//!   document the supervisor writes would name a version its report is not of
+//!   ([`ProofVersion::stops_open_together_in`]);
 //! - `end`: every selected claim finished and the worker's checks passed.
 //!
 //! A report's leaves are KAST JSON, which nests about two levels per term level, so a report can
@@ -45,10 +50,7 @@ use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader, Write};
 use std::process::{Command, ExitStatus, Stdio};
 
-use krs_exec::{
-    ClaimInfo, Crash, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, ProofReport, SolverReport,
-    Verdict,
-};
+use krs_exec::{ClaimInfo, Crash, ProofReport, ProofVersion, SolverReport, Verdict};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -78,9 +80,9 @@ pub(super) struct ProveOutput<'a> {
     claims: usize,
     /// The [`exit_status::join`] of the finished claims' statuses ([`verdict_status`]).
     status: i32,
-    /// Whether a finished claim's report has a `reading_mode`: the batch's JSON document and
-    /// summary line are then of [`PROVE_REPORT_SCHEMA_READINGS`].
-    reads: bool,
+    /// What the finished claims' reports hold of a proof document's version, joined
+    /// ([`ProofVersion`]): the batch's JSON document and summary line are of its schema.
+    version: ProofVersion,
 }
 
 impl<'a> ProveOutput<'a> {
@@ -102,7 +104,7 @@ impl<'a> ProveOutput<'a> {
             verdicts: BTreeMap::new(),
             claims: 0,
             status: exit_status::YES,
-            reads: false,
+            version: ProofVersion::default(),
         }
     }
 
@@ -117,10 +119,11 @@ impl<'a> ProveOutput<'a> {
     }
 
     /// A claim's proof ended with `verdict`: `report` is its serialized report (needed only when
-    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `reads`
-    /// whether its report has a `reading_mode` (its proof took a reading or stopped at a step depending on a parameter, so a
-    /// JSON document holding it is of a readings version, [`krs_exec::prove_report_schema`]),
-    /// `text` what the text outputs print for it, `warnings` what its prints raised.
+    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook,
+    /// `version` what its report holds of a proof document's version ([`ProofVersion::of`]: a
+    /// `reading_mode`, and a leaf stopped at several parameters together, each of which makes a
+    /// JSON document holding it one of a version of its own), `text` what the text outputs print
+    /// for it, `warnings` what its prints raised.
     ///
     /// Under `--require-implementation-independent` a dependent claim is a finding
     /// ([`exit_status::NO`]), whatever its verdict: its verdict holds for the functions its
@@ -130,11 +133,11 @@ impl<'a> ProveOutput<'a> {
         report: Option<Box<RawValue>>,
         verdict: Verdict,
         dependent: bool,
-        reads: bool,
+        version: ProofVersion,
         text: &str,
         warnings: &str,
     ) -> std::io::Result<()> {
-        self.reads |= reads;
+        self.version = self.version.join(version);
         self.claims += 1;
         *self.verdicts.entry(verdict.as_str()).or_default() += 1;
         self.status = exit_status::join(self.status, verdict_status(verdict));
@@ -157,11 +160,7 @@ impl<'a> ProveOutput<'a> {
                 let report = report()?;
                 let line = Line {
                     proof: &report,
-                    schema: if reads {
-                        PROVE_REPORT_SCHEMA_READINGS
-                    } else {
-                        PROVE_REPORT_SCHEMA
-                    },
+                    schema: version.schema(),
                 };
                 serde_json::to_writer(&mut *self.stdout, &line)?;
                 writeln!(self.stdout)?;
@@ -188,7 +187,14 @@ impl<'a> ProveOutput<'a> {
             .wants_report()
             .then(|| serialize_report(report))
             .transpose()?;
-        self.finished(value, Verdict::Crashed, false, false, &text, "")
+        self.finished(
+            value,
+            Verdict::Crashed,
+            false,
+            ProofVersion::default(),
+            &text,
+            "",
+        )
     }
 
     /// Print what follows the last claim, and return the batch's exit status, the
@@ -202,11 +208,7 @@ impl<'a> ProveOutput<'a> {
             count(Verdict::Crashed),
             count(Verdict::Timeout),
         );
-        let schema = if self.reads {
-            PROVE_REPORT_SCHEMA_READINGS
-        } else {
-            PROVE_REPORT_SCHEMA
-        };
+        let schema = self.version.schema();
         match self.output {
             TermOutput::Json => {
                 // The keys in the order a `serde_json::Value` object keeps them.
@@ -337,7 +339,8 @@ pub(super) fn send_finished(
             claim: Some(report.claim.clone()),
             verdict: Some(report.verdict),
             dependent: report.depends_on_provided_hooks(),
-            reads: report.reading_mode.is_some(),
+            reads: ProofVersion::of(report).reads,
+            together: ProofVersion::of(report).together,
             report: serialized,
             text: Some(text.to_owned()),
             warnings: Some(warnings.to_owned()),
@@ -647,6 +650,10 @@ struct Event {
     /// readings version.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reads: bool,
+    /// Whether a leaf of the claim's proof stopped at several parameters together
+    /// ([`ProofReport::stops_open_together`]), so its document is of a version of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    together: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     report: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -667,6 +674,7 @@ impl Event {
             verdict: None,
             dependent: false,
             reads: false,
+            together: false,
             report: None,
             text: None,
             warnings: None,
@@ -735,12 +743,32 @@ fn event(
             if printed.wants_report() && event.report.is_none() {
                 return Err(malformed("a finish without its report"));
             }
+            // The document's version follows its report: a report that names a set of
+            // parameters a leaf stopped at together is of `krs-exec/19`, and one that names none
+            // is not, whatever the event says.
+            if let Some(report) = &event.report {
+                let together =
+                    ProofVersion::stops_open_together_in(report.get()).map_err(|error| {
+                        malformed(&format!("a finish whose report does not parse ({error})"))
+                    })?;
+                if together != event.together {
+                    return Err(malformed(&format!(
+                        "a finish whose `together` ({}) disagrees with its report, which {} \
+                         parameters a leaf stopped at together",
+                        event.together,
+                        if together { "names" } else { "names no" }
+                    )));
+                }
+            }
             printed
                 .finished(
                     event.report,
                     verdict,
                     event.dependent,
-                    event.reads,
+                    ProofVersion {
+                        reads: event.reads,
+                        together: event.together,
+                    },
                     event.text.as_deref().unwrap_or_default(),
                     event.warnings.as_deref().unwrap_or_default(),
                 )
@@ -788,7 +816,7 @@ mod tests {
         }
     }
 
-    use super::{Ended, ProveOutput, Stop, Verdict, event, exit_status};
+    use super::{Ended, ProofVersion, ProveOutput, Stop, Verdict, event, exit_status};
     use crate::command::exec::TermOutput;
     use std::collections::BTreeSet;
     use std::process::ExitStatus;
@@ -823,7 +851,7 @@ mod tests {
                     None,
                     Verdict::Proven,
                     dependent,
-                    false,
+                    ProofVersion::default(),
                     "SPEC.c: proven\n",
                     "",
                 )
@@ -885,6 +913,137 @@ mod tests {
             String::from_utf8(stdout).unwrap(),
             format!("{{\"proof\":{report},\"schema\":\"krs-exec/9\"}}\n")
         );
+    }
+
+    /// The serialized report of an `indeterminate` claim `SPEC.deep` with no leaves: plain, one
+    /// that stopped at one parameter (its `open_points` and `reading_mode`), or one a leaf of
+    /// which stopped at two together (its `open_together` and `reading_mode`).
+    fn stopped_report(stop: &str) -> String {
+        const MODE: &str = r#""reading_mode":{"mode":"strict","registry_sha256":"0"}"#;
+        match stop {
+            "one" => format!(
+                r#"{{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate","open_points":["int-pow-negative"],{MODE}}}"#
+            ),
+            "together" => format!(
+                r#"{{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate","open_together":[["overload-uncovered-arguments","int-pow-negative"]],{MODE}}}"#
+            ),
+            _ => r#"{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate"}"#.to_owned(),
+        }
+    }
+
+    /// A worker's `finished` event of `SPEC.deep` with the event members `members` and the
+    /// report `report`.
+    fn finished_line(members: &str, report: &str) -> String {
+        format!(
+            r#"{{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate"{members},"report":{report},"text":"","warnings":""}}"#
+        )
+    }
+
+    /// A worker's `finished` event says what of a proof document's version its claim's report
+    /// holds (`reads`, `together`), and the supervisor names that version: a claim one of whose
+    /// leaves stopped at several parameters together is of `krs-exec/19`, one that only read or
+    /// stopped at one parameter of `krs-exec/13`, one that did neither of `krs-exec/9`. Under
+    /// `--output json` the closed batch is one document of that version holding the report
+    /// unchanged; under `--output jsonl` the claim's line and the summary line are both of it.
+    #[test]
+    fn a_finished_claim_s_version_crosses_from_the_worker() {
+        let solver = krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT);
+        let solver_json = serde_json::to_string(&solver).unwrap();
+        let printed = |output: TermOutput, line: &str| {
+            let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+            let mut printed =
+                ProveOutput::new(output, false, solver.clone(), &mut stdout, &mut stderr);
+            let (mut done, mut ended) = (BTreeSet::new(), ended());
+            assert!(event(line, &mut printed, &mut done, &mut ended).is_ok());
+            assert_eq!(printed.close().unwrap(), exit_status::UNANSWERED);
+            String::from_utf8(stdout).unwrap()
+        };
+        for (members, stop, schema) in [
+            ("", "none", "krs-exec/9"),
+            (r#","reads":true"#, "one", "krs-exec/13"),
+            (
+                r#","reads":true,"together":true"#,
+                "together",
+                krs_exec::PROVE_REPORT_SCHEMA_OPEN_TOGETHER,
+            ),
+        ] {
+            let report = stopped_report(stop);
+            let line = finished_line(members, &report);
+            assert_eq!(
+                printed(TermOutput::Json, &line),
+                format!(r#"{{"prove":[{report}],"schema":"{schema}","solver":{solver_json}}}"#)
+                    + "\n",
+                "{stop}"
+            );
+            let lines = printed(TermOutput::JsonLines, &line);
+            let lines: Vec<&str> = lines.lines().collect();
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            assert_eq!(
+                lines[0],
+                format!(r#"{{"proof":{report},"schema":"{schema}"}}"#)
+            );
+            let summary: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
+            assert_eq!(summary["schema"], schema, "{stop}");
+            assert_eq!(summary["summary"]["claims"], 1, "{stop}");
+            assert_eq!(summary["summary"]["verdicts"]["indeterminate"], 1, "{stop}");
+        }
+        // The worker's side writes them from the report.
+        assert_eq!(
+            ProofVersion {
+                reads: true,
+                together: true
+            }
+            .join(ProofVersion::default())
+            .schema(),
+            krs_exec::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
+        );
+    }
+
+    /// The supervisor does not take the worker's word for a document's version: a `finished`
+    /// event whose `together` disagrees with its report's own `open_together`, either way, is an
+    /// error of the batch, and the claim is not counted finished. The events that agree (above,
+    /// `a_finished_claim_s_version_crosses_from_the_worker`) differ from these only in that
+    /// member. A finish with no report (a text output) has no document to disagree with.
+    #[test]
+    fn a_finish_whose_together_disagrees_with_its_report_is_refused() {
+        for (members, stop) in [
+            (r#","reads":true,"together":true"#, "one"),
+            (r#","together":true"#, "none"),
+            (r#","reads":true"#, "together"),
+        ] {
+            for output in [TermOutput::Json, TermOutput::JsonLines] {
+                let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+                let mut printed = ProveOutput::new(
+                    output,
+                    false,
+                    krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+                    &mut stdout,
+                    &mut stderr,
+                );
+                let (mut done, mut ended) = (BTreeSet::new(), ended());
+                let line = finished_line(members, &stopped_report(stop));
+                let outcome = event(&line, &mut printed, &mut done, &mut ended);
+                assert!(
+                    matches!(&outcome, Err(Stop::Error(message)) if message.contains("disagrees with its report")),
+                    "{stop}: {members}"
+                );
+                assert!(done.is_empty() && ended.finished == 0, "{stop}: {members}");
+                drop(printed);
+                assert!(stdout.is_empty(), "{stop}: {members}");
+            }
+        }
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let mut printed = ProveOutput::new(
+            TermOutput::Pretty,
+            false,
+            krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+            &mut stdout,
+            &mut stderr,
+        );
+        let (mut done, mut ended) = (BTreeSet::new(), ended());
+        let line = r#"{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate","reads":true,"together":true,"text":"SPEC.deep: indeterminate\n","warnings":""}"#;
+        assert!(event(line, &mut printed, &mut done, &mut ended).is_ok());
+        assert_eq!(ended.finished, 1);
     }
 
     /// A line that begins as an event and does not parse fails the batch instead of being taken

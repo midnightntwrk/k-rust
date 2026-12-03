@@ -21,12 +21,13 @@ triangle), so FINCOUNT's count of pairwise apart elements, which reads only cons
 value, does not reach it in any case. No sentence reads an attribute or a convention, so no open
 point bears: the end is nomodel("kk:t405-hook-attribute"), the settled entry whose carrier the
 written sentences meet.
-What kore.k reaches. Its test of a written apart pair at a sort hooked BOOL.Bool or MINT.MInt
-(section 3, finApartOpen, read at modelOf before any step) answers the ticket
-KK-NOMODEL-FINITE-APART, never a value: kore.k decides no graph of written apart pairs (an odd
-cycle at Bool, a graph needing more than 2^N colours at MInt{N}). Before FINFOLLOW (kore.k at
-b5afb1654a, measured) the run answered go's finals, an end of a theory with no model. FLOW.toml's
-expectation waiver records the ticket.
+What kore.k reaches. Since FINCARRIER (rule t405-bool-odd-cycle-no-model, finOddNoModel, one of
+modelOf's whole-text checks) the graph of valued symbols at a sort hooked BOOL.Bool, joined where
+apart, is two-coloured, and an odd cycle answers nomodel("kk:t405-hook-attribute"), the end. From
+FINFOLLOW to FINCARRIER its test of a written apart pair at such a sort (finApartOpen) answered the
+ticket KK-NOMODEL-FINITE-APART, never a value; it still does at MINT.MInt and at a Bool graph with
+no odd cycle. Before FINFOLLOW (kore.k at b5afb1654a, measured) the run answered go's finals, an
+end of a theory with no model.
 '''
 
 [[end]]

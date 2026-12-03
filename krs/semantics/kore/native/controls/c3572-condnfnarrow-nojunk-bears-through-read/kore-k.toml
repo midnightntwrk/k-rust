@@ -29,17 +29,19 @@
 #   other sentence, and there k(b) is final. So the sentence decides the fact, although it applies none
 #   of k, a and b and is written at D, a sort of none of their terms, and D has a base (d1, a valued
 #   nullary symbol): it bears through the count it puts on D, carried by p's read equalities.
-#   What kore.k does here. kore.k reads p's equalities and not the no-junk sentence. Rule
-#   [t423-condnf-nojunk-apart] sets a no-junk sentence aside only where it meets nothing of the fact's
-#   element closure; p(d1) = k(a) applies k and a, so it brings p, d1 and D in, the sentence at D meets
-#   it, stays in the gate's List, and meets [t423-condnf-closure]'s set as well ([t423-condnf-unread]):
-#   the ticket stands, kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's
-#   waiver). Since CONDNFNARROW2, d2, a symbol at D, is no generator of the sentence, so rule
-#   [t423-condnf-nojunk-count] holds it as bearing whatever the closure. The mutation written for this
-#   control, t423-condnf-nojunk-own-sorts-taken (the closure left unclosed over the read sentences),
-#   answered the ticket here as kore.k does once that rule held the sentence (CONDNFNARROW2, measured),
-#   and k-rust-a8's ruling of 2026-12-01 retired it from MUTATIONS.toml. The control stays as the pin of
-#   the end {c}.
+#   What kore.k does here. Since FORCEDEQ kore.k derives the argument above: the no-junk sentence with
+#   d1's one value makes d2 and d1 one set (rule [forcedeq-nojunk-one]), p's written equalities are
+#   read as one set each (rule [forcedeq-written]), and the congruence closure carries d1 = d2 through
+#   p to k(a) = k(b) (rule [forcedeq-congruence]); rule [forcedeq-meet] then takes k(b), which has one
+#   value (k's and b's one-value axioms), as k(a)'s element at the match, so no split is asked and the
+#   answer is {c}. Before FORCEDEQ kore.k read p's equalities and not the no-junk sentence, which its
+#   split gate held as bearing (rules [t423-condnf-nojunk-apart], [t423-condnf-nojunk-count],
+#   [t423-condnf-closure] and [t423-condnf-unread]), and answered the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml waiver. The mutations forcedeq-meet-dropped,
+#   forcedeq-nojunk-one-dropped, forcedeq-written-dropped and forcedeq-congruence-dropped move this
+#   control back to that ticket. The mutation t423-condnf-nojunk-own-sorts-taken (the closure left
+#   unclosed over the read sentences) answered the ticket here as kore.k did, and k-rust-a8's ruling of
+#   2026-12-01 retired it from MUTATIONS.toml.
 
 [inputs]
 DEF = { "$file" = "c3572-condnfnarrow-nojunk-bears-through-read.kore" }

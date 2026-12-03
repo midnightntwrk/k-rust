@@ -8885,7 +8885,7 @@ mod tests {
         };
         let stopped_at = |result: &HookResult<BuiltinResult>| match result {
             Err(Unwind::Fail(error)) => match &**error {
-                BuiltinError::OpenPoint { point, .. } => Some(*point),
+                BuiltinError::OpenPoint { points, .. } => Some(*points),
                 _ => None,
             },
             _ => None,
@@ -8893,14 +8893,14 @@ mod tests {
         let (result, opened) = run(Totality::RestsOnFunctionalAttribute);
         assert_eq!(
             stopped_at(&result),
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
             "{result:?}"
         );
-        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING));
+        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()));
         let (result, _) = run(Totality::Stated(false));
         assert_eq!(
             stopped_at(&result),
-            Some(OpenPoint::RANDOM_AND_UUID_RESULTS),
+            Some(OpenPoint::RANDOM_AND_UUID_RESULTS.into()),
             "{result:?}"
         );
         let (result, opened) = run(Totality::Stated(true));
