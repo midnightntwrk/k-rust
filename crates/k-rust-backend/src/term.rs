@@ -397,6 +397,7 @@ impl ConstructorCountAsks {
     /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
     /// `functional-axiom`, a reading of another parameter, alone or as one of a pair (a pair's
     /// count may rest on `functional-axiom`, which is not `one-value`'s).
+    #[cfg(feature = "z3")]
     #[must_use]
     pub(crate) fn owes_one_value_alone(self) -> bool {
         let WrittenSelectedCount {

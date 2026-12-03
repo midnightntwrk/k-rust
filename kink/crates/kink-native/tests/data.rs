@@ -871,6 +871,9 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// else hook-carries or one opaque `\ceil`), `ceil_term_node` by that same step, `products_of` and
 /// `products_field` by CAPB23 (each field reads only the rows at its own instantiation; only
 /// declines were removed). The probes answer as before.
+/// Then `ground_defined` by FNEQ-2 (a8c970f25a): an owed obligation over a function application
+/// splits over that function's equations where the split is exhaustive, each case owing what its
+/// equation's right side owes. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1145,7 +1148,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "38d20a9b8c0cf3d8548fc5730cdbc6d23cfe3f7179502e12b30e27eebc88b2e2"
+                "b04e64f080374257697d4163dfef2434dde6c1eca18b772da65bf84c2ab97994"
             ),
             (
                 "only_top",

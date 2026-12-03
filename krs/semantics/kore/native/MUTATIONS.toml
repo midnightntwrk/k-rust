@@ -499,8 +499,8 @@ id = "inj-subsort-required"
 misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
-  replace = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
+  find = "=> withCheck(declSort(names(So, Sy), Sy:Map [ F ] orDefault F, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
+  replace = "=> withCheck(declSort(names(So, Sy), Sy:Map [ F ] orDefault F, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
 
 # equals-axiom-refused is retired (KDRENAME4; k-rust-a8's ruling 2 of 2026-11-30). It read an
 #   \equals pattern as a construct this definition does not read, so a text that writes one was
@@ -4899,8 +4899,8 @@ id = "lhs-top-matches-nothing"
 misunderstanding = "A probe, no reading: \\top at a term position of a left side is read as holding no element, so a left side under which it stands matches no configuration. No sentence states it and no implementation reads it; against kk:t124-rule-lhs-top [ruling] and reason (2): \\top is \\exists x. x and denotes the whole carrier of its sort (introduction-to-matching-logic.tex:679, 737-741), so c(\\top) holds c(x) for every x. The edit is match's \\top rule (rule t124-lhs-top-match, kore.k section 4), which answers apart. native/controls/c705-lhs-top-step kills it (c(\\top) => r at c(b): {r}; taken, c(b) is final, {c(b)}). c706-lhs-top-and-apart does not: its conjunction is apart either way"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)'''
-  replace = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => apart'''
+  find = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => matched(.Map)'''
+  replace = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => apart'''
 
 # --- KEQUAL.ite at an instance (KEQSLICE, kore.k section 16)
 

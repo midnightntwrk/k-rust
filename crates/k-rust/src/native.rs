@@ -19,7 +19,7 @@ use crate::{
     builtin::embedded,
     definition::{Definition, json as definition_json},
     kast::Sort,
-    kompile::{retain_pattern_sentences, retain_runtime_frontend_sentences},
+    kompile::{kore_module_name, retain_pattern_sentences, retain_runtime_frontend_sentences},
     outer::{ResolvedSource, SourceResolver, normalize_virtual_path},
     provenance::SourceTable,
 };
@@ -35,6 +35,8 @@ const RECOMPILE_REMEDY: &str = "run `krust kcompile` again to create a fresh run
 
 #[derive(Clone, Debug)]
 pub struct RunnableArtifact {
+    /// The K name of the main module, as the frontend definition names it. `runtime.json` holds
+    /// the name `definition.kore` declares it with ([`kore_module_name`] of this one).
     pub main_module: String,
     pub syntax_module: String,
     pub frontend_definition: Definition,
@@ -43,6 +45,16 @@ pub struct RunnableArtifact {
     pub configuration_variables: BTreeMap<String, Sort>,
     pub execution_rewrite_order: Vec<String>,
     pub definition_kore: String,
+}
+
+impl RunnableArtifact {
+    /// The name [`Self::definition_kore`] declares [`Self::main_module`] with, the one a backend
+    /// loads `definition.kore` at. [`Self::main_module`] stays the K name, the module's identity
+    /// in the frontend definition the configuration is assembled from.
+    #[must_use]
+    pub fn kore_main_module(&self) -> String {
+        kore_module_name(&self.main_module)
+    }
 }
 
 /// The execution definition of a runnable artifact, as its digest-checked payload.
@@ -114,6 +126,9 @@ pub fn write_runnable_artifact(
     execution_rewrite_order: &[String],
     definition_kore: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // The loader reads the main module's K name back from the frontend payload and refuses a
+    // manifest that does not name its encoding, so the two must name one module.
+    debug_assert_eq!(main_module, frontend_definition.main_module);
     unpublish_runnable_artifact(directory)?;
     // Both payloads hold only what the runtime reads; removing the other generated sentences
     // avoids serializing the large compiled rule set a second time.
@@ -135,7 +150,9 @@ pub fn write_runnable_artifact(
         format: RUNTIME_FORMAT.into(),
         version: RUNTIME_VERSION,
         backend: "rust".into(),
-        main_module: main_module.into(),
+        // The manifest names the main module as `definition.kore` declares it, so a reader that
+        // loads `definition.kore` at the manifest's module finds it.
+        main_module: kore_module_name(main_module),
         syntax_module: syntax_module.into(),
         frontend: payload_identity(FRONTEND_PAYLOAD, frontend.as_bytes()),
         execution: payload_identity(EXECUTION_PAYLOAD, execution.as_bytes()),
@@ -203,6 +220,31 @@ pub fn load_runnable_artifact(
         .map_err(|error| corrupt_payload_error(&manifest.frontend.file, error, remedy))?;
     let frontend = definition_json::from_provenance_str(frontend)
         .map_err(|error| payload_decode_error(&manifest.frontend.file, error, remedy))?;
+    // The configuration is assembled at the frontend's main module, which the manifest names in
+    // its KORE spelling; a manifest naming another module is not this frontend's.
+    //
+    // This check is also what refuses an artifact of the earlier writer, without a version bump.
+    // Both writers wrote the frontend definition loaded at the main module and that module's
+    // name in the manifest: the earlier writer wrote the K name F as is, the current one writes
+    // `kore_module_name(F)`. The check compares the manifest against `kore_module_name(F)`, F
+    // read back from the frontend payload. So a current artifact always passes, and an earlier
+    // one is refused exactly where `kore_module_name(F) != F`, which is exactly where the two
+    // writers' manifests differ (a name with `_`, for example); where the encoding leaves F
+    // unchanged both writers wrote the same manifest, which loads. The refusal carries the
+    // recompile remedy, as every other incompatible artifact does.
+    let main_module = frontend.definition.main_module.clone();
+    if kore_module_name(&main_module) != manifest.main_module {
+        return Err(corrupt_payload_error(
+            RUNTIME_MANIFEST,
+            format!(
+                "main module `{}` is not `{}`, the KORE name of the frontend's main module `{main_module}`",
+                manifest.main_module,
+                kore_module_name(&main_module)
+            ),
+            remedy,
+        )
+        .into());
+    }
     let configuration_variables = manifest
         .configuration_variables
         .into_iter()
@@ -219,7 +261,7 @@ pub fn load_runnable_artifact(
         })
         .collect::<Result<_, _>>()?;
     Ok(RunnableArtifact {
-        main_module: manifest.main_module,
+        main_module,
         syntax_module: manifest.syntax_module,
         frontend_definition: frontend.definition,
         source_table: frontend.source_table,
