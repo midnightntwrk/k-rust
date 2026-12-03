@@ -8134,14 +8134,14 @@ module KORE-NATIVE
   // (k-rust-a8's ruling of 2026-12-03 15:00, item 1). At KEQUAL.ite (iteAbsText) the sentence states a
   // value of an application that has none, so the no model is
   // kk:t836-written-facts-no-denotation's clause (c), and t30 and the absence's own entry are its
-  // premise, not named (its reason (8); k-rust-a8's ruling of 2026-12-05, HOOKT836; rule
+  // premise, not named (its reason (8); k-rust-a8's ruling of 2026-12-04, HOOKT836; rule
   // t836-ite-absent-no-model). It reads no rule.
   // The same where the side with no value is a bit-range hook's application where
   // kk:t201-int-bitrange states none (hbBitText; HOOKREAD-B2), such as bitRange(5, 0, L) = L at
   // L = -1 (k-rust-a8's ruling of 2026-12-04, item 1): a value written where K's text states none is
   // kk:t836-written-facts-no-denotation's clause (c), named, and t201 is its premise, as t174 is at
   // native/controls/c4110-chrrec-t174-chr-written-one-value (t836 reason (8); k-rust-a8's ruling of
-  // 2026-12-05, HOOKT836; rule t836-hook-eq-bit-no-model). The decision is the context's (the
+  // 2026-12-04, HOOKT836; rule t836-hook-eq-bit-no-model). The decision is the context's (the
   // hookEqBit markers); it reads no rule.
   // ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point", t764NoModel),
   // which reads the facts alone: under t764's decided rest it leaves every theory its models; maps
@@ -15428,7 +15428,7 @@ module KORE-NATIVE
   // that states that such written facts leave no model is kk:t836-written-facts-no-denotation, clause
   // (c) in its hook form (its reason (8): t201 states the absence, as t174 does at
   // native/controls/c4110-chrrec-t174-chr-written-one-value, and is its premise only, not named;
-  // k-rust-a8's ruling of 2026-12-05, HOOKT836; rule t836-hook-eq-bit-no-model), beside t340's where
+  // k-rust-a8's ruling of 2026-12-04, HOOKT836; rule t836-hook-eq-bit-no-model), beside t340's where
   // the sentence is false of two values at another valuation (the union). Both sides
   // with no value hold there (t30-hook-eq-strict-holds). Inside another application the absence is
   // carried as any other (hbCons, then t30-hook-eq-strict-carry: ids t201's and t30's, so the
@@ -15996,7 +15996,7 @@ module KORE-NATIVE
   // statement, the premise; that a written value beside it leaves no model is
   // kk:t836-written-facts-no-denotation's clause (c) in its hook form, which names the no model (its
   // reason (8), as at native/controls/c4110-chrrec-t174-chr-written-one-value; k-rust-a8's ruling of
-  // 2026-12-05, HOOKT836): hbBitNoModelEntry, t836's id, beside t340's where the sentence is false of
+  // 2026-12-04, HOOKT836): hbBitNoModelEntry, t836's id, beside t340's where the sentence is false of
   // two values too. The alternative (mutation t836-hook-eq-bit-premise-named): t201's id answered in
   // its place.
   syntax Bool ::= hbBitText(Ctx)      [function, total, symbol(hbBitText)]
@@ -16186,7 +16186,7 @@ module KORE-NATIVE
   //     clause (c) with the empty value carried through an application, its reason (4a'): the clauses
   //     are instances, not its boundary), and t836 names that no model; the absence's entry and t30
   //     state the empty value only, and are its premise (t836 reason (8); k-rust-a8's ruling of
-  //     2026-12-05, HOOKT836, in place of the ruling of 2026-12-03 15:00, item 1, which named them:
+  //     2026-12-04, HOOKT836, in place of the ruling of 2026-12-03 15:00, item 1, which named them:
   //     c1285, nomodel {t836}; rule t836-ite-absent-no-model). Read only where iteTrue does not hold,
   //     as iteFalse is.
   // Anything else is not decided: the sentence stays unread, F and every symbol it applies stay in U,

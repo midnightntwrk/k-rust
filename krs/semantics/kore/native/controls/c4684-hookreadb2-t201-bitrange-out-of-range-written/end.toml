@@ -32,7 +32,7 @@ hook, so the sentence defines no value of bits: it is true or false of the hook'
   the entry: t836 names that no model, and the entries that state the absence (t405 (B) and the
   hook's own entry, here t201) are its premise only, as t174 is at
   native/controls/c4110-chrrec-t174-chr-written-one-value, whose end is nomodel [t836] (k-rust-a8's
-  ruling of 2026-12-05, lane HOOKT836). So t836 is named, and t201 is not.
+  ruling of 2026-12-04, lane HOOKT836). So t836 is named, and t201 is not.
 - At l = 2, the hook gives 5 modInt 4 = 1 against 2: two values of one application, so the text has
   no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2)). (At l = 0 and l = 1 it holds:
   0 against 0, 1 against 1.)
