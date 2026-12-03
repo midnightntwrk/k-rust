@@ -6988,8 +6988,9 @@ module KORE-NATIVE
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
   //     generator, S plain, nothing below it, every collection over S closed, njCollClosed; read
   //     over the whole text by wtCountOk, which also lets through WTCOUNT's, COUNT2's, OVLINJ's and
-  //     NJCOUNT's symbols, the last the hooks at S or over S rule [njcount-kept-hook] keeps; else
-  //     KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
+  //     NJCOUNT's symbols, the last the hooks at S or over S rule [njcount-kept-hook] keeps, and
+  //     IOJUNK2's hooks whose value a settled entry states in C, rule [iojunk2-hook-value-admitted];
+  //     else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
   //     S of a covered form injecting nothing into S, and no read sentence injecting into a
   //     collection over S (njReadsAt over the whole List, njCollInj; one-way
   //     sentences of a symbol no equation equates are covered, [t423-condnf-nojunk-oneway]; else
@@ -6998,7 +6999,8 @@ module KORE-NATIVE
   //     a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
   //     generators' image could empty that sentence's generators, unless it is itself consistent
-  //     by form with no exception, wtNjSelf, WTBASE2), else KK-WHOLETEXT-NOJUNK-ALONE.
+  //     by form with no exception but IOJUNK2's hooks, wtNjSelf, WTBASE2), else
+  //     KK-WHOLETEXT-NOJUNK-ALONE.
   //     Then, in any model of the other sentences, the elements the generators build are a carrier
   //     for S at which the read sentences and this one hold (section 5b's argument), so the sentence
   //     denies no model the others leave. njOnlyGens alone is not that argument (no base: S empty,
@@ -7228,6 +7230,7 @@ module KORE-NATIVE
   rule wtNoOtherBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
         orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
+        orBool wtHookVal(At, Sy, S, Gs, D)   // IOJUNK2, rule [iojunk2-hook-value-admitted] below: a hook whose value a settled entry states, in C
         orBool wtOnto(At, Sy, S, Gs, D, All)
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtOntoBy(cycResIs(Sy, D, S) andBool ((wtPlainSym(Sy:Map [ D ] orDefault D) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
@@ -7658,6 +7661,64 @@ module KORE-NATIVE
   rule wtOneValOnly(D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)
   rule wtOneValOnly(D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)
   rule wtOneValOnly(D:KoreSymbolId, ListItem(_) L) => wtOneValOnly(D, L) [owise]
+  // A hooked symbol at S whose value at every argument a SETTLED catalogue entry states, as an
+  // element S's generators build (IOJUNK2; k-rust-a8's ruling Q66 of 2026-12-04: a whole-text step
+  // may rest on a hook's value where a settled entry states that value, the entry cited by id at the
+  // step and the value used only at the arguments its statement covers). One entry, three rows:
+  //   kk:t740-io-logtofile-trace-unit (settled, form hook-value): #logToFile(N, V) (IO.log, at
+  //   (String, String) : K) is .K at every two strings ((1)); #trace(I) (IO.traceTerm at (KItem) : K)
+  //   is .K at every KItem ((3)); #traceK(K) (IO.traceTerm at (K) : K) is .K at every K ((4)). .K is
+  //   dotk{}() (kk:t104-kseq-attributes).
+  // The table is IOUNIT's (section 11), which writes that value: unitSym holds exactly at those rows,
+  // the hook (unitHook) at a declaration whose signature is the statement's arguments and result with
+  // no sort parameter (unitDecl), function{}(), and dotk{}() : SortK{} declared (dotkDecl); the value
+  // is dotk{}() (rule [t740-log-trace-unit], hDotK). So S is SortK{}, and dotk must be a generator of
+  // S's sentence. A hook at another signature, and a hook whose value no settled entry states (IO.logString,
+  // whose value kk:t524-io-log-string leaves unnamed), is not admitted
+  // (native/controls/c4890-iojunk2-logstring-not-admitted).
+  // By meaning (the construction of WTCOUNT and NJCOUNT above): from any model M of the other
+  // sentences, M' cuts S's carrier to C, the generators' image, and keeps every symbol's values at
+  // M''s elements. dotk is a generator applied to nothing, so its one value (its one-value sentence)
+  // lies in C. Under the reading M is one under, a hooked symbol's values are what K's text states of
+  // its hook (kk:t405-hook-attribute (A)), here D(x) = dotk{}()'s value at every argument x (t740), so
+  // C is closed under D whatever carriers D's argument sorts keep (KItem's or K's, which another
+  // no-junk sentence's restriction may also cut: D's value is the same at every argument). D is not
+  // re-chosen, unlike NJCOUNT's kept hooks and WTCOUNT's onto-defined symbols: M' keeps D's values as
+  // M has them, so every term keeps its value at each valuation into M', as for a generator. So D's
+  // own sentences hold at the cut carrier (its one-value sentence at x in C: D(x), dotk's value, in
+  // C), and a sentence that applies D is read as one that applies a generator, by njReadsAt's forms
+  // and wtNjAlone's other unread sentences at S, with no List walk of its own (wtOneValOnly is for a
+  // re-chosen D). The no-junk sentence denies no model the others leave. Two sites take D: the count
+  // (wtNoOtherBy, WTCOUNT) and the strict count of a self-consistent exception (wtOnlyGens in
+  // [wtbase2-nojunk-alone-self]) and of the family (wtCountStrict), through wtValGens, the
+  // generators with such hooks added. K's own sentence is also checked as P at the first site, so the
+  // second needs no walk either. Section 5b's njOnlyGens is not widened: its readers
+  // ([t423-condnf-nojunk-apart], [t423-condnf-nojunk-generated]) make arguments of their own, not
+  // this one. Alternative (MUTATIONS.toml iojunk2-hook-value-dropped): no such hook is admitted, as
+  // before IOJUNK2 (control c1302-io-t740-log-trace-unit then answers KK-WHOLETEXT-NOJUNK-ALONE).
+  syntax Bool ::= wtHookVal(Map, Map, KoreSort, Set, KoreSymbolId)   [function, total, symbol(wtHookVal)]    // attributes, symbols, S, the generators, D
+                | wtOnlyGens(Facts, KorePattern)                    [function, total, symbol(wtOnlyGens)]   // the facts, the sentence flattened
+  syntax Set ::= wtValGens(Map, Map, KoreSort, Set)                 [function, total, symbol(wtValGens)]    // attributes, symbols, S, the generators
+               | wtValGo(Bool, Map, Map, KoreSort, Set)             [function, total, symbol(wtValGo)]      // S is SortK{} with dotk a generator, ..
+               | wtValIds(Map, Map, KoreSort, Set, List)            [function, total, symbol(wtValIds)]     // .., the keys
+               | wtValIf(Bool, KoreSymbolId)                        [function, total, symbol(wtValIf)]
+  rule [iojunk2-hook-value-admitted]: wtHookVal(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
+    => (S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs) andBool unitSym(Sy, At, D)   // kk:t740-io-logtofile-trace-unit
+  // njOnlyGens' test with the generators widened by wtValGens.
+  rule wtOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), symIds(At))
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+  rule wtOnlyGens(_, _) => false [owise]
+  // Guard first (WTCOST's argument, cost only): the walk over the keys runs only where S is SortK{}
+  // and dotk is a generator, wtHookVal false at every D otherwise.
+  rule wtValGens(At, Sy, S:KoreSort, Gs:Set) => wtValGo((S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs), At, Sy, S, Gs)
+  rule wtValGo(false, _, _, _, Gs:Set) => Gs
+  rule wtValGo(true, At, Sy, S:KoreSort, Gs:Set) => Gs |Set wtValIds(At, Sy, S, Gs, symIds(At))
+  rule wtValIds(_, _, _, _, .List) => .Set
+  rule wtValIds(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L) => wtValIf(wtHookVal(At, Sy, S, Gs, D), D) |Set wtValIds(At, Sy, S, Gs, L)
+  rule wtValIds(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => wtValIds(At, Sy, S, Gs, L) [owise]
+  rule wtValIf(true, D:KoreSymbolId) => SetItem(D)
+  rule wtValIf(false, _) => .Set
   // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
   // for one-way sentences (wtOneWay's shape, a constructor's injectivity) that njOneWayOk leaves out
   // (since ONEWAY: a symbol an equation equates, or not factOf's exact form).
@@ -7709,7 +7770,7 @@ module KORE-NATIVE
   // njAt holds only at an \or, so the flattened sentence is read as one and its sort is the \or's
   // (wtNjSort has no value at another pattern; no caller passes one beside a true flag).
   rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
-    => njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool njReadsAt(Fu, At, Sy, \or { S } ( Ds ), All)
+    => njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool wtOnlyGens(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andBool njReadsAt(Fu, At, Sy, \or { S } ( Ds ), All)
        andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, S, Q, All)
   // An apart-positive sentence (NJALONE, rule [wtfam-nojunk-apart-positive]): \not{T}(phi), phi built
   // only from element and set variables, \dv, \top, \bottom, applications, \and, \or, \exists, \ceil
@@ -7724,7 +7785,8 @@ module KORE-NATIVE
   // at each of their valuations (a valuation of the model they come from) phi denotes a subset of
   // what it denoted, the empty set: the sentence still holds. Of the count's exceptions (wtCountOk),
   // an onto-defined D is re-valued, but no sentence but D's own forms applies it (wtOntoAll), and
-  // ite's values at S are its S arguments (closed). \equals, \floor, \not, \implies and \forall are not
+  // ite's values at S are its S arguments (closed); an IOJUNK2 hook is not re-valued, its value
+  // dotk{}()'s, in the image ([iojunk2-hook-value-admitted]). \equals, \floor, \not, \implies and \forall are not
   // monotone: \not{S}(\forall X:S. X = a) beside \or{S}(a) has no model
   // (native/controls/c4591-njalone-apart-forall-nomodel). c1062's apartness of the injected Ids from
   // the injected KVars beside KItem's no-junk sentence is one.
@@ -7757,7 +7819,8 @@ module KORE-NATIVE
   //       arguments lie at sorts of no no-junk sentence of the List (so at no member's sort);
   //   (b) the strict count (wtCountStrict, the family's own test, not njOnlyGens' or wtCountOk's):
   //       S_Q plain, no written subsort below it but those its listed injections cover (wtAdm,
-  //       OVLINJ), every symbol of result S_Q a generator (njNoOther, no exception), the collections
+  //       OVLINJ), every symbol of result S_Q a generator (njNoOther, no exception but IOJUNK2's
+  //       hooks, wtValGens: values in C_Q at every argument, [iojunk2-hook-value-admitted]), the collections
   //       over S_Q closed (njCollClosed);
   //   (c) every read sentence at S_Q of a covered form (njReadsAtA with Q's admitted injections);
   //   (d) no other no-junk sentence at S_Q (wtSortAlone), so the members' sorts are distinct;
@@ -7845,7 +7908,7 @@ module KORE-NATIVE
   rule wtFreeVars(_, _) => false [owise]
   rule wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
-       andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+       andBool njNoOther(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // IOJUNK2's hooks (wtValGens)
   rule wtCountStrict(_, _) => false [owise]
   // the greatest such set: drop every candidate whose (e) fails, until none is dropped
   rule wtFamFix(Fa, All, F) => wtFamFixBy(Fa, All, F, wtFamStep(Fa, All, F, All))
