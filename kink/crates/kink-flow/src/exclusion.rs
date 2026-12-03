@@ -248,13 +248,19 @@ pub fn short_circuit(spec: &AdmittedSpec, reader: &EndReader) -> Value {
 
 /// A run's readings that exclude it (kink-native
 /// `DefinitionExclusions::counting_short_circuit_readings`, or the entries the campaign runner's
-/// notes of the run carry) as data: each `{operator, outcome, head, operand, rule, observed_in}`.
+/// notes of the run carry) as data: each `{operator, outcome, head, operand, written, open_atom,
+/// rule, observed_in}`.
 /// `operator` is the hook of the short-circuit operator whose operand after the deciding one
 /// k-rust read (`BOOL.andThen`, `KEQUAL.ite`, ...), null where the reading is a deferred
 /// definedness atom's decision, which does not know its operator; `outcome` is `undefined`
 /// (k-rust found the operand `\bottom`) or `undecided` (it kept the operand's definedness as an
 /// open condition); `head` the KORE symbol at the operand's root, or null; `operand` one instance
-/// of it as KORE text, `{text, rendering: "kore", truncated}`, cut at [`VALUE_CAP`]; `rule` the
+/// of it as KORE text, `{text, rendering: "kore", truncated}`, cut at [`VALUE_CAP`] (for an
+/// operand the application wrote otherwise, its simplified result); `written` the operand as
+/// the application wrote it, before its simplification, where k-rust names one that differs from
+/// `operand` (the right operand of `andBool`, `orBool` or `impliesBool`), and `open_atom` the
+/// subject of the definedness atom left open that made an `undecided` reading, each as `operand`
+/// is, or null where k-rust names none; `rule` the
 /// rewrite rule whose work read it, `{id, label, source, location}` (k-rust's `rewriteRule*`),
 /// null for work of no rule (the initial state's normalization, a step's remainder, a leaf's
 /// constraints, the load); and `observed_in` `run` or `load`.
@@ -264,12 +270,17 @@ pub fn readings_value(readings: &[ShortCircuitReadingOutput<Pattern>]) -> Value 
         readings
             .iter()
             .map(|reading| {
-                let (text, truncated) = operand_text(reading, VALUE_CAP);
+                let kore = |pattern: &Pattern| {
+                    let (text, truncated) = kore_text(pattern, VALUE_CAP);
+                    json!({"text": text, "rendering": "kore", "truncated": truncated})
+                };
                 json!({
                     "operator": reading.operator,
                     "outcome": outcome_name(reading.outcome),
                     "head": reading.head,
-                    "operand": {"text": text, "rendering": "kore", "truncated": truncated},
+                    "operand": kore(&reading.operand),
+                    "written": reading.written.as_ref().map_or(Value::Null, kore),
+                    "open_atom": reading.open_atom.as_ref().map_or(Value::Null, kore),
                     "rule": reading_rule(reading).map_or(Value::Null, |_| json!({
                         "id": reading.rewrite_rule_id,
                         "label": reading.rewrite_rule_label,
@@ -285,26 +296,43 @@ pub fn readings_value(readings: &[ShortCircuitReadingOutput<Pattern>]) -> Value 
 
 /// A run's readings that exclude it ([`readings_value`]) as one text: for each, the step that
 /// read it (the rule, else where the work was), the operator, the outcome and the operand (cut at
-/// [`HEAD_CAP`]); at most [`DETAIL_CAUSES`], then how many more.
+/// [`HEAD_CAP`]), the operand as written before its simplified result where k-rust names it, and
+/// an undecided reading's open atom where it names one; at most [`DETAIL_CAUSES`], then how many
+/// more.
 #[must_use]
 pub fn readings_text(readings: &[ShortCircuitReadingOutput<Pattern>]) -> String {
     let mut text = readings
         .iter()
         .take(DETAIL_CAUSES)
         .map(|reading| {
-            let (operand, truncated) = operand_text(reading, HEAD_CAP);
-            let operand = if truncated {
-                format!("`{operand}...`")
-            } else {
-                format!("`{operand}`")
+            let quoted = |pattern: &Pattern| {
+                let (text, truncated) = kore_text(pattern, HEAD_CAP);
+                if truncated {
+                    format!("`{text}...`")
+                } else {
+                    format!("`{text}`")
+                }
             };
-            let what = reading.operator.as_deref().map_or_else(
-                || format!("a deferred definedness atom's subject {operand}"),
-                |operator| format!("the operand of {operator} after its deciding one, {operand},"),
-            );
-            let outcome = match reading.outcome {
-                ReadingOutcomeOutput::Undefined => "undefined",
-                ReadingOutcomeOutput::Undecided => "of undecided definedness",
+            let operand = quoted(&reading.operand);
+            // Where k-rust names the operand as written, `operand` is its simplified result: the
+            // written one finds the site, and is named first.
+            let what = match (reading.operator.as_deref(), &reading.written) {
+                (None, _) => format!("a deferred definedness atom's subject {operand}"),
+                (Some(operator), None) => {
+                    format!("the operand of {operator} after its deciding one, {operand},")
+                }
+                (Some(operator), Some(written)) => format!(
+                    "the operand of {operator} after its deciding one, written {}, simplified \
+                     to {operand},",
+                    quoted(written)
+                ),
+            };
+            let outcome = match (reading.outcome, &reading.open_atom) {
+                (ReadingOutcomeOutput::Undefined, _) => "undefined".to_owned(),
+                (ReadingOutcomeOutput::Undecided, None) => "of undecided definedness".to_owned(),
+                (ReadingOutcomeOutput::Undecided, Some(atom)) => {
+                    format!("of undecided definedness (open: {})", quoted(atom))
+                }
             };
             let place = match (reading_rule(reading), reading.observed_in) {
                 (Some(rule), _) => format!("the work of rule {rule}"),
@@ -350,9 +378,10 @@ fn reading_rule(reading: &ShortCircuitReadingOutput<Pattern>) -> Option<String> 
     })
 }
 
-/// The operand of a reading as KORE text cut at `cap` characters, and whether it was cut.
-fn operand_text(reading: &ShortCircuitReadingOutput<Pattern>, cap: usize) -> (String, bool) {
-    let text = reading.operand.to_string();
+/// A term of a reading (its operand, the operand as written, its open atom) as KORE text cut at
+/// `cap` characters, and whether it was cut.
+fn kore_text(pattern: &Pattern, cap: usize) -> (String, bool) {
+    let text = pattern.to_string();
     if text.chars().count() > cap {
         (text.chars().take(cap).collect(), true)
     } else {
@@ -673,4 +702,60 @@ fn cause_text(cause: &ShortCircuitCause, reader: &EndReader) -> String {
         }
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k_rust::kore::parser::parse_pattern;
+
+    fn reading(
+        written: Option<Pattern>,
+        open_atom: Option<Pattern>,
+    ) -> ShortCircuitReadingOutput<Pattern> {
+        ShortCircuitReadingOutput {
+            operator: Some("BOOL.and".into()),
+            outcome: ReadingOutcomeOutput::Undecided,
+            head: None,
+            operand: parse_pattern("\\dv{SortBool{}}(\"false\")").unwrap(),
+            written,
+            open_atom,
+            rewrite_rule_id: None,
+            rewrite_rule_label: Some("M.at".into()),
+            rewrite_rule_origin: None,
+            observed_in: ObservedInOutput::Run,
+        }
+    }
+
+    /// A reading whose operand k-rust names as written, and whose open atom it names, states
+    /// both: the operand as written finds the site, `operand` is its simplified result, and the
+    /// atom is what was left open. Without them the text is as it was.
+    #[test]
+    fn a_reading_names_its_written_operand_and_open_atom() {
+        let written = parse_pattern("VarX:SortBool{}").unwrap();
+        let atom = parse_pattern("VarY:SortInt{}").unwrap();
+        let operand = reading(None, None).operand.to_string();
+        let both = reading(Some(written.clone()), Some(atom.clone()));
+        assert_eq!(
+            readings_text(std::slice::from_ref(&both)),
+            format!(
+                "in the work of rule M.at, k-rust found the operand of BOOL.and after its \
+                 deciding one, written `{written}`, simplified to `{operand}`, of undecided \
+                 definedness (open: `{atom}`)"
+            )
+        );
+        assert_eq!(
+            readings_text(&[reading(None, None)]),
+            format!(
+                "in the work of rule M.at, k-rust found the operand of BOOL.and after its \
+                 deciding one, `{operand}`, of undecided definedness"
+            )
+        );
+        let value = readings_value(&[both]);
+        assert_eq!(value[0]["written"]["text"], written.to_string(), "{value:#}");
+        assert_eq!(value[0]["open_atom"]["text"], atom.to_string(), "{value:#}");
+        assert_eq!(value[0]["open_atom"]["rendering"], "kore", "{value:#}");
+        let value = readings_value(&[reading(None, None)]);
+        assert!(value[0]["written"].is_null() && value[0]["open_atom"].is_null(), "{value:#}");
+    }
 }
