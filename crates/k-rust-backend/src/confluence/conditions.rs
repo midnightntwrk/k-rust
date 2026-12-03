@@ -117,7 +117,8 @@
 //!   complementary literals and the membership literals ask that reading last too
 //!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it.
 //!   The element is not asked of a *lone witness* ([`lone_witness_terms`], a8 2026-12-03): an
-//!   integer reader's one `\not` (a *lone negative*), or for the linear arithmetic one positive
+//!   integer reader's one `\not` (a *lone negative*; for the integer bounds, one per key, which
+//!   they decide each on its own conjuncts), or for the linear arithmetic one positive
 //!   ML `\equals(t, u)` instead, over terms that may denote several elements, every other
 //!   conjunct it reads holding of every element (a comparison required true or false, or a
 //!   statement over terms of one element), its terms shown defined, and, for the linear
@@ -792,7 +793,11 @@ fn one_element_asking_nothing(term: &Term) -> bool {
 ///   positive `\equals` can meet at different elements (`\equals(A +Int 1, B)` beside
 ///   `\equals(B, A)` holds at `A` and `B` all of Int), and a positive `\equals` beside a `\not`
 ///   can each pick its own (`\equals(A, B)` beside `\not(A <Int B +Int 1)` holds at
-///   `A` = `B` = {0, 1}, its literal false at `A` = 1, `B` = 0);
+///   `A` = `B` = {0, 1}, its literal false at `A` = 1, `B` = 0). Where `pointwise` does not
+///   hold (the integer bounds) it is one per key (a8 2026-12-03, Q10): the bounds refute the
+///   conjunction by the conjuncts over one key alone, and refuting part of a conjunction refutes
+///   it, so `\not(K <Int 5)` beside `K <Int 3` required true is refuted beside a `\not` over
+///   another key;
 /// - (b) every other conjunct the reader reads is a comparison required true or false, which
 ///   holds of every element of its terms, or reads its terms as one element asking nothing; a
 ///   positive ML `\equals` over a term of several elements is equality of sets, not a statement
@@ -832,27 +837,44 @@ fn lone_witness_terms(
 ) -> BTreeSet<Term> {
     let forced = one_element_atoms(definition, conjuncts);
     let one = |term: &Term| forced.contains(term) || one_element_asking_nothing(term);
-    let mut needing = conjuncts.iter().filter_map(|conjunct| {
-        if !reads_one_valuation(definition, conjunct) {
-            return None;
+    let needing = conjuncts
+        .iter()
+        .filter_map(|conjunct| {
+            if !reads_one_valuation(definition, conjunct) {
+                return None;
+            }
+            let terms = terms(conjunct)?;
+            (!terms.iter().all(one)).then_some((conjunct, terms))
+        })
+        .collect::<Vec<_>>();
+    if !pointwise {
+        // The integer bounds decide each key on the conjuncts over it alone, so (a) is counted
+        // per key (a8 2026-12-03, Q10): a key whose one such conjunct is a `\not` is its lone
+        // witness, whatever other keys hold.
+        let mut by_key = FxHashMap::<&Term, Vec<&Predicate>>::default();
+        for (conjunct, terms) in &needing {
+            for key in terms {
+                by_key.entry(key).or_default().push(conjunct);
+            }
         }
-        let terms = terms(conjunct)?;
-        (!terms.iter().all(one)).then_some((conjunct, terms))
-    });
-    let (Some((witness, terms)), None) = (needing.next(), needing.next()) else {
+        return by_key
+            .into_iter()
+            .filter(|(_, witnesses)| matches!(witnesses.as_slice(), [Predicate::Not(_)]))
+            .map(|(key, _)| key.clone())
+            .collect();
+    }
+    let [(witness, terms)] = needing.as_slice() else {
         return BTreeSet::new();
     };
     let named_once = match witness {
-        Predicate::Not(inner) => !pointwise || names_each_once(inner, &one),
-        Predicate::Equals(left, right) => {
-            pointwise && atoms_named_once(definition, &[left, right], &one)
-        }
+        Predicate::Not(inner) => names_each_once(inner, &one),
+        Predicate::Equals(left, right) => atoms_named_once(definition, &[left, right], &one),
         _ => false,
     };
     if !named_once {
         return BTreeSet::new();
     }
-    terms.into_iter().collect()
+    terms.iter().cloned().collect()
 }
 
 /// Whether the integer terms `sides` together name each atom of their linear forms ([`linear`])

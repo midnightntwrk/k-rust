@@ -1234,6 +1234,40 @@ fn a_lone_negative_beside_statements_of_every_element_refutes_asking_nothing() {
     }
 }
 
+/// The integer bounds count the lone negative per key (a8 2026-12-03, Q10): they refute by the
+/// conjuncts over one key alone, so `\not(f(c) <Int 5)` beside `f(c) <Int 3` required true is
+/// refuted asking nothing beside a `\not(g(t) <Int 0)` over another key, which before made two
+/// witnesses. The contrast, the second `\not` over the same key (`\not(f(c) >=Int 3)`, which
+/// with the first holds of an `f(c)` of 2 and 6), is not refuted by the check.
+#[test]
+fn the_integer_bounds_count_a_lone_negative_per_key() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let a = "f{}(c{}())";
+    let b = r#"g{}(\dv{SortTok{}}("t"))"#;
+    let beside = |second: Predicate| {
+        vec![
+            not_required(d, "ltInt", a, &int("5")),
+            required(d, "ltInt", a, &int("100"), true),
+            required(d, "ltInt", a, &int("3"), true),
+            second,
+        ]
+    };
+    let other_key = beside(not_required(d, "ltInt", b, &int("0")));
+    let mut same_key = beside(not_required(d, "geInt", a, &int("3")));
+    same_key.remove(2);
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &other_key), "another key");
+    assert!(!contradictory(d, &same_key), "the same key");
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &other_key), "another key");
+    assert!(scope.readings().is_empty());
+}
+
 /// A lone positive `\equals(t, u)` as the linear arithmetic's witness (a8 2026-12-03, KEQUAL-9):
 /// with both sides nonempty, `t` and `u` are one set with some element `w`, `t` at one valuation
 /// of its subterms and `u` at one of its own; naming no subterm of several elements twice across
