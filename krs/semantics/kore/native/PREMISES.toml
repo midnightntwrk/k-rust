@@ -1215,6 +1215,9 @@ hookkept-library-lemma-kept = ["hooks"]
 hookkept-in-and-unread = ["hooks", "ml-meaning"]
 # HOOKKEPT2: a false form in the table (BOOL.ne as eq) drops a false lemma (c4604's kill by value).
 hookkept-table-false-form = ["hooks"]
+# HOOKREADA: LIST.push and SET.union read by hbList at their entries' values (t564, t503 (3u)).
+hookreada-list-push-at-back = ["hooks", "collections"]
+hookreada-set-union-as-concat = ["hooks", "collections"]
 # GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
 # (support removal, retired-by-construction; c4565's ticket).
 gateread2-next-no-step-unread = ["conventions"]
