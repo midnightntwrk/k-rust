@@ -739,6 +739,134 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
 }
 
+/// [`overload_family_text`] closed under meets, with a second overload family: the constructor
+/// `hc : SortC` overloading the constructors `fa : SortA` and `gb : SortB`, with `SortA < SortC`
+/// and `SortB < SortC`. Without `closed` all three take one `SortExp` argument, and the family
+/// has no production at the meet of `fa` and `gb` (not closed under meets). With it they take
+/// two: `hc(Exp, Top)`, `fa(Exp, Int)` and `gb(Exp, Key)`, with `SortInt < SortTop` and
+/// `SortKey < SortTop`; `fa` and `gb` share no lower bound at their second argument, so the
+/// family is closed under meets. With `shared` the sort `SortD` is below both `SortA` and
+/// `SortB` (and `SortC`); without it `SortA` and `SortB` have no common lower sort.
+fn sort_apart_overload_text(shared: bool, closed: bool) -> BackendDefinition {
+    let mut extra = String::from(
+        r#"
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortA{}, SortC{}}(F:SortA{})))
+      [subsort{SortA{}, SortC{}}()]
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortB{}, SortC{}}(F:SortB{})))
+      [subsort{SortB{}, SortC{}}()]
+"#,
+    );
+    extra.push_str(if closed {
+        r#"
+  sort SortKey{} []
+  sort SortTop{} []
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortTop{}, \equals{SortTop{}, R}(V:SortTop{}, inj{SortInt{}, SortTop{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortTop{}}()]
+  axiom{R} \exists{R}(V:SortTop{}, \equals{SortTop{}, R}(V:SortTop{}, inj{SortKey{}, SortTop{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortTop{}}()]
+  symbol hc{}(SortExp{}, SortTop{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+  symbol fa{}(SortExp{}, SortInt{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol gb{}(SortExp{}, SortKey{}) : SortB{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \equals{SortC{}, R}(
+      hc{}(X:SortExp{}, inj{SortInt{}, SortTop{}}(Y:SortInt{})),
+      inj{SortA{}, SortC{}}(fa{}(X:SortExp{}, Y:SortInt{}))
+  ) [symbol-overload{}(hc{}(), fa{}())]
+  axiom{R} \equals{SortC{}, R}(
+      hc{}(X:SortExp{}, inj{SortKey{}, SortTop{}}(Y:SortKey{})),
+      inj{SortB{}, SortC{}}(gb{}(X:SortExp{}, Y:SortKey{}))
+  ) [symbol-overload{}(hc{}(), gb{}())]
+"#
+    } else {
+        r#"
+  symbol hc{}(SortExp{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+  symbol fa{}(SortExp{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol gb{}(SortExp{}) : SortB{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \equals{SortC{}, R}(hc{}(X:SortExp{}), inj{SortA{}, SortC{}}(fa{}(X:SortExp{})))
+      [symbol-overload{}(hc{}(), fa{}())]
+  axiom{R} \equals{SortC{}, R}(hc{}(X:SortExp{}), inj{SortB{}, SortC{}}(gb{}(X:SortExp{})))
+      [symbol-overload{}(hc{}(), gb{}())]
+"#
+    });
+    if shared {
+        extra.push_str(
+            r#"
+  sort SortD{} []
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, inj{SortD{}, SortA{}}(F:SortD{})))
+      [subsort{SortD{}, SortA{}}()]
+  axiom{R} \exists{R}(V:SortB{}, \equals{SortB{}, R}(V:SortB{}, inj{SortD{}, SortB{}}(F:SortD{})))
+      [subsort{SortD{}, SortB{}}()]
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortD{}, SortC{}}(F:SortD{})))
+      [subsort{SortD{}, SortC{}}()]
+"#,
+        );
+    }
+    overload_family_text_with(true, &extra)
+}
+
+/// Two injections into `SortC` from `SortA` and `SortB`, which share no lower sort, are apart
+/// by kk:t401-inj-ctor-distinct (2) (settled; its [ruling.kore] (6)): no element is in both,
+/// whatever their operands, so the match refutes them by their sorts before the overload lift
+/// to `hc` is matched, taking no reading and opening no point in either scope
+/// ([`sort_apart_overload_text`]):
+///
+/// - on the family closed under meets, `inj{A, C}(fa(l(X, E), I))` against
+///   `inj{B, C}(gb(r(c(), one()), key()))`, whose lift's first arguments are a pair of the
+///   meet-closed family `q`;
+/// - on the family not closed under meets, `inj{A, C}(fa(X))` against `inj{B, C}(gb(c()))`.
+///
+/// Neither lift refutes its pair (the lifted `hc` applications are left undecided), so before
+/// the sorts were tested ahead of the lift neither pair was refuted. The cause is the sorts:
+/// with `SortD` below both `SortA` and `SortB` the injections may share an element, the same
+/// pairs go to the lift, and each is left undecided in both scopes.
+#[test]
+fn injections_apart_by_sorts_refute_an_overload_pair_before_its_lift_is_matched() {
+    const NESTED: (&str, &str) = (
+        "inj{SortA{}, SortC{}}(fa{}(l{}(X:SortInt{}, E:SortExp{}), I:SortInt{}))",
+        "inj{SortB{}, SortC{}}(gb{}(r{}(c{}(), one{}()), key{}()))",
+    );
+    const LIFT_MATCHES: (&str, &str) = (
+        "inj{SortA{}, SortC{}}(fa{}(X:SortExp{}))",
+        "inj{SortB{}, SortC{}}(gb{}(c{}()))",
+    );
+    let matching = |definition: &BackendDefinition, (pattern, subject): (&str, &str), mode| {
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(
+            MatchMode::Rewrite,
+            definition,
+            &internal_term(definition, pattern),
+            &internal_term(definition, subject),
+        );
+        (result, scope.readings(), scope.opened())
+    };
+    for (closed, pair) in [(true, NESTED), (false, LIFT_MATCHES)] {
+        let apart = sort_apart_overload_text(false, closed);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = matching(&apart, pair, mode);
+            assert!(
+                matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..)))
+                    && readings.is_empty()
+                    && opened.is_none(),
+                "{pair:?} {mode:?}: {result:?} {readings:?} {opened:?}"
+            );
+        }
+    }
+
+    for (closed, pair) in [(true, NESTED), (false, LIFT_MATCHES)] {
+        let shared = sort_apart_overload_text(true, closed);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = matching(&shared, pair, mode);
+            assert!(
+                matches!(result, MatchResult::Indeterminate { .. }),
+                "shared {pair:?} {mode:?}: {result:?} {readings:?} {opened:?}"
+            );
+        }
+    }
+}
+
 /// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the
 /// production `wrap(Int)`, which carries neither `function{}()` nor `constructor{}()` and heads
 /// the equation `wrap(two()) = wrap(one())` carrying the axiom attribute `anywhere{}()`, with no
