@@ -3027,7 +3027,13 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
         ))
     };
     let [operand] = arguments else {
-        return not_implemented();
+        // The hooks with an evaluator report a wrong arity, as every evaluated hook does; the
+        // others have none to reach.
+        return if EXP_SIN_COS_ATAN.contains(&hook) {
+            expect_arity(hook, arguments, 1).map(|()| BuiltinResult::NotApplicable)
+        } else {
+            not_implemented()
+        };
     };
     if EXP_SIN_COS_ATAN.contains(&hook) && float_text(operand).is_none() {
         return Ok(BuiltinResult::NotApplicable);
@@ -3637,7 +3643,7 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         ))
     };
     let [left, right] = arguments else {
-        return not_implemented();
+        return expect_arity(hook, arguments, 2).map(|()| BuiltinResult::NotApplicable);
     };
     // A hook with a step at Float domain values (the datum nearest an irrational angle): at an
     // operand that is none, `NotApplicable`, as every such hook answers.
