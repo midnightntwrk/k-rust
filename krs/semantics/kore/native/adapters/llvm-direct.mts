@@ -235,7 +235,7 @@
 //
 // Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the backend's two calls, `build` and
 // `run`, are one session started from the text built under this host's guard and stack limit
-// (MemoBackend: `{backend, definition_sha256, guard, stack}`), each recorded by kink under
+// (MemoBackend: `{backend, definition_sha256, syntax_sha256, guard, stack}`), each recorded by kink under
 // that session, the earlier request and its own bytes, and the leg's `calls.identity`: the run
 // side (llvm-direct-run.mts: the tools and the live backend) and llvm-direct.pin. Everything else
 // (the binding's step 0 rewrites, the reading of the end, the answer) runs live on every compare,
@@ -552,6 +552,49 @@ export function markSkips(binding: Binding, text: string, prelude: SentenceAdded
     if (!already) edits.push({ module: a.module, index: a.sentence, attributes: JSON.stringify([...attributes, skip]) });
   }
   return { text: edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits), skipped, unmarked };
+}
+
+// The interpreter's printer (the log and trace hooks print a term to stderr: logTerm.cpp:33) reads
+// <kompiled dir>/syntaxDefinition.kore (printer.cpp:215) for the declaration of every symbol of the
+// term it prints, and prints a symbol by its declaration's `format` attribute, with `terminals`
+// marking which items of that format are terminals (printer.cpp:260-265, addBrackets.cpp:31-56):
+// a symbol whose declaration has no format, outside the few names the printer formats by itself
+// (kseq, dotk, inj and the matching logic's connectives, printer.cpp:39-67), is printed by no
+// rule, and the printer calls abort() (AST.cpp:815-816, kore_composite_pattern::pretty_print), so
+// the interpreter dies by SIGABRT on the run of a text whose rewrite reaches IO.traceTerm (c1302).
+// A format is a presentation (K's concrete syntax) that a KORE text need not state, and the
+// interpreter's value does not depend on it: what it prints is an effect beside the value (t740
+// (2)). The printer's syntax for a text is the text built, each symbol declaration that lacks a
+// format or terminals given its KORE application notation, `name{}(%1, ..., %n)` with terminals
+// "1" followed by "01" n times (the head and open parenthesis, then each argument followed by a
+// comma or the closing parenthesis): a term prints as the run made it, in KORE, as macros.kore's
+// emptiness keeps it (llvm-direct-run.mts). A declaration that states format and terminals keeps
+// them. A symbol with sort parameters is left as declared: its application names the instance's
+// sorts, which a format, given only the arguments, cannot write; the prelude's inj is printed by
+// the printer's own rule (its argument), and a text's own parametric symbol in a printed term
+// still reaches that abort (no case observed). The text compiled is unchanged.
+export function printerSyntax(binding: Binding, text: string): string {
+  const json = JSON.parse(binding.parseKoreDefinitionNative(text).toJson()) as {
+    definition: { modules: { name: string; sentences: { tag: string; name?: string; sortParameters?: unknown[]; argumentSorts?: unknown[]; attributes: { tag: string; name?: string }[] }[] }[] };
+  };
+  const str = (value: string) => ({ tag: "String", value });
+  const edits: { module: string; index: number; attributes: string }[] = [];
+  for (const module of json.definition.modules) {
+    module.sentences.forEach((s, index) => {
+      if (s.tag !== "Symbol" || (s.sortParameters ?? []).length > 0) return;
+      const stated = (key: string) => s.attributes.some((a) => a.tag === "App" && a.name === key);
+      if (stated("format") && stated("terminals")) return;
+      const n = (s.argumentSorts ?? []).length;
+      const format = `${s.name}{}(${Array.from({ length: n }, (_, i) => `%${i + 1}`).join(", ")})`;
+      const kept = s.attributes.filter((a) => !(a.tag === "App" && (a.name === "format" || a.name === "terminals")));
+      const given = [
+        { tag: "App", name: "format", sorts: [], args: [str(format)] },
+        { tag: "App", name: "terminals", sorts: [], args: [str("1" + "01".repeat(n))] },
+      ];
+      edits.push({ module: module.name, index, attributes: JSON.stringify([...kept, ...given]) });
+    });
+  }
+  return edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits);
 }
 
 function recordForm(a: Answer, form: Form | undefined): Answer {
@@ -1018,12 +1061,12 @@ async function runOnForm(r: Run): Promise<Answer> {
 // made (`start`, which finds the tools then): a host with every call recorded needs no LLVM tool.
 export class MemoBackend implements Backend {
   private live?: LiveBackend;
-  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private limits: Limits) {}
+  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private syntaxSha256: string, private limits: Limits) {}
   private backend(): LiveBackend {
     return (this.live ??= this.start());
   }
   private session(): string {
-    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
+    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, syntax_sha256: this.syntaxSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
   build() {
     return this.calls.call(this.session(), JSON.stringify({ call: "build" }), () => this.backend().build());
@@ -1128,10 +1171,17 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
+  let syntax: string;
+  try {
+    syntax = printerSyntax(binding, form.text);
+  } catch (e) {
+    return couldNotApply(`${ADAPTER_REFUSED} the printer's syntaxDefinition.kore could not be written from the text built: ${message(e)}`, HYPOTHESIS);
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-"));
   fs.writeFileSync(path.join(dir, "definition.kore"), form.text);
+  fs.writeFileSync(path.join(dir, "syntaxDefinition.kore"), syntax);
   const start = () => new LiveBackend(found ?? tools(), dir);
-  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), limits()) : start();
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), sha256(Buffer.from(syntax, "utf8")), limits()) : start();
   const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(used) : used;
   let stopped = false;
   let answer: Answer | undefined;

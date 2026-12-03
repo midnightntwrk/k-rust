@@ -173,12 +173,13 @@ export class LiveBackend implements Backend {
   // llvm-kompile-codegen main.cpp:142), and the runtime's printer, which prints a term the run logs
   // (the log and trace hooks, runtime/io/logTerm.cpp:33), reads two files there (printer.cpp:211-231,
   // :332-333). syntaxDefinition.kore is the definition whose symbol declarations the printer looks
-  // up for every symbol of the printed term: the definition the interpreter was built from, so its
-  // bytes are copied from definition.kore. macros.kore is the list of axioms the printer folds back
-  // into the term before printing (expand_macros, reversed), a presentation the frontend adds and a
-  // KORE text has none of: it is empty, and a term prints as the run made it.
+  // up for every symbol of the printed term, each with the format it prints the symbol by: the
+  // leg's logic writes it beside definition.kore before the build (llvm-direct.mts printerSyntax,
+  // made through the binding), and the session's key names its bytes. macros.kore is the list of
+  // axioms the printer folds back into the term before printing (expand_macros, reversed), a
+  // presentation the frontend adds and a KORE text has none of: it is empty, and a term prints as
+  // the run made it.
   async build(): Promise<BuildReply> {
-    fs.copyFileSync(path.join(this.dir, "definition.kore"), path.join(this.dir, "syntaxDefinition.kore"));
     fs.writeFileSync(path.join(this.dir, "macros.kore"), "");
     fs.mkdirSync(path.join(this.dir, "dt"), { recursive: true });
     const matching = await guarded(this.dir, "matching", [this.tools.matching, "definition.kore", HEURISTIC, "dt", THRESHOLD], this.readBound);

@@ -42,7 +42,7 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ABORTED, ADAPTER_REFUSED, ASSUMES, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ordinaryFailure, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
+  HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ordinaryFailure, printerSyntax, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SIGNAL_MAX, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
@@ -670,21 +670,58 @@ test.skipIf(process.env.LLVM_DIRECT_LIVE !== "1")("live: c320 end to end answers
   expect(JSON.parse(run.stdout).end).toBe("final");
 }, 600000);
 
+// The printer's syntax (printerSyntax) on c1302's text built: every symbol declaration without sort
+// parameters carries its KORE application notation as format with the matching terminals, its
+// other attributes kept in order; inj, sort-parametric, is left as declared; every other sentence
+// is the text built's. Read through the binding's JSON only.
+test("printerSyntax gives each symbol without sort parameters its KORE notation as format and terminals (c1302)", () => {
+  const dir = path.join(native, "controls", "c1302-io-t740-log-trace-unit");
+  const def = fs.readFileSync(path.join(dir, "c1302-io-t740-log-trace-unit.kore"), "utf8");
+  const pgm = fs.readFileSync(path.join(dir, "start.kore"), "utf8");
+  const form = formRewrites(binding, def, [pgm]) as Form;
+  type Sentence = { tag: string; name?: string; sortParameters?: unknown[]; argumentSorts?: unknown[]; attributes: { tag: string; name?: string; args?: { value?: string }[] }[] };
+  const sentences = (text: string) =>
+    (JSON.parse(binding.parseKoreDefinitionNative(text).toJson()) as { definition: { modules: { sentences: Sentence[] }[] } }).definition.modules.flatMap((m) => m.sentences);
+  const built = sentences(form.text);
+  const given = sentences(printerSyntax(binding, form.text));
+  expect(given.length).toBe(built.length);
+  const value = (s: Sentence, key: string) => s.attributes.find((a) => a.tag === "App" && a.name === key)?.args?.[0]?.value;
+  let formatted = 0;
+  built.forEach((b, i) => {
+    const g = given[i];
+    if (b.tag !== "Symbol" || (b.sortParameters ?? []).length > 0) {
+      expect(g).toEqual(b);
+      return;
+    }
+    const n = (b.argumentSorts ?? []).length;
+    expect(value(g, "format")).toBe(`${b.name}{}(${Array.from({ length: n }, (_, k) => `%${k + 1}`).join(", ")})`);
+    expect(value(g, "terminals")).toBe("1" + "01".repeat(n));
+    expect(g.attributes.slice(0, -2)).toEqual(b.attributes);
+    expect({ ...g, attributes: [] }).toEqual({ ...b, attributes: [] });
+    formatted++;
+  });
+  expect(built.some((b) => b.tag === "Symbol" && b.name === "inj")).toBe(true);
+  expect(formatted).toBe(9); // kseq, dotk, a, b, go, c, lf, tr, tk
+  // A declaration that states format and terminals keeps them: the syntax of the syntax is itself.
+  expect(printerSyntax(binding, printerSyntax(binding, form.text))).toBe(printerSyntax(binding, form.text));
+});
+
 describe("memoized calls", () => {
-  test("the session names the host's guard and stack limit, so a record made under one is never served under another", async () => {
+  test("the session names the printer's syntax and the host's guard and stack limit, so a record made under one is never served under another", async () => {
     const sessions: string[] = [];
     const calls = { call: async (session: string) => (sessions.push(session), { exit: 0, output: null, log: "" }) } as unknown as Calls;
     const unused = () => { throw new Error("no call is made live"); };
-    for (const limits of [
-      { guard: "systemd-scope", stack: RUN_STACK_KIB }, { guard: "rlimit-as", stack: RUN_STACK_KIB }, { guard: "systemd-scope", stack: "8192" },
+    for (const [syntax, limits] of [
+      ["s", { guard: "systemd-scope", stack: RUN_STACK_KIB }], ["s", { guard: "rlimit-as", stack: RUN_STACK_KIB }], ["s", { guard: "systemd-scope", stack: "8192" }],
+      ["t", { guard: "systemd-scope", stack: RUN_STACK_KIB }],
     ] as const) {
-      const memo = new MemoBackend(calls, unused, "d".repeat(64), limits);
+      const memo = new MemoBackend(calls, unused, "d".repeat(64), syntax.repeat(64), limits);
       await memo.build();
       await memo.run("start");
     }
     expect(sessions[0]).toBe(sessions[1]); // build and run are one session
-    expect(JSON.parse(sessions[0])).toEqual({ backend: "llvm", definition_sha256: "d".repeat(64), guard: "systemd-scope", stack: RUN_STACK_KIB });
-    expect(new Set(sessions).size).toBe(3);
+    expect(JSON.parse(sessions[0])).toEqual({ backend: "llvm", definition_sha256: "d".repeat(64), syntax_sha256: "s".repeat(64), guard: "systemd-scope", stack: RUN_STACK_KIB });
+    expect(new Set(sessions).size).toBe(4);
   });
 
   // The live backend under the real guard (guarded: the systemd scope or the RLIMIT_AS fallback, and
@@ -748,19 +785,23 @@ describe("memoized calls", () => {
     }, 60000);
 
     // The runtime's printer reads <kompiled dir>/syntaxDefinition.kore and macros.kore (printer.cpp:215,
-    // :227); the build directory is that kompiled dir. The bytes here are opaque, no KORE.
-    test("the build writes syntaxDefinition.kore as definition.kore's bytes and an empty macros.kore before codegen runs", async () => {
+    // :227); the build directory is that kompiled dir. The leg writes syntaxDefinition.kore
+    // (printerSyntax), and the build leaves it as written. The bytes here are opaque, no KORE.
+    test("the build writes an empty macros.kore before codegen runs and leaves the leg's syntaxDefinition.kore as written", async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-kompiled-dir-"));
       try {
         const work = path.join(dir, "work");
         fs.mkdirSync(work);
         const bytes = Buffer.from([0x00, 0xff, 0x0a, 0x09, 0x41]);
+        const syntax = Buffer.from([0x01, 0xfe, 0x0a]);
         fs.writeFileSync(path.join(work, "definition.kore"), bytes);
+        fs.writeFileSync(path.join(work, "syntaxDefinition.kore"), syntax);
         const kompile = made(dir, "kompile", '[ -s syntaxDefinition.kore ] && [ -e macros.kore ] && [ ! -s macros.kore ] || exit 3; : > search; exit 0');
         const asked = await stated(() => new LiveBackend({ matching: made(dir, "matching", matchingOk), kompile }, work).build());
         expect(asked.thrown).toBeNull();
         expect(asked.reply).toMatchObject({ codegen: { exit: 0 }, built: true });
-        expect(fs.readFileSync(path.join(work, "syntaxDefinition.kore")).equals(bytes)).toBe(true);
+        expect(fs.readFileSync(path.join(work, "syntaxDefinition.kore")).equals(syntax)).toBe(true);
+        expect(fs.readFileSync(path.join(work, "definition.kore")).equals(bytes)).toBe(true);
         expect(fs.readFileSync(path.join(work, "macros.kore")).length).toBe(0);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
