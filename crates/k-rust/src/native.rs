@@ -19,7 +19,7 @@ use crate::{
     builtin::embedded,
     definition::{Definition, json as definition_json},
     kast::Sort,
-    kompile::{retain_pattern_sentences, retain_runtime_frontend_sentences},
+    kompile::{kore_module_name, retain_pattern_sentences, retain_runtime_frontend_sentences},
     outer::{ResolvedSource, SourceResolver, normalize_virtual_path},
     provenance::SourceTable,
 };
@@ -35,6 +35,8 @@ const RECOMPILE_REMEDY: &str = "run `krust kcompile` again to create a fresh run
 
 #[derive(Clone, Debug)]
 pub struct RunnableArtifact {
+    /// The K name of the main module, as the frontend definition names it. `runtime.json` holds
+    /// the name `definition.kore` declares it with ([`kore_module_name`] of this one).
     pub main_module: String,
     pub syntax_module: String,
     pub frontend_definition: Definition,
@@ -135,7 +137,9 @@ pub fn write_runnable_artifact(
         format: RUNTIME_FORMAT.into(),
         version: RUNTIME_VERSION,
         backend: "rust".into(),
-        main_module: main_module.into(),
+        // The manifest names the main module as `definition.kore` declares it, so a reader that
+        // loads `definition.kore` at the manifest's module finds it.
+        main_module: kore_module_name(main_module),
         syntax_module: syntax_module.into(),
         frontend: payload_identity(FRONTEND_PAYLOAD, frontend.as_bytes()),
         execution: payload_identity(EXECUTION_PAYLOAD, execution.as_bytes()),
@@ -203,6 +207,21 @@ pub fn load_runnable_artifact(
         .map_err(|error| corrupt_payload_error(&manifest.frontend.file, error, remedy))?;
     let frontend = definition_json::from_provenance_str(frontend)
         .map_err(|error| payload_decode_error(&manifest.frontend.file, error, remedy))?;
+    // The configuration is assembled at the frontend's main module, which the manifest names in
+    // its KORE spelling; a manifest naming another module is not this frontend's.
+    let main_module = frontend.definition.main_module.clone();
+    if kore_module_name(&main_module) != manifest.main_module {
+        return Err(corrupt_payload_error(
+            RUNTIME_MANIFEST,
+            format!(
+                "main module `{}` is not `{}`, the KORE name of the frontend's main module `{main_module}`",
+                manifest.main_module,
+                kore_module_name(&main_module)
+            ),
+            remedy,
+        )
+        .into());
+    }
     let configuration_variables = manifest
         .configuration_variables
         .into_iter()
@@ -219,7 +238,7 @@ pub fn load_runnable_artifact(
         })
         .collect::<Result<_, _>>()?;
     Ok(RunnableArtifact {
-        main_module: manifest.main_module,
+        main_module,
         syntax_module: manifest.syntax_module,
         frontend_definition: frontend.definition,
         source_table: frontend.source_table,
