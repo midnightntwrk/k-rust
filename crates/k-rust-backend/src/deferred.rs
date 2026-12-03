@@ -1610,6 +1610,11 @@ fn ceil_equation(
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 continue;
             }
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // (`definedness::ceil_claim_gate`): it decides nothing.
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {
                 return Ok(Some(decision));
             }

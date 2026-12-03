@@ -7955,10 +7955,12 @@ module KORE-NATIVE
   rule wtPosAll(ListItem(_) _) => false [owise]
   // The family of no-junk sentences (NJALONE, rule [wtfam-nojunk-alone-family]; argument in full at
   // scratchpad gaps/NJALONE/ARGUMENT.md, for END-LIST a8-wholetext-nojunk-alone). Tried only where
-  // wtNjAlone's own test fails (wtNjAloneOr), so no earlier pass is lost. The family F is the greatest
-  // set of unread no-junk sentences Q (njAt's form, S_Q its sort) such that for each Q:
-  //   (a) a free base (wtFreeBase): a disjunct njBaseOne takes (its generator's value stated) whose
-  //       arguments lie at sorts of no no-junk sentence of the List (so at no member's sort);
+  // wtNjAlone's own test fails (wtNjAloneOr), so no earlier pass is lost. The family F is a set of
+  // unread no-junk sentences Q (njAt's form, S_Q its sort) such that for each Q:
+  //   (a) a joint base (wtFamInh, rule [njnest-family-joint-base], NJNEST): S_Q is taken by the
+  //       inhabitation fixpoint over F, the least set I of the members' sorts holding S_Q where Q has a
+  //       disjunct njBaseOne takes (its generator's value stated) whose arguments each lie at a sort
+  //       that is no member's sort or is already in I (wtFreeIn, with the members' sorts not in I);
   //   (b) the strict count (wtCountStrict, the family's own test, not njOnlyGens' or wtCountOk's):
   //       S_Q plain, no written subsort below it but those its listed injections cover (wtAdm,
   //       OVLINJ), every symbol of result S_Q a generator (njNoOther, no exception but IOJUNK2's
@@ -7972,8 +7974,21 @@ module KORE-NATIVE
   // C_Q within M's carriers at the S_Q closed under each Q's generators, applied with arguments at a
   // member's sort ranging over C and at any other sort over M's carrier (a monotone operator, so the
   // least fixpoint exists and each C_Q is exactly what Q's generators build from C). By (a) each C_Q is
-  // non-empty: the free base's arguments range over carriers left as they are (non-empty) and its
-  // generator has a value there, which lies in C_Q. Let M' keep every other carrier (a collection over
+  // non-empty, by induction on the stage at which (a)'s fixpoint takes S_Q: the base disjunct's
+  // arguments range over carriers left as they are (no member's sort: non-empty; a collection over a
+  // member's sort, cut to the collections over C below, keeps its unit) or over C_T at a
+  // member's sort T taken at an earlier stage (non-empty by induction), its generator has a value at
+  // every argument tuple, and that value lies in C_Q. So members on a chain or a cycle, each one's
+  // generators taking the next one's sort (kompile's S under KItem under K under KCell under
+  // GeneratedTopCell, each binding the next sort; NJNEST, from KUNDEC-L's c4840 note), need no base
+  // outside the family at each sort, only a stage. A sort the fixpoint never takes may have C_Q empty
+  // (A ::= f(B) and B ::= g(A) alone), so its member is dropped. An argument at a sort carrying a
+  // non-member's no-junk sentence R is no concern: that carrier is kept, and R is at no member's sort
+  // (else (e) refuses), so R keeps M's denotation (below). F is reached by dropping, at each step,
+  // every member failing (e) or (a) over the family as it stands (wtFamFix); (a) is not monotone in F
+  // (a dropped member frees its sort for the others' arguments), so the result is a family meeting
+  // (a) to (e) over itself, which is all this argument reads, though not always the greatest one.
+  // Let M' keep every other carrier (a collection over
   // a member's sort restricted to the collections over C, njCollClosed's argument), take C_Q at S_Q,
   // and keep every symbol's values at M''s elements. By (b) every symbol of result S_Q is a generator or
   // a covered injection of Q, whose values there lie in C_Q: M' is closed under every symbol a read
@@ -7991,12 +8006,11 @@ module KORE-NATIVE
   // at one sort are no single fixpoint (d). Alternative (MUTATIONS.toml wtfam-nojunk-alone-family-dropped):
   // no family, the ticket wherever wtNjAlone fails, as before NJALONE.
   syntax Bool ::= wtNjAloneOr(Bool, Facts, List, KorePattern)               [function, total, symbol(wtNjAloneOr)]   // wtNjAlone's verdict, the facts, the whole List, the sentence as written
-                | wtFamOne(Facts, List, Set, KorePattern, KorePattern)        [function, total, symbol(wtFamOne)]      // the facts, the whole List, the no-junk sorts, flattened, as written
+                | wtFamOne(Facts, List, KorePattern, KorePattern)             [function, total, symbol(wtFamOne)]      // the facts, the whole List, flattened, as written
                 | wtFamAlone(Facts, List, Set, KoreSort, KorePattern, List)   [function, total, symbol(wtFamAlone)]    // the facts, the whole List, the family, S, the sentence as written, the List to visit
                 | wtFamAloneBy(Bool, Facts, List, Set, KoreSort, KorePattern, List) [function, total, symbol(wtFamAloneBy)]
                 | wtCountStrict(Facts, KorePattern)                          [function, total, symbol(wtCountStrict)]
-                | wtFreeBase(Facts, Set, KorePattern)                        [function, total, symbol(wtFreeBase)]    // the facts, the no-junk sorts, flattened
-                | wtFreeIn(Facts, Set, KoreSort, KorePatterns)               [function, total, symbol(wtFreeIn)]
+                | wtFreeIn(Facts, Set, KoreSort, KorePatterns)               [function, total, symbol(wtFreeIn)]      // the facts, the sorts an argument may not lie at, S, the disjuncts
                 | wtFreeArgs(Set, KorePattern)                               [function, total, symbol(wtFreeArgs)]
                 | wtFreeVars(Set, KorePatterns)                              [function, total, symbol(wtFreeVars)]
                 | wtSortAlone(List, KoreSort, KorePattern)                   [function, total, symbol(wtSortAlone)]   // the List to visit, S, the sentence as written
@@ -8004,42 +8018,40 @@ module KORE-NATIVE
                | wtFamFix(Facts, List, Set)                                  [function, total, symbol(wtFamFix)]
                | wtFamFixBy(Facts, List, Set, Set)                           [function, total, symbol(wtFamFixBy)]    // .., the set, its step
                | wtFamFixIf(Bool, Facts, List, Set)                          [function, total, symbol(wtFamFixIf)]
-               | wtFam0(Facts, List, Set, List)                              [function, total, symbol(wtFam0)]        // .., the no-junk sorts, the List to visit
-               | wtFam0By(Bool, Facts, List, Set, KorePattern)               [function, total, symbol(wtFam0By)]
-               | wtFamStep(Facts, List, Set, List)                           [function, total, symbol(wtFamStep)]     // .., the family, the List to visit
-               | wtFamStepBy(Bool, Facts, List, Set, KorePattern)            [function, total, symbol(wtFamStepBy)]
-               | wtFamStepAt(KorePattern, Facts, List, Set, KorePattern)     [function, total, symbol(wtFamStepAt)]   // the flattened sentence, .., as written
-               | wtNjSorts(List)                                             [function, total, symbol(wtNjSorts)]
+               | wtFam0(Facts, List, List)                                   [function, total, symbol(wtFam0)]        // .., the List to visit
+               | wtFam0By(Bool, Facts, List, KorePattern)                    [function, total, symbol(wtFam0By)]
+               | wtFamStep(Facts, List, Set, Set, List)                      [function, total, symbol(wtFamStep)]     // .., the family, its sorts (a)'s fixpoint takes, the List to visit
+               | wtFamStepBy(Bool, Facts, List, Set, Set, KorePattern)       [function, total, symbol(wtFamStepBy)]
+               | wtFamStepAt(KorePattern, Facts, List, Set, Set, KorePattern) [function, total, symbol(wtFamStepAt)]  // the flattened sentence, .., as written
+               | wtFamInh(Facts, List, Set, Set)                             [function, total, symbol(wtFamInh)]      // the facts, the whole List, the family, its sorts taken so far
+               | wtFamInhBy(Facts, List, Set, Set, Set)                      [function, total, symbol(wtFamInhBy)]    // .., the sorts taken so far, those one pass takes
+               | wtFamInhIf(Bool, Facts, List, Set, Set)                     [function, total, symbol(wtFamInhIf)]    // no sort added, .., the sorts taken after one pass
+               | wtFamInhPass(Facts, Set, Set, List)                         [function, total, symbol(wtFamInhPass)]  // the facts, the family, its sorts not taken yet, the List to visit
+               | wtFamInhOne(Bool, Facts, Set, KorePattern)                  [function, total, symbol(wtFamInhOne)]   // a member, the facts, its sorts not taken yet, flattened
                | wtNjSortIf(Bool, KorePattern)                               [function, total, symbol(wtNjSortIf)]
                | wtSetIf(Bool, KorePattern)                                  [function, total, symbol(wtSetIf)]
   rule wtNjAloneOr(true, _, _, _) => true
   rule [wtfam-nojunk-alone-family]: wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => wtFamWith(Fa, All, P, wtNjFam(Fa, All))
-  rule wtNjFam(Fa, All) => wtFamFix(Fa, All, wtFam0(Fa, All, wtNjSorts(All), All))
+  rule wtNjFam(Fa, All) => wtFamFix(Fa, All, wtFam0(Fa, All, All))
   rule wtSetIf(true, P:KorePattern) => SetItem(P)
   rule wtSetIf(false, _) => .Set
-  // the sorts of the List's unread no-junk sentences
-  rule wtNjSorts(.List) => .Set
-  rule wtNjSorts(ListItem(stated(_, Q:KorePattern, _)) L) => wtNjSortIf(njAt(wtFlat(Q)), wtFlat(Q)) |Set wtNjSorts(L)
-  rule wtNjSorts(ListItem(_) L) => wtNjSorts(L) [owise]
   rule wtNjSortIf(true, \or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule wtNjSortIf(_, _) => .Set [owise]
-  // the candidates: (a) to (d)
-  rule wtFam0(_, _, _, .List) => .Set
-  rule wtFam0(Fa, All, Ns, ListItem(stated(_, Q:KorePattern, _)) L) => wtFam0By(njAt(wtFlat(Q)), Fa, All, Ns, Q) |Set wtFam0(Fa, All, Ns, L)
-  rule wtFam0(Fa, All, Ns, ListItem(_) L) => wtFam0(Fa, All, Ns, L) [owise]
-  rule wtFam0By(true, Fa, All, Ns, Q:KorePattern) => wtSetIf(wtFamOne(Fa, All, Ns, wtFlat(Q), Q), Q)
-  rule wtFam0By(false, _, _, _, _) => .Set
-  rule wtFamOne(facts(Fu, Di, In, At, Sy), All:List, Ns:Set, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
-    => wtSortAlone(All, S, Q) andThenBool wtFreeBase(facts(Fu, Di, In, At, Sy), Ns, \or { S } ( Ds ))
+  // the candidates: (b) to (d), and a base at S alone (njBase); (a) and (e) are asked over the family (wtFamFix)
+  rule wtFam0(_, _, .List) => .Set
+  rule wtFam0(Fa, All, ListItem(stated(_, Q:KorePattern, _)) L) => wtFam0By(njAt(wtFlat(Q)), Fa, All, Q) |Set wtFam0(Fa, All, L)
+  rule wtFam0(Fa, All, ListItem(_) L) => wtFam0(Fa, All, L) [owise]
+  rule wtFam0By(true, Fa, All, Q:KorePattern) => wtSetIf(wtFamOne(Fa, All, wtFlat(Q), Q), Q)
+  rule wtFam0By(false, _, _, _) => .Set
+  rule wtFamOne(facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
+    => wtSortAlone(All, S, Q)
        andThenBool njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andThenBool wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S } ( Ds ))
        andThenBool njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All)
-  rule wtFamOne(_, _, _, _, _) => false [owise]
+  rule wtFamOne(_, _, _, _) => false [owise]
   rule wtSortAlone(.List, _, _) => true
   rule wtSortAlone(ListItem(stated(_, R:KorePattern, _)) L, S:KoreSort, Q:KorePattern)
     => notBool (R =/=K Q andBool wtNjSortIf(njAt(wtFlat(R)), wtFlat(R)) ==K SetItem(S)) andBool wtSortAlone(L, S, Q)
   rule wtSortAlone(ListItem(_) L, S:KoreSort, Q:KorePattern) => wtSortAlone(L, S, Q) [owise]
-  rule wtFreeBase(Fa, Ns, \or { S:KoreSort } ( Ds:KorePatterns )) => wtFreeIn(Fa, Ns, S, Ds)
-  rule wtFreeBase(_, _, _) => false [owise]
   rule wtFreeIn(_, _, _, .KorePatterns) => false
   rule wtFreeIn(Fa, Ns, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => (njBaseOne(Fa, S, D) andBool wtFreeArgs(Ns, D)) orBool wtFreeIn(Fa, Ns, S, Ds)
   rule wtFreeArgs(Ns, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => wtFreeArgs(Ns, D)
@@ -8052,20 +8064,35 @@ module KORE-NATIVE
     => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
        andBool njNoOther(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // IOJUNK2's hooks (wtValGens)
   rule wtCountStrict(_, _) => false [owise]
-  // the greatest such set: drop every candidate whose (e) fails, until none is dropped
-  rule wtFamFix(Fa, All, F) => wtFamFixBy(Fa, All, F, wtFamStep(Fa, All, F, All))
+  // the family: drop every candidate whose (a) or (e) fails over the family as it stands, until none
+  // is dropped (F only shrinks, so this ends)
+  rule wtFamFix(Fa, All, F) => wtFamFixBy(Fa, All, F, wtFamStep(Fa, All, F, wtFamInh(Fa, All, F, .Set), All))
   rule wtFamFixBy(Fa, All, F, F2) => wtFamFixIf(F2 ==K F, Fa, All, F2)
   rule wtFamFixIf(true, _, _, F) => F
   rule wtFamFixIf(false, Fa, All, F) => wtFamFix(Fa, All, F)
-  rule wtFamStep(_, _, _, .List) => .Set
-  rule wtFamStep(Fa, All, F, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamStepBy(Q in F, Fa, All, F, Q) |Set wtFamStep(Fa, All, F, L)
-  rule wtFamStep(Fa, All, F, ListItem(_) L) => wtFamStep(Fa, All, F, L) [owise]
-  rule wtFamStepBy(true, Fa, All, F, Q:KorePattern) => wtFamStepAt(wtFlat(Q), Fa, All, F, Q)
-  rule wtFamStepBy(false, _, _, _, _) => .Set
+  // (a): the members' sorts the inhabitation fixpoint takes, one pass over the List at a time, each
+  // pass reading the members' sorts not taken yet as those no base argument may lie at
+  rule wtFamInh(Fa, All, F, I) => wtFamInhBy(Fa, All, F, I, wtFamInhPass(Fa, F, msSetOf(wtFamSortL(F, All)) -Set I, All))
+  rule wtFamInhBy(Fa, All, F, I, P) => wtFamInhIf(P <=Set I, Fa, All, F, I |Set P)
+  rule wtFamInhIf(true, _, _, _, I) => I
+  rule wtFamInhIf(false, Fa, All, F, I) => wtFamInh(Fa, All, F, I)
+  rule wtFamInhPass(_, _, _, .List) => .Set
+  rule wtFamInhPass(Fa, F, Ns, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamInhOne(Q in F, Fa, Ns, wtFlat(Q)) |Set wtFamInhPass(Fa, F, Ns, L)
+  rule wtFamInhPass(Fa, F, Ns, ListItem(_) L) => wtFamInhPass(Fa, F, Ns, L) [owise]
+  rule wtFamInhOne(true, Fa, Ns, \or { S:KoreSort } ( Ds:KorePatterns )) => msIf(wtFreeIn(Fa, Ns, S, Ds), S)
+  rule wtFamInhOne(_, _, _, _) => .Set [owise]
+  rule wtFamStep(_, _, _, _, .List) => .Set
+  rule wtFamStep(Fa, All, F, I, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamStepBy(Q in F, Fa, All, F, I, Q) |Set wtFamStep(Fa, All, F, I, L)
+  rule wtFamStep(Fa, All, F, I, ListItem(_) L) => wtFamStep(Fa, All, F, I, L) [owise]
+  rule wtFamStepBy(true, Fa, All, F, I, Q:KorePattern) => wtFamStepAt(wtFlat(Q), Fa, All, F, I, Q)
+  rule wtFamStepBy(false, _, _, _, _, _) => .Set
   // A member of the family passed wtFamOne, which holds only at a flattened \or, so the sentence is
   // read as one and its sort is the \or's. wtNjSort, the same, has no value at another pattern; there
   // wtFamStepAt has no equation (its value asserted, not stated), and no family member reaches it.
-  rule wtFamStepAt(\or { S:KoreSort } ( _:KorePatterns ), Fa, All, F, Q:KorePattern) => wtSetIf(wtFamAlone(Fa, All, F, S, Q, All), Q)
+  // A member whose sort (a)'s fixpoint does not take is dropped (rule [njnest-family-joint-base]).
+  // Alternative (MUTATIONS.toml njnest-family-joint-base-dropped): every member counts as inhabited.
+  rule [njnest-family-joint-base]: wtFamStepAt(\or { S:KoreSort } ( _:KorePatterns ), Fa, All, F, I:Set, Q:KorePattern)
+    => wtSetIf(S in I andThenBool wtFamAlone(Fa, All, F, S, Q, All), Q)
   // (e)
   rule wtFamAlone(_, _, _, _, _, .List) => true
   rule wtFamAlone(facts(Fu, Di, In, At, Sy), All:List, F:Set, S:KoreSort, Q:KorePattern, ListItem(stated(_, R:KorePattern, As:List)) L)
@@ -21994,13 +22021,45 @@ module KORE-NATIVE
   // unsorted h2None, empty whatever the text writes of the symbol's one value).
   rule [t177-substr-stated-no-value]: bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2NoneStated
     requires B <Int 0 orBool E <Int B orBool lengthBytes(S) <Int E
+  // BYTESOWISE (a8 Q72 (a), 2026-12-04): the value of each of the six predicates at a list of another
+  // shape than its rules match, so that each total predicate has a written equation at every list.
+  // - The rules at the signature's shape (hookSig's sorts in order, each BYTES.Bytes item hBytes and
+  //   each INT.Int item hInt) are exhaustive there, so each [owise] answers other shapes alone.
+  // - The value: no domain of the hook applies at such a list, and the text states no value and no
+  //   absence of the hook there, so nothing is claimed: h2Open(ticketUnbuilt()), as bIntDom's filler
+  //   answers. Its HVal, hTicket(ticketUnbuilt()), is encoded as hNone's is (encodeH: both
+  //   evStop(unsupported(ticketUnbuilt()))), which is what the INT and STRING predicates' owise h2In
+  //   reaches through h2Value's owise at such a list. h2In itself is not taken here: it states the point
+  //   inside the domain, and here it would not even fall to h2Value's owise uniformly (BYTES.memset's
+  //   h2In row reads any list; on the MInt route bMIntAt sends h2In to the host's bMIntCall at a list
+  //   no predicate took). h2None, h2NoneStated and h2NoneDecided are not taken either: each states that
+  //   the application denotes nothing, which no sentence of the text states at such a list (H2NONE2).
+  // - Reach: hookValue's BYTES rows are applied at a passing signature alone (h1Sym's sigPasses: the
+  //   arity and sorts of hookSig's), each argument read by argsOf, a \dv at a hooked sort as that
+  //   sort's literal (litOf by domainSort): hBytes at BYTES.Bytes, hInt at INT.Int. bIntDom (the MInt
+  //   variants, through bMInt) passes mintInts of a list that passed msig: each MInt item an hInt, so
+  //   the Int variant's shape. One reading puts another value in such a list: argOf's constant rule
+  //   (kk:t790-hook-constant-recognition, enumArg) reads a nullary application whose symbol'Kywd' or id
+  //   names an Endianness or Signedness constant as that constant at any sort, so a text declaring
+  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules. No
+  //   text of the corpus does, and no mutant is written for them.
+  // bSubstrDom: its two rules above, at (hBytes, hInt, hInt), partition B, E and S's length.
+  rule bSubstrDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
   rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2NoneStated requires I <Int 0 orBool I >=Int lengthBytes(S)
+  // bGetDom: its two rules, at (hBytes, hInt), partition I; another shape is BYTESOWISE's (above).
+  rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
     requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
   rule [t177-update-stated-no-value]: bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2NoneStated
     requires I <Int 0 orBool I >=Int lengthBytes(S) orBool V <Int 0 orBool V >Int 255
+  // bUpdateDom: its two rules, at (hBytes, hInt, hInt), partition I and V; another shape is
+  // BYTESOWISE's (above).
+  rule bUpdateDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule replaceAtDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => replAtDom(lengthBytes(D)::Int, I, lengthBytes(S)::Int, D, S)
+  // replaceAtDom: its one rule takes every (hBytes, hInt, hBytes) to replAtDom; another shape is
+  // BYTESOWISE's (above).
+  rule replaceAtDom(_) => h2Open(ticketUnbuilt()) [owise]
   // replaceAt(dest, I, src), N the length of src, L of dest (2143-2149): the run inside dest, its
   // end I + N a valid index, is the description's value, the host's replaceAt; past the end, with
   // N >= 1, no value.
@@ -22036,6 +22095,9 @@ module KORE-NATIVE
   rule [t177-replaceat-negative-end-stated-no-value]: replAtDom(L, I, N, _, _) => h2NoneStated
     requires I <Int 0 andBool N >Int 0 andBool (I +Int N <Int 0 orBool I +Int N >=Int L)
   rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D)::Int, I, C, V)
+  // memsetDom: its one rule takes every (hBytes, hInt, hInt, hInt) to msDom; another shape is
+  // BYTESOWISE's (above). Here h2In would give BYTES.memset's host ticket, its h2In row reading any list.
+  rule memsetDom(_) => h2Open(ticketUnbuilt()) [owise]
   // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
   // dest at v in -128..127 is the description's value, its end at L included (kk:t449-memset-end-bound,
   // settled): the host's memset's, which kore.k does not apply (h2Value,
@@ -22093,6 +22155,9 @@ module KORE-NATIVE
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
   rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
     requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
+  // padDom, for padLeft and padRight alike (one signature): its two rules, at (hBytes, hInt, hInt),
+  // partition N and V; another shape is BYTESOWISE's (above).
+  rule padDom(_) => h2Open(ticketUnbuilt()) [owise]
 
   // The values inside the domains: the host's hook at h2In alone. memset's value there is the
   // host's BYTES.memset (2158-2164), which krust, kore.k's host, does not evaluate (its run halts at
@@ -24600,12 +24665,14 @@ module KORE-NATIVE
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
   rule unwrAt(_, _, R) => R [owise]
   // The entry that states the value of each of section 12 (c)'s hooks whose value is a collection.
+  // MAP.remove and MAP.update (MAPSET7) name none: their values rest on the case ruling
+  // kk:c22-map-hooks, and a case id is no settled t-entry, so E = "" keeps their unwritten answer a
+  // ticket until one is named (k-rust-a8's Q3 of 2026-12-04, under Q66).
   syntax String ::= queryEntry(String) [function, total, symbol(queryEntry)]
   rule queryEntry(H) => "kk:t501-map-difference-removeall" requires H ==String "MAP.keys" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.difference"
   rule queryEntry(H) => "kk:t502-map-update-all" requires H ==String "MAP.updateAll"
   rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection"
   rule queryEntry(H) => "kk:t504-list-membership-list2set" requires H ==String "SET.list2set"
-  rule queryEntry(H) => "kk:c22-map-hooks" requires H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
   rule queryEntry(_) => "" [owise]
   // A sort's KORE text: a sort variable its name, an application its name and its arguments in braces.
   syntax String ::= sortText(KoreSort)    [function, total, symbol(sortText)]
