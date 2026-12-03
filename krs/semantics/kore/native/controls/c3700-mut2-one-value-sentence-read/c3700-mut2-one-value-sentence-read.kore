@@ -1,0 +1,19 @@
+[]
+module C3700-MUT2-ONE-VALUE-SENTENCE-READ
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lble{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // f has exactly one value at every argument: its written one-value sentence, no attribute
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) []
+  // e: f(a) = b, the one equation of f
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // d steps to e(f(c)), whose argument no equation covers
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lble{}(Lblf{}(Lblc{}()))) []
+  // every e-term steps to g, which does not hold the argument
+  axiom{} \rewrites{SortS{}} (Lble{}(X:SortS{}), Lblg{}()) []
+endmodule []
