@@ -6752,7 +6752,7 @@ module KORE-NATIVE
   rule wtHookIn(_, _, _, .List) => .Set
   rule wtHookIn(At, Sy, M, ListItem(F:KoreSymbolId) Ks) => wtHookKey(At, Sy, F, eqsAt(M, F), keqHookSym(Sy, At, F)) |Set wtHookIn(At, Sy, M, Ks)
   rule wtHookIn(At, Sy, M, ListItem(_) Ks) => wtHookIn(At, Sy, M, Ks) [owise]
-  rule wtHookKey(At, Sy, F, L, G)
+  rule wtHookKey(At, Sy, F:KoreSymbolId, L:List, G:Bool)
     => wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(keqReadIn(G, Sy, At, L, false)),
                 hbHookSym(Sy, At, F) orBool ccConcat(Sy, At, F) orBool hlConcat(Sy, At, F))
        |Set wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(keqReadIn(G, Sy, At, L, true)), true)
