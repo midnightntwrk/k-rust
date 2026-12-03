@@ -296,6 +296,13 @@ pub enum UndecidedReason {
     /// written one is an erratum), and the work took no reading of kk:t396-ctor-attribute-alone:
     /// the scope stopped there or withholds the point.
     ConstructorAttribute,
+    /// The match fails only at a free constructor's application against a root no sentence
+    /// states apart from it and no reading of kk:t396-ctor-attribute-alone reaches
+    /// (`head::ConstructorGround::Unstated`): a domain value or a collection (t396 (13)), an
+    /// application of a symbol that does not carry `constructor{}()` (t396 (6)), or a term of
+    /// another sort (t396 (6), nothing across sorts). The two may share an element, so the pair
+    /// refutes nothing, and nothing is asked.
+    UnstatedApartness,
     /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
     /// and their concatenation), not the same ground term, whose maps are neither shown one nor
     /// shown different ([`crate::builtin::same_range_map`]): a writing with a variable, or one
@@ -2010,6 +2017,12 @@ impl Drop for PairQueue {
     }
 }
 
+/// Two terms a refutation kept for the end of the match rests on, apart only by the reading of
+/// the pair whose route is given, met below their own free constructor decompositions: the end
+/// lifts each with its reading taken, so that the refutation rests on those decompositions'
+/// grounds as well (`Matcher::refuted_below_decompositions`).
+type ReadingLifts = Vec<(Term, Term, ReadingPair)>;
+
 struct Matcher<'a> {
     mode: MatchMode,
     sorts: &'a SortGraph,
@@ -2050,13 +2063,15 @@ struct Matcher<'a> {
     /// The first pair the matcher refuted only at hookless literals of different texts, which
     /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
     /// past it, as a refutation of another pair refutes the problem in every reading
-    /// ([`crate::hookless`]).
-    hookless_clash: Option<FailReason>,
+    /// ([`crate::hookless`]). With it, the terms it rests on apart only by a reading below
+    /// their own free constructor decompositions ([`ReadingLifts`]).
+    hookless_clash: Option<(FailReason, ReadingLifts)>,
     /// The first pair the matcher refuted only at two Float values whose separation rests on a
     /// reading (`head::ReadingPair`: the two zero tokens of a format, or an above-range side),
     /// with its route; one a reading may separate is kept over one none does. Matching goes on
-    /// past it, as past `hookless_clash`.
-    float_clash: Option<(FailReason, ReadingPair)>,
+    /// past it, as past `hookless_clash`. With it, as with `hookless_clash`, the terms it rests
+    /// on apart only by a reading ([`ReadingLifts`]).
+    float_clash: Option<(FailReason, ReadingPair, ReadingLifts)>,
     /// The first pair the matcher refuted only through the no confusion of a free constructor
     /// that `constructor{}()` alone states, no written sentence
     /// (`head::ConstructorGround::AttributeOnly`): a clash at that ground, or any refutation once
@@ -2064,12 +2079,25 @@ struct Matcher<'a> {
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, asked when the match
     /// concludes; matching goes on past it, as past `hookless_clash`.
     attribute_clash: Option<FailReason>,
+    /// Some pair would refute the problem only through a no confusion the default
+    /// `constructors-unless-equated` states nothing of
+    /// (`head::ConstructorGround::DefaultStatesNothing`: a constructor carrying `unit{}()`, or
+    /// heading an equation's left side). It refutes nothing in any scope, but `no-confusion`
+    /// would refute there, so where no other pair refutes the match is undecided after asking
+    /// kk:t396 (recorded in default mode, a stop in strict mode); matching goes on past it.
+    default_silent_clash: bool,
     /// The first pair whose roots are a free constructor's application and an application of a
     /// function or an `anywhere{}()` symbol at which no equation applies
     /// ([`crate::term::head::UnvaluedHead`]): no sentence states the two apart, so it refutes
     /// nothing. Matching goes on past it, and a later refutation that rests on no such pair
     /// wins; otherwise the match is undecided and names the fact ([`MissingFact::Apartness`]).
     unvalued_clash: Option<MissingFact>,
+    /// Some pair would refute the problem only through a free constructor's clash with a root
+    /// no sentence states apart from it and no reading of kk:t396 reaches
+    /// (`head::ConstructorGround::Unstated`): it refutes nothing in any scope and asks nothing.
+    /// Matching goes on past it, as past `unvalued_clash`; otherwise the match is undecided
+    /// ([`UndecidedReason::UnstatedApartness`]).
+    unstated_clash: bool,
     /// The first refutation that is a clash of a free constructor's application with the normal
     /// form of a production kk:t818-kore-anywhere-apart speaks of
     /// ([`crate::term::head::anywhere_production_clash`]). It refutes the problem only under
@@ -2243,7 +2271,9 @@ impl<'a> Matcher<'a> {
             hookless_clash: None,
             float_clash: None,
             attribute_clash: None,
+            default_silent_clash: false,
             unvalued_clash: None,
+            unstated_clash: false,
             anywhere_clash: None,
             constructor_decomposed: None,
             split_writings: None,
@@ -2428,12 +2458,12 @@ impl<'a> Matcher<'a> {
         // A refutation only at hookless literals, or a success that binds a variable twice to a
         // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
         // pair had its chance to refute the problem in every reading.
-        if let Some(reason) = self.hookless_clash.take() {
+        if let Some((reason, lifts)) = self.hookless_clash.take() {
             if self.tentative_arguments {
                 return tentative();
             }
             return match crate::hookless::decides() {
-                Some(_) => self.refuted_below_decompositions(reason),
+                Some(_) => self.refuted_below_decompositions(reason, &lifts),
                 None => (
                     MatchResult::Undecided(UndecidedReason::HooklessLiteral),
                     Bindings::Forced,
@@ -2442,12 +2472,12 @@ impl<'a> Matcher<'a> {
         }
         // The same of a refutation only at Float values whose separation rests on a reading
         // ([`ReadingPair::separates`]).
-        if let Some((reason, pair)) = self.float_clash.take() {
+        if let Some((reason, pair, lifts)) = self.float_clash.take() {
             if self.tentative_arguments {
                 return tentative();
             }
             return match pair.separates() {
-                Some(_) => self.refuted_below_decompositions(reason),
+                Some(_) => self.refuted_below_decompositions(reason, &lifts),
                 None => (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(pair.point())),
                     Bindings::Forced,
@@ -2480,7 +2510,7 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return if crate::open_point::rests_on_congruence_apart() {
-                self.refuted_below_decompositions(reason)
+                self.refuted_below_decompositions(reason, &[])
             } else {
                 (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(
@@ -2489,6 +2519,19 @@ impl<'a> Matcher<'a> {
                     Bindings::Forced,
                 )
             };
+        }
+        // A refutation only through a no confusion the default states nothing of refutes
+        // nothing; `no-confusion` would refute, so the undecided match rests on the default,
+        // which is asked (`ConstructorGround::separates`).
+        if self.default_silent_clash {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            ConstructorGround::separates(Some(ConstructorGround::DefaultStatesNothing));
+            return (
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
+                Bindings::Forced,
+            );
         }
         // A constructor against a function or `anywhere{}()` application at which no equation
         // applies refutes nothing (ruling a8 on rigid heads): the match is undecided and names
@@ -2499,6 +2542,17 @@ impl<'a> Matcher<'a> {
             }
             return (
                 MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                Bindings::Forced,
+            );
+        }
+        // So does a constructor against a root no reading of kk:t396 speaks of
+        // (`ConstructorGround::Unstated`), asking nothing.
+        if self.unstated_clash {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedApartness),
                 Bindings::Forced,
             );
         }
@@ -2599,31 +2653,110 @@ impl<'a> Matcher<'a> {
                     self.anywhere_clash.get_or_insert(reason);
                 } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
-                } else if self.refutes_on_attribute_alone(&reason, overload_row) {
-                    self.attribute_clash.get_or_insert(reason);
                 } else {
-                    return Err(reason);
+                    let ground = self.refutation_ground(&reason, overload_row);
+                    self.hold_back(reason, ground)?;
                 }
             }
         }
         Ok(())
     }
 
-    /// Whether the refutation `reason` rests on a free constructor's no confusion that only
-    /// `constructor{}()` states (`head::ConstructorGround::AttributeOnly`): a clash of two roots
-    /// at that ground (`ConstructorGround::of_differing_roots`), or any refutation after a
-    /// decomposition at it (`constructor_decomposed`). Written no-confusion sentences, `kseq`
-    /// and `dotk`, and a constructor against an injection read nothing of kk:t396; nor does a
-    /// clash an overload row separated (`overload_row`, [`Self::separated_by_overload_row`]),
-    /// whose leaf rests on that row alone, though a decomposition above it still may.
-    fn refutes_on_attribute_alone(&self, reason: &FailReason, overload_row: bool) -> bool {
+    /// The refutation `reason`, resting on the no confusion of free constructors at `ground`
+    /// (its leaf's and every decomposition's above it, the weakest), returned where every
+    /// reading of kk:t396 gives it, and otherwise kept for the end of the match, which asks its
+    /// reading after every other pair had its chance to refute the problem in every reading:
+    /// `constructors-unless-equated` at [`ConstructorGround::AttributeOnly`], kk:t818's
+    /// `congruence-apart` at [`ConstructorGround::AnywhereCongruence`], the same ask for an
+    /// undecided answer at [`ConstructorGround::DefaultStatesNothing`]; at
+    /// [`ConstructorGround::Unstated`] it refutes nothing and asks nothing.
+    fn hold_back(
+        &mut self,
+        reason: FailReason,
+        ground: Option<ConstructorGround>,
+    ) -> Result<(), FailReason> {
+        match ground {
+            Some(ConstructorGround::AttributeOnly) => {
+                self.attribute_clash.get_or_insert(reason);
+            }
+            Some(ConstructorGround::DefaultStatesNothing) => {
+                self.default_silent_clash = true;
+            }
+            // Only a root clash gives kk:t818's ground, and a clash of a production it speaks
+            // of is held back by the run before it is grounded.
+            Some(ConstructorGround::AnywhereCongruence) => {
+                self.anywhere_clash.get_or_insert(reason);
+            }
+            Some(ConstructorGround::Unstated) => self.unstated_clash = true,
+            None | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                return Err(reason);
+            }
+        }
+        Ok(())
+    }
+
+    /// The refutation `reason` that the constructor-like `term` is none of the constructor-like
+    /// `others`, from none of which it is syntactically equal: it rests on `term` being apart
+    /// from each of them, the weakest of their grounds (`Term::constructor_like_ground`, which
+    /// passes over a position apart only by a reading), and on
+    /// every decomposition made above the pair, and is held back where that is short of every
+    /// reading ([`Self::hold_back`]). A pair apart only by a reading (`absent_only_by_reading`)
+    /// is not among `others`: the end of the match lifts it with its own ground.
+    ///
+    /// Where the subject's members all share one key header and hold no value whose separation
+    /// rests on a reading (`one_header`), and `term` has that header, `term` is apart from each
+    /// of them in every reading (`crate::term::has_key_header`: the header takes no
+    /// decomposition short of every reading), so they are not walked.
+    fn absent_from<'k>(
+        &mut self,
+        reason: FailReason,
+        term: &Term,
+        others: impl Iterator<Item = &'k Term>,
+        one_header: bool,
+    ) -> Result<(), FailReason> {
+        let mut others = others.peekable();
+        if one_header
+            && !term.holds_reading_pair_value()
+            && crate::term::has_key_header(term)
+            && others
+                .peek()
+                .is_none_or(|other| crate::term::same_apart_skeleton(term, other))
+        {
+            return Err(reason);
+        }
+        let mut leaf = None;
+        for other in others {
+            leaf = ConstructorGround::weakest(leaf, term.constructor_like_ground(other));
+            if leaf == Some(ConstructorGround::Unstated) {
+                break;
+            }
+        }
+        let ground = ConstructorGround::weakest(leaf, self.constructor_decomposed);
+        self.hold_back(reason, ground)
+    }
+
+    /// The weakest ground of the free constructors' no confusion the refutation `reason` rests
+    /// on (`head::ConstructorGround`): its clash of two roots
+    /// (`ConstructorGround::of_differing_roots`), and every decomposition made before it
+    /// (`constructor_decomposed`). Written no-confusion sentences, free constructors no
+    /// sentence equates, and a constructor against an injection read nothing of kk:t396; nor
+    /// does a clash an overload row separated (`overload_row`,
+    /// [`Self::separated_by_overload_row`]), whose leaf rests on that row alone, though a
+    /// decomposition above it still may. An absent key or element and a variable bound to two
+    /// constructor-like terms are grounded where they are found ([`Self::absent_from`],
+    /// [`Self::bind`]), which returns them only where their leaf holds in every reading.
+    fn refutation_ground(
+        &self,
+        reason: &FailReason,
+        overload_row: bool,
+    ) -> Option<ConstructorGround> {
         let leaf = match reason {
             FailReason::DifferentSymbols(clash) if !overload_row => {
                 ConstructorGround::of_differing_roots(clash.left(), clash.right())
             }
             _ => None,
         };
-        leaf.max(self.constructor_decomposed) == Some(ConstructorGround::AttributeOnly)
+        ConstructorGround::weakest(leaf, self.constructor_decomposed)
     }
 
     /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):
@@ -2655,10 +2788,22 @@ impl<'a> Matcher<'a> {
     /// The end of a match refuted by `reason` under a reading taken (a hookless clash, a Float
     /// pair): the refutation rests also on every free-constructor decomposition made, so where
     /// one rests on `constructor{}()` alone it holds only under kk:t396's
-    /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided.
-    fn refuted_below_decompositions(&self, reason: FailReason) -> (MatchResult, Bindings) {
-        if self.constructor_decomposed == Some(ConstructorGround::AttributeOnly)
-            && !crate::open_point::rests_on_constructors_unless_equated()
+    /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided;
+    /// where one rests on a no confusion that default states nothing of, it is undecided after
+    /// the same ask (`ConstructorGround::separates`). It rests also on the decompositions within
+    /// the terms of `lifts`, apart only by a reading below them: each is lifted to its terms
+    /// with the reading taken, and the refutation holds only where every lifted route separates
+    /// at its own ground (`definedness::reading_pair_apart_read`); a pair below a decomposition
+    /// is apart on no more than the decomposition's ground gives.
+    fn refuted_below_decompositions(
+        &self,
+        reason: FailReason,
+        lifts: &[(Term, Term, ReadingPair)],
+    ) -> (MatchResult, Bindings) {
+        if !ConstructorGround::separates(self.constructor_decomposed)
+            || !lifts.iter().all(|(left, right, pair)| {
+                crate::definedness::reading_pair_apart_read(Some(self.sorts), left, right, *pair)
+            })
         {
             return (
                 MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
@@ -2898,7 +3043,11 @@ impl<'a> Matcher<'a> {
                     });
                     match route {
                         Some(pair) => {
-                            self.reading_clash(FailReason::DifferentValues(pattern, subject), pair);
+                            self.reading_clash(
+                                FailReason::DifferentValues(pattern, subject),
+                                pair,
+                                Vec::new(),
+                            );
                             Ok(())
                         }
                         None => Err(FailReason::DifferentValues(pattern, subject)),
@@ -3088,6 +3237,18 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Two roots of distinct sorts (no sort variable lets them be one): a
+                // substitution keeps every term's sort, so no instance of the pattern is the
+                // subject, whatever the roots are. The failure rests on the sorts alone, as at
+                // two domain values or two injections of distinct sorts, and on no reading:
+                // kk:t396-ctor-attribute-alone states nothing across sorts (t396 (6)), and does
+                // not need to.
+                RootPolicy::Refute(_)
+                    if sort_relation(&pattern.sort(), &subject.sort())
+                        == SortRelation::Distinct =>
+                {
+                    Err(FailReason::DifferentSorts(pattern, subject))
+                }
                 // Separating an application of an overloaded production from another root is
                 // `overload-equal`'s distinctness at uncovered arguments
                 // (kk:t407-overload-uncovered), made only where the family's reading separates them.
@@ -4090,13 +4251,15 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
-            if let Some(pair) =
-                self.absent_only_by_reading(key, subject_entries.iter().map(|(key, _)| key))
-            {
-                self.reading_clash(FailReason::KeyNotFound(key.clone()), pair);
-                return Ok(());
+            let keys = || subject_entries.iter().map(|(key, _)| key);
+            let reason = FailReason::KeyNotFound(key.clone());
+            if let Some((pair, lifts)) = self.absent_only_by_reading(key, keys()) {
+                return self.absent_by_reading(reason, key, keys(), pair, lifts);
             }
-            return Err(FailReason::KeyNotFound(key.clone()));
+            let summary = subject_entries.summary();
+            let one_header =
+                summary.extra.keys_share_one_header() && !summary.extra.holds_reading_pair_key();
+            return self.absent_from(reason, key, keys(), one_header);
         }
         let CommonKeys {
             mut values,
@@ -4205,7 +4368,7 @@ impl<'a> Matcher<'a> {
             && found.pattern_only.is_empty()
             && pattern_elements.len() == subject_elements.len();
         let subject_may_repeat = set_side_may_repeat(
-            subject_elements.len(),
+            subject_elements.iter(),
             subject_elements.symbolic_keys(),
             subject_rest.as_ref(),
             concat,
@@ -4214,7 +4377,7 @@ impl<'a> Matcher<'a> {
             && !same_closed_set
             && (subject_may_repeat
                 || set_side_may_repeat(
-                    pattern_elements.len(),
+                    pattern_elements.iter(),
                     pattern_symbolic,
                     pattern_rest.as_ref(),
                     concat,
@@ -4270,11 +4433,22 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
-                if let Some(pair) = self.absent_only_by_reading(element, subject_elements.iter()) {
-                    self.reading_clash(FailReason::KeyNotFound(element.clone()), pair);
-                    return Ok(());
+                let reason = FailReason::KeyNotFound(element.clone());
+                if let Some((pair, lifts)) =
+                    self.absent_only_by_reading(element, subject_elements.iter())
+                {
+                    return self.absent_by_reading(
+                        reason,
+                        element,
+                        subject_elements.iter(),
+                        pair,
+                        lifts,
+                    );
                 }
-                return Err(FailReason::KeyNotFound(element.clone()));
+                let summary = subject_elements.summary();
+                let one_header = summary.extra.keys_share_one_header()
+                    && !summary.extra.holds_reading_pair_key();
+                return self.absent_from(reason, element, subject_elements.iter(), one_header);
             }
             let subject_only = found.subject_only(subject_elements);
             let pattern_only = self.unalias_elements(found.pattern_only)?;
@@ -4551,7 +4725,7 @@ impl<'a> Matcher<'a> {
         if let FailReason::DuplicateKeys(key, _) = &reason
             && key.holds_hookless_literal()
         {
-            self.hookless_clash.get_or_insert(reason);
+            self.hookless_clash.get_or_insert((reason, Vec::new()));
             return Ok(());
         }
         Err(reason)
@@ -4562,38 +4736,84 @@ impl<'a> Matcher<'a> {
     /// reading (`head::ReadingPair`: hookless literals under sentence (a) of
     /// kk:t440-hookless-token-dv, the two zero tokens of a Float format under `written-sign`):
     /// its absence then rests on that reading. Of several, the one a search keeps
-    /// (`ReadingPair`'s order).
+    /// (`ReadingPair`'s order). With it, every such pair of `key` and another key with its own
+    /// route ([`ReadingLifts`]): the absence rests also on the free constructor decompositions
+    /// above each, which the end of the match asks.
     fn absent_only_by_reading<'k>(
         &self,
         key: &Term,
         keys: impl Iterator<Item = &'k Term>,
-    ) -> Option<ReadingPair> {
+    ) -> Option<(ReadingPair, ReadingLifts)> {
         if !key.holds_reading_pair_value() {
             return None;
         }
-        keys.filter(|other| other.holds_reading_pair_value())
+        let lifts: ReadingLifts = keys
+            .filter(|other| other.holds_reading_pair_value())
             .filter_map(|other| {
                 crate::definedness::terms_apart_reading_free_or_pair(Some(self.sorts), key, other)
                     .err()
                     .flatten()
+                    .map(|pair| (key.clone(), other.clone(), pair))
             })
-            .min()
+            .collect();
+        let pair = lifts.iter().map(|(_, _, pair)| *pair).min()?;
+        Some((pair, lifts))
     }
 
     /// Keep `reason`, a refutation that holds only where the work takes the reading separating
     /// `pair`, for the end of the match, which answers it after every other pair had its chance
-    /// to refute the problem in every reading.
-    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair) {
+    /// to refute the problem in every reading, and lifts the terms of `lifts`.
+    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair, lifts: ReadingLifts) {
         match pair {
             ReadingPair::HooklessTexts => {
-                self.hookless_clash.get_or_insert(reason);
+                self.hookless_clash.get_or_insert((reason, lifts));
             }
             pair => {
-                if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
-                    self.float_clash = Some((reason, pair));
+                if self
+                    .float_clash
+                    .as_ref()
+                    .is_none_or(|(_, met, _)| pair < *met)
+                {
+                    self.float_clash = Some((reason, pair, lifts));
                 }
             }
         }
+    }
+
+    /// The refutation `reason` that the constructor-like `term` is none of the constructor-like
+    /// `others`, from some of which it is apart only by the reading of `pair`, lifted through
+    /// `lifts` ([`Self::absent_only_by_reading`]). It rests also on `term` being apart from
+    /// each other one (`Term::constructor_like_ground`). Where that holds in every reading the
+    /// refutation is kept for the end of the match, which asks the reading and lifts its pairs
+    /// ([`Self::reading_clash`]). Otherwise it rests on the pair's reading and on a reading of
+    /// kk:t396 both, which one held-back refutation cannot ask, so it is left undecided, which
+    /// holds in every reading ([`ConstructorGround::weakest`] reads two rows' readings so):
+    /// `constructors-unless-equated` is not asked, while a ground the default states nothing of
+    /// is asked for that undecided answer, and an unstated one asks nothing
+    /// ([`Self::hold_back`]).
+    fn absent_by_reading<'k>(
+        &mut self,
+        reason: FailReason,
+        term: &Term,
+        others: impl Iterator<Item = &'k Term>,
+        pair: ReadingPair,
+        lifts: ReadingLifts,
+    ) -> Result<(), FailReason> {
+        let lifted = |other: &Term| lifts.iter().any(|(_, lifted, _)| lifted == other);
+        let leaf = others
+            .filter(|other| !lifted(other))
+            .fold(None, |leaf, other| {
+                ConstructorGround::weakest(leaf, term.constructor_like_ground(other))
+            });
+        if ConstructorGround::every_reading(leaf) {
+            self.reading_clash(reason, pair, lifts);
+            return Ok(());
+        }
+        let ground = match ConstructorGround::weakest(leaf, self.constructor_decomposed) {
+            Some(ConstructorGround::AttributeOnly) => Some(ConstructorGround::Unstated),
+            ground => ground,
+        };
+        self.hold_back(reason, ground)
     }
 
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
@@ -4624,12 +4844,22 @@ impl<'a> Matcher<'a> {
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
+                // Two bindings apart only by a reading met below their own free constructor
+                // decompositions (`c("a")` against `c("b")`) are apart on those decompositions'
+                // grounds too, which the end of the match asks of the lifted pair.
                 if (old.holds_hookless_literal() || term.holds_hookless_literal())
-                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
-                        .is_none()
+                    && let Err(pair) = crate::definedness::terms_apart_reading_free_or_pair(
+                        Some(self.sorts),
+                        &old,
+                        &term,
+                    )
                 {
+                    let lifts = pair
+                        .map(|pair| (old.clone(), term.clone(), pair))
+                        .into_iter()
+                        .collect();
                     self.hookless_clash
-                        .get_or_insert(FailReason::VariableConflict(variable, old, term));
+                        .get_or_insert((FailReason::VariableConflict(variable, old, term), lifts));
                     return Ok(());
                 }
                 // Two bindings that differ, where they differ in every reading, only at Float
@@ -4641,7 +4871,12 @@ impl<'a> Matcher<'a> {
                 {
                     return self.defer(old, term);
                 }
-                return Err(FailReason::VariableConflict(variable, old, term));
+                // The two bindings name different values on the ground their difference rests
+                // on, which is asked where it is short of every reading; a position apart only
+                // by a reading separates nothing there (`Term::constructor_like_ground`).
+                let leaf = old.constructor_like_ground(&term);
+                let ground = ConstructorGround::weakest(leaf, self.constructor_decomposed);
+                return self.hold_back(FailReason::VariableConflict(variable, old, term), ground);
             }
             return self.defer(old, term);
         }

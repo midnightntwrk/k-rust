@@ -739,6 +739,7 @@ fn run_driver(
             start_readings: Vec::new(),
             reading_mode: Default::default(),
             named_readings: Default::default(),
+            undecided: None,
         },
     )
 }
@@ -3669,7 +3670,13 @@ endmodule []
 /// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in a
 /// default run, which reads the pair of the `d(..)` its rule wrote (`d` is written
 /// `functional{}()`). A strict run stops there at both points of the pair together
-/// ([`assert_stops_at_end_pair`]).
+/// ([`assert_stops_at_end_pair`]; T400-END, ruling a8 2026-12-02). `a` and `b` are apart by
+/// `constructor{}()` alone, no written sentence, and no sentence equates their terms, so every
+/// reading of kk:t396-ctor-attribute-alone states their distinctness (reason (4); corrected
+/// ruling a8, 2026-12-01): the default run records no reading of that point beside the pair,
+/// and the strict stop is at the pair, not at it. (The contrast where the readings part, a
+/// constructor against one that heads an equation, is `term::head`'s
+/// `constructor_grounds_part_kseq_injections_and_domain_values`.)
 #[test]
 fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
     let (strict, default) = strict_and_default(KEQ_CTORS_APART, "M", "Lblgo{}()");

@@ -4759,7 +4759,8 @@ const DECLARATION_READINGS: &str = r#"
 /// t824 (5) and t820 applied): they were the unsupported hook, reading nothing.
 ///
 /// The contrasts, each differing in the cause: a number operand of `floorFloat` has the value
-/// the sentence states, reading nothing, and so does `expFloat(0.0)`, 1.0 by
+/// the sentence states, reading nothing of the hook (its end owes its count as the others'),
+/// and so does `expFloat(0.0)`, 1.0 by
 /// kk:t725-float-exp-sin-cos-atan (3), at either declaration (moved, same cause: the
 /// unsupported hook); `logFloat(1.0)` is a zero of binary64 whose sign the text does not state
 /// (kk:t531-float-log-tan-asin-acos (3)), the application kept, defined, reading nothing;

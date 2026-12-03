@@ -44,9 +44,11 @@
 #   \not(\ceil(root(2.0, 2))). The two conditions are complementary, so the two finals are one list in
 #   every model (kk:t423-unstated-fact-conditional-end (5)); this block rests on one-value as the
 #   default end does, a block with readings stating no defaults (expect.ts, END_DEFAULTS). kore.k
-#   writes no such end there: it answers KK-EQ-SILENT at go's step, whose successor holds a residual
-#   whether go is final turns on (residStepBy), under a native/FLOW.toml expectation waiver. Until the end
-#   was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this block
+#   writes it since EQSILENT3 (rule t03-rhs-undefined-split, kore.k section 5b: go's one successor
+#   holds the root, which go does not; the run goes on from the c-term under its \ceil and from go,
+#   at the rules after go's, under its \not, where go is final), measured by krust krun 48414cea98 and
+#   answer.ts --expect. Until then it answered KK-EQ-SILENT at go's step (residStepBy), under a
+#   native/FLOW.toml expectation waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this block
 #   expected that ticket.
 #   What this control tells. Read the c-term's successor d as d in every model (mutation
 #   step-dropped-residual-unchecked), the strict end is {d}, unconditioned, as if the root had a value.

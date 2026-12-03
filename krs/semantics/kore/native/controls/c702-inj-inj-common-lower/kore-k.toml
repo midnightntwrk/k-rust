@@ -14,11 +14,16 @@
 #   inj{B,T}(Y0:B))). So the start's element is not in r's left side, no rule applies, and the start is
 #   final (kk:t06-final-configuration). The end is {inj{SortB{}, SortT{}}(Lblb{}())}, c701's end. t831
 #   does not rule that the two images meet only at C, and this end does not use it.
-#   What kore.k computes. Section 16 decides two injections apart only at pairs with no common lower sort
-#   (rule t401-inj-inj-apart) and keeps the injection's ticket here (matchOther, injInjBy):
-#   unsupported("KK-WAVE0-S2-INJ"), held by the expectation waiver in native/FLOW.toml until it reads
-#   t831's sentence. It stays the near miss of c701 that guards the common-lower-sort test of rule
-#   t401-inj-inj-apart.
+#   What kore.k computes. Section 16 decides two injections apart at pairs with no common lower sort
+#   (rule t401-inj-inj-apart) and, since SINGLESB3, at a pair with one where a side's argument is a term
+#   of a constructor t401's test selects, of a sort not below or equal to the other side's (rule
+#   t831-inj-ctor-common-lower, injCtorLower): here a at A, A not below or equal to B, so r's left side
+#   holds no element of the start's and the start is final, this end. The text declares one
+#   sortInjection{}() symbol, so kk:t841-several-sort-injections does not bear. (Before SINGLESB3 the
+#   match kept the injection's ticket here, unsupported("KK-WAVE0-S2-INJ"), held by an expectation waiver
+#   in native/FLOW.toml.) It stays the near miss of c701 at the common-lower-sort test of rule
+#   t401-inj-inj-apart, whose dropping (mutation t401-inj-inj-common-lower-ignored) now gives this end
+#   too.
 
 [inputs]
 DEF = { "$file" = "c702-inj-inj-common-lower.kore" }

@@ -37,8 +37,10 @@ So under each reading of t03 the several-element models give two finals no list 
 reading's models fix one list. kk:t400-ctor-functional does not change this: d is outside its test,
 and its at-least-one reading only widens the models, which keep the pair. By
 kk:t423-unstated-fact-conditional-end (7) the text determines no finals list: the end is
-undetermined (../SCHEMA.md 2.3), the shape of c44-h1-bool-not-literal. kore.k answers
-KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml expectation waiver.
+undetermined (../SCHEMA.md 2.3), the shape of c44-h1-bool-not-literal. kore.k answers that end
+(rule t423-held-app-undetermined, section 5a': a held application no sentence bounds, t423 (7)'s
+pair built from a model with d two new elements; UNSTATED2). (Before UNSTATED2 it answered the
+missing fact's ticket KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver.)
 '''
 
 [[end]]
