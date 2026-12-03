@@ -32,10 +32,12 @@
 //!   and MAP, each with its variables at the places the law names. Any other such sentence at a
 //!   concatenation ([`UndecidedForm::CollectionLaw`]) is a sentence about the hook's values krust
 //!   does not read; one at another hooked symbol is [`UndecidedForm::HookAlgebraic`]. A sentence
-//!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling, and
-//!   so is kk:t35-set-concat-overlap's idempotency sentence at any SET concatenation the laws
-//!   recognise, a cell collection's among them: the law is keyed on the hook, not on who wrote
-//!   it (k-rust-a8's ruling (2) of 2026-12-02).
+//!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling:
+//!   kk:t35-set-concat-overlap's idempotency sentence at the library's Set sort among them. The
+//!   same sentence at a cell Set collection's concatenation is no erratum (t35's form leaves it
+//!   out) and is not decided: it is kk:t207-hook-result-sort [ruling.kore] (3)'s held-open
+//!   sentence, whose truth rests on t207's open point (5)
+//!   ([`UndecidedForm::CellSetIdempotence`], k-rust-a8's corrected ruling (2) of 2026-12-02).
 //! - **A no-junk sentence that counts** (kk:t192-sort-no-constructor (3)). `\or{D}(g1, .., gn,
 //!   \bottom{D}())` carrying `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
@@ -80,7 +82,7 @@ use k_rust_kore::kore::ast::{
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::query::attribute_string;
+use k_rust_kore::kore::query::{attribute_string, cell_collection_sort};
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
 /// values at some argument leaves the text no model by (settled, form no-model).
@@ -91,6 +93,10 @@ const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 /// operands, and every carrier is nonempty (settled, its (1)-(3)).
 const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
 
+/// The open point a cell Set collection's idempotency sentence rests on
+/// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
+const CELL_SET_IDEMPOTENCE_POINT: &str = "kk:t207-hook-result-sort (5)";
+
 /// What a sentence krust does not decide is, by what krust reads of it (module documentation).
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum UndecidedForm {
@@ -99,8 +105,11 @@ pub enum UndecidedForm {
     HookNotJoined,
     /// [`Self::HookNotJoined`] at an equation ranked below another equation of its symbol (a
     /// greater priority number): its sentence holds only where no equation of a smaller number
-    /// applies (kk:t12-eq-priority-owise [ruling.kore]), which the hook pairs do not read, so the
-    /// unjoined pair may show only the written form false, as at c1994.
+    /// applies (kk:t12-eq-priority-owise [ruling.kore]). The hook pair reads that restriction
+    /// where a sibling surely applies at every instance of an overlap, and refutes the overlap
+    /// there (`confluence`, `Candidate::restricted_by`), as at c1994; an overlap where a sibling
+    /// may apply at some instances only is still read against the written form, so an unjoined
+    /// pair of this form is measured, not refused, and never decided false.
     HookNotJoinedRanked,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
@@ -109,11 +118,26 @@ pub enum UndecidedForm {
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
     CollectionLaw,
-    /// `concat(A, A) = A` at a commutative concatenation (a MAP's) that is not the idempotency
-    /// sentence of a SET concatenation, which the hook decides (k-rust-a8's ruling (2) of
-    /// 2026-12-02, [`algebraic_sentences`]): false of a nilpotent hook where `A` is not empty
-    /// (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`).
+    /// `concat(A, A) = A` at a commutative concatenation that is neither t35's erratum at the
+    /// library's Set sort nor [`Self::CellSetIdempotence`]: at a MAP's, or at a SET concatenation
+    /// at a sort that is neither the library's Set nor a cell Set collection's
+    /// (kk:t207-hook-result-sort (7)). Measured, not refused.
+    ///
+    /// At a MAP concatenation the sentence is false of the nilpotent hook wherever `A` is not
+    /// empty (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`), so a text that
+    /// writes it there is one whose absence of a model is decidable from the hook attributes
+    /// alone: a case of it would be answered `nomodel`, not refused (k-rust-a8, 2026-12-02,
+    /// (826)). No catalogue text writes one, and no producer decides it yet.
     CollectionIdempotence,
+    /// kk:t207-hook-result-sort [ruling.kore] (3)'s held-open sentence: `concat(K, K) = K` at the
+    /// concatenation hooked `SET.concat` of a cell Set collection's sort (kk:t405-hook-attribute
+    /// [ruling.kore] (5)'s test), the form kk:t35-set-concat-overlap's erratum leaves out
+    /// (`kore::errata`). Whether K's text states it is t207's open point (5): under dedup it
+    /// holds and is added back, under hook-carries and rest it is held out of the theory. So it is
+    /// neither decided false nor a refusal (k-rust-a8's corrected ruling (2) of 2026-12-02,
+    /// (826)): the default takes t207's default reading, and a strict run opens on t207 (5) at the
+    /// step that depends on it ([`Self::rests_on`]). Measured, not refused.
+    CellSetIdempotence,
     /// An algebraic sentence at a hooked symbol that is no collection concatenation.
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
@@ -139,8 +163,19 @@ impl UndecidedForm {
             Self::HookNotJoinedRanked
             | Self::HookNeverPaired
             | Self::CollectionIdempotence
+            | Self::CellSetIdempotence
             | Self::HookAlgebraic
             | Self::NoJunkUnlisted => false,
+        }
+    }
+
+    /// The open point whose readings decide a sentence of this form, where one does: the form is
+    /// then reading-dependent, neither decided nor refused at the whole text.
+    #[must_use]
+    pub const fn rests_on(self) -> Option<&'static str> {
+        match self {
+            Self::CellSetIdempotence => Some(CELL_SET_IDEMPOTENCE_POINT),
+            _ => None,
         }
     }
 
@@ -152,9 +187,10 @@ impl UndecidedForm {
             | Self::HookNotJoinedRanked
             | Self::HookUnmodelled
             | Self::HookNeverPaired => crate::direct_answer::tickets::HOOK_SENTENCE,
-            Self::CollectionLaw | Self::CollectionIdempotence | Self::HookAlgebraic => {
-                crate::direct_answer::tickets::COLLECTION_SENTENCE
-            }
+            Self::CollectionLaw
+            | Self::CollectionIdempotence
+            | Self::CellSetIdempotence
+            | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
         }
     }
@@ -169,6 +205,7 @@ impl UndecidedForm {
             Self::HookNeverPaired => "hook-never-paired",
             Self::CollectionLaw => "collection-law",
             Self::CollectionIdempotence => "collection-idempotence",
+            Self::CellSetIdempotence => "cell-set-idempotence",
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
@@ -276,6 +313,7 @@ pub fn read_sentences(
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(
+            definition,
             &laws,
             &errata_declarations,
             loaded,
@@ -607,6 +645,7 @@ fn root_symbol(pattern: &Pattern) -> Option<&str> {
 /// read, rooted at a hooked symbol, that are none of kk:t34-collection-values [ruling.kore]
 /// (2)(b)'s sentences and that no erratum's ruling leaves out.
 fn algebraic_sentences(
+    definition: &Definition,
     laws: &CollectionLaws,
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -658,17 +697,16 @@ fn algebraic_sentences(
                     {
                         continue;
                     }
-                    // Idempotency at a SET concatenation, keyed on its hook (k-rust-a8's ruling
-                    // (2) of 2026-12-02): the sentence of kk:t35-set-concat-overlap's form is
-                    // SET's own law whoever wrote it, decided by t35's ruling at a cell Set
-                    // collection as at the library's. Under kk:t207-hook-result-sort (5)'s
-                    // reading dedup it holds; under nilpotence it is t35's erratum.
-                    if errata::set_concatenation_idempotency(errata_declarations, sentence)
-                        .is_some()
-                    {
-                        continue;
-                    }
-                    if commutes && is_idempotence(root, left, right) {
+                    // Idempotency at a cell Set collection's concatenation: t207 [ruling.kore]
+                    // (3)'s held-open sentence, resting on t207 (5) (k-rust-a8's corrected ruling
+                    // (2) of 2026-12-02). At the library's Set sort it is t35's erratum, left out
+                    // above; at any other sort it is measured below.
+                    let cell_set =
+                        errata::set_concatenation_idempotency(errata_declarations, sentence)
+                            .is_some_and(|sort| cell_collection_sort(definition, sort));
+                    if cell_set {
+                        UndecidedForm::CellSetIdempotence
+                    } else if commutes && is_idempotence(root, left, right) {
                         UndecidedForm::CollectionIdempotence
                     } else {
                         UndecidedForm::CollectionLaw

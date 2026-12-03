@@ -487,8 +487,8 @@ strict = false
 # waiver until then (FLOW.toml).
 "kk:t532-float-atan2/irrational-angle#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t532-float-atan2/irrational-angle#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
-"kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-"kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
+"kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "Since KDBYTES5 kore.k reads the point at the six MInt variants that take an MInt argument (rule t538-bytes-mint-unsigned, mutant t538-signed-taken, c750), so KK-WAVE0-S2-HOOK no longer answers there. The point is widened to lengthBytes at MInt{W} (BYTES.lengthMInt, t538 (9)): which machine integer of W bits it is at a Bytes of 2^(W-1) to 2^W - 1 bytes. kore.k does not read lengthMInt (its MInt is its result, whose width no argument carries; t454 (6)), so its application at an MInt sort answers the gate's ticket before that part of the point is met: KK-WAVE0-S2-PARAM at SortMInt{SortW64{}} (probe of 2026-11-28, before KDBYTES5). One answer under every reading there. Since WIDTHNAME kore.k reads lengthMInt, its result's width by name (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name), and that part of the point is its rule t538-bytes-mint-unsigned-length (mutant t538-signed-taken-length, control c1642); the row stays uncovered because the entry has no kompiled text." }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "As kk:t538-bytes-mint-signedness#signed: the six MInt variants are read (rule t538-bytes-mint-unsigned, c750); lengthBytes at MInt{W}, the point's widened part (t538 (9)), is not read, and its application answers the gate's KK-WAVE0-S2-PARAM (probe at SortMInt{SortW64{}}, 2026-11-28) before that part is met." }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
@@ -658,18 +658,18 @@ strict = false
 # their status the targets'; kore.k computes no STRING.floatFormat value (FLOAT5).
 "kk:t808-floatformat-hex-zero#negative-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t808-floatformat-hex-zero#negative-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
-"kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-"kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-dividend" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-dividend" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t809-float-rem-special-operands/nan-operand#nan-operand-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
-"kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 # kk:t809-float-rem-special-operands (2026-11-30, FLOATREM): kore.k answers %Float by its host ticket
 # outside kk:t536's domain; each point waits on its KCore row.
-"kk:t809-float-rem-special-operands/zero-result-sign#dividend-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t809-float-rem-special-operands/zero-result-sign#positive-zero" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t809-float-rem-special-operands/zero-result-sign#dividend-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t809-float-rem-special-operands/zero-result-sign#positive-zero" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 # kk:t811-function-attribute-arguments (2026-11-30): waits on its KCore row; kore.k answers a named ticket there.
 "kk:t811-function-attribute-arguments#by-name" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t811-function-attribute-arguments#exact-pattern" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
@@ -686,7 +686,7 @@ strict = false
 "kk:t819-float-root-off-domain#operand-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
 "kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
-"kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 # kk:t829-mint-literal-suffix-against-marks (2026-12-01): decided marks-width (rule

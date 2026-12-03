@@ -1,0 +1,25 @@
+[]
+module C4514-T330FIX2-T197-WRITTEN-NOCONF-NOMODEL
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  // q, the general production of a constructor overload family (kompile's spelling, kk:t197-overload-ctor)
+  symbol Lblq{}(SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]
+  // p, its more specific overload at SortV
+  symbol Lblp{}(SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblq{}(K0:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblp{}(K0:SortV{}))) [functional{}()]
+  // q-terms and a are apart (r does not apply at a)
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lblq{}(X0:SortE{}), Lbla{}())) [constructor{}()]
+  // the written no confusion of q and p at all arguments (kk:t197-overload-ctor, kore.txt:78's form)
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lblq{}(X0:SortE{}), Lblp{}(Y0:SortV{}))) [constructor{}()]
+  // the overload axiom (kk:t197-overload-ctor, kore.txt:90's form)
+  axiom{R} \equals{SortE{}, R} (Lblq{}(inj{SortV{}, SortE{}} (K0:SortV{})), Lblp{}(K0:SortV{})) [symbol-overload{}(Lblq{}(), Lblp{}())]
+  // r: q(X) => a
+  axiom{} \rewrites{SortE{}} (Lblq{}(X:SortE{}), Lbla{}()) []
+endmodule []

@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4522-floatsup4-t809-rem-infinite-dividend.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3934-floatnan3-rem-nan-operand's, with the one rewrite axiom go => c(rm(Infinity, 3.0)),
+#   each literal a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value. Under kk:t144-float-comparisons's decided ends (registry parameter
+#   float-infinity-token-order) the token Infinity is the end beyond every finite value, and no integer n
+#   makes Infinity - 3n a number: kk:t809-float-rem-special-operands's point infinite-dividend (its (5)),
+#   readings infinite-dividend-no-value and infinite-dividend-nan, decided infinite-dividend-nan
+#   (registry parameter float-rem-infinite-dividend): a NaN of binary64 whose datum no sentence names,
+#   written as the unnamed application rm(Infinity, 3.0), as c3934 writes its NaN (the token argument
+#   in its one spelling as the text writes it, the number in its datum's exact expansion). Under
+#   infinite-dividend-no-value go's step has no successor under t03's decided applied-blocks, {}. Under
+#   t144's rest the point does not arise as stated. The strict end is open on t809, t144 and t03.
+#   What kore.k answers: rule t809-infinite-dividend-nan (FLOATSUP4), the unnamed NaN.
+#   What this control tells. Under t809-infinite-dividend-infinite-dividend-no-value-taken kore.k gives {}, a no-model
+#   against a value, so the control kills it by value.
+
+[inputs]
+DEF = { "$file" = "c4522-floatsup4-t809-rem-infinite-dividend.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4522-FLOATSUP4-T809-REM-INFINITE-DIVIDEND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
