@@ -3088,14 +3088,14 @@ mod kink_tier {
     /// normalized, but the search reads it up to equations (k-rust's `Implies` matching never
     /// compares an equation-head root as written), so a state compared there leaves the match
     /// undecided: `unknown`, never `no`. Its reduct's shape, `lookup(_)`, is a hit where a path
-    /// reaches the read: `p1` (`var a[4]; print(a[2], "\n");`, no array write). On
-    /// `array.simple` no path reaches its `print` (a8's ruling, 2026-12-03, from e1's LOOKUPREAD):
-    /// its first loop iteration has four indeterminate leaves, at an element write's
-    /// `lvalue(array(2,4)[i])` against `lookup(L)`, whose index lists differ only two levels down
-    /// under the overloaded `_,_` (an overlap below the root under an overloaded side, which
-    /// kk:t818 (7) leaves unruled), and at `lvalue(lookup(2))` under the heating context (R keeps
-    /// no list length). So `lookup-read` is `unknown` there, a step left indeterminate, and still
-    /// never `no`.
+    /// reaches the read. Until MATRIXHALT (k-rust a016c39a25) no path of `array.simple` reached
+    /// its `print` (a8's ruling, 2026-12-03, from e1's LOOKUPREAD): its element writes left
+    /// indeterminate leaves at `lvalue(array(2,4)[i])` against `lookup(L)` and at
+    /// `lvalue(lookup(2))` under the heating context, and `p1` (`var a[4]; print(a[2], "\n");`, no
+    /// array write) was the hit. MATRIXHALT decides those exclusions past the twice-bound
+    /// variable through the shared constructors' one-value (kk:t818, then kk:t400), so a path
+    /// of `array` reaches the read, and `array`, first in corpus order, discharges `lookup-read`'s
+    /// obligation: the query stops there and asks `p1` nothing (no `--full`).
     #[test]
     #[ignore = "kink"]
     fn a_pattern_holding_a_reducible_array_access_is_never_no() {
@@ -3149,18 +3149,18 @@ pattern = "<k> lookup(_) ~> _ </k>"
                 "{document:#}"
             );
         }
-        assert_eq!(
-            row(&document, "lookup-read", "p1")["answer"],
-            "hit",
+        let reached = row(&document, "lookup-read", "array");
+        assert_eq!(reached["answer"], "hit", "{document:#}");
+        assert!(
+            reached["witness"]["depth"].as_u64().is_some(),
             "{document:#}"
         );
-        let unreached = row(&document, "lookup-read", "array");
-        assert_eq!(unreached["answer"], "unknown", "{document:#}");
         assert!(
-            unreached["cause"]
-                .as_str()
+            document["rows"]
+                .as_array()
                 .unwrap()
-                .contains("a step k-rust could not decide (indeterminate)"),
+                .iter()
+                .all(|row| !(row["pattern"] == "lookup-read" && row["program"] == "p1")),
             "{document:#}"
         );
     }
