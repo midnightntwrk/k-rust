@@ -2814,6 +2814,114 @@ fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
     }
 }
 
+/// The native controls whose value is `expFloat`, `sinFloat`, `cosFloat`, `atanFloat` or
+/// `atan2Float` at a finite nonzero operand, an irrational real value: rows
+/// float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan (4)) and
+/// float-atan2-irrational-rounding (kk:t532-float-atan2 (3a)) decide `nearest-even`, the datum
+/// nearest it, which the correctly rounded evaluator computes. A default-mode run records the
+/// row's reading and ends in end.toml's `[default_end]` (e rounded at c4266, sin 1, cos 1,
+/// arctan 1 and atan2(1, 1) at c4267-c4270, pi/2 at c3937's quarter turn, `{d}` at c3938, whose
+/// `ex` is not total: the rounding names the value whatever the declaration); a strict run stops
+/// at the rounding row, the end being open on the entry. Moved (cause: lane FLOATEVAL, a8's
+/// ruling of 2026-12-02): the default runs of c3938 and c4266-c4270 refused the final holding the
+/// value they did not compute (`ValueUncomputed`); c3937's quarter turn at a zero token was the
+/// unsupported hook reading nothing in both modes (cause, with FLOATEVAL: FZERO's reading of the
+/// zero token's sign and the order beside a zero). c1003's `atan2(0.0, 1.0)` under the default
+/// `ordinate-first` is the angle 0, a zero of unstated sign, its default end `{c(true)}`, and a
+/// strict run stops at atan2-argument-order; c1000's zeros read no row and end in its finals in
+/// a default run (moved, cause FLOAT-STATED and FZERO: c1000 and c1003 answered
+/// `KK-KRUST-L3-HOOK`). c1000's
+/// strict run stops at the count of `c(..)`, T400-END's pair (e1's decision for c3489 on STOPSET
+/// with T400-END), which its end.toml does not yet open.
+#[test]
+fn floateval_controls_reach_their_rounded_ends() {
+    for (control, row) in [
+        (
+            "c3937-floatnan3-atan2-quarter-turn-total",
+            "float-atan2-irrational-rounding",
+        ),
+        (
+            "c3938-floatnan4-exp-number-not-total",
+            "float-exp-sin-cos-atan-rounding",
+        ),
+        (
+            "c4266-floatround-exp-one",
+            "float-exp-sin-cos-atan-rounding",
+        ),
+        (
+            "c4267-floatround-sin-one",
+            "float-exp-sin-cos-atan-rounding",
+        ),
+        (
+            "c4268-floatround-cos-one",
+            "float-exp-sin-cos-atan-rounding",
+        ),
+        (
+            "c4269-floatround-atan-one",
+            "float-exp-sin-cos-atan-rounding",
+        ),
+        (
+            "c4270-floatround-atan2-one-one",
+            "float-atan2-irrational-rounding",
+        ),
+        ("c1003-float-atan2-order", "atan2-argument-order"),
+    ] {
+        let default = control_record(control, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(
+                    printed(finals),
+                    control_default_mode_finals(control),
+                    "{control}"
+                );
+            }
+            other => panic!("{control} default: {other:?}"),
+        }
+        let taken = if row == "atan2-argument-order" {
+            "#ordinate-first"
+        } else {
+            "#nearest-even"
+        };
+        assert!(
+            default
+                .readings
+                .iter()
+                .any(|reading| reading.ends_with(taken)),
+            "{control}: {:?}",
+            default.readings
+        );
+        assert!(!control_open_entries(control).is_empty(), "{control}");
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains(&format!("strict stop at the parameter {row})")),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        assert!(
+            strict.readings.is_empty(),
+            "{control}: {:?}",
+            strict.readings
+        );
+    }
+    let control = "c1000-float-transcendental-at-zero";
+    match &control_record(control, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_mode_finals(control),
+                "{control}"
+            );
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert_stops_at_end_pair(&control_record(control, ReadingModeArg::Strict), control);
+}
+
 /// c3930's `add(NaN, 1.0)` is the point of kk:t837-float-arith-nan-operand, its end open on
 /// that entry and kk:t03-applied-rule-blocks (end.toml). A default-mode run takes the registry's
 /// default `nan-propagates`, records it, and ends in end.toml's `[default_end]`, `{d}`; a strict
@@ -2984,15 +3092,12 @@ const FLOATNAN_ENDS_TO_OPEN: [&str; 0] = [];
 /// decision on STOPSET with T400-END). Until e5 opens that end, it is pinned as open on both
 /// ([`FLOATNAN_ENDS_TO_OPEN`]), the end.toml's finals its default run's.
 ///
-/// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
-/// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
-/// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, pinned by
-/// `a_remainder_at_a_nan_is_a_nan_no_sentence_names`); c3935 (Float2String's spelling); c3937 and
-/// c3938 (atan2's quarter turn, `expFloat(1.0)`), whose values rows
-/// float-atan2-irrational-rounding and float-exp-sin-cos-atan-rounding decide (krust reads the
-/// second since a8's ruling of 2026-12-02, and the first at two positive operands), krust lacking
-/// the evaluator (`KK-KRUST-L3-HOOK`), their end.toml still the declaration reading until e5
-/// updates them.
+/// Not pinned here: c1000 and c1003, whose values a sentence or a decided row states (t725 (3),
+/// row atan2-argument-order), and c3937 and c3938 (atan2's quarter turn, `expFloat(1.0)`), whose
+/// values rows float-atan2-irrational-rounding and float-exp-sin-cos-atan-rounding decide, all
+/// pinned by `floateval_controls_reach_their_rounded_ends`; c3933 and c3939 (`^Float` at a NaN,
+/// row float-arith-nan-operand); c3934 (`%Float` at a NaN, pinned by
+/// `a_remainder_at_a_nan_is_a_nan_no_sentence_names`); c3935 (Float2String's spelling).
 #[test]
 fn floatnan_controls_reach_their_declaration_readings() {
     for control in [
