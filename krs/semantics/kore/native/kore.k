@@ -19017,10 +19017,12 @@ module KORE-NATIVE
   // The symbols a convention keyed on an attribute applies (above): at each declared F whose unit
   // law kore.k reads or whose unit attribute it does not read (unitEquates, section 3), F and the
   // symbols the unit attribute's argument applies. F's attributes are looked up only there, where
-  // unitOf has found a unit attribute on F, so F in_keys(At). The rule itself states no such guard:
-  // read through attrsAt (CASTSA), a name with no entry, or with one of no List, is read as carrying
-  // no attributes, giving SetItem(F) under a law that equates. Neither reaches it (unitOf answers
-  // noUnit unless symHasNamed finds the unit attribute in the entry putAttrs wrote for F).
+  // unitOf has found a unit attribute on F, so F in_keys(At). The rule states that guard itself
+  // (k-rust-a8's ruling of 2026-12-04 on CASTSA): putAttrs writes an entry for every declared name,
+  // whatever its attributes (an empty List included), so a name with no entry is no declared name,
+  // and SetItem(F) there would be a value for a state no run reaches, not "no attributes". The
+  // absent key under a law that equates therefore has no equation and keeps its owed row; a Set
+  // carries no ticket. The other case (no law that equates) is .Set at any At.
   syntax Set ::= attrMentionedOf(Map, Map, List)                  [function, total, symbol(attrMentionedOf)]   // symbols, attributes, symbols to visit
                | unitMentioned(UnitLaw, Map, KoreSymbolId)        [function, total, symbol(unitMentioned)]     // F's unit law, attributes, F
                | attrArgSyms(List)                                [function, total, symbol(attrArgSyms)]
@@ -19028,8 +19030,8 @@ module KORE-NATIVE
   rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set ctorMentioned(At, F) |Set attrMentionedOf(Sy, At, L)
   rule attrMentionedOf(Sy, At, ListItem(_) L) => attrMentionedOf(Sy, At, L) [owise]
   rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs(attrsAt(At, F)))
-    requires unitEquates(U)
-  rule unitMentioned(_, _, _) => .Set [owise]
+    requires unitEquates(U) andBool F in_keys(At)
+  rule unitMentioned(U:UnitLaw, _, _) => .Set requires notBool unitEquates(U)
   // A symbol F declared with constructor{}() or injective{}() is mentioned (k-rust-a8's ruling 3 of
   // 2026-11-30: a symbol named by an attribute that adds a sentence counts). Under every reading of
   // kk:t396-ctor-attribute-alone the constructor attribute adds F's no confusion with itself and with
