@@ -923,6 +923,115 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// The control's inputs with c3573's sentences at its sort `D` added to its module: three
+/// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
+/// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`
+/// shares no symbol with the control's own sorts.
+fn with_three_apart_at_d(name: &str) -> (String, String, String) {
+    let added = parse_definition(
+        "[]\nmodule D\n  sort SortD{} []\n  symbol Lbla{}() : SortD{} []\n  \
+         symbol Lblb{}() : SortD{} []\n  symbol Lblc{}() : SortD{} []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lbla{}(), Lblb{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lbla{}(), Lblc{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lblb{}(), Lblc{}())) []\n  \
+         axiom{} \\or{SortD{}} (Lbla{}(), Lblb{}(), \\bottom{SortD{}}()) [constructor{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    let module = control(name).2;
+    edited(name, |definition| {
+        let target = definition
+            .modules
+            .iter_mut()
+            .find(|found| found.name == module)
+            .unwrap();
+        target
+            .sentences
+            .extend(added.modules.into_iter().flat_map(|added| added.sentences));
+    })
+}
+
+/// The entries of `answer`, a `nomodel`.
+fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
+    match answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            entries.iter().map(|entry| (*entry).to_owned()).collect()
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+}
+
+/// A sentence decided false beside a unit law that leaves the theory no model (c106's,
+/// kk:t100-ctor-unit (3), answered before the search): both no models are the text's under every
+/// reading, so the answer is `nomodel` of both entries (`combine`'s union), in both modes, the
+/// unit law's record (it rests on no reading) standing. The cause: without the whole-text step
+/// the same text answers the unit law's entry alone.
+#[test]
+fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
+    let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
+    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            unit_law.union(&decided).cloned().collect(),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert_eq!(
+            no_model_entries(&format!("{mode:?} without the step"), &unrefused.answer),
+            unit_law,
+            "{mode:?}"
+        );
+    }
+}
+
+/// A sentence decided false in a text whose run is refused before the search (c99's: its unit
+/// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
+/// under every reading, so the answer is that `nomodel`, not the refusal, in both modes. The
+/// cause: without the whole-text step the same text answers the refusal.
+#[test]
+fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
+    let inputs = with_three_apart_at_d("c99-kerr-t100-unit-unruled");
+    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            decided,
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
+}
+
 /// The measurement a8 decides the forms' application from: every case of the catalogue whose text
 /// holds a sentence the detector finds, with the forms found, the answers of both modes without
 /// the refusal, and the end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.

@@ -21543,6 +21543,69 @@ fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_applic
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A function hooked `HOOK` declared `assoc`, whose associativity sentence the frontend writes:
+/// a sentence of the theory like any other (kk:t398-hooked-algebraic-attribute (1)). The program
+/// never applies the symbol. (The frontend writes no commutativity sentence at a function.)
+const HOOKED_ASSOC: &str = r#"
+module XORC
+  imports INT
+  syntax Exp ::= Int | x(Int) [symbol(x)]
+  syntax Int ::= xorc(Int, Int) [function, hook(HOOK), assoc, symbol(xorc)]
+  configuration <k> $PGM:Exp </k>
+endmodule
+"#;
+
+/// The associativity sentence at a symbol hooked `INT.xor`, a hook whose laws krust does not
+/// list: the sentence is not shown true, and no valuation at 0 and 1 refutes it (the exclusive
+/// or is associative), so it is not decided and bears on every model; `krun` prints no final of
+/// any program and refuses with the whole-text refusal (form hook-algebraic),
+/// `UNDECIDED_TEXT_EXIT`. The contrast, hooked `INT.add` (its (2): a law of the sum, decided
+/// true), prints its finals. The binding's `Backend.textAnswer` pins the same text
+/// (crates/k-rust-napi/test/text_answer.test.mts); whole_text.rs pins the KORE form.
+#[test]
+fn krun_refuses_where_a_hooked_assoc_sentence_is_undecided() {
+    let (root, _) = fixture();
+    let triple = |output: Output| {
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let programs = ["x(5)", "0"];
+    let compiled = compiled_for_execution(
+        &root,
+        "xorc",
+        &HOOKED_ASSOC.replace("HOOK", "INT.xor"),
+        "XORC",
+        "XORC",
+    );
+    for program in programs {
+        assert_whole_text_refusal(
+            &triple(bounded_krun(&compiled, "Exp", program, &[])),
+            k_rust::direct_answer::tickets::COLLECTION_SENTENCE,
+            "hook-algebraic",
+            &format!("xorc: {program}"),
+        );
+    }
+    let compiled = compiled_for_execution(
+        &root,
+        "xorc-contrast",
+        &HOOKED_ASSOC.replace("HOOK", "INT.add"),
+        "XORC",
+        "XORC",
+    );
+    for program in programs {
+        let (status, stdout, stderr) = triple(bounded_krun(&compiled, "Exp", program, &[]));
+        assert_eq!(status, Some(0), "contrast: {program}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("undecided text"),
+            "contrast: {program}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A `total` declaration and an equation that reduces an application of the symbol to `\bottom`
 /// are two axioms no model holds together at that application. `go(0)` decides `go-yes`'s
 /// `requires` through `tDiv(0)`, so the run's path rests on the contradiction, and `krun`, with or
