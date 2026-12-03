@@ -117,8 +117,10 @@
 //!   complementary literals and the membership literals ask that reading last too
 //!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it.
 //!   The element is not asked of a *lone witness* ([`lone_witness_terms`], a8 2026-12-03): an
-//!   integer reader's one `\not` (a *lone negative*; for the integer bounds, one per key, which
-//!   they decide each on its own conjuncts), or for the linear arithmetic one positive
+//!   integer reader's or the membership reader's one `\not` (a *lone negative*; for the integer
+//!   bounds, one per key, which they decide each on its own conjuncts; for the membership
+//!   reader, naming each item once among its literals, [`memberships_contradictory`]), or for
+//!   the linear arithmetic one positive
 //!   ML `\equals(t, u)` instead, over terms that may denote several elements, every other
 //!   conjunct it reads holding of every element (a comparison required true or false, or a
 //!   statement over terms of one element), its terms shown defined, and, for the linear
@@ -1320,8 +1322,38 @@ fn memberships_contradictory(
         .filter(|(_, under_not, _)| !under_not)
         .flat_map(|(_, _, literals)| literals.iter().map(|(item, _, _)| item.clone()))
         .collect::<rustc_hash::FxHashSet<_>>();
+    // The lone negative (a8 2026-12-03, Q11): the one `\not` literal over items that may denote
+    // several elements asking nothing, each such item named by one of its membership literals
+    // only. Its term, defined (the guard below) and not exactly `true` or `false`, has the
+    // other value at one valuation of its items, at which each of its literals holds; every
+    // other literal read is not under `\not` and holds of every element of its items, or reads
+    // items of one element. So one element per item satisfies every literal read, and a
+    // refutation of those elements refutes the conjunction over any number of elements. Two
+    // literals of the witness over one item (`\not(notBool p(u) orBool notBool q(u))`) may hold
+    // at different elements of it, as two `\not` literals may.
+    let needing = read
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, under_not, literals))| {
+            *under_not
+                && !literals
+                    .iter()
+                    .all(|(item, _, _)| one_element_asking_nothing(item))
+        })
+        .collect::<Vec<_>>();
+    let lone = match needing.as_slice() {
+        [(index, (_, _, literals))] => {
+            let mut items = rustc_hash::FxHashSet::default();
+            literals
+                .iter()
+                .filter(|(item, _, _)| !one_element_asking_nothing(item))
+                .all(|(item, _, _)| items.insert(item))
+                .then_some(*index)
+        }
+        _ => None,
+    };
     let mut by_item = FxHashMap::<Term, (Vec<Sort>, Vec<Sort>)>::default();
-    for (term, under_not, literals) in read {
+    for (index, (term, under_not, literals)) in read.into_iter().enumerate() {
         if under_not
             && !unguarded
             && !membership_defined(memberships, facts, &defined_items, &term, functional)
@@ -1335,7 +1367,7 @@ fn memberships_contradictory(
         // item is what the read takes as one valuation: the predicate's equations give
         // `p(kseq(inj(V), dotk))` one value at each element `V`, whatever the elements the
         // `kseq` wrapper denotes.
-        if under_not && !literals.iter().all(|(item, _, _)| admit(item)) {
+        if under_not && lone != Some(index) && !literals.iter().all(|(item, _, _)| admit(item)) {
             continue;
         }
         for (item, sort, member) in literals {
