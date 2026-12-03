@@ -1,0 +1,20 @@
+[]
+module C4832-WHOLE836-OWISE-NO-POINT-TICKET
+  sort SortS{} []
+  // c4831's text with g's two owise equations at every argument (no \in conjunct): no point kore.k can evaluate; no run applies g
+  symbol Lbla{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) [owise{}()]
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) [owise{}()]
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []
