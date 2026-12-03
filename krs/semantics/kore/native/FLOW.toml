@@ -19,7 +19,8 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 # the functions the guards call. (CRITPAIR5 dropped the worseEv rank-against-ticket and collRestOf
 # entries: the ticket rules now require evRank(E1) ==Int evRank(E2) and collRestOf's constant rules
 # collKept of their own constant, each a tautology at its site, so the check refutes those overlaps
-# as written.)
+# as written. CRITPAIR8 writes worseEv's one-rank guards as the two rank rules' guards negated,
+# the same test over Int, so each overlap with a rank rule meets a literal and its negation.)
 #   mintOp (kore.k, MINTWIDTH's t828 signed division): rule t828-mint-signed-division-negative,
 #     `mintOp(H, N, X, Y) => mintSDivNeg(...) requires isMintSDiv(H) andBool Y =/=Int 0 andBool
 #     mintSignedNeg(N, X, Y)`, against the general rule `mintOp(H, N, X, Y) => mint2(H, N, X, Y)
