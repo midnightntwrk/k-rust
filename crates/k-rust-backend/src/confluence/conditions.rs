@@ -668,10 +668,15 @@ fn contradictory_without_cases(
 /// terms it reads as one element (as in [`refuted_asking_last`]). Without the reading, the
 /// element is asked last as there. Otherwise the reading is asked only where counting it refutes,
 /// first with no term that rests on another reading, then with every term the readings admit,
-/// asking it before the element: where both readings are needed and the element is not taken,
-/// `functional-axiom` is asked for a refutation not made, which only a scope taking one reading
-/// and withholding the other can see. Counting more symbols, or admitting more terms, reads more
-/// literals and never refutes fewer conjunctions, so the earlier passes only decide sooner.
+/// asking it before the element, and only where counting it is what makes the refutation
+/// admitting every term possible: where that refutation needs the element alone and the element
+/// was not taken, `functional-axiom` would be asked for a refutation it does not rest on. A
+/// refutation needing both readings where the count without `functional-axiom` already refutes
+/// admitting every term is thus given up: sound, not complete. Where both readings are needed and the element is not taken,
+/// `functional-axiom` is still asked for a refutation not made, which only a scope taking one
+/// reading and withholding the other can see. Counting more symbols, or admitting more terms,
+/// reads more literals and never refutes fewer conjunctions, so the earlier passes only decide
+/// sooner.
 fn refuted_reading_last(refuted: &dyn Fn(bool, Admit<'_>) -> bool) -> bool {
     if refuted_asking_last(&|admit| refuted(false, admit)) {
         return true;
@@ -679,7 +684,8 @@ fn refuted_reading_last(refuted: &dyn Fn(bool, Admit<'_>) -> bool) -> bool {
     if refuted(true, &one_element_asking_nothing) {
         return crate::open_point::rests_on_functional_axiom();
     }
-    refuted(true, &|_| true)
+    !refuted(false, &|_| true)
+        && refuted(true, &|_| true)
         && crate::open_point::rests_on_functional_axiom()
         && refuted(true, &Term::at_most_one_element_read)
 }
