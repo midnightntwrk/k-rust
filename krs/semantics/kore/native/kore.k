@@ -11215,8 +11215,15 @@ module KORE-NATIVE
   syntax EvRes ::= worseEv(EvRes, EvRes) [function, total, symbol(worseEv)]
   rule worseEv(E1, E2) => E1 requires evRank(E1) >Int evRank(E2)
   rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires ticketBefore(T1, T2)
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires notBool ticketBefore(T1, T2)
+  // The two ticket rules require evRank(E1) ==Int evRank(E2) too, as the open and unwritable rules
+  // below do (CRITPAIR5, EVGUARD's form): both operands are evStop(unsupported(_)), ranked 5 by
+  // isUnsupported alone, so the guard is true wherever they match and changes no result.
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1))
+    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+     andBool ticketBefore(T1, T2)
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2))
+    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+     andBool notBool ticketBefore(T1, T2)
   // The open rule and the two unwritable rules below each require evRank(E1) ==Int evRank(E2), the
   // rank rules' complement written in the rule itself, as the no-model rules below do (EVGUARD).
   // The guard is true wherever these rules match: their left sides fix both operands to one
@@ -13689,8 +13696,13 @@ module KORE-NATIVE
   // application). Against a side with no value too, both denote none and the equality holds there.
   rule [t30-hook-eq-strict-fails]: hbAtBy(hBool(true), hAbs(S:Set), V:HVal) => hbStrict(S) requires hbHasVal(V)
   rule [t30-hook-eq-strict-fails-right]: hbAtBy(hBool(true), V:HVal, hAbs(S:Set)) => hbStrict(S) requires hbHasVal(V)
+  // Its last two conjuncts state no further condition (CRITPAIR5): hbIsNone holds of hDivNone, hVoid
+  // and hAbs alone, hbHasVal of none of them, so where the disjunction holds both sides have no value.
+  // They are written so that this rule's guard and the fails rules' hbHasVal(V) are complementary
+  // literals at the same V, which the critical-pair check refutes without unfolding either function.
   rule [t30-hook-eq-strict-holds]: hbAtBy(hBool(true), A:HVal, B:HVal) => hbHolds
-    requires (hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B))
+    requires ((hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B)))
+     andBool notBool hbHasVal(A) andBool notBool hbHasVal(B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -20756,8 +20768,13 @@ module KORE-NATIVE
     => collRestOf(E, Sg, F, `kore'Patterns`(standTerm(collList, Cx, Sg, Stk, Th, L), Vs))
     requires collKept(E)
   rule collRestBy(E, _, _, _, _, _, _, _) => E requires notBool collKept(E)
+  // The two constant rules require collKept of their own constant, true by collKept's rule
+  // (CRITPAIR5): it changes no result, and it makes each guard the complement literal of the third
+  // rule's notBool collKept(E) at the same E.
   rule collRestOf(evCollRest, Sg, F:KoreSymbolId, Ps:KorePatterns) => collResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+    requires collKept(evCollRest)
   rule collRestOf(evCollHeld, _, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+    requires collKept(evCollHeld)
   rule collRestOf(E, _, _, _) => E requires notBool collKept(E)
   rule collResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
   rule collResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)
