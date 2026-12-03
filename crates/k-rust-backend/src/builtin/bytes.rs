@@ -1478,7 +1478,10 @@ mod tests {
     /// resting on kk:t800-mint-kore-width's `by-name`, where the run stops (the width alone
     /// differs). Re-pinned (cause: a8's one-existence-helper ruling, 2026-12-02): the dispatch
     /// read the totality as a plain boolean, so a strict run resting on `functional{}()` alone
-    /// went on to t468's point and stopped there.
+    /// went on to t468's point and stopped there. At `MInt{Sort8}` the value `by-name` names is
+    /// the answer whatever the declaration, so the run asks nothing of t397 there: the first
+    /// point its scope stops at is mint-kore-width's too (a8, 2026-12-03: open exactly what the
+    /// answer rests on).
     #[test]
     fn length_mint_at_no_width_stops_at_the_point_its_existence_rests_on() {
         use crate::builtin::{Application, BuiltinError, Totality};
@@ -1487,15 +1490,21 @@ mod tests {
         let stopped_at = |width: &str, total: Totality| {
             let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple(width)]);
             let arguments = [bytes_term(b"abc")];
-            let _scope = ReadingScope::enter(ReadingMode::Strict);
-            let _application = Application::enter(total, &arguments);
-            match super::evaluate("BYTES.lengthMInt", &arguments, Some(&sort), total) {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = {
+                let _application = Application::enter(total, &arguments);
+                super::evaluate("BYTES.lengthMInt", &arguments, Some(&sort), total)
+            };
+            let stopped = match result {
                 Err(Unwind::Fail(error)) => match *error {
                     BuiltinError::OpenPoint { points, .. } => points.single(),
                     other => panic!("{other:?}"),
                 },
                 other => panic!("{other:?}"),
-            }
+            };
+            let opened = scope.opened().and_then(|points| points.single());
+            assert_eq!(opened, stopped, "{width}, {total:?}");
+            stopped
         };
         let rests = Totality::RestsOnFunctionalAttribute;
         assert_eq!(
@@ -1507,6 +1516,18 @@ mod tests {
             Some(OpenPoint::RANDOM_AND_UUID_RESULTS)
         );
         assert_eq!(stopped_at("Sort8", rests), Some(OpenPoint::MINT_KORE_WIDTH));
+        // A default-mode run at `MInt{Sort8}` records `by-name` alone, the one reading the
+        // value rests on, and not t397's `functional-axiom`.
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
+        let arguments = [bytes_term(b"abc")];
+        let (result, readings) =
+            crate::builtin::open_point_scopes::in_mode(ReadingMode::Default, || {
+                let _application = Application::enter(rests, &arguments);
+                super::evaluate("BYTES.lengthMInt", &arguments, Some(&sort), rests)
+            })
+            .expect("a default-mode run takes by-name");
+        assert!(matches!(result, BuiltinResult::Value(_)), "{result:?}");
+        assert_eq!(readings, vec![crate::builtin::mint::BY_NAME]);
     }
 
     /// At arguments whose top bit is 0, each `MInt` variant is its Int operation at the

@@ -1236,33 +1236,57 @@ mod tests {
     /// `functional-axiom` stops at t397's point and asks nothing of kk:t468-rand-uuid-results,
     /// whose point is reached only under t397's other readings. The contrast differs in the
     /// cause alone: declared a function and not total (`domains.md`:1040), the run stops at
-    /// t468's point (kk:t405-hook-attribute (14), kk:t823-mint-no-width (9)).
+    /// t468's point (kk:t405-hook-attribute (14), kk:t823-mint-no-width (9)). At `MInt{Sort8}`
+    /// the size 3 is a value resting on kk:t800-mint-kore-width's `by-name`, the answer whatever
+    /// the declaration: the run stops there and asks nothing of t397, so the first point its
+    /// scope stops at is mint-kore-width's too (the width alone differs; a8, 2026-12-03: open
+    /// exactly what the answer rests on).
     #[test]
     fn size_at_no_width_stops_at_the_point_its_existence_rests_on() {
         use crate::builtin::{Application, BuiltinError, Totality};
         use crate::open_point::{ReadingMode, ReadingScope};
         use crate::stop::Unwind;
-        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("SortFoo")]);
-        let stopped_at = |total: Totality| {
+        let stopped_at = |width: &str, total: Totality| {
+            let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple(width)]);
             let arguments = [closed(&["a", "b", "c"])];
-            let _scope = ReadingScope::enter(ReadingMode::Strict);
-            let _application = Application::enter(total, &arguments);
-            match size_mint(&arguments, Some(&sort)) {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = {
+                let _application = Application::enter(total, &arguments);
+                size_mint(&arguments, Some(&sort))
+            };
+            let stopped = match result {
                 Err(Unwind::Fail(error)) => match *error {
                     BuiltinError::OpenPoint { points, .. } => points.single(),
                     other => panic!("{other:?}"),
                 },
                 other => panic!("{other:?}"),
-            }
+            };
+            let opened = scope.opened().and_then(|points| points.single());
+            assert_eq!(opened, stopped, "{width}, {total:?}");
+            stopped
         };
+        let rests = Totality::RestsOnFunctionalAttribute;
         assert_eq!(
-            stopped_at(Totality::RestsOnFunctionalAttribute),
+            stopped_at("SortFoo", rests),
             Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
         );
         assert_eq!(
-            stopped_at(Totality::Stated(false)),
+            stopped_at("SortFoo", Totality::Stated(false)),
             Some(OpenPoint::RANDOM_AND_UUID_RESULTS)
         );
+        assert_eq!(stopped_at("Sort8", rests), Some(OpenPoint::MINT_KORE_WIDTH));
+        // A default-mode run at `MInt{Sort8}` records `by-name` alone, the one reading the
+        // value rests on, and not t397's `functional-axiom`.
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
+        let arguments = [closed(&["a", "b", "c"])];
+        let (result, readings) =
+            crate::builtin::open_point_scopes::in_mode(ReadingMode::Default, || {
+                let _application = Application::enter(rests, &arguments);
+                size_mint(&arguments, Some(&sort))
+            })
+            .expect("a default-mode run takes by-name");
+        assert!(matches!(result, BuiltinResult::Value(_)), "{result:?}");
+        assert_eq!(readings, vec![BY_NAME]);
     }
 
     /// `evaluation` in a strict scope: a value no reading is taken for.
