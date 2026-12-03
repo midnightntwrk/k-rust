@@ -52,6 +52,12 @@ pub fn joined_text() -> String {
     text(JOINED_CONDITION, "")
 }
 
+/// [`joined_text`] with the sentences `extra` added.
+#[allow(dead_code)]
+pub fn joined_text_with(extra: &str) -> String {
+    text(JOINED_CONDITION, extra)
+}
+
 /// [`open_text`] with a sentence false of `BOOL.or` added.
 pub fn no_model_text() -> String {
     text(OPEN_CONDITION, NO_MODEL_SENTENCE)
