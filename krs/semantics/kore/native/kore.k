@@ -27271,6 +27271,19 @@ module KORE-NATIVE
                 | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
+    requires precisionFloat(X) >=Int 1 andBool exponentBitsFloat(X) >=Int 1 andBool precisionFloat(Y) >=Int 1 andBool exponentBitsFloat(Y) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): an operand of a
+  // format with a field of 0 or less (b). The exact result is built from each operand's least bit
+  // (fExactOf, fUlpOf), whose formula has a value at fields >= 1 alone, and no reading states the data
+  // of such a format (kk:t442-float-nonpositive-format-field (5); kk:t90-float-literal-forms's
+  // productions admit p0x0 and name no datum of it), nor at two formats a one-format value t145's
+  // some-value could stand on; so the answer is the reader's ticket for that format's literal (fFmtTk),
+  // never a value, and fUlpOf is not reached there. No text reaches the rule, so no mutant: fVal holds
+  // only what the literal reader builds after fFmtTk sends every field below 2 to a ticket, a hook's
+  // Float result reaches another hook only as floatDv's \dv read back by that reader, and Int2Float,
+  // roundFloat, maxValueFloat and minValueFloat answer no value at a field of 0 or less (fField).
+  rule fArith(_, fVal(X), fVal(Y)) => hTicket(ticketFloatForm())
+    requires precisionFloat(X) <Int 1 orBool exponentBitsFloat(X) <Int 1 orBool precisionFloat(Y) <Int 1 orBool exponentBitsFloat(Y) <Int 1
   rule fArith(_, A, B) => fArithNan(fNaNOne(A, B), A, B) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
   // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's
@@ -27384,12 +27397,14 @@ module KORE-NATIVE
   // TOTALFIX6 (a8 via e1's HOOKDOMAIN measure, 2026-12-04): fUlpOf's formula has a value at fields
   // >= 1 alone (2^(M-1), fMinE, fE2's fPow2), and that a Float's fields are >= 1 is no fact: under
   // kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms's productions a field of
-  // 0 may name a format, whose data no sentence states. fUlpOf is an Int and carries no ticket, and its
-  // callers (fExactOf, fRndPast, fRootBy, fRootCmp, fRemExactBy, fRemTieBy, fRemTwice, fPowDatum,
-  // fFmtEBy) test no field, so (b) by the declaration: the equation keeps its formula's own domain,
-  // and at a field of 0 or less the value is the one integer fUlpOf's `total` states and no sentence
-  // names (as TOTALFIX2 left fEmax and fMinE). Every Float a text gives has fields >= 2 (fFmtTk), so
-  // no value moves.
+  // 0 may name a format, whose data no sentence states. fUlpOf is an Int and carries no ticket, so (b)
+  // by the declaration: the equation keeps its formula's own domain, and at a field of 0 or less the
+  // value is the one integer fUlpOf's `total` states and no sentence names (as TOTALFIX2 left fEmax
+  // and fMinE). Its callers (fExactOf, fRndPast, fRootBy, fRootCmp, fRemExactBy, fRemTieBy, fRemTwice,
+  // fPowDatum, fFmtEBy) test no field themselves; the HVal heads they are reached from do, and ticket
+  // first (ticketFloatForm): fArith, fRnd, fRoot and fGap (TOTALFIX7) and fFmtHexBy (TOTALFIX6), so
+  // that unnamed integer is never read into a value. Every Float a text gives has fields >= 2
+  // (fFmtTk), so no value moves.
   rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
                                precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
                            fMinE(precisionFloat(F), exponentBitsFloat(F)))
@@ -28142,6 +28157,15 @@ module KORE-NATIVE
   // n = floor(I / 2^-U) + 1 in magnitude, tested by fOverQ. truncFloat's integer lies between 0 and the
   // operand and never reaches the point.
   rule fRnd(Op, fVal(F)) => fRndOvf(fRndPast(Op, F), Op, F)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): a datum of a format with a field of 0 or less (b). n past the range is
+  // tested from the datum's least bit (fRndPast, fUlpOf), whose formula has a value at fields >= 1
+  // alone, and t247's integer is a datum of the operand's format, which no reading states at such a
+  // format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for that
+  // format's literal (fFmtTk), never a value, and fUlpOf is not reached. No text reaches the rule, so
+  // no mutant: no text gives fVal a field below 1 (fFmtTk; floatDv's \dv read back by that reader;
+  // fField's no value at the four Int-field operations), as at fArith.
+  rule fRnd(_, fVal(F)) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   syntax HVal ::= fRndOvf(Bool, FRnd, Float) [function, total, symbol(fRndOvf)]   // n past the range, the operation, the operand
   syntax Bool ::= fRndPast(FRnd, Float)      [function, total, symbol(fRndPast)]
                 | fRndPastQ(FQ, Float)       [function, total, symbol(fRndPastQ)]   // |F|'s odd form, F
@@ -28255,6 +28279,15 @@ module KORE-NATIVE
   syntax Bool ::= fPowEq(FQ, FQ, Int, Int)                    [function, total, symbol(fPowEq)]    // R's, F's, N, P
                 | fPowSel(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowSel)]   // I = 1, N <= P, I, U, J, V, N
   rule fRoot(fVal(F), N) => fRootBy(F >Float 0.0 andBool N >=Int 1, F, N)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): a datum of a format with a field of 0 or less (b). The exactness test
+  // reads the operand's and the root's least bits (fRootBy, fRootCmp, fUlpOf), whose formula has a
+  // value at fields >= 1 alone, and t522's root is a datum of F's format, which no reading states at
+  // such a format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for
+  // that format's literal (fFmtTk), never a value, and fUlpOf is not reached (the host's R is tested
+  // only beside F of one format, fOneFmt). No text reaches the rule, so no mutant: no text gives fVal
+  // a field below 1 (fFmtTk; floatDv's \dv read back by that reader; fField), as at fArith.
+  rule fRoot(fVal(F), _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule fRoot(D, _) => hTicket(fTk(D)) [owise]
   // A NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): t522 (6) lists a NaN operand as
   // not ruled, and "the Nth root" names nothing at what is no number (1541); no decided row reads
@@ -28322,6 +28355,17 @@ module KORE-NATIVE
                 | fR2f(FField, Int, Int, Int, Int) [function, total, symbol(fR2f)]   // the format, N, D, P, E
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
   rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G, X, Y)
+    requires precisionFloat(X) >=Int 1 andBool exponentBitsFloat(X) >=Int 1 andBool precisionFloat(Y) >=Int 1 andBool exponentBitsFloat(Y) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): an operand of a format with a field of 0 or less (b). Whether f^g is a
+  // datum, whether f/g is an integer or halfway, are read from the operands' least bits (fPowDatum,
+  // fRemExact, fRemTieQ, fRemTwice, fUlpOf), whose formula has a value at fields >= 1 alone, and the
+  // value of ^Float and %Float is a datum of the operands' format, which no reading states at such a
+  // format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for that
+  // format's literal (fFmtTk), never a value, and fUlpOf is not reached. No text reaches the rule, so
+  // no mutant: no text gives fVal a field below 1 (fFmtTk; floatDv's \dv read back by that reader;
+  // fField), as at fArith.
+  rule fGap(_, fVal(X), fVal(Y)) => hTicket(ticketFloatForm())
+    requires precisionFloat(X) <Int 1 orBool exponentBitsFloat(X) <Int 1 orBool precisionFloat(Y) <Int 1 orBool exponentBitsFloat(Y) <Int 1
   rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), by
   // the operation. Each value below is a decided reading whose words name "the operands' format", so
