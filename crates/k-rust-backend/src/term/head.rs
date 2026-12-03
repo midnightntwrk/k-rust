@@ -1602,8 +1602,8 @@ pub enum UnvaluedHead {
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
     /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
     /// function or a symbol with an algebraic or overload attribute, or it carries
-    /// `constructor{}()`, or it writes `function{}()`, which `value-production{}()` masks for
-    /// the role only) where the class of roots its anywhere equations relate it to is without
+    /// `constructor{}()`, or it writes `function{}()` without `value-production{}()`) where the
+    /// class of roots its anywhere equations relate it to is without
     /// bound or holds the constructor ([`super::SymbolAttributes::anywhere_roots_apart_from`],
     /// k-rust-a8's ruling of 2026-12-02), or within that scope against a constructor named by
     /// an overload
