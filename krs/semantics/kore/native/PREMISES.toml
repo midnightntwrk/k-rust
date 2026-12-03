@@ -1052,6 +1052,13 @@ t841-inj-ctor-apart-any-injection-taken = ["conventions"]
 t841-inj-inj-apart-any-injection-taken = ["conventions"]
 t841-range-key-non-int-any-injection-taken = ["conventions"]
 t841-range-key-int-any-injection-taken = ["conventions"]
+forcedeq-meet-dropped = ["ml-meaning"]
+forcedeq-written-dropped = ["ml-meaning"]
+forcedeq-pigeonhole-dropped = ["ml-meaning"]
+forcedeq-nojunk-one-dropped = ["ml-meaning"]
+forcedeq-congruence-dropped = ["ml-meaning"]
+forcedeq-meet-definedness-dropped = ["ml-meaning"]
+forcedeq-consistency-dropped = ["ml-meaning"]
 # HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (json2string-object-non-entry); killed by c1532.
 t834-syntax-taken = ["defaults"]

@@ -18,16 +18,20 @@
 #   The step at e. e is b's element, so b => a applies (kk:t02-step-successors [ruling.kore] (1) and
 #   (2)) and e steps to a's element. At a no rule applies: a is apart from b (written). So a is final,
 #   and the end is {a} in every model.
-#   What this control kills. Rule [t423-condnf-unread] keeps the ticket where a sentence no reader
-#   takes may bear on the fact the split rests on; here the \forall axiom applies no symbol of b or e
-#   (its clause (i) is quiet) and is written at S, the sort of their terms (clause (ii)). kore.k takes no
-#   reader of it (it is no equation, equality or fact section 3 reads), so it answers the interim
-#   unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver). The mutation t423-condnf-unread-sort-dropped
-#   (MUTATIONS.toml) drops clause (ii): the axiom no longer counts, the split is taken on whether e is
-#   b's element, which the read sentences leave undecided, and the answer is the conditioned list of e
-#   cut by b and a under their meet, not the end {a}: the axiom decides the fact, which the split treats
-#   as open. Without the \forall axiom the text has the model {0, 1, 2}, a = {0}, b = {1}, e = {2},
-#   where e is final, and the end is that conditioned list.
+#   What kore.k does here. Since FORCEDEQ kore.k reads the \forall axiom as t842's check reads a
+#   carrier bound (n = 2) and derives the pigeonhole above (rule [forcedeq-pigeonhole]: {a}, n - 1
+#   symbols written apart from both b and e, makes e and b one set); rule [forcedeq-meet] then takes e,
+#   which has one value, as b's element at the match, so no split is asked and the answer is {a}.
+#   Before FORCEDEQ kore.k took no reader of the axiom, and rule [t423-condnf-unread] kept the ticket
+#   where a sentence no reader takes may bear on the fact the split rests on, here the \forall axiom,
+#   written at S, the sort of b's and e's terms: kore.k answered the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml waiver. The mutation
+#   t423-condnf-unread-sort-dropped (MUTATIONS.toml) drops that clause; this control told it apart
+#   until FORCEDEQ (taken, the split was made and the answer was the conditioned list of e cut by b and
+#   a under their meet), and since FORCEDEQ the split gate is not reached here. The mutations
+#   forcedeq-meet-dropped and forcedeq-pigeonhole-dropped move this control back to that ticket. Without
+#   the \forall axiom the text has the model {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final,
+#   and the end is that conditioned list.
 
 [inputs]
 DEF = { "$file" = "c1221-ksplitgate3-t423-unread-sort-bears.kore" }
