@@ -21146,18 +21146,28 @@ fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
 }
 
 /// The negative control of the root reading: the load does not show that the unrestricted
-/// reassociation's pair with itself joins, so `seq` loses its claims, its applications keep
-/// their open reading, and `(b ; c) ; d` stays as written under `\ceil(seq(b, c))`.
+/// reassociation's pair with itself joins, so `seq` loses its claims, no application of it is
+/// shown a normal form, and `(b ; c) ; d` stays as written. It stays with no constraint and no
+/// reading beyond the start's: `seq`'s one value is not one of the load's claims but the
+/// frontend's written functional axiom `\exists V . V = seq(K0, K1)` (since VPROD-B), a
+/// sentence of the text, which states it whatever the load concludes from the equations, so
+/// `seq(b, c)` owes no `\ceil`. The backend's
+/// `a_rewrite_rule_over_a_withdrawn_head_whose_one_value_is_written_is_discharged` pins the
+/// cause: the same withdrawn head without the sentence keeps the obligation. (Moved by meaning:
+/// before VPROD-B, `seq` was `function{}()` with no written one value, and the final carried
+/// `\ceil(seq(b, c))`.)
 #[test]
-fn a_reassociation_whose_head_is_withdrawn_keeps_the_nested_application_open() {
-    let (stdout, stderr) = krun_compact(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
-    assert!(
-        stdout.contains(
-            r"kseq{}(inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}())),dotk{}())"
-        ) && stdout
-            .contains(r"\ceil{SortStmt{},SortGeneratedTopCell{}}(Lblseq{}(Lblb{}(),Lblc{}()))"),
-        "{stdout}"
+fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_one_value() {
+    let (stdout, stderr, readings) =
+        krun_compact_readings(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
+    assert_eq!(
+        stdout,
+        unconstrained_final(
+            "inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}()))"
+        ),
+        "{stderr}"
     );
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert!(
         stderr.contains("is not shown consistent with the equation")
             && stderr.contains("no value claims are made for seq"),
