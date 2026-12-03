@@ -6305,7 +6305,10 @@ misunderstanding = "a ground sentence of a symbol declared with hook{}(\"KEQUAL.
 #     [nomodelset-whole-model]); <wholeOpen> is read by one rule, [a8-wholetext-ticket], through
 #     wtTicket alone, and only where the end is a value end (wtValueEnd). keqReadIn has no other caller,
 #     and keqKeep, keqEqn and every reader of section 9 are unchanged, so every list, fact, no model and
-#     run step is the same on both sides.
+#     run step is the same on both sides. In particular KEQREAD's decided paths are outside the edit: a
+#     ground KEQUAL sentence decided false still gives nomodel(kk:t340-hook-eq-values) through
+#     hookEqFalse, and one decided true is still dropped by keqKeep, on both sides; the edit reaches
+#     only sentences keqKeep kept, and only the name of the whole-text ticket they add.
 #   - At a key, keqReadIn(G, .., L, true) and keqReadIn(G, .., L, false) partition L, so wtHasSen(L)
 #     holds exactly where it holds of one of the parts: a key adds a non-empty ticket set on one side
 #     exactly where it does on the other (the mutant's is wtHookAt(wtHasSen(L), reader), kore.k's the
