@@ -1009,33 +1009,26 @@ cites = "kk:t340-hook-eq-values"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "t340 (settled, no-model): at x = 3 the hooks give max(24, 0) = 24, an integer distinct from 0 (kk:t715-int-min-max-abs; kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, reads no grid at max, finds no witness, and answers the interim hook-equation ticket at max(5, 0)"
 
-# KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
-# sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
-# so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
-# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket). The work that closes it
-# is the per-instance reading of such a sentence (TICKETS.toml, KK-ITE-SENTENCE-PER-INSTANCE).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c624-keqite-sentence-applies/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t336-ite-own-hook"
-ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
-reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
+# c624-keqite-sentence-applies (KEQUAL.ite where a sentence of the text applies it, KEQSLICE) had an
+# expectation waiver here (ticket KK-ITE-SENTENCE-PER-INSTANCE): ITEINST2 reads the sentence as true
+# of the conditional (kore.k section 9, iteTrue), so c624 reaches its ruled end c(1)
+# (kk:t336-ite-own-hook) and the waiver is gone.
 
-# RANGEMAP.elementRng declared at (Range, N) : R, a signature K's text does not state (T469PSIG; a8's
-# ruling of 2026-11-30): under the registry's decided hook-carries (kk:t207-hook-result-sort (7)) elem
-# is the library operation at its declared sorts, so the default end is {g(m1, m2)}, the two range
-# maps binding the key 0 to 1 and to 2 (end.toml's argument). kore.k does not carry this hook to the
-# declared sorts and answers KK-WAVE0-S2-HOOK (TICKETS.toml, KK-WAVE0-S2-HOOK). The work
-# that closes it is reading such a symbol as the library operation at those sorts (TICKETS.toml,
-# KK-HOOK-DECLARED-SORT-UNREAD, NOT BUILT).
+# c1284's guard twin (ITEINST2): ite{N}(true, X, 1 /Int 0) = X, whose branch not taken has no value
+# (kk:t31-int-division), so the conditional has none at any X (kk:t30-hooks-strict (1)) and the
+# sentence, stating it the value X, leaves the text no model: nomodel {t30, t31} (k-rust-a8's ruling of
+# 2026-12-03 15:00, item 1). kore.k reads a sentence of ite as true only where the branch not taken is
+# an element variable (iteBranch's guard) and decides one false only where both branches have values at
+# a witness (iteFalse); hbTerm reads the zero divisor's absence (hDivNone, HOOKSUP2) but does not carry
+# it through the application of ite with t30's id, so this one stays unread and the run answers the
+# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket).
 [[waiver]]
 check = "expectation"
-program = "native/controls/c2186-kdt469apart-t469-hook-declared-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t207-hook-result-sort"
-ticket = "KK-HOOK-DECLARED-SORT-UNREAD"
-reason = "hook-carries (row hook-at-declared-sort, decided): a production of the text's own at sorts at which K's text does not state its hook is the library operation at its declared signature, so elem([0, 1), 1) and elem([0, 1), 2) are the range maps binding 0 to 1 and to 2 by kk:t469-rangemap-element-choice-writings (1), two range maps, g(X, X) => b does not apply and the start is final; kore.k does not read RANGEMAP.elementRng at this declared signature and answers KK-WAVE0-S2-HOOK (krust krun and answer.ts, T469PSIG)"
+program = "native/controls/c1285-iteinst-untaken-branch-no-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "the ruling (k-rust-a8, 2026-12-03 15:00, item 1): ite{N}(true, X, 1 /Int 0) = X states the value X of a conditional with no value at any X, the zero divisor's absence (kk:t31-int-division) passing through the application (kk:t30-hooks-strict (1)), so the text has no model, nomodel {t30, t31}; kore.k does not carry the absence through the application with t30's id and answers its interim hook-equation ticket at iteStrict, where a sentence it does not decide applies ite at N"
 
 # A rewrite axiom whose left side holds a free set variable under \not, \and(a, \not(@X)) => b (e5,
 # lane B2): under the registry's decided model-condition (kk:t411-rewrite-free-set-variable) r's left
