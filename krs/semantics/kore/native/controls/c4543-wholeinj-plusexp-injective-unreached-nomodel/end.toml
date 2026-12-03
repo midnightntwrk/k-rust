@@ -18,8 +18,12 @@ t405 [ruling.kore] (3), and inj{Int, Exp} is one-to-one along the written subsor
 kk:t399-inj-coherence-convention [ruling] (3)); so :17 at those elements puts inj(3)'s element into
 plusExp applied with the empty set at the first position, which is empty. t399 and t405 supply the
 clause's premises (the apartness and the values), as at clause (c)'s precedent, and the entry that
-states the no model is t836 (e5's ruling of 2026-12-03, t836 ruling hash 3b7a271c2b, which names c4511
-as (g)'s instance). Every written axiom holds at every valuation whether or not the run reaches it
+states the no model is t836 (e5's text, t836 at main ce0355c3c7, hash 090141a649, whose reason (6g)
+names c4511 as (g)'s chain instance). The values the chain rests on are stated through a hook as (6g)
+admits them: +Int's equation is decided at 1, 2 and at 2, 1, ground integers at which INT.add is
+defined (its value the sum at every pair of integers, t405 [ruling.kore] (2)), as kk:t340-hook-eq-values
+reads a hook's equation, and the sum rests on no unsettled reading of INT.add; so no reading is named
+beside t836, and no partial hook's undefined argument (clause (c)) is met. Every written axiom holds at every valuation whether or not the run reaches it
 (k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no final configuration in any
 model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start:
 nomodel(kk:t836-written-facts-no-denotation). (c4511's end.toml still names t399 and t405; its re-end

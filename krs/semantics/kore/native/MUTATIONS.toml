@@ -4536,6 +4536,14 @@ file = "kore.k"
 find = "rule [injguard-written-no-confusion-holds]: ctorEqNoConf() => true"
 replace = "rule [injguard-written-no-confusion-holds]: ctorEqNoConf() => false"
 
+[[mutation]]
+id = "wholeinj-check-dropped"
+misunderstanding = "WHOLEINJ (k-rust-a8's ruling 2 of 2026-12-04): a symbol's written no-confusion sentence beside written equalities is read only where the run applies one of them (INJGUARD's site guard), so a contradiction among sentences no run reaches is no question of the text (kore.k before WHOLEINJ: no whole-text check read them). Against the meaning of a KORE text: every written axiom holds at every valuation, reached or not, and a theory with no model has no final configuration whatever the route (kk:t340-hook-eq-values [ruling] (6)); where k's injectivity is written beside k(a) = c and k(b) = c, a and b written apart and c's one-value sentence written, the text has no model (kk:t836-written-facts-no-denotation, clause (g)) though no run applies k. The edit removes the check's item from wholeNoModel's List (injEqNoModel), so its no model is never answered; the open reader (injEqOpen) reads only the undecided verdict and is left as it is. Killer: native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel (c4512's text with r = s => d, which applies no k; end nomodel(kk:t836-written-facts-no-denotation)): the head answers nomodel(kk:t836-written-facts-no-denotation); taken, done({d}), a value against the no-model end."
+[[mutation.edit]]
+file = "kore.k"
+find = "         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))\n"
+replace = ""
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]
