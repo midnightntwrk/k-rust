@@ -17193,7 +17193,7 @@ module KORE-NATIVE
   // (t208-integer-power-taken: where the power states no value, integer-power states nothing, so
   // that rule answers h2Rest); no-value (t208-no-value-taken: no value where the power is stated
   // too).
-  syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
+  syntax HDom ::= powmodNeg(HDom, Int) [function, symbol(powmodNeg)]
   // int-powmod-negative's pick where the power V is stated (|A| = 1):
   // kk:t208-int-powmod-negative#integer-power, its remainder by C.
   rule [t208-powmod-negative-integer-power]: powmodNeg(h2Val(V), C) => h2Val(V %Int C)
@@ -17235,7 +17235,7 @@ module KORE-NATIVE
                 | "hNoValueDecided" [symbol(hNoValueDecided)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
-  syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
+  syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
   rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)
@@ -25994,9 +25994,9 @@ module KORE-NATIVE
                  | fBodyAt(Bool, Bool, String, Int, Int, Int)       [function, total, symbol(fBodyAt)]   // signed, negative, the rest, the index of its e or E (-1 none), N, M
                  | fMant(Bool, Bool, String, String, Int, Int, Int) [function, total, symbol(fMant)]   // signed, negative, the mantissa, the exponent text, N, M, the point
                  | fPoint(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPoint)]   // signed, negative, the integer part, the fractional part, the exponent text, N, M
-                 | fNoPoint(Bool, Bool, String, String, Int, Int)   [function, total, symbol(fNoPoint)]   // digits and an exponent read, negative, the digits, the exponent text, N, M
-                 | fPointInt(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPointInt)]   // the parts read, negative, I, F, the exponent text, N, M
-                 | fPointFrac(Bool, Bool, Bool, String, String, Int, Int) [function, total, symbol(fPointFrac)]   // the parts read, signed, negative, F, the exponent text, N, M
+                 | fNoPoint(Bool, Bool, String, String, Int, Int)   [function, symbol(fNoPoint)]   // digits and an exponent read, negative, the digits, the exponent text, N, M
+                 | fPointInt(Bool, Bool, String, String, String, Int, Int) [function, symbol(fPointInt)]   // the parts read, negative, I, F, the exponent text, N, M
+                 | fPointFrac(Bool, Bool, Bool, String, String, Int, Int) [function, symbol(fPointFrac)]   // the parts read, signed, negative, F, the exponent text, N, M
                  | fDec(Bool, Int, Int, Int, Int)      [function, total, symbol(fDec)]         // negative, the digits' integer, the exponent of ten, N, M
   syntax FmtOf ::= fmt(Int, Int) [symbol(fmt)]
                  | "noFmt"       [symbol(noFmt)]
@@ -26125,7 +26125,7 @@ module KORE-NATIVE
   // only to digits. At a text of none of the three, 0: no caller reads it there (fPoint reads fExp
   // only under fExpOk), and it is no literal's exponent; fExp is total without that precondition.
   syntax Int ::= fExp(String) [function, total, symbol(fExp)]
-               | fExpBy(Bool, Bool, Bool, String) [function, total, symbol(fExpBy)]   // digits, + then digits, - then digits, the text
+               | fExpBy(Bool, Bool, Bool, String) [function, symbol(fExpBy)]   // digits, + then digits, - then digits, the text
   rule fExp(X) => fExpBy(fDigits(X), fHead(X) ==String "+" andBool fDigits(fTail(X)), fHead(X) ==String "-" andBool fDigits(fTail(X)), X)
   rule fExpBy(true, _, _, X) => String2Int(X)
   rule fExpBy(false, true, _, X) => String2Int(fTail(X))
@@ -26204,7 +26204,7 @@ module KORE-NATIVE
                  | fDatum(Int, Int, Int, Int)        [function, total, symbol(fDatum)]   // S * 2^U, a datum of (N, M): S, U, N, M
                  | fNarrow(Float, Int, Int, Int)     [function, total, symbol(fNarrow)]  // a datum of (N, M) held in (N, W): F, N, M, W
   syntax Int ::= fWideM(Int, Int) [function, total, symbol(fWideM)]   // N, M: W
-  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2)
+  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2) requires N >Int 0
   rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M))
   rule fNarrow(F, _, M, W) => F requires W ==Int M
   rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M
@@ -26213,8 +26213,8 @@ module KORE-NATIVE
   rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
   rule fBuildU(Neg, A, B, U, N, M) => fDatum(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, U, N, M)
   syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
-  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
-  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0 andBool B =/=Int 0
+  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0 andBool B =/=Int 0
   // fScale(F, U, N, M): F * 2^U, F and F * 2^U data of (N, M), so every intermediate, between them in
   // magnitude and in its least bit, is one too and each step is exact. A step multiplies or divides
   // by 2^K, K at most emax = 2^(M-1) - 1, the format's largest power of two (a datum of one bit), so
@@ -26371,13 +26371,13 @@ module KORE-NATIVE
   rule fUlpBy(true, _) => fcExact
   rule fUlpBy(false, true) => fcTie
   rule fUlpBy(false, false) => fcInexact
-  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0
-  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0
+  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0 andBool B =/=Int 0
+  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0 andBool B =/=Int 0
   // floor(log2(A / B)): log2Int(A) - log2Int(B), or one less (A in [2^a, 2^(a+1)), B in [2^b, 2^(b+1))).
   // E itself where A / B >= 2^E, else E - 1. The comparison is of integers on either side of E's
   // sign (fGeQ2), each case stating it by the one condition on E, so no comparison is read with a
   // power 2^E of a negative E, which ^Int leaves undefined.
-  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B))
+  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B)) requires A >Int 0 andBool B >Int 0
   rule fLog2By(A, B, E) => fLog2At(E, fGeQ2(A, B, E))
   rule fLog2At(E, true) => E
   rule fLog2At(E, false) => E -Int 1
@@ -27236,7 +27236,7 @@ module KORE-NATIVE
   syntax String ::= fFmtEOutAt(Int, Int, Int, Bool)  [function, total, symbol(fFmtEOutAt)]  // M, X, P, E
   rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M, X, P, Up) requires M <Int (10 ^Int (P +Int 1))
   rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M /Int 10, X +Int 1, P, Up) requires M >=Int (10 ^Int (P +Int 1))
-  rule fRne(A, B) => fRneAt(A /Int B, A %Int B, B)
+  rule fRne(A, B) => fRneAt(A /Int B, A %Int B, B) requires B =/=Int 0
   rule fRneAt(Q, R, B) => Q +Int 1 requires 2 *Int R >Int B
   rule fRneAt(Q, R, B) => Q requires 2 *Int R <Int B
   rule fRneAt(Q, R, B) => Q +Int (Q %Int 2) requires 2 *Int R ==Int B
@@ -27653,7 +27653,7 @@ module KORE-NATIVE
   // A / B < 2^(log2Int(A) + 1 - log2Int(B)), so where that exponent is at most emax the rational lies
   // below 2^emax <= MAX and cannot overflow, and no power of the format's size is built; else fOverT's
   // exact test, whose power 2^(emax - P) is then below 2A.
-  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E)
+  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E) requires A >Int 0 andBool B >Int 0
   rule fOverQBy(true, A, B, P, E) => fOverT(A, B, P, E)
   rule fOverQBy(false, _, _, _, _) => false
   rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)
@@ -27983,7 +27983,7 @@ module KORE-NATIVE
   rule fRemExactBy(false, true, _, _) => true
   rule fRemExactBy(false, false, X, Y)
     => fRemDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V
+  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V requires J =/=Int 0
   // %Float at a nonzero remainder (FLOATSUP5, 2026-12-03; the port of T146REM by meaning): two finite
   // data X and Y of one format, of values f and g, g nonzero, f/g no integer (fRemExact false). "The
   // remainder is computed based on rounding the quotient of the two floats to the nearest integer"
@@ -28025,15 +28025,15 @@ module KORE-NATIVE
   rule fRemTieBy(true, _, _) => false
   rule fRemTieBy(false, X, Y)
     => fRemHalfDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemHalfDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U +Int 1 ==Int V
+  rule fRemHalfDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U +Int 1 ==Int V requires J =/=Int 0
   rule [t536-rem-non-tie-host]: fRemTie(false, X, Y) => hFloat(X %Float Y)
   rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)
   rule fRemEven(true, Y)  => hFloat(fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
   rule fRemEven(false, Y) => hFloat(--Float fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
   rule fRemTwice(X, Y)
     => fRemTwiceQ(signFloat(X) =/=Bool signFloat(Y), fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemTwiceQ(false, fq(I, _, _), fq(J, _, _)) => I /Int J
-  rule fRemTwiceQ(true, fq(I, _, _), fq(J, _, _)) => 0 -Int (I /Int J)
+  rule fRemTwiceQ(false, fq(I, _, _), fq(J, _, _)) => I /Int J requires J =/=Int 0
+  rule fRemTwiceQ(true, fq(I, _, _), fq(J, _, _)) => 0 -Int (I /Int J) requires J =/=Int 0
   // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
   // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
   // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real
@@ -28067,7 +28067,7 @@ module KORE-NATIVE
                 | fPowRt(Int, Int, Int, Int, Int, Int)     [function, total, symbol(fPowRt)]    // I, U, K, J, P, M: (I * 2^U)^(J / 2^K)
                 | fPowSq(Bool, Int, Int, Int, Int, Int, Int) [function, total, symbol(fPowSq)]  // I a square and U even, I, U, K, J, P, M
                 | fPowN(Int, Int, Int, Int, Int)           [function, total, symbol(fPowN)]     // w, c, n, P, M: (w * 2^c)^n, w odd
-                | fPowW(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowW)]   // w = 1, w > 1, w, E, n, P, M
+                | fPowW(Bool, Bool, Int, Int, Int, Int, Int) [function, symbol(fPowW)]   // w = 1, w > 1, w, E, n, P, M
                 | fPowBig(Bool, Int, Int, Int, Int, Int)   [function, total, symbol(fPowBig)]  // w^n past P bits, w, E, n, P, M
                 | fPowFits(Int, Int, Int, Int)             [function, total, symbol(fPowFits)] // S >= 1 odd, E, P, M: S * 2^E a datum
   syntax Int ::= fIsqrt(Int)        [function, total, symbol(fIsqrt)]       // floor(sqrt(I)), I >= 1
@@ -28089,8 +28089,8 @@ module KORE-NATIVE
   rule fPowW(false, true, W, E, N, P, M) => fPowBig(N *Int log2Int(W) +Int 1 >Int P, W, E, N, P, M)
   rule fPowW(false, false, _, _, _, _, _) => false
   rule fPowBig(true, _, _, _, _, _) => false
-  rule fPowBig(false, W, E, N, P, M) => fPowFits(W ^Int N, E, P, M)
-  rule fPowFits(S, E, P, M) => log2Int(S) +Int 1 <=Int P andBool E >=Int fMinE(P, M) andBool E +Int log2Int(S) <=Int fEmax(M)
+  rule fPowBig(false, W, E, N, P, M) => fPowFits(W ^Int N, E, P, M) requires N >=Int 0
+  rule fPowFits(S, E, P, M) => log2Int(S) +Int 1 <=Int P andBool E >=Int fMinE(P, M) andBool E +Int log2Int(S) <=Int fEmax(M) requires S >Int 0
   // Newton's iteration for the integer square root, from 2^(floor(log2 I) / 2 + 1) > sqrt(I): each step
   // (X + I / X) / 2 is at least floor(sqrt(I)) and below X until X is floor(sqrt(I)), where it stops.
   // At I <= 0 (no caller: I is an odd significand, at least 1) 0.
