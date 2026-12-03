@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4537-t197written-noval-t397-open.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4537-t197written-noval-t397-open.kore): c4514-t330fix2-t197-written-
+#   noconf-nomodel's family without the one-value sentences of q and of p. q of (E) to E with anywhere{}(),
+#   functional{}() and injective{}() (:8), p of (V) to E with constructor{}(), functional{}() and
+#   injective{}() (:9); V below E by inj{V, E} and its subsort axiom, inj's one-value sentence (:10); the
+#   constants a and v and their one-value sentences (:11, :12); q-terms written apart from a (:14); the
+#   no-confusion of q and p at all arguments (:15, kore.txt:78's form); the overload axiom
+#   q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p()) (:16, kore.txt:90's form); r = q(X) => a (:17).
+#   The start is p(v).
+#   Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-04). At K0 = v, :16 makes
+#   q(inj(v)) and p(v) one set, and :15 at the elements of inj(v) and at v makes them share no element: so
+#   p(v) is empty. Whether p(v) has an element is no written sentence's: it rests on functional{}() alone,
+#   kk:t397-functional-attribute-alone's point.
+#   - Under functional-axiom (the registry's decided default, row functional-attribute-meaning) p's
+#     attribute states p's one value at every argument, as kore.txt:80 would: p(v) has an element and is
+#     empty, and the text has no model, named by kk:t836-written-facts-no-denotation, clause (f) (as at
+#     c4514, the one-value sentence read from the attribute). That is the default end.
+#   - Under stated-laws-only the attributes add nothing: q and p empty at every argument satisfy every
+#     written sentence (:14, :15 and :16 hold of empty sets, r's left side denotes nothing), so the text
+#     has a model and the end is not no model.
+#   So the strict end is open on kk:t397-functional-attribute-alone, and the default end is the no model
+#   (kk:t197-overload-ctor [ruling] (4): where the element rests on functional{}() alone, with no
+#   one-value sentence written, it is t397's point and the strict end is open on t397).
+#   kk:t396-ctor-attribute-alone's lower bound (reason (5)) is stated where no sentence of the theory gives
+#   a p-term no value at arguments that have values; here :15 and :16 give p(v) none, so it is not read as
+#   p's element. (Owed to a8: whether (5)'s condition is of single sentences or of the theory; read of
+#   single sentences, p(v) has an element under every reading and the end is no model, strict.)
+#   kk:t197-overload-ctor and kk:t407-overload-uncovered do not bear: :15 is written (e5's scope rule, a8
+#   2026-12-03). kore.k reads p's element only from a written one-value sentence (ovlConfNoModel) and
+#   answers the ticket KK-WHOLETEXT-OVL-NOCONF here (ovlConfOpen; FLOW.toml's expectation waiver).
+
+[inputs]
+DEF = { "$file" = "c4537-t197written-noval-t397-open.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4537-T197WRITTEN-NOVAL-T397-OPEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
