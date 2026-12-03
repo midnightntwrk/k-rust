@@ -165,7 +165,8 @@ impl Operations {
     /// strict value's domain. Recognize its actual source meaning under defined operands;
     /// an altered domain, restriction or extra unsupported role row declines this view.
     fn canonical_role_domains(&self, definition: &BackendDefinition) -> bool {
-        let mut offered = Vec::new();
+        // `TermIndex::Map` is shared by every map sort; another sort's ceil rows offer domains
+        // of another collection and do not bear on this view.
         let indexes = std::iter::once(TermIndex::Map).chain(
             [
                 &self.collection.symbols.unit,
@@ -175,21 +176,12 @@ impl Operations {
             .into_iter()
             .map(|name| TermIndex::Symbol(name.clone())),
         );
-        for index in indexes {
-            if let Some(groups) = definition.ceil_theory().get(&index) {
-                for rows in groups.values() {
-                    if rows.len() > 128 - offered.len() {
-                        return false;
-                    }
-                    offered.extend(rows.iter());
-                }
-            }
-        }
+        let offered = indexes
+            .filter_map(|index| definition.ceil_theory().get(&index))
+            .flat_map(|groups| groups.values().flatten())
+            .filter(|row| row.lhs.sort() == self.sort());
         let mut found = false;
         for row in offered {
-            if row.lhs.sort() != self.sort() {
-                continue;
-            }
             found = true;
             if !super::plain(row) || !row.requires.is_empty() || row.attributes.priority != 50 {
                 return false;
@@ -237,22 +229,13 @@ impl Operations {
             let crate::rule::RuleRhs::Predicates(predicates) = &row.rhs else {
                 return false;
             };
-            if predicates.len() > 256 {
-                return false;
-            }
+            // One visit per conjunct of the row's own condition: linear in the row.
             let mut pending = predicates.iter().collect::<Vec<_>>();
-            let mut remaining = 256usize;
             let mut absence = false;
             while let Some(predicate) = pending.pop() {
-                if remaining == 0 {
-                    return false;
-                }
-                remaining -= 1;
                 match predicate {
                     Predicate::True => {}
-                    Predicate::And(parts) if parts.len() <= remaining => {
-                        pending.extend(parts.iter())
-                    }
+                    Predicate::And(parts) => pending.extend(parts.iter()),
                     Predicate::Ceil(term) | Predicate::Defined(term)
                         if term == key || term == value || term == rest || is_member(term) => {}
                     Predicate::Equals(a, b)

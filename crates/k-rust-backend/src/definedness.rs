@@ -179,10 +179,11 @@ fn right_side_left_owing(
 /// existence check is a reading of the text, not an execution: it performs nothing, and an atom
 /// is never over an impure application (`deferred_obligations` gives its outcome instead). So
 /// the walk's obligations, which together imply `\ceil(t)` as they do for any term, stand in for
-/// the atom: a set of one element with no rest at the library's sort owes only its element's
-/// definedness (one element has no other to share a value with), and a set with an element at a
-/// cell-collection or other `SET.Set` sort is not walked where no reading is taken
-/// ([`set_value_owed_to_point`]). The walk's own deferred atoms (of the conditionals' operands inside `t`)
+/// the atom: a set of one element with no rest owes only its element's definedness (one element
+/// has no other to share a value with) at the library's sort, and at a cell-collection or other
+/// `SET.Set` sort where the text writes its element symbol's F1 sentence; elsewhere at such a
+/// sort a set with an element, and anywhere there a set of two, keeps the set's one opaque
+/// `\ceil` in this walk, which takes no reading (`SetSortKind`). The walk's own deferred atoms (of the conditionals' operands inside `t`)
 /// are walked in turn, each subject at most once. An atom whose walk gives its outcome stays
 /// owed as it is.
 fn deferred_atoms_walked(
@@ -198,9 +199,7 @@ fn deferred_atoms_walked(
             if walked.contains(subject) {
                 continue;
             }
-            if !set_value_owed_to_point(subject)
-                && let Ok(walk) = ceil_term(definition, subject)
-            {
+            if let Ok(walk) = ceil_term(definition, subject) {
                 walked.push(subject.clone());
                 pending.extend(walk.into_iter().filter(|p| !discharged(p)).rev());
                 continue;
@@ -211,30 +210,6 @@ fn deferred_atoms_walked(
         }
     }
     left
-}
-
-/// Whether the existence check leaves the deferred atom of `subject` owed as it is, without
-/// walking it: `subject` is a set with an element at a `SET.Set` sort other than the library's
-/// (`SetSortKind`), and the reading `hook-carries` of hook-at-declared-sort is not taken
-/// (`repeat_reading_stated`). At such a sort the element symbol (the sort's `SET.element`
-/// counterpart) has a value at an element only where the hook carries to that sort; otherwise
-/// it is a declared symbol, and even a set of one element may have no value. So its definedness
-/// is that reading's, as a set of two elements' is, and the atom is reported as the point.
-/// Under the reading (a default-mode walk) the set is walked as at the library's sort.
-fn set_value_owed_to_point(subject: &Term) -> bool {
-    let TermKind::Set {
-        definition: set,
-        elements,
-        ..
-    } = subject.kind()
-    else {
-        return false;
-    };
-    !elements.is_empty()
-        && set
-            .set_kind
-            .repeat_open_point()
-            .is_some_and(|point| !repeat_reading_stated(point))
 }
 
 /// Whether `predicate` is a disequality `\not(l = r)` of two ground terms whose values every
@@ -606,14 +581,37 @@ impl BackendDefinition {
     /// [`Self::equation_value_not_shown`], with the further walks that name the obligations and
     /// the readings only where `detail` holds; otherwise their lists are empty.
     fn equation_not_shown(&self, rule: &RewriteRule, detail: bool) -> Option<ValueNotShown> {
+        self.equation_walk(rule, detail).0
+    }
+
+    /// [`Self::equation_value_not_shown`], with the ids of the equations the decision's walk
+    /// applied (its coverage, which [`Self::applied_beyond_axioms`] judges where nothing earlier
+    /// stops the decision; empty where no walk ran). A report for a diagnostic, which decides
+    /// nothing.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn equation_value_not_shown_with_applied(
+        &self,
+        rule: &RewriteRule,
+    ) -> (Option<ValueNotShown>, std::collections::BTreeSet<String>) {
+        self.equation_walk(rule, true)
+    }
+
+    /// [`Self::equation_not_shown`], with the decision walk's applied ids.
+    fn equation_walk(
+        &self,
+        rule: &RewriteRule,
+        detail: bool,
+    ) -> (Option<ValueNotShown>, std::collections::BTreeSet<String>) {
+        let none = std::collections::BTreeSet::new;
         let RuleRhs::Term(rhs) = &rule.rhs else {
-            return Some(ValueNotShown::RightSideNotATerm);
+            return (Some(ValueNotShown::RightSideNotATerm), none());
         };
         if !rule.computed_attributes.open_literals.is_empty() {
-            return Some(ValueNotShown::OpenLiterals);
+            return (Some(ValueNotShown::OpenLiterals), none());
         }
         if rule.attributes.rests_on_readings() {
-            return Some(ValueNotShown::RestsOnReadings);
+            return (Some(ValueNotShown::RestsOnReadings), none());
         }
         let mut atoms = Vec::new();
         for predicate in rule.requires.iter() {
@@ -627,7 +625,7 @@ impl BackendDefinition {
             .iter()
             .all(|atom| **atom == Predicate::True || atoms.contains(atom))
         {
-            return Some(ValueNotShown::EnsuresNotAmongRequires);
+            return (Some(ValueNotShown::EnsuresNotAmongRequires), none());
         }
         let answered = crate::open_point::rested_mark();
         let ((left, coverage), stops) = crate::stop::detached(|| {
@@ -642,61 +640,65 @@ impl BackendDefinition {
                 })
             })
         });
-        if stops.any() {
-            return Some(ValueNotShown::Stopped);
-        }
-        // The readings a default-mode walk takes, apart and after the decision: the points the
-        // walk met, for the report.
-        let readings = || {
-            if !detail {
-                return Vec::new();
+        // The decision on what the walk left; the applied ids are returned beside it.
+        let verdict = 'verdict: {
+            if stops.any() {
+                break 'verdict Some(ValueNotShown::Stopped);
             }
-            reported_apart(|| {
-                crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
-                    crate::evaluation::with_evaluation(
-                        crate::evaluation::EvaluationMode::Proof,
-                        || right_side_left_owing(self, rule, rhs, Requires::Holds),
-                    )
+            // The readings a default-mode walk takes, apart and after the decision: the points the
+            // walk met, for the report.
+            let readings = || {
+                if !detail {
+                    return Vec::new();
+                }
+                reported_apart(|| {
+                    crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                        )
+                    })
+                    .1
                 })
-                .1
-            })
-        };
-        if answered.answered_otherwise() {
-            return Some(ValueNotShown::AnsweredOpenPoint(readings()));
-        }
-        if answered.rested() {
-            return Some(ValueNotShown::RestedOnReading(readings()));
-        }
-        if answered.rested_on_functional_axiom() {
-            return Some(ValueNotShown::RestedOnFunctionalAxiom);
-        }
-        let left = match left {
-            Ok(left) => left,
-            Err(_) => return Some(ValueNotShown::Deferred),
-        };
-        if !left.is_empty() {
-            if !detail {
-                return Some(ValueNotShown::Owed(Vec::new()));
+            };
+            if answered.answered_otherwise() {
+                break 'verdict Some(ValueNotShown::AnsweredOpenPoint(readings()));
             }
-            // The naming walk runs as the decision's did, after it: nothing it meets changes the
-            // decision above.
-            let named = reported_apart(|| {
-                crate::open_point::reading_free(|| {
-                    crate::evaluation::with_evaluation(
-                        crate::evaluation::EvaluationMode::Proof,
-                        || {
-                            left.into_iter()
-                                .map(|obligation| {
-                                    OwedObligation::named(self, rhs, &atoms, obligation)
-                                })
-                                .collect()
-                        },
-                    )
-                })
-            });
-            return Some(ValueNotShown::Owed(named));
-        }
-        self.applied_beyond_axioms(rule, &coverage.applied)
+            if answered.rested() {
+                break 'verdict Some(ValueNotShown::RestedOnReading(readings()));
+            }
+            if answered.rested_on_functional_axiom() {
+                break 'verdict Some(ValueNotShown::RestedOnFunctionalAxiom);
+            }
+            let left = match left {
+                Ok(left) => left,
+                Err(_) => break 'verdict Some(ValueNotShown::Deferred),
+            };
+            if !left.is_empty() {
+                if !detail {
+                    break 'verdict Some(ValueNotShown::Owed(Vec::new()));
+                }
+                // The naming walk runs as the decision's did, after it: nothing it meets changes the
+                // decision above.
+                let named = reported_apart(|| {
+                    crate::open_point::reading_free(|| {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || {
+                                left.into_iter()
+                                    .map(|obligation| {
+                                        OwedObligation::named(self, rhs, &atoms, obligation)
+                                    })
+                                    .collect()
+                            },
+                        )
+                    })
+                });
+                break 'verdict Some(ValueNotShown::Owed(named));
+            }
+            self.applied_beyond_axioms(rule, &coverage.applied)
+        };
+        (verdict, coverage.applied)
     }
 
     /// Why the equations the walk of `rule` applied (`applied`, their ids) leave its decision
@@ -1709,6 +1711,24 @@ fn ceil_term_node<'a>(
                 children.extend(elements);
             }
             children.extend(rest);
+            // At a `SET.Set` sort other than the library's, the element symbol (the sort's
+            // `SET.element` counterpart) has a value at an element only where the hook carries
+            // to that sort, or where the text writes its F1 sentence `∃V. V = elem(K)`
+            // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
+            // a declared symbol, and a set holding even one element may have no value. Where no
+            // such sentence is written (`SetSortKind::element_open_point`), a set with an
+            // element is defined there under the reading `hook-carries` of hook-at-declared-sort,
+            // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
+            // its definedness stays one opaque `\ceil`, which holds in every reading. At the
+            // library's sort K's own `SET.element` has a value at every element
+            // (kk:t35-set-concat-overlap).
+            if !elements.is_empty()
+                && let Some(point) = set.set_kind.element_open_point()
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&elements.summary()) {
                 return Ok(Vec::new());
             }
@@ -1735,7 +1755,8 @@ fn ceil_term_node<'a>(
             // which such a set is defined at those instances too; it is stated only where a
             // symbolic decider takes that reading (`repeat_reading_stated`), and otherwise the
             // set's own definedness stays one opaque `\ceil`, which holds in every reading, as
-            // a partial application's does. Elements shown apart owe nothing in any reading.
+            // a partial application's does. Elements shown apart owe nothing more in any reading
+            // than the element symbol's value above.
             if !after.is_empty()
                 && let Some(point) = set.set_kind.repeat_open_point()
                 && !repeat_reading_stated(point)
@@ -4791,7 +4812,10 @@ mod tests {
     }
 
     /// A map and a set over an opaque rest, with a partial function on keys; `membership`
-    /// declares further symbols. Keys and values carry a hook the backend does not know, so
+    /// declares further symbols. The set's sort is no library Set (its element is at `SortKey`),
+    /// and the total element symbol `setItem` has its F1 sentence written, as a kompiled text
+    /// writes it, so a set's element owes only its own definedness
+    /// (`SetSortKind::element_open_point`). Keys and values carry a hook the backend does not know, so
     /// their literals of different texts are distinct values, as the tests read them.
     fn collection_definition(membership: &str) -> BackendDefinition {
         let source = r#"[]
@@ -4814,6 +4838,7 @@ mod tests {
                     [function{}(), total{}(), hook{}("SET.unit")]
                 hooked-symbol setItem{}(SortKey{}) : SortSet{}
                     [function{}(), total{}(), hook{}("SET.element")]
+                axiom{R} \exists{R}(Val:SortSet{}, \equals{SortSet{}, R}(Val:SortSet{}, setItem{}(K:SortKey{}))) []
                 hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
                     [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
                 symbol pick{}(SortKey{}) : SortKey{} [function{}()]
