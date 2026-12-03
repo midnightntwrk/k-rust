@@ -23,8 +23,10 @@
 //!   ([`UndecidedForm::HookNotJoined`]) or a hook with no written meaning
 //!   ([`UndecidedForm::HookUnmodelled`]) leaves it undecided: false of the hook at some argument,
 //!   it states two values of one application, and the text has no model. A pair the join left
-//!   at its budget ([`UndecidedForm::HookJoinBudget`]) is not shown either way: measured, not
-//!   refused (k-rust-a8's ruling of 2026-12-03). A simplification or ceil equation at a hooked
+//!   at its budget ([`UndecidedForm::HookJoinBudget`]), or whose sides differ under a condition
+//!   neither refuted nor shown to hold ([`UndecidedForm::HookConditionOpen`]), is not shown either
+//!   way: measured, not refused (k-rust-a8's rulings of 2026-12-03). A simplification or ceil
+//!   equation at a hooked
 //!   symbol is paired by no check ([`UndecidedForm::HookNeverPaired`]).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
@@ -120,6 +122,14 @@ pub enum UndecidedForm {
     /// ruling of 2026-12-03 on load findings). Another pair of the same equation is found on its
     /// own, by its own reason.
     HookJoinBudget,
+    /// An executable equation at an evaluated hook one of whose pairs with the hook's written
+    /// meaning reaches two sides that differ under a condition of the pair the check neither
+    /// refutes nor shows to hold (`UnjoinedReason::ConditionOpen`). Where the condition holds at
+    /// no instance the pair is no peak, and where it holds the sides may still be equal values:
+    /// the pair is not shown either way, so this finding is measured, not refused, and never
+    /// decided false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1). A run whose
+    /// answer could rest on it still names the hook sentence's ticket.
+    HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
     /// A simplification or ceil equation at a hooked symbol: paired by no check.
@@ -171,6 +181,7 @@ impl UndecidedForm {
             | Self::NoJunkApart => true,
             Self::HookNotJoinedRanked
             | Self::HookJoinBudget
+            | Self::HookConditionOpen
             | Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -196,6 +207,7 @@ impl UndecidedForm {
             Self::HookNotJoined
             | Self::HookNotJoinedRanked
             | Self::HookJoinBudget
+            | Self::HookConditionOpen
             | Self::HookUnmodelled
             | Self::HookNeverPaired => crate::direct_answer::tickets::HOOK_SENTENCE,
             Self::CollectionLaw
@@ -213,6 +225,7 @@ impl UndecidedForm {
             Self::HookNotJoined => "hook-not-joined",
             Self::HookNotJoinedRanked => "hook-not-joined-ranked",
             Self::HookJoinBudget => "hook-join-budget",
+            Self::HookConditionOpen => "hook-condition-open",
             Self::HookUnmodelled => "hook-unmodelled",
             Self::HookNeverPaired => "hook-never-paired",
             Self::CollectionLaw => "collection-law",
@@ -453,7 +466,9 @@ fn has_attribute(attributes: &Attributes, key: &str) -> bool {
 /// below another of its symbol; `None` for a pair that is no hook's sentence.
 ///
 /// A budget's end shows nothing about the hook's values ([`UndecidedForm::HookJoinBudget`]):
-/// not a refusal (k-rust-a8's ruling of 2026-12-03 on load findings). A pair resting on a
+/// not a refusal (k-rust-a8's ruling of 2026-12-03 on load findings). Nor does a condition of
+/// the pair that the check neither refutes nor shows to hold ([`UndecidedForm::HookConditionOpen`],
+/// a8's ruling of 2026-12-03 on CLIREDS-3's question 1). A pair resting on a
 /// reading the load does not take (`OpenLiteral`, `AxiomReading`) describes one equation and is
 /// paired with no hook meaning, so it never reaches this with `hooked`, and is no hook form. An
 /// uninhabited overlap is classed by why it does not join there.
@@ -468,6 +483,7 @@ pub fn unjoined_hook_form(
     };
     Some(match inner {
         UnjoinedReason::JoinBudget if hooked => UndecidedForm::HookJoinBudget,
+        UnjoinedReason::ConditionOpen if hooked => UndecidedForm::HookConditionOpen,
         _ if hooked && ranked => UndecidedForm::HookNotJoinedRanked,
         _ if hooked => UndecidedForm::HookNotJoined,
         _ if matches!(reason, UnjoinedReason::UnmodelledHook(_)) => UndecidedForm::HookUnmodelled,

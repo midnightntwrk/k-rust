@@ -299,9 +299,11 @@ fn a_hook_sentence_not_shown_false_is_refused() {
 
 /// A hook pair the load's check leaves unjoined is refused, as at c1841's false sentence above,
 /// but a join that ran out of its budget shows nothing about the hook's values: it is measured, not
-/// refused (k-rust-a8's ruling of 2026-12-03 on load findings). The contrast that differs only
-/// in the reason is the refused `DifferentResults`, also behind an uninhabited sort; a pair with
-/// no hook is no hook form.
+/// refused (k-rust-a8's ruling of 2026-12-03 on load findings). So does a pair whose sides differ
+/// under a condition the check neither refutes nor shows to hold (`ConditionOpen`, a8's ruling of
+/// 2026-12-03 on CLIREDS-3's question 1), measured with the hook sentence's ticket. The contrast
+/// that differs only in the reason is the refused `DifferentResults`, also behind an uninhabited
+/// sort; a pair with no hook is no hook form.
 #[test]
 fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
     use k_rust::k_rust_backend::confluence::UnjoinedReason;
@@ -315,6 +317,14 @@ fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
         (
             uninhabited(UnjoinedReason::JoinBudget),
             UndecidedForm::HookJoinBudget,
+        ),
+        (
+            UnjoinedReason::ConditionOpen,
+            UndecidedForm::HookConditionOpen,
+        ),
+        (
+            uninhabited(UnjoinedReason::ConditionOpen),
+            UndecidedForm::HookConditionOpen,
         ),
         (
             UnjoinedReason::DifferentResults,
@@ -332,10 +342,15 @@ fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
             form == UndecidedForm::HookNotJoined,
             "{reason:?}"
         );
+        assert_eq!(form.ticket(), tickets::HOOK_SENTENCE, "{reason:?}");
     }
     assert_eq!(
         unjoined_hook_form(&UnjoinedReason::JoinBudget, true, true),
         Some(UndecidedForm::HookJoinBudget)
+    );
+    assert_eq!(
+        unjoined_hook_form(&UnjoinedReason::ConditionOpen, true, true),
+        Some(UndecidedForm::HookConditionOpen)
     );
     assert_eq!(
         unjoined_hook_form(&UnjoinedReason::DifferentResults, true, true),
