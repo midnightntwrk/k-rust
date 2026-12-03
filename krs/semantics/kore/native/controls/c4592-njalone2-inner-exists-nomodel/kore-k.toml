@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4592-njalone2-inner-exists-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort T with one constructor a and its one-value axiom; a plain sort B with
+#   constructors b and c, their one-value axioms and the apart axiom \not{B}(\and{B}(b(), c())); g : T -> B
+#   with function{}() and no hook, and its one equation axiom in kompile's form, g(X0) = b where X0 \in a();
+#   the sentence axiom{R} \implies{R}(\top{R}(), \exists{R}(X:T, \equals{B, R}(g(X), c()))); the no-junk
+#   sentence axiom{} \or{T}(a(), \bottom{T}()) [constructor{}()]; and a run sort S with constructors go and
+#   d, their one-value and no-confusion axioms, S's no-junk sentence, and go => d. The start is go.
+#   The theory has no model. A disjunction denotes the union of what its disjuncts denote
+#   (kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only
+#   where T's carrier is what a denotes, and a's one-value axiom makes that one element e: T's carrier is
+#   {e}. g's equation applies at X0 = e (a free variable of an axiom is read at every element,
+#   introduction-to-matching-logic.tex:960-964) and states g there to be b's set. \top{R}() is the whole
+#   carrier, so the \implies sentence holds exactly where its \exists does: where at some element X of T,
+#   g(X) is c's set (tex:880-885), so at e g is both b's set and c's set, which the apart axiom and the
+#   one-value axioms make two different sets: written facts that demand, at one application, a subset no
+#   subset is (kk:t836-written-facts-no-denotation, its (e)). The end is nomodel {t745, t836}.
+#   Without the no-junk sentence at T the text has a model (T = {e, x}, g(x) = c, the existential's
+#   witness x), and the run's end is d. So the no-junk sentence's one effect is the model's existence, a
+#   whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
+#   Why it is an NJALONE2 control (k-rust-a8's NJALONE review, its HOLE). The \implies sentence is unread,
+#   and nothing at its top is at T: its own sort is the sort variable R, \implies's and \top's too. Only the
+#   inner \exists's variable X ranges over T, and that is what the restriction of T to a's image cuts.
+#   kore.k's test of an unread sentence at T looks at every subpattern (rule wtfam-nojunk-touch-inside), so
+#   the sentence is at T, neither a covered constructor equation, apart-positive nor a no-junk sentence, and
+#   kore.k answers KK-WHOLETEXT-NOJUNK-ALONE (no value). The mutant wtfam-nojunk-touch-top-only, which
+#   looks at the sentence's top sorts alone, answers d.
+
+[inputs]
+DEF = { "$file" = "c4592-njalone2-inner-exists-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4592-NJALONE2-INNER-EXISTS-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t745-propositional-connectives-quantifiers\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

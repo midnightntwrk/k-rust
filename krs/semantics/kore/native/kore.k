@@ -6766,7 +6766,8 @@ module KORE-NATIVE
   // below): where that passes, the sentence is consistent by form; elsewhere the single-sort ticket stands.
   rule [a8-wholetext-nojunk-count]: wtNjB(false, Fa:Facts, All:List, Pf:KorePattern, _) => wtMultiOr(wtMulti(Fa, All, Pf), SetItem(ticketWtNjCount()))
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All),
+    => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All),
+                          wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, wtNjSort(Pf), All),
                     facts(Fu, Di, In, At, Sy), All, Pf)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
@@ -7225,6 +7226,7 @@ module KORE-NATIVE
   rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
     => wtNjAloneBy(Q =/=K P andBool (njAtS(Sy, S, Q) orBool njCollAt(At, Sy, S, Q))   // at S as njReadForms takes it, or at a collection over S (rule [listhole-nojunk-coll-alone])
                    andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q) andBool njWit(At, Sy, S, Q))   // witnessed (rule [singlewit-nojunk-read-witnessed])
+                   andBool notBool wtNjApart(Q)   // an apart-positive sentence (rule [wtfam-nojunk-apart-positive])
                    andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
                    Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
   rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
@@ -7236,6 +7238,232 @@ module KORE-NATIVE
   rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, Qf:KorePattern, Q:KorePattern)
     => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, At, Sy, Qf, All)
        andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, wtNjSort(Qf), Q, All)
+  // An apart-positive sentence (NJALONE, rule [wtfam-nojunk-apart-positive]): \not{T}(phi), phi built
+  // only from element and set variables, \dv, \top, \bottom, applications, \and, \or, \exists, \ceil
+  // and \in. By meaning: the axiom holds in a model exactly where phi denotes the empty set at every
+  // valuation (an axiom holds where it denotes the whole carrier, and \not{T}(phi) denotes the carrier
+  // less phi's set). Each listed connective is monotone in its operands and in the carriers: an
+  // application denotes the union of the symbol's values at its operands' elements, \exists the union
+  // over the carrier, \top the carrier, \ceil and \in the carrier or nothing, as their operand meets
+  // something. The restricted structures of the set-aside arguments here (S's carrier cut to the
+  // generators' image, every symbol keeping its values there, the image being closed under every
+  // symbol of result S) keep every carrier or shrink it and give no symbol a value it did not have, so
+  // at each of their valuations (a valuation of the model they come from) phi denotes a subset of
+  // what it denoted, the empty set: the sentence still holds. Of the count's exceptions (wtCountOk),
+  // an onto-defined D is re-valued, but no sentence but D's own forms applies it (wtOntoAll), and
+  // ite's values at S are its S arguments (closed). \equals, \floor, \not, \implies and \forall are not
+  // monotone: \not{S}(\forall X:S. X = a) beside \or{S}(a) has no model
+  // (native/controls/c4591-njalone-apart-forall-nomodel). c1062's apartness of the injected Ids from
+  // the injected KVars beside KItem's no-junk sentence is one.
+  // Alternative (MUTATIONS.toml wtfam-nojunk-apart-any): any \not sentence is taken.
+  syntax Bool ::= wtNjApart(KorePattern)  [function, total, symbol(wtNjApart)]
+                | wtPos(KorePattern)      [function, total, symbol(wtPos)]
+                | wtPosAll(List)          [function, total, symbol(wtPosAll)]
+  rule [wtfam-nojunk-apart-positive]: wtNjApart(\not { _:KoreSort } ( P:KorePattern )) => wtPos(P)
+  rule wtNjApart(_) => false [owise]
+  rule wtPos(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule wtPos(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
+  rule wtPos(\dv { _:KoreSort } ( _:KoreString )) => true
+  rule wtPos(\top { _:KoreSort } ( )) => true
+  rule wtPos(\bottom { _:KoreSort } ( )) => true
+  rule wtPos(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => wtPosAll(patList(Ps))
+  rule wtPos(\and { _:KoreSort } ( Ps:KorePatterns )) => wtPosAll(patList(Ps))
+  rule wtPos(\or { _:KoreSort } ( Ps:KorePatterns )) => wtPosAll(patList(Ps))
+  rule wtPos(\exists { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => wtPos(P)
+  rule wtPos(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => wtPos(P)
+  rule wtPos(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => wtPos(A) andBool wtPos(B)
+  rule wtPos(_) => false [owise]
+  rule wtPosAll(.List) => true
+  rule wtPosAll(ListItem(P:KorePattern) L) => wtPos(P) andBool wtPosAll(L)
+  rule wtPosAll(ListItem(_) _) => false [owise]
+  // The family of no-junk sentences (NJALONE, rule [wtfam-nojunk-alone-family]; argument in full at
+  // scratchpad gaps/NJALONE/ARGUMENT.md, for END-LIST a8-wholetext-nojunk-alone). Tried only where
+  // wtNjAlone's own test fails (wtNjAloneOr), so no earlier pass is lost. The family F is the greatest
+  // set of unread no-junk sentences Q (njAt's form, S_Q its sort) such that for each Q:
+  //   (a) a free base (wtFreeBase): a disjunct njBaseOne takes (its generator's value stated) whose
+  //       arguments lie at sorts of no no-junk sentence of the List (so at no member's sort);
+  //   (b) the strict count (wtCountStrict, the family's own test, not njOnlyGens' or wtCountOk's):
+  //       S_Q plain, no written subsort below it but those its listed injections cover (wtAdm,
+  //       OVLINJ), every symbol of result S_Q a generator (njNoOther, no exception), the collections
+  //       over S_Q closed (njCollClosed);
+  //   (c) every read sentence at S_Q of a covered form (njReadsAtA with Q's admitted injections);
+  //   (d) no other no-junk sentence at S_Q (wtSortAlone), so the members' sorts are distinct;
+  //   (e) every other unread sentence at S_Q or at a collection over it a read constructor equation of
+  //       a covered form (as wtNjAlone), an apart-positive sentence (wtNjApart), or a member of F.
+  // By meaning: take any model M of the text less every member of F. Let C be the LEAST tuple of sets
+  // C_Q within M's carriers at the S_Q closed under each Q's generators, applied with arguments at a
+  // member's sort ranging over C and at any other sort over M's carrier (a monotone operator, so the
+  // least fixpoint exists and each C_Q is exactly what Q's generators build from C). By (a) each C_Q is
+  // non-empty: the free base's arguments range over carriers left as they are (non-empty) and its
+  // generator has a value there, which lies in C_Q. Let M' keep every other carrier (a collection over
+  // a member's sort restricted to the collections over C, njCollClosed's argument), take C_Q at S_Q,
+  // and keep every symbol's values at M''s elements. By (b) every symbol of result S_Q is a generator or
+  // a covered injection of Q, whose values there lie in C_Q: M' is closed under every symbol a read
+  // sentence applies, so every term built of variables and applications keeps its value at each
+  // valuation into M'. A read sentence or constructor equation holds at M' where it also quantifies
+  // over no member's sort (or a collection over one, or a sort variable that may be one) but in its
+  // top-level \forall prefix or as a one-value sentence's term witness (wtFamReads, rule
+  // [wtfam-nojunk-read-witnessed], below); the apart-positive ones of (e) hold by monotonicity
+  // (above); a sentence with no variable, binder, connective or symbol argument or result at a
+  // member's sort or a collection over one ANYWHERE inside it (wtFamAt, rule
+  // [wtfam-nojunk-touch-inside]) keeps M's denotation; and every member holds, C being a fixpoint. So M' is a model of the
+  // whole text: the members deny no model the rest leaves. Each condition is needed: without (a),
+  // A ::= f(B) and B ::= g(A), each with a base, have the empty fixpoint; an onto-defined symbol
+  // (wtOnto) is re-valued by its own one-sort construction, so (b) takes none; two no-junk sentences
+  // at one sort are no single fixpoint (d). Alternative (MUTATIONS.toml wtfam-nojunk-alone-family-dropped):
+  // no family, the ticket wherever wtNjAlone fails, as before NJALONE.
+  syntax Bool ::= wtNjAloneOr(Bool, Facts, List, KorePattern)               [function, total, symbol(wtNjAloneOr)]   // wtNjAlone's verdict, the facts, the whole List, the sentence as written
+                | wtFamOne(Facts, List, Set, KorePattern, KorePattern)        [function, total, symbol(wtFamOne)]      // the facts, the whole List, the no-junk sorts, flattened, as written
+                | wtFamAlone(Facts, List, Set, KoreSort, KorePattern, List)   [function, total, symbol(wtFamAlone)]    // the facts, the whole List, the family, S, the sentence as written, the List to visit
+                | wtFamAloneBy(Bool, Facts, List, Set, KoreSort, KorePattern, List) [function, total, symbol(wtFamAloneBy)]
+                | wtCountStrict(Facts, KorePattern)                          [function, total, symbol(wtCountStrict)]
+                | wtFreeBase(Facts, Set, KorePattern)                        [function, total, symbol(wtFreeBase)]    // the facts, the no-junk sorts, flattened
+                | wtFreeIn(Facts, Set, KoreSort, KorePatterns)               [function, total, symbol(wtFreeIn)]
+                | wtFreeArgs(Set, KorePattern)                               [function, total, symbol(wtFreeArgs)]
+                | wtFreeVars(Set, KorePatterns)                              [function, total, symbol(wtFreeVars)]
+                | wtSortAlone(List, KoreSort, KorePattern)                   [function, total, symbol(wtSortAlone)]   // the List to visit, S, the sentence as written
+  syntax Set ::= wtNjFam(Facts, List)                                        [function, total, symbol(wtNjFam)]       // the facts, the whole List
+               | wtFamFix(Facts, List, Set)                                  [function, total, symbol(wtFamFix)]
+               | wtFamFixBy(Facts, List, Set, Set)                           [function, total, symbol(wtFamFixBy)]    // .., the set, its step
+               | wtFamFixIf(Bool, Facts, List, Set)                          [function, total, symbol(wtFamFixIf)]
+               | wtFam0(Facts, List, Set, List)                              [function, total, symbol(wtFam0)]        // .., the no-junk sorts, the List to visit
+               | wtFam0By(Bool, Facts, List, Set, KorePattern)               [function, total, symbol(wtFam0By)]
+               | wtFamStep(Facts, List, Set, List)                           [function, total, symbol(wtFamStep)]     // .., the family, the List to visit
+               | wtFamStepBy(Bool, Facts, List, Set, KorePattern)            [function, total, symbol(wtFamStepBy)]
+               | wtNjSorts(List)                                             [function, total, symbol(wtNjSorts)]
+               | wtNjSortIf(Bool, KorePattern)                               [function, total, symbol(wtNjSortIf)]
+               | wtSetIf(Bool, KorePattern)                                  [function, total, symbol(wtSetIf)]
+  rule wtNjAloneOr(true, _, _, _) => true
+  rule [wtfam-nojunk-alone-family]: wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => wtFamWith(Fa, All, P, wtNjFam(Fa, All))
+  rule wtNjFam(Fa, All) => wtFamFix(Fa, All, wtFam0(Fa, All, wtNjSorts(All), All))
+  rule wtSetIf(true, P:KorePattern) => SetItem(P)
+  rule wtSetIf(false, _) => .Set
+  // the sorts of the List's unread no-junk sentences
+  rule wtNjSorts(.List) => .Set
+  rule wtNjSorts(ListItem(stated(_, Q:KorePattern, _)) L) => wtNjSortIf(njAt(wtFlat(Q)), wtFlat(Q)) |Set wtNjSorts(L)
+  rule wtNjSorts(ListItem(_) L) => wtNjSorts(L) [owise]
+  rule wtNjSortIf(true, \or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
+  rule wtNjSortIf(_, _) => .Set [owise]
+  // the candidates: (a) to (d)
+  rule wtFam0(_, _, _, .List) => .Set
+  rule wtFam0(Fa, All, Ns, ListItem(stated(_, Q:KorePattern, _)) L) => wtFam0By(njAt(wtFlat(Q)), Fa, All, Ns, Q) |Set wtFam0(Fa, All, Ns, L)
+  rule wtFam0(Fa, All, Ns, ListItem(_) L) => wtFam0(Fa, All, Ns, L) [owise]
+  rule wtFam0By(true, Fa, All, Ns, Q:KorePattern) => wtSetIf(wtFamOne(Fa, All, Ns, wtFlat(Q), Q), Q)
+  rule wtFam0By(false, _, _, _, _) => .Set
+  rule wtFamOne(facts(Fu, Di, In, At, Sy), All:List, Ns:Set, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
+    => wtSortAlone(All, S, Q) andThenBool wtFreeBase(facts(Fu, Di, In, At, Sy), Ns, \or { S } ( Ds ))
+       andThenBool njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andThenBool wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S } ( Ds ))
+       andThenBool njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All)
+  rule wtFamOne(_, _, _, _, _) => false [owise]
+  rule wtSortAlone(.List, _, _) => true
+  rule wtSortAlone(ListItem(stated(_, R:KorePattern, _)) L, S:KoreSort, Q:KorePattern)
+    => notBool (R =/=K Q andBool wtNjSortIf(njAt(wtFlat(R)), wtFlat(R)) ==K SetItem(S)) andBool wtSortAlone(L, S, Q)
+  rule wtSortAlone(ListItem(_) L, S:KoreSort, Q:KorePattern) => wtSortAlone(L, S, Q) [owise]
+  rule wtFreeBase(Fa, Ns, \or { S:KoreSort } ( Ds:KorePatterns )) => wtFreeIn(Fa, Ns, S, Ds)
+  rule wtFreeBase(_, _, _) => false [owise]
+  rule wtFreeIn(_, _, _, .KorePatterns) => false
+  rule wtFreeIn(Fa, Ns, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => (njBaseOne(Fa, S, D) andBool wtFreeArgs(Ns, D)) orBool wtFreeIn(Fa, Ns, S, Ds)
+  rule wtFreeArgs(Ns, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => wtFreeArgs(Ns, D)
+  rule wtFreeArgs(Ns, `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns)) => wtFreeVars(Ns, Xs)
+  rule wtFreeArgs(_, _) => false [owise]
+  rule wtFreeVars(_, .KorePatterns) => true
+  rule wtFreeVars(Ns, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => notBool T in Ns andBool wtFreeVars(Ns, Xs)
+  rule wtFreeVars(_, _) => false [owise]
+  rule wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
+       andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+  rule wtCountStrict(_, _) => false [owise]
+  // the greatest such set: drop every candidate whose (e) fails, until none is dropped
+  rule wtFamFix(Fa, All, F) => wtFamFixBy(Fa, All, F, wtFamStep(Fa, All, F, All))
+  rule wtFamFixBy(Fa, All, F, F2) => wtFamFixIf(F2 ==K F, Fa, All, F2)
+  rule wtFamFixIf(true, _, _, F) => F
+  rule wtFamFixIf(false, Fa, All, F) => wtFamFix(Fa, All, F)
+  rule wtFamStep(_, _, _, .List) => .Set
+  rule wtFamStep(Fa, All, F, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamStepBy(Q in F, Fa, All, F, Q) |Set wtFamStep(Fa, All, F, L)
+  rule wtFamStep(Fa, All, F, ListItem(_) L) => wtFamStep(Fa, All, F, L) [owise]
+  rule wtFamStepBy(true, Fa, All, F, Q:KorePattern) => wtSetIf(wtFamAlone(Fa, All, F, wtNjSort(wtFlat(Q)), Q, All), Q)
+  rule wtFamStepBy(false, _, _, _, _) => .Set
+  // (e)
+  rule wtFamAlone(_, _, _, _, _, .List) => true
+  rule wtFamAlone(facts(Fu, Di, In, At, Sy), All:List, F:Set, S:KoreSort, Q:KorePattern, ListItem(stated(_, R:KorePattern, As:List)) L)
+    => wtFamAloneBy(R =/=K Q andBool wtFamAt(At, Sy, S, R)
+                    andBool notBool (ctorEqAx(R, As, At, Sy) andBool njFormOk(R) andBool notBool njInjInto(Sy, S, R) andBool notBool njCollInj(At, Sy, S, R))
+                    andBool notBool wtNjApart(R)
+                    andBool notBool R in F,
+                    facts(Fu, Di, In, At, Sy), All, F, S, Q, L)
+  rule wtFamAlone(Fa, All, F, S:KoreSort, Q:KorePattern, ListItem(_) L) => wtFamAlone(Fa, All, F, S, Q, L) [owise]
+  rule wtFamAloneBy(true, _, _, _, _, _, _) => false
+  rule wtFamAloneBy(false, Fa, All, F, S:KoreSort, Q:KorePattern, L) => wtFamAlone(Fa, All, F, S, Q, L)
+  // (e)'s "at S" (NJALONE2; k-rust-a8's NJALONE review, its HOLE): a sentence keeps M's denotation at
+  // M' only where nothing ANYWHERE inside it is at a member's sort, not merely its own sort: in
+  // \implies{R}(\top{R}(), \exists{R}(X:S, \equals{K, R}(g(X), c()))) nothing at the top is at S, yet
+  // its witness X ranges over S's carrier, which M' cuts to C, and beside S's no-junk sentence \or{S}(a)
+  // with g(a) = b read and b, c apart the text has no model
+  // (native/controls/c4592-njalone2-inner-exists-nomodel). njAtS takes every subpattern's sorts
+  // (elemFactSorts over subPatterns: a variable's, a binder's variable's, a connective's, an
+  // application's sort arguments and a non-parametric symbol's declared argument and result sorts) and
+  // a sort variable that may be S (njVarAt); njCollAt likewise every subpattern's collection sorts over
+  // S. What neither names is a parametric symbol applied at sort arguments other than S whose declared
+  // argument or result is S itself; such an application binds nothing, and its arguments at S are
+  // patterns whose own sorts are named (a variable, a binder, a connective) or applications again, so
+  // at the leaves it ranges over no carrier, and its value at S lies in C by (b)'s closure.
+  // Alternative (MUTATIONS.toml wtfam-nojunk-touch-top-only): the sentence's top sorts alone.
+  syntax Bool ::= wtFamAt(Map, Map, KoreSort, KorePattern)   [function, total, symbol(wtFamAt)]   // attributes, symbols, S, the sentence
+  rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => njAtS(Sy, S, R) orBool njCollAt(At, Sy, S, R)
+  // (c) and (e)'s constructor equations, term-witnessed (NJALONE2; k-rust-a8's NJALONE review, its
+  // CONDITION). Section 5b holds a read sentence at S to still hold at the generators' carrier C by
+  // closure, which keeps the value of every TERM (variables and applications) at each valuation into
+  // C; its one existential form is the one-value sentence \exists V:S. V = f(X..), whose witness is the
+  // term f(X..), a generator's value at arguments in M', so in C (njFormOk's first two forms,
+  // njOneValInst, njOneValAdm, njIteOne: each a term over variables). njFormOk's equation forms
+  // (\implies(P, \equals(A, B)), \equals(A, B), \forall X. \implies(\equals, \equals)) take any P, A
+  // and B, and an existential over S inside one is no term's: kompile's owise premise
+  // \not(\exists Y:S. X0 \in k(Y)) is true at M' at X0 = k(j), j outside C, where at M it was false,
+  // and the conclusion it then demands need not hold (native/controls/c4593-njalone2-read-exists-nomodel:
+  // a no-model text whose every sentence 5b's forms cover). So the family asks, of every read sentence
+  // and every constructor equation, its class at the restricted sorts (the members' sorts, a
+  // collection over one, a sort written with a variable that may be one): 2, its denotation at M' is
+  // M's at every valuation into M'; 1, it is M's intersected with M''s carrier of its sort; 0, neither
+  // is shown. A variable, \dv and \bottom are 2; an application of 2s is 2 (closure), of anything else
+  // 0; \top is 1; \and is 2 where an operand is 2, else 1 where every operand is 1 or 2; \or the least of
+  // its operands; \not, \implies, \iff 1 of 1s (intersecting with the carrier commutes with union,
+  // intersection and complement within it); \exists and \forall keep their body's class where the bound
+  // variable's sort is restricted at no instance, else 0 (the union or intersection is over fewer
+  // elements); \equals, \in and \ceil are 1 of 2s (a set's equality, meeting or non-emptiness is kept
+  // where the sets are), \floor too where its operand's sort is no restricted sort (a set that is not
+  // the whole of M's carrier may be the whole of C); \mu and \nu are 0 at a restricted set variable.
+  // At an unrestricted sort M''s carrier is M's, so 1 is 2 there. A sentence of class 1 or 2 denotes,
+  // at M', what it denotes at M (M's whole carrier) cut to M''s carrier, M''s whole carrier: it holds.
+  // A top-level \forall prefix is stripped (the sentence holds at fewer valuations), and a one-value
+  // sentence holds where its witness is 2 (one element of M, kept). An apart-positive sentence holds by
+  // monotonicity (wtNjApart, above). The test is over the final family's sorts, which is what M'
+  // restricts. The classifier is section 5b's (wtCl and njWitTop, SINGLEWIT's rule
+  // [singlewit-nojunk-read-witnessed]), one definition asked here with the family's sorts as the
+  // restricted ones. Since SINGLEWIT, (c)'s njReadsAtA asks njWitAt at each member's own sort, which
+  // refuses every read sentence the joint classing here would (the argument above msAlone, section
+  // 5's multi-sort check: a 0 under joint classing starts at a single restricted sort, where the
+  // sentence is). So for read sentences this test only repeats (c); what it alone asks is (e)'s
+  // unread constructor equations, which wtFamAlone excepts without asking njWit.
+  // Alternative (MUTATIONS.toml wtfam-nojunk-read-witnessed-dropped): the read forms as 5b takes them.
+  syntax Bool ::= wtFamWith(Facts, List, KorePattern, Set)   [function, total, symbol(wtFamWith)]   // the facts, the whole List, the sentence as written, the family
+                | wtFamReads(Map, Map, List, List)           [function, total, symbol(wtFamReads)]  // attributes, symbols, the family's sorts, the List to visit
+                | wtFamRdOk(Map, Map, List, KorePattern)     [function, total, symbol(wtFamRdOk)]
+  syntax List ::= wtFamSortL(Set, List)                      [function, total, symbol(wtFamSortL)]  // the family, the List to visit
+                | wtFamSortIf(Bool, KorePattern)             [function, total, symbol(wtFamSortIf)]
+  rule [wtfam-nojunk-read-witnessed]: wtFamWith(facts(_, _, _, At, Sy), All:List, P:KorePattern, F:Set)
+    => P in F andThenBool wtFamReads(At, Sy, wtFamSortL(F, All), All)
+  rule wtFamWith(_, _, _, _) => false [owise]
+  rule wtFamSortL(_, .List) => .List
+  rule wtFamSortL(F, ListItem(stated(_, Q:KorePattern, _)) L) => wtFamSortIf(Q in F, wtFlat(Q)) wtFamSortL(F, L)
+  rule wtFamSortL(F, ListItem(_) L) => wtFamSortL(F, L) [owise]
+  rule wtFamSortIf(true, \or { S:KoreSort } ( _:KorePatterns )) => ListItem(S)
+  rule wtFamSortIf(_, _) => .List [owise]
+  rule wtFamReads(_, _, _, .List) => true
+  rule wtFamReads(At, Sy, Rs, ListItem(readSen(P:KorePattern)) L) => wtFamRdOk(At, Sy, Rs, P) andBool wtFamReads(At, Sy, Rs, L)
+  rule wtFamReads(At, Sy, Rs, ListItem(stated(_, P:KorePattern, As:List)) L)
+    => (notBool ctorEqAx(P, As, At, Sy) orBool wtFamRdOk(At, Sy, Rs, P)) andBool wtFamReads(At, Sy, Rs, L)
+  rule wtFamReads(At, Sy, Rs, ListItem(_) L) => wtFamReads(At, Sy, Rs, L) [owise]
+  rule wtFamRdOk(At, Sy, Rs, P:KorePattern) => wtNjApart(P) orBool njWitTop(At, Sy, Rs, P)
   // an application of a symbol that carries a hook, anywhere in the sentence
   rule wtHooked(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
     => symHasNamed(At, F, #token("hook", "KoreId")) orBool wtHookedAll(At, patList(Ps))
@@ -9727,8 +9955,9 @@ module KORE-NATIVE
   // keeps its value" is those paths' own argument; this test only removes acceptances. This is narrower than
   // preservation by polarity (an existential in negative position and a \forall in positive position
   // are kept by a substructure, as a universal sentence is); widening to it is its own change. The
-  // classifier is NJALONE2's (kdnjalone, rule wtfam-nojunk-read-witnessed), copied with its names and
-  // meaning, the restricted sorts here the one sort S. Alternative (MUTATIONS.toml
+  // classifier is NJALONE2's, defined once here and shared: the family's joint test (section 5, rule
+  // [wtfam-nojunk-read-witnessed], wtFamRdOk) asks njWitTop with the family's sorts as the restricted
+  // ones; here the restricted sorts are the one sort S. Alternative (MUTATIONS.toml
   // singlewit-nojunk-read-witnessed-dropped): the read forms as 5b took them.
   syntax Bool ::= njWitAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njWitAt)]    // attributes, symbols, S, the sentence
                 | njWit(Map, Map, KoreSort, KorePattern)      [function, total, symbol(njWit)]

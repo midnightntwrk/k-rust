@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c4593-njalone2-read-exists-nomodel (README.md,
+# "Controls"; NJALONE2): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c4590's cycle of no-junk sentences at A and B beside a READ
+# equation whose premise quantifies over A: together they leave no model.
+module = "C4593-NJALONE2-READ-EXISTS-NOMODEL"
+argument = '''
+The text. c4590's sorts A, B and S with constructors na : A, fa(B) : A, nb : B, gb(A, B) : B, go : S and
+c(A) : S, each with the axioms kompile writes for a constructor, and the no-junk sentences
+\or{A}(na, fa(X0), \bottom), \or{B}(nb, gb(X0, X1), \bottom) and \or{S}(go, c(X0), \bottom), each
+[constructor{}()]; a plain sort E with constructors e1 and e2, their one-value axioms and the apart axiom
+\not{E}(\and{E}(e1(), e2())); h : A -> E and f : E with function{}() and no hook; h's two equation
+axioms in kompile's form, h(X0) = e1 where X0 \in na() and h(X0) = e1 where X0 \in fa(Y); f's two
+equation axioms, f() = e1 under the premise \top{R}(), and f() = e2 under the premise
+\not{R}(\exists{R}(X:A, \equals{E, R}(h(X), e2()))); and one rewrite axiom, go => c(na). The start is go.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so A's no-junk sentence holds only where
+every element of A is na's or an fa-term's. At each, one of h's equations applies (a free variable of an
+axiom is read at every element, introduction-to-matching-logic.tex:960-964) and states h there to be
+e1's set, which the apart axiom and the one-value axioms make other than e2's: so at no element X of A
+is h(X) e2's set, the \exists is the empty set (tex:880-885), and its \not the whole carrier. Both of
+f's equations then apply and state f() to be e1's set and e2's set: written facts that demand, at one
+application, a subset no subset is (kk:t836-written-facts-no-denotation, its (e)). The end is nomodel
+{t745, t836}.
+Without A's no-junk sentence the text has a model: c4590's ground terms with one more element x of A,
+h(x) = e2, so the premise of f's second equation is the empty set and f() = e1; c(na) is the run's
+final as at c4590. So the no-junk sentence's one effect is the model's existence, a whole-text
+question (k-rust-a8's ruling on HOOKSUP2): a value end c(na) here is a wrong end.
+Why it is an NJALONE2 control (k-rust-a8's NJALONE review, its CONDITION). Every sentence is read or a
+no-junk sentence, and f's second equation is of an equation form section 5b covers (njFormOk takes
+\implies(P, \equals(A, B)) whatever P is). But its premise's \exists over A is witnessed by no term:
+restricting A to its generators' image drops the junk witness x, the premise turns from the empty set to
+the whole carrier, and the conclusion it then demands fails. A's and B's sentences are on a cycle, so
+wtNjAlone fails and the family (rule wtfam-nojunk-alone-family) is what decides; it classes every read
+sentence at the family's sorts (rule wtfam-nojunk-read-witnessed), and this premise is of class 0, so
+kore.k answers KK-WHOLETEXT-NOJUNK-ALONE (no value). The mutant wtfam-nojunk-read-witnessed-dropped
+answers c(na), as kore.k did at bccfd650b2.
+'''
+
+[[end]]
+nomodel = ["kk:t745-propositional-connectives-quantifiers", "kk:t836-written-facts-no-denotation"]
