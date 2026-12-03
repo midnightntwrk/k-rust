@@ -358,9 +358,11 @@ fn equation_asking(asked: &str) -> String {
 /// `requires`), which is the equation's instance only where a denotes at most one element: a's
 /// at-most-one part rests on kk:t400-ctor-functional's reading (a's written F1 states its
 /// at-least part alone, ruling a8 of the equation-instance site), asked where the verdict rests on
-/// it. So a default-mode run takes `one-value`, records it, and records the tie, not ground: it
-/// holds under that reading only. A strict run stops there, at
-/// `open(constructor-term-value-count)`, and records no tie. Contrast, differing only in the
+/// it. a is also declared `functional{}()`, so that use asks kk:t397-functional-attribute-alone's
+/// `functional-axiom` beside t400's `one-value`, the pair (t400 ruling a8 (ii): a constructor
+/// declared `functional{}()` asks `functional-axiom` beside `one-value`, F1 written or not). So a default-mode run takes the pair, records it, and records the tie, not ground: it
+/// holds under those readings only. A strict run stops there, open at both points together, and
+/// records no tie. Contrast, differing only in the
 /// `requires` (f(a) = c): every model gives f(a) the value b, so the second equation's `requires`
 /// fails there, a refutation that holds in every reading of a's count, the sibling does not
 /// apply, and the run ends at b with no tie and no reading in either mode.
@@ -382,7 +384,10 @@ fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
     assert_eq!(ties(&result), resting, "default");
     assert_eq!(
         readings(&result),
-        ["constructor-term-value-count#one-value"],
+        [
+            "constructor-term-value-count#one-value",
+            "functional-attribute-meaning#functional-axiom"
+        ],
         "default"
     );
     let result = run(&holds, ReadingMode::Strict);
@@ -392,9 +397,10 @@ fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
             .into_iter()
             .map(|(_, point)| point)
             .collect::<Vec<_>>(),
-        [Some(OpenPoints::from(
-            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
-        ))],
+        [OpenPoints::of([
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+        ])],
         "strict"
     );
     for mode in MODES {
