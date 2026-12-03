@@ -13837,10 +13837,12 @@ mod tests {
     /// variable to at most one element (`definedness::check_ceil_claim_instance`), asked in the
     /// run's mode in the withholding form (a8 ruling C, 2026-12-04). kore.k's shape
     /// `\ceil(@I1 /Int @I2) = {0 =/=Int @I2 #Equals true} ∧ \ceil(@I1) ∧ \ceil(@I2)` is decided by
-    /// INT.tdiv's row. At `cInt() /Int Y`, `@I1` is bound to a constructor application, one
-    /// element only by kk:t400-ctor-functional's `one-value`: a strict run does not apply the
-    /// claim and does not stop, and the row decides (`\not(Y = 0)`, no `=/=Int`); a default-mode
-    /// run applies it and records `one-value` among the run's readings. At `5 /Int Y` the domain
+    /// INT.tdiv's row. At `fa(X) /Int Y`, `@I1` is bound to an application of a symbol written
+    /// `functional{}()` alone, one element only by kk:t397's `functional-axiom` (a constructor
+    /// cannot be declared at the hooked `SortInt`; kk:t400's `one-value` is asked through the
+    /// same accessor): a strict run does not apply the claim and does not stop, and the row
+    /// decides (`\not(Y = 0)`, no `=/=Int`); a default-mode run applies it and records
+    /// `functional-axiom` among the run's readings. At `5 /Int Y` the domain
     /// value is one element outright: the claim applies in a strict run, asking nothing. A set
     /// variable bound to `@X`, admitted in no mode, leaves the `\ceil` to the row too (ruling D:
     /// not admitted falls back to the row, never blocks the group).
@@ -13855,7 +13857,7 @@ mod tests {
                     [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
                 hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
-                symbol cInt{}() : SortInt{} [constructor{}()]
+                symbol fa{}(SortInt{}) : SortInt{} [functional{}()]
                 axiom{R, Q0} \implies{R}(\top{R}(), \equals{Q0, R}(
                     \ceil{SortInt{}, Q0}(divInt{}(@VarI1:SortInt{}, @VarI2:SortInt{})),
                     \and{Q0}(\and{Q0}(\and{Q0}(
@@ -13909,7 +13911,7 @@ mod tests {
             }
             found
         };
-        let constructor = "divInt{}(cInt{}(), Y:SortInt{})";
+        let constructor = "divInt{}(fa{}(X:SortInt{}), Y:SortInt{})";
         {
             let run =
                 crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
@@ -13936,7 +13938,8 @@ mod tests {
             let result = apply(constructor);
             assert!(from_claim(&result), "the claim applies: {result:?}");
             assert!(
-                run.readings().contains(&crate::open_point::ONE_VALUE),
+                run.readings()
+                    .contains(&crate::open_point::FUNCTIONAL_AXIOM),
                 "{:?}",
                 run.readings()
             );
