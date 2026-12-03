@@ -1,61 +1,57 @@
 # The end the native kore.k must give the control c1616-kdt493ctl-t330-plusexp-overload (README.md,
-# "Controls", "A control's default-mode end"): the module whose theory is read, the ends, and the
-# argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
-# native/tools/expect.ts writes kore-k.toml beside it from this file.
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
 module = "C1616-KDT493CTL-T330-PLUSEXP-OVERLOAD"
 argument = '''
 The text: kk:t330-ovl-fun-ctor's kompiled text (its kore.txt), the sentences of the plus pair as
 kompile wrote them: plusExp of (Exp, Exp) to Exp with anywhere{}(), functional{}() and injective{}(),
 and no function{}() or constructor{}() (kore.txt:20); plusInt of (Int, Int) to Int with function{}()
-(:22); the subsort axiom of inj{Int, Exp} (:40); +Int's declaration (INT.add) and functional axiom
-(:46); plusExp's functional axiom (:114) and its written no confusion with itself (:116); Exp's
-no-junk axiom (:122); the overload axiom plusExp(inj(K0), inj(K1)) = inj(plusInt(K0, K1)) (:130);
-and plusInt's equation plusInt(I1, I2) = I1 +Int I2 (:315-334). The cap pair is left out: its
-sentences are of other symbols and sorts, and under each reading of t330 they have a model (t330
-reason (4)), so they take no model away and state nothing of the start. No rewrite axiom stands.
-The start is plusExp(inj(1), inj(2)).
-The end is the start's state, no rule applying anywhere (kk:t06-final-configuration). Which element
-it is, is t330's point (parameter constructor-overloading-function):
-- Under overload-equal (the registry's default) the overload axiom holds at the injected arguments:
-  plusExp(inj(1), inj(2)) is inj(plusInt(1, 2)), which plusInt's equation and INT.add's sum make
-  inj(3) (t330 reason (1); kk:t11-eq-applies). plusExp's constructor sentences hold at the arguments
-  the overload does not cover (the reading's statement), and the written :116 is read so (t330 reason
-  (4), "a sentence against the reading" as written): the theory has a model, and the end is the
-  finals inj(3).
-- Under distinct the constructor sentences hold at every argument and the overload axiom does not:
-  plusExp(inj(1), inj(2)) is one element (:114) that no sentence names and that is not inj(3). The
-  end is the finals plusExp(inj(1), inj(2)), holding the unnamed application.
-So t330's point bears.
-kk:t493-injective-attribute-alone. plusExp carries injective{}() and not function{}(), so t493's
-readings reach it (its reason (9)). Here a written sentence, :116, states plusExp's injectivity; t493
-reason (7): where one does, "it holds under every reading, and the attribute adds nothing". Under
-injectivity-axiom the attribute states that same sentence (the reading's statement: the no confusion
-of the symbol with itself "as though that sentence were written"), and under unique-output and
-attribute-only it states plusExp's functional pattern, written at :114, or nothing. So no reading of
-t493 adds a sentence to what t330's reading makes of :114 and :116, and t493 does not bear: under
-overload-equal the end is inj(3) and under distinct the unnamed application, whatever t493's reading.
-This reads t493 (7) at a text where t330's overload-equal restricts the written injectivity sentence
-to uncovered arguments. No entry states the composition the other way, that injectivity-axiom states
-the no confusion at every argument even where the written sentence is so restricted; read that way,
-plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) would both be inj(3) at apart arguments and the
-theory would have no model under overload-equal and injectivity-axiom. That reading is not taken
-here, since t493 (7) and the reading's "as though that sentence were written" make the attribute's
-sentence the written one.
-Under injectivity-unless-equated (a8's ruling of 2026-11-29, KCore's rel44b, the registry's new
-default; e5 adds the [[reading]], not yet on main) the attribute states plusExp's no confusion with
-itself except where a no-claim sentence of the theory equates a pattern headed by plusExp with
-another pattern of Exp (kk:t396-ctor-attribute-alone (10)'s criterion). The overload axiom :130 is
-such a sentence: it equates plusExp(inj(K0), inj(K1)) with inj(plusInt(K0, K1)). So the attribute
-states no injectivity of plusExp, and no one value (written at :114), and the end is again inj(3)
-under overload-equal, the unnamed application under distinct: this reading does not bear either, and
-the end reads no injectivity of plusExp beyond what t330's reading makes of :116. Under this reading
-the composition question above does not arise.
-The strict end is open on t330; in default mode the end is the finals inj(3), the [default_end] below.
+(:22); the subsort axiom of inj{Int, Exp} (:40), the one symbol declared with sortInjection{}(); +Int
+declared with hook{}("INT.add") at (Int, Int) : Int, Int declared with hook{}("INT.Int"), and +Int's
+functional axiom (:46); plusExp's functional axiom (:114) and its written no confusion with itself
+(:116); Exp's no-junk axiom (:122); the overload axiom plusExp(inj(K0), inj(K1)) = inj(plusInt(K0,
+K1)) (:130), carrying symbol-overload{}(LblplusExp{}(), LblplusInt{}()); and plusInt's equation
+plusInt(I1, I2) = I1 +Int I2 (:315-334). The cap pair is left out: its sentences are of other symbols
+and sorts. No rewrite axiom stands. The start is plusExp(inj(1), inj(2)).
+Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+2026-12-03): no reading of an attribute removes or narrows a written sentence. The overload equality
+is written (:130), as an \equals axiom; its attribute names the overload pair, and no entry of the
+attribute symbol-overload makes it a claim, as kk:t217-simp-ens makes a simplification axiom one. So :116 states plusExp's injectivity at every argument, and :130 the equality at
+every pair of integers.
+The theory has no model:
+- Values. INT.add at (Int, Int) : Int gives +Int the sum at every pair of integers, and Int's literals
+  denote the integers they write, different integers different elements
+  (kk:t405-hook-attribute [ruling.kore] (2) and (3)). plusInt's equation (:315-334) holds at
+  I1 = 1, I2 = 2 and at I1 = 2, I2 = 1, its premise holding at those element valuations, so
+  plusInt(1, 2) and plusInt(2, 1) are each the one element 3.
+- The overload axiom at K0 = 1, K1 = 2 and at K0 = 2, K1 = 1 makes plusExp(inj(1), inj(2)) and
+  plusExp(inj(2), inj(1)) both inj(3), one element by the subsort axiom (:40).
+- :116 at X0 = inj(1), X1 = inj(2), Y0 = inj(2), Y1 = inj(1) then makes plusExp(inj(1) \and inj(2),
+  inj(2) \and inj(1)) contain inj(3)'s element. A symbol applied to the empty set is empty, so
+  inj(1) \and inj(2) is non-empty: inj(1) and inj(2), each one element by :40, are one element.
+- inj{Int, Exp} is one-to-one along the written pair subsort{SortInt{}, SortExp{}}() (:40)
+  (kk:t399-inj-coherence-convention [ruling] (3), [ruling.kore] (5)), so 1 and 2 are one integer,
+  against kk:t405-hook-attribute [ruling.kore] (3).
+So the run ends at no model before any step, named by the two entries the argument uses:
+nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute).
+No open point bears.
+- kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
+  source's convention for an overload: overload-equal, that the constructor sentences hold at the
+  arguments the overload does not cover, and distinct, that the overload axiom does not hold. Neither
+  can remove or narrow a written KORE sentence, and here both the equality (:130) and the injectivity
+  (:116) are written: every reading leaves both, and so no model. An earlier argument here read :116
+  at the uncovered arguments only under overload-equal ("a sentence against the reading") and
+  recorded the finals inj(3); that narrows a written sentence, so it was a wrong end (k-rust-a8,
+  2026-12-03).
+- kk:t493-injective-attribute-alone. plusExp carries injective{}() and not function{}(), but a
+  written sentence, :116, states its injectivity, and where one does "it holds under every reading,
+  and the attribute adds nothing" (t493 reason (7)); under injectivity-unless-equated the attribute
+  adds no sentence to :116 either. So no reading of t493 adds a sentence the argument uses or removes
+  one it uses.
+- The derivation uses no other unsettled entry: its steps are written sentences, KORE's meaning, and
+  the two settled entries named.
 '''
 
 [[end]]
-open = "kk:t330-ovl-fun-ctor"
-
-[default_end]
-finals = ['''inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))''']
-defaults = { constructor-overloading-function = "overload-equal" }
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute"]

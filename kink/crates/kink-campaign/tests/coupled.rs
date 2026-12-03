@@ -10018,6 +10018,19 @@ mod kink_tier {
     /// readings, t145's `some-value` and t804's `nearest-even`. Both are decided and recorded, no
     /// leaf is marked, and the format of the sum is still unnamed, so the paths stay incomplete and
     /// the refusal (`BaselineOracleFailed`, no exclusion) is unchanged. Before: t145's reading alone.
+    ///
+    /// Re-pin T400-END (k-rust INTEG9, main 3cd3079e18): an end at a state a rule's step wrote is
+    /// one configuration only if the selected constructor the step wrote denotes one value, which
+    /// a default-mode run reads by the meaning of its `functional` attribute and records at the
+    /// end: `constructor-term-value-count` (`kk:t400-ctor-functional`, `one-value`) and
+    /// `functional-attribute-meaning` (`kk:t397-functional-attribute-alone`, `functional-axiom`).
+    /// FLOATZERO's one terminal path is such an end, so it records both beside t804's
+    /// `nearest-even`, in the order the path lists them (measured). Both are decided, so the path
+    /// stays complete and unmarked and the verdicts are unchanged. Before: t804's reading alone.
+    /// FLOATMIXED's incomplete paths stop at a state a rule's step wrote too, and a leaf reports
+    /// that state as reached, so each records the same two readings beside t145's and t804's (in
+    /// the order the path lists them, measured); they stay incomplete and unmarked, and the
+    /// refusal is unchanged.
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
@@ -10077,7 +10090,11 @@ mod kink_tier {
                         [(
                             true,
                             kink_pattern::PathStop::Terminal,
-                            vec!["kk:t804-float-inexact-arithmetic#nearest-even".to_owned()],
+                            vec![
+                                "kk:t400-ctor-functional#one-value".to_owned(),
+                                "kk:t804-float-inexact-arithmetic#nearest-even".to_owned(),
+                                "kk:t397-functional-attribute-alone#functional-axiom".to_owned(),
+                            ],
                             false
                         )],
                         "{module} -> {to}"
@@ -10117,8 +10134,10 @@ mod kink_tier {
                 assert_eq!(
                     readings,
                     &[
+                        "kk:t400-ctor-functional#one-value",
                         "kk:t145-float-arith-two-formats#some-value",
-                        "kk:t804-float-inexact-arithmetic#nearest-even"
+                        "kk:t804-float-inexact-arithmetic#nearest-even",
+                        "kk:t397-functional-attribute-alone#functional-axiom"
                     ]
                 );
             }

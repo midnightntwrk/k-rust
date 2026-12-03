@@ -1,0 +1,60 @@
+# The end the native kore.k must give the control c4477-unstg7-keq-two-pairs (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C4477-UNSTG7-KEQ-TWO-PAIRS"
+argument = '''
+The text: native/controls/c59-h3-keq-undecided's, with two more constants b and d at KItem and
+sequences of two items: sorts K and KItem, named SortK{} and SortKItem{}; a sort B declared with
+hook{}("BOOL.Bool"); go, dotk, c at (B), kseq at (KItem, K) : K, a, b, d and e at KItem; eqk
+declared with hook{}("KEQUAL.eq") at (K, K) : B; the one-value axioms of go, dotk, a, b, d, e and
+every c- and kseq-term; \not(\and(go, c(X0))); kseq's one-way axiom; and the rewrite axiom
+go => c(eqk(kseq(a, kseq(b, dotk)), kseq(e, kseq(d, dotk)))). No symbol carries an attribute but
+eqk. No apart or equality axiom names any two of a, b, d and e. No name is read but the argument
+sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)), and the signature passes that test as
+c59's does, with kk:t32-keq-ite's value: true where the arguments denote one element, false where
+they denote different ones.
+The arguments. X = kseq(a, kseq(b, dotk)) and Y = kseq(e, kseq(d, dotk)) each denote one element (the
+one-value axioms). By kseq's one-way axiom, applied twice, X and Y share an element only in
+kseq(a /\ e, kseq(b /\ d, dotk)), so they are one element exactly where a and e are one element AND
+b and d are; where both pairs are, X and Y are kseq of the same elements, one element (kseq's
+one-value axiom). Which of the four combinations holds no sentence states, and each has a model
+(KItem = {0, 1, 2, 3} with the four constants at four elements, or a and e at one, or b and d at one,
+or both pairs met; every written sentence holds in each). So the fact "X and Y share their element"
+is one the theory does not decide: kk:t423-unstated-fact-conditional-end (6)(ii)'s kind.
+The end by meaning. Under kk:t400-ctor-functional's default one-value (its test selects go, c, kseq,
+dotk, a, b, d and e) eqk(X, Y) is true where X and Y share their element and false where they do not
+(t32); go steps to c of it, one element (c's one-value axiom), final (apart from go). t423 (5) gives
+the end as one conditioned list, the condition written as a pattern of the text's symbols. The
+predicate \ceil{SortK{}, SortS{}}(\and{SortK{}}(X, Y)) is exactly the fact: it holds where the two
+one-element terms share it. It denotes the same set as the product of the two pairs' conditions
+(a meets e, and b meets d), in every model, by the one-way argument above, so it is that product's
+end in one form (k-rust-a8's ruling of 2026-12-02, UNSTG4: several asks split on the product of
+their conditions, no ticket; two forms denoting the same set in every model are one end, CTORPREM).
+So the end is c(true) under that predicate and c(false) under its \not: in every model one denotes
+the final and the other nothing. kk:t03-applied-rule-blocks does not bear: every right side has a
+value. Neither pair alone is the condition: under "a meets e" alone c(true) would also be claimed in
+the models where b and d are apart, where eqk is false.
+t400's point bears as at c59: under at-least-one a may be two elements, a = {x, y} and e = {x}; then
+X holds two elements and eqk of the pair holds true and false; two models alike in every symbol's
+interpretation, go stepping to c(true) alone in one and to c(false) alone in the other, satisfy every
+kept sentence and their finals differ while every pattern without \next, \rewrites or \mu denotes one
+set in both: t423 (7)'s pair. So the strict end is open on kk:t400-ctor-functional, and its default
+gives the [default_end] below.
+What this control shows (UNSTG7): below kseq's one-way head two argument pairs are undecided, a
+against e at the first place and kseq(b, dotk) against kseq(d, dotk), whose own pair is b against d.
+Before UNSTG7 kore.k named no pair there (meetArgBy's second undecided pair) and answered
+unsupported("KK-WAVE0-L3-UNSTATED"); since UNSTG7 it names the two whole terms (rule
+t423-meet-pair-whole) and splits on their meet. The mutation unstg7-meet-pair-whole-unnamed removes
+the rule; removed, the ticket, which is no kill (OVERASK).
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("true")), \ceil{SortK{}, SortS{}}(\and{SortK{}}(kseq{}(Lbla{}(), kseq{}(Lblb{}(), dotk{}())), kseq{}(Lble{}(), kseq{}(Lbld{}(), dotk{}())))))''',
+  '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("false")), \not{SortS{}}(\ceil{SortK{}, SortS{}}(\and{SortK{}}(kseq{}(Lbla{}(), kseq{}(Lblb{}(), dotk{}())), kseq{}(Lble{}(), kseq{}(Lbld{}(), dotk{}()))))))''',
+]
+defaults = { constructor-term-value-count = "one-value" }

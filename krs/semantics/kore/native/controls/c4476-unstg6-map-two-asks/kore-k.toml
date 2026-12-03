@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4476-unstg6-map-two-asks.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A lookup whose map joins one key against two keys, neither pair decided by a fact: the text of
+#   native/controls/c66-c1-map-key-undecided with a third constant d at KItem, d written apart from b,
+#   nothing written of a with b or of a with d, and the rewrite axiom
+#   go => c(lookup(concat(elem(a, a), concat(elem(b, b), elem(d, d))), a)).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as at c66, so M is the finite
+#   maps of elements of KItem (kk:t34-collection-values), concat is MAP.concat and lookup MAP.lookup.
+#   The keys. a, b and d each denote one element of KItem, by their one-value axioms; b and d are two
+#   elements, by the written apart axiom, so the inner concat is the map of both pairs
+#   (kk:t36-map-concat). Whether a and b are one element, and whether a and d are, no sentence states
+#   (no apart axiom names them, none carries constructor{}(), KItem has no hook). Three combinations
+#   have a model, every symbol one element: a meets neither (KItem = {0, 1, 2}, a, b, d at 0, 1, 2),
+#   a meets b alone (a = b = 0, d = 1), a meets d alone (a = d = 0, b = 1); a meeting both has none, b
+#   and d being apart.
+#   The end by meaning (k-rust-a8's ruling of 2026-12-02, UNSTG4: several asks split on the product of
+#   their conditions, no ticket; kk:t423-unstated-fact-conditional-end (5), (6)(ii)). Under
+#   kk:t400-ctor-functional's default one-value (its test selects go, a, b, d and c) the theory is fixed
+#   and decides neither fact. The cases:
+#   - a meets neither b nor d: the outer concat is the map of the three pairs, lookup at a gives a, go
+#     steps to c(a), one element, final (apart from go): c(a) under \not of \ceil of the meet of a and b
+#     and \not of \ceil of the meet of a and d.
+#   - a meets b, or a meets d: the outer concat shares a key and has no value (kk:t36-map-concat), so
+#     the rule's right side has none; as at c66, kk:t03-applied-rule-blocks's point bears, and under its
+#     decided default applied-blocks (rule-blocks-with-undefined-result) go has no successor and is not
+#     final: these branches add no final (under undefined-rhs-does-not-block go would be final there).
+#   So under the defaults the end is the one final below, which denotes c(a)'s element where a is apart
+#   from both b and d and nothing elsewhere, in every model.
+#   kk:t400-ctor-functional's point bears as at c66: under at-least-one a may be two elements, lookup at
+#   a then gives either at the maps their pairs build, and two models alike in every symbol's
+#   interpretation have different finals while every pattern without \next, \rewrites or \mu denotes one
+#   set in both (t423 (7)'s pair). So the strict end is open on both entries, and their defaults give the
+#   [default_end] below.
+#   What this control shows (UNSTG6). Before UNSTG6 kore.k asked each undecided pair (rule
+#   t423-meet-key-ask) and, beside a second ask, answered the missing fact's ticket
+#   unsupported("KK-WAVE0-L3-UNSTATED") (keyJoin of two different asks); since UNSTG6 it asks the lesser
+#   of the two meets (rule t423-meet-key-asks), splits on it, and in the branch where it does not hold
+#   asks and splits on the other: the product of the conditions, pruned where a met pair decides. The
+#   mutation unstg6-meet-key-asks-ticket restores the ticket.
+
+[inputs]
+DEF = { "$file" = "c4476-unstg6-map-two-asks.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4476-UNSTG6-MAP-TWO-ASKS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

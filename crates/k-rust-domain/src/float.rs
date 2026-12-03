@@ -11,6 +11,7 @@ use num_traits::{One, Zero};
 mod canonical;
 #[cfg(any(test, feature = "rounding-model"))]
 pub mod rounding_model;
+pub mod transcendental;
 
 pub use canonical::{
     FloatTextRefusal, KoreKFloatRefusal, MAX_FLOAT_CANONICAL_BITS, above_range_overflow_text,

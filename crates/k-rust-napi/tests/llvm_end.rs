@@ -202,13 +202,15 @@ fn finals(result: &Value) -> Vec<Pattern> {
 
 /// LLVM's end of c320 and the control's own expected end are one set of finals by meaning: the
 /// Float spellings differ and are one value each.
+///
+/// The finals are the control's default end: c320's end is open at t397 and t400's count in
+/// strict mode (T400-END, a8 2026-12-02), and its finals stand under the defaults
+/// (`[default_end]`), the finals LLVM's end is compared with.
 #[test]
 fn c320s_llvm_end_is_its_expected_end() {
     let end_toml: toml::Value =
         toml::from_str(&std::fs::read_to_string(c320_dir().join("end.toml")).unwrap()).unwrap();
-    let blocks = end_toml["end"].as_array().unwrap();
-    assert_eq!(blocks.len(), 1);
-    let expected = blocks[0]["finals"].as_array().unwrap();
+    let expected = end_toml["default_end"]["finals"].as_array().unwrap();
     assert_eq!(expected.len(), 1);
     let llvm = normalized(&C320, C320_LLVM_END);
     let control = normalized(&C320, expected[0].as_str().unwrap());
