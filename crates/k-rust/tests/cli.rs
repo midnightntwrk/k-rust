@@ -32906,3 +32906,172 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         "{stderr}"
     );
 }
+
+/// Assert that a run was refused at the whole text (`k_rust::whole_text`): the refusal's status
+/// (`UNDECIDED_TEXT_EXIT`), no final on standard output, and an error naming `ticket` and a
+/// sentence of `form`.
+fn assert_whole_text_refusal(
+    (status, stdout, stderr): &(Option<i32>, String, String),
+    ticket: &str,
+    form: &str,
+    context: &str,
+) {
+    assert_eq!(
+        *status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{context}: {stdout}{stderr}"
+    );
+    assert!(stdout.is_empty(), "{context}: {stdout}");
+    let error = stderr
+        .lines()
+        .find(|line| line.starts_with("error: undecided text: "))
+        .unwrap_or_else(|| panic!("{context}: no whole-text refusal in {stderr}"));
+    assert!(
+        error.contains(ticket) && error.ends_with(&format!(" ({form})")),
+        "{context}: {error}"
+    );
+}
+
+/// `kore-exec` (with and without `--search-final`) of the native control `name`'s text and
+/// start, over its module.
+fn whole_text_kore_exec(name: &str, search: bool) -> (Option<i32>, String, String) {
+    let directory = std::env::var_os("KRS_KORE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore"))
+        .join("native/controls")
+        .join(name);
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .arg("kore-exec")
+        .arg(directory.join(format!("{name}.kore")))
+        .args(["--module", &name.to_uppercase(), "--pattern"])
+        .arg(directory.join("start.kore"))
+        .args(if search {
+            &["--search-final"][..]
+        } else {
+            &[][..]
+        })
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+/// A sentence of the text's own that could leave it no model and that krust does not decide
+/// (k-rust-a8's rule of 2026-12-02): a theory with no model has no final configuration in any
+/// model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or search, refuses at the
+/// text, whatever the run applies, rather than print finals the sentence may deny. One control of
+/// each refused form: c4053's BOOL hook sentence false of the hook (or(b, true) = b), which no rule
+/// applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence beside symbols
+/// written apart from every generator. The contrast c1841 differs from c4053's sibling c1840 only
+/// in the sentence being true of the hook (or(b, true) = true), which the pair check joins: its
+/// finals are printed.
+#[test]
+fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+    use k_rust::direct_answer::tickets;
+    for search in [false, true] {
+        for (name, ticket, form) in [
+            (
+                "c4053-audit4-t340-bool-eq-false-unapplied",
+                tickets::HOOK_SENTENCE,
+                "hook-not-joined",
+            ),
+            (
+                "c1619-hookeqc-t34-list-unit-false-kept",
+                tickets::COLLECTION_SENTENCE,
+                "collection-law",
+            ),
+            (
+                "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+                tickets::NOJUNK_COUNT,
+                "nojunk-apart",
+            ),
+        ] {
+            assert_whole_text_refusal(
+                &whole_text_kore_exec(name, search),
+                ticket,
+                form,
+                &format!("{name}, search {search}"),
+            );
+        }
+        let (status, stdout, stderr) =
+            whole_text_kore_exec("c1841-hookeqb-t193-bool-eq-true", search);
+        assert_eq!(status, Some(0), "c1841, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("undecided text"),
+            "c1841, search {search}: {stdout}{stderr}"
+        );
+    }
+}
+
+/// [`NO_MODEL`]'s `go` with a sentence of the text's own at the hooked `_orBool_`, `[or-own]`:
+/// `B orBool true => B`, false of the hook at `false orBool true` (where the hook gives `true`),
+/// or `B orBool true => true`, true of it. No rule applies `orBool`.
+fn whole_text_hook_source(right: &str) -> String {
+    format!(
+        r#"
+module WHOLETEXT
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(Int) | "yes" | "no"
+  syntax Int ::= tDiv(Int) [function, total]
+  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
+  rule [go-no]: <k> go(_) => no </k> [owise]
+  rule [or-own]: B:Bool orBool true => {right}
+endmodule
+"#
+    )
+}
+
+/// The krun route of the whole-text refusal. With `[or-own]` false of the hook, `krun go(5)`, run
+/// or search, refuses at the text (KK-KRUST-L3-HOOK-SENTENCE), though no step applies `orBool`:
+/// the sentence bears on every model. A decided no model stands before it: `go(0)` rests on the
+/// contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no model
+/// under every reading of the sentence, so `krun` answers no model there. The contrast, `[or-own]`
+/// true of the hook, differs only in the sentence: `go(5)` prints `yes`.
+#[test]
+fn krun_refuses_at_a_whole_text_sentence_unless_no_model_is_decided() {
+    let (root, definition) = fixture();
+    let compiled = root.join("compiled");
+    fs::write(&definition, whole_text_hook_source("B")).unwrap();
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
+        &compiled,
+    );
+    for search in [false, true] {
+        let context = format!("go(5) beside a false hook sentence, search {search}");
+        assert_whole_text_refusal(
+            &no_model_krun(&compiled, "go(5)", search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            &context,
+        );
+        assert_no_model(
+            &no_model_krun(&compiled, "go(0)", search),
+            &["the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int"],
+            &format!("go(0) beside a false hook sentence, search {search}"),
+        );
+    }
+    let contrast = root.join("contrast");
+    fs::write(&definition, whole_text_hook_source("true")).unwrap();
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
+        &contrast,
+    );
+    for search in [false, true] {
+        let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
+        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
+                && !stderr.contains("undecided text"),
+            "go(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}

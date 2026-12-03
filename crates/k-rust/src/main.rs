@@ -194,11 +194,15 @@ fn main() -> ExitCode {
         Err(error) => {
             eprintln!("error: {error}");
             // A run whose path the definition contradicts itself on answers "no model", and one
-            // whose path it may contradict itself on "possibly no model"; neither is a failure
+            // whose path it may contradict itself on "possibly no model"; one over a text that
+            // states a sentence krust does not decide is refused at the text. None is a failure
             // of krust's, and each has its own status.
-            match error.downcast_ref::<k_rust::backend::execution::NoModel>() {
-                Some(no_model) => ExitCode::from(no_model.exit()),
-                None => ExitCode::from(1),
+            if let Some(no_model) = error.downcast_ref::<k_rust::backend::execution::NoModel>() {
+                ExitCode::from(no_model.exit())
+            } else if error.is::<k_rust::backend::execution::UndecidedText>() {
+                ExitCode::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            } else {
+                ExitCode::from(1)
             }
         }
     }
@@ -3411,6 +3415,20 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, backend.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own that krust does not decide are read once, at the load,
+    // from the text the definition was loaded from; the run refuses at the first that refuses
+    // unless it decides that the text has no model (`execution::withheld`).
+    let main_module = backend.main_module().to_string();
+    if !syntax
+        .modules
+        .iter()
+        .any(|module| module.name == main_module)
+    {
+        return Err(format!("the compiled text has no module {main_module} to read").into());
+    }
+    let undecided = k_rust::backend::execution::UndecidedText::of(
+        &k_rust::whole_text::undecided_sentences(&syntax, &main_module, &backend),
+    );
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3463,6 +3481,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     request_literals: term.request_literals,
                     reading_mode: options.reading_mode,
                     named_readings: granted_readings,
+                    undecided,
                 },
             )?;
             let execute_seconds = started.elapsed().as_secs_f64();
@@ -3674,6 +3693,12 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own (the added modules' included) that krust does not decide,
+    // read once at the load; the run refuses at the first that refuses unless it decides that
+    // the text has no model (`execution::withheld`).
+    let undecided = k_rust::backend::execution::UndecidedText::of(
+        &backend.undecided_sentences(Some(&options.module))?,
+    );
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -3723,6 +3748,7 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     start_readings,
                     reading_mode: options.readings.mode(),
                     named_readings: granted_readings,
+                    undecided,
                 },
             )?;
             output
