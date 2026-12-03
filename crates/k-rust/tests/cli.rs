@@ -21021,16 +21021,28 @@ fn a_rewrite_rule_is_not_applied_under_an_equality_with_a_scanned_normal_form() 
 /// `b ; a` written in `f(b ; a) => 1` is a normal form of `ABSORB`'s rule, so it denotes one
 /// value, distinct from `c` (another root) and from the normal form `b ; c`: `f` of those takes
 /// the `owise` equation, and `f(b ; a)` the first, each with no definedness condition left.
+/// `b ; a` is a normal form, and apart from `c`, under kk:t818-kore-anywhere-apart's
+/// `congruence-apart` (its (7): the rule misses `b ; a` only by the constructor `b` against
+/// `seq`), which the run records (a strict run stops on that row:
+/// `a_ground_nested_anywhere_pattern_is_apart_from_a_constructor_under_congruence_apart` in the
+/// backend's tests).
 #[test]
 fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
     for (expression, value) in [("run(c)", "2"), ("run(b ; c)", "2"), ("run(b ; a)", "1")] {
-        let (stdout, stderr) = krun_compact(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
+        let (stdout, stderr, readings) =
+            krun_compact_readings(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
         assert_eq!(
             stdout,
             unconstrained_final(&format!(
                 r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
             )),
             "{expression}: {stderr}"
+        );
+        assert!(
+            readings
+                .iter()
+                .any(|reading| reading == "kore-anywhere-apart=congruence-apart"),
+            "{expression}: {readings:?}"
         );
     }
 }
