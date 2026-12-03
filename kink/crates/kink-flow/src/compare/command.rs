@@ -974,23 +974,39 @@ fn compared_selected(
                     .filter(|_| !measures_host(manifest, declared_implementation))
                     .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
                 let mut staged_note = None;
-                let staged_answer = staged.filter(|_| pass == Pass::Judge).map(|identity| {
+                let staged_answer = staged.and_then(|identity| {
+                    let stage = super::staged::Stage {
+                        implementation,
+                        identity,
+                        root: &root,
+                        limit,
+                        miss,
+                    };
+                    // The first pass queues the leg's walk (`super::staged`, "The schedule"); the
+                    // judging pass takes it, or converses now.
+                    if pass == Pass::Queue {
+                        let walk = super::staged::Walk::of(
+                            &stage,
+                            &records,
+                            &program.id,
+                            &request,
+                            &request_sha256,
+                        );
+                        runs.queue_walk((index, position), implementation.memory_mb, walk);
+                        return None;
+                    }
+                    let walked = runs.walked((index, position), &request_sha256);
                     let (source, stdout, note) = super::staged::answer(
-                        &super::staged::Stage {
-                            implementation,
-                            identity,
-                            root: &root,
-                            limit,
-                            miss,
-                        },
+                        &stage,
                         &mut records,
                         &runs,
                         &program.id,
                         &request,
                         &request_sha256,
+                        walked,
                     );
                     staged_note = note;
-                    (source, stdout)
+                    Some((source, stdout))
                 });
                 // Its committed record first, then the cache, then a run.
                 let stored = key.as_ref().and_then(|key| {

@@ -329,28 +329,43 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     continue;
                 };
                 // An implementation whose backend calls are memoized (`super::staged`): its calls
-                // served from their records or made now, its answer derived and never cached. It
-                // is not queued ahead: its adapter converses with this thread, admitted as a run
-                // made now is (`Runs::permit`).
+                // served from their records or made now, its answer derived and never cached. Its
+                // walk is queued ahead (misses `stop`: no backend, so on a slot of the pool); in
+                // the row's turn a walk every call of which had a record stands, and otherwise
+                // the adapter converses with this thread under `record`, admitted as a run made
+                // now is (`Runs::permit`; `super::staged`, "The schedule").
                 let staged = declared[position]["calls"]["identity"]["sha256"].as_str();
-                if pass == Pass::Queue && staged.is_some() {
+                let stage = staged.map(|calls_identity| super::staged::Stage {
+                    implementation,
+                    identity: calls_identity,
+                    root,
+                    limit,
+                    miss: super::staged::Miss::Record,
+                });
+                if pass == Pass::Queue
+                    && let Some(stage) = &stage
+                {
+                    let walk = super::staged::Walk::of(
+                        stage,
+                        &records,
+                        &program.id,
+                        &request,
+                        &request_sha256,
+                    );
+                    runs.queue_walk((index, position), implementation.memory_mb, walk);
                     continue;
                 }
                 let mut staged_note = None;
-                let staged_answer = staged.map(|calls_identity| {
+                let staged_answer = stage.map(|stage| {
+                    let walked = runs.walked((index, position), &request_sha256);
                     let (source, stdout, note) = super::staged::answer(
-                        &super::staged::Stage {
-                            implementation,
-                            identity: calls_identity,
-                            root,
-                            limit,
-                            miss: super::staged::Miss::Record,
-                        },
+                        &stage,
                         &mut records,
                         &runs,
                         &program.id,
                         &request,
                         &request_sha256,
+                        walked,
                     );
                     staged_note = note;
                     (source, stdout)

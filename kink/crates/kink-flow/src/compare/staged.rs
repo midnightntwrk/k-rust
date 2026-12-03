@@ -61,9 +61,41 @@
 //!   program's request and the sequence's call keys in order; where today's answer of the same
 //!   sequence differs from its note, the note is listed as `moved` (a change to judge, which
 //!   decides no status).
+//!
+//! The schedule. With `--jobs` above one, compare's first pass ([`super::jobs`]) queues each such
+//! leg's *walk* of each program ([`Walked`]): its conversation under misses `stop`, which starts
+//! no backend, so it is made on a slot of the pool beside the other runs, admitted by memory as
+//! they are (at the leg's `memory_mb`, a bound of the adapter alone, which no other number
+//! declares). A walk writes nothing and lists nothing: it reads the records off the command's
+//! thread and keeps what it did with them, which the row, in its turn, does to them in the order
+//! the walk did it. The note is read in the row's turn, not by the walk. Whether a walk's outcome
+//! is the row's:
+//!
+//! - Under misses `stop` (a compare of the corpus) the walk is the row's conversation, made ahead
+//!   ([`super::jobs`]: a run is a function of its command, directory, request and clock); with N
+//!   one it is made in the row's turn, by the same code.
+//! - Under `record` or `live`, a walk in which every call had a record stands. A record is only
+//!   ever added, whole, and never written over (`crate::answer_records`), so every record the
+//!   walk read is there, the same, in the row's turn: the conversation the row would make then
+//!   is given the same replies at the same calls, makes no call live, writes no call record, and
+//!   ends as the walk did. The adapter's `misses` word decides only what a call with no record
+//!   comes to; the answer note, written under `record` and compared under `stop`, already rests
+//!   on the answer not depending on it otherwise. A walk that failed before any call lacked a
+//!   record (a malformed line, an exit, its clock) stands too: the row's conversation would have
+//!   failed there, given the same replies, and making it again would cost a second clock.
+//! - A walk in which some call had no record (`unrecorded`) is dropped, with all it did, and the
+//!   row makes its conversation under `stage.miss` in its turn, admitted by memory, as with N
+//!   one: the records earlier rows wrote since are read then, as one row after another reads
+//!   them.
+//!
+//! So a fill's program whose calls all have records costs only its adapter, on a slot, and only
+//! the programs with a call to make are made one after another on the command's thread; the
+//! documents, records and notes are those N one gives. With N one, a fill makes each row's
+//! conversation under `record` in its turn, with no walk.
 
 use super::jobs::Runs;
 use super::*;
+use crate::answer_records::KeyedReader;
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
@@ -86,6 +118,7 @@ pub const UNRECORDED: &str = "unrecorded";
 pub const REPLAY_DIVERGED: &str = "replay-diverged";
 
 /// The key of a call record or an answer note, and its digest, which names the record's file.
+#[derive(Clone)]
 pub(crate) struct CallKey {
     pub(crate) record: Value,
     pub(crate) name: String,
@@ -464,13 +497,200 @@ fn read_raw(line: Option<&[u8]>) -> Result<Value, Failure> {
     }
 }
 
+/// What a conversation does with the call records: read a call's record, list a call with none
+/// as unrecorded, and write a call's record. [`Records`] does each at once; a walk's [`Logged`]
+/// reads off the command's thread and keeps the rest for [`Walked::apply`].
+trait CallStore {
+    fn read(&mut self, implementation: &str, key: &CallKey) -> Option<Value>;
+    fn unrecorded(&mut self, implementation: &str, program: &str, call: usize, key: &CallKey)
+    -> String;
+    fn write(&mut self, implementation: &str, program: &str, key: &CallKey, raw: &Value);
+}
+
+impl CallStore for Records {
+    fn read(&mut self, implementation: &str, key: &CallKey) -> Option<Value> {
+        self.read_keyed(implementation, key)
+    }
+
+    fn unrecorded(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        call: usize,
+        key: &CallKey,
+    ) -> String {
+        Records::unrecorded(self, implementation, program, call, key)
+    }
+
+    fn write(&mut self, implementation: &str, program: &str, key: &CallKey, raw: &Value) {
+        self.write_keyed(implementation, program, key, raw);
+    }
+}
+
+/// What a walk did with the records, to be done to [`Records`] in the row's turn.
+enum Entry {
+    /// The record of the key of this name was read (found or not).
+    Read(String),
+    /// Call `call` of the program has no record of `key`.
+    Unrecorded { call: usize, key: CallKey },
+}
+
+/// A walk's store: the records read through a [`KeyedReader`], and what was done kept in order.
+struct Logged {
+    reader: KeyedReader,
+    log: Vec<Entry>,
+}
+
+impl CallStore for Logged {
+    fn read(&mut self, _: &str, key: &CallKey) -> Option<Value> {
+        self.log.push(Entry::Read(key.name.clone()));
+        self.reader.read(key)
+    }
+
+    fn unrecorded(&mut self, _: &str, _: &str, call: usize, key: &CallKey) -> String {
+        self.log.push(Entry::Unrecorded {
+            call,
+            key: key.clone(),
+        });
+        self.reader.record(key)
+    }
+
+    fn write(&mut self, _: &str, _: &str, _: &CallKey, _: &Value) {
+        unreachable!("a walk's misses are `stop`: it makes no call, so it writes no record")
+    }
+}
+
+/// What a conversation gave: where the answer came from, the stdout or the failure, and, where
+/// the sequence ended in an answer the adapter exited 0 on, the names of its calls' records in
+/// order.
+pub(super) struct Conversed {
+    source: AnswerSource,
+    stdout: Result<Vec<u8>, Failure>,
+    calls: Option<Vec<String>>,
+}
+
+/// A program's *walk*: its conversation under misses `stop`, which serves every call from its
+/// record and makes none, so that it starts no backend and may run on a slot of the pool, beside
+/// other walks and runs, ahead of its row. It writes nothing: what it did with the records is
+/// kept ([`Entry`]) and done to them in the row's turn ([`Walked::apply`]).
+pub(super) struct Walked {
+    /// The digest of the request it was made for.
+    pub(super) request_sha256: String,
+    conversed: Conversed,
+    log: Vec<Entry>,
+}
+
+impl Walked {
+    /// Whether the walk's outcome is the row's under `miss`: always under `stop`, whose
+    /// conversation the walk is; otherwise where no call lacked a record (module documentation,
+    /// "The schedule").
+    fn stands(&self, miss: Miss) -> bool {
+        miss == Miss::Stop || self.conversed.source != AnswerSource::Unrecorded
+    }
+
+    /// Do to `records` what the walk did, in the order it did it, as the conversation on the
+    /// command's thread does it.
+    fn apply(&self, records: &mut Records, implementation: &str, program: &str) {
+        for entry in &self.log {
+            match entry {
+                Entry::Read(name) => records.read_by(implementation, name),
+                Entry::Unrecorded { call, key } => {
+                    records.unrecorded(implementation, program, *call, key);
+                }
+            }
+        }
+    }
+}
+
+/// A walk ([`Walked`]) to make on a slot of the pool: what it needs, owned.
+pub(super) struct Walk {
+    implementation: ImplementationSection,
+    identity: String,
+    root: PathBuf,
+    limit: Duration,
+    reader: KeyedReader,
+    program: String,
+    request: Value,
+    request_sha256: String,
+}
+
+impl Walk {
+    /// The walk of `stage`'s leg of `program`, whose request is `request` (its digest
+    /// `request_sha256`), reading the records `records` holds.
+    pub(super) fn of(
+        stage: &Stage<'_>,
+        records: &Records,
+        program: &str,
+        request: &Value,
+        request_sha256: &str,
+    ) -> Self {
+        Self {
+            implementation: stage.implementation.clone(),
+            identity: stage.identity.to_owned(),
+            root: stage.root.to_path_buf(),
+            limit: stage.limit,
+            reader: records.keyed_reader(&stage.implementation.name),
+            program: program.to_owned(),
+            request: request.clone(),
+            request_sha256: request_sha256.to_owned(),
+        }
+    }
+
+    /// The digest of the request the walk is made for.
+    pub(super) fn request_sha256(&self) -> &str {
+        &self.request_sha256
+    }
+
+    pub(super) fn walk(self) -> Walked {
+        let stage = Stage {
+            implementation: &self.implementation,
+            identity: &self.identity,
+            root: &self.root,
+            limit: self.limit,
+            miss: Miss::Stop,
+        };
+        walked(
+            &stage,
+            self.reader,
+            &self.program,
+            &self.request,
+            self.request_sha256,
+        )
+    }
+}
+
+/// `stage`'s walk of `program` ([`Walked`]), its misses `stop` whatever `stage.miss` says.
+fn walked(
+    stage: &Stage<'_>,
+    reader: KeyedReader,
+    program: &str,
+    request: &Value,
+    request_sha256: String,
+) -> Walked {
+    let mut store = Logged {
+        reader,
+        log: Vec::new(),
+    };
+    let conversed = converse(stage, Miss::Stop, &mut store, None, program, request);
+    Walked {
+        request_sha256,
+        conversed,
+        log: store.log,
+    }
+}
+
 /// The answer of `stage` to `request` (whose canonical bytes' digest is `request_sha256`),
 /// `program`'s, and where it came from (module documentation), with the answer note [`settle`]
 /// reads once the row has read the answer. The stdout is an answer document for
-/// [`read_answer`], or the failure. Where a call with no record may be made live (`stage.miss`
-/// not [`Miss::Unrecorded`]), the conversation is admitted as a run of `runs` is (its leg's
-/// `memory_mb` beside the runs in flight, `--jobs` and `--memory-reserve`), before the adapter
-/// starts, so the wait is not charged to its clock.
+/// [`read_answer`], or the failure.
+///
+/// `walked` is the program's walk made ahead of its row, where one was ([`Runs::walked`]). Its
+/// outcome is taken where it stands ([`Walked::stands`]), and what it did with the records done
+/// to them now; else, under misses `stop`, the walk is made now, and otherwise the conversation
+/// is made now under `stage.miss`. A conversation that may make a call live (misses `record` or
+/// `live`) is admitted as a run of `runs` is (its leg's `memory_mb` beside the runs in flight,
+/// `--jobs` and `--memory-reserve`) before the adapter starts, so the wait is not charged to its
+/// clock.
 pub(super) fn answer(
     stage: &Stage<'_>,
     records: &mut Records,
@@ -478,15 +698,71 @@ pub(super) fn answer(
     program: &str,
     request: &Value,
     request_sha256: &str,
+    walked: Option<Walked>,
 ) -> (AnswerSource, Result<Vec<u8>, Failure>, Option<Note>) {
     let name = stage.implementation.name.as_str();
+    let walked = walked
+        .filter(|walked| walked.request_sha256 == request_sha256)
+        .or_else(|| {
+            (stage.miss == Miss::Stop).then(|| {
+                self::walked(
+                    stage,
+                    records.keyed_reader(name),
+                    program,
+                    request,
+                    request_sha256.to_owned(),
+                )
+            })
+        });
+    let Conversed {
+        source,
+        stdout,
+        calls,
+    } = match walked {
+        Some(walked) if walked.stands(stage.miss) => {
+            walked.apply(records, name, program);
+            walked.conversed
+        }
+        _ => converse(stage, stage.miss, records, Some(runs), program, request),
+    };
+    let Some(calls) = calls else {
+        return (source, stdout, None);
+    };
+    // The sequence answered: this program's records are decided for stale.
+    records.asked(name, program, request_sha256);
+    // Read in the row's turn, never by a walk: an earlier program whose request is this one may
+    // have written the note since.
+    let key = CallKey::answer(stage.identity, request_sha256, &calls);
+    let recorded = records.read_keyed(name, &key);
+    (source, stdout, Some(Note { key, recorded }))
+}
+
+/// The conversation of `stage`'s adapter on `program`'s `request` under `miss`, reading and
+/// writing the call records through `store`; where `miss` lets a call be made live, admitted by
+/// `runs` first ([`answer`]).
+fn converse(
+    stage: &Stage<'_>,
+    miss: Miss,
+    store: &mut impl CallStore,
+    runs: Option<&Runs>,
+    program: &str,
+    request: &Value,
+) -> Conversed {
+    let name = stage.implementation.name.as_str();
     let mut request = request.clone();
-    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "misses": stage.miss.as_str()});
+    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "misses": miss.as_str()});
     let mut line = canonical_json(&request).into_bytes();
     line.push(b'\n');
-    let _permit = match stage.miss {
+    let failed = |source, failure| Conversed {
+        source,
+        stdout: Err(failure),
+        calls: None,
+    };
+    let _permit = match miss {
         Miss::Stop => None,
-        Miss::Record | Miss::Live => runs.permit(stage.implementation.memory_mb),
+        Miss::Record | Miss::Live => {
+            runs.and_then(|runs| runs.permit(stage.implementation.memory_mb))
+        }
     };
     let mut conversation = match Conversation::start(
         &stage.implementation.command,
@@ -495,7 +771,7 @@ pub(super) fn answer(
         stage.limit,
     ) {
         Ok(conversation) => conversation,
-        Err(failure) => return (AnswerSource::Calls, Err(failure), None),
+        Err(failure) => return failed(AnswerSource::Calls, failure),
     };
     let mut calls = Vec::new();
     // Per session, by its bytes' digest.
@@ -507,31 +783,30 @@ pub(super) fn answer(
             Ok(Line::Call(session, sent)) => (session, sent),
             Err(failure) => {
                 conversation.stop();
-                return (source, Err(failure), None);
+                return failed(source, failure);
             }
         };
         let session_sha256 = digest(&session);
         let state = sessions.entry(session_sha256.clone()).or_default();
         let key = CallKey::call(stage.identity, &session_sha256, &state.earlier, &sent);
         let place = state.earlier.len();
-        let reply = if let Some(raw) = records.read_keyed(name, &key) {
+        let reply = if let Some(raw) = store.read(name, &key) {
             conversation.reply(&json!({"raw": raw}));
             raw
-        } else if stage.miss == Miss::Stop {
+        } else if miss == Miss::Stop {
             conversation.reply(&json!({"unrecorded": true}));
             conversation.stop();
-            let record = records.unrecorded(name, program, calls.len(), &key);
-            return (
+            let record = store.unrecorded(name, program, calls.len(), &key);
+            return failed(
                 AnswerSource::Unrecorded,
-                Err(Failure::new(
+                Failure::new(
                     UNRECORDED,
                     format!(
                         "call {} has no record ({record}): compare runs no reference; `compare \
                          --fill` makes the call and writes its record",
                         calls.len()
                     ),
-                )),
-                None,
+                ),
             );
         } else {
             conversation.reply(&json!({"run": true}));
@@ -546,7 +821,7 @@ pub(super) fn answer(
                     Ok(replayed) => replayed,
                     Err(failure) => {
                         conversation.stop();
-                        return (source, Err(failure), None);
+                        return failed(source, failure);
                     }
                 };
                 let known = digest(canonical_json(&state.replies[replay]).as_bytes());
@@ -557,9 +832,9 @@ pub(super) fn answer(
                 }
                 conversation.reply(&json!({"stop": REPLAY_DIVERGED}));
                 conversation.stop();
-                return (
+                return failed(
                     source,
-                    Err(Failure::new(
+                    Failure::new(
                         REPLAY_DIVERGED,
                         format!(
                             "call {} (request {place} of session {session_sha256}) was to be made \
@@ -571,8 +846,7 @@ pub(super) fn answer(
                             state.places[replay],
                             calls.len(),
                         ),
-                    )),
-                    None,
+                    ),
                 );
             }
             state.live = place + 1;
@@ -581,8 +855,8 @@ pub(super) fn answer(
                 .and_then(|line| read_raw(line.as_deref()))
             {
                 Ok(raw) => {
-                    if stage.miss == Miss::Record {
-                        records.write_keyed(name, program, &key, &raw);
+                    if miss == Miss::Record {
+                        store.write(name, program, &key, &raw);
                         source = AnswerSource::Filled;
                     } else {
                         // A candidate's call: made, and kept nowhere.
@@ -592,7 +866,7 @@ pub(super) fn answer(
                 }
                 Err(failure) => {
                     conversation.stop();
-                    return (source, Err(failure), None);
+                    return failed(source, failure);
                 }
             }
         };
@@ -602,14 +876,12 @@ pub(super) fn answer(
         calls.push(key.name);
     };
     let stdout = conversation.finish(first);
-    if stdout.is_err() {
-        return (source, stdout, None);
+    let calls = stdout.is_ok().then_some(calls);
+    Conversed {
+        source,
+        stdout,
+        calls,
     }
-    // The sequence answered: this program's records are decided for stale.
-    records.asked(name, program, request_sha256);
-    let key = CallKey::answer(stage.identity, request_sha256, &calls);
-    let recorded = records.read_keyed(name, &key);
-    (source, stdout, Some(Note { key, recorded }))
 }
 
 /// Settle `note` once the row has read the answer: `readable` the answer where the protocol read

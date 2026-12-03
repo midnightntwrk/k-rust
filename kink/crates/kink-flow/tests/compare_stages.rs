@@ -97,19 +97,43 @@ case "$(cat def)" in
 esac
 "#;
 
-const MANIFEST: &str = "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
-    syntax_module = \"ENDS-SYNTAX\"\n\n\
-    [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
-    [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
-    [[program]]\nid = \"print\"\ntext = \"print 3 ;\"\n\n\
-    [[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n\
+/// The manifests' projection, implementations and check.
+macro_rules! implementations {
+    () => {
+        "[[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n\
     [[implementation]]\nname = \"ref\"\ncommand = [\"./adapter\"]\ngiven = \"inputs\"\n\
     identity = { file = \"adapter\" }\nanswers = \"answers-ref\"\n\
     calls = { identity = { files = [\"pin\"] } }\n\
     time_ms = 10000\nviews = [{ projection = \"acc\", required = true }]\n\n\
     [[implementation]]\nname = \"other\"\ncommand = [\"./other\"]\ngiven = \"inputs\"\n\
     identity = { file = \"other\" }\nviews = [{ projection = \"acc\", required = true }]\n\n\
-    [[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"ref\", \"other\"]\n";
+    [[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"ref\", \"other\"]\n"
+    };
+}
+
+/// The manifest of the one program `print`.
+const MANIFEST: &str = concat!(
+    "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
+    syntax_module = \"ENDS-SYNTAX\"\n\n\
+    [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+    [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
+    [[program]]\nid = \"print\"\ntext = \"print 3 ;\"\n\n",
+    implementations!()
+);
+
+/// The manifest of three programs, `p1` to `p3`, on each of which the adapter states the same
+/// three calls: the first program's records serve the others'.
+const MANY: &str = concat!(
+    "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
+    syntax_module = \"ENDS-SYNTAX\"\n\n\
+    [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+    [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
+    [[program]]\nid = \"p1\"\ntext = \"print 1 ;\"\n\n\
+    [[program]]\nid = \"p2\"\ntext = \"print 2 ;\"\n\n\
+    [[program]]\nid = \"p3\"\ntext = \"print 3 ;\"\n\n",
+    implementations!()
+);
+
 
 /// An unstaged implementation that accepts every program: the check's other subject, so that a
 /// fill asks `ref` on every program.
@@ -121,12 +145,16 @@ fn write(path: &Path, text: &str) {
 }
 
 fn flow(name: &str) -> PathBuf {
+    flow_of(name, MANIFEST)
+}
+
+fn flow_of(name: &str, manifest: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-compare-stages-{}", std::process::id()))
         .join(name);
     let _ = fs::remove_dir_all(&dir);
     write(&dir.join("ends.k"), ENDS_K);
-    write(&dir.join("FLOW.toml"), MANIFEST);
+    write(&dir.join("FLOW.toml"), manifest);
     write(&dir.join("pin"), "toolchain 1\n");
     write(&dir.join("binding"), "build 1\n");
     write(&dir.join("def"), "accept\n");
@@ -676,4 +704,130 @@ fn an_adapter_that_exits_instead_of_replying_fails_by_its_exit() {
         "{fill:#}"
     );
     assert_eq!(answers(&dir), before, "{fill:#}");
+}
+
+/// A document with what `--jobs` above one alone changes taken out: `admitted_on_reserve`, and
+/// each row's `wall_ms` (host time).
+fn without_jobs(mut document: Value) -> Value {
+    if let Some(object) = document.as_object_mut() {
+        object.remove("admitted_on_reserve");
+    }
+    for row in document["rows"].as_array_mut().into_iter().flatten() {
+        row["wall_ms"] = Value::Null;
+    }
+    document
+}
+
+/// The misses word of each request the adapter was sent since `requests` was last removed,
+/// sorted (walks on slots may start in any order beside the command's conversations).
+fn misses(dir: &Path) -> Vec<String> {
+    let mut misses = requests(dir)
+        .iter()
+        .map(|request| request["calls"]["misses"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    misses.sort();
+    misses
+}
+
+/// The fake backend's work: calls made, sessions started, requests replayed.
+fn backend(dir: &Path) -> (usize, usize, usize) {
+    (runs(dir), count(dir, "sessions"), count(dir, "replays"))
+}
+
+/// `command` on `one` with `--jobs 1` and on `many` with `--jobs 4`, two flows of the same
+/// history: the same document (but for what N alone changes), status, records and backend work.
+fn alike(one: &Path, many: &Path, args: &[&str]) -> Value {
+    let (serial, serial_status) = compare(one, &[args, &["--jobs", "1"]].concat());
+    let (parallel, parallel_status) = compare(many, &[args, &["--jobs", "4"]].concat());
+    assert_eq!(
+        without_jobs(parallel.clone()),
+        without_jobs(serial.clone()),
+        "{args:?}"
+    );
+    assert_eq!(parallel_status, serial_status, "{serial:#}");
+    assert_eq!(answers(many), answers(one), "{serial:#}");
+    assert_eq!(backend(many), backend(one), "{serial:#}");
+    serial
+}
+
+/// `--jobs N` keeps what `--jobs 1` keeps (`compare/staged.rs`, "The schedule"). A fill over
+/// three programs that share their calls makes each call once, the first program's records
+/// serving the others whether or not their walks ran first; a fill where every call has a record
+/// makes every program's walk on a slot and starts no backend (no request under `record` at
+/// all); and with one call record removed it makes exactly that call and writes exactly its
+/// record. A plain compare gives the same rows and `missing` either way.
+#[test]
+fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
+    let one = flow_of("jobs-1", MANY);
+    let many = flow_of("jobs-4", MANY);
+
+    // Cold: no record. Every walk is unrecorded, then each program converses under `record` in
+    // turn: p1 makes the three calls, and p2 and p3 are served by its records.
+    let cold = alike(&one, &many, &["--fill"]);
+    assert_eq!(backend(&one), (3, 1, 0), "{cold:#}");
+    assert_eq!(
+        cold["records"]["written"].as_array().unwrap().len(),
+        6,
+        "three calls and three notes: {cold:#}"
+    );
+    assert_eq!(misses(&one), ["record"; 3]);
+    assert_eq!(misses(&many), [vec!["record"; 3], vec!["stop"; 3]].concat());
+
+    // Warm: every call has a record. With N above one each program is walked on a slot and
+    // stands: no conversation under `record`, so no backend could start.
+    for dir in [&one, &many] {
+        fs::remove_file(dir.join("requests")).unwrap();
+    }
+    let warm = alike(&one, &many, &["--fill"]);
+    assert_eq!(backend(&many), (3, 1, 0), "{warm:#}");
+    assert_eq!(warm["records"]["written"], json!([]), "{warm:#}");
+    let present = &warm["implementations"][0]["present"];
+    assert_eq!(present.as_array().unwrap().len(), 3, "{warm:#}");
+    assert!(
+        present.as_array().unwrap().iter().all(|p| p["source"] == "calls"),
+        "{warm:#}"
+    );
+    assert_eq!(misses(&one), ["record"; 3]);
+    assert_eq!(misses(&many), ["stop"; 3]);
+
+    // One call record removed (call 3, whose session was sent two requests before it): only
+    // that call is made, by p1 (its backend sent calls 1 and 2 again first), and only its
+    // record written; p2 and p3 are served by it.
+    let third = of(&one, CALL)
+        .into_iter()
+        .find(|record| record["earlier_sha256"].as_array().unwrap().len() == 2)
+        .unwrap();
+    let name = records(&one)
+        .into_iter()
+        .map(|(_, name)| name)
+        .find(|name| {
+            serde_json::from_slice::<Value>(&fs::read(one.join("answers-ref").join(name)).unwrap())
+                .unwrap()
+                == third
+        })
+        .unwrap();
+    for dir in [&one, &many] {
+        fs::remove_file(dir.join("answers-ref").join(&name)).unwrap();
+        fs::remove_file(dir.join("requests")).unwrap();
+    }
+    // A plain compare first: the same rows, each `unrecorded`, and the same `missing`, in order.
+    let (compared, _) = compare(&one, &["--jobs", "1"]);
+    let (compared_n, _) = compare(&many, &["--jobs", "4"]);
+    assert_eq!(without_jobs(compared_n), without_jobs(compared.clone()));
+    let missing = compared["records"]["missing"].as_array().unwrap();
+    assert_eq!(
+        missing.iter().map(|m| m["program"].clone()).collect::<Vec<_>>(),
+        [json!("p1"), json!("p2"), json!("p3")],
+        "{compared:#}"
+    );
+    assert!(
+        missing.iter().all(|m| m["record"] == format!("answers-ref/{name}")),
+        "{compared:#}"
+    );
+    let filled = alike(&one, &many, &["--fill"]);
+    assert_eq!(backend(&one), (4, 2, 2), "{filled:#}");
+    let written = filled["records"]["written"].as_array().unwrap();
+    assert_eq!(written.len(), 1, "{filled:#}");
+    assert_eq!(written[0]["record"], format!("answers-ref/{name}"), "{filled:#}");
+    assert_eq!(written[0]["program"], "p1", "{filled:#}");
 }
