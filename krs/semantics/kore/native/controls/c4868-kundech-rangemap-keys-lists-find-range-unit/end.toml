@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c4868-kundech-rangemap-keys-lists-find-range-unit
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4868-KUNDECH-RANGEMAP-KEYS-LISTS-FIND-RANGE-UNIT"
+argument = '''
+Lane KUNDEC-H: RANGEMAP.keys, keys_list, values and find_range at a one-pair range map, and keys at
+the unit, applied directly in the start, c1413's and c1401's operations at maps of at most one pair,
+so that no order and no stored-range point is met and the run is small.
+The text: Int (N) by its sort hook, RangeMap (R), Set (T) and List (L) by theirs, Range by its KORE
+name with the constructor both of whose marks name RangeMap:Range, the subsorts N < KItem and
+Range < KItem, and the constructor r. rcat, elem and runit (RANGEMAP.concat, RANGEMAP.elementRng,
+RANGEMAP.unit), ks at (R) : T (RANGEMAP.keys, function and total), kl and vs at (R) : L
+(RANGEMAP.keys_list, RANGEMAP.values) and fr at (R, KItem) : Range (RANGEMAP.find_range), the last three
+function and not total, as K's library declares them, and the units, elements and concatenations of T
+and L, pass kk:t405-hook-attribute [ruling.kore] (2)'s test. Write n for
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")), [a, b) for LblRangeMap'Coln'Range{}(a, b), and
+P1 = [0, 2) r|-> 1 (elem at those), one pair binding the keys 0 and 1
+(kk:t735-rangemap-unit-in-keys-or-default (1)). No concatenation is written.
+The start is r(ks(P1), ks(.RangeMap), kl(P1), vs(P1), fr(P1, 1)).
+The values.
+- keys(P1) is the Set of the ranges of P1's pairs, SetItem([0, 2)); keys(.RangeMap) is .Set, .RangeMap
+  having zero elements (kk:t736-rangemap-keys-size (3), points stated under every reading; t735 (2)).
+- keys_list(P1) is ListItem([0, 2)) and values(P1) is ListItem(1): at a map of one pair each has exactly
+  one value, one entry for the one pair (kk:t566-rangemap-keys-list-values (1), (2)); with one pair no
+  order is asked (t566 (3) not met).
+- find_range(P1, 1) is the range the key 1 is stored in, the range of the one pair, [0, 2), 1 being
+  held by it (0 <= 1 < 2) (kk:t565-rangemap-lookup-update (3)); P1 is one pair, so
+  kk:t469-rangemap-element-choice-writings (5)'s point is not reached.
+Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and r of values is one
+element.
+The end. One final: r(SetItem([0, 2)), .Set, ListItem([0, 2)), ListItem(1), [0, 2)), each range in a
+collection injected into KItem, the empty set as the unit snil and the one-item collections as their
+elements, and no rewrite axiom, so the run ends there. The end is settled: every value above is stated
+under every reading of t736 and t469.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblsel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblsnil{}(), Lbllel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lbllel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))''']

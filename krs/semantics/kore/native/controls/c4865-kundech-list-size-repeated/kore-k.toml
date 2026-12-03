@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4865-kundech-list-size-repeated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+#   and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+#   the hand-written declarations, which the shaped text keeps.
+#   Lane KUNDEC-H: LIST.size, the hook the legacy case kk:c31-list-concat rules, applied directly in the
+#   start at c31's own list, so that the run is small (c31's own run is a kompiled text's, past this
+#   flow's bounds).
+#   The text: N declared with INT.Int's sort hook; L with LIST.List's, its element li at (SortKItem{}), so
+#   lcat, li and lnil (LIST.concat, LIST.element, LIST.unit) and sz at (L) : N (LIST.size), each function
+#   and total as K's text declares it, pass kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are
+#   constructors, so k(1) and k(2) are two elements, apart. A List is a finite sequence of items in which
+#   an item may occur more than once and the order counts, and its concatenation has a value at every two
+#   lists (kk:c31-list-concat point 1; kk:t34-collection-values; domains.md:919, 930).
+#   The start is r(sz(lcat(li(k(1)), lcat(li(k(2)), li(k(1))))), sz(lnil)).
+#   The values. The list is 1, 2, 1, c31's A B A; its size is its number of elements, 3, the item k(1)
+#   counted at each of its two positions (kk:c31-list-concat point 5; domains.md:1031). .List has no
+#   element, so its size is 0 (domains.md:1031). Each hook gives the operation's value, one element
+#   (kk:t405-hook-attribute (A)), and r of values is one element.
+#   The end. One final: r(3, 0), and no rewrite axiom, so the run ends there. The end is settled (the
+#   entry is). A size that counted distinct items would give 2.
+#   As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+#   denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+#   of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+#   end the expectation judges.
+
+[inputs]
+DEF = { "$file" = "c4865-kundech-list-size-repeated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4865-KUNDECH-LIST-SIZE-REPEATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

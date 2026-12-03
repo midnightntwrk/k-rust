@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c4864-kundech-set-inclusion-intersection-list2set
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4864-KUNDECH-SET-INCLUSION-INTERSECTION-LIST2SET"
+argument = '''
+Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+the hand-written declarations, which the shaped text keeps.
+Lane KUNDEC-H: SET.inclusion, SET.intersection and SET.list2set applied once each on one-item
+collections, c292's text cut so that the run is small.
+The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; T with SET.Set's, its element el
+at (SortKItem{}); L with LIST.List's, its element li at (SortKItem{}). cat, el, nil, lcat, li and lnil
+are the units, elements and concatenations of T and L by their hooks; inter at (T, T) : T
+(SET.intersection), sincl at (T, T) : B (SET.inclusion) and l2s at (L) : T (SET.list2set), so each
+passes kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(1) and k(2) are
+two elements, apart. el(k(a)) is the set whose one item is k(a); no Set concatenation is written, and
+a List's concatenation is total (domains.md:930), a repeated item two places of the sequence
+(kk:t34-collection-values).
+The start is r(sincl(el(k(1)), el(k(1))), inter(el(k(1)), el(k(2))), l2s(lcat(li(k(1)), li(k(1))))).
+The values. S <=Set T is true at two equal sets (kk:t205-set-inclusion-equal, point 3): true.
+intersectSet(S1, S2) is the set of the items of both (kk:t503-set-difference-intersection): k(1) is no
+item of the second, so .Set. List2Set(L) is the set of L's items, each once
+(kk:t504-list-membership-list2set): the list holds k(1) twice, so the set of k(1). Each hook gives the
+operation's value, one element (kk:t405-hook-attribute (A)), and r of values is one element.
+The end. One final: r(true, .Set, the set of k(1)), the empty set as the unit nil and the set of one
+item as its element (SCHEMA 2.3's normal form), and no rewrite axiom, so the run ends there. The end is
+settled (the entries are). An inclusion strict at equal sets would give false; an intersection read as
+union would give a set of two items.
+As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+end the expectation judges.
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortB{}}("true"), Lblnil{}(), Lblel{}(Lblk{}(\dv{SortN{}}("1"))))''']
