@@ -24,10 +24,26 @@ The value of ord(s). kk:t713-string-code-point-above-255 is settled: a code poin
 character of a String, as one below it is, and ordChar of a one-code-point string is that code
 point's number (its (1), (4); [ruling.kore] (2)), so the text's answer is code-points, 256. The strict end. kk:t713-string-code-point-above-255 is settled: ord(s) is 256, one element, so go's
 rule applies and its right side has a value, t03's point (a right side with no value) is not met,
-go's one successor is c(256), final, and the strict end is {c(256)}, the text's settled answer.
+go's one successor is c(256), final, and the strict end is {c(256)}, the text's settled answer at
+ord(s), under the count's default below.
 No registry row. KCore's rel51 drops the departure row string-code-point-above-255, so the settled point takes no row
-and no default: kore.k gives the text's answer in every run, the strict one included, and the control
-has no [default_end].
+and no default: kore.k gives the text's answer at ord(s) in every run, the strict one included, and
+t713 adds nothing to the [default_end], which the count below alone sets.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() (K-shaped). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(256): it may
+denote two elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1 alone
+in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting
+test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end
+only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where c(256) is
+final (C1); ord(s)'s value is t713's and needs none.
 What this control tells. A kore.k that takes the measured backend's sense, reading s as its two UTF-8
 bytes (its column utf8-bytes), gives a string of length 2, at which ordChar has no value
 (kk:t174-chr-off-range, decided no-value), and go no successor, {}; one that leaves ord(s) a residual,
@@ -35,4 +51,8 @@ as the dropped row's rest did, gives {c(ord(s))}. Neither is {c(256)}.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortN{}}("256"))']
