@@ -664,6 +664,16 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
 
+# T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): the c = 0 control of rule [wholeinj-ovl-consistent].
+# `reaches` by krust 75ce2b3a34 krun of kdt332ovl2's kore.k (desk-kc), read by answer.ts --expect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2; T332OVL2): c1881's Exp sentences with dblInt(I) = 0 *Int I and the start inj(5), which applies no dblExp; the text has no model by t836 (g) (dblExp's written injectivity, the overload axiom at K0 = 1 and K0 = 2 both inj(0) through INT.mul's product, kk:t237-hook-eq-owed, inj(1) and inj(2) apart by t399 and t405), its end nomodel(kk:t836-written-facts-no-denotation). The class rule [wholeinj-ovl-consistent] does not take the overload axiom at c = 0, so it stays (iv)'s and the check answers the ticket, no value (done({inj(5)}) where the nonzero test is dropped); closed forward by a check that evaluates the overload axiom's ground valuations"
+
 # NONHOLD6 (k-rust-a8's ruling of 2026-12-04 on e5's base8 NONHOLD-f316e0ad46): six controls whose
 # value ends were measured by meaning before WHOLEINJ (2026-11-29/30) and which WHOLEINJ's whole-text
 # check (and, for c10, the no-junk check's read) leaves undecided, so kore.k answers the form's

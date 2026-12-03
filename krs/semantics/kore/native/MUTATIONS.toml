@@ -4609,6 +4609,14 @@ file = "kore.k"
 find = "         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))\n"
 replace = ""
 
+[[mutation]]
+id = "wholeinj-ovl-zero-taken"
+misunderstanding = "T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): t332's overload axiom Q(inj(K)) = inj(g(K)) beside Q's written injectivity, with g(X) = c *Int X g's one equation, is taken to be consistent whatever the literal c, 0 included. Against the hook's stated value: hook{}(\"INT.mul\") gives _*Int_ the product at every pair of integers and Int's carrier is the integers (the settled kk:t237-hook-eq-owed [ruling.kore], kk:t405-hook-attribute (A), (D)), so at c = 0 g(1) = g(2) = 0, the axiom states Q(inj(1)) and Q(inj(2)) both inj(0), and with inj(1) and inj(2) apart (kk:t399-inj-coherence-convention, t405) the injectivity puts inj(0)'s element into Q of the empty set: no model (kk:t836-written-facts-no-denotation, clause (g)). The class's argument rests on the integers' cancellation, which holds only at c non-zero. The edit drops the test C =/=Int 0 from rule [wholeinj-ovl-consistent]. Killer: native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel (dblInt(I) = 0 *Int I, the start inj(5) applies no dblExp; end nomodel(kk:t836-written-facts-no-denotation)): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, the sentence adds no verdict and the run's value done({inj(5)}) stands against the no-model end."
+[[mutation.edit]]
+file = "kore.k"
+find = "Y:KorePattern, dvLitInt(C:Int))\n    => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)\n       andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)\n    requires C =/=Int 0\n"
+replace = "Y:KorePattern, dvLitInt(_:Int))\n    => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)\n       andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)\n"
+
 # --- WHOLE836: an empty equation beside a written one value, and two owise equations, at the whole text (kore.k section 5)
 
 [[mutation]]

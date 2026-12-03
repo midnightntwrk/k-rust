@@ -3532,8 +3532,13 @@ module KORE-NATIVE
   //   - P's one equation axiom, of kompile's unconditional form (kk:t11-eq-applies), P(X) = c *Int Y
   //     or Y *Int c under the premise \in(X, Y), _*Int_ by its hook INT.mul, S1 the INT.Int domain,
   //     c a non-zero literal, and no equality of P (section 6); P is then total, one value
-  //     c * i at each integer i (domains.md:1232), and c * i = n has a solution exactly where c
-  //     divides n, the one i = n / c (invFactor).
+  //     c * i at each integer i, and c * i = n has a solution exactly where c divides n, the one
+  //     i = n / c (invFactor). The basis is the settled kk:t237-hook-eq-owed, its [ruling.kore]
+  //     and reason (3): hook{}("INT.mul") gives _*Int_ the product at every pair of integers
+  //     (kk:t405-hook-attribute (A)), and INT.Int's carrier is the integers and nothing else
+  //     (kk:t405-hook-attribute (D)); domains.md:1232 is evidence only (k-rust-a8's ruling Q66,
+  //     2026-12-04). That c * i = n has at most one solution i at c non-zero is the integers'
+  //     cancellation: c * i = c * i' gives c * (i - i') = 0, so i - i' = 0 (no zero divisors).
   // At such an n the preimage inj(n / c) is an element v with Q(v) = inj(n) (rule
   // [t332-overload-preimage]), and the only one where Q is one way (its written no-confusion with
   // itself, t332's kore.txt:76; kk:t331-ovl-fun-lhs (4)'s argument): the match is V's pattern
@@ -3577,8 +3582,12 @@ module KORE-NATIVE
   rule ovlInvPutIn(M:Map, Q:KoreSymbolId, _:InvHit) => M:Map [ Q <- invTwo ] requires Q in_keys(M:Map)
   rule ovlInvPutIn(M:Map, Q:KoreSymbolId, H:InvHit) => M:Map [ Q <- H ] requires notBool Q in_keys(M:Map)
   syntax InvFactor ::= invFactor(Map, List, List)            [function, total, symbol(invFactor)]   // attributes, P's equations, P's equalities
-                     | mulFactor(Map, KorePattern, KorePattern) [function, total, symbol(mulFactor)]
                      | litFactor(DvLit)                       [function, total, symbol(litFactor)]
+  // P's literal factor as written, 0 included (dvLitNone where P's equations are not of the form):
+  // read by invFactor, which keeps a non-zero one (litFactor), and by section 5's wovClass
+  // (T332OVL2), which tests c non-zero in its own rule [wholeinj-ovl-consistent].
+  syntax DvLit ::= invLit(Map, List, List)                   [function, total, symbol(invLit)]      // attributes, P's equations, P's equalities
+                 | mulLit(Map, KorePattern, KorePattern)     [function, total, symbol(mulLit)]
   syntax Bool ::= ovlGenIn(List, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlGenIn)]
                 | genQ(KorePattern, KoreSymbolId, KoreSort)                    [function, total, symbol(genQ)]
                 | genInj(KorePattern, KoreSymbolId, KoreSort, KoreSort)        [function, total, symbol(genInj)]
@@ -3597,21 +3606,22 @@ module KORE-NATIVE
   rule ovlInvItem(_, _, _, _, noFactor, _) => noInvHit
   // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
   // and the right side \and(M, \top), M the product of Y and a literal.
-  rule invFactor(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
+  rule invFactor(At, E, Eq) => litFactor(invLit(At, E, Eq))
+  rule invLit(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
                    \and { _:KoreSort } ( `kore'Patterns`(\top { _:KoreSort } ( ), `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(
                      \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X2:KoreId, S3:KoreSort) , `kore'ElemVar`(Y:KoreId, S4:KoreSort) ),
                      `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), .KorePatterns)) ),
                    \and { _:KoreSort } ( `kore'Patterns`(M:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), _)), Eq)
-    => mulFactor(At, M, `kore'ElemVar`(Y, S))
+    => mulLit(At, M, `kore'ElemVar`(Y, S))
     requires Eq ==K .List andBool X ==K X2 andBool S ==K S3 andBool S ==K S4 andBool domainSort(At, S, "INT.Int")
-  rule invFactor(_, _, _) => noFactor [owise]
-  rule mulFactor(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), `kore'Patterns`(Y:KorePattern, .KorePatterns))), Y2:KorePattern)
-    => litFactor(litOf(At, S, L))
+  rule invLit(_, _, _) => dvLitNone [owise]
+  rule mulLit(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), `kore'Patterns`(Y:KorePattern, .KorePatterns))), Y2:KorePattern)
+    => litOf(At, S, L)
     requires hookOf(At, F) ==String "INT.mul" andBool Y ==K Y2
-  rule mulFactor(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))), Y2:KorePattern)
-    => litFactor(litOf(At, S, L))
+  rule mulLit(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))), Y2:KorePattern)
+    => litOf(At, S, L)
     requires hookOf(At, F) ==String "INT.mul" andBool Y ==K Y2
-  rule mulFactor(_, _, _) => noFactor [owise]
+  rule mulLit(_, _, _) => dvLitNone [owise]
   rule litFactor(dvLitInt(C)) => someFactor(C) requires C =/=Int 0
   rule litFactor(_) => noFactor [owise]
   // S2's no-junk sentence naming Q and inj{S1, S2} alone.
@@ -6819,7 +6829,9 @@ module KORE-NATIVE
   //           written no-confusion sentence: under a premise, with a variable (two valuations of one
   //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
   //           (inj(1), inj(2)) and (inj(2), inj(1)) through INT.add, which this check does not
-  //           evaluate), or with a \dv, an injection or a function symbol in a side.
+  //           evaluate), or with a \dv, an injection or a function symbol in a side. One such
+  //           sentence is decided: t332's overload axiom of the class below (T332OVL2, rule
+  //           [wholeinj-ovl-consistent]), which is consistent and is read by no pair.
   // A nomodel is answered wherever one pair gives it (wholeNoModel's union); else the ticket where
   // some pair or sentence is left open; else ("consistent") the check adds nothing and the run
   // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
@@ -6865,7 +6877,7 @@ module KORE-NATIVE
   rule ticketWtInjEq() => "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
   rule injEqNoModel(Fa, St) => wieNm in wieVerdicts(Fa, St)
   rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi
-  rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, St, 0, wieAcc(.List, .Set)))
+  rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, wovMark(Fa, St, St), 0, wieAcc(.List, .Set)))
   rule wieOf(Fa, wieAcc(L, V)) => V |Set wiePairs(Fa, L)
   rule wieOf(_, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
   // The written equalities of <stated>, no claim among them, in the forms the head reads.
@@ -6950,6 +6962,97 @@ module KORE-NATIVE
   rule wieArgsApart(Di, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => wieApartW(Di, A, B) orBool wieArgsApart(Di, As, Bs)
   rule wieArgsApart(_, _, _) => false [owise]
+  // T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): t332's overload axiom beside Q's written
+  // injectivity, decided consistent. The class (wovClass), every condition read from the text:
+  //   - the sentence is an overload axiom of section 3b's function form read under overload-equal
+  //     (ovlFnAxiom, ovlFnEqual; no simplification attribute), Q(inj{S1, S2}(K)) = inj{S1, S2}(g(K));
+  //   - g's equations as written are one, kompile's unconditional g(X) = c *Int Y or Y *Int c under
+  //     \in(X, Y), _*Int_ by hook{}("INT.mul"), S1 the INT.Int domain, and g has no equality
+  //     (invLit, the literal read with 0 included), and c is no zero (the test is in rule
+  //     [wholeinj-ovl-consistent], below);
+  //   - Q's injectivity is written (Q in the one-way Set);
+  //   - no apart sentence names Q, in either place (wovApart reads both orders);
+  //   - Q is in no other written equality of the forms wieSen reads (wovOther, symIn at both sides;
+  //     a claim, with simplification, is no sentence of the theory and is not read);
+  //   - the right side's head, the injection, has no written no-confusion sentence (else that side
+  //     is (iv)'s by itself, and nothing below decides it).
+  // The hook's value, cited at its step (Q66): the settled kk:t237-hook-eq-owed ([ruling.kore], and
+  // reason (3)) states that hook{}("INT.mul") gives _*Int_ the product at every pair of integers
+  // (kk:t405-hook-attribute (A)) and that INT.Int's carrier holds the integers and nothing else
+  // (kk:t405-hook-attribute (D)). So g's one equation gives g(k) = c * k at every element k of S1,
+  // and only there is the value used. Derived from it: the integers' cancellation. c * k1 = c * k2
+  // gives c * (k1 - k2) = 0, and the integers have no zero divisors, so at c non-zero k1 = k2:
+  // g is one-to-one. At c = 0 there is no cancellation (0 * 1 = 0 * 2).
+  // Why the overload axiom then leaves nothing open against Q's injectivity ((iv)'s worry: two
+  // valuations of one sentence equating Q-terms at apart arguments). At valuations K = k1 and
+  // K = k2 the axiom gives Q(inj(k1)) = inj(g(k1)) and Q(inj(k2)) = inj(g(k2)), and at k1 =/= k2
+  // g(k1) =/= g(k2): the axiom never gives two Q-terms at different arguments one value through g.
+  // A model of the sentences that name Q, the previous lane's construction (T332OVL, checked by
+  // hand at the four controls below): S1 the integers; S2 = { inj(k) : k an integer }, inj{S1, S2}
+  // a bijection onto it (fixed as a composite of bijections to the integers, so section 3b's
+  // simplification axiom of injections holds at every sort triple); g(k) = c * k; Q(inj(k)) =
+  // inj(c * k). The overload axiom holds at every k; Q's injectivity holds, since Q(inj(k1)) and
+  // Q(inj(k2)) meet only where c * k1 = c * k2, so k1 = k2, where \and(inj(k1), inj(k2)) is
+  // inj(k1) (the cancellation above); Q's one-value sentence holds (Q is total and one-valued);
+  // g's equation holds, as an implication at every valuation; and a no-junk sentence of S2 naming
+  // Q and inj{S1, S2} holds where written (every element is an injected integer). No other equality
+  // and no apart sentence names Q, so no other sentence constrains Q's values. The class does not
+  // ask for S2's no-junk sentence: nothing above uses it. As every WHOLEINJ "consistent", this
+  // decides the sentence's verdict only, not that the text has a model (the site guard of section 7
+  // and the other whole-text checks are unchanged).
+  // The four controls this answers, each of the class: native/controls/c1881-kdjsoninj-t332-even-
+  // inverts, c1940-kdv2-t332-odd-terms-only, c2136-t332fix-q-at-unnamed-int (g() there an integer
+  // no equation names, which the model leaves any value) and c2137-t332fix-odd-rest-splits. Outside
+  // the class (c4511's and c4543's plusExp through INT.add, which this check does not evaluate) the
+  // sentence stays (iv)'s. The c = 0 text is no model by t836 (g)
+  // (native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel), so the nonzero test bears:
+  // dropped, mutation wholeinj-ovl-zero-taken.
+  // How it is read: before wieRead, wovMark puts the item wovOk in the sentence's place, which
+  // wieRead skips as any item that is no stated sentence (its place counted), so the sentence adds
+  // no verdict and no side; every other sentence is read as before.
+  syntax WovItem ::= "wovOk" [symbol(wovOk)]
+  syntax List ::= wovMark(Facts, List, List)                              [function, total, symbol(wovMark)]   // the facts, the stated List, its rest
+  syntax Bool ::= wovClass(Facts, List, KorePattern, List)                [function, total, symbol(wovClass)]  // the facts, the stated List, the sentence, its attributes
+                | wovSides(Facts, List, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(wovSides)]   // .., the sentence, its right side, its left side, its right side
+                | wovBy(Facts, List, KoreSymbolId, KorePattern, KorePattern, DvLit) [function, total, symbol(wovBy)]   // .., Q, the sentence, its right side, g's factor
+                | wovApart(Set, KoreSymbolId, List)                     [function, total, symbol(wovApart)]  // the apart Set, Q, the symbols
+                | wovOther(KoreSymbolId, KorePattern, List)             [function, total, symbol(wovOther)]  // Q, the sentence, the stated List
+                | wovEqIn(KoreSymbolId, KorePattern)                    [function, total, symbol(wovEqIn)]
+  rule wovMark(_, _, .List) => .List
+  rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
+    requires wovClass(Fa, St, P, As)
+  rule wovMark(Fa, St, ListItem(X:KItem) L) => ListItem(X) wovMark(Fa, St, L) [owise]
+  rule wovClass(facts(Fu, Di, In, At, Sy), St, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)
+    => wovSides(facts(Fu, Di, In, At, Sy), St, \equals { S , R } ( A , B ), B, A, B)
+    requires ovlFnEqual() andBool notBool hasNamed(As, #token("simplification", "KoreId"))
+             andBool ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As)
+  rule wovClass(_, _, _, _) => false [owise]
+  rule wovSides(facts(Fu, Di, In, At, Sy), St, P:KorePattern, Y:KorePattern,
+                `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
+                `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)))
+    => wovBy(facts(Fu, Di, In, At, Sy), St, Q, P, Y, invLit(At, eqsAt(eqsOf(St, 0, At, .Map), G), eqsAt(equalitiesOf(St, 0, Sy, At, .Map), G)))
+    requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
+  rule wovSides(_, _, _, _, _, _) => false [owise]
+  rule [wholeinj-ovl-consistent]: wovBy(facts(Fu, Di, In, At, Sy), St, Q:KoreSymbolId, P:KorePattern, Y:KorePattern, dvLitInt(C:Int))
+    => Q in In andBool notBool wovApart(Di, Q, symIds(At)) andBool notBool wovOther(Q, P, St)
+       andBool notBool wieTrig(facts(Fu, Di, In, At, Sy), Y)
+    requires C =/=Int 0
+  rule wovBy(_, _, _, _, _, _) => false [owise]
+  rule wovApart(_, _, .List) => false
+  rule wovApart(Di, Q:KoreSymbolId, ListItem(G:KoreSymbolId) L) => dpair(Q, G) in Di orBool dpair(G, Q) in Di orBool wovApart(Di, Q, L)
+  rule wovApart(Di, Q:KoreSymbolId, ListItem(_) L) => wovApart(Di, Q, L) [owise]
+  rule wovOther(_, _, .List) => false
+  rule wovOther(Q:KoreSymbolId, P:KorePattern, ListItem(stated(_, P2:KorePattern, As:List)) L)
+    => (P2 =/=K P andBool notBool hasNamed(As, #token("simplification", "KoreId")) andBool wovEqIn(Q, P2)) orBool wovOther(Q, P, L)
+  rule wovOther(Q:KoreSymbolId, P:KorePattern, ListItem(_) L) => wovOther(Q, P, L) [owise]
+  rule wovEqIn(Q:KoreSymbolId, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern )) => symIn(Q, X) orBool symIn(Q, Y)
+  rule wovEqIn(Q:KoreSymbolId, \implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ) ))
+    => symIn(Q, X) orBool symIn(Q, Y)
+  rule wovEqIn(Q:KoreSymbolId, \implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ) ))
+    => symIn(Q, X) orBool symIn(Q, Y)
+  rule wovEqIn(Q:KoreSymbolId, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ))
+    => symIn(Q, X) orBool symIn(Q, Y)
+  rule wovEqIn(_, _) => false [owise]
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a

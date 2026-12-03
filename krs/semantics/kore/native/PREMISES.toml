@@ -630,6 +630,7 @@ t451-values-refuses-when-one-value = ["defaults"]
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
 # WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
 "wholeinj-check-dropped" = ["ml-meaning"]
+"wholeinj-ovl-zero-taken" = ["hooks", "ml-meaning"]
 "whole836-check-dropped" = ["ml-meaning"]
 "whole836-open-dropped" = ["ml-meaning"]
 "whole836-empty-unread" = ["ml-meaning"]
