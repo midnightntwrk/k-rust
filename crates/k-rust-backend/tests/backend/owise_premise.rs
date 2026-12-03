@@ -26,8 +26,10 @@ const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
 /// kk:t400-ctor-functional's `one-value`: every constant of these fixtures is a kompile-shaped
 /// constructor, declared `constructor{}()` and `functional{}()` with its one-value sentence (form
-/// F1) written, so its at most one element is t400's point (`constructor-term-value-count`,
-/// ruling a8 (1)) where a sibling's match or `requires` decides at it.
+/// F1) written. Where a sibling's match or `requires` decides at it, its at most one element
+/// rests on t400's point (`constructor-term-value-count`, ruling a8 (1)) and, the constant being
+/// `functional{}()`, on kk:t397's beside it, either sufficing (f67851f3d2: the pair
+/// [`END_COUNT`]); naming `one-value` alone answers there.
 const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
 /// kk:t397's `functional-axiom`, which a default-mode end records beside [`ONE_VALUE`] where the
@@ -41,6 +43,11 @@ const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functio
 /// is a reading of the owise premise these tests are about. A value of f that the rule did not
 /// write (f(a) = b, the end `b`) owes nothing: f's application has at most one value, which
 /// bounds the term its equation gives (T400-BOUND, kk:t244 (5)), so such an end reads no count.
+/// The cause is checked by contrast: where f's value still holds the constant the rule wrote as
+/// its argument (f(a) = a in
+/// [`an_owise_equation_beside_a_sibling_above_200_gives_the_siblings_value`], f(b) = b in
+/// [`a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer`]), the end owes
+/// the pair.
 const END_COUNT: [(&str, &str); 2] = [ONE_VALUE, FUNCTIONAL_AXIOM];
 
 /// The open points a run in `mode` naming nothing halts at on an end of [`END_COUNT`]: a strict
@@ -75,8 +82,8 @@ fn with_end_count(
 }
 
 /// What a scope in `mode` names so that deciding a sibling at a constant of these fixtures takes
-/// [`ONE_VALUE`]: the reading in a strict scope, nothing in a default-mode one, which takes it as
-/// the registry's default.
+/// [`ONE_VALUE`]: the reading in a strict scope (one reading of the pair suffices), nothing in a
+/// default-mode one, which takes the pair as the registry's defaults.
 fn one_value_named(mode: ReadingMode) -> NamedReadings {
     match mode {
         ReadingMode::Strict => NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
