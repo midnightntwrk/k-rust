@@ -73,9 +73,15 @@
 //!   `x - y = k`; then the conjunction is refuted. A conjunct is used only when it shows its atoms
 //!   defined (a comparison required true or false, or an `\equals` with a `ceil_free` side), or
 //!   every atom it mentions is `ceil_free` or shown defined by another conjunct: a `\not` holds
-//!   also where an atom is undefined. Two variables the closure forces equal are an equality the
-//!   join may apply. The bounds above are the special case of one atom; they are kept for their
-//!   excluded points;
+//!   also where an atom is undefined. A positive ML `\equals(a, b)` states that `a` and `b`
+//!   denote one set, not that one valuation of their atoms makes them equal: application is
+//!   pointwise, so `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where `A` and `B` are all
+//!   of Int, or both empty. Its form is read, as a `\not` is, only where every atom on both
+//!   sides has exactly one element (at most one asked last, below, and defined as above), in the
+//!   bounds too. The equality classes below and the substitution of an element variable
+//!   (`\equals(X, t)`, `X` one element, so `t` is that element) read it as set equality and need
+//!   no element. Two variables the closure forces equal are an equality the join may apply. The
+//!   bounds above are the special case of one atom; they are kept for their excluded points;
 //! - **literals under `\not`**: a `\not` of a literal holds also where its term is undefined, so
 //!   it is read as the negated literal only where the term is defined on every instance where the
 //!   conjunction holds: it is `ceil_free`, another conjunct requires the same atom, or its only
@@ -84,12 +90,24 @@
 //!   a condition as a sibling conjunct). Defined is not one element: a `\not` of a literal whose
 //!   term denotes several elements holds as well (the term is not exactly `true`), and the
 //!   negated literal read of it is then a claim about one of them. The complementary literals
-//!   and the atoms true wherever defined above ask the term's one element. Known gap: the integer
-//!   bounds and the linear integer arithmetic read a `\not` comparison as the negated comparison
-//!   of one valuation of its atoms without asking it, so `\not(f(c) ==Int f(c))` (the form
-//!   `a - a` cancels) or `\not(A <Int 5)` beside `\not(A >=Int 5)`, over an `A` holding a
+//!   and the atoms true wherever defined above ask the term's one element, and so do the integer
+//!   bounds, the linear integer arithmetic and the membership literals, which read a `\not`
+//!   literal as the negated literal of one valuation of its terms (its key, every atom its form
+//!   mentions, each membership item): `\not(A <Int 5)` beside `\not(A >=Int 5)` holds of an `A` of two
+//!   elements, 4 and 5, and `\not(f(c) ==Int f(c))` of an `f(c)` of two (the form `a - a`
+//!   cancels). A literal not under `\not` holds of every element of its terms, so it is read as
+//!   it is. The element is asked last ([`refuted_asking_last`]); where a term holds a
 //!   constructor resting on kk:t400-ctor-functional's `one-value` or a hookless literal
-//!   (kk:t440-hookless-token-dv's sentence (b)), is refuted taking neither reading;
+//!   (kk:t440-hookless-token-dv's sentence (b)), a scope withholding the readings reads the
+//!   `\not` literal as nothing. One valuation thus needs exactly one element, both halves: at
+//!   most one element ([`Term::at_most_one_element_read`]) admits the empty term, over which
+//!   `\not(A <Int 5)` and `\not(A >=Int 5)` both hold (`A <Int 5` is then empty, not `true`),
+//!   and it asks only the hookless literals and the constructors, so a partial function's
+//!   application, at most one element by `function{}()`, may still be empty. The definedness
+//!   above is the other half; `ceil_free` is a variable or a term each of whose symbols has a
+//!   written existence fact (`function{}()` beside `total{}()`, or a one-value sentence), and
+//!   a sibling conjunct not under `\not` holds only where its terms are nonempty. A partial
+//!   `p(c)` with neither is read under `\not` by no rule, in any mode;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -617,9 +635,36 @@ fn contradictory_without_cases(
             super::switches::active().misread_literal_classes,
         )
         .is_none()
-        || integer_bounds_empty(definition, conjuncts)
-        || Differences::of(definition, conjuncts).is_none()
-        || memberships_contradictory(definition, memberships, &facts, conjuncts)
+        || refuted_asking_last(&|admit| integer_bounds_empty(definition, conjuncts, admit))
+        || refuted_asking_last(&|admit| Differences::of(definition, conjuncts, admit).is_none())
+        || refuted_asking_last(&|admit| {
+            memberships_contradictory(definition, memberships, &facts, conjuncts, admit)
+        })
+}
+
+/// Which `\not` literals a reader reads: one is read as the negated literal of one valuation of
+/// the terms it names only where `admit` holds of each of them.
+type Admit<'a> = &'a dyn Fn(&Term) -> bool;
+
+/// Whether `refuted` refutes the conjuncts reading a `\not` literal (or a positive ML `\equals`,
+/// [`reads_one_valuation`]) only where each term it reads
+/// as one valuation denotes at most one element (module documentation, "literals under `\not`").
+/// The element is asked last ([`Term::at_most_one_element_read`]), as for the complementary
+/// literals: only where the refutation reading every `\not` literal is made, and only where the
+/// one reading no term that rests on a reading does not suffice, so a refutation not made, or
+/// made without them, rests on no reading. Fewer literals read never refute more, so the first
+/// two passes only decide earlier what the last would.
+fn refuted_asking_last(refuted: &dyn Fn(Admit<'_>) -> bool) -> bool {
+    refuted(&|_| true)
+        && (refuted(&one_element_asking_nothing) || refuted(&Term::at_most_one_element_read))
+}
+
+/// Whether `term` denotes at most one element with no reading taken: it holds neither a hookless
+/// literal nor a constructor whose one value rests on kk:t400-ctor-functional's `one-value`, the
+/// two places [`Term::at_most_one_element_read`] asks a reading; elsewhere that answers yes
+/// asking nothing.
+fn one_element_asking_nothing(term: &Term) -> bool {
+    !term.holds_hookless_literal() && term.constructor_resting_on_one_value().is_none()
 }
 
 /// Whether the conditions of a pair as written, each instantiated by the pair's unifier and with
@@ -953,6 +998,7 @@ fn memberships_contradictory(
     memberships: &Memberships,
     facts: &Definedness,
     conjuncts: &[Predicate],
+    admit: Admit<'_>,
 ) -> bool {
     if memberships.is_empty() {
         return false;
@@ -982,6 +1028,16 @@ fn memberships_contradictory(
     for (term, under_not, literals) in read {
         if under_not && !unguarded && !membership_defined(memberships, facts, &defined_items, &term)
         {
+            continue;
+        }
+        // A literal under `\not` states only that its term is not exactly the value it is
+        // compared with: over an item of several elements, some in the sort and some outside,
+        // the membership is `true` and `false` both, so two such literals need not hold of one
+        // element. It is read as the items' memberships where each item is one element. The
+        // item is what the read takes as one valuation: the predicate's equations give
+        // `p(kseq(inj(V), dotk))` one value at each element `V`, whatever the elements the
+        // `kseq` wrapper denotes.
+        if under_not && !literals.iter().all(|(item, _, _)| admit(item)) {
             continue;
         }
         for (item, sort, member) in literals {
@@ -1657,14 +1713,25 @@ fn integer_constraint(
 /// Whether the conjuncts that compare one integer key with integer literals leave that key no
 /// integer value (module documentation, "integer bounds"). A key's constraints are used only
 /// when some conjunct shows it defined or it is `ceil_free`: otherwise a `\not` constraint also
-/// holds where the key is undefined, which no interval describes.
-fn integer_bounds_empty(definition: &BackendDefinition, conjuncts: &[Predicate]) -> bool {
+/// holds where the key is undefined, which no interval describes. A `\not` constraint is read
+/// only where `admit` holds of its key ([`refuted_asking_last`]): over a key of several elements,
+/// `\not(A <Int 5)` states only that some element is not below 5, and beside `\not(A >=Int 5)`
+/// both hold of a key holding 4 and 5. So is a positive ML `\equals(key, c)`, equality of sets
+/// ([`reads_one_valuation`]). A comparison required true or false holds of every element.
+fn integer_bounds_empty(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+    admit: Admit<'_>,
+) -> bool {
     let mut constraints = FxHashMap::<Term, (bool, Vec<(Relation, BigInt)>)>::default();
     for conjunct in conjuncts {
         let Some((key, relation, value, shows_defined)) = integer_constraint(definition, conjunct)
         else {
             continue;
         };
+        if reads_one_valuation(definition, conjunct) && !admit(&key) {
+            continue;
+        }
         let entry = constraints.entry(key).or_default();
         entry.0 |= shows_defined;
         entry.1.push((relation, value));
@@ -1681,6 +1748,26 @@ fn integer_bounds_empty(definition: &BackendDefinition, conjuncts: &[Predicate])
             }
             bounds.empty()
         })
+}
+
+/// Whether the integer readers read `conjunct` as a statement about one valuation of the terms
+/// it names, so only where each of them has exactly one element ([`refuted_asking_last`] asks
+/// the at most one, the readers' definedness guards the nonempty): a `\not` (module
+/// documentation, "literals under `\not`"), or a positive ML `\equals` between two terms neither
+/// of which is a Boolean literal. `\equals(a, b)` states that `a` and `b` denote the same set,
+/// and application is pointwise, so `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where
+/// `A` and `B` are all of Int, or both empty, though `A + 1 - B = 0` and `B - A = 0` of one
+/// valuation are contradictory. A comparison required `true` or `false` (`\equals(b, true)`,
+/// or `b` itself) states its term exactly that value, which holds of every element of its
+/// operands, so it is read as it is.
+fn reads_one_valuation(definition: &BackendDefinition, conjunct: &Predicate) -> bool {
+    match conjunct {
+        Predicate::Not(_) => true,
+        Predicate::Equals(left, right) => {
+            boolean(definition, left).is_none() && boolean(definition, right).is_none()
+        }
+        _ => false,
+    }
 }
 
 /// A linear integer form `constant + Σ coefficient · atom` over atoms, the maximal subterms of
@@ -1874,11 +1961,24 @@ impl Differences {
 
     /// The closure of the conjuncts' difference constraints, with the range facts of their atoms;
     /// `None` when they leave no integer valuation: a constant form false, a negative cycle, or a
-    /// disequality the closure forces to fail.
-    fn of(definition: &BackendDefinition, conjuncts: &[Predicate]) -> Option<Self> {
+    /// disequality the closure forces to fail. A `\not` constraint is read only where `admit`
+    /// holds of every atom its form mentions, cancelled ones included ([`refuted_asking_last`]):
+    /// over an atom of several elements `\not(f(c) ==Int f(c))` holds (`f(c) ==Int f(c)` is
+    /// `true` and `false` both), though `f(c) - f(c)` cancels to 0. So is a positive ML `\equals`
+    /// between integer terms, equality of the sets they denote ([`reads_one_valuation`]).
+    fn of(
+        definition: &BackendDefinition,
+        conjuncts: &[Predicate],
+        admit: Admit<'_>,
+    ) -> Option<Self> {
         let constraints = conjuncts
             .iter()
-            .filter_map(|conjunct| linear_constraint(definition, conjunct))
+            .filter_map(|conjunct| {
+                let constraint = linear_constraint(definition, conjunct)?;
+                let read = !reads_one_valuation(definition, conjunct)
+                    || constraint.0.mentioned.iter().all(admit);
+                read.then_some(constraint)
+            })
             .collect::<Vec<_>>();
         // An atom is defined on every instance where the conjunction holds when a conjunct that
         // shows its atoms defined mentions it, or it is `ceil_free`.
@@ -2138,20 +2238,34 @@ impl Differences {
 }
 
 /// [`equalities`] of the conjuncts and of the equalities between variables their difference
-/// constraints force (`X <=Int Y` beside `Y <=Int X`).
+/// constraints force (`X <=Int Y` beside `Y <=Int X`). The `\not` constraints and the positive ML
+/// `\equals` ([`reads_one_valuation`]) are read as in
+/// [`refuted_asking_last`], the element asked last: only where reading them all forces more
+/// equalities than reading those over terms that rest on no reading.
 pub(super) fn equalities_with_bounds(
     definition: &BackendDefinition,
     conjuncts: &[Predicate],
 ) -> Substitution {
-    let mut all = conjuncts.to_vec();
-    if let Some(differences) = Differences::of(definition, conjuncts) {
-        all.extend(
-            differences
-                .forced_equal()
-                .into_iter()
-                .map(|(left, right)| Predicate::Equals(left, right)),
-        );
+    let forced = |admit: Admit<'_>| {
+        Differences::of(definition, conjuncts, admit)
+            .map(|differences| differences.forced_equal())
+            .unwrap_or_default()
+    };
+    let mut pairs = forced(&|_| true);
+    if !pairs.is_empty() {
+        let plain = forced(&one_element_asking_nothing);
+        pairs = if plain == pairs {
+            plain
+        } else {
+            forced(&Term::at_most_one_element_read)
+        };
     }
+    let mut all = conjuncts.to_vec();
+    all.extend(
+        pairs
+            .into_iter()
+            .map(|(left, right)| Predicate::Equals(left, right)),
+    );
     equalities(&all)
 }
 
