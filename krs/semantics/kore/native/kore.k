@@ -6386,7 +6386,7 @@ module KORE-NATIVE
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(wtCountOk(Fa, Pf, All), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAtA(Fu, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+    => wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -6744,7 +6744,7 @@ module KORE-NATIVE
   rule wtNjSelf(true, Fa:Facts, All:List, Q:KorePattern) => wtNjSelfBy(njAt(wtFlat(Q)), Fa, All, wtFlat(Q), Q)
   rule wtNjSelfBy(false, _, _, _, _) => false
   rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, Qf:KorePattern, Q:KorePattern)
-    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, Sy, Qf, All)
+    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, At, Sy, Qf, All)
        andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, wtNjSort(Qf), Q, All)
   // an application of a symbol that carries a hook, anywhere in the sentence
   rule wtHooked(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
@@ -8761,7 +8761,10 @@ module KORE-NATIVE
   //     a generator, njNoOther), and at one applied at sort arguments only where its witness sort
   //     is other than S at every instance and its arguments are variables (njOneValInst, rule
   //     [njparam-nojunk-onevalue-inst], NJPARAM: an element of another sort's carrier, which the
-  //     restriction leaves as it was).
+  //     restriction leaves as it was). One more one-value form is covered at a sort variable that
+  //     may be S: ite's, at a symbol hooked KEQUAL.ite whose declaration passes wtIteDecl at S
+  //     (njIteOne, rule [iteread-nojunk-onevalue], ITEREAD: its value at S is one of its S
+  //     arguments, so the generators' carrier is closed under it).
   //   - no read sentence applies a symbol whose declared result is a sort parameter at an instance
   //     whose result is S, or one that may be S (a sort variable in it) (njInjInto, rule
   //     [t423-condnf-nojunk-inj]; k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
@@ -8782,7 +8785,10 @@ module KORE-NATIVE
   //     sentence applies at S is among the generators, so the set-aside fails wherever a read
   //     sentence injects into S. Every parametric-result symbol but inj fails njNoOther already, so
   //     the test is inj's in effect; it is written over every such symbol, the declaration's
-  //     result read at the instance (instResult), and needs no attribute.
+  //     result read at the instance (instResult), and needs no attribute. The one exception is
+  //     ite's one-value sentence (njIteOne, above), whose values at S are its own S arguments, so
+  //     it builds no element; it is live only at the whole-text check, after wtCountOk lets ite
+  //     through ([wt-nojunk-count-ite]), since njNoOther holds ite as another symbol at S.
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
   // [t423-condnf-unread] holds it as bearing.
@@ -8811,14 +8817,17 @@ module KORE-NATIVE
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
   rule njKeep(.List, _, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, At, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
-  // element), each of a form the establishment covers and none injecting into S (njInjInto).
-  syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
-                | njReadsAtA(Set, Map, KorePattern, Set, List) [function, total, symbol(njReadsAtA)]   // .., the admitted injections (wtAdm, section 5 whole-text check), the List
-                | njReadForms(Set, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
+  // element), each of a form the establishment covers and none injecting into S (njInjInto), or
+  // ite's one-value sentence (njIteOne, rule [iteread-nojunk-onevalue] below).
+  syntax Bool ::= njReadsAt(Set, Map, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), attributes, symbols, the sentence, the List
+                | njReadsAtA(Set, Map, Map, KorePattern, Set, List) [function, total, symbol(njReadsAtA)]   // .., the admitted injections (wtAdm, section 5 whole-text check), the List
+                | njReadForms(Set, Map, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
+                | njIteOne(Map, Map, KoreSort, KorePattern)     [function, total, symbol(njIteOne)]   // attributes, symbols, S, the sentence
+                | njIteBy(Map, Map, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njIteBy)]   // .., S, the symbol, its arguments
                 | njOneValAdm(Map, KoreSort, Set, KorePattern) [function, total, symbol(njOneValAdm)]   // symbols, S, admitted, the sentence
                 | njInjIntoA(Map, KoreSort, Set, KorePattern) [function, total, symbol(njInjIntoA)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
@@ -8830,14 +8839,49 @@ module KORE-NATIVE
                 | njInjIntoAll(Map, KoreSort, Set, List) [function, total, symbol(njInjIntoAll)]
                 | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
   // Section 5b's callers admit no injection (.Set); the whole-text check passes wtAdm's (OVLINJ).
-  rule njReadsAt(Fu, Sy, P:KorePattern, As:List) => njReadsAtA(Fu, Sy, P, .Set, As)
-  rule njReadsAtA(Fu, Sy, \or { S:KoreSort } ( _:KorePatterns ), Adm:Set, As:List) => njReadForms(Fu, Sy, S, Adm, As)
-  rule njReadsAtA(_, _, _, _, _) => false [owise]
-  rule njReadForms(_, _, _, _, .List) => true
-  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool njReadForms(Fu, Sy, S, Adm, L)
-  rule njReadForms(Fu, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, Sy, S, Adm, L) [owise]
+  rule njReadsAt(Fu, At, Sy, P:KorePattern, As:List) => njReadsAtA(Fu, At, Sy, P, .Set, As)
+  rule njReadsAtA(Fu, At, Sy, \or { S:KoreSort } ( _:KorePatterns ), Adm:Set, As:List) => njReadForms(Fu, At, Sy, S, Adm, As)
+  rule njReadsAtA(_, _, _, _, _, _) => false [owise]
+  rule njReadForms(_, _, _, _, _, .List) => true
+  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
+    => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
+       andBool njReadForms(Fu, At, Sy, S, Adm, L)
+  rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
+  // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
+  // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
+  // variables, where D is hooked KEQUAL.ite and its declaration passes wtIteDecl at S: one sort
+  // parameter V, the declared result, and at V = S the sorts (B, S, S) : S with B BOOL.Bool's sort
+  // (iteSig, section 11). A symbol of the text's own merely named ite carries no such hook and is
+  // not taken. By meaning, in the set-aside's terms ([t423-condnf-nojunk-apart], above): take a
+  // model of every sentence but the no-junk one and restrict S's carrier to the generators' image
+  // C. The sentence holds where each instance of its sort variables holds. At the instance S,
+  // ite{S}(b, x, y) is x at b = true and y at b = false (kk:t32-keq-ite, at every instance passing
+  // the hook's signature test, kk:t454-sort-parametric-hook-signature (2)), and BOOL's carrier is
+  // {true, false}; so at every valuation of x and y into C its value is one of them, an element of
+  // C, and the restricted structure keeps ite{S} as it was on C with exactly one value there: C is
+  // closed under ite, and the sentence holds on it. At any other instance the sentence speaks of
+  // carriers the restriction does not change (it keeps every carrier but S's), so it holds as it
+  // did. The arguments are variables only, so no pattern whose value the restriction could change
+  // is read here; that is what lets the form stand outside njInjInto's test, which holds every
+  // other application of a parametric-result symbol at S as building elements no generator need
+  // build. The form says only that the sentence holds on C, so that it no longer bears: it makes
+  // ite no generator and no base (njBase and njOnlyGens are untouched), and the over-count of ite
+  // at S stays wtCountOk's business ([wt-nojunk-count-ite]). It is live only at the whole-text
+  // check (rule a8-wholetext-nojunk-reads's test, after wtCountOk): section 5b's sites and
+  // [wtbase2-nojunk-alone-self] test njOnlyGens first, whose njNoOther holds ite (a parametric
+  // result, no sortInjection) as another symbol at S. Alternative (MUTATIONS.toml
+  // iteread-nojunk-onevalue-dropped): the sentence uncovered, as before ITEREAD.
+  rule njIteOne(At, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D:KoreSymbolId, _:KoreSorts, Xs:KorePatterns) ) ))
+    => njIteBy(At, Sy, S, D, Xs)
+  rule njIteOne(At, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D:KoreSymbolId, _:KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, T) ) ))
+    => njIteBy(At, Sy, S, D, Xs)
+  rule njIteOne(_, _, _, _) => false [owise]
+  rule [iteread-nojunk-onevalue]: njIteBy(At, Sy, S:KoreSort, D:KoreSymbolId, Xs:KorePatterns)
+    => hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S) andBool wtVarArgs(Xs)
+    requires D in_keys(Sy)
+  rule njIteBy(_, _, _, _, _) => false [owise]
   // The one-value sentence of an admitted listed injection (OVLINJ, wtAdm above), the subsort axiom
   // \exists V:S. V = inj{A, S}(X) either way round, X an element variable: inj{A, S} is then a
   // generator, its whole image inside the generators' carrier C, so at every valuation of X into
@@ -8966,7 +9010,7 @@ module KORE-NATIVE
     => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
              andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
-             andBool njReadsAt(Fu, Sy, P, As)
+             andBool njReadsAt(Fu, At, Sy, P, As)
   syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
