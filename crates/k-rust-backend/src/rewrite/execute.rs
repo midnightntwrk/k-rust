@@ -2342,11 +2342,19 @@ impl<'a> Execution<'a> {
     /// the mark at once, or, `in_expansion`, when the expansion returns
     /// ([`Self::tell_deferred_marks`]).
     ///
-    /// Nothing here is the run's: the mark is built from a state the run holds, and the facts are
-    /// read without noting any.
+    /// The mark reports `point` as reached, as the `Differs` leaf does, so it is an end: the
+    /// claim that each element of its pattern is a reached state rests on the count the point's
+    /// path owes, asked as at that leaf ([`end_halt`]; ruling T400-END (C), a probe's Latch is an
+    /// end site, a8 2026-12-03). A default-mode run records the readings on the mark's leaf alone;
+    /// a strict one stops that claim, the mark's halt carrying the point. The path goes on either
+    /// way: the count decides no successor, so the run's continuation rests on none of it, and the
+    /// stop is withdrawn from the run's polls (`open_point::withdraw_stops`).
+    ///
+    /// Nothing here is the run's: the mark is built from a state the run holds (a clone, whose
+    /// owed count is the mark's to ask), and the facts are read without noting any.
     fn mark(
         &mut self,
-        point: ExecutionState,
+        mut point: ExecutionState,
         rule: String,
         side: StopSide,
         reason: String,
@@ -2360,10 +2368,18 @@ impl<'a> Execution<'a> {
                 reason: reason.clone(),
                 open: None,
             });
-        let leaf = point.leaf(
-            HaltReason::ProbeMark { rule, side, reason },
-            &self.observation_log,
+        let stops = crate::open_point::stops();
+        let halt = end_halt(
+            &mut point,
+            HaltReason::ProbeMark {
+                rule,
+                side,
+                reason,
+                open: None,
+            },
         );
+        crate::open_point::withdraw_stops(stops);
+        let leaf = point.leaf(halt, &self.observation_log);
         let noted = crate::path_facts::run_so_far();
         let facts = self.mark_facts(&noted);
         let spread = if rests_on_every_path && !noted.is_empty() {
@@ -6022,7 +6038,8 @@ fn carry_owed_count(
 /// (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`,
 /// `HaltReason::CutPointRule::open`, `HaltReason::Branch::open`,
 /// `HaltReason::ProbeDifference::open`, `HaltReason::ProbeDone::open`), never made a halt of its
-/// own (ruling a8, 2026-12-02). A final (stuck) leaf is no stop the user asked for: the run
+/// own (ruling a8, 2026-12-02). So does a probe's mark (`HaltReason::ProbeMark::open`), the leaf
+/// of a `Differs` answer the probe latched instead (ruling T400-END (C), a8 2026-12-03). A final (stuck) leaf is no stop the user asked for: the run
 /// claims the state final by its own work, so a strict run halts it `Indeterminate`.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
@@ -6074,6 +6091,17 @@ fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
         (Some(open), HaltReason::ProbeDone { rule, side, .. }) => HaltReason::ProbeDone {
             rule,
             side,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::ProbeMark {
+                rule, side, reason, ..
+            },
+        ) => HaltReason::ProbeMark {
+            rule,
+            side,
+            reason,
             open: Some(open),
         },
         (Some(open), _) => HaltReason::Indeterminate(open),
@@ -10912,7 +10940,13 @@ mod tests {
 
             /// `leaf`, a mark's, with the halt the `Differs` answer of its point would give.
             fn as_difference(leaf: &ExecutionLeaf) -> ExecutionLeaf {
-                let HaltReason::ProbeMark { rule, side, reason } = &leaf.halt_reason else {
+                let HaltReason::ProbeMark {
+                    rule,
+                    side,
+                    reason,
+                    open,
+                } = &leaf.halt_reason
+                else {
                     panic!(
                         "a mark's leaf has the halt probe-mark: {:?}",
                         leaf.halt_reason
@@ -10923,7 +10957,7 @@ mod tests {
                         rule: rule.clone(),
                         side: *side,
                         reason: reason.clone(),
-                        open: None,
+                        open: open.clone(),
                     },
                     ..leaf.clone()
                 }

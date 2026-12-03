@@ -662,9 +662,9 @@ pub enum OpenPointAt {
     #[default]
     Step,
     /// At an end: the state is reached by its path and reported (a final or bound leaf, a
-    /// terminal, cut-point or branch leaf, a search's result, bound entry or witness), and the
-    /// claim that each element of its pattern is a reached state rests on the count its path owes
-    /// (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
+    /// terminal, cut-point or branch leaf, a probe's leaf or the mark of its latch, a search's
+    /// result, bound entry or witness), and the claim that each element of its pattern is a
+    /// reached state rests on the count its path owes (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
     /// where the path stops anyway, and only the claim about the state is open.
     End,
 }
@@ -1181,11 +1181,16 @@ pub enum HaltReason {
     /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.
     /// The mark's leaf is the leaf a [`ProbeDecision::Differs`] answer would have made there,
     /// with this halt in place of [`Self::ProbeDifference`]. It is never a leaf of the run: only
-    /// a mark has it ([`ExecutionResult::marks`]).
+    /// a mark has it ([`ExecutionResult::marks`]). The mark reports its state as reached, as that
+    /// leaf does, so it is an end site of the claim that each element of its pattern is a reached
+    /// state (ruling T400-END (C): a probe's Latch is an end site, a8 2026-12-03): `open` is the
+    /// open point a strict run stopped that claim at, as for [`Self::ProbeDifference`], while the
+    /// path goes on. `None` where the claim owes nothing or a reading answered it.
     ProbeMark {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
     /// The path reached the depth bound the request asked for: the leaf is the state there, not
     /// stepped. It is the user's limit whatever the state's claim rests on. `open` is the open
