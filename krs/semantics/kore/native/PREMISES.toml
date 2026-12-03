@@ -1211,3 +1211,7 @@ t537-above-range-nearest-finite-taken = ["defaults"]
 # GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
 # (support removal, retired-by-construction; c4565's ticket).
 gateread2-next-no-step-unread = ["conventions"]
+# GATEREAD2 (kore.k section 6, gr2Keep): t413's injection equation and t421's \next sentence read
+# without their remainder (c4561's and c4564's kills by value, waived-kill rule; GATEREAD4).
+gateread2-inj-basis-dropped = ["t413"]
+gateread2-next-q-unvalued = ["conventions"]
