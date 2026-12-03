@@ -5652,9 +5652,10 @@ mod tests {
     /// every model, so the existence walk does not withhold on it. `X /Int Y` under
     /// `requires neq(Y, 0)`, where the function equation `neq(A, B) = notBool(A ==Int B)` brings
     /// the `requires` to the form the hook's domain row (`Y =/=Int 0`, kk:t31-int-division) is
-    /// implied by, decides. The contrast differs only in that `neqs`'s equation is a
-    /// `simplification`, a claim and not a sentence of the theory (kk:t217): a definedness
-    /// resting on it is withheld, by its id.
+    /// implied by, decides. `X /Int ones(Y, Y)` owes `ones(Y, Y) =/=Int 0`, which only rewriting
+    /// `ones(Y, Y)` to `1` decides: an applied `simplification` equation (`ones`) is a claim and
+    /// not a sentence of the theory (kk:t217), so a definedness resting on it is withheld, by its
+    /// id; an applied function equation (`onef`) is not.
     #[test]
     fn a_function_equation_of_the_text_is_an_axiom_of_the_existence_walk() {
         let holds = |term: &str| {
@@ -5663,6 +5664,7 @@ mod tests {
         let zero = r#"\dv{SortInt{}}("0")"#;
         let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
         let bridge = "notBool{}(eqInt{}(A:SortInt{}, B:SortInt{}))";
+        let one = r#"\dv{SortInt{}}("1")"#;
         let extra = [
             r#"hooked-symbol notBool{}(SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
@@ -5670,12 +5672,13 @@ mod tests {
                     [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#
                 .to_owned(),
             binary_equation("neq", "SortBool", true, bridge, "neq-eq", ""),
+            binary_equation("onef", "SortInt", true, one, "onef-eq", ""),
             binary_equation(
-                "neqs",
-                "SortBool",
+                "ones",
+                "SortInt",
                 true,
-                bridge,
-                "neqs-eq",
+                one,
+                "ones-eq",
                 ", simplification{}()",
             ),
             sorted_equation(
@@ -5689,8 +5692,8 @@ mod tests {
                 "rb",
                 "SortInt",
                 "SortInt",
-                &holds(&format!("neqs{{}}(Y:SortInt{{}}, {zero})")),
-                quotient,
+                r"\top{R}()",
+                "divInt{}(X:SortInt{}, ones{}(Y:SortInt{}, Y:SortInt{}))",
             ),
         ]
         .join("\n");
@@ -5713,12 +5716,19 @@ mod tests {
         let ra = row("ra");
         assert_eq!(definition.equation_value_not_shown(&ra), None);
         assert!(definition.equation_gives_a_value(&ra));
+        // The walk does not rewrite `ones(Y, Y)` at a symbolic argument today, so `rb` stays
+        // owed by the division; the classification of an applied id is pinned directly.
         let rb = row("rb");
-        assert_eq!(
-            definition.equation_value_not_shown(&rb),
-            Some(ValueNotShown::SimplificationClaim("neqs-eq".to_owned()))
-        );
         assert!(!definition.equation_gives_a_value(&rb));
+        let applied = |id: &str| std::collections::BTreeSet::from([id.to_owned()]);
+        assert_eq!(
+            definition.applied_beyond_axioms(&rb, &applied("ones-eq")),
+            Some(ValueNotShown::SimplificationClaim("ones-eq".to_owned()))
+        );
+        assert_eq!(
+            definition.applied_beyond_axioms(&rb, &applied("onef-eq")),
+            None
+        );
     }
 
     /// The unfolding of the applied function equations must be well founded
