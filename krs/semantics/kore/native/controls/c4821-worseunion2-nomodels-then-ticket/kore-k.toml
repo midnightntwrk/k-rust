@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4821-worseunion2-nomodels-then-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare line number is a line of c4821-worseunion2-nomodels-then-ticket.kore), hand-written, with no K-shaping: at the sort
+#   SortS{}, constants a and e (:5, :6), a symbol k of four arguments and a unary symbol c from SortN{}
+#   (:7, :8), with no attribute; unary symbols f, g and z with function{}() alone (:9-11); SortN{} is
+#   Int's domain by its sort hook (:4), and plus at (N, N) : N carries hook{}(), which holds no string
+#   (:13). :15 and :16 are one-value sentences of a and e, :17 states that they share no element. :19 is
+#   f's one-value sentence at every argument, :20 is f(X0) = \and(\bottom, \top) where X0 is in a. :22
+#   and :23 are g(X0) = a and g(X0) = e where X0 is in a, each with owise{}(). :25 is z(X0) =
+#   \and(\bottom, \top) where X0 is in a, and no sentence states z a value. :27 is plus's one-value
+#   sentence. No rewrite axiom. The start is k(z(a), c(plus(1, 35)), g(a), f(a)).
+#   f(a), g(a) and z(a) are native/controls/c4460-singlesb-t836-c-beside-t210's f(a) and g(a) and an
+#   application with no element. f(a): :20 is f's only equation and applies at a's element
+#   unrestricted (kk:t12-eq-priority-owise [ruling.kore]); its right side denotes nothing by its form
+#   (kk:t128-eq-rhs-bottom), and :19 gives f(a) exactly one element. No set is both: the no model of
+#   kk:t836-written-facts-no-denotation's clause (c), at a symbol kk:t400-ctor-functional's test leaves
+#   out (f carries function{}()), so it rests on no reading. g(a): :22 and :23 both apply at a's
+#   element and are not ordered between themselves, so g(a) is a's set and e's set, two sets by :15-17;
+#   "a text whose [owise] equations disagree where both apply has no model there"
+#   (kk:t210-eq-several-owise [ruling], settled). z(a): :25 applies at a's element, its right side
+#   denotes nothing, and no sentence gives z(a) an element, so z(a) is the empty set (t12, t128), and
+#   so is the start, an application of k with an argument of no element.
+#   c(plus(1, 35)): plus's hook attribute names no hook, so no convention of
+#   kk:t405-hook-attribute is keyed on it (native/controls/c34-h0b-hook-no-name), and which element
+#   plus(1, 35) is no sentence states; kore.k answers the ticket KK-WAVE0-S2-HOOK there.
+#   The end. The sentences :15-17 with :19-20 leave the text with no model, and so do :15-17 with
+#   :22-23, whatever the start and whatever plus(1, 35) is: a theory with no model has no
+#   configuration to step from. Both entries state that no model, so the end is the no model with the
+#   union of their ids (k-rust-a8's ruling of 2026-12-05, WORSEUNION2: worseEv is a join, the nomodel
+#   ids are the union of every no model met in any order, and a ticket never takes ids away; AUDIT13
+#   before it), compared as a set. No reading of an unsettled entry is used: no `defaults`.
+#   The walk. kore.k combines k's arguments from the last (consArg): g(a)'s no model meets f(a)'s first, then the ticket at c(plus(1, 35)), then z(a)'s empty value (two no models, then a ticket).
+#   native/controls/c4820-worseunion2-ticket-then-nomodels and c4821-worseunion2-nomodels-then-ticket
+#   are the one text with the two orders, and both end in the same union.
+#   What this pins. The mutation worseunion2-text-rank-first (main's rule before WORSEUNION2, a settled
+#   no model ranked 4 unless an id rests on the text alone, below a ticket's 5) takes the ticket over
+#   both no models, in either order, and then drops it beside z(a)'s empty value (a ticket is no no
+#   model, consArg's rule for an argument of no element), so it answers the start's empty value: no
+#   final, against this no model, a different value.
+
+[inputs]
+DEF = { "$file" = "c4821-worseunion2-nomodels-then-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4821-WORSEUNION2-NOMODELS-THEN-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t210-eq-several-owise\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
