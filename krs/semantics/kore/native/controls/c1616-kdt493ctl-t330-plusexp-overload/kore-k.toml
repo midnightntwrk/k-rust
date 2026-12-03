@@ -15,8 +15,8 @@
 #   and sorts. No rewrite axiom stands. The start is plusExp(inj(1), inj(2)).
 #   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
 #   2026-12-03): no reading of an attribute removes or narrows a written sentence. The overload equality
-#   is written (:130), as an \equals axiom; its attribute names the overload pair and no settled entry
-#   makes it a claim. So :116 states plusExp's injectivity at every argument, and :130 the equality at
+#   is written (:130), as an \equals axiom; its attribute names the overload pair, and no entry of the
+#   attribute symbol-overload makes it a claim, as kk:t217-simp-ens makes a simplification axiom one. So :116 states plusExp's injectivity at every argument, and :130 the equality at
 #   every pair of integers.
 #   The theory has no model:
 #   - Values. INT.add at (Int, Int) : Int gives +Int the sum at every pair of integers, and Int's literals
