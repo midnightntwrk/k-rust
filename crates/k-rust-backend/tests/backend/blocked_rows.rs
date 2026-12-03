@@ -1276,7 +1276,11 @@ fn a_requires_false_at_every_related_instance_decides_an_anywhere_pair() {
         matches!(
             strict.as_slice(),
             [leaf] if leaf.pattern.term == start
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(_))
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                        if rule_id == "heat" && *points == OpenPoint::KORE_ANYWHERE_APART
+                )
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
@@ -1384,6 +1388,124 @@ fn anywhere_forms_decide_simples_array_access_against_lookup() {
                 (Vec::new(), None),
                 "{mode:?}"
             );
+        }
+    }
+}
+
+/// A sort `SortBot` below both `SortId` and `SortVal` of [`SIMPLE_ARRAY_ACCESS`] (SIMPLE's
+/// `Bottoms`, below both `Ids` and `Vals`).
+const COMMON_LOWER_SORT: &str = r#"
+  sort SortBot{} []
+  axiom{R} \exists{R}(V:SortId{}, \equals{SortId{}, R}(V:SortId{}, inj{SortBot{}, SortId{}}(F:SortBot{})))
+      [subsort{SortBot{}, SortId{}}()]
+  axiom{R} \exists{R}(V:SortVal{}, \equals{SortVal{}, R}(V:SortVal{}, inj{SortBot{}, SortVal{}}(F:SortBot{})))
+      [subsort{SortBot{}, SortVal{}}()]
+"#;
+
+/// The production `r(Exp, Exp)` of `SortExp`, carrying `idem{}()` and neither `function{}()` nor
+/// `constructor{}()`, at the root of the left side of the anywhere equation `r(A, B) = look(0)`,
+/// which puts it in `get`'s class of [`SIMPLE_ARRAY_ACCESS`].
+const IDEM_MEMBER: &str = r#"
+  symbol r{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), idem{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, A:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, B:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(r{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(look{}(\dv{SortNum{}}("0")), \top{SortExp{}}()))
+  ) [label{}("r-look"), anywhere{}()]
+"#;
+
+/// k-rust-a8's ruling Q3 (2026-12-03) on kk:t818-kore-anywhere-apart (7): an injection
+/// `inj{S', S}(x)` is apart from every term of an anywhere production's class under
+/// `congruence-apart` where no anywhere side's class holds the injection's head or is unbounded
+/// and kk:t401-inj-ctor-distinct's argument holds of every member of the class at `S'`, the
+/// member's `anywhere{}()` set aside. The decision rests on `congruence-apart` and on t401
+/// together. t401 is settled and the registry names no row of it, so the run records
+/// `congruence-apart` alone; what t401 rests on is its (6): the at-least-one value of a term
+/// built without a partial function (its reason (2), which kk:t818 (4) gives an anywhere
+/// production by its written functional axiom), and the reading of "F is of sort Foo" as the
+/// sort of the term.
+///
+/// On [`simple_array_access_text`], `look(X)` against `get(inj{Id, Exp}(a()), I)`, SIMPLE's
+/// `a[i]` with `a` an identifier: the subject's one form is `(get, {inj from Id}, ..)`. The
+/// equations' left sides do not admit it at the first argument by the sort route (an injection
+/// from `SortVal` against one from `SortId`, sorts with no common subsort); the split
+/// equation's right side does not admit it by Q3 (its first argument is in `get`'s class
+/// `{get, look}`, both members of `SortExp` in t401's scope at `SortId`, `get` but for its
+/// `anywhere{}()`). So the default refutes recording `congruence-apart`, and strict opens the
+/// row's point, as for disjoint root classes.
+///
+/// The contrasts, each differing from the text in sentences added:
+/// - a sort below both `SortId` and `SortVal` ([`COMMON_LOWER_SORT`], SIMPLE's `Bottoms`): the
+///   array equation's left side admits the subject by the sorts, which no longer separate the
+///   two injections, so the forms meet `look`'s; nothing decides the pair, and its apartness is
+///   unstated (`get` against `look`) in every mode, no reading taken and no point opened;
+/// - an unbounded class (a collapse side, [`COLLAPSE_LEFT`]) and a member carrying `idem{}()`
+///   ([`IDEM_MEMBER`]), t401 (5)'s exclusion, which also leaves the class without bound
+///   (kk:t818 (7)): the apartness is unstated (`get` against `look`) in every mode, no reading
+///   taken and no point opened. An overloaded member or one carrying `unit{}()` leaves the class
+///   without bound in the same way (`definition::anywhere_side_root`).
+#[test]
+fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    const SUBJECT: &str = "get{}(inj{SortId{}, SortExp{}}(a{}()), I:SortIdx{})";
+    let matching = |definition: &BackendDefinition| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            definition,
+            &internal_term(definition, PATTERN),
+            &internal_term(definition, SUBJECT),
+        )
+    };
+    let decided = simple_array_access_text();
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&decided)),
+        "{:?}",
+        matching(&decided)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&decided);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&decided);
+        assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+
+    for (name, added) in [
+        ("common lower sort", COMMON_LOWER_SORT),
+        ("collapse", COLLAPSE_LEFT),
+        ("idem", IDEM_MEMBER),
+    ] {
+        let contrast = load(&format!("{SIMPLE_ARRAY_ACCESS}{added}"));
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let result = matching(&contrast);
+            assert!(
+                matches!(
+                    &result,
+                    MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                        head,
+                        ground: UnvaluedHead::UnstatedAnywhereApartness,
+                        constructor,
+                    })) if &**head == "get" && &**constructor == "look"
+                ),
+                "{name} {mode:?}: {result:?}"
+            );
+            if let Some(scope) = scope {
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{name} {mode:?}"
+                );
+            }
         }
     }
 }

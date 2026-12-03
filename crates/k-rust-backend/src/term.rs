@@ -882,6 +882,13 @@ pub struct SymbolAttributes {
     /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
     /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
     pub(crate) anywhere_roots: AnywhereRoots,
+    /// Where [`Self::anywhere_roots`] is a bounded class, the source sorts `S'` at which an
+    /// injection `inj{S', S}(x)` is apart from every term of the class under
+    /// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7), k-rust-a8's ruling of
+    /// 2026-12-03, Q3): those at which kk:t401-inj-ctor-distinct's argument holds of every member
+    /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
+    /// Empty for every other symbol, and until the definition's axioms are read.
+    pub(crate) class_apart_from_injections: Arc<BTreeSet<Sort>>,
 }
 
 /// Where a symbol stands among the roots of the sides of the definition's equations that carry
@@ -1001,6 +1008,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             anywhere_equated: false,
             written_function: declared_function,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 }
@@ -1044,6 +1052,7 @@ impl SymbolAttributes {
             anywhere_equated: false,
             written_function: false,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 
@@ -1842,6 +1851,8 @@ impl SymbolAttributes {
             written_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_roots: _,
+            // Read with `anywhere_roots` and kk:t401's scope test, not declared by this symbol.
+            class_apart_from_injections: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -8205,7 +8216,10 @@ mod tests {
             // run stops at the pair's.
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!crate::definedness::terms_apart_read(None, &left, &right));
-            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into())
+            );
         }
     }
 

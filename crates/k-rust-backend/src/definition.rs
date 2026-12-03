@@ -1834,6 +1834,49 @@ fn anywhere_root_classes(
         .collect()
 }
 
+/// For each bounded class of anywhere side roots among `symbols`' [`AnywhereRoots`], the source
+/// sorts `S'` at which an injection `inj{S', S}(x)` is apart from every term of the class under
+/// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7), k-rust-a8's ruling of 2026-12-03,
+/// Q3): the sorts `scope` gives every member of the class, `scope` being
+/// kk:t401-inj-ctor-distinct's scope test ([ruling.kore] (4)) with `anywhere{}()` set aside.
+///
+/// t401's argument that an injection's term shares no element with a term of `c` (its reason
+/// (3)) uses of `c` only that its terms are built by a production of sort `S` that is no
+/// function, and that such a term at arguments that have values has one (its reason (2));
+/// t401 leaves the anywhere symbols out of its scope only because anywhere equations can equate
+/// `c`'s terms with other terms. Under `congruence-apart` those equations are the only further
+/// source of equality, and a bounded class holds every root they relate `c`'s terms to, none of
+/// them an injection (an injection side leaves no class bounded, [`anywhere_side_root`]). So
+/// where every member of the class passes t401's test at `S'` but for `anywhere{}()` (no
+/// overload, no `idem{}()` or `unit{}()`, no function, `S'` strictly below `S`), no term of the
+/// class is `inj{S', S}(x)`. The decision rests on `congruence-apart` and on t401 together; t401's
+/// own scope is unchanged (`SymbolAttributes::apart_from_injections`). An unbounded class has
+/// no entry: there no apartness is drawn from `R` at all.
+fn anywhere_class_sources(
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    scope: &BTreeMap<Name, BTreeSet<Sort>>,
+) -> BTreeMap<u32, Arc<BTreeSet<Sort>>> {
+    let mut sources: BTreeMap<u32, BTreeSet<Sort>> = BTreeMap::new();
+    for (name, symbol) in symbols {
+        let AnywhereRoots::Class { class, .. } = symbol.attributes.anywhere_roots else {
+            continue;
+        };
+        let own = scope.get(name).cloned().unwrap_or_default();
+        match sources.entry(class) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(own);
+            }
+            std::collections::btree_map::Entry::Occupied(mut entry) => {
+                entry.get_mut().retain(|sort| own.contains(sort));
+            }
+        }
+    }
+    sources
+        .into_iter()
+        .map(|(class, sorts)| (class, Arc::new(sorts)))
+        .collect()
+}
+
 /// The memberships `X ∈ P` the antecedent of the equation `pattern` states (below its `\forall`
 /// prefix, the conjuncts of its `\implies`'s left), by the name of `X`: the patterns kompile
 /// binds an equation's left-side arguments to, `get(X0, X1)` with `X0 ∈ arr(L)`. Where one
@@ -4771,6 +4814,31 @@ impl BackendDefinition {
                 && unit_declared.contains(name)
             {
                 Arc::make_mut(symbol).attributes.unit_law = true;
+            }
+        }
+        // Once each symbol's class is final, and before the sides' arguments are read: each
+        // member of a bounded class carries the sources of the injections apart from the whole
+        // class under `congruence-apart` (`SymbolAttributes::class_apart_from_injections`).
+        let class_sources = anywhere_class_sources(
+            &symbols,
+            &t401_scope_excluding(
+                ordered,
+                &left_out,
+                &symbols,
+                &sort_graph,
+                // `anywhere{}()` set aside: under `congruence-apart` the anywhere equations are
+                // the only further source of equality, and the class accounts for them.
+                &T401_EXCLUDED
+                    .into_iter()
+                    .filter(|key| *key != KoreAttribute::Anywhere)
+                    .collect::<Vec<_>>(),
+            ),
+        );
+        for symbol in symbols.values_mut() {
+            if let AnywhereRoots::Class { class, .. } = symbol.attributes.anywhere_roots
+                && let Some(sources) = class_sources.get(&class)
+            {
+                Arc::make_mut(symbol).attributes.class_apart_from_injections = sources.clone();
             }
         }
         // Once each symbol's class and role are final: the sides' arguments are read by them.
@@ -7723,17 +7791,30 @@ fn t401_scope(
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     sort_graph: &SortGraph,
 ) -> BTreeMap<Name, BTreeSet<Sort>> {
-    const EXCLUDED: [KoreAttribute; 9] = [
-        KoreAttribute::Function,
-        KoreAttribute::SortInjection,
-        KoreAttribute::Anywhere,
-        KoreAttribute::Macro,
-        KoreAttribute::MacroRec,
-        KoreAttribute::Alias,
-        KoreAttribute::AliasRec,
-        KoreAttribute::Idem,
-        KoreAttribute::Unit,
-    ];
+    t401_scope_excluding(ordered, left_out, symbols, sort_graph, &T401_EXCLUDED)
+}
+
+/// The attributes kk:t401-inj-ctor-distinct's scope test excludes ([ruling.kore] (4)).
+const T401_EXCLUDED: [KoreAttribute; 9] = [
+    KoreAttribute::Function,
+    KoreAttribute::SortInjection,
+    KoreAttribute::Anywhere,
+    KoreAttribute::Macro,
+    KoreAttribute::MacroRec,
+    KoreAttribute::Alias,
+    KoreAttribute::AliasRec,
+    KoreAttribute::Idem,
+    KoreAttribute::Unit,
+];
+
+/// [`t401_scope`]'s test with the attributes `excluded` in place of [`T401_EXCLUDED`].
+fn t401_scope_excluding(
+    ordered: &[&kore::Module],
+    left_out: &BTreeSet<(Name, usize)>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    sort_graph: &SortGraph,
+    excluded: &[KoreAttribute],
+) -> BTreeMap<Name, BTreeSet<Sort>> {
     let mut overloaded = BTreeSet::new();
     for module in ordered {
         for (index, sentence) in module.sentences.iter().enumerate() {
@@ -7774,7 +7855,7 @@ fn t401_scope(
                 continue;
             };
             if !symbol.sort_parameters.is_empty()
-                || EXCLUDED.into_iter().any(|key| attributes.has(key))
+                || excluded.iter().any(|key| attributes.has(*key))
                 || overloaded.contains(symbol.name.as_str())
             {
                 continue;

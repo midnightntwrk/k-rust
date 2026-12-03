@@ -1715,8 +1715,11 @@ pub(crate) enum ArgumentRoots {
     /// a conjunction. Its terms may be any term of the sort.
     Any,
     /// An application of a symbol in the class `class` of the anywhere equations' side roots,
-    /// which every side bounds ([`super::AnywhereRoots::Class`]): its `R` is the class.
-    Class(u32),
+    /// which every side bounds ([`super::AnywhereRoots::Class`]): its `R` is the class. With it,
+    /// the sources of the injections apart from every term of the class under
+    /// `congruence-apart` (`SymbolAttributes::class_apart_from_injections`), the same for every
+    /// member of one class.
+    Class(u32, Arc<std::collections::BTreeSet<super::Sort>>),
     /// An application of a free constructor named by no overload attribute and at the root of
     /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
     /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
@@ -1730,7 +1733,9 @@ impl ArgumentRoots {
     pub(crate) fn of_symbol(symbol: &super::Symbol) -> Self {
         let attributes = &symbol.attributes;
         match attributes.anywhere_roots {
-            super::AnywhereRoots::Class { class, .. } => Self::Class(class),
+            super::AnywhereRoots::Class { class, .. } => {
+                Self::Class(class, Arc::clone(&attributes.class_apart_from_injections))
+            }
             super::AnywhereRoots::Unrelated
                 if attributes.head_role() == HeadRole::FreeConstructor
                     && attributes.overload_family.is_none()
@@ -1759,10 +1764,14 @@ impl ArgumentRoots {
     /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
     /// own roots, or a class and an own root are disjoint `R`s unless they are the same key.
     /// An injection's root is no anywhere side's root (where one is, nothing is decided:
-    /// [`AnywhereSteps`]), so its `R` holds injections alone and is disjoint from a class's (the
-    /// ruling's `array` against `{_[_], lookup}`), unless its source is a cell collection's
-    /// instance sort, whose injection is a collection (registry row `cell-below-its-collection`).
-    /// Against an own root, a free constructor's, whose apartness from injections is
+    /// [`AnywhereSteps`]), so its `R` holds injections alone; against a class it is apart only
+    /// where kk:t401-inj-ctor-distinct's argument also holds of every member of the class at the
+    /// injection's source, `anywhere{}()` set aside (kk:t818-kore-anywhere-apart (7), k-rust-a8's
+    /// ruling of 2026-12-03, Q3: the decision rests on `congruence-apart` and on t401 together;
+    /// `definition::anywhere_class_sources`). Elsewhere, a member overloaded or carrying
+    /// `idem{}()` or `unit{}()`, a source not strictly below the class's sort, it may meet; so
+    /// may a cell collection's instance sort's injection, which is a collection (registry row
+    /// `cell-below-its-collection`). Against an own root, a free constructor's, whose apartness from injections is
     /// kk:t401-inj-ctor-distinct's per symbol and source, it may meet. Two injections from one
     /// sort compare their terms (an injection is injective); from two sorts with no common
     /// subsort in `sorts`, neither a cell collection the other's instance meets, they share no
@@ -1779,9 +1788,9 @@ impl ArgumentRoots {
                         || sorts.known_overlap(left, right) != Some(false)
                 }
             }
-            (Self::Injection(source, _), Self::Class(_))
-            | (Self::Class(_), Self::Injection(source, _)) => {
-                sorts.is_cell_collection_instance(source)
+            (Self::Injection(source, _), Self::Class(_, apart))
+            | (Self::Class(_, apart), Self::Injection(source, _)) => {
+                !apart.contains(source) || sorts.is_cell_collection_instance(source)
             }
             (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
             (left, right) => left == right,
