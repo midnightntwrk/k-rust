@@ -21449,12 +21449,111 @@ fn assert_no_model(
     }
 }
 
+/// An `anywhere` equation whose right side has no value at any argument, at a symbol whose
+/// existence sentence the frontend writes: `wrap(X)` is one element at every `X`, and the
+/// equation makes it none, since `X /Int 0` has no value.
+const NO_VALUE_ANYWHERE: &str = r#"
+module DIVZ
+  imports INT
+  syntax Exp ::= Int | wrap(Int) [symbol(wrap)] | mk(Int) [symbol(mk)]
+  configuration <k> $PGM:Exp </k>
+  rule wrap(X) => mk(X /Int DIVISOR) [anywhere]
+endmodule
+"#;
+
+/// An `anywhere` equation whose `ensures` is false at every `X <= 0`, at a symbol whose existence
+/// sentence the frontend writes: there the equation makes `g(X)` no element.
+const FALSE_ENSURES_ANYWHERE: &str = r#"
+module ENS
+  imports INT
+  syntax Exp ::= Int | g(Int) [symbol(g)] | h(Int) [symbol(h)]
+  configuration <k> $PGM:Exp </k>
+  rule g(X) => h(X) GUARD ensures X >Int 0 [anywhere]
+endmodule
+"#;
+
+/// A text with no model has no final state in any model, whichever program is run
+/// (kk:t190-eq-ens-total, form no-model): an equation that gives an application of a symbol whose
+/// existence sentence is written no value, at an instance every model has, is false there
+/// against that sentence, so the answer is no model for a program that never applies the
+/// equation (`0`, `mk(1)`, `h(1)`) as for one that does, the load deciding it from the text
+/// (`whole_text`, form existence-no-value). The contrasts differ only in the cause: a divisor of
+/// `1`, and the `ensures` implied by a `requires`, give every instance a value, and each
+/// program prints its final state.
+#[test]
+fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value() {
+    let (root, _) = fixture();
+    let triple = |output: Output| {
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    for (name, text, module, (cause, contrast), programs) in [
+        (
+            "divz",
+            NO_VALUE_ANYWHERE,
+            "DIVZ",
+            (("DIVISOR", "0"), ("DIVISOR", "1")),
+            &["wrap(5)", "0", "mk(1)"][..],
+        ),
+        (
+            "ens",
+            FALSE_ENSURES_ANYWHERE,
+            "ENS",
+            (("GUARD", ""), ("GUARD", "requires X >Int 0")),
+            &["g(5)", "0", "h(1)"][..],
+        ),
+    ] {
+        let false_text = text.replace(cause.0, cause.1);
+        let compiled = compiled_for_execution(&root, name, &false_text, module, module);
+        for program in programs {
+            assert_no_model(
+                &triple(bounded_krun(&compiled, "Exp", program, &[])),
+                &[
+                    "the text states a sentence of its own that is false of every model",
+                    "(existence-no-value), false ",
+                    "no model (kk:t190-eq-ens-total)",
+                ],
+                &format!("{name}: {program}"),
+            );
+        }
+        let true_text = text.replace(contrast.0, contrast.1);
+        let compiled = compiled_for_execution(
+            &root,
+            &format!("{name}-contrast"),
+            &true_text,
+            module,
+            module,
+        );
+        for program in programs {
+            let (status, stdout, stderr) = triple(bounded_krun(&compiled, "Exp", program, &[]));
+            assert_eq!(
+                status,
+                Some(0),
+                "{name} contrast: {program}: {stdout}{stderr}"
+            );
+            assert!(
+                !stdout.is_empty() && !stderr.contains("no model"),
+                "{name} contrast: {program}: {stdout}{stderr}"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A `total` declaration and an equation that reduces an application of the symbol to `\bottom`
 /// are two axioms no model holds together at that application. `go(0)` decides `go-yes`'s
 /// `requires` through `tDiv(0)`, so the run's path rests on the contradiction, and `krun`, with or
 /// without `--search`, answers no model: it prints no final state (the `no` the `owise` rule
 /// reaches is reached in no model) and exits with `NO_MODEL_EXIT`, naming the symbol, the
-/// equation and the application. The control `go(5)` contradicts nothing and prints `yes`.
+/// equation and the application. `go(5)` never applies `tdiv-eq` at `0`, yet the text has no
+/// model all the same, since every model has `tDiv(0)` (kk:t190-eq-ens-total (3)): the load
+/// decides it from the text (form existence-no-value) and the answer is no model there too.
+/// Moved (lane NMWHOLE, 2026-12-03): `go(5)` printed `yes`, a final of a text with no model.
+/// [`krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value`]
+/// holds the contrast that prints its finals.
 #[test]
 fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
     let (root, definition) = fixture();
@@ -21477,15 +21576,33 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
             ],
             &context,
         );
-        let (status, stdout, stderr) = no_model_krun(&compiled, "go(5)", search);
-        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
-        assert!(
-            stdout.contains("Lblyes'Unds'NOMODEL'Unds'Pgm{}()") && !stderr.contains("no model"),
-            "go(5), search {search}: {stdout}{stderr}"
+        assert_no_model(
+            &no_model_krun(&compiled, "go(5)", search),
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(existence-no-value), false ",
+                "no model (kk:t190-eq-ens-total)",
+            ],
+            &format!("go(5), search {search}"),
         );
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// [`NO_MODEL`]'s partial `cDiv` and its ceil lemma, without its `total` symbols: [`NO_MODEL`]
+/// has no model by `tdiv-eq` at `tDiv(0)` whatever the run applies, which would answer every
+/// program here "no model" before the lemma's answer (lane NMWHOLE, 2026-12-03).
+const CEIL_LEMMA: &str = r#"
+module NOMODEL
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= ce(Int) | rc(Int)
+  syntax Int ::= cDiv(Int) [function]
+  rule [cdiv-eq]: cDiv(I) => 10 /Int I
+  rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplification]
+  rule [ce]: <k> ce(I) => rc(cDiv(I)) </k>
+endmodule
+"#;
 
 /// An unconditional ceil lemma is a sentence about the models of the equations, true in some and
 /// false in others, and restricts none: `ceil-cdiv`, contradicted at `cDiv(0)` by `cdiv-eq`, shows
@@ -21497,7 +21614,7 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
 #[test]
 fn krun_answers_a_contradicted_ceil_lemma_not_no_model() {
     let (root, definition) = fixture();
-    fs::write(&definition, NO_MODEL).unwrap();
+    fs::write(&definition, CEIL_LEMMA).unwrap();
     let compiled = root.join("compiled");
     kcompile_for_krun(
         &definition,
@@ -21614,7 +21731,10 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
                 "{program}: {stdout}{stderr}"
             );
             assert!(
-                stdout.is_empty() && stderr.contains("\nerror: no model: "),
+                stdout.is_empty()
+                    && stderr
+                        .lines()
+                        .any(|line| line.starts_with("error: no model: ")),
                 "{program}: {stdout}{stderr}"
             );
         } else {
@@ -21664,9 +21784,16 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
             "{program}: {error}"
         );
     }
+    // These programs contradict no `total` attribute on their path, and name none; the text has
+    // no model all the same, by `tdiv-eq` at `tDiv(0)` (`whole_text`, form existence-no-value),
+    // so their answer is no model too. Moved (lane NMWHOLE, 2026-12-03): each printed the
+    // undefined step's `\bottom` final and exited 0.
     for program in ["pdiv", "pset", "targ"] {
-        let stderr = run(program, false);
-        assert!(!stderr.contains("attribute of"), "{program}: {stderr}");
+        let stderr = run(program, true);
+        assert!(
+            !stderr.contains("attribute of") && stderr.contains("(existence-no-value), false "),
+            "{program}: {stderr}"
+        );
     }
 
     let spec = root.join("ctot-spec.k");
@@ -33654,7 +33781,12 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
 /// `h(B)` is not true, which nothing states; or `B orBool true => true`, true of it. No rule
 /// applies `orBool`. The spec module claims that `go(5)` reaches `yes`, which it does, and that
 /// it reaches `no`, which its `yes` refutes.
-fn whole_text_hook_source(right: &str) -> String {
+/// The whole-text fixture: `[or-own]`'s right side `right`, and `tDiv`, written total, dividing 10
+/// by `divisor`. [`WHOLETEXT_HIDDEN_ZERO`] is zero only at 7, where `tDiv(7)` has no value: the text
+/// has no model, and the load, which values `I` only at two hook literals (0 and 1), does not
+/// decide it, so a run reaching `tDiv(7)` does. [`WHOLETEXT_NEVER_ZERO`] is zero nowhere, so the
+/// text's model rests on `[or-own]` alone.
+fn whole_text_hook_source(right: &str, divisor: &str) -> String {
     format!(
         r#"
 module WHOLETEXT
@@ -33663,7 +33795,7 @@ module WHOLETEXT
   syntax Pgm ::= go(Int) | "yes" | "no"
   syntax Int ::= tDiv(Int) [function, total]
   syntax Bool ::= h(Bool) [function]
-  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [tdiv-eq]: tDiv(I) => 10 /Int {divisor}
   rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
   rule [go-no]: <k> go(_) => no </k> [owise]
   rule [or-own]: B:Bool orBool true => {right}
@@ -33671,12 +33803,17 @@ endmodule
 
 module WHOLETEXT-SPEC
   imports WHOLETEXT
-  claim [reaches-yes]: <k> go(5) => yes </k>
-  claim [reaches-no]: <k> go(5) => no </k>
+  claim [reaches-yes]: <k> go(1) => yes </k>
+  claim [reaches-no]: <k> go(1) => no </k>
 endmodule
 "#
     )
 }
+
+/// [`whole_text_hook_source`]'s divisor that is zero at 7 only, out of the load's reach.
+const WHOLETEXT_HIDDEN_ZERO: &str = "(I -Int 7)";
+/// [`whole_text_hook_source`]'s divisor that is zero nowhere: `tDiv(1)` is 5.
+const WHOLETEXT_NEVER_ZERO: &str = "(I *Int I +Int 1)";
 
 /// `kprove` of [`whole_text_hook_source`]'s spec module in `definition`.
 fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
@@ -33694,17 +33831,19 @@ fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
 /// false of every model (kk:t340-hook-eq-values), `krun go(5)`, run or search, answers no model
 /// naming it and its entry, though no step applies `orBool`: the sentence bears on every model.
 /// With `[or-own]` a sentence krust does not decide, `go(5)` refuses at the text
-/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(0)` rests
-/// on the contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no
-/// model under every reading of the sentence. Beside the sentence decided false, `go(0)` names
-/// both. The contrast, `[or-own]` true of the hook, differs only in the sentence: `go(5)` prints
-/// `yes`.
+/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(7)` rests
+/// on the contradicted `total` declaration of `tDiv` at 7, a ground record the run makes and the
+/// load does not ([`WHOLETEXT_HIDDEN_ZERO`]), which leaves the text no model under every reading
+/// of the sentence. Beside the sentence decided false, `go(7)` names both. The contrast,
+/// `[or-own]` true of the hook over a `tDiv` defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), a
+/// text with a model, prints `yes` for `go(1)`; over the hidden zero it would have none, so no
+/// final of it could be printed.
 #[test]
 fn krun_answers_the_whole_text_no_model_before_its_refusal() {
     let (root, definition) = fixture();
-    let compile = |right: &str, directory: &str| {
+    let compile_over = |right: &str, divisor: &str, directory: &str| {
         let compiled = root.join(directory);
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(&definition, whole_text_hook_source(right, divisor)).unwrap();
         kcompile_for_krun(
             &definition,
             &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
@@ -33712,9 +33851,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         compiled
     };
-    let decided = compile("B", "decided");
-    let undecided = compile("h(B)", "undecided");
-    let contrast = compile("true", "contrast");
+    let decided = compile_over("B", WHOLETEXT_HIDDEN_ZERO, "decided");
+    let undecided = compile_over("h(B)", WHOLETEXT_HIDDEN_ZERO, "undecided");
+    let contrast = compile_over("true", WHOLETEXT_NEVER_ZERO, "contrast");
     let sentence = "(hook-not-joined), false ";
     let entry = "no model (kk:t340-hook-eq-values)";
     let total = "the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int";
@@ -33727,9 +33866,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         assert!(!output.2.contains(total), "{}", output.2);
         assert_no_model(
-            &no_model_krun(&decided, "go(0)", search),
+            &no_model_krun(&decided, "go(7)", search),
             &[sentence, entry, total],
-            &format!("go(0) beside a false hook sentence, search {search}"),
+            &format!("go(7) beside a false hook sentence, search {search}"),
         );
         assert_whole_text_refusal(
             &no_model_krun(&undecided, "go(5)", search),
@@ -33737,20 +33876,20 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
             "hook-not-joined",
             &format!("go(5) beside an undecided hook sentence, search {search}"),
         );
-        let output = no_model_krun(&undecided, "go(0)", search);
+        let output = no_model_krun(&undecided, "go(7)", search);
         assert_no_model(
             &output,
             &[total],
-            &format!("go(0) beside an undecided hook sentence, search {search}"),
+            &format!("go(7) beside an undecided hook sentence, search {search}"),
         );
         assert!(!output.2.contains(sentence), "{}", output.2);
-        let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
-        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        let (status, stdout, stderr) = no_model_krun(&contrast, "go(1)", search);
+        assert_eq!(status, Some(0), "go(1), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
                 && !stderr.contains("undecided text")
                 && !stderr.contains("no model"),
-            "go(5), search {search}: {stdout}{stderr}"
+            "go(1), search {search}: {stdout}{stderr}"
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -33758,16 +33897,21 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
 
 /// A disproved claim claims a counterexample, an instance reaching a state outside its
 /// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
-/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(5)` reaches `no` no
+/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(1)` reaches `no` no
 /// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
-/// it refuses that claim at the text, with the refusal's status. The claim that `go(5)` reaches
+/// it refuses that claim at the text, with the refusal's status. The claim that `go(1)` reaches
 /// `yes` is proven over both: it holds in every model, vacuously where there is none. The
 /// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
+/// `tDiv` is defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), so the sentence alone decides.
 #[test]
 fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
     let (root, definition) = fixture();
     let run = |right: &str| {
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(
+            &definition,
+            whole_text_hook_source(right, WHOLETEXT_NEVER_ZERO),
+        )
+        .unwrap();
         whole_text_kprove(&definition)
     };
     // A claim's line names it by its label, which may carry its module's name.
