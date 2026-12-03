@@ -7445,10 +7445,13 @@ module KORE-NATIVE
   //     A subsort or injection axiom between S and the closure's sorts applies inj at both, so it
   //     meets the closure and brings S in.
   //   - one of its disjuncts is a base, a generator whose image has an element in every model
-  //     (njBase): a symbol whose terms have a value at every argument (valuedAt, section 3: its one
-  //     value, t400 (4), or total's at least one), or an injection at a written pair of the subsort
-  //     relation (injAt), applied at argument sorts none of which is S (rule
-  //     [t423-condnf-nojunk-base-carrier], WTBASE2). By meaning: every carrier is non-empty
+  //     (njBase): a symbol whose terms have a value at every argument as the text states it
+  //     (njStated, rule [wtbase3-nojunk-base-stated]: a read one-value sentence, functional{}() or
+  //     total{}() written; not t400's selection alone, k-rust-a8's ruling of 2026-12-03 15:40 (1)),
+  //     or an injection at a written pair of the subsort relation (injAt, its written one-value
+  //     sentence), applied at argument sorts none of which is S at any instance (rule
+  //     [t423-condnf-nojunk-base-carrier], WTBASE2; njOtherSort, rule
+  //     [wtbase3-nojunk-base-instance], the ruling's (2)). By meaning: every carrier is non-empty
   //     (kk:t192-sort-no-constructor (1), settled), so in any model of the other sentences each
   //     argument sort T other than S has an element, and the generator's value there is an element
   //     of S built from carriers the set-aside leaves as they are (it restricts S's alone). That is
@@ -7725,7 +7728,12 @@ module KORE-NATIVE
   rule njArgs(.KorePatterns, _) => true
   rule njArgs(`kore'Patterns`(`kore'ElemVar`(V:KoreId, T:KoreSort), Xs:KorePatterns), B) => `kore'ElemVar`(V, T) in B andBool njArgs(Xs, B)
   rule njArgs(_, _) => false [owise]
-  // A base among the disjuncts, its argument sorts grounded without S.
+  // A base among the disjuncts, its argument sorts other than S. The base answers only whether S
+  // keeps an element, never the count (the ruling's (3)): over-count is njOnlyGens's (a written
+  // subsort pair below S, sortHasBelow; a symbol of result S not listed, njNoOther) and njReadsAt's
+  // (a read one-value sentence of inj into S, njInjInto), each its own conjunct beside njBase at
+  // every caller. The tests WTBASE2 removed (njGround, njGroundPass/Step/Of, njSortsIn, njDvSort,
+  // njPlainDecl) were read only inside njBase, of argument sorts other than S, so none carried that duty.
   rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds)
   rule njBase(_, _) => false [owise]
   // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
@@ -7748,15 +7756,38 @@ module KORE-NATIVE
   rule njBaseIn(_, _, .KorePatterns) => false
   rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njBaseOne(Fa, S, D) orBool njBaseIn(Fa, S, Ds)
   rule njBaseOne(Fa, S:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njBaseOne(Fa, S, D)
-  rule njBaseOne(facts(Fu, Di, In, At, Sy), S:KoreSort, `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns))
-    => valuedAt(facts(Fu, Di, In, At, Sy), F) andBool njArgsIn(S, Xs)
+  rule njBaseOne(facts(Fu, _, _, At, Sy), S:KoreSort, `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns))
+    => njStated(Fu, At, Sy, F) andBool njArgsIn(S, Xs)
   rule njBaseOne(facts(Fu, Di, In, At, Sy), S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), Xs:KorePatterns))
     => injAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) andBool njArgsIn(S, Xs)
   rule njBaseOne(_, _, _) => false [owise]
+  // A value at every argument tuple STATED by the text (k-rust-a8's ruling of 2026-12-03 15:40,
+  // condition (1); rule [wtbase3-nojunk-base-stated], WTBASE3): a read written one-value sentence
+  // (F in the facts' one-value set; an erratum the facts leave out is none), functional{}()
+  // written on the symbol (its one value under kk:t397-functional-attribute-alone's default), or
+  // total{}() written on it (kk:t464-total-attribute-alone's at least one; with function{}(),
+  // kk:t465-total-with-function's exactly one). Not valuedAt: that also counts a symbol
+  // kk:t400-ctor-functional's reader's test selects (a constructor{}() with nothing else, or no
+  // attribute at all) and injectiveOneValue, neither of which the text writes as a value.
+  // Alternative (MUTATIONS.toml wtbase3-nojunk-base-stated-dropped): valuedAt, as WTBASE2 took it.
+  syntax Bool ::= njStated(Set, Map, Map, KoreSymbolId)     [function, total, symbol(njStated)]   // one-value facts, attributes, symbols, F
+                | njOtherSort(KoreSort, KoreSort)          [function, total, symbol(njOtherSort)]   // S, an argument sort T
+  rule [wtbase3-nojunk-base-stated]: njStated(Fu:Set, At:Map, Sy:Map, F:KoreSymbolId)
+    => F in Fu orBool symHas(At, F, #token("functional", "KoreId")) orBool totalAtLeastOne(At, F) orBool totalFunction(Sy, At, F)
   // every argument at a sort other than S (the base's paragraph above)
   rule njArgsIn(_, .KorePatterns) => true
-  rule [t423-condnf-nojunk-base-carrier]: njArgsIn(S:KoreSort, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => T =/=K S andBool njArgsIn(S, Xs)
+  rule [t423-condnf-nojunk-base-carrier]: njArgsIn(S:KoreSort, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => njOtherSort(S, T) andBool njArgsIn(S, Xs)
   rule njArgsIn(_, _) => false [owise]
+  // T other than S at every instance (condition (2) of the ruling above; rule
+  // [wtbase3-nojunk-base-instance], WTBASE3): T written ground (an instance such as MInt{8} is
+  // the sort it names; T itself the instance listed), different from S, and no instance of S is T
+  // (the at-S test of [wtbase2-nojunk-at-sort-var], njSortMayBe, read from S's side: a sort
+  // variable of S could otherwise be instantiated to T, and that instance's generator would take
+  // S). A T written with a sort variable is no base's (kept out conservatively: whether some
+  // instance of it is S is a unification question this test does not decide). Alternative
+  // (MUTATIONS.toml wtbase3-nojunk-base-instance-dropped): T =/=K S alone, as WTBASE2 took it.
+  rule [wtbase3-nojunk-base-instance]: njOtherSort(S:KoreSort, T:KoreSort)
+    => sortVarsOf(T) ==K .Set andBool T =/=K S andBool notBool njSortMayBe(S, T)
   // Not decided by the state's conditions, and T no residual the readings mark defined by its values
   // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
   // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,

@@ -6882,8 +6882,8 @@ id = "wtbase2-nojunk-base-carrier-dropped"
 misunderstanding = "A no-junk sentence's generator, valued at every argument, is taken to be no base wherever it has an argument, as if an argument sort other than S could have no element in some model. Against kk:t192-sort-no-constructor (1), settled: every carrier is non-empty, so the generator's value at an element of each argument sort is an element of S in every model of the other sentences, which is k-rust-a8's condition (CONDNFNARROW: S known to keep an element); rule t423-condnf-nojunk-base-carrier (kore.k section 5b, WTBASE2). The edit makes that rule answer false (false andBool its body, every variable still used). Expected killer: native/controls/c1250-kdt764val-t764-rest-pair (Array's no-junk sentence, arr at (List, Int, KItem), KItem built only by an injection): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-BASE. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it. Not run (ruling 2)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> T =/=K S andBool njArgsIn(S, Xs)'''
-  replace = '''=> false andBool T =/=K S andBool njArgsIn(S, Xs)'''
+  find = '''=> njOtherSort(S, T) andBool njArgsIn(S, Xs)'''
+  replace = '''=> false andBool njOtherSort(S, T) andBool njArgsIn(S, Xs)'''
 
 [[mutation]]
 id = "wtbase2-nojunk-alone-self-dropped"
@@ -6900,3 +6900,19 @@ misunderstanding = "A sentence with a sort variable in some element's sort is ta
   file = "kore.k"
   find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)'''
   replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P) orBool termSortVars(P) =/=K .Set'''
+
+[[mutation]]
+id = "wtbase3-nojunk-base-stated-dropped"
+misunderstanding = "A no-junk sentence's generator is taken to be valued, and so a base, wherever kore.k's valuedAt gives its terms a value, including a symbol only kk:t400-ctor-functional's reader's test selects (a constructor{}() with nothing else) and injectiveOneValue, as WTBASE2 took it. Against k-rust-a8's ruling of 2026-12-03 15:40 (1): the base's value at every argument tuple must be STATED by the text, functional{}() written or a one-value or total sentence the run reads; a constructor{}() with nothing else is not valued (rule wtbase3-nojunk-base-stated, kore.k section 5b, WTBASE3). The edit adds ctorSelected to the stated test, the part valuedAt adds through t400's default (injectiveOneValue is false under t493's default, so the default run reads no difference there). Expected killer: none in the WTBASE3 set (each of its bases writes functional{}() and a one-value sentence): it moves a whole-text ticket KK-WHOLETEXT-NOJUNK-BASE to a value only at a no-junk sentence whose every base is constructor-only. Not run; needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> F in Fu orBool symHas(At, F, #token("functional", "KoreId")) orBool totalAtLeastOne(At, F) orBool totalFunction(Sy, At, F)'''
+  replace = '''=> F in Fu orBool symHas(At, F, #token("functional", "KoreId")) orBool totalAtLeastOne(At, F) orBool totalFunction(Sy, At, F) orBool ctorSelected(Sy, At, F)'''
+
+[[mutation]]
+id = "wtbase3-nojunk-base-instance-dropped"
+misunderstanding = "A base's argument sort T is taken to be other than the no-junk sentence's sort S wherever T is written differently from S, even where T is written with a sort variable or S's own sort variable can be instantiated to T, as WTBASE2 took it. Against k-rust-a8's ruling of 2026-12-03 15:40 (2): other than S is judged per instance, a parametric sort counting only where its instance cannot be S by the at-S test (rule wtbase3-nojunk-base-instance, kore.k section 5b, WTBASE3): at an instance where T is S the generator takes S, and restricting S's carrier to its generators' image no longer keeps an element. The edit makes the test T =/=K S alone. Expected killer: none in the WTBASE3 set (every base argument sort there is ground and S is ground); it moves a whole-text ticket KK-WHOLETEXT-NOJUNK-BASE to a value only at a parametric no-junk sentence or base. Not run; needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> sortVarsOf(T) ==K .Set andBool T =/=K S andBool notBool njSortMayBe(S, T)'''
+  replace = '''=> T =/=K S'''
