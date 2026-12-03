@@ -13,7 +13,7 @@ use napi_derive::napi;
 /// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
 /// or `"default"`), as the JSON of
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, reasons?, cause?,
-/// readings, parameter?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`,
+/// readings, parameter?, parameters?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`,
 /// `exhausted`, `nomodel`, `could-not-apply` (below), `unwritable` (`sort` the collection sort as
 /// KORE text, `reason` the entry, the two members `EndKind::Unwritable` reads), `undetermined`
 /// (`reason` the entry with its part, `kk:t423-unstated-fact-conditional-end (7)`, the one
@@ -37,8 +37,9 @@ use napi_derive::napi;
 /// lists them whole beside those the run took, and `picks` names none of them. Where krust
 /// cannot apply one (its code has no path that takes that reading, the definition's load read
 /// the parameter by another reading, or a step at it computes by another reading), `answer` is
-/// `could-not-apply`, with `cause` and `parameter` (the registry parameter's name), and
-/// `readings` is `[]`.
+/// `could-not-apply`, with `cause` and `parameter` (the registry parameter's name), or, where the
+/// run stopped at a step open at several named parameters together, `parameters` (their names, in
+/// the registry's row order) in place of `parameter`, and `readings` is `[]`.
 ///
 /// A run that gives no answer (a stop of the host, a defect of krust) throws, with the reason,
 /// as does a malformed `readings`: an id that names no open point or no reading of it, an entry

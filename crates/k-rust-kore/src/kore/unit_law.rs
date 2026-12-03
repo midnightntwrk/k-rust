@@ -208,8 +208,14 @@ fn declared<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
 /// [ruling.kore] (2)), and none is read.
 #[must_use]
 pub fn unit_laws<'a>(definition: &'a Definition, module: &str) -> Vec<UnitLaw<'a>> {
-    let declarations = declared(&closure(definition, module));
-    unit_laws_of(&declarations)
+    unit_laws_in(&closure(definition, module))
+}
+
+/// [`unit_laws`] of the theory whose modules are `modules`: a module and every module it
+/// imports, directly or not, for a reader that has resolved the imports itself.
+#[must_use]
+pub fn unit_laws_in<'a>(modules: &[&'a Module]) -> Vec<UnitLaw<'a>> {
+    unit_laws_of(&declared(modules))
 }
 
 fn unit_laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>) -> Vec<UnitLaw<'a>> {

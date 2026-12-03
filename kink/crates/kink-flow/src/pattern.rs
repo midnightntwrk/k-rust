@@ -3525,14 +3525,14 @@ fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
 fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
     use IncompleteSearchOutput as I;
     let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
-        I::DepthBound { state }
+        I::DepthBound { state, .. }
         | I::Indeterminate { state, .. }
         | I::Cancelled { state }
         | I::Simplification { state, .. }
         | I::Match { state, .. }
         | I::PlacementBound { state, .. }
         | I::Smt { state, .. } => std::slice::from_ref(state),
-        I::BreadthBound { states } => states.as_slice(),
+        I::BreadthBound { states, .. } => states.as_slice(),
         I::ResultBound => &[],
     });
     response
@@ -3828,13 +3828,27 @@ fn incomplete_cause(
                 budget.time_ms
             ),
             I::Indeterminate {
-                reason: SearchFailureOutput::OpenPoint { parameter, .. },
+                reason:
+                    SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
             }
             | I::Simplification {
-                error: SearchFailureOutput::OpenPoint { parameter, .. },
+                error:
+                    SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    },
                 ..
-            } => format!("a step depending on {parameter}, taking no reading of it (open-point)"),
+            } => format!(
+                "a step depending on {}, taking no reading of it (open-point)",
+                k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                    .join(", ")
+            ),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {
                 error: SearchFailureOutput::StackExhausted,
@@ -4020,9 +4034,11 @@ mod tests {
         let stopped = IncompleteSearchOutput::Simplification {
             state: reached(configuration(), 0),
             error: SearchFailureOutput::OpenPoint {
-                parameter: "start-counter".into(),
+                parameter: Some("start-counter".into()),
+                parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             },
         };
         incomplete(
@@ -4431,7 +4447,7 @@ mod tests {
             end_run(response(vec![decided_match()], vec![])),
             SearchOutcome::Hit(_)
         ));
-        let bound = |state| IncompleteSearchOutput::DepthBound { state };
+        let bound = |state| IncompleteSearchOutput::DepthBound { state, open: None };
         let outcome = end_run(response(
             vec![],
             vec![bound(marked(reached(configuration(), 0)))],
@@ -4445,6 +4461,7 @@ mod tests {
         // Every state a response carries is read for the mark, a breadth bound's frontier
         // included.
         let frontier = IncompleteSearchOutput::BreadthBound {
+            open: Vec::new(),
             states: vec![
                 reached(configuration(), 1),
                 marked(reached(configuration(), 1)),
@@ -4526,6 +4543,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 3,
@@ -4549,6 +4567,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 &always,
@@ -4586,9 +4605,11 @@ mod tests {
         // A strict search that stopped at an open point, at a step or in a state's
         // simplification, names the parameter it took no reading of.
         let open = || SearchFailureOutput::OpenPoint {
-            parameter: "mint-literal-out-of-range".into(),
+            parameter: Some("mint-literal-out-of-range".into()),
+            parameters: None,
             rule: None,
             term: None,
+            at: None,
         };
         for entry in [
             IncompleteSearchOutput::Indeterminate {

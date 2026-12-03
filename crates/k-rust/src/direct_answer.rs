@@ -89,9 +89,9 @@ use std::collections::BTreeSet;
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
     ConditionIndeterminacyOutput, ContradictedClaimKind, ContradictedClaimOutput, Exhausted,
-    IncompleteSearchOutput, KoreSearchResponse, PickOutput, ReadingModeArg, ReadingOutput,
-    SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause,
-    picks_of_readings,
+    IncompleteSearchOutput, KoreSearchResponse, OpenPointNames, PickOutput, ReadingModeArg,
+    ReadingOutput, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
+    SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
@@ -407,12 +407,14 @@ pub enum DirectAnswer<K = Pattern> {
         cause: String,
     },
     /// krust cannot give the end under the request's named readings ([`direct_record_under`]):
-    /// its code has no path that takes the named reading of `parameter` (a registry parameter's
-    /// name), the definition's load read `parameter` by another reading, or the run met a step
-    /// at `parameter` that computes by another reading and stopped there. `cause` names the
-    /// hypothesis. No end is stated.
+    /// its code has no path that takes the named reading of a parameter (a registry parameter's
+    /// name), the definition's load read the parameter by another reading, or the run met a step
+    /// at the parameter that computes by another reading and stopped there. `points` names the
+    /// parameter, or, where the run stopped at a step open at several named parameters together,
+    /// every one of them in the registry's row order ([`OpenPointNames`]); `cause` names the
+    /// hypotheses. No end is stated.
     CouldNotApply {
-        parameter: String,
+        points: OpenPointNames,
         cause: String,
     },
     /// `unwritable(<sort>, <entry>)`: a final configuration holds a value of the collection sort
@@ -1095,8 +1097,8 @@ pub fn search_answer_under<K: Clone>(
     }
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }
@@ -1223,8 +1225,25 @@ pub fn search_answer_under<K: Clone>(
 fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
     match entry {
         IncompleteSearchOutput::ResultBound => "the result bound".to_owned(),
-        IncompleteSearchOutput::DepthBound { .. } => "the depth bound".to_owned(),
-        IncompleteSearchOutput::BreadthBound { .. } => "the breadth bound".to_owned(),
+        IncompleteSearchOutput::DepthBound { open: None, .. } => "the depth bound".to_owned(),
+        // The user's limit, its state's term resting on an open point a strict search stopped
+        // its claim at.
+        IncompleteSearchOutput::DepthBound {
+            open: Some(reason), ..
+        } => format!(
+            "the depth bound, the term its state reached resting on {}",
+            failure_cause(reason)
+        ),
+        IncompleteSearchOutput::BreadthBound { open, .. } if open.is_empty() => {
+            "the breadth bound".to_owned()
+        }
+        IncompleteSearchOutput::BreadthBound { open, .. } => format!(
+            "the breadth bound, terms its frontier reached resting on {}",
+            open.iter()
+                .map(|(_, reason)| failure_cause(reason))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
         IncompleteSearchOutput::PlacementBound { bound, .. } => {
             format!("the placement bound {bound}")
         }
@@ -1242,9 +1261,17 @@ fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
 
 fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
     match failure {
-        SearchFailureOutput::OpenPoint { parameter, .. } => {
-            format!("open-point (strict stop at the parameter {parameter})")
-        }
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => match OpenPointNames::read(parameter.as_ref(), parameters.as_ref()).as_slice() {
+            [parameter] => format!("open-point (strict stop at the parameter {parameter})"),
+            names => format!(
+                "open-point (strict stop at the parameters {} together)",
+                names.join(", ")
+            ),
+        },
         SearchFailureOutput::UnsupportedHook { hook, reason, .. } => {
             format!("unsupported-hook {hook}: {reason}")
         }
@@ -1392,8 +1419,8 @@ pub fn picks<K>(response: &SearchResponse<K>) -> Vec<PickOutput> {
 fn recorded_readings<K>(response: &SearchResponse<K>) -> impl Iterator<Item = &ReadingOutput> {
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }
@@ -1458,16 +1485,21 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, reasons?, cause?, parameter?, sort?, readings, picks}`, `finals`
-/// each a KORE JSON v1 document (a string), `reason` the one entry or ticket of a `refused`,
-/// `unsupported`, `unwritable` or `undetermined` answer, `reasons` the entries of a `nomodel` answer (never
-/// empty, each once, sorted by `value` in code-point order: the elements of the `Set` kore.k's
-/// `nomodel(_)` holds, [`nomodel_term`]), `sort` an `unwritable` answer's sort as KORE text,
-/// `picks` each `{row, pick}`. `readings` is required: a document without it does not read.
-/// `picks` is always written, `[]` when none; a document without it reads as one with none, as a
-/// record written before the member was.
+/// `{answer, finals?, reason?, reasons?, cause?, parameter?, parameters?, sort?, readings,
+/// picks}`, `finals` each a KORE JSON v1 document (a string), `reason` the one entry or ticket
+/// of a `refused`, `unsupported`, `unwritable` or `undetermined` answer, `reasons` the entries of
+/// a `nomodel` answer (never empty, each once, sorted by `value` in code-point order: the
+/// elements of the `Set` kore.k's `nomodel(_)` holds, [`nomodel_term`]), `parameter` the one
+/// parameter of a `could-not-apply` answer or `parameters` its several, in the registry's row
+/// order (exactly one of the two on that answer, [`OpenPointNames`]), `sort` an `unwritable`
+/// answer's sort as KORE text, `picks` each `{row, pick}`. `readings` is required: a document
+/// without it does not read. `picks` is always written, `[]` when none; a document without it
+/// reads as one with none, as a record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
+// The derived (de)serialiser is `Self::serialize` / `Self::deserialize`; the trait impls below
+// read through it and then refuse a document whose `parameter` / `parameters` name no set.
+#[serde(remote = "Self")]
 pub struct RecordDocument {
     pub answer: AnswerKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1479,9 +1511,14 @@ pub struct RecordDocument {
     pub reasons: Option<Vec<ReasonDocument>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
-    /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
+    /// The registry parameter a `could-not-apply` answer names where it names one; absent on
+    /// every other answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter: Option<String>,
+    /// The registry parameters a `could-not-apply` answer names where it names several, in the
+    /// registry's row order; absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<Vec<String>>,
     /// The collection sort an `unwritable` answer names, as KORE text (k-rust's KORE printer);
     /// absent on every other answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1489,6 +1526,39 @@ pub struct RecordDocument {
     pub readings: Vec<String>,
     #[serde(default)]
     pub picks: Vec<PickOutput>,
+}
+
+impl serde::Serialize for RecordDocument {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// A record document is read only with at most one of `parameter` and `parameters`, and a
+/// `could-not-apply` one with exactly one ([`OpenPointNames::from_fields`]): with both it would
+/// name one parameter and several, and a could-not-apply answer with neither names no hypothesis
+/// it could not apply.
+impl<'de> serde::Deserialize<'de> for RecordDocument {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let document = Self::deserialize(deserializer)?;
+        const KEYS: (&str, &str) = ("parameter", "parameters");
+        match OpenPointNames::from_fields(
+            document.parameter.as_ref(),
+            document.parameters.as_ref(),
+            KEYS,
+        ) {
+            Ok(None) if document.answer == AnswerKind::CouldNotApply => {
+                Err(serde::de::Error::custom(
+                    "a could-not-apply record has neither `parameter` nor `parameters`: it names \
+                     no hypothesis it could not apply",
+                ))
+            }
+            Ok(_) => Ok(document),
+            Err(reason) => Err(serde::de::Error::custom(format!(
+                "a record document is no writing of a set of parameters: {reason}"
+            ))),
+        }
+    }
 }
 
 impl RecordDocument {
@@ -1518,11 +1588,12 @@ impl DirectRecord {
                     .map_err(|error| DirectFailure(error.to_string()))?,
             })
         };
-        let parameter = if let DirectAnswer::CouldNotApply { parameter, .. } = &self.answer {
-            Some(parameter.clone())
-        } else {
-            None
-        };
+        let (parameter, parameters) =
+            if let DirectAnswer::CouldNotApply { points, .. } = &self.answer {
+                points.clone().fields()
+            } else {
+                (None, None)
+            };
         let (answer, finals, reason, cause) = match &self.answer {
             DirectAnswer::Finals(finals) => (
                 AnswerKind::Finals,
@@ -1597,6 +1668,7 @@ impl DirectRecord {
             reasons,
             cause,
             parameter,
+            parameters,
             sort,
             readings: self.readings.clone(),
             picks: self.picks.clone(),
@@ -1689,28 +1761,61 @@ fn named_ids(named: &NamedReadings) -> Vec<String> {
     ids
 }
 
-/// The could-not-apply record of a hypothesis krust cannot apply: no reading is taken.
-fn could_not_apply(parameter: &str, cause: String) -> DirectRecord {
+/// The could-not-apply record of the hypotheses at `points` krust cannot apply: no reading is
+/// taken.
+fn could_not_apply(points: OpenPointNames, cause: String) -> DirectRecord {
     DirectRecord {
-        answer: DirectAnswer::CouldNotApply {
-            parameter: parameter.to_owned(),
-            cause,
-        },
+        answer: DirectAnswer::CouldNotApply { points, cause },
         readings: Vec::new(),
         picks: Vec::new(),
     }
 }
 
-/// The parameter a search under `named` stopped at, taking no reading, where `named` names it:
-/// under the named readings a run stops at a point they name only where a step there computes
-/// by another reading than theirs (`open_point::answer`), so the hypothesis is not applied there.
-fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<String> {
+/// The could-not-apply record of a run under named readings that stopped at a step open at the
+/// named `parameters` (in the registry's row order, at least one), `hypotheses` the named
+/// reading of each, in the same order: the record names every one of them, `parameter` for one
+/// and `parameters` for several, and its cause names every hypothesis. A stop open at several
+/// named points together is at no one of them, so none of them alone is what was not applied.
+fn named_stop_record(parameters: Vec<String>, hypotheses: &[String]) -> DirectRecord {
+    let cause = match (hypotheses, parameters.as_slice()) {
+        ([hypothesis], [parameter]) => format!(
+            "krust cannot apply the hypothesis {hypothesis}: the run met a step at {parameter} \
+             that computes by another reading, and stopped there"
+        ),
+        (hypotheses, parameters) => format!(
+            "krust cannot apply the hypotheses {}: the run met a step at {} together that \
+             computes by other readings, and stopped there",
+            hypotheses.join(", "),
+            parameters.join(", ")
+        ),
+    };
+    let points = match <[String; 1]>::try_from(parameters) {
+        Ok([parameter]) => OpenPointNames::One(parameter),
+        Err(parameters) => OpenPointNames::Several(parameters),
+    };
+    could_not_apply(points, cause)
+}
+
+/// The parameters a search under `named` stopped at, taking no reading, that `named` names, in
+/// the registry's row order, of the first stop at which it names any: under the named readings
+/// a run stops at a point they name only where a step there computes by another reading than
+/// theirs (`open_point::answer`; at a stop open at several points together, where every
+/// alternative they name is so, `open_point::answer_either`), so the hypothesis is not applied
+/// at any of them.
+fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<Vec<String>> {
     let named_stop = |failure: &SearchFailureOutput<K>| {
-        if let SearchFailureOutput::OpenPoint { parameter, .. } = failure {
-            named
-                .reading_of(parameter)
-                .is_some()
-                .then(|| parameter.clone())
+        if let SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = failure
+        {
+            let named: Vec<String> = OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .into_iter()
+                .filter(|parameter| named.reading_of(parameter).is_some())
+                .map(str::to_owned)
+                .collect();
+            (!named.is_empty()).then_some(named)
         } else {
             None
         }
@@ -1736,7 +1841,8 @@ fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> O
 /// The answer is [`DirectAnswer::CouldNotApply`], naming the parameter and taking no reading,
 /// where krust's code has no path that takes a named reading (refused before the text is read),
 /// where the definition's load read the parameter by another reading, or where the run met a
-/// step at a named parameter that computes by another reading and stopped there.
+/// step at a named parameter that computes by another reading and stopped there (at a step open
+/// at several named parameters together, naming every one of them, [`named_stop_record`]).
 ///
 /// # Errors
 /// [`DirectFailure`] where the run gives no answer, as [`direct_record`]'s, and where `readings`
@@ -1755,7 +1861,10 @@ pub fn direct_record_under<S: AsRef<str>>(
         Err(
             error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. },
         ) => {
-            return Ok(could_not_apply(parameter, error.to_string()));
+            return Ok(could_not_apply(
+                OpenPointNames::One(parameter.to_owned()),
+                error.to_string(),
+            ));
         }
         Err(error) => {
             return Err(DirectFailure(format!(
@@ -1884,7 +1993,7 @@ pub fn direct_record_under<S: AsRef<str>>(
     // hold under every reading, so they answer first).
     if let Some((asked, load)) = named.load_conflict(loaded.load_readings()) {
         return Ok(could_not_apply(
-            asked.parameter,
+            OpenPointNames::One(asked.parameter.to_owned()),
             format!(
                 "krust cannot apply the hypothesis {}: the definition's load read {} by {}, and \
                  its verdicts rest on that reading",
@@ -1934,19 +2043,18 @@ pub fn direct_record_under<S: AsRef<str>>(
     // answer would otherwise be `finals`. Its state as the response writes it names a plain
     // symbol for the missing role, so it is not read as an end (`normal_end`).
     let unwritable = unwritable.into_iter().flatten().next();
-    if let Some(parameter) = stopped_at_named(&response, &named) {
-        let hypothesis = named
-            .reading_of(&parameter)
-            .map(|reading| reading_id(&parameter, reading))
-            .transpose()?
-            .unwrap_or_else(|| parameter.clone());
-        return Ok(could_not_apply(
-            &parameter,
-            format!(
-                "krust cannot apply the hypothesis {hypothesis}: the run met a step at \
-                 {parameter} that computes by another reading, and stopped there"
-            ),
-        ));
+    if let Some(parameters) = stopped_at_named(&response, &named) {
+        let hypotheses = parameters
+            .iter()
+            .map(|parameter| {
+                Ok(named
+                    .reading_of(parameter)
+                    .map(|reading| reading_id(parameter, reading))
+                    .transpose()?
+                    .unwrap_or_else(|| parameter.clone()))
+            })
+            .collect::<Result<Vec<_>, DirectFailure>>()?;
+        return Ok(named_stop_record(parameters, &hypotheses));
     }
     let mut readings = reading_ids(&response)?;
     readings.extend(ids);
@@ -2046,7 +2154,7 @@ fn unit_law_answer(
             // code path takes it); a set that holds one anyway is not taken here either.
             Some(asked) => {
                 return Ok(Some(could_not_apply(
-                    parameter,
+                    OpenPointNames::One(parameter.to_owned()),
                     format!(
                         "krust cannot apply the hypothesis {}: {cause} only by {id}",
                         reading_id(parameter, asked)?
@@ -2442,6 +2550,117 @@ mod tests {
                 entries: BTreeSet::from([A]),
                 cause: "a found".to_owned(),
             })
+        );
+    }
+
+    /// A run under named readings that stops at a step open at one named point records
+    /// could-not-apply naming it under `parameter`, as before; one that stops at a step open at
+    /// several named points together names every one of them under `parameters`, in the order
+    /// given (the registry's row order), and no `parameter`, since the stop is at no one of them.
+    /// The cause names every hypothesis. Each document reads back as itself.
+    #[test]
+    fn a_stop_at_several_named_points_names_every_one() {
+        use serde_json::json;
+        let (p, q) = (
+            "rule-blocks-with-undefined-result",
+            "constructor-attribute-meaning",
+        );
+        let (hp, hq) = ("kk:t03-p#a", "kk:t396-q#b");
+
+        let one = named_stop_record(vec![p.to_owned()], &[hp.to_owned()]);
+        let DirectAnswer::CouldNotApply { points, cause } = &one.answer else {
+            panic!("{:?}", one.answer)
+        };
+        assert_eq!(*points, OpenPointNames::One(p.to_owned()));
+        assert_eq!(
+            cause,
+            &format!(
+                "krust cannot apply the hypothesis {hp}: the run met a step at {p} that computes \
+                 by another reading, and stopped there"
+            )
+        );
+        let one_json = serde_json::to_value(one.document().unwrap()).unwrap();
+        assert_eq!(
+            one_json,
+            json!({"answer": "could-not-apply", "cause": cause, "parameter": p,
+                   "readings": [], "picks": []})
+        );
+
+        let several = named_stop_record(
+            vec![p.to_owned(), q.to_owned()],
+            &[hp.to_owned(), hq.to_owned()],
+        );
+        let DirectAnswer::CouldNotApply { points, cause } = &several.answer else {
+            panic!("{:?}", several.answer)
+        };
+        assert_eq!(
+            *points,
+            OpenPointNames::Several(vec![p.to_owned(), q.to_owned()])
+        );
+        assert!(cause.contains(&format!("hypotheses {hp}, {hq}")), "{cause}");
+        assert!(cause.contains(&format!("at {p}, {q} together")), "{cause}");
+        let several_json = serde_json::to_value(several.document().unwrap()).unwrap();
+        assert_eq!(
+            several_json,
+            json!({"answer": "could-not-apply", "cause": cause, "parameters": [p, q],
+                   "readings": [], "picks": []})
+        );
+
+        for (record, value) in [(&one, &one_json), (&several, &several_json)] {
+            assert_eq!(
+                RecordDocument::from_json(&value.to_string()).unwrap(),
+                record.document().unwrap()
+            );
+        }
+    }
+
+    /// A record document is read with at most one of `parameter` and `parameters`, and a
+    /// could-not-apply one with exactly one: both are refused on any answer, neither on a
+    /// could-not-apply answer (it names no hypothesis), and a `parameters` of fewer than two
+    /// names (a set of one is written under `parameter`). Contrast: a finals answer with neither
+    /// reads.
+    #[test]
+    fn a_record_document_names_its_parameters_under_exactly_one_key() {
+        use serde_json::json;
+        let base = || json!({"answer": "could-not-apply", "cause": "c", "readings": []});
+        let with = |members: serde_json::Value| {
+            let mut document = base();
+            for (key, value) in members.as_object().unwrap() {
+                document[key] = value.clone();
+            }
+            RecordDocument::from_json(&document.to_string())
+        };
+        assert!(with(json!({"parameter": "p"})).is_ok());
+        assert!(with(json!({"parameters": ["p", "q"]})).is_ok());
+        for (members, because) in [
+            (
+                json!({"parameter": "p", "parameters": ["p", "q"]}),
+                "both `parameter` and `parameters` are present",
+            ),
+            (
+                json!({}),
+                "a could-not-apply record has neither `parameter` nor `parameters`",
+            ),
+            (
+                json!({"parameters": ["p"]}),
+                "`parameters` names 1 point(s)",
+            ),
+            (json!({"parameters": []}), "`parameters` names 0 point(s)"),
+        ] {
+            let error = with(members.clone()).unwrap_err().to_string();
+            assert!(error.contains(because), "{members}: {error}");
+        }
+        let finals = json!({"answer": "finals", "finals": [], "readings": []});
+        assert!(RecordDocument::from_json(&finals.to_string()).is_ok());
+        let mut both = finals;
+        both["parameter"] = json!("p");
+        both["parameters"] = json!(["p", "q"]);
+        let error = RecordDocument::from_json(&both.to_string())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("both `parameter` and `parameters` are present"),
+            "{error}"
         );
     }
 }

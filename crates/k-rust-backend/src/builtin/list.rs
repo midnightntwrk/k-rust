@@ -1415,12 +1415,16 @@ mod tests {
                 matches!(
                     evaluation(),
                     Err(crate::stop::Unwind::Fail(failure))
-                        if matches!(*failure, super::super::BuiltinError::OpenPoint { point, .. }
-                            if point == OpenPoint::LIST_OFF_RANGE)
+                        if matches!(*failure, super::super::BuiltinError::OpenPoint { points, .. }
+                            if points == OpenPoint::LIST_OFF_RANGE)
                 ),
                 "{index}"
             );
-            assert_eq!(scope.opened(), Some(OpenPoint::LIST_OFF_RANGE), "{index}");
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::LIST_OFF_RANGE.into()),
+                "{index}"
+            );
             assert_eq!(scope.readings(), [], "{index}");
         }
         assert!(
