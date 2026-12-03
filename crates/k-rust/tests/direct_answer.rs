@@ -2955,7 +2955,8 @@ fn control_open_entries(control: &str) -> Vec<String> {
 /// The FLOATNAN controls whose end.toml states strict finals at a rule-written constructor that
 /// carries `functional{}()`, whose end T400-END opens on {t397, t400}: pinned as open on both
 /// until e5 opens the end.toml (the test fails once it does, to drop the control from here).
-const FLOATNAN_ENDS_TO_OPEN: [&str; 1] = ["c3489-floatnan-exponent-nan"];
+/// Empty since e5 opened c3489's end (8b97173dff).
+const FLOATNAN_ENDS_TO_OPEN: [&str; 0] = [];
 
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the

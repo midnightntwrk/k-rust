@@ -1622,7 +1622,7 @@ pub(crate) fn initial_definedness(
         ) => raised,
         (_, Some(point)) => {
             InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
-                points: point.into(),
+                points: point,
                 term: pattern.term.clone(),
             })
         }

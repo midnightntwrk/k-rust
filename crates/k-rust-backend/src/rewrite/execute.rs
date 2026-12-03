@@ -1710,7 +1710,7 @@ impl<'a> Execution<'a> {
                 state.diagnostics.extend(&diagnostics);
                 if let (Ok(_), Some(point)) = (&verdict, stopped) {
                     let error = SimplificationError::OpenPoint {
-                        points: point.into(),
+                        points: point,
                         term: state.pattern.term.clone(),
                     };
                     return Err(Box::new(
@@ -3155,7 +3155,7 @@ impl<'a> Execution<'a> {
                 // point its normalization stopped at: whether the state has another is undecided.
                 if let Some(point) = checked.opened {
                     let error = SimplificationError::OpenPoint {
-                        points: point.into(),
+                        points: point,
                         term: state.pattern.term.clone(),
                     };
                     return Ok(Siblings::Undecided(Box::new((
@@ -3363,7 +3363,7 @@ impl<'a> Execution<'a> {
                 Ok(Ok(defined)) => defined,
                 Ok(Err(point)) => {
                     let error = SimplificationError::OpenPoint {
-                        points: point.into(),
+                        points: point,
                         term: state.pattern.term.clone(),
                     };
                     return Err(Box::new(
@@ -5033,7 +5033,7 @@ fn raise_stopped<T>(
             #[cfg(test)]
             PHASE_RAISES.set(PHASE_RAISES.get() + 1);
             Ok(Err(SimplificationError::OpenPoint {
-                points: point.into(),
+                points: point,
                 term: term.clone(),
             }))
         }

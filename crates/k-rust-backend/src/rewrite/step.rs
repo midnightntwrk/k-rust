@@ -953,7 +953,7 @@ fn blocking_entry<'t>(
             // The emptiness query itself may need a reading the work does not take (a hookless
             // literal, `UndecidedCause::Point`), which no stop marks.
             let unread = match emptiness {
-                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point.into()),
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
                 Refutation::Undecided(UndecidedCause::Solver(_))
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
@@ -2917,7 +2917,7 @@ fn rewrite_step_any_ranked(
                                 pattern: remaining.into_pattern(),
                                 reason: IndeterminateReason::OpenPoint {
                                     rule_id: application.applied.unique_id.clone(),
-                                    points: point.into(),
+                                    points: point,
                                     at: super::OpenPointAt::Step,
                                 },
                             });
