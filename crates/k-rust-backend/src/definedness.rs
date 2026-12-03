@@ -2628,6 +2628,21 @@ fn implied_by_hook_domain(
 /// the predicate simplifier, whose equations may be claims themselves. A conjunct of `C` that is
 /// the `\ceil` of an argument of `l` is the arguments' definedness, which the row leaves to its
 /// caller, and is stated beside both sides.
+///
+/// The claim is read at the instances a decision applies it at, never as written over sets: its
+/// set variables (kompile writes `@I`) are compared as element variables. As written, `\ceil(@I1
+/// /Int @I2) = {@I2 =/=Int 0 #Equals true} ∧ ...` is false at `@I2 = {0, 1}` (the quotient by 1
+/// has a value, and `{0, 1} =/=Int 0` is `{false, true}`, not `{true}`), and the integer readers
+/// rightly do not show the row's `\not(@I2 = 0)` gives it there. A decision of
+/// [`BackendDefinition::equation_gives_a_value`] applies the claim at subterms of the equation it
+/// walks, which hold no set variable (only a set variable denotes several elements; the
+/// definition's equations and requests admit none in a walked term, `refuse_set_variables`), so
+/// each set variable is bound to a term of at most one element. At one element the instance is
+/// the claim read at an element variable. At none, `\ceil(l)` is false (application is
+/// pointwise), and so is the instance's right side exactly where it states that argument's
+/// `\ceil`: so each argument's `\ceil` must be a conjunct of `C`, as kompile writes it, or no row
+/// decides the claim. An element variable of the claim named as one of its set variables would be
+/// conflated with it, and then none does either.
 fn ceil_equation_row(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -2655,18 +2670,56 @@ fn ceil_equation_row(
     for predicate in stated {
         conjuncts(predicate, &mut atoms);
     }
+    // At an instance where an argument has no element, the right side is false only through
+    // that argument's `\ceil`.
+    if !defined_arguments
+        .iter()
+        .all(|defined| atoms.contains(&defined))
+    {
+        return None;
+    }
+    // The claim at its instances: each set variable read at one element.
+    let mut variables: Vec<crate::term::Variable> =
+        rule.lhs.attributes().variables.iter().cloned().collect();
+    for predicate in rule.requires.iter().chain(stated) {
+        predicate.visit_terms(&mut |term: &Term| {
+            variables.extend(term.attributes().variables.iter().cloned());
+        });
+    }
+    let conflated = variables.iter().any(|set| {
+        set.kind == VariableKind::Set
+            && variables.iter().any(|element| {
+                element.kind == VariableKind::Element && element.name == set.name
+            })
+    });
+    if conflated {
+        return None;
+    }
+    let at_element = |variable: &crate::term::Variable| crate::term::Variable {
+        kind: VariableKind::Element,
+        ..variable.clone()
+    };
+    let instance =
+        |predicates: &[Predicate]| crate::rule::rename_predicates(predicates, at_element);
     let claimed: Vec<Predicate> = atoms
         .into_iter()
         .filter(|atom| **atom != Predicate::True && !defined_arguments.contains(atom))
         .cloned()
         .collect();
+    let claimed = instance(&claimed);
+    let domain = instance(&domain);
     let known = |side: &[Predicate]| -> Vec<Predicate> {
-        rule.requires
-            .iter()
-            .chain(&defined_arguments)
-            .chain(side)
-            .cloned()
-            .collect()
+        instance(
+            &rule
+                .requires
+                .iter()
+                .chain(&defined_arguments)
+                .cloned()
+                .collect::<Vec<_>>(),
+        )
+        .into_iter()
+        .chain(side.iter().cloned())
+        .collect()
     };
     let implied = |known: &[Predicate], wanted: &[Predicate]| {
         wanted
@@ -6131,7 +6184,7 @@ mod tests {
                 "tdiv-stronger".to_owned()
             ))
         );
-        assert_eq!(definition.ceil_claim_row("tdiv-stronger"), None);
+        assert!(definition.ceil_claim_row("tdiv-stronger").is_none());
 
         for (attributes, expected) in [
             (
@@ -6152,7 +6205,7 @@ mod tests {
             let (cause, applied) = definition.equation_value_not_shown_with_applied(&rm);
             assert!(applied.contains("min-ceil"), "{attributes}: {applied:?}");
             assert_eq!(cause, expected, "{attributes}");
-            assert_eq!(definition.ceil_claim_row("min-ceil"), None);
+            assert!(definition.ceil_claim_row("min-ceil").is_none());
         }
     }
 
