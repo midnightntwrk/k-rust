@@ -748,7 +748,7 @@ fn existence_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
 ) -> Vec<Found> {
-    existence_sentences_with_causes(loaded, errata_declarations, modules)
+    existence_sentences_with_causes(loaded, errata_declarations, modules, false)
         .into_iter()
         .map(|(found, _)| found)
         .collect()
@@ -766,7 +766,7 @@ pub fn undecided_existence_causes(
 ) -> Vec<(UndecidedSentence, ValueNotShown)> {
     let modules = closure(definition, module);
     let errata_declarations = errata::Declarations::indexed(definition);
-    existence_sentences_with_causes(loaded, &errata_declarations, &modules)
+    existence_sentences_with_causes(loaded, &errata_declarations, &modules, true)
         .into_iter()
         .filter_map(|((sentence, verdict), cause)| match (verdict, cause) {
             (None, Some(cause)) => Some((sentence, cause)),
@@ -776,11 +776,14 @@ pub fn undecided_existence_causes(
 }
 
 /// [`existence_sentences`], each sentence not decided false with why its equation is not shown
-/// to give every instance a value.
+/// to give every instance a value where `causes` holds (a report's further walks,
+/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
+/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
 fn existence_sentences_with_causes(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
+    causes: bool,
 ) -> Vec<(Found, Option<ValueNotShown>)> {
     // The axioms of the theory: those no erratum's ruling leaves out of it.
     let theory: Vec<&Pattern> = modules
@@ -843,13 +846,15 @@ fn existence_sentences_with_causes(
             Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
-            // `requires` holds ([`BackendDefinition::equation_gives_a_value`], which is
-            // `equation_value_not_shown` giving no cause); elsewhere it is not decided.
-            None => {
+            // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
+            // not decided.
+            None if causes => {
                 if let Some(cause) = loaded.equation_value_not_shown(rule) {
                     found.push(((sentence, None), Some(cause)));
                 }
             }
+            None if loaded.equation_gives_a_value(rule) => {}
+            None => found.push(((sentence, None), None)),
         }
     }
     found

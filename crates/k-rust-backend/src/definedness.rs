@@ -407,7 +407,7 @@ impl BackendDefinition {
     /// [`Self::equation_value_not_shown`] says why, where it is not shown.
     #[must_use]
     pub fn equation_gives_a_value(&self, rule: &RewriteRule) -> bool {
-        self.equation_value_not_shown(rule).is_none()
+        self.equation_not_shown(rule, false).is_none()
     }
 
     /// Why [`Self::equation_gives_a_value`] does not show that `rule` gives every instance where
@@ -415,10 +415,18 @@ impl BackendDefinition {
     /// order that function checks them, a report of what is left undischarged, which decides
     /// nothing. Where only obligations are left ([`ValueNotShown::Owed`]), each is named with the
     /// application of the right side whose own definedness states it and with what the
-    /// `requires` states of it ([`OwedObligation`]); that naming is a second walk, after the
-    /// decision and apart from it, so it cannot change the decision.
+    /// `requires` states of it ([`OwedObligation`]); where a step answered an open point, the
+    /// readings a default-mode walk takes name the points. Those are further walks, after the
+    /// decision and apart from it (their path facts and coverage discarded), so they cannot
+    /// change it; [`Self::equation_gives_a_value`] runs none of them. For a measure or a report.
     #[must_use]
     pub fn equation_value_not_shown(&self, rule: &RewriteRule) -> Option<ValueNotShown> {
+        self.equation_not_shown(rule, true)
+    }
+
+    /// [`Self::equation_value_not_shown`], with the further walks that name the obligations and
+    /// the readings only where `detail` holds; otherwise their lists are empty.
+    fn equation_not_shown(&self, rule: &RewriteRule, detail: bool) -> Option<ValueNotShown> {
         let RuleRhs::Term(rhs) = &rule.rhs else {
             return Some(ValueNotShown::RightSideNotATerm);
         };
@@ -461,18 +469,18 @@ impl BackendDefinition {
         // The readings a default-mode walk takes, apart and after the decision: the points the
         // walk met, for the report.
         let readings = || {
-            crate::stop::detached(|| {
-                crate::confluence::budgeted(|| {
-                    crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
-                        crate::evaluation::with_evaluation(
-                            crate::evaluation::EvaluationMode::Proof,
-                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
-                        )
-                    })
+            if !detail {
+                return Vec::new();
+            }
+            reported_apart(|| {
+                crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
+                    crate::evaluation::with_evaluation(
+                        crate::evaluation::EvaluationMode::Proof,
+                        || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                    )
                 })
+                .1
             })
-            .0
-            .1
         };
         if answered.answered_otherwise() {
             return Some(ValueNotShown::AnsweredOpenPoint(readings()));
@@ -488,22 +496,23 @@ impl BackendDefinition {
             Err(_) => return Some(ValueNotShown::Deferred),
         };
         if !left.is_empty() {
+            if !detail {
+                return Some(ValueNotShown::Owed(Vec::new()));
+            }
             // The naming walk runs as the decision's did, after it: nothing it meets changes the
             // decision above.
-            let (named, _) = crate::stop::detached(|| {
-                crate::confluence::budgeted(|| {
-                    crate::open_point::reading_free(|| {
-                        crate::evaluation::with_evaluation(
-                            crate::evaluation::EvaluationMode::Proof,
-                            || {
-                                left.into_iter()
-                                    .map(|obligation| {
-                                        OwedObligation::named(self, rhs, &atoms, obligation)
-                                    })
-                                    .collect()
-                            },
-                        )
-                    })
+            let named = reported_apart(|| {
+                crate::open_point::reading_free(|| {
+                    crate::evaluation::with_evaluation(
+                        crate::evaluation::EvaluationMode::Proof,
+                        || {
+                            left.into_iter()
+                                .map(|obligation| {
+                                    OwedObligation::named(self, rhs, &atoms, obligation)
+                                })
+                                .collect()
+                        },
+                    )
                 })
             });
             return Some(ValueNotShown::Owed(named));
@@ -738,6 +747,21 @@ impl OwedObligation {
             requires,
         }
     }
+}
+
+/// `work`, a report's walk after a decision ([`BackendDefinition::equation_value_not_shown`]),
+/// run detached and under the check's budget, with the path facts it notes and the equations it
+/// applies collected and discarded, so that it leaves nothing on the thread an enclosing run or
+/// decision reads.
+fn reported_apart<T>(work: impl FnOnce() -> T) -> T {
+    crate::stop::detached(|| {
+        crate::confluence::budgeted(|| {
+            crate::path_facts::discarded(|| {
+                crate::path_facts::collect(|| crate::coverage::collect(work).0).0
+            })
+        })
+        .0
+    })
 }
 
 /// Visit the applications of `term` in pre-order, those nested in collections included.
