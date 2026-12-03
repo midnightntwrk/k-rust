@@ -1341,10 +1341,11 @@ mod kink_tier {
 
     /// `--progress` (once) reports a run on stderr: a line before the baseline results naming how many
     /// mutations and programs the run has, a line as the specification's admission starts and one as
-    /// the baseline runner's preparation starts, a line as each program's baseline row is decided, with its
+    /// the baseline runner's preparation starts and one as the definition's whole text is read, a line as each program's baseline row is decided, with its
     /// place, its id and its class, one before the list is resolved, then a line as each mutation's
     /// row is decided, with its place, its id and its status, in list order. stdout stays the document, whose rows are those
-    /// of the same run without the flag; without it (and with stderr no terminal) stderr is empty.
+    /// of the same run without the flag; without it (and with stderr no terminal) stderr is empty
+    /// (calc's whole text decides no sentence false, so the report prints no line).
     #[test]
     #[ignore = "kink"]
     fn a_run_reports_its_progress_on_stderr() {
@@ -1385,6 +1386,8 @@ mod kink_tier {
             ),
             "kink-flow: run: admitting the specification (its load, compile and checks)".to_owned(),
             "kink-flow: run: preparing the baseline runner".to_owned(),
+            "kink-flow: run: reading the definition's whole text (a report, once per definition)"
+                .to_owned(),
         ];
         // The cold run stores no record before it runs a program: no line says `stored`.
         for (index, program) in programs.iter().enumerate() {
@@ -1458,6 +1461,12 @@ mod kink_tier {
                 rows.len()
             ));
         }
+        // calc decides no sentence false (its undecided ones, the prelude's, print nothing), so
+        // the whole-text report adds no line.
+        assert!(
+            kink_flow::whole_text::lines(&document).is_empty(),
+            "{document:#}"
+        );
         assert_eq!(
             stderr
                 .lines()

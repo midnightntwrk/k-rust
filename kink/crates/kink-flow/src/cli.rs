@@ -270,6 +270,10 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     for line in crate::report::expectation_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
+    // k-rust's whole-text answer about a run's definition, where it is not "none": a report.
+    for line in crate::whole_text::lines(&document) {
+        eprintln!("kink-flow: {line}");
+    }
     // A baselines-only run's document is the baseline phase alone: one line says so.
     for line in crate::search::baselines_only_lines(&document) {
         eprintln!("kink-flow: {line}");
