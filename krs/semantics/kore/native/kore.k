@@ -13645,8 +13645,13 @@ module KORE-NATIVE
   // application). Against a side with no value too, both denote none and the equality holds there.
   rule [t30-hook-eq-strict-fails]: hbAtBy(hBool(true), hAbs(S:Set), V:HVal) => hbStrict(S) requires hbHasVal(V)
   rule [t30-hook-eq-strict-fails-right]: hbAtBy(hBool(true), V:HVal, hAbs(S:Set)) => hbStrict(S) requires hbHasVal(V)
+  // Its last two conjuncts state no further condition (CRITPAIR5): hbIsNone holds of hDivNone, hVoid
+  // and hAbs alone, hbHasVal of none of them, so where the disjunction holds both sides have no value.
+  // They are written so that this rule's guard and the fails rules' hbHasVal(V) are complementary
+  // literals at the same V, which the critical-pair check refutes without unfolding either function.
   rule [t30-hook-eq-strict-holds]: hbAtBy(hBool(true), A:HVal, B:HVal) => hbHolds
-    requires (hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B))
+    requires ((hbIsAbs(A) andBool hbIsNone(B)) orBool (hbIsNone(A) andBool hbIsAbs(B)))
+     andBool notBool hbHasVal(A) andBool notBool hbHasVal(B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
