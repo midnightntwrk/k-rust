@@ -24,6 +24,8 @@ const BUDGET: Budget = Budget {
     max_breadth: 1_000,
 };
 
+#[path = "support/hook_condition_open.rs"]
+mod hook_condition_open;
 #[path = "support/kore_root.rs"]
 mod kore_root;
 
@@ -297,15 +299,18 @@ fn a_hook_sentence_not_shown_false_is_refused() {
     );
 }
 
-/// A hook pair the load's check leaves unjoined is refused, as at c1841's false sentence above,
-/// but a join that ran out of its budget shows nothing about the hook's values: it is measured, not
-/// refused (k-rust-a8's ruling of 2026-12-03 on load findings). So does a pair whose sides differ
-/// under a condition the check neither refutes nor shows to hold (`ConditionOpen`, a8's ruling of
-/// 2026-12-03 on CLIREDS-3's question 1), measured with the hook sentence's ticket. The contrast
-/// that differs only in the reason is the refused `DifferentResults`, also behind an uninhabited
-/// sort; a pair with no hook is no hook form.
+/// A hook pair the load's check leaves unjoined is its own form by its reason: a join that ran
+/// out of its budget shows nothing about the hook's values, so it is `hook-join-budget`, never
+/// decided false and no load refusal (k-rust-a8's ruling of 2026-12-03 on load findings), and so
+/// is a pair whose sides differ under a condition the check neither refutes nor shows to hold
+/// (`hook-condition-open`, a8's ruling of 2026-12-03 on CLIREDS-3's question 1). Each leaves the
+/// equation not shown to hold, so each refuses a run with the hook sentence's ticket, as the
+/// `DifferentResults` form does, also behind an uninhabited sort (a8's ruling of 2026-12-03, lane
+/// HOOKTICKET); a pair with no hook is no hook form. The contrast with the same ticket that does
+/// not refuse is the simplification equation at a hook, which a8's ruling of 2026-12-02 (NMREFUSE,
+/// its (3)) keeps measured.
 #[test]
-fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
+fn a_hook_pair_not_shown_for_its_budget_keeps_its_form_and_refuses_the_run() {
     use k_rust::k_rust_backend::confluence::UnjoinedReason;
     use k_rust::whole_text::unjoined_hook_form;
     let uninhabited = |reason| UnjoinedReason::UninhabitedSort {
@@ -337,13 +342,15 @@ fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
     ] {
         let found = unjoined_hook_form(&reason, true, false);
         assert_eq!(found, Some(form), "{reason:?}");
-        assert_eq!(
-            form.refuses(),
-            form == UndecidedForm::HookNotJoined,
-            "{reason:?}"
-        );
+        assert!(form.refuses(), "{reason:?}");
         assert_eq!(form.ticket(), tickets::HOOK_SENTENCE, "{reason:?}");
     }
+    assert!(UndecidedForm::HookNotJoinedRanked.refuses());
+    assert!(!UndecidedForm::HookNeverPaired.refuses());
+    assert_eq!(
+        UndecidedForm::HookNeverPaired.ticket(),
+        tickets::HOOK_SENTENCE
+    );
     assert_eq!(
         unjoined_hook_form(&UnjoinedReason::JoinBudget, true, true),
         Some(UndecidedForm::HookJoinBudget)
@@ -367,6 +374,80 @@ fn a_hook_pair_not_shown_for_its_budget_is_measured_not_refused() {
 #[test]
 fn a_hook_sentence_true_of_the_hook_leaves_the_finals() {
     finals_stand("c1841-hookeqb-t193-bool-eq-true");
+}
+
+/// The inputs of a text of `hook_condition_open`.
+fn hook_open_inputs(text: String) -> (String, String, String) {
+    (
+        text,
+        hook_condition_open::START.to_owned(),
+        hook_condition_open::MODULE.to_owned(),
+    )
+}
+
+/// An equation at `INT.min` whose pair with the hook's written meaning stays open under a
+/// condition the check neither refutes nor shows to hold (`hook_condition_open`'s text, which
+/// explains why from what the joiner reads). The equation is not shown to hold, so it may be false
+/// of the hook at some valuation, and the text then has no model: every answer that presumes one
+/// refuses with the hook sentence's ticket, naming the form, in both modes, although the run's
+/// one step evaluates `lo` by its builtin and never applies the equation (k-rust-a8's ruling of
+/// 2026-12-03, lane HOOKTICKET). The cause: without the refusal the same run gives its finals.
+#[test]
+fn a_hook_pair_left_open_by_its_condition_refuses_every_run() {
+    let inputs = hook_open_inputs(hook_condition_open::open_text());
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert_eq!(forms, [UndecidedForm::HookConditionOpen]);
+    refuses_inputs(
+        "hook-condition-open",
+        &inputs,
+        UndecidedForm::HookConditionOpen,
+        tickets::HOOK_SENTENCE,
+    );
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { cause, .. } => {
+            assert!(cause.ends_with(" (hook-condition-open)"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The contrast: the same text with the meaning's own condition `X <Int Y` in the equation. Its
+/// pairs with the meaning join or are refuted, so the equation is decided true of the hook, no
+/// sentence is found, and the finals `c(3)` stand.
+#[test]
+fn a_hook_equation_whose_pairs_all_join_leaves_the_finals() {
+    let inputs = hook_open_inputs(hook_condition_open::joined_text());
+    let sentences = found(&inputs.0, &inputs.2);
+    assert!(sentences.is_empty(), "{sentences:?}");
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => assert_eq!(finals.len(), 1, "{finals:?}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The open text with a sentence decided false of `BOOL.or` added: the text has no model under
+/// every reading (kk:t340-hook-eq-values), so the answer is `nomodel` of that entry, in both
+/// modes, before the refusal the open pair would give (NMREFUSE's precedence).
+#[test]
+fn a_sentence_decided_false_answers_no_model_beside_an_open_hook_pair() {
+    let inputs = hook_open_inputs(hook_condition_open::no_model_text());
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert!(
+        forms.contains(&UndecidedForm::HookConditionOpen),
+        "{forms:?}"
+    );
+    answers_no_model(
+        "hook-condition-open beside or(B, true) = B",
+        &inputs,
+        UndecidedForm::HookNotJoined,
+        &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
+    );
 }
 
 /// An equation at a hook ranked below another of its symbol (c1994: and(_, _) = false at
