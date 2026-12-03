@@ -1877,10 +1877,10 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f and g, fu
 [[waiver]]
 check = "expectation"
 program = "native/controls/c181-tie-empty-beside-empty/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of kdfnmeet2 b8222e0dd5's kore.k, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, FIXFWD2): two open whole-text forms stand and the answer names the first in String order. FNMEET2 reads f's pair f(a) = \\and(\\bottom, \\top) beside f(a) = \\and(b, \\equals(a, b)) (right sides not ground constructor terms, one number): the left sides meet at a and the two right sides are not one pattern, so the pair is undecided by its syntactic read (both are empty by meaning, a and b written apart, which it does not evaluate). KK-WHOLETEXT-NOJUNK-COUNT still stands: f, a function of result S, is no generator of S's no-junk sentence. Value end held at the ticket; closed forward by a read that evaluates such a pair at its point (a) and by the no-junk count"
 
 [[waiver]]
 check = "expectation"
