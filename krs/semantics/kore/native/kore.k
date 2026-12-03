@@ -17590,12 +17590,16 @@ module KORE-NATIVE
   // it applies its hook's host operation, which has no value off the hook's domain (A /Int 0), and
   // nothing in h2Value's own arguments says the list is inside it. Its callers establish the domain:
   // every hookValue row writes h2Value(xDom(L), H, L), the predicate taken at the very list it
-  // passes, and each predicate answers h2In only inside the domain its entry rules (the domains
-  // listed above, and each family's own); bMIntAt passes an HDom other than h2In alone (its h2In is
-  // bMIntCall's), and h2Value at any other HDom is defined by its own rules (h2From re-enters at the
-  // index its producer took the domain at; the owise answers the rest, hNone). So hookValue and
-  // bMIntAt, declared total, are defined wherever they are called, and no ticket is owed at h2Value;
-  // an [owise] cannot help, since an h2In row matches every list of its shape.
+  // passes, and each predicate is built to answer h2In only inside the domain its entry rules (the
+  // domains listed above, and each family's own; argued there by construction, not re-verified by
+  // TOTALFIX7). So hookValue, declared total, is defined wherever it is called, and no ticket is owed
+  // at h2Value; an [owise] cannot help, since an h2In row matches every list of its shape. bMIntAt is
+  // the one caller that passes an HDom it did not take at the list: its owise passes any HDom but
+  // h2In (whose answer is bMIntCall's), and h2Value is defined by its own rules at each of those but
+  // h2From(J, h2In), which re-enters an h2In row at a list no predicate took. Only findDom builds
+  // h2From (STRING.find), and bIntDom never answers it, but that is a caller's argument: bMIntAt's
+  // partiality at h2From is real, and a ticket there is owed (left to the lane that guards the h2In
+  // rows by their own domains, which would subsume it).
   syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
@@ -17688,7 +17692,7 @@ module KORE-NATIVE
   rule mintLitOf(intVal(V), D) => mintIn(String2Int(D), V) requires D =/=String "" andBool digitsOnly(D)
   rule mintLitOf(_, _) => dvLitNone [owise]
   // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
-  rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool V >=Int 0 andBool 2 *Int V <Int 2 ^Int N
+  rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
   // mint-literal-out-of-range's pick, out of range under some reading: kk:t427-mint-literal-width#residue.
   rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires N >=Int 0 andBool notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
   // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): a width below 0.
