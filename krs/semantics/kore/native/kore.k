@@ -18256,7 +18256,9 @@ module KORE-NATIVE
   // (its argument the unnamed application: argTicket), a weaker end than the text's.
   // Alternatives: rest, t495-rest-taken (the one value unnamed at every argument, the two treatments
   // never compared); one treatment taken, t495-one-treatment-taken (the foreign value read as LE,
-  // and as Signed, the consequence t495 [reading] described calls one interpretation's choice).
+  // and as Signed, the consequence t495 [reading] described calls one interpretation's choice);
+  // closed-sort, t495-closed-sort-taken (at enumArg, where the value hEnum("") is read: the
+  // definition refused naming kk:t495-bytes-foreign-enum-value).
   rule [t495-int2bytes-described]: hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E)))
     => described2(hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum("littleEndianBytes"))),
                   hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum("bigEndianBytes"))))
