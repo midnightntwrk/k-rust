@@ -10,8 +10,19 @@
 #   880-885). \next(c()) is the set of states with a successor in c()'s set (introduction-to-matching-
 #   logic.tex:1954-1962), so it is empty, and the sentence \implies(a(), \next(c())) makes a() empty, against
 #   a's one-value sentence. Every sentence used is written, and the rewrite axiom is not used: the text has
-#   no model whatever its rules. nomodel(kk:t421-next-control), the entry that reads a written
-#   \implies(P, \next(Q)) as a sentence of the theory which a model must satisfy.
+#   no model whatever its rules.
+#   The entry that states this no model is kk:t836-written-facts-no-denotation, clause (h), a next into the
+#   empty set (e5's text, t836 at main e74b01e2f9, hash 7c7816a17b, whose reason (6h) names this control
+#   as (h)'s instance, its :8, :10 and :12). (h)'s premises, each as the text writes it: the implication
+#   is written (:12); Q's empty set, c() = \bottom, is a written sentence (:10), so c's function{}() plays
+#   no part; P's element is a's written one-value sentence (:8), its at-least part, and a has no
+#   attribute (:4), so it does not rest on functional{}() (kk:t397-functional-attribute-alone is not met)
+#   and holds under each reading of kk:t400-ctor-functional. kk:t421-next-control is only (h)'s premise
+#   that the written implication is a sentence a model must satisfy; t421's own statement gives its text
+#   the consistent end {b} and does not state this no model. No closure (kk:t02-step-successors) is used,
+#   and no entry is cited for P's element or Q's emptiness, so the union of the entries whose statements
+#   the derivation uses is {t836} (k-rust-a8's correction of 2026-12-03, from KCore's second read of
+#   GATEREAD2, superseding its GATEREAD2 ruling (2) that named t421): nomodel(kk:t836-written-facts-no-denotation).
 #   What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t421). The rule a => c() has the
 #   sentence's sides, but c() has no value, so the rule implies nothing (its restricted left side
 #   \and(a(), \ceil(c())) is empty) and kore.k does not read the sentence; c() being the rule's own right
@@ -26,4 +37,4 @@ MODULE = "C4564-GATEREAD2-T421-NEXT-INTO-EMPTY-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
