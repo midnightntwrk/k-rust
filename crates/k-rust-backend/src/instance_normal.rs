@@ -1277,20 +1277,22 @@ mod tests {
     /// overlaps no other left side, so `seq` stays admitted and heads an anywhere equation with
     /// no requires.
     ///
-    /// `seq` writes `function{}()` beside `value-production{}()` ([`SeqWriting::Marked`]), as `h`
-    /// and `wk` do.
+    /// `seq` writes `functional{}()` and its one-value sentence ([`SeqWriting::Functional`]), as
+    /// `h` and `wk` do: the form the frontend writes on an anywhere base head, so that none of
+    /// them is a function and each anywhere equation's sides bound their classes of roots.
     fn nested_heads(withdrawn: bool) -> BackendDefinition {
-        nested_heads_with(withdrawn, false, SeqWriting::Marked)
+        nested_heads_with(withdrawn, false, SeqWriting::Functional)
     }
 
     /// How [`nested_heads_written`] declares `seq`.
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
     enum SeqWriting {
-        /// `[anywhere{}(), function{}(), value-production{}()]`: beside the marker, a written
-        /// `function{}()` is one added so that KORE verifiers admit `seq`'s equations, and `seq`
-        /// is read as no function, for the role as for kk:t818-kore-anywhere-apart's scope (a8
-        /// decision A of 2026-12-03, docs/compatibility.md "value-production"). Heading
-        /// anywhere equations with no requires, it is a production that row speaks of.
+        /// `[anywhere{}(), function{}(), value-production{}()]`, the pair a text may still
+        /// write: kk:t818-kore-anywhere-apart's scope reads it as written, a function, which
+        /// the scope leaves out as for [`Self::Function`] (a8, 2026-12-03, docs/compatibility.md
+        /// "value-production"), though the role reads it as no function. A function's
+        /// application may be any term of its sort, so `seq`'s anywhere equation leaves its
+        /// class of roots without bound, and with it every class (`AnywhereRoots::Unbounded`).
         Marked,
         /// `[anywhere{}(), function{}()]`: a function, which kk:t818-kore-anywhere-apart's
         /// scope leaves out (its (7), ruling a8 of 2026-12-01), whatever equations it heads.
@@ -1398,8 +1400,16 @@ mod tests {
                 symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
                 {seq}
                 {side}
-                symbol h{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
-                symbol wk{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
+                symbol h{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), functional{{}}()]
+                axiom{{R}} \exists{{R}}(
+                    Y:SortH{{}},
+                    \equals{{SortH{{}}, R}}(h{{}}(X0:SortS{{}}), Y:SortH{{}})
+                ) [functional{{}}()]
+                symbol wk{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), functional{{}}()]
+                axiom{{R}} \exists{{R}}(
+                    Y:SortH{{}},
+                    \equals{{SortH{{}}, R}}(wk{{}}(X0:SortS{{}}), Y:SortH{{}})
+                ) [functional{{}}()]
                 {reassociation}
                 {other}
                 {h}
@@ -1430,13 +1440,13 @@ mod tests {
     /// kk:t396 (6) states nothing of a symbol without `constructor{}()`): `seq(X, a)` against
     /// `b` is unstated, in every mode and with nothing asked, so neither `wk(b)` nor `h(b)`
     /// (the lemma's `h(seq(X, Y))`) gets a token. Where `seq` heads the anywhere equation
-    /// `c ; c = c` and stays admitted, it is such a production, written `function{}()` beside
-    /// `value-production{}()` (read as no function, a8 decision A of 2026-12-03) as written
-    /// with neither `function{}()` nor `constructor{}()`: the pair is apart under kk:t818's
+    /// `c ; c = c` and stays admitted, written with `functional{}()` and neither `function{}()`
+    /// nor `constructor{}()`, it is such a production: the pair is apart under kk:t818's
     /// `congruence-apart` (the congruence relates no `seq(X, a)` to `b`), which a default run
     /// takes and records, giving `wk(b)` a token, while a strict run stops there. The contrast
-    /// is the cause: where `seq` writes `function{}()` alone, it is a function, which the
-    /// row's scope leaves out, and the pair is unstated in every mode, nothing asked.
+    /// is the cause: where `seq` writes `function{}()`, alone or beside `value-production{}()`
+    /// (the pair, read as written in the row's scope, a8 2026-12-03), it is a function, which
+    /// the row's scope leaves out, and the pair is unstated in every mode, nothing asked.
     ///
     /// Where `seq` is withdrawn, `seq(b, c)` gets no token, and neither does `wk(b)`: `wk`'s
     /// pair with `seq`'s unit equation at `wk(seq(a, a))` (`z` against `wk(a)`) does not join,
@@ -1466,32 +1476,32 @@ mod tests {
                 .attributes
                 .anywhere_production()
         };
-        let written_function = nested_heads_with(false, true, SeqWriting::Function);
-        assert!(!seq_is_production(&written_function));
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let scope = ReadingScope::enter(mode);
-            assert!(!normal(&written_function, "wk{}(b{}())"), "{mode:?}");
-            assert_eq!(scope.opened(), None);
-            assert_eq!(scope.readings(), Vec::new());
+        for seq_writing in [SeqWriting::Function, SeqWriting::Marked] {
+            let written_function = nested_heads_with(false, true, seq_writing);
+            assert!(!seq_is_production(&written_function), "{seq_writing:?}");
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert!(
+                    !normal(&written_function, "wk{}(b{}())"),
+                    "{seq_writing:?}, {mode:?}"
+                );
+                assert_eq!(scope.opened(), None, "{seq_writing:?}, {mode:?}");
+                assert_eq!(scope.readings(), Vec::new(), "{seq_writing:?}, {mode:?}");
+            }
         }
-        for seq_writing in [SeqWriting::Marked, SeqWriting::Functional] {
-            let productive = nested_heads_with(false, true, seq_writing);
-            assert!(
-                productive.value_claims().tainted_symbols().is_empty(),
-                "{seq_writing:?}"
-            );
-            assert!(seq_is_production(&productive), "{seq_writing:?}");
-            {
-                let scope = ReadingScope::enter(ReadingMode::Default);
-                assert!(normal(&productive, "wk{}(b{}())"), "{seq_writing:?}");
-                assert_eq!(scope.opened(), None);
-                assert_eq!(scope.readings(), vec![CONGRUENCE_APART]);
-            }
-            {
-                let scope = ReadingScope::enter(ReadingMode::Strict);
-                assert!(!normal(&productive, "wk{}(b{}())"), "{seq_writing:?}");
-                assert_eq!(scope.opened(), Some(OpenPoint::KORE_ANYWHERE_APART.into()));
-            }
+        let productive = nested_heads_with(false, true, SeqWriting::Functional);
+        assert!(productive.value_claims().tainted_symbols().is_empty());
+        assert!(seq_is_production(&productive));
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(normal(&productive, "wk{}(b{}())"));
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), vec![CONGRUENCE_APART]);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!normal(&productive, "wk{}(b{}())"));
+            assert_eq!(scope.opened(), Some(OpenPoint::KORE_ANYWHERE_APART.into()));
         }
         let withdrawn = nested_heads(true);
         let tainted = withdrawn.value_claims().tainted_symbols();
@@ -1522,9 +1532,9 @@ mod tests {
     /// row speaks of (`SymbolAttributes::anywhere_production`). The forced pair is unstated: in
     /// every mode `h(b)` gets no token, nothing asked. The contrast is the cause: with the
     /// reassociation alone, every side rooted in `seq`, `seq` stays withdrawn and is such a
-    /// production where it is not a function (written `function{}()` beside
-    /// `value-production{}()`, read as no function by a8 decision A of 2026-12-03, or written
-    /// with neither `function{}()` nor `constructor{}()`), and the forced pair is separated
+    /// production where it writes neither `function{}()` nor `constructor{}()` (not where it
+    /// writes `function{}()`, alone or beside `value-production{}()`: the pair is read as
+    /// written in the row's scope, a8 2026-12-03), and the forced pair is separated
     /// only under the row's `congruence-apart`: a default run takes and records it and `h(b)`
     /// gets a token, a strict run stops there, and work in no run withholds, leaving `h(b)`
     /// without one. Without the forced gate nothing is asked: the root is open.
@@ -1598,7 +1608,7 @@ mod tests {
                     assert!(!normal(&withdrawn, "h{}(b{}())"), "{case}");
                     assert_eq!(scope.readings(), Vec::new(), "{case}");
                 }
-                let production = !unit_law && seq_writing != SeqWriting::Function;
+                let production = !unit_law && seq_writing == SeqWriting::Functional;
                 if unit_law {
                     assert_eq!(seq(&withdrawn), (AnywhereRoots::Unbounded, false), "{case}");
                 } else {
@@ -1639,12 +1649,12 @@ mod tests {
     /// root (`seq` admitted), so `wk(v)` is a normal form exactly where `seq(X, a)` is apart
     /// from `v`:
     /// - `v` a domain value of `SortS`, `seq` an anywhere production in the row's scope, written
-    ///   with neither `function{}()` nor `constructor{}()` or written `function{}()` beside
-    ///   `value-production{}()` (read as no function, a8 decision A of 2026-12-03): apart under
+    ///   `functional{}()` and neither `function{}()` nor `constructor{}()`: apart under
     ///   `congruence-apart`, which a default run takes and records, while a strict run stops at
     ///   the row;
-    /// - the same `v`, `seq` writing `function{}()` alone (a function, no production the row
-    ///   speaks of): unstated, no token in any mode, nothing asked;
+    /// - the same `v`, `seq` writing `function{}()`, alone or beside `value-production{}()`
+    ///   (the pair, read as written in the row's scope, a8 2026-12-03): a function, no
+    ///   production the row speaks of, so unstated, no token in any mode, nothing asked;
     /// - `v` = `other(b)`, an application of a second anywhere production in the row's scope:
     ///   two different equation heads, unstated as well, even both in scope.
     #[test]
@@ -1670,35 +1680,35 @@ mod tests {
             })
         };
         let value = Term::raw_domain_value(sort, "1");
-        for seq_writing in [SeqWriting::Functional, SeqWriting::Marked] {
-            let production = nested_heads_with(false, true, seq_writing);
+        let production = nested_heads_with(false, true, SeqWriting::Functional);
+        assert_eq!(
+            in_each_mode(&production, &value),
+            [
+                (true, vec![CONGRUENCE_APART], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::KORE_ANYWHERE_APART.into())
+                ),
+            ]
+        );
+        for seq_writing in [SeqWriting::Function, SeqWriting::Marked] {
+            let function = nested_heads_with(false, true, seq_writing);
+            assert!(
+                !function
+                    .symbols()
+                    .get("seq")
+                    .expect("seq is declared")
+                    .attributes
+                    .anywhere_production(),
+                "{seq_writing:?}"
+            );
             assert_eq!(
-                in_each_mode(&production, &value),
-                [
-                    (true, vec![CONGRUENCE_APART], None),
-                    (
-                        false,
-                        Vec::new(),
-                        Some(OpenPoint::KORE_ANYWHERE_APART.into())
-                    ),
-                ],
+                in_each_mode(&function, &value),
+                [(false, Vec::new(), None), (false, Vec::new(), None)],
                 "{seq_writing:?}"
             );
         }
-        let production = nested_heads_with(false, true, SeqWriting::Functional);
-        let function = nested_heads_with(false, true, SeqWriting::Function);
-        assert!(
-            !function
-                .symbols()
-                .get("seq")
-                .expect("seq is declared")
-                .attributes
-                .anywhere_production()
-        );
-        assert_eq!(
-            in_each_mode(&function, &value),
-            [(false, Vec::new(), None), (false, Vec::new(), None)]
-        );
         let other = production
             .internalize_term(&parse_pattern("other{}(b{}())").expect("parses"), &[])
             .expect("internalizes");
