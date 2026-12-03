@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4687-nextkill-t836-next-into-empty-start-apart.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4690-nextkill-t836-next-into-empty-start-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -29,9 +29,9 @@
 #   b() meets no rule, and its end is a value, the finals {b()}, a wrong value against the no model.
 
 [inputs]
-DEF = { "$file" = "c4687-nextkill-t836-next-into-empty-start-apart.kore" }
+DEF = { "$file" = "c4690-nextkill-t836-next-into-empty-start-apart.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C4687-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART"
+MODULE = "C4690-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART"
 READINGS = "readings{}()"
 
 [expect]

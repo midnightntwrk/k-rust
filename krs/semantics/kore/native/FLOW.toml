@@ -791,7 +791,7 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 # decides its no model, nomodel(kk:t836-written-facts-no-denotation) by t836's clause (h), before the
 # run (k-rust-a8's ruling of 2026-12-04 on c4564).
 
-# c4689 (NEXTKILL): c4564 with Q's emptiness stated by c's equation axiom, c() = \and(\bottom, \top)
+# c4692 (NEXTKILL): c4564 with Q's emptiness stated by c's equation axiom, c() = \and(\bottom, \top)
 # under the premise \top, instead of a bare \equals. t836 (h) names an equation that applies among Q's
 # producers, so the end is nomodel(kk:t836-written-facts-no-denotation); rule [gateread2-next-into-empty]
 # reads a bare \equals only and rule [gateread2-next-no-step] finds no head apart, so no whole-text check
@@ -799,7 +799,7 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 # of gateread2-next-q-unvalued counts by "A waived program's kill" (kink-flow README).
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4689-nextkill-t836-next-into-equation-empty/kore-k.toml"
+program = "native/controls/c4692-nextkill-t836-next-into-equation-empty/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"

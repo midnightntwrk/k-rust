@@ -1,13 +1,16 @@
 []
-module C4689-NEXTKILL-T836-NEXT-INTO-EQUATION-EMPTY
+module C4690-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART
   sort SortS{} []
   symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
   // c is a function symbol: at most one value
   symbol Lblc{}() : SortS{} [function{}()]
-  // a denotes exactly one element
+  // a and b each denote exactly one element, and they share none
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  // c's equation, no premise: c() denotes the empty set
-  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblc{}(), \and{SortS{}} (\bottom{SortS{}}(), \top{SortS{}}()))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // c() denotes the empty set
+  axiom{R} \equals{SortS{}, R} (Lblc{}(), \bottom{SortS{}}()) []
   // every element of a has a successor in c
   axiom{} \implies{SortS{}} (Lbla{}(), \next{SortS{}} (Lblc{}())) []
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) []

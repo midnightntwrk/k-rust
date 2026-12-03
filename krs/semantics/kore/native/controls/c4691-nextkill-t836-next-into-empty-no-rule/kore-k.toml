@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4688-nextkill-t836-next-into-empty-no-rule.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4691-nextkill-t836-next-into-empty-no-rule.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -30,9 +30,9 @@
 #   t836's statement, which the text's written \equals of c() with \bottom states.
 
 [inputs]
-DEF = { "$file" = "c4688-nextkill-t836-next-into-empty-no-rule.kore" }
+DEF = { "$file" = "c4691-nextkill-t836-next-into-empty-no-rule.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C4688-NEXTKILL-T836-NEXT-INTO-EMPTY-NO-RULE"
+MODULE = "C4691-NEXTKILL-T836-NEXT-INTO-EMPTY-NO-RULE"
 READINGS = "readings{}()"
 
 [expect]

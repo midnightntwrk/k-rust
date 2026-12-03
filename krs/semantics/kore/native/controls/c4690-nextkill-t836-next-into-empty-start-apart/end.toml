@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c4687-nextkill-t836-next-into-empty-start-apart (README.md,
+# The end the native kore.k must give the control c4690-nextkill-t836-next-into-empty-start-apart (README.md,
 # "Controls"; NEXTKILL): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
 # kore-k.toml beside it from this file.
-module = "C4687-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART"
+module = "C4690-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART"
 argument = '''
 The text: c4564's sentences (a constant a of SortS with no attribute and its written one-value sentence;
 c declared with function{}() and the sentence c() = \bottom{SortS}(); the sentence \implies{S}(a(),
