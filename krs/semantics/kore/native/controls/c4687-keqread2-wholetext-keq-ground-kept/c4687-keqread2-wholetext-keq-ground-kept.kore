@@ -1,0 +1,34 @@
+[]
+module C4687-KEQREAD2-WHOLETEXT-KEQ-GROUND-KEPT
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them
+  sort SortK{} []
+  sort SortKItem{} []
+  // B is Bool's domain, by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // a K sequence: an item before a sequence, and the empty one
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // a and e, two items at KItem; no sentence says whether they are one element
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lble{}() : SortKItem{} []
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  // go, every c-term, every kseq-term, dotk, a and e denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lble{}())) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // kseq is one way: two kseq-terms meet only in the kseq-term of their arguments' meets
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  // a ground sentence of the text's own that applies eqk: eqk([a], [e]) = true, true exactly where a and e are one element
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lble{}(), dotk{}())), \and{SortB{}} (\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  // go steps to c(true); the run applies no eqk
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortB{}}("true"))) []
+endmodule []

@@ -6295,6 +6295,31 @@ misunderstanding = "a ground sentence of a symbol declared with hook{}(\"KEQUAL.
   find = '''  rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)'''
   replace = '''  rule [keqread-ground-value]: keqEqnBy(true, _, _, _, _, _, _, _, _) => hbOpen'''
 
+# keqread2-kept-named-unread is retired by construction (KEQREAD2; k-rust-a8's rule of 2026-12-01: a
+#   ticket answer is never a kill). Its one-site edit is keqHookSym(Sy, At, F) => false in wtHookIn's
+#   rule (kore.k section 5), so keqReadIn's gate is false at every key: no item is in the read part and
+#   the whole of F's list is in the rest, which is wtHookIn as before KEQREAD2, a ground KEQUAL sentence
+#   keqKeep read and kept naming KK-WHOLETEXT-HOOK-UNREAD in place of KK-WHOLETEXT-HOOK-KEPT. Read
+#   against kore.k:
+#   - wtHookIn and wtHookKey have one caller, wtOpenOf, whose Set fills <wholeOpen> alone (rule
+#     [nomodelset-whole-model]); <wholeOpen> is read by one rule, [a8-wholetext-ticket], through
+#     wtTicket alone, and only where the end is a value end (wtValueEnd). keqReadIn has no other caller,
+#     and keqKeep, keqEqn and every reader of section 9 are unchanged, so every list, fact, no model and
+#     run step is the same on both sides. In particular KEQREAD's decided paths are outside the edit: a
+#     ground KEQUAL sentence decided false still gives nomodel(kk:t340-hook-eq-values) through
+#     hookEqFalse, and one decided true is still dropped by keqKeep, on both sides; the edit reaches
+#     only sentences keqKeep kept, and only the name of the whole-text ticket they add.
+#   - At a key, keqReadIn(G, .., L, true) and keqReadIn(G, .., L, false) partition L, so wtHasSen(L)
+#     holds exactly where it holds of one of the parts: a key adds a non-empty ticket set on one side
+#     exactly where it does on the other (the mutant's is wtHookAt(wtHasSen(L), reader), kore.k's the
+#     union of the two parts'). So wtTicket(Ts) is "" on both sides or on neither, and the rule fires
+#     on both sides or on neither.
+#   On every input the two ends are equal, or both are unsupported(T) with T a whole-text ticket, the
+#   names differing only by which of KK-WHOLETEXT-HOOK-KEPT and KK-WHOLETEXT-HOOK-UNREAD a key added:
+#   no value, no model or refusal kills it. native/controls/c4687-keqread2-wholetext-keq-ground-kept
+#   measures the name (kore.k KK-WHOLETEXT-HOOK-KEPT, the mutant KK-WHOLETEXT-HOOK-UNREAD). No
+#   PREMISES.toml row.
+
 [[mutation]]
 id = "t340-hook-eq-int-polynomial-proof-unread"
 misunderstanding = "a polynomial sentence of INT.add, INT.sub and INT.mul under the premise \\top that holds at every point of a grid of d_i + 1 integers per variable (d_i its degree in x_i) is still taken as unproven, though its two sides' difference is then the zero polynomial and the sentence holds at every integer (kore.k section 9, rule t340-hook-eq-int-polynomial-proof, HOOKSUP; kk:t193-hook-eq-user (3)): the sentence is kept and its symbol answers its interim hook-equation ticket. One-site edit removing the rule (the grid then decides witnesses alone). Not run: the edit only turns a dropped sentence into the ticket, never into another value or a no model, so no program of the corpus kills it by value (a8's OVERASK). Survivor, needs killer"
