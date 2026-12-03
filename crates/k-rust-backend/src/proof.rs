@@ -460,34 +460,31 @@ pub fn prove_claim_under(
     // proof takes each and records it; a strict one takes those its named readings name and
     // stops at the claim's left-hand side naming the parameter of the first one they do not,
     // without a step (`open_point::unread_start_reading`).
-    let open_start =
-        if let Some(point) =
-            crate::open_point::unread_load_verdict_reading(definition.load_readings())
-        {
-            Some(crate::simplify::SimplificationError::OpenPoint {
+    let open_start = if let Some(point) =
+        crate::open_point::unread_load_verdict_reading(definition.load_readings())
+    {
+        Some(crate::simplify::SimplificationError::OpenPoint {
+            points: point.into(),
+            term: claim.lhs.term.clone(),
+        })
+    } else if let Some(point) = crate::open_point::unread_start_reading(&claim.frontend_readings) {
+        Some(crate::simplify::SimplificationError::OpenPoint {
+            points: point.into(),
+            term: claim.lhs.term.clone(),
+        })
+    } else if crate::literal::answer(&claim.open_literals)
+        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+    {
+        Some(crate::literal::open_point_failure(&claim.lhs.term))
+    } else {
+        match claim.requires_reads.answer(true) {
+            None | Some((_, crate::open_point::Answer::Read)) => None,
+            Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
                 points: point.into(),
                 term: claim.lhs.term.clone(),
-            })
-        } else if let Some(point) =
-            crate::open_point::unread_start_reading(&claim.frontend_readings)
-        {
-            Some(crate::simplify::SimplificationError::OpenPoint {
-                points: point.into(),
-                term: claim.lhs.term.clone(),
-            })
-        } else if crate::literal::answer(&claim.open_literals)
-            .is_some_and(|answer| answer != crate::open_point::Answer::Read)
-        {
-            Some(crate::literal::open_point_failure(&claim.lhs.term))
-        } else {
-            match claim.requires_reads.answer(true) {
-                None | Some((_, crate::open_point::Answer::Read)) => None,
-                Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
-                    points: point.into(),
-                    term: claim.lhs.term.clone(),
-                }),
-            }
-        };
+            }),
+        }
+    };
     if let Some(failure) = open_start {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
@@ -994,9 +991,7 @@ fn search_claim(
             // the readings where it is empty.
             Refutation::Undecided(UndecidedCause::Point(point)) => {
                 record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
-                    ProofIndeterminateReason::EmptinessOpenPoint {
-                        points: point,
-                    },
+                    ProofIndeterminateReason::EmptinessOpenPoint { points: point },
                 )));
                 continue;
             }
@@ -2593,8 +2588,8 @@ fn apply_claim(
         // keeps the verdict; otherwise the verdict is withheld at the point, which a strict
         // proof reports as `open(overload-uncovered-arguments)`. An applied claim rests on its
         // bindings' sufficiency alone and asks nothing.
-        (ClaimApplication::NotApplicable, None, Some(meet_closed))
-            if !crate::open_point::separates_overload_family(meet_closed) =>
+        (ClaimApplication::NotApplicable, None, Some(steps))
+            if !crate::open_point::separates_overload_family(steps) =>
         {
             ClaimApplication::Indeterminate(ClaimIndeterminateReason::Simplification(
                 crate::simplify::SimplificationError::OpenPoint {
@@ -2620,7 +2615,7 @@ fn apply_claim_noting_instance(
     solver: &dyn SmtSolver,
     fresh_counter: &mut FreshCounter,
     instance: &mut Option<crate::term::Name>,
-    overloaded: &mut Option<bool>,
+    overloaded: &mut Option<crate::open_point::OverloadSteps>,
 ) -> Stoppable<ClaimApplication> {
     use crate::matching::OverloadedDecomposition;
     let claim = freshen_claim(claim, subject, fresh_counter);
