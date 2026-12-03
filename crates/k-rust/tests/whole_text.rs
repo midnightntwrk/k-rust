@@ -1571,7 +1571,8 @@ fn measure_the_undecided_existence_equations() {
 }
 
 /// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
-/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// [`cause_lines`] writes it followed by its outermost shape ([`obligation_shape`]) and the
+/// obligation itself, printed as a KORE pattern by
 /// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
 /// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
 fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
@@ -1585,9 +1586,46 @@ fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
         .map(|(line, owed)| {
             let pattern =
                 k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
-            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+            format!(
+                "{line}\t{}\t{}",
+                obligation_shape(&owed.obligation),
+                Printer::compact().print_pattern(&pattern)
+            )
         })
         .collect()
+}
+
+/// The outermost shape of an obligation, for bucketing: the predicate's kind and, under a
+/// `\ceil` (or a deferred operand's definedness, `defined`), the head of its term
+/// ([`term_head`]).
+fn obligation_shape(obligation: &k_rust::k_rust_backend::rule::Predicate) -> String {
+    use k_rust::k_rust_backend::rule::Predicate;
+    match obligation {
+        Predicate::Ceil(term) => format!("ceil:{}", term_head(term)),
+        Predicate::Defined(term) => format!("defined:{}", term_head(term)),
+        Predicate::Equals(..) => "equals".to_owned(),
+        Predicate::In(..) => "in".to_owned(),
+        Predicate::Not(_) => "not".to_owned(),
+        Predicate::And(_) => "and".to_owned(),
+        Predicate::Or(_) => "or".to_owned(),
+        Predicate::Exists(..) => "exists".to_owned(),
+        Predicate::Absent(_) => "absent".to_owned(),
+        _ => "other".to_owned(),
+    }
+}
+
+/// A term's head: an application's symbol, an injection's (`inj>` before its operand's head), or
+/// what kind of term it is.
+fn term_head(term: &k_rust::k_rust_backend::term::Term) -> String {
+    use k_rust::k_rust_backend::term::TermKind;
+    match term.kind() {
+        TermKind::Application { symbol, .. } => symbol.name.to_string(),
+        TermKind::Injection { term, .. } => format!("inj>{}", term_head(term)),
+        TermKind::DomainValue { .. } => "dv".to_owned(),
+        TermKind::Variable(_) => "variable".to_owned(),
+        TermKind::And(..) => "and".to_owned(),
+        _ => "collection".to_owned(),
+    }
 }
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
