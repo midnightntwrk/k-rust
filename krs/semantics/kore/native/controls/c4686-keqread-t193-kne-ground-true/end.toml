@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c4686-keqread-t193-kne-ground-true (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane KEQREAD); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4686-KEQREAD-T193-KNE-GROUND-TRUE"
+argument = '''
+The text: sorts K and KItem, named SortK{} and SortKItem{}; B declared with hook{}("BOOL.Bool");
+constants go and dotk, c at (B), kseq at (KItem, K) : K, constants a and b at KItem; nek declared with
+hook{}("KEQUAL.ne") at (K, K) : B; the one-value axioms of go, dotk, a, b and every c- and kseq-term;
+the apart axioms \not(\and(go, c(X0))) and \not(\and(a, b)); kseq's one-way axiom; a ground sentence
+of the text's own, \implies(\top, nek(kseq(a, dotk), kseq(b, dotk)) = \and(true, \top)); and the
+rewrite axiom go => c(nek(kseq(a, dotk), kseq(b, dotk))). No name is read but the argument sorts'
+SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The value. nek passes t405 [ruling.kore] (2)'s test (SortK{} arguments, a result declared with
+BOOL.Bool's sort hook, the signature K's text states =/=K at), so the hook gives nek its value
+(kk:t405-hook-attribute A): A =/=K B is notBool (A ==K B) (kk:t32-keq-ite). kseq(a, dotk) and
+kseq(b, dotk) each denote one element (the one-value axioms); a and b are apart by the written axiom
+and kseq is one way, so the two meet only in kseq(a and b, dotk), which is empty: they denote
+different elements, ==K of them is false and nek of them true, the element \dv{B}("true") denotes
+(t405 (D)).
+The sentence. nek is a hook, so the sentence defines no value of nek: it is true or false of the
+hook's (kk:t193-hook-eq-user (3)). Its premise is \top and it states nek(kseq(a, dotk), kseq(b,
+dotk)) = true, the hook's value: true, so it states nothing the hook does not, and the text has the
+models it has without it.
+The step. go steps to c(true), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element, so it is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears but kk:t400-ctor-functional,
+as at c58-h3-keq-ctors-apart: a and b are apart by the written axiom, so nek stays true at every
+element pair whatever their counts, but under t400's at-least-one c's written one-value axiom keeps
+its at-least part alone, so c(true) may denote {v1, v2}: go's step reaches v1 only in one model and
+both in another, so the strict end is open on t400. Under one-value, the registry's decided default,
+the end is {c(true)}, the [default_end] below.
+What this control shows. The end is a value only through the KEQREAD reader: without it the sentence
+stays on nek's list and nek's application answers KK-WAVE0-S2-HOOK-EQ (a ticket, so no mutant is
+killed by value here; c4685-keqread-t340-keq-ground-false is the killer).
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblc{}(\dv{SortB{}}("true"))''']

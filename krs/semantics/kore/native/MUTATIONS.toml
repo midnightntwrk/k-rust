@@ -6288,6 +6288,14 @@ misunderstanding = "a bit-range hook's application where kk:t201-int-bitrange (s
   replace = '''  rule [t201-hook-eq-int-bitrange-none]: hbBitVal(true, hNoValueStated) => hNoValueStated'''
 
 [[mutation]]
+id = "keqread-ground-value-unread"
+misunderstanding = "a ground sentence of a symbol declared with hook{}(\"KEQUAL.eq\") or hook{}(\"KEQUAL.ne\") at the hook's signature is left undecided, as if the hook gave no value the sentence check could read, though kk:t32-keq-ite states A ==K B true where the two arguments denote one element and false where they denote two (A =/=K B its negation), and which elements two ground constructor terms denote is read from the text's facts by the judgement the run already makes at an application of the hook (keqArgs: the one-value facts, then the matcher's apart and one-way facts); a sentence false of that value states two values of one application, and the text has no model (kk:t340-hook-eq-values) (kore.k section 9, rule keqread-ground-value, KEQREAD). One-site edit removing the reading (the sentence's verdict is open, so it stays kept). Expected killer native/controls/c4685-keqread-t340-keq-ground-false (eqk([a], [b]) = true, a and b written apart, beside an independent quot(3, 0) = 3): end nomodel [kk:t31-int-division, kk:t340-hook-eq-values]; taken, the eqk sentence stays kept and only the quot sentence's no model is answered, nomodel [kk:t31-int-division] alone, a different decided id set, so a kill by value. native/controls/c4686-keqread-t193-kne-ground-true (nek([a], [b]) = true, true of the hook) answers the hook-equation ticket taken, which is no kill [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)'''
+  replace = '''  rule [keqread-ground-value]: keqEqnBy(true, _, _, _, _, _, _, _, _) => hbOpen'''
+
+[[mutation]]
 id = "t340-hook-eq-int-polynomial-proof-unread"
 misunderstanding = "a polynomial sentence of INT.add, INT.sub and INT.mul under the premise \\top that holds at every point of a grid of d_i + 1 integers per variable (d_i its degree in x_i) is still taken as unproven, though its two sides' difference is then the zero polynomial and the sentence holds at every integer (kore.k section 9, rule t340-hook-eq-int-polynomial-proof, HOOKSUP; kk:t193-hook-eq-user (3)): the sentence is kept and its symbol answers its interim hook-equation ticket. One-site edit removing the rule (the grid then decides witnesses alone). Not run: the edit only turns a dropped sentence into the ticket, never into another value or a no model, so no program of the corpus kills it by value (a8's OVERASK). Survivor, needs killer"
   [[mutation.edit]]
@@ -6325,9 +6333,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), Fa, .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
