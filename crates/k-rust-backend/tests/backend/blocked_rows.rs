@@ -1157,7 +1157,7 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
 /// `V:Val[N1, N2, Vs] => V[N1][N2, Vs]`), their first arguments bound by membership as kompile
 /// writes them.
 fn simple_array_access_text() -> BackendDefinition {
-    load(SIMPLE_ARRAY_ACCESS)
+    load(&simple_array_access(GET_WITH_FUNCTIONAL_AXIOM))
 }
 
 /// Whether `result` is a match left with one remainder, the pair itself against an application
@@ -1177,8 +1177,29 @@ fn left_to_the_equation(result: &MatchResult) -> bool {
     )
 }
 
-/// The sentences of [`simple_array_access_text`].
-const SIMPLE_ARRAY_ACCESS: &str = r#"
+/// The sentences of [`simple_array_access_text`]: [`SIMPLE_ARRAY_SIGNATURE`], `get`'s
+/// declaration `get` ([`GET_WITH_FUNCTIONAL_AXIOM`] there) and [`SIMPLE_ARRAY_EQUATIONS`].
+fn simple_array_access(get: &str) -> String {
+    format!("{SIMPLE_ARRAY_SIGNATURE}{get}{SIMPLE_ARRAY_EQUATIONS}")
+}
+
+/// `get` as kompile writes an anywhere production: `anywhere{}()`, `functional{}()` and
+/// `injective{}()`, and its functional axiom, which states its value (kk:t818 (4)).
+const GET_WITH_FUNCTIONAL_AXIOM: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortIdx{}))) []
+"#;
+
+/// `get` as krust's frontend writes it for the LLVM target: `anywhere{}()` and
+/// `value-production{}()`, no `functional{}()`, no `function{}()` and no functional axiom, so
+/// no written sentence states its value, which is kk:t491-anywhere-production-value's
+/// `is-value` alone.
+const GET_VALUE_PRODUCTION: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), value-production{}()]
+"#;
+
+/// The sorts and the symbols of [`simple_array_access_text`] but `get`.
+const SIMPLE_ARRAY_SIGNATURE: &str = r#"
   hooked-sort SortNum{} [hook{}("INT.Int"), hasDomainValues{}()]
   sort SortId{} []
   sort SortVal{} []
@@ -1193,12 +1214,14 @@ const SIMPLE_ARRAY_ACCESS: &str = r#"
   sort SortIdx{} []
   symbol one{}(SortNum{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
   symbol cons{}(SortNum{}, SortIdx{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
-  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+"#;
+
+/// The subsort axioms and the anywhere equations of [`simple_array_access_text`].
+const SIMPLE_ARRAY_EQUATIONS: &str = r#"
   axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortId{}, SortExp{}}(F:SortId{})))
       [subsort{SortId{}, SortExp{}}()]
   axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortVal{}, SortExp{}}(F:SortVal{})))
       [subsort{SortVal{}, SortExp{}}()]
-  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortIdx{}))) []
   axiom{R} \implies{R}(
       \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{}))), \and{R}(\in{SortIdx{}, R}(X1:SortIdx{}, one{}(N:SortNum{})), \top{R}()))),
       \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortIdx{}), \and{SortExp{}}(look{}(plus{}(L:SortNum{}, N:SortNum{})), \top{SortExp{}}()))
@@ -1217,7 +1240,7 @@ const SIMPLE_ARRAY_ACCESS: &str = r#"
 /// `context lvalue(HOLE::Exp[_::Exps])` where `value` is `false`.
 fn simple_heating_text(value: &str) -> BackendDefinition {
     load(&format!(
-        r#"{SIMPLE_ARRAY_ACCESS}
+        r#"{}
   hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
   symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
@@ -1234,7 +1257,8 @@ fn simple_heating_text(value: &str) -> BackendDefinition {
       \and{{SortExp{{}}}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})),
           \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("{value}"), isval{{}}(E:SortExp{{}}))),
       \and{{SortExp{{}}}}(heated{{}}(E:SortExp{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
-"#
+"#,
+        simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
     ))
 }
 
@@ -1392,7 +1416,7 @@ fn anywhere_forms_decide_simples_array_access_against_lookup() {
     }
 }
 
-/// A sort `SortBot` below both `SortId` and `SortVal` of [`SIMPLE_ARRAY_ACCESS`] (SIMPLE's
+/// A sort `SortBot` below both `SortId` and `SortVal` of [`simple_array_access_text`] (SIMPLE's
 /// `Bottoms`, below both `Ids` and `Vals`).
 const COMMON_LOWER_SORT: &str = r#"
   sort SortBot{} []
@@ -1404,7 +1428,7 @@ const COMMON_LOWER_SORT: &str = r#"
 
 /// The production `r(Exp, Exp)` of `SortExp`, carrying `idem{}()` and neither `function{}()` nor
 /// `constructor{}()`, at the root of the left side of the anywhere equation `r(A, B) = look(0)`,
-/// which puts it in `get`'s class of [`SIMPLE_ARRAY_ACCESS`].
+/// which puts it in `get`'s class of [`simple_array_access_text`].
 const IDEM_MEMBER: &str = r#"
   symbol r{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), idem{}()]
   axiom{R} \implies{R}(
@@ -1432,6 +1456,12 @@ const IDEM_MEMBER: &str = r#"
 /// `{get, look}`, both members of `SortExp` in t401's scope at `SortId`, `get` but for its
 /// `anywhere{}()`). So the default refutes recording `congruence-apart`, and strict opens the
 /// row's point, as for disjoint root classes.
+///
+/// With `get` written without its functional axiom ([`GET_VALUE_PRODUCTION`]), t401's reason (2)
+/// for `get`'s term rests on kk:t491-anywhere-production-value's `is-value` (k-rust-a8's ruling
+/// of 2026-12-03): the default records it beside `congruence-apart`, strict stops at the row's
+/// point, and strict granted `congruence-apart` by name stops at `anywhere-production-value`;
+/// with the axiom written, that named run refutes on `congruence-apart` alone.
 ///
 /// The contrasts, each differing from the text in sentences added:
 /// - a sort below both `SortId` and `SortVal` ([`COMMON_LOWER_SORT`], SIMPLE's `Bottoms`): the
@@ -1479,12 +1509,97 @@ fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
         );
     }
 
+    // `get` with no written functional axiom (`GET_VALUE_PRODUCTION`): t401's reason (2) for
+    // `get`'s term is kk:t491-anywhere-production-value's `is-value`, so the refutation rests on
+    // it beside `congruence-apart`. Strict stops at the row's point; granted `congruence-apart`
+    // by name, it stops at kk:t491's, the one reading left that the decision needs.
+    let production_value = k_rust_backend::open_point::ParameterReading {
+        parameter: "anywhere-production-value",
+        reading: "is-value",
+    };
+    let unwritten = load(&simple_array_access(GET_VALUE_PRODUCTION));
+    assert!(
+        unwritten.load_readings().contains(&production_value),
+        "{:?}",
+        unwritten.load_readings()
+    );
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&unwritten)),
+        "{:?}",
+        matching(&unwritten)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&unwritten);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [production_value, crate::support::CONGRUENCE_APART]
+        );
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&unwritten);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::KORE_ANYWHERE_APART
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let stopped = matching(&unwritten);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::ANYWHERE_PRODUCTION_VALUE.into())
+        );
+        assert!(!scope.readings().contains(&production_value));
+    }
+    // The contrast with the written functional axiom, granted the same: it rests on
+    // `congruence-apart` alone, so the named run refutes, recording that reading only.
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let refuted = matching(&decided);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+
     for (name, added) in [
         ("common lower sort", COMMON_LOWER_SORT),
         ("collapse", COLLAPSE_LEFT),
         ("idem", IDEM_MEMBER),
     ] {
-        let contrast = load(&format!("{SIMPLE_ARRAY_ACCESS}{added}"));
+        let contrast = load(&format!(
+            "{}{added}",
+            simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
+        ));
         for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
             let scope = mode.map(ReadingScope::enter);
             let result = matching(&contrast);

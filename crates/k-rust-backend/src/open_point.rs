@@ -3562,6 +3562,40 @@ pub(crate) fn rests_on_congruence_apart() -> bool {
     answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
 }
 
+/// The readings an anywhere apartness rests on: [`CONGRUENCE_APART`], and, where
+/// `production_value`, kk:t491-anywhere-production-value's [`ANYWHERE_PRODUCTION_IS_VALUE`]
+/// beside it: an injection apart from a bounded class of anywhere side roots by
+/// kk:t401-inj-ctor-distinct's argument, which asks that each member's term have a value (its
+/// reason (2)), where some member is an anywhere production whose value no written sentence
+/// states (k-rust-a8's ruling of 2026-12-03; `term::ClassApartness`).
+pub(crate) fn anywhere_apart_readings(production_value: bool) -> &'static [ParameterReading] {
+    if production_value {
+        &[CONGRUENCE_APART, ANYWHERE_PRODUCTION_IS_VALUE]
+    } else {
+        &[CONGRUENCE_APART]
+    }
+}
+
+/// [`rests_on_congruence_apart`] where the apartness rests on [`anywhere_apart_readings`]: one
+/// answer at the row's point for both. Default mode records each; a strict run takes none and
+/// stops at `open(kore-anywhere-apart)`, or, granted `congruence-apart` by name, at
+/// `open(anywhere-production-value)` ([`halt_point`]); work no run answers with withholds.
+pub(crate) fn rests_on_anywhere_apart(production_value: bool) -> bool {
+    answer(
+        OpenPoint::KORE_ANYWHERE_APART,
+        anywhere_apart_readings(production_value),
+    ) == Answer::Read
+}
+
+/// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]).
+pub(crate) fn anywhere_apart_halt_point(production_value: bool) -> OpenPoint {
+    let readings = anywhere_apart_readings(production_value)
+        .iter()
+        .map(|reading| (OpenPoint::listed(reading), Some(reading.reading)))
+        .collect::<Vec<_>>();
+    halt_point_of(OpenPoint::KORE_ANYWHERE_APART, &readings)
+}
+
 /// [`value_count_answer`] where a decision outside a rewrite step's successor count asks it (a
 /// collection hook, unification, matching, simplification), counting an answer that took no
 /// reading with its point, which a hook's evaluation reads as a withheld decision of its own
@@ -4117,7 +4151,11 @@ enum EitherStand {
     Open(OpenPoints),
 }
 
-fn either_in(mode: ReadingMode, named: &NamedReadings, alternatives: &[Alternative]) -> EitherStand {
+fn either_in(
+    mode: ReadingMode,
+    named: &NamedReadings,
+    alternatives: &[Alternative],
+) -> EitherStand {
     let stands: Vec<NamedStand> = alternatives
         .iter()
         .map(|(_, _, readings)| named_stand(named, mode, readings))

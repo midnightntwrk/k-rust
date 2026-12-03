@@ -888,7 +888,24 @@ pub struct SymbolAttributes {
     /// 2026-12-03, Q3): those at which kk:t401-inj-ctor-distinct's argument holds of every member
     /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
     /// Empty for every other symbol, and until the definition's axioms are read.
-    pub(crate) class_apart_from_injections: Arc<BTreeSet<Sort>>,
+    pub(crate) class_apart_from_injections: Arc<ClassApartness>,
+}
+
+/// The source sorts at which an injection is apart from every term of a bounded class of
+/// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
+/// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
+/// and what the members' values rest on.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ClassApartness {
+    /// The sources at which kk:t401-inj-ctor-distinct's argument holds of every member, the
+    /// member's `anywhere{}()` set aside.
+    pub(crate) sources: BTreeSet<Sort>,
+    /// t401's reason (2) asks that a member's term at arguments that have values have one.
+    /// Where some member is a `value-production` head whose value no written sentence states
+    /// (no functional axiom, kk:t818 (4); no constructor), that value is
+    /// kk:t491-anywhere-production-value's `is-value` and nothing else (k-rust-a8's ruling of
+    /// 2026-12-03), so the apartness rests on that reading beside `congruence-apart`.
+    pub(crate) rests_on_production_value: bool,
 }
 
 /// Where a symbol stands among the roots of the sides of the definition's equations that carry

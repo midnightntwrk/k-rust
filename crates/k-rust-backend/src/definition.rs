@@ -1852,28 +1852,58 @@ fn anywhere_root_classes(
 /// class is `inj{S', S}(x)`. The decision rests on `congruence-apart` and on t401 together; t401's
 /// own scope is unchanged (`SymbolAttributes::apart_from_injections`). An unbounded class has
 /// no entry: there no apartness is drawn from `R` at all.
+///
+/// t401's reason (2) asks that a member's term at arguments that have values have one
+/// (k-rust-a8's ruling of 2026-12-03). Where a written sentence states it (a constructor, a
+/// total function, a written functional axiom: kk:t818-kore-anywhere-apart (4); the member owes
+/// no definedness), the decision rests on nothing more. Where the member is a
+/// `value-production` head whose value no written sentence states, its value is
+/// kk:t491-anywhere-production-value's `is-value` and nothing else, so the class's apartness
+/// rests on that reading too ([`crate::term::ClassApartness`]). A plain anywhere head (no
+/// `function{}()`, `functional{}()` or `value-production{}()`) states no value (kk:t490), and
+/// t491 does not reach it (e1's application of a8's Q3, 2026-12-03). A member whose one value
+/// rests on `functional{}()` alone (kk:t397's reading, not t491's), or one whose value nothing
+/// states, gives the class no source: the argument does not go through for it.
 fn anywhere_class_sources(
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     scope: &BTreeMap<Name, BTreeSet<Sort>>,
-) -> BTreeMap<u32, Arc<BTreeSet<Sort>>> {
-    let mut sources: BTreeMap<u32, BTreeSet<Sort>> = BTreeMap::new();
+    value_productions: &BTreeSet<Name>,
+) -> BTreeMap<u32, Arc<crate::term::ClassApartness>> {
+    let mut classes: BTreeMap<u32, crate::term::ClassApartness> = BTreeMap::new();
     for (name, symbol) in symbols {
-        let AnywhereRoots::Class { class, .. } = symbol.attributes.anywhere_roots else {
+        let attributes = &symbol.attributes;
+        let AnywhereRoots::Class { class, .. } = attributes.anywhere_roots else {
             continue;
         };
-        let own = scope.get(name).cloned().unwrap_or_default();
-        match sources.entry(class) {
+        let production_value = attributes.owes_definedness()
+            && !attributes.one_value_rests_on_functional_axiom()
+            && value_productions.contains(name);
+        // A function's terms may be those of any root, so t401 excludes it; the member is a
+        // function where kk:t818's scope reads one (`SymbolAttributes::written_function`).
+        let valued =
+            !attributes.written_function && (!attributes.owes_definedness() || production_value);
+        let own = if valued {
+            scope.get(name).cloned().unwrap_or_default()
+        } else {
+            BTreeSet::new()
+        };
+        match classes.entry(class) {
             std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(own);
+                entry.insert(crate::term::ClassApartness {
+                    sources: own,
+                    rests_on_production_value: production_value,
+                });
             }
             std::collections::btree_map::Entry::Occupied(mut entry) => {
-                entry.get_mut().retain(|sort| own.contains(sort));
+                let entry = entry.get_mut();
+                entry.sources.retain(|sort| own.contains(sort));
+                entry.rests_on_production_value |= production_value;
             }
         }
     }
-    sources
+    classes
         .into_iter()
-        .map(|(class, sorts)| (class, Arc::new(sorts)))
+        .map(|(class, apartness)| (class, Arc::new(apartness)))
         .collect()
 }
 
@@ -4816,6 +4846,18 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.unit_law = true;
             }
         }
+        // Before the classes' sources, which ask whether a member's one value rests on
+        // `functional{}()` alone (`anywhere_class_sources`).
+        for name in declared_with(KoreAttribute::Functional) {
+            if let Some(symbol) = symbols.get_mut(&name) {
+                if functional_attribute_alone(symbol, totals.contains(&name)) {
+                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+                }
+                if symbol.attributes.declares_constructor() {
+                    Arc::make_mut(symbol).attributes.functional_constructor = true;
+                }
+            }
+        }
         // Once each symbol's class is final, and before the sides' arguments are read: each
         // member of a bounded class carries the sources of the injections apart from the whole
         // class under `congruence-apart` (`SymbolAttributes::class_apart_from_injections`).
@@ -4827,12 +4869,15 @@ impl BackendDefinition {
                 &symbols,
                 &sort_graph,
                 // `anywhere{}()` set aside: under `congruence-apart` the anywhere equations are
-                // the only further source of equality, and the class accounts for them.
+                // the only further source of equality, and the class accounts for them. A
+                // written `function{}()` is read by the member's `written_function` instead
+                // (`anywhere_class_sources`), as kk:t818's scope reads it.
                 &T401_EXCLUDED
                     .into_iter()
-                    .filter(|key| *key != KoreAttribute::Anywhere)
+                    .filter(|key| !matches!(key, KoreAttribute::Anywhere | KoreAttribute::Function))
                     .collect::<Vec<_>>(),
             ),
+            &value_productions,
         );
         for symbol in symbols.values_mut() {
             if let AnywhereRoots::Class { class, .. } = symbol.attributes.anywhere_roots
@@ -4843,16 +4888,6 @@ impl BackendDefinition {
         }
         // Once each symbol's class and role are final: the sides' arguments are read by them.
         let anywhere_steps = anywhere_steps(&anywhere_equations, &symbols, &other_equation_heads);
-        for name in declared_with(KoreAttribute::Functional) {
-            if let Some(symbol) = symbols.get_mut(&name) {
-                if functional_attribute_alone(symbol, totals.contains(&name)) {
-                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
-                }
-                if symbol.attributes.declares_constructor() {
-                    Arc::make_mut(symbol).attributes.functional_constructor = true;
-                }
-            }
-        }
         let load_readings = load_readings(
             &value_productions,
             &totals,

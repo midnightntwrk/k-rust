@@ -1014,6 +1014,18 @@ impl HeadClash {
         Self { left, right }
     }
 
+    /// A free constructor's application against an anywhere production's whose root is not
+    /// fixed, in one bounded class of side roots, whose root forms are apart
+    /// ([`anywhere_forms_apart`]). The forms close over every step the class's anywhere
+    /// equations take, and no other equation heads a member of a bounded class, so no instance
+    /// of the production's term is another form: the refutation holds under kk:t818's
+    /// `congruence-apart` (with what [`anywhere_forms_apart`] says it rests on beside), asked
+    /// when the match concludes, and reads no rigidity of the production's normal forms.
+    #[must_use]
+    pub(crate) fn anywhere_forms(left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
     /// A clash between an application of an overloaded production and another root, in either
     /// order, where the overloaded side is not fixed under its reading. It holds only because an
     /// overloaded production has no equations besides its overload equations, which the backend
@@ -1719,7 +1731,7 @@ pub(crate) enum ArgumentRoots {
     /// the sources of the injections apart from every term of the class under
     /// `congruence-apart` (`SymbolAttributes::class_apart_from_injections`), the same for every
     /// member of one class.
-    Class(u32, Arc<std::collections::BTreeSet<super::Sort>>),
+    Class(u32, Arc<super::ClassApartness>),
     /// An application of a free constructor named by no overload attribute and at the root of
     /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
     /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
@@ -1777,12 +1789,22 @@ impl ArgumentRoots {
     /// subsort in `sorts`, neither a cell collection the other's instance meets, they share no
     /// value, as the matcher's injection comparison reads the order; any other pair of sources
     /// may meet.
-    pub(crate) fn may_meet(&self, other: &Self, sorts: &crate::matching::SortGraph) -> bool {
+    ///
+    /// `production_value` says whether a class whose members' values rest on
+    /// kk:t491-anywhere-production-value's `is-value` ([`super::ClassApartness`]) may be apart
+    /// from an injection; a caller that lets it records that reading where its decision needs it
+    /// ([`anywhere_forms_apart`]).
+    pub(crate) fn may_meet(
+        &self,
+        other: &Self,
+        sorts: &crate::matching::SortGraph,
+        production_value: bool,
+    ) -> bool {
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
             (Self::Injection(left, inner), Self::Injection(right, other_inner)) => {
                 if left == right {
-                    inner.may_meet(other_inner, sorts)
+                    inner.may_meet(other_inner, sorts, production_value)
                 } else {
                     sorts.meets_cell_collection(left, right)
                         || sorts.known_overlap(left, right) != Some(false)
@@ -1790,7 +1812,9 @@ impl ArgumentRoots {
             }
             (Self::Injection(source, _), Self::Class(_, apart))
             | (Self::Class(_, apart), Self::Injection(source, _)) => {
-                !apart.contains(source) || sorts.is_cell_collection_instance(source)
+                !apart.sources.contains(source)
+                    || (apart.rests_on_production_value && !production_value)
+                    || sorts.is_cell_collection_instance(source)
             }
             (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
             (left, right) => left == right,
@@ -1809,10 +1833,15 @@ pub(crate) enum SideArgument {
 impl SideArgument {
     /// Whether the side's argument may match a term of `roots`: a variable always does, a pattern
     /// where its roots may meet them ([`ArgumentRoots::may_meet`]).
-    fn admits(&self, roots: &ArgumentRoots, sorts: &crate::matching::SortGraph) -> bool {
+    fn admits(
+        &self,
+        roots: &ArgumentRoots,
+        sorts: &crate::matching::SortGraph,
+        production_value: bool,
+    ) -> bool {
         match self {
             Self::Variable(_) => true,
-            Self::Roots(own) => own.may_meet(roots, sorts),
+            Self::Roots(own) => own.may_meet(roots, sorts, production_value),
         }
     }
 }
@@ -1858,12 +1887,13 @@ impl AnywhereSteps {
     /// to is the other side's root with that side's arguments' roots, a variable the first side
     /// binds as a whole argument taking the roots of the form's argument there, any other
     /// variable any roots. `None` where nothing is known ([`Self`]) or the forms exceed
-    /// [`MOST_ROOT_FORMS`].
+    /// [`MOST_ROOT_FORMS`]. `production_value` is [`ArgumentRoots::may_meet`]'s.
     fn forms(
         &self,
         root: &super::Name,
         arguments: Vec<ArgumentRoots>,
         sorts: &crate::matching::SortGraph,
+        production_value: bool,
     ) -> Option<Vec<RootForm>> {
         let equations = self.0.as_deref()?;
         let mut forms: Vec<RootForm> = vec![(root.clone(), arguments)];
@@ -1880,7 +1910,7 @@ impl AnywhereSteps {
                             .arguments
                             .iter()
                             .zip(&roots)
-                            .all(|(side, roots)| side.admits(roots, sorts))
+                            .all(|(side, roots)| side.admits(roots, sorts, production_value))
                     {
                         continue;
                     }
@@ -1936,34 +1966,51 @@ impl AnywhereSteps {
 /// `array(L, _)[N]` (`array` is no `Id`) nor `V[N1, N2, Vs]` admits, and `lookup(L)`'s forms are
 /// `(lookup, ..)` and, through `lookup(L +Int N) = array(L, _)[N]`, `(_[_], {array}, ..)`, apart
 /// from the subject's at the first argument.
+///
+/// `None` where the forms are not known apart; `Some(rests_on_production_value)` where they are.
+/// They are compared first with no class whose members' values rest on
+/// kk:t491-anywhere-production-value's `is-value` apart from an injection
+/// ([`super::ClassApartness`]); only where that leaves them meeting are they compared again with
+/// such classes apart, and then the decision rests on that reading too (`Some(true)`), which the
+/// caller records beside `congruence-apart` (k-rust-a8's ruling of 2026-12-03). A narrower
+/// [`ArgumentRoots::may_meet`] only removes forms, so the first comparison deciding means the
+/// second would too, and the reading is asked only where the decision needs it.
 pub(crate) fn anywhere_forms_apart(
     left: &Term,
     right: &Term,
     steps: &AnywhereSteps,
     sorts: &crate::matching::SortGraph,
-) -> bool {
-    let Some((left, right)) = anywhere_pair_in_one_class(left, right) else {
-        return false;
-    };
-    let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
-        steps.forms(
-            &symbol.name,
-            arguments.iter().map(ArgumentRoots::of_term).collect(),
-            sorts,
-        )
-    };
-    let (Some(left), Some(right)) = (forms(left), forms(right)) else {
-        return false;
-    };
-    left.iter().all(|(left_head, left_roots)| {
-        right.iter().all(|(right_head, right_roots)| {
-            left_head != right_head
-                || left_roots
-                    .iter()
-                    .zip(right_roots)
-                    .any(|(left, right)| !left.may_meet(right, sorts))
+) -> Option<bool> {
+    let (left, right) = anywhere_pair_in_one_class(left, right)?;
+    let apart = |production_value: bool| {
+        let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
+            steps.forms(
+                &symbol.name,
+                arguments.iter().map(ArgumentRoots::of_term).collect(),
+                sorts,
+                production_value,
+            )
+        };
+        let (Some(left), Some(right)) = (forms(left), forms(right)) else {
+            return false;
+        };
+        left.iter().all(|(left_head, left_roots)| {
+            right.iter().all(|(right_head, right_roots)| {
+                left_head != right_head
+                    || left_roots
+                        .iter()
+                        .zip(right_roots)
+                        .any(|(left, right)| !left.may_meet(right, sorts, production_value))
+            })
         })
-    })
+    };
+    if apart(false) {
+        Some(false)
+    } else if apart(true) {
+        Some(true)
+    } else {
+        None
+    }
 }
 
 /// The argument roots of the root forms of `subject` ([`AnywhereSteps::forms`]) that an instance
@@ -1976,6 +2023,13 @@ pub(crate) fn anywhere_forms_apart(
 /// such instance, a term of the roots one of these forms gives there. A rule whose `requires`
 /// excludes every such instance does not apply (k-rust-a8's ruling Q1, 2026-12-02, restated
 /// 2026-12-03). `None` where the pair is not one in a bounded class or the closure is unknown.
+///
+/// No class whose members' values rest on kk:t491-anywhere-production-value's `is-value` is
+/// taken apart from an injection here ([`ArgumentRoots::may_meet`]'s `production_value`): the
+/// forms are a superset of those that reading would leave, so a `requires` that excludes them
+/// all excludes those too, and the exclusion rests on no reading of kk:t491. Where only the
+/// reading's narrower forms would be excluded, the rule is left undecided (a precision gap, not
+/// a silent pick).
 pub(crate) fn anywhere_related_forms(
     pattern: &Term,
     subject: &Term,
@@ -1988,6 +2042,7 @@ pub(crate) fn anywhere_related_forms(
         &subject.name,
         arguments.iter().map(ArgumentRoots::of_term).collect(),
         sorts,
+        false,
     )?;
     Some(
         forms
@@ -1998,7 +2053,7 @@ pub(crate) fn anywhere_related_forms(
                     && roots
                         .iter()
                         .zip(&own)
-                        .all(|(roots, own)| roots.may_meet(own, sorts))
+                        .all(|(roots, own)| roots.may_meet(own, sorts, false))
             })
             .map(|(_, roots)| roots)
             .collect(),
