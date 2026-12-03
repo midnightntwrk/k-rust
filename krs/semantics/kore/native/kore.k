@@ -4588,6 +4588,16 @@ module KORE-NATIVE
   rule finPlainCtor(_, _, _, _) => false [owise]
   rule finPlainDecl(Fu, At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _)) => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu
   rule finPlainDecl(_, _, _) => false [owise]
+  // Coupling (k-rust-a8, 2026-12-03 18:40, PINSTANCE; 20:05, CTORNJ). finPlainSort admits only a
+  // sort with no sort argument, and every over-count consultation reads it first (njOnlyGens,
+  // wtCountOk, finPlainDecl). That is what lets njNoOther, wtNoOther and njInjAt compare a
+  // symbol's declared result with S (cycResIs, finVarResult) rather than at the instance: an
+  // instance of a declared result written with arguments, P{W}, is never argument-free, so no
+  // such symbol is at S. If finPlainSort is ever widened to sorts with arguments, njNoOther,
+  // wtNoOther and njInjAt must compare at the instance in the same change, with a control and a
+  // mutant. The instance-aware form of rule [ctorprem4-nojunk-omits-ctor-bears]
+  // ([ctornj-nojunk-at-instance]) and its control c4383, kept by KRS (gaps/CTORNJ:
+  // fix-uncommitted.diff, control-c4383.patch), go into that same change.
   rule finPlainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
   rule finPlainSort(_, _) => false [owise]
   rule finPlainAttrs(.List) => true
@@ -6147,6 +6157,7 @@ module KORE-NATIVE
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
                  | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
   syntax Set ::= wholeNoModel(Ctx, List, List, Map, Map)        [function, total, symbol(wholeNoModel)]   // context, stated, rules, attributes, symbols
+               | wholeUnion(List)                               [function, total, symbol(wholeUnion)]   // the checks' Sets, one ListItem each
                | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
                | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
                | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
@@ -6161,27 +6172,39 @@ module KORE-NATIVE
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
        <wholeOpen> _ => wtOpenOf(Cx) </wholeOpen>
-  // Every check, each by its own rule; their order here is the order of the comments below and
-  // carries no meaning.
+  // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
+  // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
+  // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
+  // their order carries no meaning. To add a check, add one line ListItem(<its Set>) beside the
+  // related check, not at the end, so that two lanes adding checks touch different lines.
   rule [nomodelset-whole-checks]: wholeNoModel(Cx, St:List, Hs:List, At:Map, Sy:Map)
-    => wholeJoin(wholeIf(emptyAxiomIn(St), emptyAxiomEntry()),
-       wholeJoin(wholeIf(svEmptyNoModel(cxFa(Cx), St, Hs), svEmptyEntry()),
-       wholeJoin(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy),
-       wholeJoin(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()),
-       wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),
-       wholeJoin(wholeIf(iteFalseText(St, At, Sy), hookEqValues()),
-       wholeJoin(wholeIf(hbVoidText(Cx), setOverlapEntry()),
-       wholeJoin(wholeIf(hbDivText(Cx), intDivEntry()),
-       wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
-       wholeJoin(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()),
-       wholeJoin(wholeIf(finNoModel(cxFa(Cx)), finCarrierEntry()),
-       wholeJoin(wholeIf(finOddNoModel(cxFa(Cx)), finCarrierEntry()),
-       wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
-       wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
-       wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-       wholeJoin(wholeIf(cbNoModel(Sy, St), cbBoundEntry()),
-       wholeJoin(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()),
-                 wholeJoin(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()), wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen())))))))))))))))))))
+    => wholeUnion(
+         ListItem(wholeIf(emptyAxiomIn(St), emptyAxiomEntry()))
+         ListItem(wholeIf(svEmptyNoModel(cxFa(Cx), St, Hs), svEmptyEntry()))
+         ListItem(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy))
+         ListItem(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()))
+         ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
+         ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
+         ListItem(wholeIf(hbVoidText(Cx), setOverlapEntry()))
+         ListItem(wholeIf(hbDivText(Cx), intDivEntry()))
+         ListItem(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()))
+         ListItem(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()))
+         ListItem(wholeIf(finNoModel(cxFa(Cx)), finCarrierEntry()))
+         ListItem(wholeIf(finOddNoModel(cxFa(Cx)), finCarrierEntry()))
+         ListItem(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()))
+         ListItem(wholeIf(finMint(cxFa(Cx)), finMintEntry()))
+         ListItem(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()))
+         ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
+         ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
+         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
+         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         .List
+       )
+  // The fold: each item once, in one walk of the List, as the nested chain read each operand
+  // once. No [owise] skip: an item that does not reduce to a Set leaves the fold stuck, as it
+  // left the chain.
+  rule [nomodelset-whole-fold-end]: wholeUnion(.List) => .Set
+  rule [nomodelset-whole-fold]: wholeUnion(ListItem(A:Set) L:List) => wholeJoin(A, wholeUnion(L))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -8555,7 +8578,11 @@ module KORE-NATIVE
   //     no three are pairwise apart, and an equation may fold a generator's image). So no count is
   //     computed here. What kore.k establishes is the case where no count can exceed the supply
   //     because the need is made of the supply: every symbol whose result sort is S is a
-  //     generator of the sentence (no other symbol, and no parametric one but inj, can be at S),
+  //     generator of the sentence (no other symbol, and no parametric one but inj, can be at S:
+  //     finPlainSort below is the reason. It admits only an S with no sort argument, and an
+  //     instance of a declared result written with arguments, P{W}, is never argument-free, so a
+  //     symbol is at S only where its declared result is S itself (cycResIs) or a bare sort
+  //     parameter (finVarResult, which njNoOther fails but at inj); k-rust-a8, 2026-12-03 18:40),
   //     no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18:
   //     no injected element), and S carries neither hook{}() nor hasDomainValues{}()
   //     (finPlainSort: no domain value, and no carrier a hook fixes). Then every element a read
@@ -8602,8 +8629,13 @@ module KORE-NATIVE
   //     CONDNFINJ the sentence was set aside there and the split answered a value at a text with
   //     no model). The generators' carrier is a carrier for S only where every symbol a read
   //     sentence applies at S is among the generators, so the set-aside fails wherever a read
-  //     sentence injects into S. Every parametric-result symbol but inj fails njNoOther already, so
-  //     the test is inj's in effect; it is written over every such symbol, the declaration's
+  //     sentence injects into S. Every symbol whose declared result is a bare sort parameter but
+  //     inj fails njNoOther already (finVarResult), and one whose declared result is written with
+  //     arguments, P{W}, is never at S here: njReadsAt is read only beside njOnlyGens (or, in the
+  //     whole-text check, after wtCountOk), each of which opens with finPlainSort, and finPlainSort
+  //     admits only an S with no sort argument, and an instance of P{W} never is one
+  //     (finPlainSort is the reason, not njNoOther's declared comparison; k-rust-a8, 2026-12-03
+  //     18:40). So the test is inj's in effect; it is written over every bare-parameter symbol, the declaration's
   //     result read at the instance (instResult), and needs no attribute.
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
