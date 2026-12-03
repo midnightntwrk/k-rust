@@ -69,6 +69,10 @@ endmodule
 /// Applications of `total` hooks this backend has no evaluator for (`expFloat`) and of a partial
 /// one (`logFloat`), discarded (`unused`, `branch`, `partial`), decided over (`decide`) or kept in
 /// the final configuration (`used`). `i` and `fl` hide the constants from the constant folder.
+/// The partial application is at binary32, `logFloat(2.0f)`, which no entry rules
+/// (kk:t824-float-log-tan-asin-acos-operands (9)), so its definedness stays unknown: at binary64
+/// `logFloat(2.0)` has a value by row float-transcendental-rounding (moved, cause lane
+/// FLOAT-STATED).
 pub const NO_EVALUATOR: &str = r#"
 module NOEVAL
   imports INT
@@ -86,7 +90,7 @@ module NOEVAL
   rule <k> branch => r(#if i(1) ==Int i(1) #then 7 #else Float2Int(expFloat(fl(1.0))) #fi) </k>
   rule <k> used => r(expFloat(fl(1.0))) </k>
   rule <k> decide => f(expFloat(fl(1.0))) </k>
-  rule <k> partial => r(false andBool (Float2Int(logFloat(fl(2.0))) ==Int 0)) </k>
+  rule <k> partial => r(false andBool (Float2Int(logFloat(fl(2.0f))) ==Int 0)) </k>
   rule <k> f(X) => r(pos) </k> requires X >Float 0.0
   rule <k> f(X) => r(nonpos) </k> requires X <=Float 0.0
 endmodule

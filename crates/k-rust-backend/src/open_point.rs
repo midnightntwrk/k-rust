@@ -556,6 +556,16 @@ open_points! {
     /// declared a function alone.
     pub const FLOAT_EXP_SIN_COS_ATAN_ROUNDING: Self = Self::at("float-exp-sin-cos-atan-rounding");
 
+    /// kk:t824-float-log-tan-asin-acos-operands, (4)'s point: `logFloat`, `tanFloat`,
+    /// `asinFloat` and `acosFloat` at a finite binary64 operand where the function has a real
+    /// value that is not 0, which is irrational and so the value of no datum (`builtin::float`).
+    /// The registry decides the row's default [`NEAREST_EVEN`], the datum nearest that value,
+    /// which krust has no evaluator for: a default-mode run records it and leaves the
+    /// application unevaluated, defined, as the unsupported hook
+    /// (`builtin::UnsupportedHookReason::ValueUncomputed`); `unnamed-or-none` gives some value
+    /// or none.
+    pub const FLOAT_TRANSCENDENTAL_ROUNDING: Self = Self::at("float-transcendental-rounding");
+
     /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
     /// asked at two finite operands of one format, not negative and not both zero, whose angle
     /// differs between the two orders (`builtin::float`). The registry decides the row's default
@@ -1550,6 +1560,9 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 /// - float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan): `expFloat`, `sinFloat`,
 ///   `cosFloat` and `atanFloat` at a finite nonzero operand are the datum of its format nearest
 ///   the irrational real value;
+/// - float-transcendental-rounding (kk:t824-float-log-tan-asin-acos-operands): `logFloat`,
+///   `tanFloat`, `asinFloat` and `acosFloat` at a finite binary64 operand whose real value is
+///   irrational are the datum of binary64 nearest it;
 /// - float-atan2-irrational-rounding (kk:t532-float-atan2, point irrational-angle): `atan2Float`
 ///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
@@ -1559,10 +1572,12 @@ pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 #[cfg(test)]
 pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
-/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
-/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
-#[cfg(test)]
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`, the first
+/// operand the ordinate (`builtin::float`, `beside_a_zero` and the evaluator's coordinates).
 pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t532-float-atan2's reading `abscissa-first`, of atan2-argument-order: `atan2Float(X, Y)`
+/// is the angle of the point `(X, Y)`, the first operand the abscissa.
+pub(crate) const ABSCISSA_FIRST: &str = "abscissa-first";
 /// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
 /// four has the one value its total declaration gives, which no sentence names.
 pub(crate) const UNNAMED: &str = "unnamed";
@@ -4128,7 +4143,11 @@ enum EitherStand {
     Open(OpenPoints),
 }
 
-fn either_in(mode: ReadingMode, named: &NamedReadings, alternatives: &[Alternative]) -> EitherStand {
+fn either_in(
+    mode: ReadingMode,
+    named: &NamedReadings,
+    alternatives: &[Alternative],
+) -> EitherStand {
     let stands: Vec<NamedStand> = alternatives
         .iter()
         .map(|(_, _, readings)| named_stand(named, mode, readings))
