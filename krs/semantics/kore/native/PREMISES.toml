@@ -427,6 +427,7 @@ t790-by-kywd-taken = ["defaults"]
 t790-rest-taken = ["defaults"]
 t495-rest-taken = ["defaults"]
 t495-one-treatment-taken = ["defaults"]
+t495-closed-sort-taken = ["defaults"]
 t790-by-kywd-taken-range = ["defaults"]
 t790-rest-taken-range = ["defaults"]
 t790-by-kywd-taken-json = ["defaults"]
@@ -920,6 +921,8 @@ t34-set-values-order-taken = ["hooks"]
 # kk:t30-hooks-strict, kk:t340-hook-eq-values).
 t336-ite-sentence-unchecked-taken = ["hooks"]
 t336-ite-untaken-branch-unguarded = ["hooks"]
+# T30: an absence carried through any application names kk:t30-hooks-strict beside its source's entry.
+t30-strict-carry-unnamed = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -1108,6 +1111,17 @@ unstg4-key-ask-unasked = ["collections"]
 unstg4-meet-held-unread = ["ends"]
 unstg4-meet-cut-unread = ["ends"]
 unstg4-inj-head-unsplit = ["ends"]
+# UNSTG5: SPLITGATE2 loosened to the denotation test (k-rust-a8, 2026-12-02): a constructor
+# equation whose premise asks a free function symbol is read by the gate; dropping the gate's test
+# entirely splits where an unread sentence leaves the text no model (kk:t192-sort-no-constructor).
+unstg5-free-premise-gated = ["ends"]
+unstg5-split-gate-dropped = ["ends"]
+# UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
+# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
+unstg6-meet-key-asks-ticket = ["collections"]
+# UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
+# the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
+unstg7-meet-pair-whole-unnamed = ["kequal"]
 # C446: an axiom \top{R}() read (it states nothing: every structure satisfies it), not held unread
 # by the split gate.
 c446-top-axiom-unread = ["ml-meaning"]
@@ -1130,6 +1144,9 @@ wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
 njparam-nojunk-onevalue-inst-dropped = ["ends"]
 wtcount-onto-unread = ["ends"]
+count2-free-dropped = ["ends"]
+count2-ite-dropped = ["ends"]
+count2-alias-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
 forcedeq-pigeonhole-dropped = ["ml-meaning"]
@@ -1148,3 +1165,10 @@ t527-hooked-text-named = ["hooks"]
 t207-hook-at-declared-sort-element-range-unread = ["ends"]
 t207-element-range-any-value-sort-taken = ["hooks"]
 t207-element-range-any-injection-taken = ["hooks"]
+# MUTFLOAT (kore.k section 15, fGapNan, fPart; FLOATREST, fExpoAt): t837's nan-no-value at ^Float,
+# t824's unnamed-or-none at fPart's unread rounding, t825's field and exponent-leading-bit at a
+# subnormal datum, each against its entry's decided default.
+t837-nan-no-value-taken-pow = ["defaults"]
+t824-unnamed-or-none-taken = ["defaults"]
+t825-field-taken = ["defaults"]
+t825-exponent-leading-bit-taken = ["defaults"]
