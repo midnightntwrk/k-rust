@@ -17,6 +17,11 @@
 //!   `0 <= X < N`, `0 <<Int Y = 0` where `Y >= 0`, ...: [`super::conditional_value_law_holds`],
 //!   its table `CONDITIONAL_VALUE_LAWS`), whose premise the integer readers show from `R`, holds
 //!   at every valuation at which `R` does.
+//! - **A value law at every argument.** An equation of the form of a hook's value law that is
+//!   no algebraic law (`#logToFile(N, V) = .K`, kk:t740-io-logtofile-trace-unit;
+//!   `c *Int K ==Int c *Int K' = K ==Int K'` for a literal `c` other than 0,
+//!   kk:t237-hook-eq-owed: [`super::hook_value_law_holds`], its table `HOOK_VALUE_LAWS`) holds at
+//!   every valuation, whatever `R` narrows.
 //! - **The Bool carrier.** A sort hooked `BOOL.Bool` has exactly two elements, `true` and `false`
 //!   (kk:t405-hook-attribute D). An unconditional equation whose variables are all of such sorts
 //!   holds exactly where it holds at each of the finitely many valuations at those two literals;
@@ -55,8 +60,8 @@ use k_rust_kore::kore::ast::Pattern;
 use num_bigint::BigInt;
 
 use super::{
-    HOOK_VARIABLES, conditional_value_law_holds, ground_value, hook_literals, hooked_law_holds,
-    hooked_sentence_false,
+    HOOK_VARIABLES, conditional_value_law_holds, ground_value, hook_literals, hook_value_law_holds,
+    hooked_law_holds, hooked_sentence_false,
 };
 
 /// What krust reads of a simplification equation at a hooked symbol.
@@ -113,6 +118,11 @@ pub(super) fn decide(
     // A value law of the hook's operation holds wherever its premise does, so the equation holds
     // at every valuation at which `requires` implies that premise.
     if conditional_value_law_holds(loaded, sort_parameters, requires, &left, &right).is_some() {
+        return NeverPaired::Holds;
+    }
+    // A value law of the head's hook that holds at every argument (`IO.log`'s `.K`, `INT.mul`'s
+    // cancellation by a non-zero literal), whatever `requires` narrows.
+    if hook_value_law_holds(loaded, &left, &right).is_some() {
         return NeverPaired::Holds;
     }
     if !matches!(requires, Pattern::Top { .. }) {
