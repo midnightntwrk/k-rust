@@ -3589,14 +3589,16 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             // `hook-carries` it has one and `go` applies, under the other reading it may have
             // none, and rule-blocks-with-undefined-result then decides the step. The step stops
             // at `go()` naming both points (re-recorded, a8 Q61; was
-            // rule-blocks-with-undefined-result alone, a8 Q50).
+            // rule-blocks-with-undefined-result alone, a8 Q50), jointly and so conditionally:
+            // the second only where the first is not `hook-carries` (re-recorded from
+            // alternatives, a8 2026-12-04).
             let expected = if operand_readings.is_empty() {
                 ended_at(unevaluated, ReadingMode::Strict, &[])
             } else {
                 (
                     printed(initial),
                     vec![],
-                    OpenPoints::of([
+                    OpenPoints::joint([
                         OpenPoint::HOOK_AT_DECLARED_SORT,
                         OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
                     ]),
@@ -7666,7 +7668,7 @@ mod cell_set_overlap {
                 printed(&definition, &two(1, 2)),
                 vec![],
                 Halt::Open(
-                    k_rust_backend::open_point::OpenPoints::of([
+                    k_rust_backend::open_point::OpenPoints::joint([
                         OpenPoint::HOOK_AT_DECLARED_SORT,
                         OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
                     ])
@@ -7675,10 +7677,25 @@ mod cell_set_overlap {
             )]
         );
         // rule-blocks-with-undefined-result bears only under hook-at-declared-sort's reading
-        // other than `hook-carries`: the stop lists hook-at-declared-sort first (a8, 2026-12-04).
+        // other than `hook-carries`: the stop lists hook-at-declared-sort first (a8, 2026-12-04),
+        // and is conditional, not alternatives (re-recorded from alternatives, a8 2026-12-04):
+        // the step needs hook-at-declared-sort, and rule-blocks-with-undefined-result only where
+        // hook-at-declared-sort is not `hook-carries`.
         let [(_, _, Halt::Open(points))] = strict.as_slice() else {
             unreachable!("asserted above")
         };
+        assert_eq!(
+            points.kind(),
+            Some(k_rust_backend::open_point::OpenPointsKind::Conditional)
+        );
+        assert_eq!(
+            points.conditions().collect::<Vec<_>>(),
+            [(
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                OpenPoint::HOOK_AT_DECLARED_SORT,
+                "hook-carries"
+            )]
+        );
         assert_eq!(
             points.iter().collect::<Vec<_>>(),
             [
@@ -7988,7 +8005,8 @@ mod set_overlap_readings {
                 vec![],
                 Some((
                     "mk-i".to_owned(),
-                    k_rust_backend::open_point::OpenPoints::of([
+                    // Joint, and so conditional (re-recorded from alternatives, a8 2026-12-04).
+                    k_rust_backend::open_point::OpenPoints::joint([
                         POINT,
                         OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
                     ])
@@ -8419,7 +8437,8 @@ mod set_overlap_readings {
                 &k_rust_backend::smt::NoSolver,
             ))
         };
-        let both = k_rust_backend::open_point::OpenPoints::of([
+        // Joint, and so conditional (re-recorded from alternatives, a8 2026-12-04).
+        let both = k_rust_backend::open_point::OpenPoints::joint([
             POINT,
             OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
         ])

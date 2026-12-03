@@ -631,11 +631,32 @@ impl Display for BuiltinError {
 /// reading of it (`open(<point>)`); at alternatives, all of them together, since the answer
 /// there parts only if every one takes another reading than the one that restores it
 /// (`open_point::answer_either`); at a joint stop, every one of them, since the step needs a
-/// reading of each (`OpenPoints::joint`). The halt is open at the set.
+/// reading of each (`OpenPoints::joint`); at a conditional one, those it needs outright, and
+/// each other one where the point it bears under takes another reading than the one named
+/// (`OpenPoints::conditions`), so that it reads neither as alternatives nor as needing every
+/// one. The halt is open at the set.
 fn open_halt(points: crate::open_point::OpenPoints) -> String {
+    use crate::open_point::OpenPointsKind;
     match points.single() {
         Some(point) => {
             format!("{point}, taking no reading of it (open-point halt open({point}))")
+        }
+        None if points.kind() == Some(OpenPointsKind::Conditional) => {
+            let outright = points
+                .needed_outright()
+                .map(|point| point.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let conditions: String = points
+                .conditions()
+                .map(|(dependent, under, reading)| {
+                    format!("; and {dependent} where {under} is not {reading}")
+                })
+                .collect();
+            format!(
+                "{points} (the step needs {outright}{conditions}), taking no reading of any \
+                 (open-point halt open({points}))"
+            )
         }
         None if points.is_joint() => format!(
             "every one of {points} (the step needs a reading of each, and a reading of some \
@@ -650,11 +671,16 @@ fn open_halt(points: crate::open_point::OpenPoints) -> String {
 
 /// What an evaluation that stopped at a step depending on `points` met there: at one point, what
 /// that point is; at alternatives, the step whose successors depend on them; at a joint stop,
-/// the step that needs each. The arms name the point constants, so a renamed row fails the build
+/// the step that needs each; at a conditional one, the step that needs some only under some
+/// readings of another. The arms name the point constants, so a renamed row fails the build
 /// here too.
 fn open_point_what(points: crate::open_point::OpenPoints) -> &'static str {
     use crate::open_point::OpenPoint;
     let Some(point) = points.single() else {
+        if points.kind() == Some(crate::open_point::OpenPointsKind::Conditional) {
+            return "a step that needs some of the parameters only under some readings of \
+                    another";
+        }
         if points.is_joint() {
             return "a step that needs a reading of each of the parameters";
         }
@@ -986,5 +1012,40 @@ impl Display for IncompleteSearch {
             state.depth,
             Printer::pretty(100).print_pattern(&externalize::constrained_pattern(&state.pattern))
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{open_halt, open_point_what};
+    use crate::open_point::{OpenPoint, OpenPoints};
+
+    /// A conditional stop's text says what the step needs outright and under which reading it
+    /// needs the other point, and reads neither as alternatives ("together ... every one of them
+    /// takes another reading") nor as needing every one; the same points as alternatives, and a
+    /// joint stop at points neither bears under, keep their own texts (contrast).
+    #[test]
+    fn a_conditional_stop_says_under_which_reading_it_needs_its_dependent_point() {
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let conditional = open_halt(OpenPoints::joint([hook, blocks]).unwrap());
+        assert!(
+            conditional.contains(
+                "needs hook-at-declared-sort; and rule-blocks-with-undefined-result where \
+                 hook-at-declared-sort is not hook-carries"
+            ),
+            "{conditional}"
+        );
+        assert!(!conditional.contains("together") && !conditional.contains("every one"));
+        assert_eq!(
+            open_point_what(OpenPoints::joint([hook, blocks]).unwrap()),
+            "a step that needs some of the parameters only under some readings of another"
+        );
+        let alternatives = open_halt(OpenPoints::of([hook, blocks]).unwrap());
+        assert!(alternatives.contains("together"), "{alternatives}");
+        assert!(!alternatives.contains("where hook-at-declared-sort is not"));
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let joint = open_halt(OpenPoints::joint([signedness, blocks]).unwrap());
+        assert!(joint.starts_with("every one of"), "{joint}");
     }
 }

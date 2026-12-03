@@ -1386,6 +1386,7 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::WithdrawnStartStop {
             parameter,
             parameters,
+            ..
         } => {
             let names = parameter
                 .iter()

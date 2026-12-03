@@ -943,9 +943,11 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
 /// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
 /// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
 /// every reading is decided. A reading of a parameter no registry row holds names no point and
-/// is left out: [`reading_id`] refuses the result that carries it before.
+/// is left out: [`reading_id`] refuses the result that carries it before. The set is joint
+/// (`OpenPoints::joint`): the path took every one of the readings, so its end is reached under
+/// all of them together, and a reading of one alone does not give it.
 fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
-    k_rust_backend::open_point::OpenPoints::of(
+    k_rust_backend::open_point::OpenPoints::joint(
         readings
             .iter()
             .filter(|reading| !reading_decided(reading))
@@ -1048,6 +1050,7 @@ impl AdaptedLeaf {
                     Some(SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind: k_rust::backend::OpenPointsKindOutput::of(points),
                         rule: None,
                         term: None,
                         at: None,

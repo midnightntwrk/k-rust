@@ -824,9 +824,11 @@ impl std::fmt::Display for OpenPoint {
     }
 }
 
-/// Pairs `(dependent, under)` of points where, at a stop open at both, `dependent` bears only
-/// under a reading of `under`: the stop lists `under` first ([`OpenPoints::iter`]), and a caller
-/// that names one point of the stop names `under` ([`OpenPoints::first`]).
+/// Triples `(dependent, under, reading)` of points and a reading of `under` where, at a stop open
+/// at both points, `dependent` bears only where `under` takes another reading than `reading`: the
+/// stop lists `under` first ([`OpenPoints::iter`]), a caller that names one point of the stop
+/// names `under` ([`OpenPoints::first`]), and a joint stop at both is conditional
+/// ([`OpenPointsKind::Conditional`]).
 ///
 /// - rule-blocks-with-undefined-result under hook-at-declared-sort: a step stops at both where
 ///   the right-hand side's definedness is the opaque `\ceil` of a set whose value rests on the
@@ -834,10 +836,25 @@ impl std::fmt::Display for OpenPoint {
 ///   is defined and the rule applies; only under the other reading may it have no value, and only
 ///   there does kk:t03-applied-rule-blocks decide whether the application blocks the larger
 ///   priority numbers (a8 Q61, 2026-12-04; `rewrite::step`'s `blocking_answer`).
-const BEARS_UNDER: &[(OpenPoint, OpenPoint)] = &[(
+const BEARS_UNDER: &[(OpenPoint, OpenPoint, &str)] = &[(
     OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
     OpenPoint::HOOK_AT_DECLARED_SORT,
+    HOOK_CARRIES,
 )];
+
+/// How a stop open at several points rests on them ([`OpenPoints::kind`]); a stop at one point
+/// has none.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum OpenPointsKind {
+    /// A reading of any one of the points suffices ([`OpenPoints::of`], [`answer_either`]).
+    Alternatives,
+    /// The step needs a reading of every one of the points ([`OpenPoints::joint`]).
+    Joint,
+    /// The step needs a reading of some of the points outright and of each other one only where
+    /// a point it bears under takes another reading than a named one ([`OpenPoints::conditions`]):
+    /// a joint stop at a point and at one that bears under it ([`BEARS_UNDER`]).
+    Conditional,
+}
 
 /// The rows a set of points ranges over: those of [`PARAMETERS`], then those of
 /// [`FRONTEND_PARAMETERS`] ([`OpenPoint::listed`]).
@@ -855,7 +872,8 @@ const POINT_WORDS: usize = POINT_ROWS.div_ceil(64);
 ///   reading than the one that restores it ([`answer_either`]), so a reading of any one suffices
 ///   and no single point is what the answer is open at;
 /// - a joint stop ([`Self::joint`]): the step needs a reading of every one of them, and a
-///   reading of some alone leaves it open.
+///   reading of some alone leaves it open; it is conditional where one of them bears only under
+///   some readings of another ([`Self::kind`], [`Self::conditions`]).
 ///
 /// A stop at one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's, and
 /// which is neither.
@@ -924,6 +942,45 @@ impl OpenPoints {
         self.joint
     }
 
+    /// How the stop rests on its points: `None` for a set of one; alternatives where a reading of
+    /// any one suffices; at a joint stop, conditional where a point of it bears under another of
+    /// it ([`Self::conditions`]), so that the step needs it only under some readings of that
+    /// other, and joint otherwise.
+    #[must_use]
+    pub fn kind(self) -> Option<OpenPointsKind> {
+        if self.single().is_some() {
+            None
+        } else if !self.joint {
+            Some(OpenPointsKind::Alternatives)
+        } else if self.conditions().next().is_some() {
+            Some(OpenPointsKind::Conditional)
+        } else {
+            Some(OpenPointsKind::Joint)
+        }
+    }
+
+    /// The conditions of a joint stop, each `(dependent, under, reading)`: the step needs a
+    /// reading of `dependent` only where `under` takes another reading than `reading`
+    /// ([`BEARS_UNDER`]), both points of the set. None at alternatives, where no point is needed.
+    pub fn conditions(self) -> impl Iterator<Item = (OpenPoint, OpenPoint, &'static str)> {
+        BEARS_UNDER
+            .iter()
+            .copied()
+            .filter(move |&(dependent, under, _)| {
+                self.joint && dependent != under && self.contains(dependent) && self.contains(under)
+            })
+    }
+
+    /// The points of a joint stop the step needs a reading of outright, in the set's order
+    /// ([`Self::iter`]): those no condition qualifies ([`Self::conditions`]).
+    pub fn needed_outright(self) -> impl Iterator<Item = OpenPoint> {
+        self.iter().filter(move |&point| {
+            !self
+                .conditions()
+                .any(|(dependent, _, _)| dependent == point)
+        })
+    }
+
     /// Whether `point` is one of the set.
     #[must_use]
     pub fn contains(self, point: OpenPoint) -> bool {
@@ -946,7 +1003,7 @@ impl OpenPoints {
             let next = left
                 .iter()
                 .position(|&point| {
-                    !BEARS_UNDER.iter().any(|&(dependent, under)| {
+                    !BEARS_UNDER.iter().any(|&(dependent, under, _)| {
                         dependent == point && under != point && left.contains(&under)
                     })
                 })
@@ -6789,6 +6846,32 @@ mod tests {
         assert_eq!(OpenPoints::joint([]), None);
     }
 
+    /// [`OpenPoints::kind`]: a joint stop at a point and at one that bears under it
+    /// ([`BEARS_UNDER`]) is conditional, needing the first outright and the second only where the
+    /// first takes another reading than `hook-carries`; the same points as alternatives stay
+    /// alternatives, with no condition. A joint stop at points neither bears under is joint
+    /// (contrast), and a set of one has no kind.
+    #[test]
+    fn a_joint_stop_at_a_point_and_one_bearing_under_it_is_conditional() {
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let conditional = OpenPoints::joint([blocks, hook]).unwrap();
+        assert_eq!(conditional.kind(), Some(OpenPointsKind::Conditional));
+        assert_eq!(
+            conditional.conditions().collect::<Vec<_>>(),
+            [(blocks, hook, HOOK_CARRIES)]
+        );
+        assert_eq!(conditional.needed_outright().collect::<Vec<_>>(), [hook]);
+        let alternatives = OpenPoints::of([blocks, hook]).unwrap();
+        assert_eq!(alternatives.kind(), Some(OpenPointsKind::Alternatives));
+        assert_eq!(alternatives.conditions().count(), 0);
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let joint = OpenPoints::joint([signedness, blocks]).unwrap();
+        assert_eq!(joint.kind(), Some(OpenPointsKind::Joint));
+        assert_eq!(joint.needed_outright().count(), 2);
+        assert_eq!(OpenPoints::from(hook).kind(), None);
+    }
+
     /// [`PendingReads::stop_jointly`]: work done provisionally that asked two points stops a
     /// strict run once, at the joint set of both, recording nothing. A default run does not stop there and takes both by
     /// [`PendingReads::record`]; work that takes no reading neither stops nor records.
@@ -6881,10 +6964,14 @@ mod tests {
     /// points is listed whole, each pair in its order.
     #[test]
     fn bears_under_has_no_cycle() {
-        let all = OpenPoints::of(BEARS_UNDER.iter().flat_map(|&(a, b)| [a, b])).unwrap();
+        let all = OpenPoints::of(BEARS_UNDER.iter().flat_map(|&(a, b, _)| [a, b])).unwrap();
         let listed: Vec<OpenPoint> = all.iter().collect();
         assert_eq!(listed.len(), all.iter().count());
-        for &(dependent, under) in BEARS_UNDER {
+        for &(dependent, under, reading) in BEARS_UNDER {
+            assert!(
+                under.parameter().readings.contains(&reading),
+                "{reading} is a reading of {under}"
+            );
             let at = |point| listed.iter().position(|&p| p == point).unwrap();
             assert!(at(under) < at(dependent), "{under} before {dependent}");
         }
