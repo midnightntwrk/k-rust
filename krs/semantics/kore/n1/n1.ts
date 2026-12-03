@@ -1027,8 +1027,11 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
     // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
     // its entry before its first `#` or `/`. An entry with no [[reading]] owes no mutant; one with
-    // readings the baseline does not hold has no record.
-    const COVERED = new Set(['covered-by-default', 'covered-by-mutant', 'covered-with-recorded', 'recorded-no-mutation', 'equivalent', 'distinguishing-control'])
+    // readings the baseline does not hold has no record. Covered asks whether the reading's flip is
+    // killed (a8, 2026-12-03): a frontend id's krs test kills it where it asserts krs's outcome under
+    // the registry's decided reading (covered-by-krs-case) or where the hypotheses differ
+    // (distinguishing-control).
+    const COVERED = new Set(['covered-by-default', 'covered-by-mutant', 'covered-with-recorded', 'covered-by-krs-case', 'recorded-no-mutation', 'equivalent', 'distinguishing-control'])
     const baseline = readToml<{ reading: Record<string, { status: string }> }>(join(PACKAGE, 'native', 'READINGS-BASELINE.toml'))
     const readingsOf = new Map<string, { id: string; status: string }[]>()
     for (const [id, v] of Object.entries(baseline.reading)) {
