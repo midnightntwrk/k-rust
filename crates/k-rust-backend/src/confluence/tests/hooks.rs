@@ -185,6 +185,127 @@ fn the_preludes_hooked_equations_join_their_hooks_meanings() {
     assert_eq!(counts.hook.unmodelled, 0);
 }
 
+/// The prelude with one more hooked symbol, `declaration`, declared in its main module.
+fn prelude_with(declaration: &str) -> BackendDefinition {
+    let header = "module FUN-UNTYPED\n  import K []\n";
+    let source = include_str!("../../../tests/fixtures/fun-prelude-hooked-equations.kore")
+        .replacen(header, &format!("{header}  {declaration}\n"), 1);
+    BackendDefinition::internalize(&parse_definition(&source).expect("parses"), "FUN-UNTYPED")
+        .expect("internalizes")
+}
+
+/// The hook pairs `definition`'s full check leaves unjoined: the first equation's unique id,
+/// the second's label, and the reason.
+fn unjoined_hook_pairs(
+    definition: &BackendDefinition,
+) -> Vec<(String, Option<String>, UnjoinedReason)> {
+    all(definition)
+        .unjoined()
+        .iter()
+        .filter(|pair| pair.hook.is_some())
+        .map(|pair| {
+            (
+                pair.first.attributes.unique_id.clone(),
+                pair.second.attributes.label.clone(),
+                pair.reason.clone(),
+            )
+        })
+        .collect()
+}
+
+/// A second symbol carrying a hook at the signature of the prelude's own denotes the same
+/// function, the hook's (a hooked symbol is interpreted by its hook's function): a written
+/// meaning built at a prelude equation names, among the symbols of one hook and signature, the
+/// one the equation writes, so the prelude's equations still join their meanings. `LaltSubstr`
+/// (`STRING.substr`) sorts before the prelude's `substr`, which `countAllOccurrences`'s second
+/// equation writes in its right-hand side. Built with no paired equation, the meaning names the
+/// first by name, `LaltSubstr`; built at an equation writing the prelude's `substr`, it names
+/// that one. The contrast, the prelude alone (one symbol per hook), joins as well
+/// (`the_preludes_hooked_equations_join_their_hooks_meanings`).
+#[test]
+fn a_second_symbol_of_a_hook_leaves_the_preludes_hooked_equations_joined() {
+    use crate::{
+        confluence::hooks::{HookSymbols, Meaning, meaning},
+        rule::RuleRhs,
+        term::{Sort, Term, Variable},
+    };
+    let definition = prelude_with(concat!(
+        "hooked-symbol LaltSubstr{}(SortString{}, SortInt{}, SortInt{}) : SortString{} ",
+        "[function{}(), functional{}(), hook{}(\"STRING.substr\"), total{}()]",
+    ));
+    let named = unjoined_hook_pairs(&definition);
+    assert!(named.is_empty(), "{named:#?}");
+    let counts = all(&definition).counts();
+    assert!(counts.hook.pairs > 0, "{counts:?}");
+    assert_eq!(counts.hook.not_joined, 0);
+
+    let hooked = |hook: &str| {
+        definition
+            .symbols()
+            .values()
+            .filter(|symbol| symbol.attributes.hook.as_deref() == Some(hook))
+            .collect::<Vec<_>>()
+    };
+    let [count] = hooked("STRING.countAllOccurrences")[..] else {
+        panic!("one countAllOccurrences");
+    };
+    let substrs = hooked("STRING.substr");
+    let prelude_substr = substrs
+        .iter()
+        .find(|symbol| &*symbol.name != "LaltSubstr")
+        .expect("the prelude's substr");
+    let variable = |name: &str, sort: Sort| Term::variable(Variable::new(name, sort));
+    let (string, int) = (count.argument_sorts[0], count.result_sort);
+    let lhs = Term::application(
+        std::sync::Arc::clone(count),
+        Vec::<Sort>::new(),
+        vec![variable("S", string), variable("T", string)],
+    );
+    let rhs = Term::application(
+        std::sync::Arc::clone(prelude_substr),
+        Vec::<Sort>::new(),
+        vec![
+            variable("S", string),
+            variable("I", int),
+            variable("J", int),
+        ],
+    );
+    let symbols = HookSymbols::of(&definition);
+    let substr_named = |rhs: Option<&Term>| {
+        let Meaning::Built(rules) = meaning(&symbols, "STRING.countAllOccurrences", &lhs, rhs, &[])
+        else {
+            panic!("countAllOccurrences has a written meaning");
+        };
+        let mut named = std::collections::BTreeSet::new();
+        for rule in rules {
+            if let RuleRhs::Term(rhs) = &rule.rhs {
+                rhs.visit_symbols(&mut |symbol| {
+                    if symbol.attributes.hook.as_deref() == Some("STRING.substr") {
+                        named.insert(symbol.name.to_string());
+                    }
+                });
+            }
+        }
+        named.into_iter().collect::<Vec<_>>()
+    };
+    assert_eq!(substr_named(None), ["LaltSubstr"]);
+    assert_eq!(substr_named(Some(&rhs)), [prelude_substr.name.to_string()]);
+}
+
+/// The same in a condition: `LaltGe` (`INT.ge`) sorts before the prelude's `>=Int`, which
+/// `countAllOccurrences`'s second equation writes only in its condition. The meaning built at
+/// that equation names `>=Int`; the one built at the first equation (which writes `<Int`, no
+/// `INT.ge`) names `LaltGe`, and its condition is still refuted against `find(S, T, 0) <Int 0`.
+#[test]
+fn a_second_symbol_of_a_condition_hook_leaves_the_preludes_hooked_equations_joined() {
+    let definition = prelude_with(concat!(
+        "hooked-symbol LaltGe{}(SortInt{}, SortInt{}) : SortBool{} ",
+        "[function{}(), functional{}(), hook{}(\"INT.ge\"), total{}()]",
+    ));
+    let named = unjoined_hook_pairs(&definition);
+    assert!(named.is_empty(), "{named:#?}");
+}
+
 fn prelude() -> BackendDefinition {
     let source = include_str!("../../../tests/fixtures/fun-prelude-hooked-equations.kore");
     BackendDefinition::internalize(&parse_definition(source).expect("parses"), "FUN-UNTYPED")
@@ -230,7 +351,7 @@ fn every_written_meaning_names_only_evaluated_builtins() {
             .collect();
         let lhs = Term::application(std::sync::Arc::clone(symbol), sort_arguments, arguments);
         let guarded = crate::confluence::hooks::replace_symbols(&definition);
-        let Meaning::Built(rules) = meaning(&symbols, hook, &lhs, None) else {
+        let Meaning::Built(rules) = meaning(&symbols, hook, &lhs, None, &[]) else {
             panic!("{hook} has no written meaning in the prelude");
         };
         for rule in rules {
