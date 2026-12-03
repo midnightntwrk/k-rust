@@ -1831,8 +1831,10 @@ fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
 
 /// A row of a run on a selection of programs, restated as of the selection: a mutation no selected
 /// program kills is [`NOT_KILLED_ON_SELECTION`], never `survived`, in its own status and under
-/// each listed projection, since a program left out might kill it; an empty O, where no selected
-/// program is comparable, is not the corpus error `no-comparable-program` (the run made no
+/// each listed projection, since a program left out might kill it (an empty O whose selected
+/// waived programs kill nothing is such a `survived` row, reason [`NO_SELECTED_COUNTING_PROGRAM`],
+/// `Search::waived_alone`); an empty O with no waived program the phase judges either, where no
+/// selected program can kill, is not the corpus error `no-comparable-program` (the run made no
 /// baseline of a program left out, so it does not know whether the corpus has one) but such a
 /// row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
 /// `unknown` that rests on the mutant's runs of the selected programs (`executed` lists some) is

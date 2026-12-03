@@ -1455,6 +1455,10 @@ mod kink_tier {
         )
     }
 
+    /// A mutant of `add` that does not compile: `I3` is bound nowhere.
+    const UNBOUND: &str = "[[mutation]]\nid = \"unbound\"\nnote = \"I3 is bound nowhere\"\n\n  \
+         [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I3\"\n";
+
     /// A mutant of `add` that adds one more: `1 + 2` ends in `<k> 4 </k>`, the ruling's end.
     const ONE_MORE: &str = "[[mutation]]\nid = \"one-more\"\nnote = \"add adds one more\"\n\n  \
          [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I2 +Int 1\"\n";
@@ -1727,6 +1731,144 @@ mod kink_tier {
             ),
             "{verified:#}"
         );
+    }
+
+    /// A selection that holds waived programs and no counting one (`run --full --program`, an
+    /// empty O) runs the waived phase as an O that kills nothing does ("A waived program's
+    /// kill"): selecting `sum` alone, the multiplying mutant is `killed` by it, cold (after a run
+    /// selecting `choice` alone left the mutation's resolution memo, so the warm path must still
+    /// run the waived program live) and warm (no call); the mutant that meets the ruling is a
+    /// candidate fix, `not-killed-on-selection` with reason `no-selected-counting-program`; and
+    /// a waived program off its `reaches`, which the phase does not judge, leaves the row
+    /// `no-selected-comparable-program`, as before. Each listed projection follows the row's
+    /// fold.
+    #[test]
+    #[ignore = "kink"]
+    fn a_selection_of_waived_programs_alone_runs_the_waived_phase() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::{
+            NO_SELECTED_COUNTING_PROGRAM, NO_SELECTED_PROGRAM, NOT_KILLED_ON_SELECTION, RunOptions,
+        };
+        let sum = serde_json::json!("cases/sum.toml");
+        let select = |program: &str| RunOptions {
+            schedule: ScheduleMode::Full,
+            programs: vec![program.to_owned()],
+            ..RunOptions::default()
+        };
+        let dir = waived_flow("waived-selected", "<k> 3 </k>", "");
+        // `choice`, which `add` does not reach, alone: nothing kills, and the memo is written.
+        let (document, _) = run_with(&dir, MULTIPLIED, select("cases/choice.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(row["status"], NOT_KILLED_ON_SELECTION, "{document:#}");
+        assert!(row["reason"].is_null(), "{document:#}");
+        for pass in ["cold", "warm"] {
+            let (document, status) = run_with(&dir, MULTIPLIED, select("cases/sum.toml"));
+            let row = &document["mutations"][0];
+            assert_eq!(
+                (&row["status"], &row["killer"], &row["killed_by"]),
+                (
+                    &serde_json::json!("killed"),
+                    &sum,
+                    &serde_json::json!([sum])
+                ),
+                "{pass}: {document:#}"
+            );
+            assert_eq!(row["witnesses"], serde_json::json!([]), "{pass}: {row:#}");
+            assert!(row.get("waiver_fixes").is_none(), "{pass}: {row:#}");
+            let executed = row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| entry["program"].clone())
+                .collect::<Vec<_>>();
+            assert_eq!(executed, [sum.clone()], "{pass}: {row:#}");
+            let called = row["calls"]
+                .as_array()
+                .is_some_and(|calls| !calls.is_empty());
+            assert_eq!(called, pass == "cold", "{pass}: {row:#}");
+            assert_eq!(status, EXIT_YES, "{pass}: {document:#}");
+        }
+        // The mutant meets the ruling: judged, a candidate fix, and no kill.
+        let (document, status) = run_with(&dir, ONE_MORE, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["reason"], &row["waiver_fixes"]),
+            (
+                &serde_json::json!(NOT_KILLED_ON_SELECTION),
+                &serde_json::json!(NO_SELECTED_COUNTING_PROGRAM),
+                &serde_json::json!([sum])
+            ),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        // A mutant that does not compile: the waived call is its only run, so its refusal is the
+        // row's, never a judged no-kill.
+        let (document, _) = run_with(&dir, UNBOUND, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(row["status"], "not-admitted", "{document:#}");
+        assert_ne!(row["reason"], NO_SELECTED_COUNTING_PROGRAM, "{document:#}");
+        // Off its `reaches`, `sum` is no waived program the phase judges: nothing can kill.
+        let off = waived_flow("waived-selected-off", "<k> 5 </k>", "");
+        let (document, _) = run_with(&off, MULTIPLIED, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["reason"]),
+            (
+                &serde_json::json!(NOT_KILLED_ON_SELECTION),
+                &serde_json::json!(NO_SELECTED_PROGRAM)
+            ),
+            "{document:#}"
+        );
+        assert_eq!(row["executed"], serde_json::json!([]), "{row:#}");
+        // Under the listed projections, each judged per program (its O part empty, then `sum`):
+        // killed by `sum` wherever its view tells the mutant apart and the ruling misses it
+        // there; `steps`, under which it agrees, is not killed (it keeps the empty O part's
+        // `error`, README "A waived program's kill", open).
+        let projected = flow(
+            "waived-selected-projected",
+            "",
+            &format!("{PROJECTIONS}{}", gap("sum.toml", "<k> 3 </k>")),
+            &[
+                ("sum.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+                (
+                    "choice.toml",
+                    &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                ),
+            ],
+        );
+        let (document, status) = run_with(&projected, MULTIPLIED, select("cases/sum.toml"));
+        assert_eq!(document["mutations"][0]["status"], "killed", "{document:#}");
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        for (name, status, killer) in projection_statuses(&document) {
+            if name == "steps" {
+                assert_ne!(status, "killed", "{document:#}");
+            } else {
+                assert_eq!(
+                    (status.as_str(), &killer),
+                    ("killed", &sum),
+                    "{name}: {document:#}"
+                );
+            }
+        }
+        // The candidate fix under the projections: nothing is killed, and the run asks nothing
+        // of the corpus.
+        let (document, status) = run_with(&projected, ONE_MORE, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["reason"]),
+            (
+                &serde_json::json!(NOT_KILLED_ON_SELECTION),
+                &serde_json::json!(NO_SELECTED_COUNTING_PROGRAM)
+            ),
+            "{document:#}"
+        );
+        assert!(
+            projection_statuses(&document)
+                .iter()
+                .all(|(_, status, _)| status != "killed"),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
     }
 
     /// The listed projections of a flow that declares `[[projection]]`.
