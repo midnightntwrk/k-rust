@@ -1191,7 +1191,11 @@ pub fn open_applications(
 /// never at a name of one of the backend's own namespaces, and not at a name no table serves,
 /// which has no definedness by signature, its namespace served or not.
 ///
-/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives a string
+/// The backend's own hooks are read from their rows of [`HOST_HOOK_DOMAINS`] of
+/// [`HookDomain::Every`], at the sorts their entries name ([`host_hook_row`]): the Float
+/// comparisons, `findString` and `Bytes2String`. A row of a conditional domain is not read here:
+/// its condition is stated where the application's `\ceil` is
+/// (`definedness::apply_ceil_equation`). `Bytes2String` gives a string
 /// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
 /// hook `total`, and the settled kk:t461-bytes-string-char-map states which string that is at
 /// every `Bytes` (each byte the code point of its value, latin1); this states that definedness
@@ -1211,7 +1215,7 @@ pub fn open_applications(
 /// and `kore_simplify_of_a_hex_parse_of_a_partial_bytes_to_string_ends_with_bounded_work` in
 /// k-rust's `cli.rs`).
 pub(crate) fn defined_on_every_argument(definition: &BackendDefinition, term: &Term) -> bool {
-    use k_rust_hooks::{BuiltinSort as Builtin, Definedness, Kind};
+    use k_rust_hooks::Definedness;
     let TermKind::Application { symbol, .. } = term.kind() else {
         return false;
     };
@@ -1221,15 +1225,8 @@ pub(crate) fn defined_on_every_argument(definition: &BackendDefinition, term: &T
     let host = HookName::parse(hook)
         .is_some_and(|name| !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other));
     if host {
-        return match hook {
-            "BYTES.bytes2string" => declared_at_entry_signature(
-                definition,
-                symbol,
-                &[Kind::Sort(Builtin::Bytes)],
-                &Kind::Sort(Builtin::String),
-            ),
-            _ => false,
-        };
+        return host_hook_row(definition, symbol)
+            .is_some_and(|row| matches!(row.domain, HookDomain::Every));
     }
     definition.hook_table().lookup(hook).is_some_and(|served| {
         let entry = served.entry();
@@ -1253,16 +1250,7 @@ fn declared_at_entry_signature(
     parameters: &[k_rust_hooks::Kind],
     result: &k_rust_hooks::Kind,
 ) -> bool {
-    use k_rust_hooks::{BuiltinSort as Builtin, Kind};
-    let of_builtin = |sort: &Sort, builtin: Builtin| {
-        definition.domain_kind(sort)
-            == Some(match builtin {
-                Builtin::Int => DomainKind::Int,
-                Builtin::Bool => DomainKind::Bool,
-                Builtin::Bytes => DomainKind::Bytes,
-                Builtin::String => DomainKind::String,
-            })
-    };
+    use k_rust_hooks::Kind;
     let Kind::Sort(result) = result else {
         return false;
     };
@@ -1272,11 +1260,356 @@ fn declared_at_entry_signature(
             .iter()
             .zip(parameters)
             .all(|(sort, parameter)| match parameter {
-                Kind::Sort(builtin) => of_builtin(sort, *builtin),
+                Kind::Sort(builtin) => HostSort::of_builtin(*builtin).declares(definition, sort),
                 Kind::Constructor(_) => true,
                 Kind::List(_) => false,
             })
-        && of_builtin(&symbol.result_sort, *result)
+        && HostSort::of_builtin(*result).declares(definition, &symbol.result_sort)
+}
+
+/// A builtin domain sort of a signature the hook-domain tables read: the four of
+/// [`k_rust_hooks::BuiltinSort`], and `Float` and the machine integers, which only the
+/// backend's own hooks take ([`HOST_HOOK_DOMAINS`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HostSort {
+    /// A sort of the integers (`INT.Int`).
+    Int,
+    /// A sort of the Booleans (`BOOL.Bool`).
+    Bool,
+    /// A sort of the byte sequences (`BYTES.Bytes`).
+    Bytes,
+    /// A sort of the strings (`STRING.String`).
+    String,
+    /// A sort of the floating-point numbers of every format (`FLOAT.Float`).
+    Float,
+    /// A sort of the machine integers of one width (`MINT.MInt`); every `MInt` operand and result
+    /// of one signature is the same sort.
+    MInt,
+}
+
+impl HostSort {
+    fn of_builtin(builtin: k_rust_hooks::BuiltinSort) -> Self {
+        use k_rust_hooks::BuiltinSort as Builtin;
+        match builtin {
+            Builtin::Int => Self::Int,
+            Builtin::Bool => Self::Bool,
+            Builtin::Bytes => Self::Bytes,
+            Builtin::String => Self::String,
+        }
+    }
+
+    /// Whether `sort` is a declared sort of this builtin sort's domain kind in `definition`.
+    fn declares(self, definition: &BackendDefinition, sort: &Sort) -> bool {
+        matches!(
+            (self, definition.domain_kind(sort)),
+            (Self::Int, Some(DomainKind::Int))
+                | (Self::Bool, Some(DomainKind::Bool))
+                | (Self::Bytes, Some(DomainKind::Bytes))
+                | (Self::String, Some(DomainKind::String))
+                | (Self::Float, Some(DomainKind::Float))
+                | (Self::MInt, Some(DomainKind::MInt(_)))
+        )
+    }
+}
+
+/// One atom of a hook's domain condition, over the application's arguments by position.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DomainAtom {
+    /// The argument, an integer or a machine integer, is not zero.
+    NonZero(usize),
+    /// The argument, an integer, is at least the integer given.
+    AtLeast(usize, i64),
+}
+
+/// The domain a settled catalogue entry states of a hook at its signature.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HookDomain {
+    /// Every argument of the signature's sorts has a value.
+    Every,
+    /// Exactly the arguments where every atom holds have a value.
+    Exactly(&'static [DomainAtom]),
+    /// The arguments where every atom holds have a value; elsewhere the entry states nothing
+    /// (another entry's open point, or no sentence), so the application's definedness there is
+    /// left open.
+    Includes(&'static [DomainAtom]),
+}
+
+/// One row of [`HOST_HOOK_DOMAINS`].
+#[derive(Clone, Copy, Debug)]
+pub struct HookDomainRow {
+    /// The hook.
+    pub hook: &'static str,
+    /// The sorts of its arguments the row speaks of.
+    pub parameters: &'static [HostSort],
+    /// The sort of its result the row speaks of.
+    pub result: HostSort,
+    /// The domain the entry states.
+    pub domain: HookDomain,
+    /// The catalogue entry that states the domain, with the items read.
+    pub entry: &'static str,
+}
+
+/// The domains of the backend's own hooks, one row per hook, each read from the catalogue entry
+/// it cites, which states that hook's values at the signature named (application is strict, so
+/// the row speaks of defined arguments only). A hook no settled entry gives a domain has no row,
+/// and its application's definedness stays open where no evaluation and no ceil equation of the
+/// definition states it: no hook is assumed total. A row is read only at a symbol declared at its
+/// signature ([`host_hook_row`]), by the definedness walk and the solver
+/// (`definedness::apply_ceil_equation`, `definedness`'s discharge of a ceil an equation's facts
+/// imply, `smt::functional`'s domain plan) and by the simplifier's reading of the hooks' own
+/// definedness ([`hook_definedness`], the rows of [`HookDomain::Every`]).
+///
+/// `INT.pow` and `INT.powmod` have no row: their domain at a negative exponent is
+/// int-pow-negative's open point (kk:t202-int-pow-negative), stated where it is read
+/// (`definedness::power_domain_in_every_reading`). `FLOAT.round`, `FLOAT.int2float`,
+/// `FLOAT.maxValue` and `FLOAT.minValue` have none: at a non-positive field the unsettled
+/// kk:t442-float-nonpositive-format-field states neither a value nor its absence. Nor have
+/// `MINT.udiv` and `MINT.urem`, whose zero divisor is the unsettled kk:t441-mint-division-by-zero
+/// and whose other arguments no settled entry speaks of, nor `STRING.string2int`
+/// (kk:t466-string-int-conversions-off-syntax, unsettled).
+pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
+    use HostSort::{Bool, Bytes, Float, Int, MInt, String};
+    const FLOAT_COMPARISON: &[HostSort] = &[Float, Float];
+    const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
+        each comparison of two floats is a Bool, whichever value an Infinity token names";
+    const INT_DIVISION: &str = "kk:t31-int-division: a value at every divisor but 0, none at 0";
+    &[
+        HookDomainRow {
+            hook: "BYTES.bytes2string",
+            parameters: &[Bytes],
+            result: String,
+            domain: HookDomain::Every,
+            entry: "kk:t461-bytes-string-char-map: each byte the code point of its value",
+        },
+        HookDomainRow {
+            hook: "FLOAT.eq",
+            parameters: FLOAT_COMPARISON,
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: FLOAT_COMPARISONS,
+        },
+        HookDomainRow {
+            hook: "FLOAT.lt",
+            parameters: FLOAT_COMPARISON,
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: FLOAT_COMPARISONS,
+        },
+        HookDomainRow {
+            hook: "FLOAT.le",
+            parameters: FLOAT_COMPARISON,
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: FLOAT_COMPARISONS,
+        },
+        HookDomainRow {
+            hook: "FLOAT.gt",
+            parameters: FLOAT_COMPARISON,
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: FLOAT_COMPARISONS,
+        },
+        HookDomainRow {
+            hook: "FLOAT.ge",
+            parameters: FLOAT_COMPARISON,
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: FLOAT_COMPARISONS,
+        },
+        HookDomainRow {
+            hook: "STRING.find",
+            parameters: &[String, String, Int],
+            result: Int,
+            domain: HookDomain::Every,
+            entry: "kk:t172-find-out-of-range, kk:t184-find-negative-index, \
+                kk:t185-find-empty-needle (2), and kk:t245-rfind-direction (4) under both \
+                readings: findString speaks at every index",
+        },
+        HookDomainRow {
+            hook: "INT.tdiv",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::NonZero(1)]),
+            entry: INT_DIVISION,
+        },
+        HookDomainRow {
+            hook: "INT.tmod",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::NonZero(1)]),
+            entry: INT_DIVISION,
+        },
+        HookDomainRow {
+            hook: "INT.ediv",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::NonZero(1)]),
+            entry: INT_DIVISION,
+        },
+        HookDomainRow {
+            hook: "INT.emod",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::NonZero(1)]),
+            entry: INT_DIVISION,
+        },
+        HookDomainRow {
+            hook: "INT.shl",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(1, 0)]),
+            entry: "kk:t200-int-shift-log2: a value at every count N >= 0, none at N < 0",
+        },
+        HookDomainRow {
+            hook: "INT.shr",
+            parameters: &[Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(1, 0)]),
+            entry: "kk:t200-int-shift-log2: a value at every count N >= 0, none at N < 0",
+        },
+        HookDomainRow {
+            hook: "INT.log2",
+            parameters: &[Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(0, 1)]),
+            entry: "kk:t200-int-shift-log2: a value at every X > 0, none at X <= 0",
+        },
+        HookDomainRow {
+            hook: "INT.bitRange",
+            parameters: &[Int, Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(1, 0), DomainAtom::AtLeast(2, 0)]),
+            entry: "kk:t201-int-bitrange: a value at IDX >= 0 and LEN >= 0, none elsewhere",
+        },
+        HookDomainRow {
+            hook: "INT.signExtendBitRange",
+            parameters: &[Int, Int, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(1, 0), DomainAtom::AtLeast(2, 1)]),
+            entry: "kk:t201-int-bitrange: a value at IDX >= 0 and LEN >= 1, none elsewhere",
+        },
+        HookDomainRow {
+            hook: "MINT.sdiv",
+            parameters: &[MInt, MInt],
+            result: MInt,
+            domain: HookDomain::Includes(&[DomainAtom::NonZero(1)]),
+            entry: "kk:t828-mint-signed-division-negative: a value at every divisor whose \
+                signed reading is not 0; the zero divisor is kk:t441-mint-division-by-zero's",
+        },
+        HookDomainRow {
+            hook: "MINT.srem",
+            parameters: &[MInt, MInt],
+            result: MInt,
+            domain: HookDomain::Includes(&[DomainAtom::NonZero(1)]),
+            entry: "kk:t828-mint-signed-division-negative: a value at every divisor whose \
+                signed reading is not 0; the zero divisor is kk:t441-mint-division-by-zero's",
+        },
+    ]
+};
+
+/// The row of [`HOST_HOOK_DOMAINS`] of `symbol`'s hook, where `symbol` is declared at the row's
+/// signature: one argument sort per parameter, each a declared sort of the parameter's domain
+/// kind in `definition`, the result too, and every machine-integer position one sort. A symbol
+/// declared otherwise is not one the entry speaks of, and its definedness is left open.
+pub fn host_hook_row(
+    definition: &BackendDefinition,
+    symbol: &crate::term::Symbol,
+) -> Option<&'static HookDomainRow> {
+    let hook = symbol.attributes.hook.as_deref()?;
+    let row = HOST_HOOK_DOMAINS.iter().find(|row| row.hook == hook)?;
+    let machine = |sort: &&Sort| {
+        definition
+            .domain_kind(sort)
+            .is_some_and(|kind| matches!(kind, DomainKind::MInt(_)))
+    };
+    let one_machine_sort = {
+        let mut machine_sorts = symbol
+            .argument_sorts
+            .iter()
+            .chain([&symbol.result_sort])
+            .filter(machine);
+        machine_sorts
+            .next()
+            .is_none_or(|first| machine_sorts.all(|other| other == first))
+    };
+    (symbol.argument_sorts.len() == row.parameters.len()
+        && symbol
+            .argument_sorts
+            .iter()
+            .zip(row.parameters)
+            .all(|(sort, parameter)| parameter.declares(definition, sort))
+        && row.result.declares(definition, &symbol.result_sort)
+        && one_machine_sort)
+        .then_some(row)
+}
+
+/// The domain [`HOST_HOOK_DOMAINS`] states of `term`, an application of a backend hook at a
+/// symbol declared at its row's signature ([`host_hook_row`]), as predicates over its arguments:
+/// [`TableDomain::Exactly`] for the rows of [`HookDomain::Every`] (no predicate) and
+/// [`HookDomain::Exactly`], [`TableDomain::Includes`] for those of [`HookDomain::Includes`].
+/// `None` for every other term, and where an atom cannot be stated in `definition`: an
+/// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=` over the argument's sort
+/// (`definedness::int_at_least`), and a `NonZero` the zero of the argument's sort.
+pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<TableDomain> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return None;
+    };
+    let host = symbol
+        .attributes
+        .hook
+        .as_deref()
+        .and_then(HookName::parse)
+        .is_some_and(|name| !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other));
+    if !host {
+        return None;
+    }
+    let row = host_hook_row(definition, symbol)?;
+    let state = |atoms: &[DomainAtom]| -> Option<Vec<crate::rule::Predicate>> {
+        atoms
+            .iter()
+            .map(|atom| match *atom {
+                DomainAtom::NonZero(position) => {
+                    let argument = arguments.get(position)?;
+                    let sort = argument.sort();
+                    let zero = match definition.domain_kind(&sort)? {
+                        DomainKind::Int => "0".to_owned(),
+                        DomainKind::MInt(crate::term::MIntWidth::Bits(width)) => {
+                            format!("0p{width}")
+                        }
+                        _ => return None,
+                    };
+                    let zero = definition.domain_value(sort, zero).ok()?;
+                    Some(crate::rule::Predicate::Not(Arc::new(
+                        crate::rule::Predicate::Equals(argument.clone(), zero),
+                    )))
+                }
+                DomainAtom::AtLeast(position, bound) => crate::definedness::int_at_least(
+                    definition,
+                    arguments.get(position)?,
+                    &bound.to_string(),
+                ),
+            })
+            .collect()
+    };
+    Some(match row.domain {
+        HookDomain::Every => TableDomain::Exactly(Vec::new()),
+        HookDomain::Exactly(atoms) => TableDomain::Exactly(state(atoms)?),
+        HookDomain::Includes(atoms) => TableDomain::Includes(state(atoms)?),
+    })
+}
+
+/// A domain [`host_hook_domain`] states of an application, over its arguments; each holds only
+/// with the arguments' own definedness, which the caller states beside it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TableDomain {
+    /// The application is defined exactly where every predicate holds.
+    Exactly(Vec<crate::rule::Predicate>),
+    /// The application is defined where every predicate holds; elsewhere its definedness is
+    /// open.
+    Includes(Vec<crate::rule::Predicate>),
 }
 
 /// k-rust's reading of the definedness of a hooked application: what its hook decides of it
@@ -10236,6 +10569,22 @@ mod tests {
                 "SortBool",
             ),
             ("BYTES.bytes2string", &["SortString"], "SortString"),
+            // The backend's own hooks of a total row of `HOST_HOOK_DOMAINS`, at its signature
+            // and at another.
+            ("FLOAT.eq", &["SortFloat", "SortFloat"], "SortBool"),
+            ("FLOAT.lt", &["SortFloat", "SortFloat"], "SortBool"),
+            ("FLOAT.le", &["SortFloat", "SortFloat"], "SortBool"),
+            ("FLOAT.gt", &["SortFloat", "SortFloat"], "SortBool"),
+            ("FLOAT.ge", &["SortFloat", "SortFloat"], "SortBool"),
+            (
+                "STRING.find",
+                &["SortString", "SortString", "SortInt"],
+                "SortInt",
+            ),
+            ("FLOAT.eq", &["SortFloat", "SortInt"], "SortBool"),
+            ("STRING.find", &["SortString", "SortString"], "SortInt"),
+            // A row of a conditional domain: not defined on every argument.
+            ("INT.tdiv", &["SortInt", "SortInt"], "SortInt"),
             // Partial entries, a served namespace's name no entry gives, a host hook not listed.
             ("KRYPTO.ecdsaPubKey", &["SortBytes"], "SortString"),
             (
@@ -10263,7 +10612,18 @@ mod tests {
             "KRYPTO.bn128valid" | "KRYPTO.bn128g2valid" => {
                 arguments.len() == 1 && result == "SortBool"
             }
+            "FLOAT.eq" | "FLOAT.lt" | "FLOAT.le" | "FLOAT.gt" | "FLOAT.ge" => {
+                arguments == ["SortFloat", "SortFloat"] && result == "SortBool"
+            }
+            "STRING.find" => {
+                arguments == ["SortString", "SortString", "SortInt"] && result == "SortInt"
+            }
             _ => false,
+        };
+        let host = |hook: &str| {
+            HookName::parse(hook).is_some_and(|name| {
+                !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other)
+            })
         };
         let mut source = String::from(
             r#"[]
@@ -10272,6 +10632,7 @@ mod tests {
               hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
               hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
               hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+              hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
               sort SortG1Point{} []
               sort SortG2Point{} []
               symbol g1{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}()]
@@ -10308,7 +10669,7 @@ mod tests {
             let pattern =
                 parse_pattern(&format!("h{index}{{}}({variables})")).expect("the term parses");
             let expected_default = named_before(hook, arguments, result);
-            let expected_empty = *hook == "BYTES.bytes2string" && expected_default;
+            let expected_empty = host(hook) && expected_default;
             defined_by_default += usize::from(expected_default);
             for (definition, expected, table) in [
                 (&default, expected_default, "default"),
@@ -10341,6 +10702,8 @@ mod tests {
                 );
             }
         }
-        assert_eq!(defined_by_default, 16);
+        // 16 before the host rows grew; 22 with the Float comparisons (kk:t144) and `findString`
+        // (kk:t172, t184, t185, t245 (4)) of `HOST_HOOK_DOMAINS`.
+        assert_eq!(defined_by_default, 22);
     }
 }
