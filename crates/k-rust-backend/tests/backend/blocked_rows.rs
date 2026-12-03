@@ -1668,9 +1668,17 @@ fn simple_index_list_write_text(ids_over_bots: bool) -> BackendDefinition {
 /// below the root classes, so the pair is decided as TARGETMATCH's is, with no overload reading
 /// in the matcher: open on the row's point with no scope, refuted under `congruence-apart` in a
 /// default scope (the run is stuck at its start, recording it), the row's point opened and
-/// nothing refuted in a strict one. A strict run of either text stops at its start before the
-/// rule is tried, on overload-uncovered-arguments in the state's simplification, so it tells
-/// the two apart by nothing.
+/// nothing refuted in a strict one. The same apartness by sorts decides `get`'s anywhere
+/// equations against that index list in the state's simplification: `inj{SortVals, SortIdx}`
+/// against `inj{SortIds, SortIdx}` with no common lower sort shares no element by
+/// kk:t401-inj-ctor-distinct (2) (settled; its [ruling.kore] (6)), whatever the lists under
+/// the overloaded `_,_`, so no overload reading is asked there: the default run records no
+/// overload-uncovered-arguments, and a strict one reaches the lookup rule and stops on the
+/// row's point. With the shared lower sort, the strict run stops at its start before the rule
+/// is tried, on overload-uncovered-arguments in the state's simplification. (Moved by meaning,
+/// OVERREC-2: the text without the shared sort recorded `overload-equal` and its strict run
+/// stopped in the simplification, the lift's refutation asking the family's reading where the
+/// injections' sorts already settle it.)
 #[test]
 fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_unknown() {
     use k_rust_backend::matching::{MissingFact, UndecidedReason};
@@ -1792,6 +1800,11 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
                     HaltReason::Simplification(
                         k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
                     ) => format!("simplification open {points}"),
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        rule_id,
+                        points,
+                        ..
+                    }) => format!("open {rule_id} {points}"),
                     HaltReason::Stuck => "stuck".to_owned(),
                     _ => "other".to_owned(),
                 };
@@ -1820,6 +1833,7 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
             [leaf] if leaf.pattern.term == start
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
                 && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+                && !leaf.readings().contains(&OVERLOAD_EQUAL)
         );
         assert!(
             if ids_over_bots { unknown } else { refuted },
@@ -1827,8 +1841,22 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
             halts(&default)
         );
         let strict = run(&stepping, &initial, ReadingMode::Strict);
+        let at_rule = matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                        if rule_id == "lookup" && *points == OpenPoint::KORE_ANYWHERE_APART
+                )
+                && leaf.readings().is_empty()
+        );
         assert!(
-            stopped_at_start(&strict, &start, "overload-uncovered-arguments"),
+            if ids_over_bots {
+                stopped_at_start(&strict, &start, "overload-uncovered-arguments")
+            } else {
+                at_rule
+            },
             "{ids_over_bots}: {:?}",
             halts(&strict)
         );
