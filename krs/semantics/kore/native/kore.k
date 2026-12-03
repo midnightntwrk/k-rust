@@ -7502,8 +7502,11 @@ module KORE-NATIVE
   //     of S at each element of E whether or not it lies in a generator's image. With
   //     f(inj{E, S}(X)) = X read and two apart elements of E, \or{S}(a, \bottom{S}()) leaves the
   //     text no model (native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel). The one-value
-  //     form is covered only at a symbol with no sort arguments: its result sort is S only where
-  //     it is a generator (njNoOther).
+  //     form is covered at a symbol with no sort arguments (its result sort is S only where it is
+  //     a generator, njNoOther), and at one applied at sort arguments only where its witness sort
+  //     is other than S at every instance and its arguments are variables (njOneValInst, rule
+  //     [njparam-nojunk-onevalue-inst], NJPARAM: an element of another sort's carrier, which the
+  //     restriction leaves as it was).
   //   - no read sentence applies a symbol whose declared result is a sort parameter at an instance
   //     whose result is S, or one that may be S (a sort variable in it) (njInjInto, rule
   //     [t423-condnf-nojunk-inj]; k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
@@ -7562,6 +7565,8 @@ module KORE-NATIVE
   syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
                 | njReadForms(Set, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
+                | njOneValInst(Set, Map, KoreSort, KorePattern) [function, total, symbol(njOneValInst)]   // the facts' first Set, symbols, S, the sentence
+                | njOneValAt(Set, Map, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(njOneValAt)]   // .., S, the witness's sort, the symbol, its sort arguments and arguments
                 | njOneWayOk(Set, KorePattern)        [function, total, symbol(njOneWayOk)]
                 | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
@@ -7571,7 +7576,7 @@ module KORE-NATIVE
   rule njReadsAt(_, _, _, _) => false [owise]
   rule njReadForms(_, _, _, .List) => true
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
+    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
   rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
   // A sentence at S: S among its sorts as the element closure takes them, or a sort of one of its
   // elements, written with a sort variable, that some instance makes S (rule
@@ -7657,6 +7662,42 @@ module KORE-NATIVE
   rule njFormOk(\forall { _:KoreSort } ( _:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ,
                   \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ) )) => true
   rule njFormOk(_) => false [owise]
+  // One value of a symbol applied at sort arguments, at a witness sort other than S (NJPARAM;
+  // k-rust-a8's ruling of 2026-12-02 00:20 on t423-condnf-nojunk-exists-inst-taken, which asks
+  // that njFormOk's .KoreSorts restriction be relaxed as its own change where it can be argued
+  // sound): a read sentence \exists{_}(V:T, \equals{T, _}(V, f{Ss}(X1, .., Xn))), either side, the
+  // Xi distinct element variables, f declared (its result at Ss is T, instResult), T other than S
+  // at every instance (njOtherSort, condition (2) of k-rust-a8's ruling of 2026-12-03 15:40: ground,
+  // not S, and no instance of S is T), and f heading the left side of no equation (njOneWayFree).
+  // Such is inj{Array, KItem}'s one-value sentence, at S = Array through its argument (c1250, c1263,
+  // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-apart], above): take a model
+  // of every sentence but the no-junk one and restrict S's carrier to the generators' image. Sorts
+  // have their own carriers (a subsort is inj, not inclusion; t192 (1)), so T's carrier is as it
+  // was. The sentence states, at every valuation of the Xi, that f's value there is one element of
+  // T; the restricted structure keeps f's values at the argument tuples it keeps (the Xi at S range
+  // over fewer elements, the others over the same) and drops the rest, so at each valuation into
+  // the restricted carriers f's value is the same one element of T, and the sentence still holds:
+  // it is positive in S, an existence of an element of another sort, as an equation's inclusion is
+  // kept above. Where T is S (or may be, a sort variable) the witness must lie in the generators'
+  // image, which a symbol that is no generator (inj{E, S}, c3981) does not give: that stays
+  // uncovered, as does a symbol at no declaration. The arguments are variables only, so no pattern
+  // whose value the restriction could change (a \not, a quantifier over S) is read here. An equation
+  // could deny a model beside the sentence only by making f{Ss}'s application empty or several at
+  // some tuple, which needs f at an equation's left side (an overload's inj{A, B}(g(X)) =
+  // g'(inj{A, B}(X)), say): that is kept out as ONEWAY keeps it, f otherwise free (k-rust-a8's
+  // ruling 1 of 2026-12-02 06:25). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
+  // the form uncovered, as before NJPARAM.
+  rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) ) ))
+    => njOneValAt(Fu, Sy, S, T, F, `kore'Sorts`(A, As), Xs)
+  rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, T) ) ))
+    => njOneValAt(Fu, Sy, S, T, F, `kore'Sorts`(A, As), Xs)
+  rule njOneValInst(_, _, _, _) => false [owise]
+  rule [njparam-nojunk-onevalue-inst]: njOneValAt(Fu, Sy, S:KoreSort, T:KoreSort, F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns)
+    => instResult({Sy:Map [ F ]}:>SymDecl, Ss) ==K T andBool njOtherSort(S, T) andBool distinctVars(Xs, .Set) andBool njOneWayFree(Fu, F)
+    requires F in_keys(Sy)
+  rule njOneValAt(_, _, _, _, _, _, _) => false [owise]
   // One way (ONEWAY; k-rust-a8's ruling of 2026-12-02 on WHOLETEXT's flips): a read sentence
   // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
   // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
