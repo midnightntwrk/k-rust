@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4682-hookreadb-t340-bitrange-ground-false.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as native/controls/c4680-hookreadb-t201-bitrange-ground-true, bits at (N, N, N) : N hooked
+#   INT.bitRange, but its one ground sentence is \implies(\top, bits(13, 1, 2) = \and(3, \top)); the
+#   rewrite axiom go => c(bits(13, 1, 2)). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+#   (3)).
+#   The values. bits passes kk:t405-hook-attribute [ruling.kore] (2)'s test at INT.bitRange's signature, so
+#   the hook gives bits its values (kk:t405-hook-attribute A); kk:t201-int-bitrange (settled, hook-value)
+#   states bitRangeInt(13, 1, 2) = (13 >>Int 1) modInt (1 <<Int 2) = 6 modInt 4 = 2 (its own point).
+#   The sentence. Its premise holds, so it states bits(13, 1, 2) = 3. bits is a hook, so the sentence
+#   defines no value of bits: it is true or false of the hook's value. The hook gives 2, and 2 and 3 are
+#   distinct integers (kk:t405-hook-attribute (D) and [ruling.kore] (3)): the text states two values of one
+#   application there, and has no model (kk:t340-hook-eq-values, settled, form no-model;
+#   kk:t193-hook-eq-user (3)), whatever the run applies.
+#   The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+#   What this control kills. Nothing by value: t201-hook-eq-int-bitrange-unread (MUTATIONS.toml, the
+#   reader dropped) leaves the sentence at a hook no reader reads and answers KK-WHOLETEXT-HOOK-UNREAD, a
+#   ticket, not a value. It is the no-model guard: a reader that took the written 3 for bits' value, or read
+#   the sentence as true, would answer the finals c(3) or c(2), values the end lacks.
+
+[inputs]
+DEF = { "$file" = "c4682-hookreadb-t340-bitrange-ground-false.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4682-HOOKREADB-T340-BITRANGE-GROUND-FALSE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]
