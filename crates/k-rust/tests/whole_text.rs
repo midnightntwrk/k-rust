@@ -1378,6 +1378,7 @@ fn measure_the_undecided_existence_equations() {
     // One line per obligation an undecided existence equation leaves (text, sentence, then
     // `cause_lines`), where `EXISTENCE_CAUSES` is set: the histogram's input.
     let mut obligations = Vec::new();
+    let mut obligation_texts = Vec::new();
     let mut loaded_count = 0;
     for (name, definition, module) in &texts {
         let Ok(parsed) = parse_definition(definition) else {
@@ -1429,6 +1430,9 @@ fn measure_the_undecided_existence_equations() {
                 for line in cause_lines(cause) {
                     obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
+                for line in obligation_lines(cause) {
+                    obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
             }
             let by_cause: Vec<String> = by_cause
                 .iter()
@@ -1460,10 +1464,34 @@ fn measure_the_undecided_existence_equations() {
         ids.push(String::new());
         fs::write(path, ids.join("\n")).unwrap();
     }
+    if let Ok(path) = std::env::var("EXISTENCE_OBLIGATIONS") {
+        obligation_texts.push(String::new());
+        fs::write(path, obligation_texts.join("\n")).unwrap();
+    }
     if let Ok(path) = std::env::var("EXISTENCE_CAUSES") {
         obligations.push(String::new());
         fs::write(path, obligations.join("\n")).unwrap();
     }
+}
+
+/// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
+/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
+/// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
+fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+    let ValueNotShown::Owed(owed) = cause else {
+        return Vec::new();
+    };
+    let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
+    cause_lines(cause)
+        .into_iter()
+        .zip(owed.iter())
+        .map(|(line, owed)| {
+            let pattern =
+                k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
+            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+        })
+        .collect()
 }
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
