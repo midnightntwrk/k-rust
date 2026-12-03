@@ -3011,8 +3011,9 @@ fn declaration_reading_at_two_formats(
 /// exponent no NaN has. The other operands of the eight transcendental hooks are
 /// [`exp_sin_cos_atan`]'s and [`log_tan_asin_acos`]'s. An operand of a format with a field of 1
 /// (`Operand::Uncomputed`: the domain reads no such token) is `NotImplemented` at all nine,
-/// reading nothing, whatever its value, a zero included (a8's thin-format answer for `expFloat`
-/// and `cosFloat` at a zero, kk:t725-float-exp-sin-cos-atan (3a), is not given).
+/// reading nothing, but at a zero token of such a format for `expFloat` and `cosFloat`, where
+/// a8's thin-format answer (kk:t725-float-exp-sin-cos-atan (3a)) is read at its row
+/// ([`one_at_a_zero_of_a_thin_format`]).
 ///
 /// `expFloat`, `sinFloat`, `cosFloat` and `atanFloat` take steps at Float domain values (1.0 of
 /// the operand's format at a zero for exp and cos, t725 (3), (3a); the correctly rounded datum
@@ -3035,6 +3036,17 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
     let Ok(Some(value)) = read_float(hook, operand) else {
         return not_implemented();
     };
+    if let Operand::Uncomputed {
+        body,
+        format,
+        oversized: false,
+    } = &value
+        && matches!(hook, "FLOAT.exp" | "FLOAT.cos")
+        && format.has_a_field_of_one()
+        && zero_body(body)
+    {
+        return one_at_a_zero_of_a_thin_format(hook, operand, format);
+    }
     if nan_operand(&value) {
         return super::declaration_reading(
             operand,
@@ -3104,8 +3116,9 @@ fn real_zero_at(hook: &str, value: &FloatValue) -> Option<&'static str> {
 ///   `atanFloat` the same, a zero of that format whose sign the text does not state (t725 (3a);
 ///   [`real_zero_at`]). For `expFloat` and `cosFloat`, 1.0 of the operand's format, a normal
 ///   datum of it, reading nothing (t725 (3a); a8's ruling, 2026-12-02; [`one_at_a_zero`]). An
-///   operand of a format with a field of 1 is never read ([`undescribed_unary`]'s
-///   `NotImplemented`), so a8's thin-format answer is not given.
+///   operand of a format with a field of 1 is never read here: a zero token of one is
+///   [`one_at_a_zero_of_a_thin_format`]'s, every other its `NotImplemented`
+///   ([`undescribed_unary`]).
 /// - An infinity, of every format the evaluator reads: the sentences compute a function of a real number and an
 ///   infinite value is none (domains.md:1541), so no sentence names a value there, under both
 ///   readings of t725's point (t725 (5), (4a)): the declaration's reading
@@ -3157,19 +3170,75 @@ fn exp_sin_cos_atan(hook: &str, operand: &Term, value: &FloatValue) -> HookResul
 /// a8's ruling, 2026-12-02), reading nothing.
 ///
 /// The evaluator reads operands of formats whose fields are both at least 2 only (a token of a
-/// format with a field of 1 is `Operand::Uncomputed`, which [`undescribed_unary`] refuses as
-/// `NotImplemented` before this is reached). At such a format the binary encoding K's text names
-/// (domains.md:1478-1490) holds 1 as a normal datum (exponent 0, within `[2 - 2^(M-1),
-/// 2^(M-1) - 1]`), so the value exists at every format this sees. At a format with a field of 1
-/// a8's ruling makes the answer rest on kk:t525-float-bounds-no-positive-datum (3)'s point
-/// thin-format-finite-data (1.0 where `ieee-encoding` makes 1 a datum, the declaration's reading
-/// at p1x1); krust neither reads such an operand nor writes such a datum, so that answer is not
-/// given here: the hook stays unsupported there, a refusal.
+/// format with a field of 1 is `Operand::Uncomputed`, which [`undescribed_unary`] sends to
+/// [`one_at_a_zero_of_a_thin_format`] before this is reached). At such a format the binary
+/// encoding K's text names (domains.md:1478-1490) holds 1 as a normal datum (exponent 0, within
+/// `[2 - 2^(M-1), 2^(M-1) - 1]`), so the value exists at every format this sees.
 fn one_at_a_zero(format: &FloatFormat) -> BuiltinResult {
     match round_to_format(false, 1_u8.into(), 1_u8.into(), format) {
         Ok(Rounding::Value(one)) => BuiltinResult::Value(datum_term(&one)),
         _ => BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
     }
+}
+
+/// `expFloat` or `cosFloat` (`hook`) at a zero token, held by `at`, of `format`, a format with a
+/// field of 1. The sentences name the real 1 at a zero of every format
+/// (kk:t725-float-exp-sin-cos-atan (2), (3a)), and where 1 is a datum of the operand's format that
+/// datum is the value, no rounding involved (t725 (3a); a8's ruling, 2026-12-02). Which finite
+/// data a format with a field of 1 has, the zero the token names among them, is
+/// kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data, row
+/// float-thin-format-finite-data, decided `ieee-encoding` ([`thin_format_data`]); under `rest` the
+/// thin format's data, and so the answer, are unstated.
+///
+/// - At every thin format but p1x1 `ieee-encoding` makes 1 a datum: a subnormal one at `p2x1`
+///   and the like (exponent field 1, the all-zeros code at exponent 1 holding `2^(2 - N)` times
+///   the trailing significand), a normal one at `p1xM`, `M >= 2` (exponent 0 within
+///   `[2 - 2^(M-1), 2^(M-1) - 1]`) (t725 (3a); t525's reading `ieee-encoding`). A default-mode
+///   run records the row and the value exists, 1.0 of the operand's format, which krust does not
+///   write: the domain admits no datum of a format with a field of 1, so the application is left
+///   unevaluated with its value existing by that reading (`ValueUncomputed`). A strict run stops
+///   at the row.
+/// - At p1x1, whose finite data under `ieee-encoding` are its two zeros, 1 is no datum, and the
+///   sentence names a value no datum has and no sentence names a rounding of it: the
+///   declaration's reading (t725 (3a)). Where an existence basis holds
+///   ([`super::declared_existence`]), the application is one Float the text does not name under
+///   both readings of the row (under `rest` too the declaration gives exactly one value), so no
+///   reading is taken: the declaration's reading as [`super::declaration_reading`] gives it.
+///   Otherwise whether there is a value is kk:t468-rand-uuid-results's point, reached under
+///   `ieee-encoding`, so both rows are recorded, or stopped at, together.
+fn one_at_a_zero_of_a_thin_format(
+    hook: &str,
+    at: &Term,
+    format: &FloatFormat,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::IEEE_ENCODING;
+    let thin = thin_format_data();
+    let encoded = thin.1 == Some(IEEE_ENCODING);
+    if *format != FloatFormat::of(1, 1) {
+        let detail = format!(
+            "{hook} at a zero of p{}x{} is 1.0 of that format under \
+             float-thin-format-finite-data's reading ieee-encoding \
+             (kk:t725-float-exp-sin-cos-atan (3a)), a datum the domain does not write",
+            format.precision, format.exponent_bits
+        );
+        return super::at_open_points(thin.0, &[thin], at, || {
+            encoded.then(|| {
+                super::Stated::Answer(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::ValueUncomputed { detail },
+                ))
+            })
+        });
+    }
+    let detail = format!(
+        "{hook} at a zero of p1x1, whose finite data are its two zeros, names the real 1, the \
+         value of no datum (kk:t725-float-exp-sin-cos-atan (3a))"
+    );
+    if super::declared_existence(at)? {
+        return super::declaration_reading(at, &detail);
+    }
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_points(point, &[(point, reading), thin], at, || None)
 }
 
 /// What the real function of `logFloat`, `tanFloat`, `asinFloat` or `acosFloat` gives at a
@@ -8387,36 +8456,97 @@ mod tests {
 
     /// kk:t725-float-exp-sin-cos-atan (3a) at a format with a field of 1: a8's ruling
     /// (2026-12-02) makes `expFloat` and `cosFloat` at a zero 1.0 of the format where 1 is a datum
-    /// of it, which rests on kk:t525-float-bounds-no-positive-datum (3)'s point
-    /// thin-format-finite-data. krust reads no token of such a format (the domain declines it,
-    /// `UncomputedFormat`) and writes no datum of one, so that answer is not given: the hook is
-    /// the unsupported `NotImplemented`, reading nothing and stopping nowhere, in both modes, a
-    /// refusal and no value, at 0.0p2x1, -0.0p1x3 and 0.0p1x1, and so is `sinFloat(0.0p2x1)`.
-    /// Contrast, differing only in the format having no field of 1: `expFloat(0.0p2x3)` and
-    /// `cosFloat(-0.0p2x3)` are 1.0p2x3, reading nothing. (Re-pinned at the INTEG11 merge, which
-    /// had pinned the ruling's thin-format answer: the evaluator never reached it.)
+    /// of it, and the declaration's reading at p1x1, where none is, which rests on
+    /// kk:t525-float-bounds-no-positive-datum (3)'s point thin-format-finite-data (row
+    /// float-thin-format-finite-data, decided `ieee-encoding`). The domain reads no token of
+    /// such a format (`UncomputedFormat`) and writes no datum of one, so:
+    ///
+    /// - at 0.0p2x1 (1 a subnormal datum) and -0.0p1x3 (1 a normal one) a default-mode run
+    ///   records `ieee-encoding` and leaves the application unevaluated, its value existing
+    ///   (`ValueUncomputed`); a strict run stops at the row;
+    /// - at 0.0p1x1 (no datum 1), declared a function alone as here, a default-mode run records
+    ///   `ieee-encoding` and kk:t468-rand-uuid-results's `rest`, the application left with its
+    ///   definedness unknown; a strict run stops.
+    ///
+    /// Contrasts: `sinFloat(0.0p2x1)` and `expFloat(1.0p2x1)`, differing only in the hook or
+    /// in the operand being no zero token, stay the unsupported `NotImplemented`, reading
+    /// nothing; `expFloat(0.0p2x3)` and `cosFloat(-0.0p2x3)`, differing only in the format
+    /// having no field of 1, are 1.0p2x3, reading nothing. Moved (cause: lane FLOATFWD, a8's
+    /// ruling applied at its row): the unsupported hook, reading nothing, at the three zeros.
     #[test]
-    fn exp_and_cos_at_a_zero_of_a_thin_format_are_refused() {
-        let not_implemented = |result: &BuiltinResult| {
-            matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented)
-            )
-        };
+    fn exp_and_cos_at_a_zero_of_a_thin_format_read_its_finite_data() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{IEEE_ENCODING, ParameterReading, REST, ReadingMode};
+        let thin = OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA;
+        let declaration = OpenPoint::RANDOM_AND_UUID_RESULTS;
         for (hook, operand) in [
             ("FLOAT.exp", "0.0p2x1"),
             ("FLOAT.exp", "-0.0p1x3"),
-            ("FLOAT.exp", "0.0p1x1"),
             ("FLOAT.cos", "0.0p2x1"),
             ("FLOAT.cos", "-0.0p1x3"),
-            ("FLOAT.cos", "0.0p1x1"),
-            ("FLOAT.sin", "0.0p2x1"),
         ] {
             assert_eq!(
                 read_float_value(operand),
                 Err(FloatTextRefusal::UncomputedFormat),
                 "{operand}"
             );
+            let arguments = [float(operand)];
+            let evaluation = || evaluate(hook, &arguments);
+            let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}({operand}) stopped at {stop}"));
+            assert_eq!(
+                readings,
+                [ParameterReading::of(thin, IEEE_ENCODING)],
+                "{hook}({operand})"
+            );
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed { .. })
+                ),
+                "{hook}({operand}): {result:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(thin),
+                "{hook}({operand}) strict"
+            );
+        }
+        for hook in ["FLOAT.exp", "FLOAT.cos"] {
+            let arguments = [float("0.0p1x1")];
+            let evaluation = || evaluate(hook, &arguments);
+            let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}(0.0p1x1) stopped at {stop}"));
+            assert_eq!(readings.len(), 2, "{hook}(0.0p1x1): {readings:?}");
+            assert!(
+                readings.contains(&ParameterReading::of(thin, IEEE_ENCODING))
+                    && readings.contains(&ParameterReading::of(declaration, REST)),
+                "{hook}(0.0p1x1): {readings:?}"
+            );
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: false,
+                        point: Some(found),
+                        ..
+                    }) if found == declaration
+                ),
+                "{hook}(0.0p1x1): {result:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(declaration),
+                "{hook}(0.0p1x1) strict"
+            );
+        }
+        let not_implemented = |result: &BuiltinResult| {
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented)
+            )
+        };
+        for (hook, operand) in [("FLOAT.sin", "0.0p2x1"), ("FLOAT.exp", "1.0p2x1")] {
             assert_reads_nothing(hook, operand, not_implemented);
         }
         let one = read_float_value("1.0p2x3").unwrap().unwrap().text();
