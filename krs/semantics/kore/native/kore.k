@@ -16524,7 +16524,8 @@ module KORE-NATIVE
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
 
-  // A C1 hook at t405 (2)'s signature.
+  // A C1 hook at t405 (2)'s signature, at a cell collection's by (5) (cellSym), or r|-> at a declared
+  // signature under t207 (7)'s hook-carries (c1Decl).
   syntax Bool ::= c1Sym(Map, Map, KoreSymbolId)               [function, total, symbol(c1Sym)]
                 | c1Sig(Map, Map, SymDecl, CollSig)            [function, total, symbol(c1Sig)]
                 | collSortsAre(Map, Map, KoreSorts, List)      [function, total, symbol(collSortsAre)]
@@ -17075,8 +17076,8 @@ module KORE-NATIVE
   // matcher computes, so rule t207-hook-at-declared-sort-cell-set-pattern gives a Set cell
   // collection's unit, element and concatenation their roles. libSig false at a SET hook is a Set
   // cell collection's symbol at every reader: each reader of lhsRole conjoins c1Sym (collPatSA, and
-  // patParts and termPairs by their requires), and c1Sym less libSig is cellSym (c1Or), as at
-  // concatKind's collCellSet. The other readings at this rule, taken (MUTATIONS.toml): dedup,
+  // patParts and termPairs by their requires), and c1Sym less libSig at a SET hook is cellSym (c1Or;
+  // c1Decl adds RANGEMAP.elementRng alone), as at concatKind's collCellSet. The other readings at this rule, taken (MUTATIONS.toml): dedup,
   // t207-dedup-taken-cellset (a frame and a second element pattern may also hold a taken instance,
   // the union), and rest, t207-rest-taken-cellset (the concatenation's value unstated there, so the
   // pattern is left on the gate's ticket).
