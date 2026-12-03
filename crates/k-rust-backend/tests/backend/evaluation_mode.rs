@@ -169,7 +169,11 @@ fn a_listing_of_several_items_is_left_unevaluated_inside_an_execution() {
             let (term, _) = with_evaluation(EvaluationMode::Execution, || {
                 simplified(&definition, &source)
             });
-            assert_eq!(term, internal_term(&definition, &source), "{source}: {mode:?}");
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{source}: {mode:?}"
+            );
             if let Some(scope) = scope {
                 assert!(scope.readings().is_empty(), "{source}: {mode:?}");
             }
@@ -1131,4 +1135,162 @@ fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depend
         assert!(scope.readings().is_empty(), "{mode:?}");
         assert_eq!(scope.opened(), None, "{mode:?}");
     }
+}
+
+/// `vals(\and(ListItem(V), Rest)) => got(V, Rest)`: a rewrite rule whose left side is an `as`
+/// pattern on a list, the form kompile gives `vals(ListItem(V) #as _)`, and `ev`, a function
+/// whose one equation gives `vals(ListItem(X))` for an argument that is a list of at least one
+/// item `X`.
+#[cfg(feature = "z3")]
+fn as_pattern_definition() -> BackendDefinition {
+    let rule = r#"
+  sort SortS{} []
+  symbol vals{}(SortList{}) : SortS{} [constructor{}(), functional{}()]
+  symbol got{}(SortKItem{}, SortList{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(
+          vals{}(\and{SortList{}}(LblListItem{}(VarV:SortKItem{}), VarRest:SortList{})),
+          \top{SortS{}}()),
+      \and{SortS{}}(got{}(VarV:SortKItem{}, VarRest:SortList{}), \top{SortS{}}())
+  ) [label{}("vals-one")]
+  symbol ev{}(SortList{}) : SortS{} [function{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortList{}, R}(X0:SortList{},
+          Lbl'Unds'List'Unds'{}(LblListItem{}(VarX:SortKItem{}), VarR:SortList{})), \top{R}())),
+      \equals{SortS{}, R}(ev{}(X0:SortList{}),
+          \and{SortS{}}(vals{}(LblListItem{}(VarX:SortKItem{})), \top{SortS{}}()))
+  ) [label{}("ev-first")]
+endmodule []"#;
+    let source = FIXTURE.replace("endmodule []", rule);
+    let syntax = parse_definition(&source).expect("the as-pattern fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the as-pattern fixture internalizes")
+}
+
+/// The leaves of an execution of the variable-free `source` with Z3, as krun runs one.
+#[cfg(feature = "z3")]
+fn executed(
+    definition: &BackendDefinition,
+    source: &str,
+) -> Vec<k_rust_backend::rewrite::ExecutionLeaf> {
+    let term = internal_term(definition, source);
+    assert!(term.attributes().variables.is_empty(), "{source}");
+    let solver = k_rust_backend::smt::Z3Solver::new(definition).expect("Z3 starts");
+    execute_with_solver_and_observer(
+        definition,
+        Pattern {
+            term,
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            max_depth: 4,
+            ..ExecutionOptions::default()
+        },
+        &solver,
+        |_| {},
+    )
+    .leaves
+}
+
+/// A rule's left side `vals(\and(ListItem(V), Rest))` against a variable-free configuration.
+///
+/// Where the subject evaluates to a list of one item (`vals(ListItem(7))`, `keys_list` of a
+/// one-key map, which every order lists alike, and `ev(ListItem(7))`, which `ev-first` evaluates
+/// to `vals(ListItem(7))` first), the rule applies and binds both conjuncts' variables.
+///
+/// `keys_list` of a two-key map lists its keys in an order the text leaves open
+/// (kk:t451-collection-member-order), so it stays an application, and whether it is one
+/// `ListItem` is not decided. Under `ev`, whose one equation cannot decide that argument,
+/// `ev(...)` stays an application too, and nothing of `vals(...)` is matched against it: `V`
+/// and `Rest` are bound by no part of the subject. The configuration denotes one state, so some
+/// values would bind them wherever the rule applies; that the match leaves them unbound says
+/// only that the matcher has not decided whether the unevaluated `ev(...)` is a `vals(...)`.
+/// The attempt is an undecided match naming that subject, never a match that reaches the
+/// rule's instantiation with its variables unbound. The contrast, `vals` straight over the same
+/// listing, differs only in the unevaluated application's head: the variable conjunct binds
+/// `Rest` there, and the undecided pair is `ListItem(V)` against the listing.
+#[cfg(feature = "z3")]
+#[test]
+fn an_unevaluated_subject_of_an_as_pattern_is_an_undecided_match_naming_it() {
+    use k_rust_backend::{
+        rewrite::{HaltReason, IndeterminateReason},
+        term::Variable,
+    };
+    let definition = as_pattern_definition();
+    for source in [
+        format!("vals{{}}(LblListItem{{}}({}))", int(7)),
+        format!("vals{{}}(keysList{{}}({}))", map(&[7])),
+        format!("ev{{}}(LblListItem{{}}({}))", int(7)),
+    ] {
+        let leaves = executed(&definition, &source);
+        let [leaf] = leaves.as_slice() else {
+            panic!("{source}: expected one leaf: {leaves:#?}");
+        };
+        let expected = internal_term(
+            &definition,
+            &format!("got{{}}({}, LblListItem{{}}({}))", int(7), int(7)),
+        );
+        assert_eq!(leaf.pattern.term, expected, "{source}: {leaf:#?}");
+        assert_eq!(leaf.depth, 1, "{source}");
+    }
+
+    let names = |variables: &mut dyn Iterator<Item = &Variable>| {
+        let mut names = variables
+            .map(|variable| variable.name.to_string())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let undecided = |source: &str| {
+        let leaves = executed(&definition, source);
+        let [leaf] = leaves.as_slice() else {
+            panic!("{source}: expected one halted leaf: {leaves:#?}");
+        };
+        assert_eq!(leaf.depth, 0, "{source}");
+        let HaltReason::Indeterminate(reason) = &leaf.halt_reason else {
+            panic!("{source}: expected an indeterminate halt: {leaf:#?}");
+        };
+        let IndeterminateReason::Match {
+            rule_id,
+            substitution,
+            remainder,
+        } = reason
+        else {
+            panic!("{source}: expected an undecided match: {reason:#?}");
+        };
+        assert_eq!(rule_id, "vals-one", "{source}");
+        (substitution.clone(), remainder.clone())
+    };
+
+    let listing = format!("keysList{{}}({})", map(&[1, 2]));
+    let source = format!("vals{{}}({listing})");
+    let (substitution, remainder) = undecided(&source);
+    assert_eq!(
+        names(&mut substitution.keys()),
+        ["Rule#VarRest"],
+        "{source}"
+    );
+    let listing_term = internal_term(&definition, &listing);
+    assert!(
+        remainder
+            .iter()
+            .any(|(_, subject)| *subject == listing_term),
+        "{source}: {remainder:#?}"
+    );
+
+    let source = format!("ev{{}}({listing})");
+    let (substitution, remainder) = undecided(&source);
+    assert!(
+        names(&mut substitution.keys()).is_empty(),
+        "{source}: {substitution:#?}"
+    );
+    let subject = internal_term(&definition, &source);
+    let [(rule_side, named)] = remainder.as_slice() else {
+        panic!("{source}: expected one undecided pair: {remainder:#?}");
+    };
+    assert_eq!(*named, subject, "{source}");
+    assert_eq!(
+        names(&mut rule_side.attributes().variables.iter()),
+        ["Rule#VarRest", "Rule#VarV"],
+        "{source}"
+    );
 }
