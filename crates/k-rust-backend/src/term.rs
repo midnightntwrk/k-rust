@@ -759,6 +759,37 @@ pub struct SymbolAttributes {
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
+    /// The class of root heads the definition's anywhere equations relate this symbol's terms
+    /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
+    /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
+    pub(crate) anywhere_roots: AnywhereRoots,
+}
+
+/// Where a symbol stands among the roots of the sides of the definition's equations that carry
+/// the axiom attribute `anywhere{}()` (k-rust-a8's ruling of 2026-12-02 on
+/// kk:t818-kore-anywhere-apart (7), scope by root-head closures). Each such equation relates a
+/// term whose root is its left side's head to one whose root is its right side's root, and a
+/// congruence keeps the root of a term whatever it relates below that root; so the terms those
+/// equations relate to a term rooted at `h` are rooted in the class of `h` under the
+/// equivalence the equations' pairs of side roots generate. The equivalence, not the roots
+/// reachable from `h` in the written direction alone: equality is symmetric, so a term rooted
+/// at `g` that one equation relates to an `h` term and another to a `c` term relates the two.
+/// A side whose root is no symbol (a variable, a domain value), an injection, or a symbol whose
+/// terms its own axioms relate to terms of other roots (a function, a symbol named by an
+/// overload attribute, one with an algebraic attribute, a macro or alias, one heading an
+/// equation without `anywhere{}()`) leaves the class without bound: its terms may be any term.
+/// So does an equation (7) leaves unruled whatever the ruling relaxes: one with a requires
+/// clause, or one applying a symbol with an algebraic attribute anywhere.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum AnywhereRoots {
+    /// The root of no side of an anywhere equation: its terms' class is its own root alone.
+    #[default]
+    Unrelated,
+    /// A side's root in the class `class`, which every side of its equations bounds. `head`:
+    /// the symbol heads the left side of one of them.
+    Class { class: u32, head: bool },
+    /// A side's root in a class some side leaves without bound.
+    Unbounded,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -836,6 +867,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             t400_selected: false,
             t400_functional: false,
             anywhere_equated: false,
+            anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
 }
@@ -879,6 +911,7 @@ impl SymbolAttributes {
             t400_selected: false,
             t400_functional: false,
             anywhere_equated: false,
+            anywhere_roots: AnywhereRoots::Unrelated,
         }
     }
 
@@ -1464,6 +1497,35 @@ impl SymbolAttributes {
             && self.head_role() == HeadRole::EquationHead
     }
 
+    /// The symbol is a production kk:t818-kore-anywhere-apart's row speaks of against the free
+    /// constructor `constructor` by their roots' classes (k-rust-a8's ruling of 2026-12-02 on its
+    /// (7), scope by root-head closures): declared with neither `function{}()` nor
+    /// `constructor{}()`, an equation head heading the left side of an equation that carries the
+    /// axiom attribute `anywhere{}()`, in a class of side roots every side bounds
+    /// ([`AnywhereRoots::Class`]), and `constructor` outside that class and in no class left
+    /// without bound. The terms the anywhere equations relate to this symbol's terms are then
+    /// rooted in its class and those they relate to the constructor's in the constructor's own:
+    /// the two classes are disjoint, so the congruence those equations generate relates no term
+    /// of the one to a term of the other, whatever functions or symbols named by an overload
+    /// attribute compute below the roots, and under the row's default `congruence-apart` the
+    /// two share no element. An equation with a requires clause, or one applying a symbol with an
+    /// algebraic attribute, leaves its class without bound (`definition::anywhere_root_classes`). Where the classes meet, below-root functions decide which terms the congruence
+    /// relates, and [`Self::anywhere_production`] alone says whether the row speaks of the pair.
+    #[must_use]
+    pub(crate) fn anywhere_roots_apart_from(&self, constructor: &SymbolAttributes) -> bool {
+        let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
+            return false;
+        };
+        !self.declared_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+            && match constructor.anywhere_roots {
+                AnywhereRoots::Unrelated => true,
+                AnywhereRoots::Class { class: other, .. } => other != class,
+                AnywhereRoots::Unbounded => false,
+            }
+    }
+
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
     /// denotes a value apart from every other normal form, so its root and arguments decide
     /// equality. The role is operational (the head's equations fire, the critical-pair check
@@ -1559,6 +1621,8 @@ impl SymbolAttributes {
             t400_functional: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_roots: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,

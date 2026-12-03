@@ -1,0 +1,23 @@
+[]
+module C3956-HOOKSUP3-T340-MAX-WITNESS-PAST-SAMPLES
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // max, times, plus and minus are INT.max, INT.mul, INT.add and INT.sub by their hooks, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblmax{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.max"), functional{}()]
+  hooked-symbol Lbltimes{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.mul"), functional{}()]
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
+  hooked-symbol Lblminus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.sub"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own: max(x (x - 1) (x + 1) (x - 2), 0) = 0, true of the hooks at x = 0,
+  // 1, -1 and 2, false at x = 3 (24 against 0); no polynomial, since max is no sum, difference or product
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblmax{}(Lbltimes{}(Lbltimes{}(X:SortN{}, Lblminus{}(X:SortN{}, \dv{SortN{}}("1"))), Lbltimes{}(Lblplus{}(X:SortN{}, \dv{SortN{}}("1")), Lblminus{}(X:SortN{}, \dv{SortN{}}("2")))), \dv{SortN{}}("0")), \dv{SortN{}}("0"))) []
+  // go steps to c(max(5, 0)): the run applies max
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmax{}(\dv{SortN{}}("5"), \dv{SortN{}}("0")))) []
+endmodule []
