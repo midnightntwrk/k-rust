@@ -1136,7 +1136,11 @@ fn apply_rule_phases(
         && let Some(readings) =
             requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
     {
-        return Err(PhaseExit::Attempt(excluded_by_requires(context, readings)));
+        return Err(PhaseExit::Attempt(excluded_by_requires(
+            context,
+            readings,
+            &related.shared,
+        )));
     }
     let (substitution, match_conditions) = dispatch_match(
         context,
@@ -1493,19 +1497,33 @@ fn related_binding(
 /// memo, whose replay would take the reading without recording it, records nothing. Where the
 /// related forms were narrowed by readings (`readings`), the exclusion rests on them too, asked
 /// with the row's (`open_point::rests_on_anywhere_apart`).
+///
+/// The related instances are built from the other pairs' bindings, and the `requires` is
+/// instantiated by them. Where a variable the left side writes twice was bound twice to one
+/// term (`shared`, `AnywhereRelated::shared`), both occurrences name one element, and the
+/// instantiated `requires` speaks of every instance, only where that term denotes at most one:
+/// so the exclusion rests on its constructors' one value too, asked after the row's as a
+/// success asks it once the match is otherwise settled (ruling a8, which sites ask t400 (3)).
+/// Where it is not read the attempt is undecided on that fact, as such a match is.
 fn excluded_by_requires(
     context: RuleContext<'_>,
     readings: crate::term::ValueReadings,
+    shared: &[Arc<crate::term::Symbol>],
 ) -> RuleAttempt {
     context.reached(RefutationSite::Other);
-    if crate::open_point::rests_on_anywhere_apart(readings) {
-        RuleAttempt::NotApplicable
-    } else {
+    if !crate::open_point::rests_on_anywhere_apart(readings) {
         RuleAttempt::Indeterminate(IndeterminateReason::Match {
             rule_id: context.rule.attributes.unique_id.clone(),
             substitution: Substitution::new(),
             remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
         })
+    } else if let Some(fact) = crate::matching::missing_constructor_one_value(shared) {
+        RuleAttempt::Indeterminate(IndeterminateReason::UnstatedFact {
+            rule_id: context.rule.attributes.unique_id.clone(),
+            fact,
+        })
+    } else {
+        RuleAttempt::NotApplicable
     }
 }
 
