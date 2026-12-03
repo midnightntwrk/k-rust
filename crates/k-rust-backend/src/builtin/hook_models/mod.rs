@@ -626,8 +626,10 @@ fn evaluate_unless_undecided(
 ) -> Result<Option<BuiltinResult>, String> {
     match evaluate_hook_into(hook, arguments, result_collection(hook).as_ref()) {
         Ok(Ok(result)) => Ok(Some(result)),
-        Ok(Err(super::BuiltinError::OpenPoint { point, .. }))
-            if point.parameter().choice == crate::open_point::Choice::Undecided =>
+        Ok(Err(super::BuiltinError::OpenPoint { points, .. }))
+            if points
+                .iter()
+                .all(|point| point.parameter().choice == crate::open_point::Choice::Undecided) =>
         {
             Ok(None)
         }

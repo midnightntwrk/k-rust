@@ -16,7 +16,24 @@ written-sign). domains.md:1553 states its own instance: 0.0 -Float 0.0 is positi
 format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). The end
 does not rest on t290's decided reading: 1553 writes the instance with the literal 0.0 itself, so
 under t290's rest, where 0.0 names one zero of binary64 in each interpretation, the same at both
-occurrences, the sentence still states the difference positive zero. So the end is {c(0.0p53x11)}.
+occurrences, the sentence still states the difference positive zero. So under the defaults below the
+end is {c(0.0p53x11)}.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes (sub, a hooked
+function, it does not select), and c carries functional{}() (the K-shape's marks). Under t400's
+one-value, the registry's decided default (constructor-term-value-count), c's written one-value axiom is
+stated (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the
+registry's decided default (functional-attribute-meaning), the attribute states one value at every
+argument. Under either the argument above holds, and its end is the [default_end] below. Under
+at-least-one and stated-laws-only together, c's one-value axiom keeps its at-least part alone and no
+other sentence bounds c(sub(0.0, 0.0)): it may denote two elements v1 and v2, and go's step, which the
+rule writes into that c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open
+on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where the c-term is final (C1); sub's value is 1553's and
+needs none.
 What this control tells. The stated instance agrees with the registry's decided pick at this case
 (parameter float-zero-result-sign, per case: signed-limits at two zeros of opposite sign or two
 positive zeros), so a reader that leaves the instance unread gives the same end here, an equivalent
@@ -24,4 +41,8 @@ mutation, and since KDFLOATM no mutation is aimed at this control.
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"))']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortF{}}("0.0p53x11"))']

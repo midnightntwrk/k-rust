@@ -272,7 +272,7 @@ pub(crate) fn withheld(open_literals: &[Arc<str>]) -> bool {
 /// step reports as its open-point cause.
 pub(crate) fn open_point_failure(term: &Term) -> crate::simplify::SimplificationError {
     crate::simplify::SimplificationError::OpenPoint {
-        point: OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+        points: OpenPoint::MINT_LITERAL_OUT_OF_RANGE.into(),
         term: term.clone(),
     }
 }
@@ -424,8 +424,8 @@ mod tests {
             assert!(
                 matches!(
                     value,
-                    Err(crate::simplify::SimplificationError::OpenPoint { point, .. })
-                        if point == crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE
+                    Err(crate::simplify::SimplificationError::OpenPoint { points, .. })
+                        if points == crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE
                 ),
                 "{name}: {value:?}"
             );

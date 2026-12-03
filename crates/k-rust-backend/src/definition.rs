@@ -4462,6 +4462,17 @@ impl BackendDefinition {
                 attributes.t400_functional = functional;
             }
         }
+        // Then the unit of each unit law the theory states at a selected symbol, which that law
+        // makes one element under both of t400's readings
+        // (`SymbolAttributes::one_element_by_unit_law`).
+        for law in k_rust_kore::kore::unit_law::unit_laws_in(ordered) {
+            let selected = symbols
+                .get(law.symbol)
+                .is_some_and(|symbol| symbol.attributes.t400_selected);
+            if selected && let Some(unit) = symbols.get_mut(law.unit) {
+                Arc::make_mut(unit).attributes.one_element_by_unit_law = true;
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()

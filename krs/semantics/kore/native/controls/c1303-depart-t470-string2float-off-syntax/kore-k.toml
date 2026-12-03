@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1303-depart-t470-string2float-off-syntax.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -31,12 +32,28 @@
 #   has no value, so it gives no successor, a point every reading of t03 shares (its (2)), and the
 #   successors are (2)'s d alone. go has the successor d, so it is no final; d is a constructor no left side
 #   matches (both left sides are go), final (kk:t06-final-configuration). The strict end is {d}, the
-#   text's settled answer.
+#   text's settled answer at s2f(" 1.0"), under the count's default below.
+#   The count of d (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor that
+#   kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects d, a
+#   symbol sentence at a sort other than SortK with none of the attributes it excludes, and d carries
+#   functional{}() (K-shaped). Under t400's one-value, the registry's decided default
+#   (constructor-term-value-count), d's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+#   under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value. Under either the argument above holds,
+#   and its end is the [default_end] below. Under at-least-one and stated-laws-only together, d's one-value
+#   axiom keeps its at-least part alone and no other sentence bounds d: it may denote two elements v1 and
+#   v2, and go's step by (2), which writes d, reaches v1 alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open
+#   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where d is final (C1); (1)'s c-term denotes nothing
+#   whatever c's count, as s2f(" 1.0") does.
 #   Why two rules and not c268's one. c268-strslice-findchar-neg's strict end is settled because the text
 #   gives its right side a value, so t03 never arises. Here the text gives none: with (1) alone, go would
 #   have no successor, and whether it is then final is t03's question (t06 leaves that case to t03), an
 #   unsettled entry leaned on only through its decided default. (2) gives go a successor in every model,
-#   so the strict end rests on settled entries only, and no \ceil guard is written.
+#   so the strict end rests on settled entries only but for d's count (above), and no \ceil guard is
+#   written.
 #   What this control tells. A kore.k that takes the measured backend's sense (it gives a Float at " 1.0",
 #   its column mpfr-read) gives s2f(" 1.0") the value 1 in binary64, {c(1), d}; one that leaves the
 #   application a residual of unknown definedness, as the dropped row's rest did, gives {c(s2f(" 1.0")), d}.

@@ -13,10 +13,26 @@ the format, domains.md:1484-1490), neither a zero.
 The value, by kk:t821-float-max-min-formats (settled, 2026-11-30), its (3): at two finite floats of
 different formats whose values differ, minFloat is the operand of smaller value, that operand itself,
 of its own format. 1 is below 2, so min(1.0, 2.0f) is 1.0, the datum of binary64. The application has
-that one value, so c of it is one element, final (kk:t06-final-configuration), the datum written in
-its one spelling. No open point bears, so the end is strict. Before KDT821, with
+that one value, so c of it is final (kk:t06-final-configuration), the datum written in its one
+spelling. No other open point bears, so the end is strict but for the count below. Before KDT821, with
 kk:t523-float-max-min (5) leaving the pair unruled, this control recorded
 KK-WAVE0-S2-FLOAT-POINT-UNREAD.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() (K-shaped). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's one-value axiom, which the K-shaped text writes, is stated (t400
+[ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's
+decided default (functional-attribute-meaning), the attribute states one value at every argument. Under
+either c(min(1.0, 2.0f)) is one element, the argument above holds, and its end is the [default_end]
+below. Under at-least-one and stated-laws-only together, c's one-value axiom keeps its at-least part
+alone and no other sentence bounds the c-term: it may denote two elements v1 and v2, and go's step,
+which the rule writes into that c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open
+on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where the c-term is final (C1); min's value is t821's and
+needs none.
 What this control tells. A reader that takes the result for a datum the text does not name (mutation
 t821-values-differ-unnamed-taken) writes the application. The host's minFloat at two formats
 (mutation t523-two-formats-called) gives 1.0 of binary64 here too, since the smaller operand is
@@ -24,4 +40,8 @@ already of the wider format: c3400 tells that reading at max(1.0, 2.0f).
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("1.0p53x11"))']

@@ -254,8 +254,9 @@ fn run_all_strict(compiled: &Compiled, initial: &Pattern) -> KoreExecutionResult
 fn stopped_at_member_order(leaf: &KoreExecutionLeaf) -> bool {
     matches!(
         &leaf.cause,
-        Some(SearchFailureOutput::OpenPoint { parameter, .. })
-            if parameter == "collection-member-order"
+        Some(SearchFailureOutput::OpenPoint { parameter, parameters, .. })
+            if k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                == ["collection-member-order"]
     ) && leaf.readings.is_empty()
         && marks(leaf).is_empty()
 }
