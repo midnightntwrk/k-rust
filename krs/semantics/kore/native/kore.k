@@ -6386,7 +6386,7 @@ module KORE-NATIVE
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(wtCountOk(Fa, Pf, All), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAt(Fu, Sy, Pf, All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+    => wtNjC(njReadsAtA(Fu, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -6447,8 +6447,9 @@ module KORE-NATIVE
                 | wtPrem(Map, KoreSort, Set, KorePattern)                    [function, total, symbol(wtPrem)]
                 | wtPremAll(Map, KoreSort, Set, List)                        [function, total, symbol(wtPremAll)]
                 | wtPremOwise(Map, KoreSort, Set, KoreId, KorePattern)       [function, total, symbol(wtPremOwise)]
-  rule wtCountOk(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
-    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool wtNoOther(At, Sy, S, njGens(Ds), symIds(At), All)
+  rule wtCountOk(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
+    => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
+       andBool wtNoOther(At, Sy, S, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At), All)
   rule wtCountOk(_, _, _) => false [owise]
   rule wtNoOther(_, _, _, _, .List, _) => true
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
@@ -6483,7 +6484,17 @@ module KORE-NATIVE
     => wtPrem(Sy, S, Gs, Pr) andBool wtInAll(Sy, S, Gs, patList(Xs)) andBool wtRhs(Sy, S, Gs, `kore'App`(D, .KoreSorts, Xs), R)
   rule wtOntoSen(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, .KoreSorts, Xs:KorePatterns) , R:KorePattern ))
     => wtInAll(Sy, S, Gs, patList(Xs)) andBool wtRhs(Sy, S, Gs, `kore'App`(D, .KoreSorts, Xs), R)
+  // the same equality written the other way round, D heading the right side only (OVLINJ: an
+  // overload axiom g(inj{N, S}(K)) = D(K), c1810's capGas(inj{N, Gas}(K0)) = capN(K0)). \equals is
+  // symmetric, so the sentence states what \equals(D(..), L) states, and the argument above holds of it
+  // word for word: L an unchanged term lies within C, so D's values at the Ai's elements do.
+  rule [ovlinj-onto-equality-right]: wtOntoSen(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, \equals { _:KoreSort , _:KoreSort } ( L:KorePattern , `kore'App`(D, .KoreSorts, Xs:KorePatterns) ))
+    => wtInAll(Sy, S, Gs, patList(Xs)) andBool wtIn(Sy, S, Gs, L)
+    requires notBool wtHeadIs(L, D)
   rule wtOntoSen(_, _, _, _, _) => false [owise]
+  syntax Bool ::= wtHeadIs(KorePattern, KoreSymbolId) [function, total, symbol(wtHeadIs)]
+  rule wtHeadIs(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), D:KoreSymbolId) => F ==K D
+  rule wtHeadIs(_, _) => false [owise]
   rule wtVarArgs(.KorePatterns) => true
   rule wtVarArgs(`kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), Xs:KorePatterns)) => wtVarArgs(Xs)
   rule wtVarArgs(_) => false [owise]
@@ -6496,6 +6507,7 @@ module KORE-NATIVE
   rule wtGenSym(Sy, S:KoreSort, Gs:Set, E:KoreSymbolId, Ss:KoreSorts)
     => (E in Gs andBool cycResIs(Sy, E, S) andBool wtNoParams({Sy:Map [ E ]}:>SymDecl))
        orBool (instResult({Sy:Map [ E ]}:>SymDecl, Ss) =/=K S andBool sortVarsOf(instResult({Sy:Map [ E ]}:>SymDecl, Ss)) ==K .Set)
+       orBool wtAdmits(Gs, S, E, Ss)   // a listed injection, admitted (OVLINJ, wtAdm below)
     requires E in_keys(Sy)
   rule wtGenSym(_, _, _, _, _) => false [owise]
   rule wtNoParams(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _:Bool)) => true
@@ -6537,6 +6549,85 @@ module KORE-NATIVE
                   `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
     => Y2 ==K Y andBool X =/=K Y andBool wtPrem(Sy, S, Gs, Q)
   rule wtPremOwise(_, _, _, _, _) => false [owise]
+  // A listed injection is a generator, not an over-count (OVLINJ; k-rust-a8's ruling of 2026-12-03
+  // 20:10 on COUNT2's overload texts, c1616 and c1810). A disjunct \exists V:A. inj{A, S}(V) of the
+  // no-junk sentence, A ground and inj declared with sortInjection{}(), names inj{A, S}'s whole image
+  // among the elements the sentence permits: the generators' carrier C of the set-aside argument
+  // above contains inj{A, S}(a) for every a of A's carrier, as it contains every listed symbol's
+  // values. So where every injected element of S lies in such an image, nothing below S over-fills
+  // C, and the written-subsort test (sortHasBelow) has no work left. wtAdm admits the listed
+  // injections (admSort(S) with an admSrc(A) and an admSym(inj) per listed one) only where both of
+  // the ruling's conditions hold:
+  //   (1) every written subsort pair below S is covered (wtCovered, a fold over the written pairs,
+  //       subPairsKey, order-free: a conjunction). A pair (B, S) written directly is covered where
+  //       inj{B, S} is listed, or where B lies below a listed A in the closed relation, A itself
+  //       below S there: inj{B, S}(b) = inj{A, S}(inj{B, A}(b)) by the triangle
+  //       (kk:t298-inj-triangle-chains, in the text's theory by kk:t399-inj-coherence-convention),
+  //       an element of inj{A, S}'s image. A transitive pair (B, S) of the closure ends in a written
+  //       pair (T, S) along a chain B < .. < T < S, so inj{B, S}(b) = inj{T, S}(inj{B, T}(b)) lies in
+  //       what covers T: covering the written pairs into S covers every pair below S. A pair with no
+  //       cover keeps the guard: under t399's injectivity inj{B, S} may put more elements in S than
+  //       the generators build (the mutation ovlinj-unlisted-admitted, control c4500).
+  //   (2) every overload axiom relates only symbols the count admits (kk:t401-inj-ctor-distinct
+  //       [ruling.kore] (5): an overloaded production's terms take the more specific sort, so an
+  //       overload equates a term at S with an injected one). This is wtNoOther's own conjunct beside
+  //       the admission, read over the same generators: each symbol whose result is S, an
+  //       overload-named one among them, is listed or defined onto the listed ones (wtOnto, the
+  //       overload axiom read either way round, rule [ovlinj-onto-equality-right]); an overload's
+  //       symbol at another sort keeps its carrier and values under the restriction.
+  // Admitted, an application inj{A, S}(..) at an admitted A is an application of a generator: the
+  // over-count test lets it through wtGenSym (wtAdmits) and the read forms through njInjInto
+  // (njInjIntoA), and its one-value sentence, the subsort axiom, is covered (njOneValAdm, section
+  // 5b). Only the exact instance is admitted (S's own sort argument, A ground and listed); a sort
+  // variable in the instance stays njInjAt's. S stays argument-free (finPlainSort is unchanged, its
+  // coupling with njNoOther, wtNoOther and njInjAt kept). The items are not symbols, so D in Gs at
+  // a symbol D is unchanged by them. Where subPairsKey is absent no pair is known and nothing is
+  // admitted.
+  syntax KItem ::= admSort(KoreSort)     [symbol(admSort)]
+                 | admSrc(KoreSort)      [symbol(admSrc)]
+                 | admSym(KoreSymbolId)  [symbol(admSym)]
+  syntax Set ::= wtAdm(Facts, KorePattern)                  [function, total, symbol(wtAdm)]        // the facts, the flattened no-junk sentence
+               | wtAdmBy(Bool, KoreSort, Set)               [function, total, symbol(wtAdmBy)]      // (1) holds, S, the listed injections
+               | wtListed(Map, KoreSort, KorePatterns)      [function, total, symbol(wtListed)]     // attributes, S, the disjuncts
+               | wtListedOne(Map, KoreSort, KorePattern)    [function, total, symbol(wtListedOne)]
+  syntax Bool ::= wtAdmits(Set, KoreSort, KoreSymbolId, KoreSorts)            [function, total, symbol(wtAdmits)]    // admitted, S, the symbol, its sorts as applied
+                | njListedSrc(Set, KoreSort)                                 [function, total, symbol(njListedSrc)]
+                | wtCovered(Set, Map, KoreSort, Set, KorePatterns, List)     [function, total, symbol(wtCovered)]   // the facts' first Set, attributes, S, the listed, the disjuncts, the written pairs
+                | wtVia(Set, Map, KoreSort, KoreSort, KorePatterns)          [function, total, symbol(wtVia)]       // .., S, B, the disjuncts
+                | wtViaOne(Set, Map, KoreSort, KoreSort, KorePattern)        [function, total, symbol(wtViaOne)]
+  syntax List ::= writtenPairs(Map) [function, total, symbol(writtenPairs)]
+  rule wtAdm(facts(Fu, _, _, At, _), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => wtAdmBy(subPairsKey in_keys(At) andBool wtCovered(Fu, At, S, wtListed(At, S, Ds), Ds, writtenPairs(At)), S, wtListed(At, S, Ds))
+  rule wtAdm(_, _) => .Set [owise]
+  rule wtAdmBy(true, S:KoreSort, Ls:Set) => SetItem(admSort(S)) |Set Ls
+  rule wtAdmBy(false, _, _) => .Set
+  rule writtenPairs(At) => {At:Map [ subPairsKey ]}:>List requires subPairsKey in_keys(At)
+  rule writtenPairs(_) => .List [owise]
+  rule wtListed(_, _, .KorePatterns) => .Set
+  rule wtListed(At, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => wtListedOne(At, S, D) |Set wtListed(At, S, Ds)
+  rule wtListedOne(At, S:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => wtListedOne(At, S, D)
+  rule wtListedOne(At, S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns))
+    => SetItem(admSrc(A)) |Set SetItem(admSym(F))
+    requires S2 ==K S andBool sortVarsOf(A) ==K .Set andBool symHas(At, F, #token("sortInjection", "KoreId"))
+  rule wtListedOne(_, _, _) => .Set [owise]
+  // (1): each written pair into S covered
+  rule wtCovered(_, _, _, _, _, .List) => true
+  rule wtCovered(Fu, At, S:KoreSort, Ls:Set, Ds:KorePatterns, ListItem(subPair(B:KoreSort, T:KoreSort)) L)
+    => (T =/=K S orBool njListedSrc(Ls, B) orBool wtVia(Fu, At, S, B, Ds)) andBool wtCovered(Fu, At, S, Ls, Ds, L)
+  rule wtCovered(Fu, At, S:KoreSort, Ls:Set, Ds:KorePatterns, ListItem(_) L) => wtCovered(Fu, At, S, Ls, Ds, L) [owise]
+  // B below a listed A, A below S, in the closed relation (the triangle)
+  rule wtVia(_, _, _, _, .KorePatterns) => false
+  rule wtVia(Fu, At, S:KoreSort, B:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => wtViaOne(Fu, At, S, B, D) orBool wtVia(Fu, At, S, B, Ds)
+  rule wtViaOne(Fu, At, S:KoreSort, B:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => wtViaOne(Fu, At, S, B, D)
+  rule wtViaOne(Fu, At, S:KoreSort, B:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns))
+    => S2 ==K S andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool subBelow(B, A) in Fu andBool subBelow(A, S) in Fu
+  rule wtViaOne(_, _, _, _, _) => false [owise]
+  // an application inj{A, S} of a listed injection, admitted
+  rule wtAdmits(Adm:Set, S:KoreSort, F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)))
+    => admSort(S) in Adm andBool admSym(F) in Adm andBool S2 ==K S andBool njListedSrc(Adm, A)
+  rule wtAdmits(_, _, _, _) => false [owise]
+  // Alternative (MUTATIONS.toml ovlinj-unlisted-admitted): every injection into S counts as listed.
+  rule [ovlinj-listed-injection]: njListedSrc(Ls:Set, A:KoreSort) => admSrc(A) in Ls
   // Three more symbols at S that are no over-count (COUNT2; the construction above: M' keeps every
   // other carrier and symbol, the generators at C, S's carrier C).
   //   - FFI.free at S, with no sort parameter and declared a function (worldSym, section 11), where
@@ -8726,21 +8817,39 @@ module KORE-NATIVE
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
   // element), each of a form the establishment covers and none injecting into S (njInjInto).
   syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
-                | njReadForms(Set, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
+                | njReadsAtA(Set, Map, KorePattern, Set, List) [function, total, symbol(njReadsAtA)]   // .., the admitted injections (wtAdm, section 5 whole-text check), the List
+                | njReadForms(Set, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
+                | njOneValAdm(Map, KoreSort, Set, KorePattern) [function, total, symbol(njOneValAdm)]   // symbols, S, admitted, the sentence
+                | njInjIntoA(Map, KoreSort, Set, KorePattern) [function, total, symbol(njInjIntoA)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
                 | njOneValInst(Set, Map, KoreSort, KorePattern) [function, total, symbol(njOneValInst)]   // the facts' first Set, symbols, S, the sentence
                 | njOneValAt(Set, Map, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(njOneValAt)]   // .., S, the witness's sort, the symbol, its sort arguments and arguments
                 | njOneWayOk(Set, KorePattern)        [function, total, symbol(njOneWayOk)]
                 | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
-                | njInjIntoAll(Map, KoreSort, List)   [function, total, symbol(njInjIntoAll)]
+                | njInjIntoAll(Map, KoreSort, Set, List) [function, total, symbol(njInjIntoAll)]
                 | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
-  rule njReadsAt(Fu, Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Fu, Sy, S, As)
-  rule njReadsAt(_, _, _, _) => false [owise]
-  rule njReadForms(_, _, _, .List) => true
-  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
-  rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
+  // Section 5b's callers admit no injection (.Set); the whole-text check passes wtAdm's (OVLINJ).
+  rule njReadsAt(Fu, Sy, P:KorePattern, As:List) => njReadsAtA(Fu, Sy, P, .Set, As)
+  rule njReadsAtA(Fu, Sy, \or { S:KoreSort } ( _:KorePatterns ), Adm:Set, As:List) => njReadForms(Fu, Sy, S, Adm, As)
+  rule njReadsAtA(_, _, _, _, _) => false [owise]
+  rule njReadForms(_, _, _, _, .List) => true
+  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
+    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
+       andBool njReadForms(Fu, Sy, S, Adm, L)
+  rule njReadForms(Fu, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, Sy, S, Adm, L) [owise]
+  // The one-value sentence of an admitted listed injection (OVLINJ, wtAdm above), the subsort axiom
+  // \exists V:S. V = inj{A, S}(X) either way round, X an element variable: inj{A, S} is then a
+  // generator, its whole image inside the generators' carrier C, so at every valuation of X into
+  // A's carrier (which the restriction leaves as it was) its value is the same one element of C,
+  // and the sentence still holds, as a listed symbol's one-value sentence does (njFormOk's first form).
+  rule njOneValAdm(Sy, S:KoreSort, Adm:Set, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)) ) ))
+    => T ==K S andBool wtAdmits(Adm, S, F, Ss) andBool F in_keys(Sy)
+  rule njOneValAdm(Sy, S:KoreSort, Adm:Set, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)) , `kore'ElemVar`(V, T) ) ))
+    => T ==K S andBool wtAdmits(Adm, S, F, Ss) andBool F in_keys(Sy)
+  rule njOneValAdm(_, _, _, _) => false [owise]
   // A sentence at S: S among its sorts as the element closure takes them, or a sort of one of its
   // elements, written with a sort variable, that some instance makes S (rule
   // [wtbase2-nojunk-at-sort-var], WTBASE2). By meaning: a sentence with sort variables holds where
@@ -8802,15 +8911,18 @@ module KORE-NATIVE
   rule njHeadMayBe(_, _) => true [owise]
   // An application, anywhere in the sentence, of a symbol whose declared result is a sort
   // parameter, at an instance whose result is S or holds a sort variable.
-  rule njInjInto(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
-    => njInjAt(S, {Sy:Map [ F ]}:>SymDecl, Ss) orBool njInjIntoAll(Sy, S, patList(Ps))
+  // An application of an admitted listed injection (wtAdmits, OVLINJ) is a generator's, passed
+  // over; section 5b's callers admit none.
+  rule njInjInto(Sy, S:KoreSort, P:KorePattern) => njInjIntoA(Sy, S, .Set, P)
+  rule njInjIntoA(Sy, S:KoreSort, Adm:Set, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => (njInjAt(S, {Sy:Map [ F ]}:>SymDecl, Ss) andBool notBool wtAdmits(Adm, S, F, Ss)) orBool njInjIntoAll(Sy, S, Adm, patList(Ps))
     requires F in_keys(Sy)
-  rule njInjInto(Sy, S:KoreSort, P:KorePattern) => njInjIntoAll(Sy, S, subPatterns(P)) [owise]
+  rule njInjIntoA(Sy, S:KoreSort, Adm:Set, P:KorePattern) => njInjIntoAll(Sy, S, Adm, subPatterns(P)) [owise]
   rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)
     => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)
-  rule njInjIntoAll(_, _, .List) => false
-  rule njInjIntoAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njInjInto(Sy, S, P) orBool njInjIntoAll(Sy, S, L)
-  rule njInjIntoAll(Sy, S:KoreSort, ListItem(_) L) => njInjIntoAll(Sy, S, L) [owise]
+  rule njInjIntoAll(_, _, _, .List) => false
+  rule njInjIntoAll(Sy, S:KoreSort, Adm:Set, ListItem(P:KorePattern) L) => njInjIntoA(Sy, S, Adm, P) orBool njInjIntoAll(Sy, S, Adm, L)
+  rule njInjIntoAll(Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njInjIntoAll(Sy, S, Adm, L) [owise]
   // one value, either side, of a symbol with no sort arguments
   rule njFormOk(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true
@@ -27288,10 +27400,14 @@ module KORE-NATIVE
   // whether the injection symbols are exactly one, which no order changes, so they are listed in
   // the text's order (symIds, section 2); the cones and meetings are each a |Set union over the
   // sorts with a written supersort, visited in the order of the written pairs (pairLows).
+  // The written pairs themselves are kept in the attribute map under subPairsKey, a key no KORE name
+  // is (as symOrderKey, section 2), so a fold over them (wtCovered, the whole-text check, OVLINJ) visits a List
+  // and no Facts gains an argument; where the key is absent no pair is known and no reader passes.
+  syntax KItem ::= "subPairsKey" [symbol(subPairsKey)]
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, symIds(At)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
+             |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At [ subPairsKey <- Ps ], Sy)
 
   // ---- a cell below its collection (T260)
   //
