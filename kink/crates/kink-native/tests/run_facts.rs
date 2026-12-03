@@ -591,6 +591,16 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// `4c3857505a` (provisional work asks the mode through `reads_in_default_mode`, an
 /// `Ask::DefaultMode` that `record` takes only in a default-mode scope) is in the pinned text of
 /// `record` and `provisionally`; a class value withheld in strict mode is still withheld there.
+///
+/// The re-pin for the stop's row (k-rust `49eeebc6bb`, "a stop names the row whose reading the
+/// run lacks"; `answer_in` 3f71229e moved). Where the scope answers open, `answer_in` now stops at
+/// `halt_point(mode, point, readings, named)` instead of `point`: where the scope takes `point`'s
+/// own reading, the first of the site's other readings it does not take alone, else `point`.
+/// Re-derived: only the name of the point a stop carries moves. Whether `answer_in` reads, stops
+/// or withholds is `takes_in` and `answers_open` as before, and where it reads it still extends
+/// `used` first, so a reading taken is a reading recorded and kink's leaf check, which reads a
+/// leaf's `readings` and not the row a stop names, is unchanged. A stop now names the row a run
+/// would have to be granted to go on, which is what a grant read off the stop wants.
 const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -611,7 +621,7 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
         lines: 23,
-        digest: "3f71229e16f32b793d72ed56e1741325d9f85b1cbfeb1a4e4338241f24ae0160",
+        digest: "5a10459ecf5ddd9017a6a9c9223ff74e6d46fa326faab8e5ecb45be123637276",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -1529,15 +1539,19 @@ mod kink_tier {
                             match &leaf.cause {
                                 Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                     parameter,
+                                    parameters,
                                     ..
-                                }) => Some(parameter.as_str()),
+                                }) => Some(k_rust::backend::OpenPointNames::read(
+                                    parameter.as_ref(),
+                                    parameters.as_ref(),
+                                )),
                                 _ => None,
                             },
                         )
                     })
                     .collect::<Vec<_>>();
                 eprintln!("{symbol}(1): {stops:?}");
-                if stops != [(true, Some("float-arith-mixed-formats"))] {
+                if stops != [(true, Some(vec!["float-arith-mixed-formats"]))] {
                     stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
                 }
             }
@@ -2034,9 +2048,13 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                             &leaf.cause,
                             Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                 parameter,
+                                parameters,
                                 rule: Some(_),
                                 ..
-                            }) if parameter == "bytes-negative-start"
+                            }) if k_rust::backend::OpenPointNames::read(
+                                parameter.as_ref(),
+                                parameters.as_ref(),
+                            ) == ["bytes-negative-start"]
                         ),
                         "{label}: {:?}",
                         leaf.cause

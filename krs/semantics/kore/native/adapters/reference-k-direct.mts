@@ -66,10 +66,17 @@
 //      KORE, reads the text. That reads every such symbol as a free constructor, which the text
 //      may leave unstated: where the binding marked a symbol (`hypothesis` not null), every answer
 //      given on the text lists `assumes: ["free-constructors"]` (FREE_CONSTRUCTORS, the name
-//      agreed with kink; never the binding's string, which only the evidence line holds). The
-//      symbols it leaves unmarked, each with the mark that kept it (sortInjection, unit,
-//      anywhere, idem), are the evidence line's `left` and the metric form-free-constructors-left;
-//      those controls are KK-KSHAPE's (TICKETS.toml). A text it refuses (an unmarked symbol
+//      agreed with kink; never the binding's string, which only the evidence line holds). Every
+//      symbol it would mark whose result sort's declaration carries `hook{}(..)` is left
+//      unmarked instead, whatever attributes it carries (mark result-sort-hook, FORMRW-3): the
+//      sort hook fixes the sort's elements (kk:t405-hook-attribute D, (6), (12)), constructor{}()
+//      would make the symbol one of the sort's generators (kk:t396-ctor-attribute-alone, the
+//      statement and (13)), and none of the attributes a free constructor is consistent with
+//      (functional, total, injective, ..) states that it generates one; such a symbol takes no
+//      hypothesis. The symbols it leaves unmarked, each with the mark that kept it
+//      (sortInjection, unit, anywhere, idem, result-sort-hook), are the evidence line's `left`
+//      and the metric form-free-constructors-left; those kept by any mark but result-sort-hook
+//      are KK-KSHAPE's controls (TICKETS.toml). A text it refuses (an unmarked symbol
 //      with an attribute it does not know, or a symbol to be marked that an axiom's \equals
 //      equates: c113-t407-not-meet-closed) stops step 0 as above: the server is given DEF after
 //      0a and 0b, and where it loads, the answer is adapter-refused with the binding's reason,

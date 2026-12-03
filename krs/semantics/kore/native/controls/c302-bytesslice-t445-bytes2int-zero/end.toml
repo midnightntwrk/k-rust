@@ -20,8 +20,9 @@ The values. emp is .Bytes, the array of length zero (domains.md:2030-2033; kk:t7
 says. The registry decides it, parameter bytes-to-int-empty, default zero (kcore/open-points.toml),
 which kore.k computes in every run (rule t445-bytes2int-zero): 0 at every order and signedness.
 So go steps to c(0, 0), which no rule rewrites (kk:t06-final-configuration).
-What this control tells. Under t445's rest each b2i is one integer no sentence names, which kore.k
-does not carry (t445-rest-taken answers KK-WAVE0-S2-BYTES2INT-EMPTY), not {c(0, 0)}.
+What this control tells. Under t445's rest each b2i is one integer no sentence names, the unnamed
+application itself, so the end is {c(b2i(.Bytes, BE, Us), b2i(.Bytes, LE, Sg))} (t445-rest-taken
+answers it), not {c(0, 0)}.
 The strict end. Since rest moves the end, the strict end is open on kk:t445-bytes2int-empty, and the
 default end {c(0, 0)} follows from the registry's decided reading (row bytes-to-int-empty, zero,
 kcore/open-points.toml).

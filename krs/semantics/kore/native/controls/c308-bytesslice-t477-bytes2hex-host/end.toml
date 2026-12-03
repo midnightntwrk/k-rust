@@ -17,26 +17,30 @@ The value. i2b(2, 4660, BE) is the two bytes 0x12, 0x34, most significant first
 (kk:t180-int2bytes-length). kk:t477-bytes2hex-letter-case (settled) gives Bytes2Hex one String at
 every Bytes, each byte in order as two hexadecimal digits, the more significant first; no digit here
 is a to f, so no letter case is asked: the value is "1234". go steps to c("1234"), which no rule
-rewrites (kk:t06-final-configuration): the end is {c("1234")}.
-The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
-that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
-a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
-functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
-c's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
-kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
-(functional-attribute-meaning), the attribute states one value at every argument. Under either the
-argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
-together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c("1234"): it
-may denote two elements v1 and v2, and go's step, which the rule writes into c("1234"), reaches v1 alone
-in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting
-test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end
-only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
-carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where c("1234") is
-final (C1); "1234" is the hooks' value and needs none.
+rewrites (kk:t06-final-configuration): the end is {c("1234")} where c("1234") is one element (below).
 What kore.k reaches. That value is the host's BYTES.bytes2hex (HOOK-PLAN.md section 1, rule 5).
 krust, kore.k's host, does not evaluate BYTES.bytes2hex, so kore.k does not apply it and answers
 KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX; the expectation is waived in FLOW.toml until krust
 evaluates it.
+The count of the c-term (KDHOURS3, k-rust-a8's ruling 3 of 2026-11-30; a8's parting test: a point
+parts the end where some combination of its readings with the others' gives another end, not only
+under the decided defaults). c is selected by kk:t400-ctor-functional's test, and it carries
+functional{}() (the K shape's mark). Two points bear on whether c("1234") is one element:
+  - kk:t397-functional-attribute-alone. Under its decided default functional-axiom, functional{}()
+    states c's one value at every argument, as though the sentence were written, whatever t400's
+    reading. Under its alternative stated-laws-only the attribute states nothing.
+  - t400. Under its decided default one-value c is one element. Under its at-least-one the written
+    one-value axiom of c stands for its at-least part alone (t400 (1), (4)).
+Under stated-laws-only and at-least-one together nothing gives c's at-most part, and the generic
+at-least-one pair parts the end (as at native/controls/c131-kd400-t397-functional-unselected): one
+carrier, two models with the same symbols, c("1234") = {v1, v2}, go's step reaching v1 alone in one
+and v2 alone in the other, so the finals differ by models while every pattern without \next or
+\rewrites denotes one set in both. So the strict end is open on kk:t397-functional-attribute-alone and
+on t400, t400 parting only under t397's alternative. Under t397's default the end is {c("1234")}
+whichever t400 reading holds, and so under both decided defaults: the [default_end] below, the end
+this control stated strictly before KDHOURS3 (functional-axiom then gave it alone; that argument
+read t400 at t397's default only, so missed the combination). c309, whose c carries no attribute, is
+open on t400 alone.
 What this control tells. Once the waiver goes, a Bytes2Hex that writes the bytes in another order,
 or the less significant digit first, moves the "1234".
 '''
@@ -45,5 +49,5 @@ or the less significant digit first, moves the "1234".
 open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
-finals =['Lblc{}(\dv{SortT{}}("1234"))']
+finals = ['Lblc{}(\dv{SortT{}}("1234"))']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

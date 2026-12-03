@@ -664,6 +664,16 @@ parameter = "mint-kore-width"
 reading = "kk:t800-mint-kore-width#by-name"
 labels = ["KORE-NATIVE.t800-mint-width-by-name", "KORE-NATIVE.t800-result-width-by-name"]
 
+# kdmintwidth2 (kore.k section 11, MINTSLICE, mintMarked): a literal whose suffix differs from the
+# width the sort's name writes is no literal of the sort (t829 (5); t815 (a)), read as dvLitNone and
+# held under t815's no-sentence. Alternative: literal-width, t829-literal-width-taken, killed by value
+# by c1582, c1583 and c1584 (measured 2026-12-02).
+[[default]]
+entry = "kk:t829-mint-literal-suffix-against-marks"
+parameter = "mint-literal-suffix-against-marks"
+reading = "kk:t829-mint-literal-suffix-against-marks#marks-width"
+labels = ["KORE-NATIVE.t829-marks-width-no-literal"]
+
 # MINTSLICE: the four MInt divisions at a zero divisor (kore.k section 11, MINTSLICE, mintDivZero).
 # Default no-value at all four. Alternatives: rest, t441-rest-taken; some-value,
 # t441-some-value-taken; modulus-dividend, t441-modulus-dividend-taken. Controls:
@@ -1462,7 +1472,7 @@ reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-no-va
 labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
 # T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
-# ioResultBy after the unit law's check): a symbol t401's scope test selects at a sort named
+# wholeNoModel beside the unit law's check): a symbol t401's scope test selects at a sort named
 # SortIOInt{} or SortIOString{} with no hook attribute (kk:t798-hookless-library-sort-recognition
 # [ruling.kore] (5)), the sort with a sort below it and the symbol's term with a value, is an element
 # no sentence excludes, and the run goes on. Alternative exhaustive: t770-exhaustive-taken
@@ -1520,7 +1530,7 @@ labels = ["KORE-NATIVE.t307-req-predicate-default"]
 # pair with one list computed by LIST.update, not run under the mutant). maps has no model in every text importing ARRAY
 # (t764 [ruling.kore] (4)), not at the pair, and is no edit of that rule: under rest the whole-text
 # check t764MapsAt is false at every symbol (rule t764-rest-keeps-models, read before any step,
-# arrayMapsBy; NOMUT-STRUCT, 2026-11-30). Alternative maps: t764-maps-taken
+# wholeNoModel; NOMUT-STRUCT, 2026-11-30). Alternative maps: t764-maps-taken
 # (c2125-kdnomutstruct-t764-maps-array-text, whose text holds arr and lookup's equation in range, so
 # that under maps its no model follows from the text itself, STRUCT4; and
 # c1250-kdt764val-t764-rest-pair; each nomodel(kk:t764-array-sort#maps) taken against its finals).
@@ -1566,7 +1576,7 @@ parameter = "constructor-cycle-through-injection"
 reading = "kk:t711-ctor-cycle-through-inj#injection-inclusion"
 labels = ["KORE-NATIVE.t711-injection-inclusion"]
 
-# T260 (kore.k section 18, a cell below its collection; t260NoModel, read by cellCollBy after t770's
+# T260 (kore.k section 18, a cell below its collection; t260NoModel, read by wholeNoModel beside t770's
 # check): a written subsort pair of a cell's sort into its cell collection's sort (instanceSort) is
 # kept in the closed relation as every written pair, so the triangle at C < Y < SortKItem{} relates a
 # cell's injection into KItem to the collection inj{C, Y}(c)'s, and the run goes on. Alternative apart:

@@ -707,6 +707,43 @@ fn float_case(draw: &mut Draw<'_>) -> Case {
 
 fn float_model(hook: &str, arguments: &[Val]) -> Spec {
     use Val::{Bool, Float, Int};
+    // A NaN operand of a hook whose sentence names a number's image (the integral roundings,
+    // roundFloat, rootFloat, maxFloat, minFloat): no sentence states a value, so the evaluator
+    // gives the declaration reading, the application left unevaluated
+    // (`builtin::declaration_reading`).
+    let nan_operand = arguments
+        .iter()
+        .any(|argument| matches!(argument, Float(format, bits) if matches!(classify(*format, *bits), Exact::Nan)));
+    if nan_operand
+        && matches!(
+            hook,
+            "FLOAT.floor"
+                | "FLOAT.ceil"
+                | "FLOAT.trunc"
+                | "FLOAT.round"
+                | "FLOAT.root"
+                | "FLOAT.max"
+                | "FLOAT.min"
+        )
+    {
+        return Spec::unspecified();
+    }
+    // `minFloat` and `maxFloat` at an infinity, at one format or two: no catalogue entry states
+    // min or max there (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7),
+    // kk:t821-float-max-min-formats (7)), so the evaluator gives the declaration reading, as at
+    // a NaN (a8's ruling C, 2026-12-02).
+    let infinite_operand = arguments.iter().any(
+        |argument| matches!(argument, Float(format, bits) if matches!(classify(*format, *bits), Exact::Infinite(_))),
+    );
+    if infinite_operand && matches!(hook, "FLOAT.max" | "FLOAT.min") {
+        return Spec::unspecified();
+    }
+    // `absFloat` and `--Float` of a NaN (kk:t143-float-special-operands, points abs-nan and
+    // neg-nan): the readings state a NaN of the operand's format and name no datum, so the hook
+    // leaves the application unevaluated, `Unspecified`. Other operands keep the exact model.
+    if nan_operand && matches!(hook, "FLOAT.abs" | "FLOAT.neg") {
+        return Spec::unspecified();
+    }
     let unary = |operation: &dyn Fn(Format, u64) -> u64| match arguments {
         [Float(format, bits)] => Spec::value(float(*format, operation(*format, *bits))),
         _ => panic!("{hook} takes one Float: {arguments:?}"),
@@ -739,6 +776,18 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         {
             return Spec::unspecified();
         }
+        // kk:t837-float-arith-nan-operand: a NaN operand of `+Float`, `-Float`, `*Float` or
+        // `/Float` at one format, but a quotient by a zero (float-zero-divisor's point), is that
+        // row's point, whose readings state a NaN of the format and name no datum
+        // (`nan-propagates`) or no value: the hook leaves the application unevaluated,
+        // `Unspecified`. Only there; every other operand pair keeps the exact model.
+        if let [Float(format, left), Float(_, right)] = arguments {
+            let nan = |bits: u64| matches!(classify(*format, bits), Exact::Nan);
+            let zero_divisor = hook == "FLOAT.div" && right & !format.sign_bit() == 0;
+            if (nan(*left) || nan(*right)) && !zero_divisor {
+                return Spec::unspecified();
+            }
+        }
         let (format, left, right) = common();
         Spec::value(float(format, operation(format, left, right)))
     };
@@ -746,22 +795,16 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         let (format, left, right) = common();
         Spec::value(Bool(compare(format, left, right).is_some_and(holds)))
     };
-    // `minFloat` and `maxFloat`. One format: a NaN operand yields the other operand; the
-    // format's two zeros give a zero whose sign the text does not state, which the hook leaves
-    // unevaluated (kk:t814-float-max-min-zero (4)); otherwise the operand of smaller (larger)
-    // value. Two formats (kk:t821-float-max-min-formats): two finite values that differ give
-    // the operand of smaller (larger) value in its own format (3); one value (4), a NaN or an
-    // infinity (unruled, t821 (7)) leave the application unevaluated.
+    // `minFloat` and `maxFloat` of two finite operands (a NaN or an infinity returned above).
+    // One format: the format's two zeros give a zero whose sign the text does not state, which
+    // the hook leaves unevaluated (kk:t814-float-max-min-zero (4)); otherwise the operand of
+    // smaller (larger) value. Two formats (kk:t821-float-max-min-formats): two values that
+    // differ give the operand of smaller (larger) value in its own format (3); one value (4)
+    // leaves the application unevaluated.
     let extremum = |wanted: Ordering| {
         if let [Float(left_format, left), Float(right_format, right)] = arguments
             && left_format != right_format
         {
-            let finite = |format: Format, bits: u64| {
-                !matches!(classify(format, bits), Exact::Nan | Exact::Infinite(_))
-            };
-            if !finite(*left_format, *left) || !finite(*right_format, *right) {
-                return Spec::unspecified();
-            }
             let (format, wide_left, wide_right) = common();
             return match compare(format, wide_left, wide_right) {
                 Some(Ordering::Equal) | None => Spec::unspecified(),
@@ -771,10 +814,7 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         let (format, left, right) = common();
         match compare(format, left, right) {
-            None if matches!(classify(format, left), Exact::Nan) => {
-                Spec::value(float(format, right))
-            }
-            None => Spec::value(float(format, left)),
+            None => Spec::unspecified(),
             Some(Ordering::Equal) if left != right => Spec::unspecified(),
             Some(order) if order == wanted => Spec::value(float(format, left)),
             Some(_) => Spec::value(float(format, right)),

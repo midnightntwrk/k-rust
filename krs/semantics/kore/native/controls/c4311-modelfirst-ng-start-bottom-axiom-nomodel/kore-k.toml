@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4311-modelfirst-ng-start-bottom-axiom-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sort S, constants a and b; written sentences state that a and b have one value each and
+#   share no element, the rewrite axiom a => b, the axiom \bottom{S}(), and f : S -> S carrying
+#   function{}() with no equation. The start is f(X:S), X an element variable of S.
+#   The start is a pattern of the signature: f is declared with one argument of sort S and result S, and
+#   X:S is an element variable of S (pattern conditions 1-4), so kk:t463-start-not-valid-pattern does not
+#   refuse it; at each valuation it denotes f applied to X's element (kk:t750-element-variable (2)).
+#   The axiom \bottom{S}() denotes the empty set at every valuation of every model
+#   (introduction-to-matching-logic.tex:679-681, 732-733), a model satisfies an axiom of sort S only where
+#   it denotes the whole carrier of S at every valuation, and every carrier is non-empty (704-707,
+#   767-786): so no model satisfies the text, whatever its other sentences state and under every reading
+#   of every entry (the argument reads one written axiom and the semantics of \bottom alone).
+#   kk:t840-axiom-denotes-empty-set, settled, states this. Whether the theory has a model does not depend
+#   on the start, so the end at this start, at every valuation of X, is the same as at c4024's start a:
+#   nomodel("kk:t840-axiom-denotes-empty-set"), strict.
+#   What kore.k answers since MODELFIRST. Rule [a8-modelfirst-whole-before-gate] reads modelOf's
+#   whole-text checks (wholeNoModel) before the ground gate, rule t840-bottom-axiom's check holds, and
+#   rule [a8-modelfirst-whole-nomodel] answers the end. Before, the ground gate came first: f(X:S) applies
+#   a function to a variable, which ngStart does not admit (no evaluation may read a variable), so kore.k
+#   answered the gate's ticket unsupported("KK-WAVE0-S2-NONGROUND") before any check of the text: a ticket
+#   where the end is a no model, kore.k's own incompleteness (k-rust-a8's ruling (a) of 2026-12-02).
+#   What this control tells apart. The mutation a8-modelfirst-gate-first-taken (MUTATIONS.toml) restores
+#   the gate first and answers that ticket here: a ticket against the end, which is no kill by meaning
+#   (READINGS-BASELINE.toml [code_mutant], Unknown by construction).
+
+[inputs]
+DEF = { "$file" = "c4311-modelfirst-ng-start-bottom-axiom-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4311-MODELFIRST-NG-START-BOTTOM-AXIOM-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]

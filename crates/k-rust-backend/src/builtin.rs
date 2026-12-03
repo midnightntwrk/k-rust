@@ -141,7 +141,7 @@ pub enum BuiltinError {
     /// meaning: the evaluation stops there, naming the point, as the simplifier does for such a
     /// set wherever it is built (`SimplificationError::OpenPoint`, which this becomes).
     OpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
 }
@@ -243,6 +243,21 @@ pub enum UnsupportedHookReason {
     ResultTooLarge {
         detail: String,
     },
+    /// The application has a value, which a decided row's reading the run took states, and this
+    /// backend has no evaluator that computes it (its ticket): `expFloat(1.0)` under
+    /// float-exp-sin-cos-atan-rounding's `nearest-even`, the datum of binary64 nearest e. The
+    /// reading is recorded where it is taken (`at_open_point`), and that reading, not an
+    /// assumption, gives the application its value, so an evaluator reports this only where the
+    /// reading does, and the simplifier takes the application's `\ceil` to hold, as at
+    /// [`ResultTooLarge`](Self::ResultTooLarge), unlike a partial
+    /// [`NotImplemented`](Self::NotImplemented) application's. Otherwise it is deferred as
+    /// `NotImplemented` is: term simplification leaves the application unevaluated, the symbol's
+    /// equations still give it the value they state, and a run that uses its value is the
+    /// unsupported-hook error naming the hook (`simplify::refuse_uncomputed_applications`). It is
+    /// no resource bound ([`Self::is_resource_bound`]).
+    ValueUncomputed {
+        detail: String,
+    },
     /// The definition does not determine the application's value: the hook is `total` and its
     /// documentation gives no value on these arguments, or the definition's documents disagree
     /// on whether a value exists. The application denotes whatever value the definition admits.
@@ -336,6 +351,10 @@ impl fmt::Display for UnsupportedHookReason {
             Self::ArgumentOutOfRange { detail } | Self::ResultTooLarge { detail } => {
                 formatter.write_str(detail)
             }
+            Self::ValueUncomputed { detail } => write!(
+                formatter,
+                "no evaluator in this backend for the value the reading taken states: {detail}"
+            ),
             Self::Unspecified { detail, .. } => {
                 write!(
                     formatter,
@@ -528,7 +547,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// (`Float2String` round-trips every `Float` through a syntax with one `NaN` lexeme per format),
 /// the one-format arithmetic hooks at an exact result, a datum of the format (an inexact one is
 /// the open point float-inexact-arithmetic-rounding, `float::inexact_arithmetic`), `minFloat`
-/// and `maxFloat` with one NaN operand (`fp.min` gives the other operand), the raw digests and
+/// and `maxFloat` of two values that differ (the operand selected, kk:t523-float-max-min; with
+/// a NaN operand they take the declaration reading, `declaration_reading`), the raw digests and
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
 /// hex in lowercase, AM-2), the BN128 hooks on points (alt_bn128, AM-3), `encodeBytes` and
@@ -1363,6 +1383,7 @@ pub(crate) fn evaluated_definedness(
                 | BuiltinResult::Stands
                 | BuiltinResult::Unsupported(
                     UnsupportedHookReason::ResultTooLarge { .. }
+                    | UnsupportedHookReason::ValueUncomputed { .. }
                     | UnsupportedHookReason::Unspecified { defined: true, .. },
                 ) => HookDefinedness::Defined,
                 BuiltinResult::Bottom(Undefinedness::Stated) => HookDefinedness::Undefined,
@@ -1460,9 +1481,11 @@ fn evaluate_with_context(
     .map_err(|failure| match failure {
         // A point the evaluator answers at the application names it (`at_open_point`).
         Unwind::Fail(failure) => Unwind::Fail(match *failure {
-            BuiltinError::OpenPoint { point, .. } if answered_at_the_application(point) => {
+            BuiltinError::OpenPoint { points, .. }
+                if points.iter().all(answered_at_the_application) =>
+            {
                 Box::new(BuiltinError::OpenPoint {
-                    point,
+                    points,
                     term: term.clone(),
                 })
             }
@@ -1477,12 +1500,18 @@ fn evaluate_with_context(
     // `Term::at_most_one_element_read`). Where several are unread, every one of them is a true
     // reason the value is left open, and the answer names one: the first of that order,
     // whichever source's site asked first. The two readings of what a value denotes come
-    // before the count of a term's values, which counts the values of terms holding them.
+    // before the count of a term's values, which counts the values of terms holding them. A
+    // count left open at a pair of points (t400's `one-value` with t397's `functional-axiom`,
+    // `open_point::either_count_answer`) is left open at each, and names the first of them
+    // here, as the field names one point; a strict run's stop names the set
+    // (`open_point::stopped_since`).
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair)
-            .or_else(|| crate::open_point::constructor_unread_since(constructor_unread))
+        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
+            crate::open_point::constructor_unread_since(constructor_unread)
+                .map(crate::open_point::OpenPoints::first)
+        })
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and
@@ -1490,9 +1519,9 @@ fn evaluate_with_context(
         // strict run stops there, and work that withholds the point leaves the value open, as
         // the text does.
         BuiltinResult::NotApplicable if let Some(unread_point) = unread_point => {
-            if let Some(point) = crate::open_point::stopped_since(&stops) {
+            if let Some(points) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
-                    point,
+                    points,
                     term: term.clone(),
                 }
                 .into());
@@ -3158,6 +3187,16 @@ pub(crate) enum Stated {
     /// under every interpretation and so under this reading: it is the reading's answer,
     /// recorded, with no gap, in every mode.
     Nothing,
+    /// The reading states that the application has a value at defined arguments and leaves
+    /// which one unnamed (kk:t809-float-rem-special-operands' `nan-operand-nan`, "a NaN of the
+    /// operands' format, which NaN datum not named"; kk:t143-float-special-operands' `abs-nan`
+    /// and `neg-nan`). Computing a datum there would state more than the reading: the
+    /// application left unevaluated is its answer, defined wherever its arguments are
+    /// ([`arguments_defined`]) whatever the symbol's declaration, since the reading, not the
+    /// declaration, gives it its value. Recorded, with no gap, in every mode. What the reading
+    /// does state of that value is kept beside the application by the hooks that read it as an
+    /// operand: at a Float NaN point, that it is a NaN of the operands' format (`float::SomeNan`).
+    Unnamed,
 }
 
 /// How a hook's evaluator answers at `point`, an open point of the application whose argument
@@ -3218,13 +3257,96 @@ fn at_open_point(
     at_open_points(point, &readings, at, outcome)
 }
 
+/// Whether an existence basis of its declaration gives the hook application under evaluation on
+/// this thread exactly one value at defined arguments, at an instance no sentence describes
+/// (a8's ruling, 2026-12-02, existence bases (a)-(e)). The declaration's bases, read from the
+/// application's [`Totality`] ([`declared_total`]):
+///
+/// - (a) a written functional (one-value) sentence, form F1, in the import closure;
+/// - (e) `function{}()` beside `total{}()`, written, a hooked symbol's included
+///   (kk:t465);
+/// - (d) `functional{}()` alone, under kk:t397-functional-attribute-alone's reading
+///   `functional-axiom` only: a default-mode run takes and records it; a strict run not granted
+///   it stops at t397's point, and this answers that stop (`Err`, at `at`), so that a caller
+///   asks nothing of the point it would read next (kk:t468-rand-uuid-results's).
+///
+/// The other two bases are the site's: (b) a hook-domain sentence stating a value at every
+/// argument (kk:t140-float-ieee-references (7)) and (c) a decided reading stating existence (a
+/// strict run stopping there). A site where one holds states the value and never asks this.
+/// `Ok(false)` where no basis holds: the application has at most one value, and whether it has
+/// one is t468's point. Every declaration reading asks it here: [`declaration_reading`], the
+/// two-format one of `FLOAT`, and `MINT`'s at a sort that names no width.
+pub(crate) fn declared_existence(at: &Term) -> HookResult<bool> {
+    existence_basis(DECLARED_TOTAL.get(), at)
+}
+
+/// [`declared_existence`] of an application whose totality is `total`, the one its dispatch
+/// entered ([`Application`]); a totality resting on `functional{}()` alone is asked through
+/// the application's scope ([`declared_total`]), so its other sites read the same answer.
+pub(crate) fn existence_basis(total: Totality, at: &Term) -> HookResult<bool> {
+    let stops = crate::open_point::stops();
+    let total = match total {
+        Totality::Stated(total) => total,
+        Totality::RestsOnFunctionalAttribute => declared_total(),
+    };
+    if !total && let Some(points) = crate::open_point::stopped_since(&stops) {
+        return Err(BuiltinError::OpenPoint {
+            points,
+            term: at.clone(),
+        }
+        .into());
+    }
+    Ok(total)
+}
+
+/// The declaration reading of a hook application at arguments where no sentence of K's text and
+/// no decided row states a value, so that only the applied symbol's declaration constrains it
+/// (kk:t405-hook-attribute (14)). `at` holds the application, `detail` says why no sentence
+/// reaches it.
+///
+/// - An existence basis of the declaration holds ([`declared_existence`]): the declaration
+///   states exactly one value, which no sentence names (kk:t296-total-silent-hook (1), (3)).
+///   The application left unevaluated is that value, defined wherever every argument is
+///   ([`arguments_defined`]). Nothing is open, so no reading is taken or recorded and nothing
+///   stops, in every mode.
+/// - Otherwise the symbol is a function, so the application has at most one value, and whether
+///   it has one is kk:t468-rand-uuid-results's point, decided `rest`
+///   ([`crate::open_point::OpenPoint::RANDOM_AND_UUID_RESULTS`]), read as [`at_open_point`]
+///   says: a default-mode run records `rest` and leaves the application unevaluated, its
+///   definedness unknown; a strict run stops; work in no scope withholds. Where the one value
+///   rests on `functional{}()` alone and a strict run takes no reading of
+///   kk:t397-functional-attribute-alone, it stops at t397's point and asks nothing of t468.
+///
+/// A row that states a value at such arguments is no declaration reading: there the hook's
+/// evaluator owes that value, and an evaluator krust lacks is its ticket, never this.
+pub(crate) fn declaration_reading(at: &Term, detail: &str) -> HookResult<BuiltinResult> {
+    if declared_existence(at)? {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "{detail}: declared total, the application has exactly one value, which no \
+                     sentence names (kk:t296-total-silent-hook)"
+                ),
+                defined: arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: None,
+            },
+        ));
+    }
+    let point = crate::open_point::OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let reading = crate::open_point::chosen_reading(point, false);
+    at_open_point(point, &[reading], at, || None)
+}
+
 /// [`at_open_point`] where the outcome rests on the readings of several parameters: `readings`
 /// pairs each parameter's point with the reading its choice takes there
 /// ([`crate::open_point::chosen_reading`]), `point`'s own among them, and every one is recorded,
-/// or stopped at, together. `point` names the halt and the definedness of the application, as at
-/// [`at_open_point`]. One shared choice that several sites read (search-at-length, whether `""`
-/// occurs at the length, at `findString`, `rfindString` and `countAllOccurrences`) is recorded
-/// at each of them so.
+/// or stopped at, together. `point` names the definedness of the application, as at
+/// [`at_open_point`], and the halt, but where the run takes `point`'s own reading and not
+/// another's: the halt names that other row, the one the run lacks
+/// ([`crate::open_point::halt_point_of`]). One shared choice that several sites read
+/// (search-at-length, whether `""` occurs at the length, at `findString`, `rfindString` and
+/// `countAllOccurrences`) is recorded at each of them so.
 fn at_open_points(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
@@ -3356,6 +3478,17 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
+            Some(Stated::Unnamed) => {
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    detail: format!(
+                        "the application is at the open point {point}, where the reading taken \
+                     gives it a value it does not name"
+                    ),
+                    defined: arguments_defined(),
+                    defined_at_defined_arguments: true,
+                    point: Some(point),
+                })
+            }
             // The reading taken computes nothing here. Under `rest` (a default's) the
             // application left unevaluated with its definedness unknown is the reading's answer:
             // `rest` holds of the application only what holds under every interpretation, which
@@ -3363,8 +3496,9 @@ fn answered_at_open_point(
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
+        // The stop names the row whose reading the run lacks, as the scope records it.
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
-            point,
+            points: crate::open_point::halt_point_of(point, readings).into(),
             term: at.clone(),
         }
         .into()),
@@ -3379,7 +3513,8 @@ pub(crate) mod open_point_scopes {
     use crate::stop::Unwind;
 
     /// What `evaluation` gives in a run's scope of reading mode `mode`: its result and the
-    /// readings the scope recorded, or the open point at which it stopped.
+    /// readings the scope recorded, or the open point at which it stopped (each hook stops at
+    /// one point; a stop at a set of several fails the test).
     pub(crate) fn in_mode(
         mode: ReadingMode,
         evaluation: impl FnOnce() -> HookResult<BuiltinResult>,
@@ -3388,7 +3523,9 @@ pub(crate) mod open_point_scopes {
         match evaluation() {
             Ok(result) => Ok((result, scope.readings())),
             Err(Unwind::Fail(failure)) => match *failure {
-                BuiltinError::OpenPoint { point, .. } => Err(point),
+                BuiltinError::OpenPoint { points, .. } => {
+                    Err(points.single().expect("a hook stops at one point"))
+                }
                 failure => panic!("the evaluation failed: {failure:?}"),
             },
             Err(Unwind::Stop(stop)) => panic!("the evaluation stopped: {stop:?}"),
@@ -3403,7 +3540,11 @@ pub(crate) mod open_point_scopes {
     pub(crate) fn in_scope<T>(
         mode: ReadingMode,
         evaluation: impl FnOnce() -> T,
-    ) -> (T, Vec<ParameterReading>, Option<OpenPoint>) {
+    ) -> (
+        T,
+        Vec<ParameterReading>,
+        Option<crate::open_point::OpenPoints>,
+    ) {
         use crate::path_facts::PathFact;
         let scope = ReadingScope::enter(mode);
         let (result, facts) = crate::path_facts::collect(evaluation);
@@ -3441,7 +3582,7 @@ pub(crate) mod open_point_scopes {
                     (answer, vec![ParameterReading::of(point, reading)], None),
                     "default"
                 );
-                assert_eq!(strict, (none, Vec::new(), Some(point)), "strict");
+                assert_eq!(strict, (none, Vec::new(), Some(point.into())), "strict");
             }
             None => {
                 assert_eq!(default, (none.clone(), Vec::new(), None), "default");
@@ -3631,13 +3772,18 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_INEXACT_CONVERSION,
         OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+        OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
+        OpenPoint::ATAN2_ARGUMENT_ORDER,
+        OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
         OpenPoint::FLOAT_REM_ZERO_DIVISOR,
         OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
         OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
         OpenPoint::FLOAT_REM_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_NAN_OPERAND,
         OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
+        OpenPoint::RANDOM_AND_UUID_RESULTS,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
         OpenPoint::BYTES_NEGATIVE_START,
@@ -5266,7 +5412,7 @@ mod tests {
             assert_eq!(evaluate_equality(&left, &left, None), None);
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
@@ -5307,7 +5453,7 @@ mod tests {
             assert_eq!(le(&constant), Ok(None));
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         let scope = ReadingScope::enter(ReadingMode::Default);
@@ -6849,7 +6995,7 @@ mod tests {
         assert!(
             matches!(
                 result,
-                Ok(Err(BuiltinError::OpenPoint { point, .. })) if point == POINT
+                Ok(Err(BuiltinError::OpenPoint { points, .. })) if points == POINT
             ),
             "{hook}{arguments:?} strict: {result:?}"
         );
@@ -7238,7 +7384,8 @@ mod tests {
                 "-1.40129846e-45p24x8",
                 float_term("-0e+00p24x8"),
             ),
-            ("FLOAT.floor", "NaN", float_term("NaNp53x11")),
+            // Moved: floorFloat(NaN) was IEEE 754's NaN, which no sentence states; it is the
+            // declaration reading now (`float::unary`).
         ];
 
         for (hook, argument, expected) in cases {
@@ -7344,7 +7491,7 @@ mod tests {
             ("4.0f", 2, "2.00000000e+00p24x8"),
             ("2.0", 2, "1.4142135623730951e+00p53x11"),
             ("-4.0f", 2, "NaNp24x8"),
-            ("NaN", 2, "NaNp53x11"),
+            // Moved: rootFloat(NaN, 2) was rootn's NaN; the declaration reading now.
             ("Infinityf", 2, "Infinityp24x8"),
             ("-Infinity", 2, "NaNp53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
@@ -7394,8 +7541,8 @@ mod tests {
     #[test]
     fn float_min_max_and_comparisons_follow_k_ieee_contracts() {
         let float_cases = [
-            ("FLOAT.min", "NaNf", "2.0f", "2.00000000e+00p24x8"),
-            ("FLOAT.max", "2.0", "NaN", "2.0000000000000000e+00p53x11"),
+            // Moved: minFloat(NaNf, 2.0f) and maxFloat(2.0, NaN) were fp.min's and fp.max's
+            // other operand; the declaration reading now (`float::max_min_nan`).
         ];
         for (hook, left, right, expected) in float_cases {
             assert_eq!(
@@ -7459,6 +7606,7 @@ mod tests {
             ("FLOAT.max", "2.0", "0.1f", "2.0"),
             ("FLOAT.min", "0.1f", "2.0", "0.1f"),
             ("FLOAT.min", "2.0", "0.1f", "0.1f"),
+            // maxFloat(NaNf, 2.0): a NaN operand is the declaration reading (`float::max_min_nan`).
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
@@ -7519,7 +7667,7 @@ mod tests {
         let cases = [
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
             ("Infinity", 24, 8, "Infinityp24x8"),
-            ("NaN", 24, 8, "NaNp24x8"),
+            // Moved: roundFloat(NaN, 24, 8) was IEEE 754's NaN; the declaration reading now.
         ];
         for (value, precision, exponent_bits, expected) in cases {
             assert_eq!(
@@ -7723,8 +7871,8 @@ mod tests {
                     crate::open_point::ReadingMode::Strict => assert!(
                         matches!(
                             result,
-                            Ok(Err(BuiltinError::OpenPoint { point, .. }))
-                                if point == crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD
+                            Ok(Err(BuiltinError::OpenPoint { points, .. }))
+                                if points == crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD
                         ),
                         "{}: {result:?}",
                         case(hook, &arguments)
@@ -7996,12 +8144,12 @@ mod tests {
                 assert!(
                     matches!(
                         evaluate_int("INT.pow", &[base, exponent]),
-                        Ok(Err(BuiltinError::OpenPoint { point, .. }))
-                            if point == OpenPoint::INT_POW_NEGATIVE
+                        Ok(Err(BuiltinError::OpenPoint { points, .. }))
+                            if points == OpenPoint::INT_POW_NEGATIVE
                     ),
                     "{base} ^Int {exponent}"
                 );
-                assert_eq!(strict.opened(), Some(OpenPoint::INT_POW_NEGATIVE));
+                assert_eq!(strict.opened(), Some(OpenPoint::INT_POW_NEGATIVE.into()));
                 drop(strict);
                 assert!(
                     matches!(
@@ -8603,7 +8751,7 @@ mod tests {
         }
         for (hook, left, right) in [
             ("FLOAT.min", "1.0", "-0.0"),
-            ("FLOAT.min", "NaN", "0.0"),
+            // Moved: minFloat(NaN, 0.0) left the rows; a NaN operand is the declaration reading.
             ("FLOAT.max", "0.0", "0.0"),
             ("FLOAT.max", "-0.0", "-0.0"),
         ] {
@@ -8871,10 +9019,7 @@ mod tests {
                 "FLOAT.round",
                 vec![float_term("-0.0"), Term::int(24), Term::int(8)],
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("NaN"), Term::int(24), Term::int(8)],
-            ),
+            // Moved: roundFloat(NaN, 24, 8) left the rows; the declaration reading now.
             (
                 "FLOAT.round",
                 vec![float_term("Infinity"), Term::int(24), Term::int(8)],
@@ -8921,7 +9066,6 @@ mod tests {
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("-0.0f"), Term::int(4)]),
             ("FLOAT.root", vec![float_term("4.0"), Term::int(0)]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(0)]),
             ("FLOAT.root", vec![float_term("4.0"), Term::int(-2)]),
             ("FLOAT.root", vec![float_term("-8.0"), Term::int(-3)]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(-3)]),
@@ -8989,10 +9133,9 @@ mod tests {
             ("FLOAT.floor", vec![float_term("0.5")]),
             ("FLOAT.ceil", vec![float_term("-0.5")]),
             ("FLOAT.trunc", vec![float_term("-0.7f")]),
-            ("FLOAT.floor", vec![float_term("NaN")]),
+            // Moved: floorFloat(NaN) and rootFloat(NaN, N) left the rows; the declaration
+            // reading now.
             ("FLOAT.ceil", vec![float_term("-Infinity")]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(2)]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("0.0f"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(3)]),

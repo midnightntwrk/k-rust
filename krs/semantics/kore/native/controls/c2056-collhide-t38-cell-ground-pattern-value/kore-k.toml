@@ -36,25 +36,46 @@
 #   start x(2) first, and the match is of values, not of terms (rule t38-cell-ground-pattern-value).
 #   done is apart from every xs-term (its apart axiom), so neither left side holds it, and it is final
 #   (kk:t06-final-configuration). The start is not final.
-#   The end: the one final done. It rests on no open point but the count below: t207 (5) is not met, the
-#   instances being apart, and every one-value and no-confusion fact used is written.
-#   The count of the done-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
-#   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3))
-#   selects done, a symbol sentence at a sort other than SortK with none of the attributes it excludes, and
-#   done carries functional{}() in its declaration. Under t400's one-value, the registry's decided default
-#   (constructor-term-value-count), done's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
-#   under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
-#   (functional-attribute-meaning), the attribute states one value. Under either the argument above holds,
-#   and its end is the [default_end] below. Under at-least-one and stated-laws-only together, done's
-#   one-value axiom keeps its at-least part alone and no other sentence bounds done (its apart axioms and
-#   S's no-junk axiom state no number of it): it may denote two elements v1 and v2, and the start's step,
-#   which the first rule writes into done, reaches v1 alone in one model and both in another (as at
-#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
-#   gives the finals in every model. The two points part the end only together, so the strict end is open
-#   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
-#   {t397, t400}). The count is asked at the end, where done is final (C1).
+#   The end: the one final done. It rests on no open point but kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional (below): t207 (5) is
+#   not met, the instances being apart, and every one-value and no-confusion fact used is written.
 #   kore.k before COLLHIDE left both ground left sides to the gate, whose unit, element and concatenation
 #   answered KK-WAVE0-S2-HOOK-LHS before any step: its gap, not a reading, so no mutant is killed here.
+#   The count of the right side (T400K, 2026-12-02; a8's t400 parting test 3(a), with
+#   kk:t423-unstated-fact-conditional-end (7)'s pair). The rewrite's right side is headed by a symbol
+#   kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a symbol sentence at a result sort
+#   other than SortK{}, none of the attributes it excludes; cell{}(), constructor{}(), functional{}() and
+#   injective{}() are none of them), and the one sentence that bounds that head's count from above is its
+#   written one-value axiom, of kompile's form \exists Val. Val = h(K0, ..) (t400 [ruling.kore] (1), (4)):
+#   no unit law, equation or other sentence of the text bounds it (unlike the unit laws of
+#   native/controls/c98-kerr-t100-unit-step), but for the head's functional{}() (next paragraph). Under
+#   t400's at-least-one the axiom keeps its at-least part alone, and where the attribute states nothing
+#   either, a final's right-side term T may denote two elements v1 and v2. Take two models that agree on
+#   every symbol, with T = {v1, v2}: in one the step reaches v1 alone, in the other v2 alone. Each
+#   satisfies every sentence that stands there (the at-least parts, the apart and no-confusion axioms, the
+#   rewrite axiom, which asks for a successor in T, and the closure, which steps only into T), their
+#   finals differ, and every pattern without \next or \rewrites denotes the same set in both. So no
+#   pattern list gives the finals in every such model. Under one-value, the registry's decided default
+#   (parameter constructor-term-value-count), the end is the finals above, the [default_end] below. This
+#   paragraph is the same in every cell control T400K opens.
+#   t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15; T400K2). Under t400's at-least-one
+#   the at-most part of a written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1),
+#   (4)), so the one sentence left that can bound a selected symbol's count from above is its
+#   functional{}() attribute, kk:t397-functional-attribute-alone's point. Here every symbol whose count
+#   can part the end carries functional{}(). Under t397's decided reading functional-axiom (parameter
+#   functional-attribute-meaning) the attribute states that symbol's one value at every argument, as
+#   though that sentence were written, so with t400 at at-least-one the term is one element and the end
+#   is the [default_end]'s; under stated-laws-only the attribute states nothing, and at at-least-one the
+#   pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone moves the end
+#   the same way: one-value states the one value, at-least-one does not. So each point moves the end at
+#   some assignment of the other (the open-set test of
+#   native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
+#   non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value, the
+#   end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
+#   one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
+#   the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
+#   both points.
 
 [inputs]
 DEF = { "$file" = "c2056-collhide-t38-cell-ground-pattern-value.kore" }

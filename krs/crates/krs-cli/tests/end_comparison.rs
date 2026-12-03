@@ -1554,6 +1554,7 @@ fn a_search_classifies_its_ends_by_its_bound_and_reads_bottom_and_constraints() 
             implementation_chosen_values: Vec::new(),
             readings: Vec::new(),
             open_points: Vec::new(),
+            open_together: Vec::new(),
             reading_mode: None,
         };
         // A `\bottom` solution is an undefined end.

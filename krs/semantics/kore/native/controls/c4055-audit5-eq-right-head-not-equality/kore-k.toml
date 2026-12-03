@@ -23,8 +23,8 @@
 #   rule applies: go's is the one rule. The text has a model: S = {0, 1, 2, 3, 4}, a = 0, b = 1, c = 2,
 #   go = 3, r(x) = 4 at every x, f(0) = 2, g(0) = 1, and f(x) = g(x) = 0 at every other x, 3 stepping to
 #   4. It satisfies every written sentence: the one-value and apart sentences, e40 (f(0) = 2 = c), e50 as
-#   restricted (f(x) = 0 = g(x) at x other than 0), eg (g(0) = 1 = b) and the rewrite axiom. So under the
-#   defaults below the finals are {r(b)}.
+#   restricted (f(x) = 0 = g(x) at x other than 0), eg (g(0) = 1 = b) and the rewrite axiom. So the
+#   finals are {r(b)} in every model where r(b) is one element, as under the count's default below.
 #   The count of the r-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
 #   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects
 #   a, b, c, go and r, symbol sentences at S, a sort other than SortK, with none of the attributes it
@@ -45,10 +45,12 @@
 #   start, and g only at a, where its equation applies.
 #   What this control tells (AUDIT5). equation-read-as-right-head-equality (MUTATIONS.toml) reads e50 as
 #   an equality of g as well, g(X) = f(X0) under X0 is X, which at a would meet eg's g(a) = b with
-#   f(a) = c. Measured (krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts
-#   --expect), the mutant gives this end too: e50's right side is in kompile's form \and(g(X), \top),
-#   no application, so the mutant holds no equality of g here (its addEquality's [owise], by reading),
-#   and the control pins kore.k's end and kills nothing.
+#   f(a) = c. e50's right side is in kompile's form \and(g(X), \top), which denotes what g(X) does;
+#   before READAND addEquality read no application there, and the mutant gave this end (AUDIT5). Since
+#   READAND it reads g(X) through the conjunction and holds g(X) = f(X0) under X0 is X, a premise g's
+#   argument X does not bind X0 by: the mutant answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust
+#   48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill.
+#   The control pins kore.k's end and kills nothing.
 
 [inputs]
 DEF = { "$file" = "c4055-audit5-eq-right-head-not-equality.kore" }

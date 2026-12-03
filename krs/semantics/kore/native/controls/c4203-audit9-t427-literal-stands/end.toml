@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4203-audit9-t427-literal-stands (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (AUDIT9, 2026-12-01); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4203-AUDIT9-T427-LITERAL-STANDS"
+argument = '''
+The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; constants
+go and c of one argument at M{Eight}; the one-value axioms of go and of every c-term; go and c apart;
+and the one rewrite axiom go => c(\dv{M{Eight}}("300p8")). The run starts at go. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1)); M{Eight} is MInt at one instance by its sort hook
+(kk:t454-sort-parametric-hook-signature). It is the last argument of c340-mintslice-values's c, held
+by c as it is and read by no hook.
+The literal (kk:t427-mint-literal-width (2), (3)). The \dv's string is MInt's token, its width the
+suffix's 8. 300 is the value of no machine integer of 8 bits under either reading of "value": t427's
+point, (5). The registry decides it (parameter mint-literal-out-of-range, default residue): it denotes
+the machine integer whose unsigned value is 300 modulo 2^8, 44, one element, written 44p8.
+The end. go steps to c(44p8) (kk:t02-step-successors), which no rule rewrites, final by the apart
+axiom (kk:t06-final-configuration): {c(44p8)}.
+What this control tells. Under t427's no-value the literal denotes nothing, c of it has none
+(kk:t10-fn-innermost), the rule gives go no successor (kk:t03-applied-rule-blocks's decided default
+applied-blocks) and the end is {}; under rest the literal is each interpretation's and the end is not
+one value. Both differ from residue's {c(44p8)}, and nothing but the literal is read: c340 reads its
+other literals through MINT hooks, where a literal of no stated fact meets a hook and kore.k answers a
+ticket. As at c340, the step reads the one-value axiom of a c-term, which under
+kk:t400-ctor-functional's at-least-one stands for its at-least part alone, so the strict end is open on
+t427 and on t400, and {c(44p8)} is the default-mode end under both decided defaults.
+'''
+
+[[end]]
+open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortM{SortEight{}}}("44p8"))']
+defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }

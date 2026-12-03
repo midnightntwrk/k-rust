@@ -21,9 +21,8 @@
 #   the precision with the exponent unbounded it is MAX as well, the next value of that precision above
 #   MAX, 2^128, being farther. So it is not of the point out-of-range-literal, which is at or above T,
 #   and the literal is MAX. abs at a positive datum is that datum (domains.md:1608). So the end is
-#   {c(340282346638528859811704183484516925440.0p24x8)}, the datum's exact decimal and the suffix.
-#   What this control tells. A reader whose range test is above MAX rather than at or above T answers
-#   KK-WAVE0-S2-FLOAT-RANGE here (mutation float-literal-range-above-max-taken).
+#   {c(340282346638528859811704183484516925440.0p24x8)}, the datum's exact decimal and the suffix, under
+#   the count's default below.
 #   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
 #   constructor that kk:t400-ctor-functional's test selects is open on its count). The test
 #   ([ruling.kore] (3)) selects c, a symbol sentence at a sort other than SortK with none of the
@@ -39,6 +38,10 @@
 #   part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
 #   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
 #   end, where c(MAX) is final (C1); abs's value is the hook's and needs none.
+#   What this control tells. A reader whose range test is above MAX rather than at or above T reads the
+#   literal as past the range, naming binary32's positive infinity (t90's overflow-to-infinity), and
+#   ends {c(Infinityp24x8)}, another value (mutation float-literal-range-above-max-taken; measured by
+#   AUDIT13; before KDT90 it answered KK-WAVE0-S2-FLOAT-RANGE).
 
 [inputs]
 DEF = { "$file" = "c760-kdfloat6-literal-below-threshold.kore" }

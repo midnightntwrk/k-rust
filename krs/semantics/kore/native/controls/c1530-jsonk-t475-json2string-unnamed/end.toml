@@ -23,27 +23,46 @@ with a string in JSON's syntax, none holding an infinite or NaN Float or an entr
 stands, so none is kk:t795-json2string-non-json-term's. JSON2String at each is one string, which no
 sentence names (t475, point 1, settled, which names these three terms). So each application is the
 unnamed one, written as itself, one element (kk:t14-total-no-equation's shape).
-The end. c's arguments each have one value, so c of them is one element under the count's default
-below; c is a constructor, go's rule has no requires and c-terms are no left side, so it is final
-(kk:t06-final-configuration). The end is {c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true }))}, the
-same under every reading of the points the run meets but the count below.
-The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
-that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects
-c and the JSON-SYNTAX constructors the rule writes inside j2s's arguments (JSONnull, JSONList,
-JSONObject, JSONEntry, JSONs' cons and nil), symbol sentences at a sort other than SortK with none of
-the attributes it excludes, and each carries functional{}() (K-shaped). Under t400's one-value, the
-registry's decided default (constructor-term-value-count), their one-value axioms, which the K-shaped
-text writes, are stated (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's
-functional-axiom, the registry's decided default (functional-attribute-meaning), the attribute states
-one value at every argument. Under either the argument above holds, and its end is the [default_end]
-below. Under at-least-one and stated-laws-only together, c's one-value axiom keeps its at-least part
-alone and no other sentence bounds the c-term: it may denote two elements v1 and v2, and go's step,
-which the rule writes into that c-term, reaches v1 alone in one model and both in another (as at
-native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
-gives the finals in every model. The two points part the end only together, so the strict end is open
-on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
-{t397, t400}). The count is asked at the end, where the c-term is final (C1); the applications' values
-are t475's.
+The end. c's arguments each have one value, so c of them is one element by c's written one-value
+axiom (kk:t400-ctor-functional [ruling.kore] (1), under its one-value); c is a constructor, go's rule
+has no requires and c-terms are no left side, so it is final (kk:t06-final-configuration). Under the
+registry's decided defaults the end is {c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true }))}, the
+[default_end] below.
+The count of the final (T397ENDS, 2026-12-02; a8's ruling that where an end claims a term of a symbol
+writing constructor{}() and functional{}() as a reached final, the strict end is open on t397 and t400).
+The final is headed by c, which kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a
+symbol sentence at SortS{}, not SortK{}, none of the attributes it excludes; constructor{}(),
+functional{}() and injective{}() are none of them). The three applications are no undecided residual:
+each is one string by t475 (point 1, and (3) for its existence), so c's arguments are three elements
+and the end rests on how many elements c of them denotes. The one sentence that bounds that count from
+above is c's written one-value axiom, of kompile's form \exists Val. Val = c(K0, K1, K2) (t400
+[ruling.kore] (1), (4)), but for c's functional{}() (below); no other sentence of the text bounds it
+(c's no-confusion axiom and SortS's no-junk axiom say nothing of how many elements a c-term denotes).
+Under t400's at-least-one the axiom keeps its at-least part alone (t400 [ruling.kore] (4)), and where
+the attribute states nothing either, T = c(v1, v2, v3) may denote two elements e1 and e2. Take two
+models that agree on every symbol, with T = {e1, e2}: in one go's step reaches e1 alone, in the other
+e2 alone. Each satisfies every sentence that stands there (the at-least parts, the apart, no-confusion
+and no-junk axioms, the rewrite axiom, which asks for a successor in T, and the closure, which steps
+only into T), their finals differ, and every pattern without \next or \rewrites denotes the same set
+in both (kk:t423-unstated-fact-conditional-end (7)'s pair). So no pattern list gives the finals in
+every such model.
+t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15). Under t400's at-least-one the at-most
+part of the written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the
+one sentence left that can bound c's count from above is its functional{}() attribute,
+kk:t397-functional-attribute-alone's point. Every symbol of this text that t400's test selects (go, c,
+and JSON-SYNTAX's six constructors) carries functional{}(). Under t397's decided reading
+functional-axiom (parameter functional-attribute-meaning) the attribute states c's one value at every
+argument, as though that sentence were written, so with t400 at at-least-one c(v1, v2, v3) is one
+element and the end is the [default_end]'s; under stated-laws-only the attribute states nothing, and at
+at-least-one the pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone
+moves the end the same way: one-value states the one value, at-least-one does not. So each point moves
+the end at some assignment of the other (the open-set test of
+native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
+non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
+kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value
+(parameter constructor-term-value-count), the end is the [default_end] below. (This control's earlier
+argument called the end settled: it read c's written one-value axiom as stated under both of t400's
+readings.)
 What this control tells. A reader that gives JSON2String no value where no sentence names it, or
 that does not read a list's elements or an object's members as JSON-SYNTAX builds them, gives go no
 successor under applied-blocks, {}, or a ticket; a mutant naming a string there gives c of it. A
@@ -59,5 +78,5 @@ application is an element the interpretation gives or none, does a reader that g
 open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(Lblj2s{}(LblJSONnull{}()), Lblj2s{}(LblJSONList{}(LblJSONs{}(inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")), LblJSONs{}(inj{SortString{}, SortJSON{}}(\dv{SortString{}}("a")), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}())))), Lblj2s{}(LblJSONObject{}(LblJSONs{}(LblJSONEntry{}(inj{SortString{}, SortJSONKey{}}(\dv{SortString{}}("k")), inj{SortBool{}, SortJSON{}}(\dv{SortBool{}}("true"))), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()))))''']

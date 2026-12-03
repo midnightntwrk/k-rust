@@ -1,0 +1,20 @@
+[]
+module C3954-HOOKSUP2-T31-DIV-ZERO-UNAPPLIED
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // quot is INT.tdiv by its hook, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblquot{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own: quot(X, Y) = X at every X and Y, false of the hook at Y = 0 (no value
+  // against X) and at X = 1, Y = 2 (0 against 1)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblquot{}(X:SortN{}, Y:SortN{}), X:SortN{})) []
+  // go steps to c(3): the run applies no hooked symbol
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortN{}}("3"))) []
+endmodule []
