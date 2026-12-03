@@ -3500,7 +3500,7 @@ symbol = "selector_domain"
 
 [[node.cost]]
 mode = "one immutable definition, then one local instance"
-bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates for a selector. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
+bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates conditioned on a selector's own definedness. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
 
 [[node]]
 kind = "algorithm"
