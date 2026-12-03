@@ -21,7 +21,10 @@
 #   the registry's decided readings (overload-equal; meet-closed-family's pick overload-equal).
 #   The strict end. Under distinct or as-written the members share no element at covered arguments; :22
 #   holds as written (t197 [ruling] (4)) and with :18 makes sumEE(e, inj(i)) the non-empty set
-#   sumEI(e, i): no model. So the strict end is open on both points, as c641's was before T197WRITTEN.
+#   sumEI(e, i): no model. The readings that give no model are thus t197's distinct and as-written and
+#   t407's distinct and as-written: each adds a no-confusion of sumEE and sumEI beside the overload axiom
+#   (:22) and sumEI's one-value sentence (:18), and those have no model. So the strict end is open on both
+#   points, as c641's was before T197WRITTEN.
 #   This twin carries c641's killing of t407-distinct-taken from the general term's side (ovlDown's
 #   covered branch, rule [t197-overload-equal-down]; taken, the end {sumEE(a, inj(v))}).
 

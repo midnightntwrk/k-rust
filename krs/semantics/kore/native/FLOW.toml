@@ -272,7 +272,8 @@ reason = "the text declares inj and inj2 with sortInjection{}(), so which of the
 # element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
 # bound of constructor{}(), kk:t396-ctor-attribute-alone; the strict end open on both, the default end
 # no model). kore.k reads the element only from a written one-value sentence and answers the ticket
-# KK-WHOLETEXT-OVL-NOCONF (ovlConfOpen), never a value. `reaches`: PENDING, the final desk-kc run.
+# KK-WHOLETEXT-OVL-NOCONF (ovlConfOpen), never a value. `reaches` by krust krun of kore.k at bd5c75b699
+# (T197WRITTEN3, desk-kc) plus answer.ts: unsupported("KK-WHOLETEXT-OVL-NOCONF").
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
