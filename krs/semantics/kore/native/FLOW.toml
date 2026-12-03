@@ -2116,12 +2116,20 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # status; a link refusal after matching (an undefined hook_ symbol, c751-c758), an ordinary exit
 # status, is could-not-apply backend-refused; codegen's own death on a text (since LLVMFIX: SIGABRT or
 # SIGSEGV, exit 134 or 139, an uncaught-exception abort among them, the signatures the bisection
-# observed and c712) is no refusal but could-not-apply backend-internal-error, its reason keeping the
+# observed and c712) is no refusal but could-not-apply aborted (ADAPTFIX3, a8 2026-12-04 (c): the
+# label claims an abort or fault on the input, not where in the backend), its reason keeping the
 # C++ runtime's report, the exception's type and message (a8: KCore reads such domain throws as LLVM's
 # measured no-value sense), and no bad_alloc; the
 # interpreter's death with the C++ runtime's report of an uncaught exception other than bad_alloc,
-# or by SIGABRT or SIGSEGV under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35), is could-not-apply
-# backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
+# or by SIGABRT, SIGSEGV or SIGFPE under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35,
+# c4215), is could-not-apply aborted; backend-internal-error is kept for an abort at a site known to
+# lie in the backend's own logic, and none is ruled yet (answer notes written before this label
+# carry backend-internal-error where it meant "aborted, site unknown"; the class is derived on every
+# compare from the call records' raw exit and log, so those answers move to aborted, records.moved,
+# with no re-key and no backend run; the 27
+# runs reporting "Called finish_rewriting with no output file specified", a function evaluated where
+# no equation applies under the search main, which sets no output file, are a site read and not
+# ruled, adapters/llvm-direct.mts); an end the binding cannot write in kore.k's spelling (a Float with no
 # canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
 # could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
 # exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site

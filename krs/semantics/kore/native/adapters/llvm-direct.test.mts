@@ -41,7 +41,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
+  ABORTED, ADAPTER_REFUSED, ASSUMES, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
   HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
@@ -335,7 +335,7 @@ describe("the request: what the adapter cannot ask the backend is adapter-refuse
 });
 
 describe("codegen's refusal and no answer", () => {
-  test("codegen's death by SIGSEGV on c712 (recorded) is no refusal: could-not-apply backend-internal-error, under the hypothesis", async () => {
+  test("codegen's death by SIGSEGV on c712 (recorded) is no refusal: could-not-apply aborted, under the hypothesis", async () => {
     const c712 = control("c712-req-judged-after-empty");
     const t = transcript("c712");
     const build = t[0].reply as BuildReply;
@@ -347,8 +347,8 @@ describe("codegen's refusal and no answer", () => {
     expect(answer.readings).toEqual([...HYPOTHESIS]);
     expect(answer.assumes).toEqual([...ASSUMES]);
     if (answer.end === "could-not-apply") {
-      expect(answer.class).toBe("backend-internal-error");
-      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGSEGV (exit 139)`)).toBe(true);
+      expect(answer.class).toBe("aborted");
+      expect(answer.reason.startsWith(`${ABORTED} llvm-kompile died on the text by SIGSEGV (exit 139)`)).toBe(true);
       expect(answer.reason).not.toContain("core"); // the wrapper's line depends on the host's core settings
     }
     // The same report with an ordinary status is no death; a signal's status with no report of the
@@ -361,7 +361,7 @@ describe("codegen's refusal and no answer", () => {
     expect((quiet as Failure).code).toBe(1);
   });
 
-  test("codegen's abort on an uncaught exception (bisection v1, exit 134) is no refusal: could-not-apply backend-internal-error", async () => {
+  test("codegen's abort on an uncaught exception (bisection v1, exit 134) is no refusal: could-not-apply aborted", async () => {
     const t = transcript("codegen-aborted");
     const build = t[0].reply as BuildReply;
     expect(codegenRefused(build)).toBe(false);
@@ -371,8 +371,8 @@ describe("codegen's refusal and no answer", () => {
     expect(answer.readings).toEqual([...HYPOTHESIS]);
     expect(answer.assumes).toEqual([...ASSUMES]);
     if (answer.end === "could-not-apply") {
-      expect(answer.class).toBe("backend-internal-error");
-      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGABRT (exit 134)`)).toBe(true);
+      expect(answer.class).toBe("aborted");
+      expect(answer.reason.startsWith(`${ABORTED} llvm-kompile died on the text by SIGABRT (exit 134)`)).toBe(true);
       // The runtime's report is kept: the exception's type and its message.
       expect(answer.reason).toContain("terminate called after throwing an instance of 'std::out_of_range'");
       expect(answer.reason).toContain("what():  map::at");
@@ -387,7 +387,7 @@ describe("codegen's refusal and no answer", () => {
     }
   });
 
-  test("the interpreter's death with the runtime's report of an uncaught exception is could-not-apply backend-internal-error; bad_alloc or a bare status gives no answer", async () => {
+  test("the interpreter's death with the runtime's report of an uncaught exception is could-not-apply aborted; bad_alloc or a bare status gives no answer", async () => {
     // Hand-written in the C++ runtime's form of the report; no run of this corpus has shown one yet.
     const report = "terminate called after throwing an instance of 'std::invalid_argument'\n  what():  Division by zero\n";
     const reply = { exit: 134, output: null, log: report };
@@ -396,7 +396,7 @@ describe("codegen's refusal and no answer", () => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
     if (answer.end === "could-not-apply") {
-      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter exited 134`)).toBe(true);
+      expect(answer.reason.startsWith(`${ABORTED} the search interpreter exited 134 on an uncaught exception`)).toBe(true);
       // The runtime's report is kept: the exception's type and its message.
       expect(answer.reason).toContain("'std::invalid_argument'");
       expect(answer.reason).toContain("what():  Division by zero");
@@ -406,7 +406,7 @@ describe("codegen's refusal and no answer", () => {
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
   });
 
-  test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with the 1 GiB stack limit is backend-internal-error; under other limits no answer", async () => {
+  test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with the 1 GiB stack limit is aborted; under other limits no answer", async () => {
     // c35's and c266's runs (2026-11-29: under the 8 MiB default, with the stack limit lifted, and
     // twice each under 1 GiB, all with `ulimit -c 0`): exit 139 and 134, the log only timeout's line
     // about the core.
@@ -418,8 +418,8 @@ describe("codegen's refusal and no answer", () => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
     if (answer.end === "could-not-apply") {
-      expect(answer.class).toBe("backend-internal-error");
-      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by SIGSEGV (exit 139)`)).toBe(true);
+      expect(answer.class).toBe("aborted");
+      expect(answer.reason.startsWith(`${ABORTED} the search interpreter, built by codegen, died on the start by SIGSEGV (exit 139)`)).toBe(true);
       expect(answer.reason).not.toContain("core"); // timeout's line depends on the host's core settings
     }
     expect(answer.end === "could-not-apply" && answer.reason).toContain("with a stack limit of 1 GiB");
@@ -431,6 +431,19 @@ describe("codegen's refusal and no answer", () => {
     expect(runSignalled({ ...reply, log: "std::bad_alloc" })).toBe(false);
     const limited = await replay(c320, [transcript("c320")[0], { call: "run", reply: { ...reply, stack: "8192" } }]).catch((e) => e);
     expect((limited as Failure).code).toBe(1);
+  });
+
+  test("a built interpreter's death by SIGFPE under the scope's guard with the 1 GiB stack limit is aborted (c4215); under other limits no answer", async () => {
+    // c4215's recorded run (answers-llvm/a7c98c88..): exit 136, the log only timeout's line.
+    const reply = { exit: 136, output: null, log: "timeout: the monitored command dumped core\n", guard: "systemd-scope" as const, stack: RUN_STACK_KIB };
+    expect(runSignalled(reply)).toBe(true);
+    const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
+    expect(answer.end === "could-not-apply" && answer.class).toBe("aborted");
+    if (answer.end === "could-not-apply") {
+      expect(answer.reason.startsWith(`${ABORTED} the search interpreter, built by codegen, died on the start by SIGFPE (exit 136)`)).toBe(true);
+    }
+    expect(runSignalled({ ...reply, guard: "rlimit-as" })).toBe(false);
+    expect(runSignalled({ ...reply, stack: "8192" })).toBe(false);
   });
 
   test("the linker's report of an undefined hook function after matching exited 0 is backend-refused (c751-c758); a matching step that exited nonzero is no refusal", async () => {
