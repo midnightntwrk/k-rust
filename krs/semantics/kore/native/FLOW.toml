@@ -1714,18 +1714,18 @@ reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answe
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1811-kdoverload-t330-capn-not-redefined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WAIVERLAPSE, 2026-12-04: measured on main a3cf877edf, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before, at kdovlinj 766f0fce02 and kdt330fix c3a4b18fa7): c1810's text at the start capN(z). capGas has written no-confusion sentences (its injectivity, :90, and its apartness from inf, :92), and the overload axiom capGas(inj(K0)) = capN(K0) (:132) is a written equality with a variable and an injection in a side that applies capGas, a form the whole-text check does not evaluate (WHOLEINJ, a8's ruling 2 of 2026-12-04; TICKETS.toml), so the value end is held at that ticket, the first open whole-text name in String order (whether the no-junk form still stands beside it is not measured here). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (the written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered; closed by a check that decides those written sentences leave no model"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1812-kdoverload-t330-capgas-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WAIVERLAPSE, 2026-12-04: measured on main a3cf877edf, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before, at kdovlinj 766f0fce02 and kdt330fix c3a4b18fa7): c1810's text at the start capGas(inf). capGas has written no-confusion sentences (its injectivity, :90, and its apartness from inf, :92), and the overload axiom capGas(inj(K0)) = capN(K0) (:132) is a written equality with a variable and an injection in a side that applies capGas, a form the whole-text check does not evaluate (WHOLEINJ, a8's ruling 2 of 2026-12-04; TICKETS.toml), so the value end is held at that ticket, the first open whole-text name in String order (whether the no-junk form still stands beside it is not measured here). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (the written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered; closed by a check that decides those written sentences leave no model"
 
 [[waiver]]
 check = "expectation"
@@ -1760,14 +1760,6 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count
 # ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect):
 # section 5b's read forms take ite's one-value sentence (rule iteread-nojunk-onevalue), so c620, c730
 # and c1283 reach their ends c(1, 2); their KK-WHOLETEXT-NOJUNK-READS waivers are removed.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c792-resid-dropped-by-map-lookup/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
 
 [[waiver]]
 check = "expectation"
@@ -1836,27 +1828,11 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: lg (IO.logString) at K, whose value kk:t524
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1309-kdsubst-t796-middle-capture/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: listed subsort: KVar injected below Exp, and substs hooked SUBSTITUTION.substMany of result Exp; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1321-json-string-conversions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
 [[waiver]]
 check = "expectation"
@@ -1892,171 +1868,19 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: constructor left out: d2 of D is no generat
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4100-kdjson1-t805-repeated-names-valid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4101-kdjson1-t805-lone-surrogate-escape-valid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4102-kdjson1-t805-past-binary64-valid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4103-kdjson1-t838-nested-nan-invalid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4104-kdjson1-t838-trailing-comma-invalid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4105-kdjson1-t838-nul-then-text-invalid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4171-kdjsonk-t838-byte-order-mark/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4172-kdjsonk-t838-object-commas/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4173-kdjsonk-t838-one-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4174-kdjsonk-t838-leading-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4175-kdjsonk-t838-fraction-exponent/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4176-kdjsonk-t838-control-character/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4177-kdjsonk-t838-escapes/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4178-kdjsonk-t838-literal-names-nesting/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4179-kdjsonk-t838-nested-infinity/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c4231-condnfdecide-one-elem-not-apart-model/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: listed subsort: inj{E, D} injects E into D beside a read sentence at D (njReadsAt names the injection case); whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4275-kdjsonk-t803-subsort-only-string2json/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: collection carrier (json): JSON-SYNTAX's sorts, the subsort axioms and the JSON hooks' sorts beside their no-junk sentences; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c621-keqite-else-undefined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: ite hook: the whole-text check excludes KEQUAL.ite's over-count since COUNT2 (rule wt-nojunk-count-ite: ite's value at S is one of its arguments), and the read form left open is ite's one-value sentence, a read sentence at S that applies ite at S, the same form c620's waiver names, so the value end is held at the ticket (FIXFWD3: COUNT at main dadf362d7c, READS at the merge cbd21d262c, desktop kcompile, krust 48414cea98 krun, answer.ts --expect); closed once the read forms take ite's one-value sentence"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c622-keqite-cond-undefined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: ite hook: the whole-text check excludes KEQUAL.ite's over-count since COUNT2 (rule wt-nojunk-count-ite: ite's value at S is one of its arguments), and the read form left open is ite's one-value sentence, a read sentence at S that applies ite at S, the same form c620's waiver names, so the value end is held at the ticket (FIXFWD3: COUNT at main dadf362d7c, READS at the merge cbd21d262c, desktop kcompile, krust 48414cea98 krun, answer.ts --expect); closed once the read forms take ite's one-value sentence"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c624-keqite-sentence-applies/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: ite hook: the whole-text check excludes KEQUAL.ite's over-count since COUNT2 (rule wt-nojunk-count-ite: ite's value at S is one of its arguments), and the read form left open is ite's one-value sentence, a read sentence at S that applies ite at S, the same form c620's waiver names, so the value end is held at the ticket (FIXFWD3: COUNT at main dadf362d7c, READS at the merge cbd21d262c, desktop kcompile, krust 48414cea98 krun, answer.ts --expect); closed once the read forms take ite's one-value sentence"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c795-resid-defined-kept-by-ite/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: ite hook: the whole-text check excludes KEQUAL.ite's over-count since COUNT2 (rule wt-nojunk-count-ite: ite's value at S is one of its arguments), and the read form left open is ite's one-value sentence, a read sentence at S that applies ite at S, the same form c620's waiver names, so the value end is held at the ticket (FIXFWD3: COUNT at main dadf362d7c, READS at the merge cbd21d262c, desktop kcompile, krust 48414cea98 krun, answer.ts --expect); closed once the read forms take ite's one-value sentence"
+# WAIVERLAPSE (2026-12-04; main a3cf877edf, desktop kcompile at nice 19, krust 75ce2b3a34 krun,
+# answer.ts --expect, over the 64 waivers then at a KK-WHOLETEXT-NOJUNK-* ticket or at
+# KK-WHOLETEXT-INJ-EQ-UNDECIDED): 23 reach their ends, so their waivers are removed:
+# c621, c622, c624 and c795 (READS, the ite texts), c792 (COUNT), and c1304, c1321, c4100 to
+# c4105, c4171 to c4179 and c4275 (ALONE, the JSON texts); which rules closed them is not traced
+# here. c1811 and c1812 answer KK-WHOLETEXT-INJ-EQ-UNDECIDED and are re-ticketed above; the other
+# 39 answer their waived ticket.
 
 # FIXFWD3 (main 82dd392a28 merged into kdfixfwd2 at cbd21d262c; desktop kcompile at nice 19, krust
 # 48414cea98 krun, answer.ts --expect and the waiver comparison through the binding): seven of
