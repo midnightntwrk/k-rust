@@ -121,7 +121,14 @@ impl Search<'_, '_> {
         // A row the waived phase alone decides is no exception: the phase reads ends too.
         let waived_alone = self.waived_alone(&order);
         if (!order.is_empty() || waived_alone) && self.gated() {
-            return Some((self.baseline_findings_row(row, &order), false));
+            // The fold of the failure needs a nonempty manifest: an empty O's is the waived
+            // programs the phase would have run.
+            let over = if waived_alone {
+                self.waived_order()
+            } else {
+                order.clone()
+            };
+            return Some((self.baseline_findings_row(row, &over), false));
         }
         // kink27 R5-WEAKENING: a mutation whose edit only weakens the specification has every
         // model of the specification among its models, so no program can kill it. The verdict
@@ -1057,9 +1064,12 @@ impl Search<'_, '_> {
                 identity: facts.identity,
                 records: &[],
                 executed: &judged,
+                // An empty O's waived call is the mutant's only run, so its failure is the row's
+                // under every projection too.
                 scope_failure: live
                     .as_ref()
-                    .and_then(|live| live.mutant.plan.mutant_failure),
+                    .and_then(|live| live.mutant.plan.mutant_failure)
+                    .or_else(|| failed.and_then(|phase| phase.plan.mutant_failure)),
                 waived: waived.as_ref(),
             },
         );

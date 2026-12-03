@@ -1455,6 +1455,10 @@ mod kink_tier {
         )
     }
 
+    /// A mutant of `add` that does not compile: `I3` is bound nowhere.
+    const UNBOUND: &str = "[[mutation]]\nid = \"unbound\"\nnote = \"I3 is bound nowhere\"\n\n  \
+         [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I3\"\n";
+
     /// A mutant of `add` that adds one more: `1 + 2` ends in `<k> 4 </k>`, the ruling's end.
     const ONE_MORE: &str = "[[mutation]]\nid = \"one-more\"\nnote = \"add adds one more\"\n\n  \
          [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I2 +Int 1\"\n";
@@ -1797,6 +1801,12 @@ mod kink_tier {
             "{document:#}"
         );
         assert_eq!(status, EXIT_YES, "{document:#}");
+        // A mutant that does not compile: the waived call is its only run, so its refusal is the
+        // row's, never a judged no-kill.
+        let (document, _) = run_with(&dir, UNBOUND, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(row["status"], "not-admitted", "{document:#}");
+        assert_ne!(row["reason"], NO_SELECTED_COUNTING_PROGRAM, "{document:#}");
         // Off its `reaches`, `sum` is no waived program the phase judges: nothing can kill.
         let off = waived_flow("waived-selected-off", "<k> 5 </k>", "");
         let (document, _) = run_with(&off, MULTIPLIED, select("cases/sum.toml"));
@@ -1826,8 +1836,9 @@ mod kink_tier {
                 ),
             ],
         );
-        let (document, _) = run_with(&projected, MULTIPLIED, select("cases/sum.toml"));
+        let (document, status) = run_with(&projected, MULTIPLIED, select("cases/sum.toml"));
         assert_eq!(document["mutations"][0]["status"], "killed", "{document:#}");
+        assert_eq!(status, EXIT_YES, "{document:#}");
         for (name, status, killer) in projection_statuses(&document) {
             if name == "steps" {
                 assert_ne!(status, "killed", "{document:#}");
@@ -1839,6 +1850,25 @@ mod kink_tier {
                 );
             }
         }
+        // The candidate fix under the projections: nothing is killed, and the run asks nothing
+        // of the corpus.
+        let (document, status) = run_with(&projected, ONE_MORE, select("cases/sum.toml"));
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["reason"]),
+            (
+                &serde_json::json!(NOT_KILLED_ON_SELECTION),
+                &serde_json::json!(NO_SELECTED_COUNTING_PROGRAM)
+            ),
+            "{document:#}"
+        );
+        assert!(
+            projection_statuses(&document)
+                .iter()
+                .all(|(_, status, _)| status != "killed"),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
     }
 
     /// The listed projections of a flow that declares `[[projection]]`.
