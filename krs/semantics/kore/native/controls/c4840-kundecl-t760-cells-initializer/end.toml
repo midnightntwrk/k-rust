@@ -1,0 +1,70 @@
+# The end the native kore.k must give the control c4840-kundecl-t760-cells-initializer (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4840-KUNDECL-T760-CELLS-INITIALIZER"
+argument = '''
+KUNDEC-L: the configuration sorts K generates and the definition attribute topCellInitializer, on a
+native control, written by hand after the kompiled text of cases/c34-cells-several and
+cases/c1342-macro-kinds (their definition.kompile-7.1.337-haskell.kore), the sentences needed copied
+in kompile's form. Its marks and the constructor axioms (one value, injectivity, no confusion) are
+kompile's. Kompile's no-junk sentences (one \or per sort: K, KItem, S and the six configuration
+sorts) are left out on purpose. That a cell sort has no element its constructor does not build is
+no part of what t760 rules (kk:t760-configuration-cell-sorts (6): the cell sorts' no-junk sentences
+are kk:t261-cell-nojunk-finite's and kk:t446-cell-collection-nojunk-erratum's), and no step of the
+run below uses a no-junk sentence: each only bounds a carrier, which no verdict here rests on. The
+text with them (KUNDEC-L scratch var/FULL.kore) answers unsupported("KK-WHOLETEXT-NOJUNK-ALONE") by
+krust krun of main's kore.k: the no-junk sentences nest (S under KItem under K under KCell under
+GeneratedTopCell, each binding the next sort), past the one level at which kore.k's whole-text gate
+shows a no-junk sentence keeps a model (wtNjAlone, wtNjSelf). That is an interim ticket on the
+model's existence, not a value; it is reported, not argued here. Leaving them out gives a weaker
+theory, every model of the full text a model of this one, and the end below holds in every model of
+this one.
+The text: the configuration <k> go </k> with no configuration variable. Sorts K and KItem with kseq
+and dotk, a sort S of the constants go and done with S < KItem, Int by hook{}("INT.Int"), Map by
+hook{}("MAP.Map"); the six configuration sorts SortKCell, SortKCellOpt, SortGeneratedCounterCell,
+SortGeneratedCounterCellOpt, SortGeneratedTopCell and SortGeneratedTopCellFragment, with their
+constructors as kompile declares them: <k>(K) : KCell, <generatedCounter>(Int) :
+GeneratedCounterCell and <generatedTop>(KCell, GeneratedCounterCell) : GeneratedTopCell, each with
+cell{}(); <generatedTop>-fragment(KCellOpt, GeneratedCounterCellOpt) : GeneratedTopCellFragment;
+noKCell : KCellOpt and noGeneratedCounterCell : GeneratedCounterCellOpt; the subsort pairs
+KCell < KCellOpt and GeneratedCounterCell < GeneratedCounterCellOpt. The initializers kompile writes:
+initGeneratedTopCell(Map), initKCell(Map) and initGeneratedCounterCell(), with their equations
+initGeneratedTopCell(Init) = <generatedTop>(initKCell(Init), initGeneratedCounterCell()),
+initKCell(Init) = <k>(go ~> .K) (the cell's static value; no $PGM, so no lookup) and
+initGeneratedCounterCell() = <generatedCounter>(0). The definition's attribute list is
+topCellInitializer{}(LblinitGeneratedTopCell{}()), as kompile writes it. One rewrite axiom in
+kompile's form, <k> go => done ...</k>: <generatedTop>(<k>(go ~> K1), C0) =>
+<generatedTop>(<k>(done ~> K1), C0), C0 a variable of the cell sort GeneratedCounterCell. The start
+is written: <generatedTop>(<k>(go ~> .K), <generatedCounter>(0)).
+The sorts. By kk:t760-configuration-cell-sorts (1)-(3) KCell is the sort of <k>, its one constructor,
+GeneratedTopCell the sort of the whole configuration, and GeneratedCounterCell the sort of
+<generatedCounter>, holding an Int; a variable of a cell sort stands for a whole cell of that name, so
+C0 holds the counter cell whatever it holds. cell{}() states no sentence (t760 (4), kk:t759-cell-attribute).
+KCellOpt, GeneratedCounterCellOpt and GeneratedTopCellFragment are what the text's sentences state of
+them and no more (t760 (5)): here their constructors' declarations and axioms and the two subsort
+axioms. No state of the run is of those three sorts, and no axiom the run reads names them.
+The start. The control's start is the written pattern above, not the start of a kompiled run from a
+pgm.kore. kk:t439-kompiled-start's open point, whether the counter of the start built from the
+initializer is the one initGeneratedCounterCell's equation states (readings initializer-value and
+counter-unstated, [ruling] (4)), is about which pattern such a run starts from; neither reading adds a
+sentence to the theory. With the start written, both readings give this run one start, so the point
+does not bear here, and topCellInitializer, which names the symbol whose equation would write a
+kompiled start, is read by nothing the run needs (kore-syntax.md:223-228: an attribute is a hint).
+The written start is in fact the pattern t439's initializer-value reading builds:
+initGeneratedTopCell's equation gives <generatedTop>(initKCell(Init), initGeneratedCounterCell()),
+and the two inner equations give <k>(go ~> .K) and <generatedCounter>(0).
+The run. The start is one element: each constructor term is one value (their functional axioms), \dv
+of Int one integer (kk:t405-hook-attribute). The rule's left side matches it syntactically at
+K1 = .K and C0 = <generatedCounter>(0), with no repeated variable, and no other rewrite axiom exists,
+so no priority bears (kk:t04-rule-priority-owise: the one rule's number, 50, is the only one). The
+start steps to <generatedTop>(<k>(done ~> .K), <generatedCounter>(0)) alone, one element
+(kk:t02-step-successors). That state is not held by the rule's left side: go and done share no
+element (no confusion), and kseq, <k> and <generatedTop> are one way (injectivity), as inj{S, KItem} is
+(kk:t399-inj-coherence-convention). So it is final
+(kk:t06-final-configuration), and the end is that one final. The counter cell is carried unchanged
+by the rule's variable.
+'''
+
+[[end]]
+finals = ["Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lbldone{}()), dotk{}())), Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\")))"]
