@@ -20,19 +20,32 @@
 #   (3)).
 #   - At l = -1, bits(5, 0, -1) has no value (t201: LEN < 0), while l has one, the integer -1. An equality
 #     holds where its two sides denote one set of elements (\equals): one denotes none and the other one
-#     element, so the sentence is false there, and the text has no model by t201's stated absence
-#     (k-rust-a8's ruling of 2026-12-04, item 1, by kk:t31-int-division's precedent at a zero divisor,
-#     native/controls/c3954-hooksup2-t31-div-zero-unapplied).
+#     element, so the sentence is false there, and the text has no model (k-rust-a8's ruling of
+#     2026-12-04, item 1). The sentence, written, states that bits(5, 0, -1) has an element (the at-least
+#     part of its being one element, -1), and K's text, through bits' hook, states that it has none
+#     (kk:t405-hook-attribute [ruling] (B), with t201 as the hook's own entry). No subset of N's carrier
+#     is both empty and not, so no interpretation of bits satisfies the two (tex:704-713). Written facts
+#     that leave an application no allowed denotation are kk:t836-written-facts-no-denotation's
+#     construct (settled), here its clause (c) in its hook form: a hook K's text states to have no value
+#     at the argument, beside a written sentence giving the application an element. Its reason (8) names
+#     the entry: t836 names that no model, and the entries that state the absence (t405 (B) and the
+#     hook's own entry, here t201) are its premise only, as t174 is at
+#     native/controls/c4110-chrrec-t174-chr-written-one-value, whose end is nomodel [t836] (k-rust-a8's
+#     ruling of 2026-12-05, lane HOOKT836). So t836 is named, and t201 is not.
 #   - At l = 2, the hook gives 5 modInt 4 = 1 against 2: two values of one application, so the text has
 #     no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2)). (At l = 0 and l = 1 it holds:
 #     0 against 0, 1 against 1.)
 #   The minus sentence. Its premise holds, so it states minus(3, 1) = 5; the hook gives 2, distinct from 5:
 #   two values of one application, no model by kk:t340-hook-eq-values again.
-#   Two entries each state that the text has no model, so the id set is their union (k-rust-a8,
+#   Two entries each state that the text has no model, t836 and t340, so the id set is their union (k-rust-a8,
 #   NOMODELSET, 2026-12-02 06:50). The run applies bits at (5, 0, 1), in range, and the end does not turn
 #   on it.
-#   The end: nomodel("kk:t201-int-bitrange", "kk:t340-hook-eq-values"). No unsettled entry bears.
-#   What this control kills. t201-hook-eq-int-bitrange-none-unread (MUTATIONS.toml: the absence left
+#   The end: nomodel("kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"). No unsettled
+#   entry bears. (Before HOOKT836 the end named t201 in t836's place, as the zero divisor's precedent,
+#   native/controls/c3954-hooksup2-t31-div-zero-unapplied, names t31.)
+#   What this control kills. t836-hook-eq-bit-premise-named (MUTATIONS.toml: t201's id answered in t836's
+#   place) answers nomodel("kk:t201-int-bitrange", "kk:t340-hook-eq-values"), a different decided id set:
+#   a kill by value. t201-hook-eq-int-bitrange-none-unread (the absence left
 #   unread, so l = -1 stays open) answers nomodel("kk:t340-hook-eq-values") alone, a different decided id
 #   set: a kill by value. t201-hook-eq-int-bitrange-unread (the reader dropped) leaves the bits sentence
 #   unsifted; the minus sentence still leaves no model, so it answers nomodel("kk:t340-hook-eq-values")
@@ -47,4 +60,4 @@ MODULE = "C4684-HOOKREADB2-T201-BITRANGE-OUT-OF-RANGE-WRITTEN"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t201-int-bitrange\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
