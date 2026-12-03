@@ -1,0 +1,20 @@
+[]
+module C4591-NJALONE-APART-FORALL-NOMODEL
+  sort SortS{} []
+  sort SortT{} []
+  // a is T's one constructor
+  symbol Lbla{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbla{}())) [functional{}()]
+  // not every element of T is a's: T has an element other than a's
+  axiom{} \not{SortT{}}(\forall{SortT{}}(X:SortT{}, \equals{SortT{}, SortT{}}(X:SortT{}, Lbla{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortT{}}(Lbla{}(), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

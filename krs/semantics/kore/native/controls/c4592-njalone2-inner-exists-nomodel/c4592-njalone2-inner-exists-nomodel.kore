@@ -1,0 +1,30 @@
+[]
+module C4592-NJALONE2-INNER-EXISTS-NOMODEL
+  sort SortS{} []
+  sort SortT{} []
+  sort SortB{} []
+  // a is T's one constructor
+  symbol Lbla{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // b and c are constants of B; g : T -> B is a function
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortB{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortT{}) : SortB{} [function{}()]
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblc{}())) [functional{}()]
+  axiom{} \not{SortB{}}(\and{SortB{}}(Lblb{}(), Lblc{}())) [constructor{}()]
+  // g(a) = b, in kompile's form
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortT{}, R}(X0:SortT{}, Lbla{}()), \top{R}())), \equals{SortB{}, R}(Lblg{}(X0:SortT{}), \and{SortB{}}(Lblb{}(), \top{SortB{}}()))) []
+  // some element of T has g's value c: only the inner existential is at T
+  axiom{R} \implies{R}(\top{R}(), \exists{R}(X:SortT{}, \equals{SortB{}, R}(Lblg{}(X:SortT{}), Lblc{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortT{}}(Lbla{}(), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
