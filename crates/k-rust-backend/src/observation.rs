@@ -2,7 +2,7 @@
 //! id = "backend.observation.selectors"
 //! name = "source-checked selector catalog and local image test"
 //! sites = ["Selectors::of", "Selectors::checked", "selector_domain"]
-//! variable = "A = classified source axioms; C = ceil rows; I = candidate inverse rows at their root index; E = embedding nodes; M = image-match work"
+//! variable = "A = classified source axioms; R = simplification rows; C = ceil rows; I = inverse candidates of one selector (rows at its inverse's index conditioned on its own definedness); E = embedding nodes; M = image-match work"
 //! counters = []
 //! no_counter = "The definition-local catalog has no dedicated counter; the ordinary matcher retains its measurements."
 //! span = "none"
@@ -10,7 +10,7 @@
 //!
 //! [[cost]]
 //! mode = "one immutable definition, then one local instance"
-//! bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates conditioned on a selector's own definedness. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
+//! bound = "O(A + R + C * E) catalog work plus structural comparisons: the inverse candidates are indexed once by index and conditioned head, each row is a candidate of one head only, and each head with one ceil row is examined once, so the I of all selectors sum to at most R; catalog discovery declines above 16384 source axioms. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
 //! ```
 //!
 //! Source-checked local observation contracts.
@@ -363,10 +363,11 @@ impl Selectors {
         {
             return Self::default();
         }
+        let candidates = inverse_candidates(definition);
         let mut selectors = BTreeMap::new();
         for groups in definition.ceil_theory().values() {
             for rule in groups.values().flatten() {
-                if let Some(selector) = Self::checked(definition, rule, &effects) {
+                if let Some(selector) = Self::checked(definition, rule, &effects, &candidates) {
                     selectors.insert(selector.head.name.clone(), selector);
                 }
             }
@@ -389,6 +390,7 @@ impl Selectors {
         definition: &BackendDefinition,
         domain_rule: &RewriteRule,
         effects: &std::collections::BTreeSet<String>,
+        candidates: &InverseCandidates<'_>,
     ) -> Option<Selector> {
         if !plain(domain_rule) || !domain_rule.requires.is_empty() {
             return None;
@@ -420,6 +422,21 @@ impl Selectors {
         {
             return None;
         }
+        // An additional ceil row about the projection can alter the supported contract: decline
+        // this specialized reading rather than selecting a convenient source subset. Checked
+        // first, so each projection is examined from its one domain row only, and its inverse
+        // candidates are read once per catalog.
+        let index = TermIndex::Symbol(symbol.name.clone());
+        if definition
+            .ceil_theory()
+            .get(&index)?
+            .values()
+            .flatten()
+            .count()
+            != 1
+        {
+            return None;
+        }
         let RuleRhs::Predicates(predicates) = &domain_rule.rhs else {
             return None;
         };
@@ -446,31 +463,17 @@ impl Selectors {
         let inverse_left = candidate.embed(projected.clone());
         let expected_domain = Predicate::Ceil(projected);
         // The inverse is conditioned on this selector's own definedness, `\ceil(p(I))`: only a
-        // row whose one condition is the definedness of an application of `p` can be it, so
-        // the bound counts those rows. The rows that merely share the inverse's index are the
-        // other selectors' inverses wherever the embedding has a common head (kompile's
-        // `kseq(inj(p(I)), dotk)` for every `project:S`), whose number says nothing of this
-        // selector's contract: counting them declined every selector of a text with more
-        // than 128 projections.
-        let own_definedness = |rule: &RewriteRule| {
-            rule.requires.len() == 1
-                && rule.requires.iter().all(|condition| {
-                    matches!(condition, Predicate::Ceil(call)
-                        if matches!(call.kind(), TermKind::Application { symbol: head, .. }
-                            if head.name == symbol.name))
-                })
-        };
-        let inverses: Vec<&Arc<RewriteRule>> = definition
-            .simplification_theory()
-            .get(&crate::rule::term_index(&inverse_left))?
-            .values()
-            .flatten()
-            .filter(|rule| own_definedness(rule))
-            .collect();
-        if inverses.len() > 128 {
-            return None;
-        }
-        let inverse = inverses.into_iter().find(|rule| {
+        // row at the inverse's index whose one condition is the definedness of an application
+        // of `p` can be it, and those are exactly the candidates indexed under `p`. The rows
+        // that merely share the inverse's index (other selectors' inverses wherever the
+        // embedding has a common head, kompile's `kseq(inj(p(I)), dotk)` for every
+        // `project:S`) are not read. Each candidate costs one exact comparison, each row is a
+        // candidate of one head only, and each head is examined once (its one ceil row, above),
+        // so the catalog's inverse work is linear in the simplification rows; their number
+        // needs no bound of its own.
+        let inverses =
+            candidates.get(&(crate::rule::term_index(&inverse_left), symbol.name.clone()))?;
+        let inverse = inverses.iter().copied().find(|rule| {
             let RuleRhs::Term(result) = &rule.rhs else {
                 return false;
             };
@@ -491,7 +494,6 @@ impl Selectors {
         let inverse = inverse?;
         // Source variable names may differ between axioms. Compare by a checked renaming,
         // rather than requiring that the compiler happened to use identical spellings.
-        let index = TermIndex::Symbol(symbol.name.clone());
         let forwards = definition.function_theory().get(&index)?;
         let mut offered = forwards.values().flatten();
         let forward = offered.next()?;
@@ -512,27 +514,19 @@ impl Selectors {
         if result_variable.sort != value.sort || forward.lhs != expected_left {
             return None;
         }
-        // Additional ceil or direct simplification rows can alter the supported contract;
-        // decline this specialized reading rather than selecting a convenient source subset.
-        // An author's rule about the projection (left side headed by it, or a `#Ceil` of a
-        // term headed by it) is such a row; the compiler withholds its contracts on the same
-        // criterion (k-rust `module_to_kore::selectors::speaks_about_projection`).
+        // Additional direct simplification rows can alter the supported contract too (the ceil
+        // rows are checked above). An author's rule about the projection (left side headed by
+        // it, or a `#Ceil` of a term headed by it) is such a row; the compiler withholds its
+        // contracts on the same criterion (k-rust `module_to_kore::selectors::speaks_about_projection`).
         if definition
-            .ceil_theory()
-            .get(&index)?
-            .values()
-            .flatten()
-            .count()
-            != 1
-            || definition
-                .simplification_theory()
-                .get(&index)
-                .is_some_and(|groups| {
-                    groups
-                        .values()
-                        .flatten()
-                        .any(|rule| !Arc::ptr_eq(rule, inverse))
-                })
+            .simplification_theory()
+            .get(&index)
+            .is_some_and(|groups| {
+                groups
+                    .values()
+                    .flatten()
+                    .any(|rule| !Arc::ptr_eq(rule, inverse))
+            })
             || [
                 definition.function_theory(),
                 definition.ceil_theory(),
@@ -547,6 +541,31 @@ impl Selectors {
         }
         Some(candidate)
     }
+}
+
+/// The rows a selector's inverse can be, read once per catalog: each simplification row whose
+/// one condition is the definedness of an application, under its own index and the head of
+/// that application (in source order). `Selectors::checked` for `p` then reads only the rows
+/// conditioned on `p`'s definedness at its inverse's index, not every row sharing that index.
+type InverseCandidates<'a> = BTreeMap<(TermIndex, Name), Vec<&'a Arc<RewriteRule>>>;
+
+fn inverse_candidates(definition: &BackendDefinition) -> InverseCandidates<'_> {
+    let mut candidates = InverseCandidates::new();
+    for (index, groups) in definition.simplification_theory() {
+        for rule in groups.values().flatten() {
+            let mut conditions = rule.requires.iter();
+            let (Some(Predicate::Ceil(call)), None) = (conditions.next(), conditions.next()) else {
+                continue;
+            };
+            if let TermKind::Application { symbol, .. } = call.kind() {
+                candidates
+                    .entry((index.clone(), symbol.name.clone()))
+                    .or_default()
+                    .push(rule);
+            }
+        }
+    }
+    candidates
 }
 
 /// A source row a catalog may read: executable, unconstrained, without `ensures` or existentials,
@@ -878,7 +897,7 @@ mod tests {
     /// Other selectors' inverses share the inverse's index wherever the embeddings have a
     /// common head (kompile's `kseq(inj(p(I)), dotk)` for every `project:S`; here `inj`). They
     /// are not this selector's contract, so 130 of them do not decline `p`'s, which is complete;
-    /// the bound counts only rows conditioned on `p`'s own definedness.
+    /// `p`'s inverse is sought only among rows conditioned on `p`'s own definedness.
     #[test]
     fn other_selectors_inverses_at_the_same_index_do_not_decline_a_complete_contract() {
         let others: String = (0..130)
@@ -900,6 +919,52 @@ mod tests {
             definition
                 .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
                 .is_some()
+        );
+    }
+
+    /// Many rows conditioned on `p`'s own definedness at its inverse's index: their number
+    /// bounds no decision. Here 130 ground instances of the complete contract's inverse,
+    /// `inj(p(inj(s_i()))) = inj(s_i())` under `\ceil(p(inj(s_i())))`, stand beside it (true
+    /// consequences of it, and distinct rows), so `p`'s contract is admitted. The contrast
+    /// differs only in the general inverse's absence: the instances remain, none is the exact
+    /// inverse, and that alone declines.
+    #[test]
+    fn many_rows_conditioned_on_the_selector_itself_are_judged_by_the_exact_inverse() {
+        let instances: String = (0..130)
+            .map(|i| {
+                let stored = format!("inj{{SortS{{}},SortC{{}}}}(s{i}{{}}())");
+                format!(
+                    r"symbol s{i}{{}}() : SortS{{}} [constructor{{}}()]
+                    axiom{{R}} \implies{{R}}(\ceil{{SortS{{}},R}}(p{{}}({stored})),
+                      \equals{{SortC{{}},R}}(inj{{SortS{{}},SortC{{}}}}(p{{}}({stored})),
+                        \and{{SortC{{}}}}({stored},\top{{SortC{{}}}}())))
+                      [simplification{{}}()]
+                    "
+                )
+            })
+            .collect();
+        let conditioned_on_p = |definition: &BackendDefinition| {
+            inverse_candidates(definition)
+                .get(&(TermIndex::Injection, Name::from("p")))
+                .map_or(0, Vec::len)
+        };
+        let admitted = SOURCE.replace("    endmodule []", &format!("{instances}endmodule []"));
+        assert_ne!(admitted, SOURCE);
+        let definition = load(&admitted);
+        assert!(conditioned_on_p(&definition) > 128);
+        assert!(
+            definition
+                .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                .is_some()
+        );
+        let (prefix, _) = SOURCE.rsplit_once("      axiom{R}").unwrap();
+        let declined = format!("{prefix}{instances}endmodule []");
+        let definition = load(&declined);
+        assert!(conditioned_on_p(&definition) > 128);
+        assert!(
+            definition
+                .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                .is_none()
         );
     }
 

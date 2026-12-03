@@ -3471,7 +3471,7 @@ id = "backend.observation.selectors"
 provenance = "declared"
 area = "backend"
 name = "source-checked selector catalog and local image test"
-variable = "A = classified source axioms; C = ceil rows; I = candidate inverse rows at their root index; E = embedding nodes; M = image-match work"
+variable = "A = classified source axioms; R = simplification rows; C = ceil rows; I = inverse candidates of one selector (rows at its inverse's index conditioned on its own definedness); E = embedding nodes; M = image-match work"
 invariant = "Each retained selector has the exact source image-domain, forward and conditional inverse equations; source names or markers supply none of these facts."
 no_counter = "The definition-local catalog has no dedicated counter; the ordinary matcher retains its measurements."
 span = "none"
@@ -3500,7 +3500,7 @@ symbol = "selector_domain"
 
 [[node.cost]]
 mode = "one immutable definition, then one local instance"
-bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates conditioned on a selector's own definedness. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
+bound = "O(A + R + C * E) catalog work plus structural comparisons: the inverse candidates are indexed once by index and conditioned head, each row is a candidate of one head only, and each head with one ceil row is examined once, so the I of all selectors sum to at most R; catalog discovery declines above 16384 source axioms. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
 
 [[node]]
 kind = "algorithm"
