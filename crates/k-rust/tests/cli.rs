@@ -4059,11 +4059,16 @@ fn kore_simplify_of_a_hex_parse_of_a_partial_bytes_to_string_ends_with_bounded_w
 }
 
 /// GAP K10: `krust kore-simplify`, whose predicate budget is unbounded, of a pattern constrained by
-/// `\ceil(find(skec(pkec(B)), "0x", 0))`: the expansion keeps `\ceil(skec(pkec(B)))` beside the
-/// `\ceil` (a digest over a `String`, which no text describes; that of `pkec(B)` holds by its
-/// hook's text, K9), and the pass over the two discharges it because its sibling states its
-/// subject defined, leaving the `\ceil` alone. Before K10 the pass simplified that `\ceil` again,
-/// which is the same simplification, until the native stack ran out; now the `\ceil` is kept.
+/// `\ceil(find(skec(pkec(B)), "0x", 0))` ends. Before K10 the pass over the expansion simplified
+/// that `\ceil` again, which is the same simplification, until the native stack ran out.
+/// `STRING.find`'s host-domain row states a value at every defined argument
+/// (`builtin::HOST_HOOK_DOMAINS`, `HookDomain::Every`: kk:t172-find-out-of-range,
+/// kk:t184-find-negative-index, kk:t185-find-empty-needle (2), kk:t245-rfind-direction (4)), and
+/// `"0x"` and `0` are values, so the `\ceil` is exactly `\ceil(skec(pkec(B)))` (a digest over a
+/// `String`, which no text describes; that of `pkec(B)` holds by its hook's text, K9), the
+/// residual. It once kept the `\ceil` of `find` whole, an equivalent but larger residual; a
+/// landing between main b6543b964c and the CEILCLAIM-2 lane's tip 166ddc4125 made the row's
+/// condition replace it.
 #[test]
 fn kore_simplify_of_a_ceil_whose_member_its_parent_states_defined_ends() {
     let (root, _) = fixture();
@@ -4092,9 +4097,11 @@ endmodule []
         &definition,
         &format!(r"\and{{SortK{{}}}}(c{{}}(X:SortInt{{}}), {ceil})"),
     );
-    // The whole residual: the pattern and the `\ceil` alone, the discharged member gone.
+    // The whole residual: the pattern and the `\ceil` of `find`'s one operand whose value is
+    // open, which the row makes the `\ceil` of `find` exactly.
+    let residual = r"\ceil{SortString{}, SortK{}}(skec{}(pkec{}(B:SortBytes{})))";
     let compact = simplified.split_whitespace().collect::<String>();
-    let expected = format!(r"\and{{SortK{{}}}}(c{{}}(X:SortInt{{}}),{ceil})")
+    let expected = format!(r"\and{{SortK{{}}}}(c{{}}(X:SortInt{{}}),{residual})")
         .split_whitespace()
         .collect::<String>();
     assert_eq!(compact, expected, "{simplified}");
