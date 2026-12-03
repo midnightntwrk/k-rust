@@ -1134,6 +1134,9 @@ pub struct OverloadGraph {
     meet_closed: BTreeSet<Name>,
     /// The members of the families with a function production ([`FamilyClosure::Unruled`]).
     unruled: BTreeSet<Name>,
+    /// Each member's family, a connected component of the relation, by an index unique among
+    /// the families ([`Self::family_index`]).
+    family_indices: BTreeMap<Name, u32>,
 }
 
 /// How kk:t407-overload-uncovered reads an overload family, a connected component of the
@@ -1169,6 +1172,12 @@ impl OverloadGraph {
         }
     }
 
+    /// The index of the family of `symbol`, unique among the definition's families; `None`
+    /// where [`Self::family`] is.
+    pub fn family_index(&self, symbol: &Name) -> Option<u32> {
+        self.family_indices.get(symbol).copied()
+    }
+
     /// Classify each family, a connected component of the relation, as [`FamilyClosure`] says:
     /// the test is on the declared argument sorts and the subsort order alone, and ignores whether
     /// a meet is inhabited.
@@ -1187,6 +1196,7 @@ impl OverloadGraph {
         let mut seen = BTreeSet::<&Name>::new();
         let mut meet_closed = BTreeSet::new();
         let mut unruled = BTreeSet::new();
+        let mut family_indices = BTreeMap::new();
         for start in &self.members {
             if !seen.insert(start) {
                 continue;
@@ -1200,6 +1210,10 @@ impl OverloadGraph {
                         family.push(next);
                     }
                 }
+            }
+            let index = u32::try_from(family_indices.len()).unwrap_or(u32::MAX);
+            for name in &family {
+                family_indices.insert((*name).clone(), index);
             }
             let productions = family
                 .iter()
@@ -1227,6 +1241,7 @@ impl OverloadGraph {
         }
         self.meet_closed = meet_closed;
         self.unruled = unruled;
+        self.family_indices = family_indices;
     }
 
     /// Whether every two of `productions` whose argument sorts share a lower bound have a
@@ -1884,6 +1899,7 @@ fn anywhere_class_sources(
                 && !functional_axiom
                 && value_productions.contains(name),
             functional_axiom,
+            overload_equal: false,
         };
         // A function's terms may be those of any root, so t401 excludes it: a member that
         // writes `function{}()` has no entry in `scope`, read from the written text alone,
@@ -1973,20 +1989,45 @@ fn anywhere_pattern_roots(
     pattern: &kore::Pattern,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> crate::term::head::ArgumentRoots {
+    anywhere_pattern_roots_within(pattern, symbols, crate::term::head::MOST_ARGUMENT_DEPTH)
+}
+
+/// [`anywhere_pattern_roots`], the arguments of an application read `depth` levels down
+/// (`ArgumentRoots::of_term`'s bound). An associative application's arguments are not read:
+/// its laws relate its terms at other arguments.
+fn anywhere_pattern_roots_within(
+    pattern: &kore::Pattern,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    depth: usize,
+) -> crate::term::head::ArgumentRoots {
     use crate::term::head::ArgumentRoots;
+    let application = |pattern: &kore::Pattern| match pattern {
+        kore::Pattern::Application { symbol, arguments } if !symbol.is(WellKnownSymbol::Inj) => {
+            symbols
+                .get(&Name::from(symbol.name.as_str()))
+                .map_or(ArgumentRoots::Any, |symbol| {
+                    ArgumentRoots::of_symbol(symbol, || {
+                        depth.checked_sub(1).map(|depth| {
+                            arguments
+                                .iter()
+                                .map(|argument| {
+                                    anywhere_pattern_roots_within(argument, symbols, depth)
+                                })
+                                .collect()
+                        })
+                    })
+                })
+        }
+        kore::Pattern::AssociativeApplication { symbol, .. } => symbols
+            .get(&Name::from(symbol.name.as_str()))
+            .map_or(ArgumentRoots::Any, |symbol| {
+                ArgumentRoots::of_symbol(symbol, || None)
+            }),
+        _ => ArgumentRoots::Any,
+    };
     match pattern {
         kore::Pattern::Application { symbol, arguments } if symbol.is(WellKnownSymbol::Inj) => {
-            let inner = match arguments.first() {
-                Some(
-                    kore::Pattern::Application { symbol, .. }
-                    | kore::Pattern::AssociativeApplication { symbol, .. },
-                ) if !symbol.is(WellKnownSymbol::Inj) => symbols
-                    .get(&Name::from(symbol.name.as_str()))
-                    .map_or(ArgumentRoots::Any, |symbol| {
-                        ArgumentRoots::of_symbol(symbol)
-                    }),
-                _ => ArgumentRoots::Any,
-            };
+            let inner = arguments.first().map_or(ArgumentRoots::Any, application);
             match symbol.sort_parameters.first().and_then(closed_kore_sort) {
                 Some(source) => ArgumentRoots::Injection(source, Box::new(inner)),
                 None => ArgumentRoots::Any,
@@ -1995,16 +2036,10 @@ fn anywhere_pattern_roots(
         // The argument is in each conjunct, so its roots are any one conjunct's.
         kore::Pattern::And { arguments, .. } => arguments
             .iter()
-            .map(|conjunct| anywhere_pattern_roots(conjunct, symbols))
+            .map(|conjunct| anywhere_pattern_roots_within(conjunct, symbols, depth))
             .find(|roots| *roots != ArgumentRoots::Any)
             .unwrap_or(ArgumentRoots::Any),
-        kore::Pattern::Application { symbol, .. }
-        | kore::Pattern::AssociativeApplication { symbol, .. } => symbols
-            .get(&Name::from(symbol.name.as_str()))
-            .map_or(ArgumentRoots::Any, |symbol| {
-                ArgumentRoots::of_symbol(symbol)
-            }),
-        _ => ArgumentRoots::Any,
+        pattern => application(pattern),
     }
 }
 
@@ -4706,7 +4741,9 @@ impl BackendDefinition {
         // (`SymbolAttributes::overload_family`, kk:t407-overload-uncovered).
         for (name, symbol) in &mut symbols {
             if let Some(closure) = overloads.family(name) {
-                Arc::make_mut(symbol).attributes.overload_family = Some(closure);
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                attributes.overload_family = Some(closure);
+                attributes.overload_family_id = overloads.family_index(name);
             }
         }
         // Before any term is built from these symbols, as above: each symbol in the scope of

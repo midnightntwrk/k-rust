@@ -1527,6 +1527,19 @@ fn simple_index_list_text(ids_over_bots: bool) -> BackendDefinition {
 
 /// The sentences of [`simple_index_list_text`].
 fn simple_index_list(ids_over_bots: bool) -> String {
+    simple_index_list_with(ids_over_bots, ONE_ITEM_LOOKUP_INDEX)
+}
+
+/// The index list SIMPLE's array equation writes, `[N:Int]`: one item.
+const ONE_ITEM_LOOKUP_INDEX: &str = r#"inj{SortVals{}, SortIdx{}}(vals{}(inj{SortNum{}, SortVal{}}(N:SortNum{}), inj{SortBots{}, SortVals{}}(dotBots{}())))"#;
+
+/// [`ONE_ITEM_LOOKUP_INDEX`] with a second item: the contrast whose length the split
+/// equation's `[N1, N2, Vs]` meets.
+const TWO_ITEM_LOOKUP_INDEX: &str = r#"inj{SortVals{}, SortIdx{}}(vals{}(inj{SortNum{}, SortVal{}}(N:SortNum{}), vals{}(inj{SortNum{}, SortVal{}}(M:SortNum{}), inj{SortBots{}, SortVals{}}(dotBots{}()))))"#;
+
+/// The sentences of [`simple_index_list_text`], the array equation's index list
+/// `lookup_index`.
+fn simple_index_list_with(ids_over_bots: bool, lookup_index: &str) -> String {
     let (dot_ids, shared) = if ids_over_bots {
         (
             "anywhere{}(), functional{}(), injective{}()",
@@ -1600,7 +1613,7 @@ fn simple_index_list(ids_over_bots: bool) -> String {
       [symbol-overload{{}}(dotVals{{}}(), dotBots{{}}())]
 {shared}
   axiom{{R}} \implies{{R}}(
-      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(L:SortNum{{}}))), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N:SortNum{{}}), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}())))), \top{{R}}()))),
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(L:SortNum{{}}))), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, {lookup_index}), \top{{R}}()))),
       \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortIdx{{}}), \and{{SortExp{{}}}}(look{{}}(plus{{}}(L:SortNum{{}}, N:SortNum{{}})), \top{{SortExp{{}}}}()))
   ) [label{{}}("array-lookup"), anywhere{{}}()]
   axiom{{R}} \implies{{R}}(
@@ -7167,6 +7180,111 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
             outside,
             Some(k_rust_backend::rule::Predicate::True),
             "{subject}"
+        );
+    }
+}
+
+/// [`simple_index_list_with`] (SIMPLE's index lists, `SortBots` below `SortIds`) and the array
+/// equation's index `lookup_index`, with SIMPLE's receiver heating in miniature as in
+/// [`simple_heating_text`]: `lv(get(E, H)) => heated(E) requires isval(E) = false` beside
+/// `lv(look(N)) => loc(N)`; `extra` is appended.
+fn simple_split_heating_text(lookup_index: &str, extra: &str) -> BackendDefinition {
+    load(&format!(
+        r#"{}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol heated{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol isval{{}}(SortExp{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
+      \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isval-val")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(look{{}}(N:SortNum{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(loc{{}}(N:SortNum{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})),
+          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("false"), isval{{}}(E:SortExp{{}}))),
+      \and{{SortExp{{}}}}(heated{{}}(E:SortExp{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
+{extra}
+"#,
+        simple_index_list_with(true, lookup_index)
+    ))
+}
+
+/// k-rust-a8's ruling Q29 (2026-12-04) on MATRIXLEAF, SIMPLE's `matrix.simple` in miniature:
+/// the run from `lv(look(5))` (SIMPLE's `lvalue(lookup(L))`) on [`simple_split_heating_text`].
+///
+/// `look(5)`'s root forms are `(look, ..)` and, through the array equation,
+/// `(get, {inj from Val of arr}, {inj from Vals of vals(.., nil)})`. The split equation's left
+/// side writes the index `vals(N1, vals(N2, Vs))`: compared argument by argument through the
+/// overload family's bounded steps, `nil` meets `vals` at depth two, two families apart under
+/// `overload-equal`. So the split does not step the form, the closure gains no form whose
+/// receiver is in `get`'s class, and the heating rule's `isval(E) = false` is false at every
+/// related instance (`E` an injection from `SortVal`): a default run steps by the lookup rule
+/// alone to `loc(5)`, stuck, recording `congruence-apart` and `overload-equal`; a strict run
+/// stops at its start, taking no reading.
+///
+/// The causes, each a contrast that differs in it alone:
+/// - a two-item array index (`[N, M]`), which the split's `[N1, N2, Vs]` meets: the split steps
+///   the form to one whose receiver is `get(..)`, where `isval` is not refuted, and a default run
+///   stops at its start on the unstated apartness of `get` and `look`;
+/// - an anywhere equation with a variable side (`p(X, Y) = X`, the ruling's correction (b)):
+///   every root class is unbounded and no form is compared, so the run stops at its start too.
+#[test]
+fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
+    const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
+    let decided = simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, "");
+    let start = internal_term(&decided, INITIAL);
+    let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
+    let default = run(&decided, INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == end
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+                && leaf.readings().contains(&OVERLOAD_EQUAL)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&decided, INITIAL, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                        if rule_id == "heat"
+                            && *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                )
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+
+    let variable_side = r#"
+  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, Y:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(p{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(X:SortExp{}, \top{SortExp{}}()))
+  ) [label{}("collapse"), anywhere{}()]
+"#;
+    for contrast in [
+        simple_split_heating_text(TWO_ITEM_LOOKUP_INDEX, ""),
+        simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, variable_side),
+    ] {
+        let leaves = run(&contrast, INITIAL, ReadingMode::Default);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&contrast, INITIAL)
+                    && matches!(leaf.halt_reason, HaltReason::Indeterminate(_))
+                    && !leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+            ),
+            "{leaves:#?}"
         );
     }
 }
