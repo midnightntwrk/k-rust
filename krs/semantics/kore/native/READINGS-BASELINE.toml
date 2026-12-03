@@ -577,11 +577,11 @@ strict = false
 "kk:t818-kore-anywhere-apart#written-only" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
 "kk:t819-float-root-off-domain#exact-value-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t819-float-root-off-domain#operand-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-"kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-"kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 # kk:t829-mint-literal-suffix-against-marks (2026-12-01): decided marks-width (rule
 # t829-marks-width-no-literal, kdmintwidth2); literal-width is t829-literal-width-taken, killed by
 # value at c1582, c1583, c1584 (measured 2026-12-02), its kink.lock record owed.
@@ -592,8 +592,8 @@ strict = false
 "kk:t834-json2string-object-non-entry#syntax" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
 # kk:t837-float-arith-nan-operand (2026-12-01, FLOATNAN): waits on its KCore row; kore.k answers
 # KK-WAVE0-S2-FLOAT-NAN there (item (7)).
-"kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
-"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "kill-unrecorded", "no-citing-rule"] }
+"kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
+"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["kill-unrecorded", "no-citing-rule"] }
 "kk:t837-float-arith-nan-operand#unit-power-one" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "covered-by-default" }
