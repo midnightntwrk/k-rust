@@ -832,8 +832,8 @@ mod tests {
     }
 
     /// Every map sort's ceil rows sit at one shared index; another map sort's rows, however
-    /// many and whatever they offer, do not bear on this sort's view. The same row at this
-    /// sort declines it.
+    /// many and whatever they offer, do not bear on this sort's view. A non-canonical ceil row
+    /// of this sort declines it.
     #[test]
     fn another_map_sorts_domain_rows_do_not_bear_on_a_map_view() {
         const OTHER: &str = r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(\ceil{SortMap2{},R}(concat2{}(item2{}(\dv{SortInt{}}("KN"),V:SortInt{}),M:SortMap2{})),\top{R}())) [] "#;
