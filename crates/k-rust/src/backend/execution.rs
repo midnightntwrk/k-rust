@@ -3082,6 +3082,7 @@ mod captured_stdout_tests {
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: k_rust_backend::term::CollectionSortKind::Library,
         })
     }
 

@@ -39,6 +39,7 @@ fn map_definition() -> Arc<MapDefinition> {
         key_sort: Sort::simple("MapKey"),
         value_sort: Sort::simple("MapValue"),
         map_sort: "MapSort".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     })
 }
 
