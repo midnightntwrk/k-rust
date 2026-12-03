@@ -221,6 +221,92 @@ pub(crate) fn selector_domain(definition: &BackendDefinition, term: &Term) -> Op
     }
 }
 
+/// The K-sequence spine of a selector's input where its domain row is applied: `term` is
+/// `project:S(input)` at a checked selector head ([`BackendDefinition::selector`]), `rule` is
+/// that head's one image-domain row `\ceil(project:S(X)) = \exists V. X = E[V]`, and `input`
+/// follows `E`'s `kseq(_, dotk)` layers, at least one, down to a residual `a` that stands where
+/// `E` has its injections around `V`. `None` otherwise.
+pub(crate) struct SelectorSpine<'t> {
+    /// The input's subterm at `E`'s injection spine around `V`.
+    pub(crate) residual: &'t Term,
+    /// The `kseq` and `dotk` symbols of the layers passed.
+    pub(crate) constructors: Vec<Arc<Symbol>>,
+}
+
+/// [`SelectorSpine`] of `term` where `rule` is its selector's domain row.
+pub(crate) fn selector_spine<'t>(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    term: &'t Term,
+) -> Option<SelectorSpine<'t>> {
+    use k_rust_kore::names::WellKnownSymbol;
+    let TermKind::Application { arguments, .. } = term.kind() else {
+        return None;
+    };
+    let [input] = arguments.as_slice() else {
+        return None;
+    };
+    let selector = definition.selector(&input.sort(), &term.sort())?;
+    if selector.project(input.clone()).as_ref() != Some(term)
+        || !matches!(rule.rhs, RuleRhs::Predicates(_))
+        || !matches!(rule.lhs.kind(),
+            TermKind::Application { symbol, .. } if symbol.name == selector.head.name)
+    {
+        return None;
+    }
+    // A layer: `kseq(e, dotk())` in the embedding against `kseq(i, dotk())` in the input, of
+    // the same symbols at no sort argument; the pair `(e, i)` and the two symbols.
+    fn layer<'a, 'b>(
+        embedding: &'a Term,
+        input: &'b Term,
+    ) -> Option<(&'a Term, &'b Term, [Arc<Symbol>; 2])> {
+        fn sequence(term: &Term) -> Option<(&Term, Arc<Symbol>, Arc<Symbol>)> {
+            match term.kind() {
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    arguments,
+                } if symbol.is(WellKnownSymbol::KSeq) && sort_arguments.is_empty() => {
+                    let [item, end] = arguments.as_slice() else {
+                        return None;
+                    };
+                    match end.kind() {
+                        TermKind::Application {
+                            symbol: end_symbol,
+                            sort_arguments: end_sorts,
+                            arguments: empty,
+                        } if end_symbol.is(WellKnownSymbol::DotK)
+                            && end_sorts.is_empty()
+                            && empty.is_empty() =>
+                        {
+                            Some((item, symbol.clone(), end_symbol.clone()))
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+        }
+        let (inner, sequence_symbol, end_symbol) = sequence(embedding)?;
+        let (item, input_sequence, input_end) = sequence(input)?;
+        (input_sequence == sequence_symbol && input_end == end_symbol).then_some((
+            inner,
+            item,
+            [sequence_symbol, end_symbol],
+        ))
+    }
+    let (mut embedding, mut residual) = (&selector.embedding, input);
+    let mut constructors = Vec::new();
+    while let Some((inner, item, symbols)) = layer(embedding, residual) {
+        constructors.extend(symbols);
+        (embedding, residual) = (inner, item);
+    }
+    (!constructors.is_empty()).then_some(SelectorSpine {
+        residual,
+        constructors,
+    })
+}
+
 impl BackendDefinition {
     /// One unambiguous checked source selector capable of observing this stored rank.
     pub(crate) fn observe_stored(&self, item: &Term, output: &Sort) -> Option<Term> {

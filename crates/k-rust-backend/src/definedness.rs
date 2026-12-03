@@ -142,6 +142,22 @@ fn right_side_left_owing(
             && !(requires == Requires::Holds
                 && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
     });
+    // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
+    // the integer readers refute the facts beside its negation, asking nothing
+    // (`confluence::conditions::implied_by_integers`). With no fact, an obligation the readers'
+    // range facts make true alone (`Y -Int minInt(Y, X) >=Int 0`, `maxInt(Y, 0) >=Int 0`).
+    if requires == Requires::Holds && !rhs.is_empty() {
+        let known: Vec<Predicate> = atoms
+            .iter()
+            .chain(&lhs)
+            .chain(&owed)
+            .filter(|predicate| **predicate != Predicate::True)
+            .cloned()
+            .collect();
+        rhs.retain(|predicate| {
+            !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
+        });
+    }
     Ok(rhs)
 }
 
@@ -337,11 +353,17 @@ impl BackendDefinition {
                             crate::evaluation::with_evaluation(
                                 crate::evaluation::EvaluationMode::Proof,
                                 || {
-                                    let _ = crate::simplify::simplify(
+                                    if let Err(stop) = crate::simplify::simplify(
                                         self,
                                         term,
                                         crate::simplify::SimplificationOptions::default(),
-                                    );
+                                    ) {
+                                        // The answer is the records collected, not the
+                                        // simplified term: a record found before the stop
+                                        // rests on no assumption, and the stop only cut the
+                                        // search for more short.
+                                        stop.forgo_refinement();
+                                    }
                                 },
                             );
                         });
@@ -645,17 +667,16 @@ pub struct OwedObligation {
 }
 
 /// What an equation's `requires` states that bears on an obligation left undischarged
-/// ([`OwedObligation::requires`]): a classification for a report, by variables alone.
+/// ([`OwedObligation::requires`]), for a report.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RequiresBearing {
     /// The equation has no `requires` atom besides `\top`.
     None,
-    /// No atom of the `requires` mentions every variable of the obligation (or the obligation
-    /// has no variable): the `requires` does not speak of it.
-    Unrelated,
-    /// An atom of the `requires` mentions every variable of the obligation, and none is the
-    /// obligation itself: the `requires` may state it in another form.
-    SameVariables,
+    /// The `requires` has an atom, and does not imply the obligation by what the walk reads: the
+    /// obligation is none of its atoms, as written or simplified, nor an obligation of one, and
+    /// the integer readers do not refute the `requires` beside the obligation's negation
+    /// (`confluence::conditions::implied_by_integers`).
+    NotImplied,
 }
 
 impl RequiresBearing {
@@ -664,8 +685,7 @@ impl RequiresBearing {
     pub fn name(self) -> &'static str {
         match self {
             Self::None => "no-requires",
-            Self::Unrelated => "requires-unrelated",
-            Self::SameVariables => "requires-same-variables",
+            Self::NotImplied => "requires-does-not-imply",
         }
     }
 }
@@ -725,21 +745,11 @@ impl OwedObligation {
                 ));
             }
         });
-        let stated: Vec<&&Predicate> = atoms
-            .iter()
-            .filter(|atom| ***atom != Predicate::True)
-            .collect();
-        let variables = obligation.free_variables();
-        let requires = if stated.is_empty() {
+        // An obligation left undischarged is, by the walk, one the `requires` does not imply.
+        let requires = if atoms.iter().all(|atom| **atom == Predicate::True) {
             RequiresBearing::None
-        } else if !variables.is_empty()
-            && stated
-                .iter()
-                .any(|atom| variables.is_subset(&atom.free_variables()))
-        {
-            RequiresBearing::SameVariables
         } else {
-            RequiresBearing::Unrelated
+            RequiresBearing::NotImplied
         };
         Self {
             obligation,
@@ -2483,6 +2493,58 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
     ceil_theory_instance(definition, term).map(|(_, condition)| condition)
 }
 
+/// Where the instance of the ceil equation `rule` at `term` asks the at most one value of the
+/// constructors its bindings hold ([`crate::simplify::CountsAsked`]).
+///
+/// An instance that writes a bound pattern `P` into a predicate is the equation's instance only
+/// where `P` denotes at most one element (`matching::instance_missing_one_value`), so it asks
+/// that count by default ([`crate::simplify::CountsAsked::Matched`]). One shape needs none of
+/// a K-sequence constructor's: a checked selector's image-domain row
+/// `\ceil(project:S(X)) = \exists V. X = E[V]` at an input `kseq(a, dotk)` on `E`'s spine
+/// (`observation::selector_spine`; deeper layers alike). There `project:S(kseq(a, dotk))` is
+/// defined beyond `a` exactly where `\exists V. a = inj(V)` (`E`'s injections around `V`),
+/// under every reading of kk:t400-ctor-functional and kk:t397-functional-attribute-alone:
+/// - where `a = inj(v)`, `kseq(inj(v), dotk)` has at least one element (kk:t396-ctor-attribute-
+///   alone reason (5); kk:t104-kseq-attributes [ruling.kore], (a)'s at-least-one part, "no
+///   sentence of the theory giving those terms no value"), and the selector's forward equation,
+///   written with `\in`, gives each element the value `v`;
+/// - conversely, an element `x` of `kseq(a, dotk)` at which the row holds is the one element of
+///   some `kseq(inj(v), dotk)`, so by kseq's injectivity (t396 reason (4)) `a` and `inj(v)`
+///   share an element, and `a`, holding no constructor whose count is open, has at most one.
+///
+/// Both directions read the two attribute facts of `constructor{}()` at `kseq` and `dotk` that
+/// hold under every reading of t396 only where no sentence of the theory speaks of their terms:
+/// the free-constructor test t396's separations use
+/// (`term::head::separates_by_text_in_every_reading`; kompile's prelude passes it, its append
+/// equations having `append` at their head). Where it passes, nothing is asked of the spine
+/// ([`crate::simplify::CountsAsked::Used`]: a fact missing whatever a constructor's reading
+/// says is still asked). Where it fails, the lower bound is t396's default
+/// `constructors-unless-equated`'s, asked as at its other sites (recorded in default mode, a
+/// stop in strict mode); where that is not taken, and wherever the shape does not hold or `a`
+/// holds a constructor whose count is open, the instance asks the counts as at any other.
+fn spine_counts(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    term: &Term,
+) -> crate::simplify::CountsAsked {
+    use crate::simplify::CountsAsked;
+    let Some(spine) = crate::observation::selector_spine(definition, rule, term) else {
+        return CountsAsked::Matched;
+    };
+    if spine.residual.constructor_resting_on_one_value().is_some() {
+        return CountsAsked::Matched;
+    }
+    let free = spine
+        .constructors
+        .iter()
+        .all(|symbol| crate::term::head::separates_by_text_in_every_reading(symbol));
+    if free || crate::open_point::rests_on_constructors_unless_equated() {
+        CountsAsked::Used
+    } else {
+        CountsAsked::Matched
+    }
+}
+
 /// [`ceil_theory_condition`], with the ceil equation whose instance gives the condition.
 fn ceil_theory_instance(
     definition: &BackendDefinition,
@@ -2515,7 +2577,13 @@ fn ceil_theory_instance(
                 continue;
             }
             let written = rule;
-            let (rule, instances) = equation_instances(definition, rule, term, &[]);
+            let (rule, instances) = crate::simplify::equation_instances_counting(
+                definition,
+                rule,
+                term,
+                &[],
+                spine_counts(definition, rule, term),
+            );
             let instances = match instances {
                 EquationInstances::NotMatched(_) => continue,
                 EquationInstances::Undecided | EquationInstances::LiteralCandidate(_) => {
@@ -4933,6 +5001,36 @@ mod tests {
                             \dv{SortBool{}}("true")),
                         \top{R}())))
                     [label{}("ceil-div"), simplification{}()]
+                hooked-symbol powInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.pow"), smt-hook{}("^")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol minusInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol minInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.min"), smt-hook{}("int_min")]
+                hooked-symbol maxInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.max"), smt-hook{}("int_max")]
+                axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
+                    \ceil{SortInt{}, R}(powInt{}(I1:SortInt{}, I2:SortInt{})),
+                    \and{R}(
+                        \equals{SortBool{}, R}(
+                            orBool{}(
+                                geInt{}(I2:SortInt{}, \dv{SortInt{}}("0")),
+                                eqInt{}(I1:SortInt{}, \dv{SortInt{}}("1"))),
+                            \dv{SortBool{}}("true")),
+                        \top{R}())))
+                    [label{}("ceil-pow"), simplification{}()]
                 $EXTRA
             endmodule []"#;
 
@@ -4954,9 +5052,17 @@ mod tests {
 
     /// `X /Int Y` under `requires Y =/=Int 0` owes the hook's domain the ceil equation at the
     /// hooked `divInt` states, which the `requires` states: the equation gives every instance
-    /// where it applies a value. Under `requires Y >Int 0`, which implies it but is not one of
-    /// the `requires`' atoms, and under no `requires`, it is not shown; an `ensures` that is a
+    /// where it applies a value. So it does under `requires Y >Int 0`, which is not one of the
+    /// `requires`' atoms but implies it (the integer bounds leave `Y` no integer beside
+    /// `Y =/=Int 0` false). Under no `requires` it is not shown; an `ensures` that is a
     /// `requires` atom holds, and one that is not is not decided.
+    ///
+    /// `X ^Int Y` owes `Y >=Int 0 orBool X ==Int 1`, the condition the ceil equation at the
+    /// hooked `powInt` states. `0 <=Int Y`, `notBool (Y <Int 0)` and `Y >=Int 0` each imply it,
+    /// by the integer readers asking nothing, so each equation is shown, which also shows the
+    /// walk answered no open point and rested on no reading; `Y >=Int -1`, a weaker bound, and
+    /// `X >=Int 0`, a bound on the other variable, do not, and the report names the obligation
+    /// as one the `requires` does not imply.
     #[test]
     fn an_equation_gives_a_value_where_its_requires_states_the_obligations() {
         let ne = r#"\equals{SortBool{}, R}(neInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
@@ -4966,19 +5072,29 @@ mod tests {
         let top_int = r"\top{SortInt{}}()";
         let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
         let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
+        let power = "powInt{}(X:SortInt{}, Y:SortInt{})";
+        let power_by_difference_from_min =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, minInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_difference_from_max =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, maxInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_max_with_zero =
+            r#"powInt{}(X:SortInt{}, maxInt{}(Y:SortInt{}, \dv{SortInt{}}("0")))"#;
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let le = holds(&format!("leInt{{}}({zero}, Y:SortInt{{}})"));
+        let not_lt = holds(&format!("notBool{{}}(ltInt{{}}(Y:SortInt{{}}, {zero}))"));
+        let ge = holds(&format!("geInt{{}}(Y:SortInt{{}}, {zero})"));
+        let ge_minus_one = holds(r#"geInt{}(Y:SortInt{}, \dv{SortInt{}}("-1"))"#);
+        let ge_other = holds(&format!("geInt{{}}(X:SortInt{{}}, {zero})"));
+        let not_implied = "owed powInt INT.pow requires-does-not-imply";
         // Each case with whether it is shown, and the report of why not
         // (`equation_value_not_shown`): the cause, and for an obligation left the application
         // owing it, its hook and what the `requires` states of it.
         let cases = [
             ("tq", ne, quotient, top_int.to_owned(), true, "-"),
-            (
-                "tr",
-                gt,
-                quotient,
-                top_int.to_owned(),
-                false,
-                "owed divInt INT.tdiv requires-same-variables",
-            ),
+            ("tr", gt, quotient, top_int.to_owned(), true, "-"),
             (
                 "ts",
                 top,
@@ -4995,6 +5111,59 @@ mod tests {
                 gt_sort.clone(),
                 false,
                 "ensures-not-among-requires",
+            ),
+            ("pa", le.as_str(), power, top_int.to_owned(), true, "-"),
+            ("pb", not_lt.as_str(), power, top_int.to_owned(), true, "-"),
+            ("pc", ge.as_str(), power, top_int.to_owned(), true, "-"),
+            (
+                "pd",
+                ge_minus_one.as_str(),
+                power,
+                top_int.to_owned(),
+                false,
+                not_implied,
+            ),
+            (
+                "pe",
+                ge_other.as_str(),
+                power,
+                top_int.to_owned(),
+                false,
+                not_implied,
+            ),
+            (
+                "pf",
+                top,
+                power,
+                top_int.to_owned(),
+                false,
+                "owed powInt INT.pow no-requires",
+            ),
+            // No `requires`: an exponent the range facts make at least 0 alone (`INT.min` at
+            // most each operand, `INT.max` at least each), and a contrast at most 0.
+            (
+                "pg",
+                top,
+                power_by_difference_from_min,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "ph",
+                top,
+                power_by_max_with_zero,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "pi",
+                top,
+                power_by_difference_from_max,
+                top_int.to_owned(),
+                false,
+                "owed powInt INT.pow no-requires",
             ),
         ];
         let equations: String = cases
@@ -5124,6 +5293,133 @@ mod tests {
             set_equation("un", &cases[0].1)
         ));
         assert!(!head_gives_a_value(&other, "un"), "un at another Set sort");
+    }
+
+    /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
+    /// [`selector_text`].
+    fn spine_equation(head: &str, rhs: &str, result: &str) -> String {
+        format!(
+            r#"symbol {head}{{}}(SortInt{{}}) : {result} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}), \top{{R}}())),
+                    \equals{{{result}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{{result}}}({rhs}, \top{{{result}}}())))
+                    [label{{}}("{head}-eq")]"#
+        )
+    }
+
+    /// A kompiled-style text: the prelude's `kseq` and `dotk`, a sort `SortS` below `SortKItem`,
+    /// the checked selector `pj` (K's cast `{_}:>S`) with its forward equation, its image-domain
+    /// row and its guarded inverse, as kompile writes them for `project:S`; `q`, a partial
+    /// function with the same image-domain row as its only sentence (no selector); `lk`, a
+    /// partial function with no sentence (standing for a hooked lookup); `t`, a total one; and
+    /// `extra`.
+    fn selector_text(extra: &str) -> BackendDefinition {
+        let inj = |term: &str| format!("inj{{SortS{{}}, SortKItem{{}}}}({term})");
+        let singleton = |term: &str| format!("kseq{{}}({}, dotk{{}}())", inj(term));
+        let domain_row = |head: &str, label: &str, simplification: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
+                    \ceil{{SortS{{}}, R}}({head}{{}}(I:SortK{{}})),
+                    \exists{{R}}(V:SortS{{}}, \equals{{SortK{{}}, R}}(I:SortK{{}}, {}))))
+                    [label{{}}("{label}"){simplification}]"#,
+                singleton("V:SortS{}")
+            )
+        };
+        let source = format!(
+            r#"[]
+            module MAIN
+                sort SortK{{}} []
+                sort SortKItem{{}} []
+                sort SortS{{}} []
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+                symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol z{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol lk{{}}(SortInt{{}}) : SortKItem{{}} [function{{}}()]
+                symbol t{{}}(SortInt{{}}) : SortKItem{{}} [function{{}}(), total{{}}()]
+                symbol pj{{}}(SortK{{}}) : SortS{{}} [function{{}}()]
+                symbol q{{}}(SortK{{}}) : SortS{{}} [function{{}}()]
+                axiom{{R}} \exists{{SortKItem{{}}}}(Y:SortKItem{{}}, \equals{{SortKItem{{}}, SortKItem{{}}}}(Y:SortKItem{{}}, {}))
+                    [subsort{{SortS{{}}, SortKItem{{}}}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortK{{}}, R}}(X0:SortK{{}}, {}), \top{{R}}())),
+                    \equals{{SortS{{}}, R}}(pj{{}}(X0:SortK{{}}), \and{{SortS{{}}}}(K:SortS{{}}, \top{{SortS{{}}}}())))
+                    [label{{}}("pj-forward")]
+                {}
+                axiom{{R}} \implies{{R}}(\ceil{{SortS{{}}, R}}(pj{{}}(I:SortK{{}})),
+                    \equals{{SortK{{}}, R}}({}, \and{{SortK{{}}}}(I:SortK{{}}, \top{{SortK{{}}}}())))
+                    [label{{}}("pj-inverse"), simplification{{}}()]
+                {}
+                {}
+                {}
+                {}
+                {}
+            endmodule []"#,
+            inj("X:SortS{}"),
+            singleton("K:SortS{}"),
+            domain_row("pj", "pj-domain", ""),
+            singleton("pj{}(I:SortK{})"),
+            domain_row("q", "q-domain", r#", simplification{}()"#),
+            spine_equation("ka", "kseq{}(t{}(X:SortInt{}), dotk{}())", "SortK{}"),
+            spine_equation("kb", "pj{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
+            spine_equation("kc", "q{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
+            extra,
+        );
+        let syntax = parse_definition(&source).expect("the selector text parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the selector text loads")
+    }
+
+    /// The report of why the equation of `head` is not shown to give a value: the cause, and
+    /// for an answered point the readings a default-mode walk takes.
+    fn spine_report(definition: &BackendDefinition, head: &str) -> String {
+        let rule = definition
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| {
+                matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+            })
+            .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+        match definition.equation_value_not_shown(rule) {
+            None => "-".to_owned(),
+            Some(ValueNotShown::AnsweredOpenPoint(readings)) => format!(
+                "answered-open-point {}",
+                readings
+                    .iter()
+                    .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+            Some(other) => other.name().to_owned(),
+        }
+    }
+
+    /// An existence obligation asks of a K-sequence constructor only its at least one value.
+    /// `kseq(t(X), dotk)` at a total head, `t` total, gives a value with nothing asked. The cast
+    /// `pj(kseq(lk(X), dotk))` at a checked selector owes only what its domain row leaves of
+    /// `lk(X)` (`spine_counts`: `\exists V. lk(X) = inj(V)`), with no reading of
+    /// kk:t400-ctor-functional or kk:t397-functional-attribute-alone, since `kseq` and `dotk` pass
+    /// the free-constructor test of kk:t396-ctor-attribute-alone (kompile's prelude). Contrasts
+    /// that differ only in the cause: the same row at `q`, no checked selector, writes the bound
+    /// `kseq` term into a predicate and asks its count (the pair of t400's `one-value` and t397's
+    /// `functional-axiom`). The failing side of the free-constructor test (t396's default asked)
+    /// is not pinned yet: a variable-left equation does not load (`MalformedEquation`).
+    #[test]
+    fn a_cast_on_the_k_sequence_spine_asks_no_value_count() {
+        let definition = selector_text("");
+        assert_eq!(spine_report(&definition, "ka"), "-");
+        assert_eq!(spine_report(&definition, "kb"), "owed");
+        assert_eq!(
+            spine_report(&definition, "kc"),
+            "answered-open-point constructor-term-value-count#one-value,\
+             functional-attribute-meaning#functional-axiom"
+        );
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";

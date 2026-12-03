@@ -1,0 +1,35 @@
+[]
+module C4790-EXIT1-NG-CLASS-II-BOUND-NOMODEL
+  sort SortT{} []
+  sort SortP{} []
+  // a sort apart from every other: three constants are declared at it
+  sort SortD{} []
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // three constants of D, none carrying an attribute
+  symbol Lbla{}() : SortD{} []
+  symbol Lblb{}() : SortD{} []
+  symbol Lblc{}() : SortD{} []
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  // a, b and c are pairwise apart
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  // D has at most two elements: every element is a's or b's; no no-junk sentence is written
+  axiom{R} \forall{R} (X:SortD{}, \or{R} (\equals{SortD{}, R} (X:SortD{}, Lbla{}()), \equals{SortD{}, R} (X:SortD{}, Lblb{}()))) []
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []

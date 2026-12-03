@@ -28,7 +28,8 @@
 //!   way: no load refusal and never decided false, yet the equation is not shown to hold, so it
 //!   bears on every answer that presumes a model as the others do (k-rust-a8's rulings of
 //!   2026-12-03). A simplification or ceil equation at a hooked symbol is paired by no check
-//!   ([`UndecidedForm::HookNeverPaired`]).
+//!   ([`UndecidedForm::HookNeverPaired`]); a simplification equation is decided where the hooks'
+//!   values alone show it true or false (`never_paired`).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
 //!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
@@ -81,6 +82,13 @@
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
 //!   instance ([`existence_sentences`], [`UndecidedForm::ExistenceNoValue`]).
+//! - A unit law, `c(K, e()) = K = c(e(), K)` at a symbol declared with `unit{}(e())`, that meets
+//!   the written facts of the theory's symbols and their existence in one of the ways that leave
+//!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
+//!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
+//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -100,6 +108,9 @@ use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::unit_law;
+
+mod never_paired;
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
 /// values at some argument leaves the text no model by (settled, form no-model).
@@ -152,7 +163,9 @@ pub enum UndecidedForm {
     HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
-    /// A simplification or ceil equation at a hooked symbol: paired by no check.
+    /// A simplification or ceil equation at a hooked symbol: paired by no check. A
+    /// simplification equation the hooks' values show true is not found; one they show false
+    /// leaves the text no model (`never_paired`).
     HookNeverPaired,
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
@@ -196,6 +209,12 @@ pub enum UndecidedForm {
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
     ExistenceNoValue,
+    /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
+    /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
+    /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
+    /// nothing of whether the theory has a model, and one that rests on a reading is a run's
+    /// (`direct_answer`). So no refusal names it.
+    UnitLaw,
 }
 
 impl UndecidedForm {
@@ -236,7 +255,8 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
-            | Self::ExistenceNoValue => false,
+            | Self::ExistenceNoValue
+            | Self::UnitLaw => false,
         }
     }
 
@@ -268,6 +288,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
+            // ticket of the unit law's sites is the one a run refusing an unread law names.
+            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -288,6 +311,7 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
+            Self::UnitLaw => "unit-law",
         }
     }
 }
@@ -405,6 +429,7 @@ pub fn read_sentences(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(unit_law_sentences(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -604,6 +629,17 @@ fn hook_sentences(
             verdict,
         ));
     }
+    // The ids of the claims among the loaded axioms, which an evaluation read as every model's
+    // value must not apply (kk:t217-simp-ens).
+    let claims: BTreeSet<&str> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect();
     for axiom in loaded.classified_axioms() {
         let (lhs, attributes, kind) = match axiom {
             ClassifiedAxiom::Simplification {
@@ -618,6 +654,20 @@ fn hook_sentences(
             continue;
         };
         if let Some(declared) = declarations.get(symbol).filter(|declared| declared.hooked) {
+            // A simplification equation decided by the hooks' values (`never_paired`): true, it
+            // adds nothing; false, the text has no model. A ceil equation is not decided.
+            let verdict = match axiom {
+                ClassifiedAxiom::Simplification { requires, rhs, .. } => {
+                    match never_paired::decide(loaded, &claims, requires, lhs, rhs, attributes) {
+                        never_paired::NeverPaired::Holds => continue,
+                        never_paired::NeverPaired::False(witness) => {
+                            Some((HOOK_SENTENCE_ENTRY, witness))
+                        }
+                        never_paired::NeverPaired::Open => None,
+                    }
+                }
+                _ => None,
+            };
             // The head and its hook, so that a report counts these sentences by head.
             let hook = attribute_string(declared.attributes, "hook")
                 .map(|hook| format!(", hooked {hook}"))
@@ -630,7 +680,7 @@ fn hook_sentences(
                         axiom_name(attributes)
                     ),
                 },
-                None,
+                verdict,
             ));
         }
     }
@@ -718,6 +768,36 @@ fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<St
 
 /// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
 const HOOK_VARIABLES: usize = 6;
+
+/// The unit law form decided false ([`UndecidedForm::UnitLaw`]): a unit law of the theory of
+/// `module` that meets its facts in a way that leaves it no model, where the meeting rests on no
+/// reading (`k_rust_kore::kore::unit_law::UnitNoModel::rests_on_no_reading`).
+///
+/// At a symbol `c` declared with `unit{}(e())` the theory holds `c(K, e()) = K` and
+/// `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2)), a sentence of the text's own like any
+/// written axiom. `unit_law_no_model` derives, from that law, matching logic's semantics, and the
+/// written sentences' facts and the existence kk:t400's reader's test gives under both its
+/// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
+/// reads holds under every reading, so the text has no model under every reading, whichever
+/// program a run is given: a whole-text fact, as the other forms decided false are. The law is
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+    let found = unit_law::unit_law_no_model(definition, module)?;
+    if !found.rests_on_no_reading() {
+        return None;
+    }
+    let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+    Some((
+        UndecidedSentence {
+            form: UndecidedForm::UnitLaw,
+            sentence: format!("the unit law of {symbol} with {unit}"),
+        },
+        Some((
+            unit_law::UNIT_LAW_ENTRY,
+            format!("where it meets {}", found.meeting()),
+        )),
+    ))
+}
 
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
 /// head's existence sentence is written and whose evaluation, at a ground instance of its left
@@ -1173,12 +1253,23 @@ impl<'a> AlgebraicLaw<'a> {
 /// minimum are associative, commutative and idempotent, with no identity among the integers;
 /// conjunction and disjunction of truth values are associative, commutative and idempotent, with
 /// identities true and false; the concatenation of strings is associative, with the empty string
-/// as its identity on both sides, and does not commute. A hook not listed decides no law true.
-const HOOK_LAWS: [HookLaws; 7] = [
+/// as its identity on both sides, and does not commute. The bitwise and of integers
+/// (kk:t452-int-bitwise-twos-complement, settled) is associative, commutative and idempotent,
+/// with identity -1: t452 defines X &Int Y as the integer whose bit k is the and of bit k of X
+/// and bit k of Y, for every k, with no width; bit k of (X&Y)&Z is (x_k∧y_k)∧z_k = x_k∧(y_k∧z_k),
+/// so the law holds at every argument. By the same bitwise line x_k∧y_k = y_k∧x_k and
+/// x_k∧x_k = x_k, and two integers with the same bits are one (t452 reason (4)). A negative X has
+/// bit 1 at every k with 2^k >= -X (t452's statement), so -1 has bit 1 at every k >= 0, and bit k
+/// of -1 &Int Y is 1∧y_k = y_k: the identity on both sides, by commutativity (t452's point
+/// -1 &Int 2^70 = 2^70). That identity has no pin: a unit law's constant is a nullary symbol
+/// (`AlgebraicLaw`), and no text at hand writes one evaluating to -1 (a8 2026-12-04: record the
+/// law without a pin). A hook not listed decides no law true.
+const HOOK_LAWS: [HookLaws; 8] = [
     HookLaws::new("INT.add", "INT.Int", [true, true, false], Some("0")),
     HookLaws::new("INT.mul", "INT.Int", [true, true, false], Some("1")),
     HookLaws::new("INT.max", "INT.Int", [true, true, true], None),
     HookLaws::new("INT.min", "INT.Int", [true, true, true], None),
+    HookLaws::new("INT.and", "INT.Int", [true, true, true], Some("-1")),
     HookLaws::new("BOOL.and", "BOOL.Bool", [true, true, true], Some("true")),
     HookLaws::new("BOOL.or", "BOOL.Bool", [true, true, true], Some("false")),
     HookLaws::new(

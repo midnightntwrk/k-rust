@@ -26,8 +26,11 @@
 //!   (`constructors-unless-equated` states nothing at a symbol its unit law heads), so only a
 //!   request that names it answers so, and a default run goes on as where nothing is found; where
 //!   it reads `e` one element by kk:t400's `one-value` alone, it rests on that default. Each is
-//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
-//!   inside a fragment where it has a model and the run meets no application of the law's symbol
+//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). A
+//!   meeting that rests on no reading is the whole text's, under every reading, and is answered
+//!   with its other sentences decided false (`crate::whole_text`, [`whole_text_record`]), so at
+//!   every route that reads them. Where it finds nothing, the theory is run only inside a
+//!   fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
 //! - `nomodel({kk:t190-eq-ens-total})`, found in the search: a `total` declaration that an
@@ -2084,6 +2087,10 @@ struct RunRequest<'a> {
 ///    presumes a model the sentence may deny, and the refusal naming the sentence holds of the
 ///    text whatever the request asks, so it answers over the run's own refusal too.
 /// 3. Otherwise the run's record.
+///
+/// Where the text's answer stands over a refusal of the run's own (a load conflict, a named stop,
+/// a refusal before the search), that refusal is kept after the text's cause as secondary
+/// information ([`own_refusal`]); the answer and its entries are the text's alone.
 fn whole_text_record(
     mut record: DirectRecord,
     sentences: crate::whole_text::TextSentences,
@@ -2107,7 +2114,11 @@ fn whole_text_record(
         return DirectRecord {
             answer: DirectAnswer::NoModel {
                 entries: decided_false,
-                cause: false_causes.join("; "),
+                cause: false_causes
+                    .into_iter()
+                    .chain(own_refusal(&record.answer))
+                    .collect::<Vec<_>>()
+                    .join("; "),
             },
             readings: named_ids(named),
             picks: Vec::new(),
@@ -2122,16 +2133,37 @@ fn whole_text_record(
         return DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
-                cause: format!(
+                cause: std::iter::once(format!(
                     "the text states a sentence of its own that could leave it no model and that \
                      krust does not decide, so no final is established: {found}"
-                ),
+                ))
+                .chain(own_refusal(&record.answer))
+                .collect::<Vec<_>>()
+                .join("; "),
             },
             readings: named_ids(named),
             picks: Vec::new(),
         };
     }
     record
+}
+
+/// The run's own refusal in `answer`, as the secondary line a text's answer standing over it
+/// keeps ([`whole_text_record`]); `None` where `answer` is no refusal.
+fn own_refusal(answer: &DirectAnswer) -> Option<String> {
+    let (kind, cause) = match answer {
+        DirectAnswer::Refused { entry, cause } => (format!("refused ({entry})"), cause),
+        DirectAnswer::Unsupported { ticket, cause } => (format!("unsupported ({ticket})"), cause),
+        DirectAnswer::CouldNotApply { cause, .. } => ("could not apply".to_owned(), cause),
+        DirectAnswer::Finals(_)
+        | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::NoModel { .. }
+        | DirectAnswer::Unwritable { .. }
+        | DirectAnswer::Undetermined { .. } => return None,
+    };
+    Some(format!(
+        "the request's own refusal, which the text's answer stands over: {kind}: {cause}"
+    ))
 }
 
 /// The record the run of the loaded text `loaded` from `start` (a state of `module_name`'s, of
@@ -2162,8 +2194,12 @@ fn run_record(
     // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
     // the theory's, not the start's, so it is answered before the search, whatever the start
     // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
-    // the request names not, a default run goes on as where none is found.
+    // the request names not, a default run goes on as where none is found. A meeting that rests
+    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
+    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
+    // none is found, and the no model is not joined twice.
     if let Some(found) = unit_law_no_model(definition, module_name)
+        && !found.rests_on_no_reading()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(record);

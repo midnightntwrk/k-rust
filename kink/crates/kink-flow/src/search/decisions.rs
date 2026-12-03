@@ -926,6 +926,9 @@ pub(super) struct Accounting<'m> {
     /// The flow's programs ([`FlowManifest::programs`]), whose expectation waivers each mutation
     /// waiver's `while_waived` is read against (`crate::report::check_expectations`).
     pub(super) programs: &'m [crate::manifest::Program],
+    /// k-rust's whole-text answer about the admitted definition ([`crate::whole_text`]), which
+    /// the document names (`definition_whole_text`); `None` where no specification was admitted.
+    pub(super) whole_text: Option<&'m crate::whole_text::WholeText>,
 }
 
 impl Accounting<'_> {
@@ -949,5 +952,6 @@ impl Accounting<'_> {
         pending: &[],
         waivers: &[],
         programs: &[],
+        whole_text: None,
     };
 }
