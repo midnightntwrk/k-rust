@@ -10,7 +10,7 @@
 //!
 //! [[cost]]
 //! mode = "one immutable definition, then one local instance"
-//! bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates for a selector. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
+//! bound = "O(C * (I + E) + A) catalog work plus structural comparisons; catalog discovery declines above 16384 source axioms or 128 inverse candidates conditioned on a selector's own definedness. A cached rank lookup costs O(log C), then one ordinary image match costs M. This bounds catalog work, not solver work."
 //! ```
 //!
 //! Source-checked local observation contracts.
@@ -445,13 +445,32 @@ impl Selectors {
         let projected = candidate.project(input.clone())?;
         let inverse_left = candidate.embed(projected.clone());
         let expected_domain = Predicate::Ceil(projected);
-        let inverses = definition
+        // The inverse is conditioned on this selector's own definedness, `\ceil(p(I))`: only a
+        // row whose one condition is the definedness of an application of `p` can be it, so
+        // the bound counts those rows. The rows that merely share the inverse's index are the
+        // other selectors' inverses wherever the embedding has a common head (kompile's
+        // `kseq(inj(p(I)), dotk)` for every `project:S`), whose number says nothing of this
+        // selector's contract: counting them declined every selector of a text with more
+        // than 128 projections.
+        let own_definedness = |rule: &RewriteRule| {
+            rule.requires.len() == 1
+                && rule.requires.iter().all(|condition| {
+                    matches!(condition, Predicate::Ceil(call)
+                        if matches!(call.kind(), TermKind::Application { symbol: head, .. }
+                            if head.name == symbol.name))
+                })
+        };
+        let inverses: Vec<&Arc<RewriteRule>> = definition
             .simplification_theory()
-            .get(&crate::rule::term_index(&inverse_left))?;
-        if inverses.values().map(Vec::len).sum::<usize>() > 128 {
+            .get(&crate::rule::term_index(&inverse_left))?
+            .values()
+            .flatten()
+            .filter(|rule| own_definedness(rule))
+            .collect();
+        if inverses.len() > 128 {
             return None;
         }
-        let inverse = inverses.values().flatten().find(|rule| {
+        let inverse = inverses.into_iter().find(|rule| {
             let RuleRhs::Term(result) = &rule.rhs else {
                 return false;
             };
@@ -854,6 +873,34 @@ mod tests {
                 "missing {output}"
             );
         }
+    }
+
+    /// Other selectors' inverses share the inverse's index wherever the embeddings have a
+    /// common head (kompile's `kseq(inj(p(I)), dotk)` for every `project:S`; here `inj`). They
+    /// are not this selector's contract, so 130 of them do not decline `p`'s, which is complete;
+    /// the bound counts only rows conditioned on `p`'s own definedness.
+    #[test]
+    fn other_selectors_inverses_at_the_same_index_do_not_decline_a_complete_contract() {
+        let others: String = (0..130)
+            .map(|i| {
+                format!(
+                    r"symbol q{i}{{}}(SortC{{}}) : SortS{{}} [function{{}}()]
+                    axiom{{R}} \implies{{R}}(\ceil{{SortS{{}},R}}(q{i}{{}}(X:SortC{{}})),
+                      \equals{{SortC{{}},R}}(inj{{SortS{{}},SortC{{}}}}(q{i}{{}}(X:SortC{{}})),
+                        \and{{SortC{{}}}}(X:SortC{{}},\top{{SortC{{}}}}())))
+                      [simplification{{}}()]
+                    "
+                )
+            })
+            .collect();
+        let source = SOURCE.replace("    endmodule []", &format!("{others}endmodule []"));
+        assert_ne!(source, SOURCE);
+        let definition = load(&source);
+        assert!(
+            definition
+                .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                .is_some()
+        );
     }
 
     #[test]

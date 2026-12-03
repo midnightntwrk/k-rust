@@ -1,0 +1,23 @@
+[]
+module C4752-FLOATSUP7-LOG-NEGATIVE-REST
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // log is hooked FLOAT.log, a function and not total, as K's text declares logFloat (domains.md:1614): no one-value axiom
+  hooked-symbol Lbllog{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.log")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}())) []
+  // go steps to c of log at -1.0, a finite datum of binary64 below 0
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllog{}(\dv{SortF{}}("-1.0")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}()) []
+endmodule []

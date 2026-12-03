@@ -1162,12 +1162,11 @@ misunderstanding = "where the run splits on a left side L with variables (t423-c
 
 [[mutation]]
 id = "t423-condnf-var-several-taken"
-expect = "survive"
-misunderstanding = "Equivalent by construction, pending (settled at the final full run): k-rust-a8's ruling of 2026-12-02 withdrew the var-alone limit, and kore.k's own rule t423-condnf-var-several now counts every left side split on, ground or with variables (EQSILENT3), which is this mutant's reading; the edit now only spells the rule's sort arguments, the same rule. The former reading follows. Where several undecided verdicts bear at a state and one is a left side with variables kore.k could split on alone, it counts among those split on, so the run splits on every one in turn (against k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, \"A left side with variables\": kore.k splits on a left side with variables only where its verdict is the one open verdict at the state, and otherwise the tickets stand, combined as README.md, 'Combining answers' does). The edit drops the groundness condition of the labelled rule t423-condnf-var-alone (kore.k section 5b). native/controls/c1935-two-tickets-unsplit kills it (taken, h(X) => a is split on first, then g(b) => a in each branch, and the cut state's successors carry the bound cut (CUTVAR): a conditioned list of finals, against KK-EQ-SILENT; until CUTVAR the branch where g(b) => a stepped from the cut state answered h's ticket KK-WAVE0-L3-UNSTATED), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2, re-measured at CUTVAR)"
+misunderstanding = "Inverted (MUTFIX6, 2026-12-04; k-rust-a8's ruling (a)): this row states the withdrawn var-alone limit. Its id names the reading it held until 85200da083 (EQSILENT3), where kore.k took that var-several reading itself (rule t423-condnf-var-several), so the old edit only spelled the rule's sort arguments and loaded to the same sentence; the var-alone limit is the one reading at that rule that is not kore.k's. Where several undecided verdicts bear at a state, a left side with variables counts among those split on only where its verdict is the one open verdict, as if its condition were nameable alone and not beside others' (k-rust-a8's ruling of 2026-11-30, withdrawn by the ruling of 2026-12-02): kore.k then splits on no verdict there and the tickets stand. By meaning each verdict's condition is nameable beside the others (W1's cut and W2's predicate, L's variables bound by \\exists, condBound), T is at most one element and \\exists X1 .. Xn. L denotes the union of L's instances, so in each model T is within it or shares no element with it whatever the other verdicts' predicates, and splitting on one then asking the state again gives one finals list in every model (kk:t423-unstated-fact-conditional-end (5), (6)(ii), (7); ../SCHEMA.md 2.3, CONDNF). The edit restores the groundness condition at the labelled rule t423-condnf-var-several (kore.k section 5b), its text before 85200da083. Expected killer native/controls/c1935-two-tickets-unsplit (g(b) and \\exists X. h(X), four finals): taken, splitCount 1 against two open verdicts, so the tickets stand, KK-EQ-SILENT, a ticket and no kill by a8's OVERASK; the limit only moves a value end to a ticket. Measured once (MUTFIX6, 2026-12-04; desktop krust 48414cea98 krun of the mutant's own kcompile, scratch m-mutfix6-4 ad15162a07 over main 8827be6fe9, answer.ts --expect): c1935 answers KK-EQ-SILENT against its four finals (.out sha256 192636482b76), a ticket. Survivor, needs killer"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t423-condnf-var-several]: splitHas(split(_:KorePattern, _, _)) => 1"
-  replace = "rule [t423-condnf-var-several]: splitHas(split(_:KorePattern, _:KoreSort, _:Answer)) => 1"
+  replace = "rule [t423-condnf-var-several]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set"
 
 [[mutation]]
 id = "t423-condnf-overload-interim-taken"
@@ -1380,11 +1379,19 @@ misunderstanding = "of two unsupported verdicts that meet in the matcher's facts
 [[mutation]]
 id = "worseev-t12-text-alone-taken"
 expect = "survive"
-misunderstanding = "Equivalent by construction (k-rust-a8's ruling of 2026-12-01 22:00, which retires it), so expect = \"survive\"; the reading follows. A no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so the no model of an equation against an applying equality, kk:t836-written-facts-no-denotation's (kk:t12-eq-priority-owise's before NOMODELSET), dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; that one is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) killed it while kore.k answered that ticket there: the mutant answers nomodel(kk:t836-written-facts-no-denotation) where the text has a model under t493's attribute-only, a ticket against the [default_end] and so no kill by meaning (READINGS-BASELINE.toml [code_mutant]). Since T465 (2026-12-01) h(go) has kk:t465-total-with-function's one value, no ticket stands beside the no model, and c2206 answers nomodel([kk:t836-written-facts-no-denotation]) under kore.k and under the mutant alike (krust krun 48414cea98 of each one's own kcompile over kdt465 merged with main at 2200662f70, answer.ts --expect equal on both, T465RESTACK). native/controls/c1339-worseev-t493-equated-and-form killed it by value before READAND (krust 48414cea98 krun of this edit's own kcompile on mac-worker, answer.ts --expect: nomodel(kk:t836-written-facts-no-denotation) against the [default_end] finals {d(j(b), b)}), but that kill rested on a reader defect, kore.k not reading p's body \\and(\\equals(j(a), j(b)), \\top), which kept j(a) and j(b) apart; since READAND reads it the mutant gives c1339's end (measured the same way). No control tells it apart. Why none can (a8's ruling, ERRPARAM2): the edit only changes which of the no models that stand ranks first in worseEv beside another answer; under NOMODELSET's same-rank union an end's no model is the Set of every entry that states a standing no model, so which one ranks first cannot change the value, the union; and AUDIT3 measured the same answer under kore.k and the mutant at every [default_end] (the text-alone reading and the default coincide on every end: kore.k runs in default mode, where a theory with no model under the decided defaults ends in that no model whatever ticket stands beside it). So it is equivalent, and its [code_mutant] row (behind KK-NOMODEL-BESIDE-TICKET) is dropped; the e5 entry finding AUDIT3 raised closes with it. Reopen condition: a text where the standing no models have DIFFERENT ranks. There the mutant changes the named id (ids are part of the value: a different decided nomodel id Set is a different value, a8, 2026-12-01), so it would be killable by value, and this mutant then needs that text as its control"
+misunderstanding = "Equivalent by construction (k-rust-a8's ruling of 2026-12-01 22:00, which retires it), so expect = \"survive\"; the reading follows. A no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so the no model of an equation against an applying equality, kk:t836-written-facts-no-denotation's (kk:t12-eq-priority-owise's before NOMODELSET), dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; that one is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) killed it while kore.k answered that ticket there: the mutant answers nomodel(kk:t836-written-facts-no-denotation) where the text has a model under t493's attribute-only, a ticket against the [default_end] and so no kill by meaning (READINGS-BASELINE.toml [code_mutant]). Since T465 (2026-12-01) h(go) has kk:t465-total-with-function's one value, no ticket stands beside the no model, and c2206 answers nomodel([kk:t836-written-facts-no-denotation]) under kore.k and under the mutant alike (krust krun 48414cea98 of each one's own kcompile over kdt465 merged with main at 2200662f70, answer.ts --expect equal on both, T465RESTACK). native/controls/c1339-worseev-t493-equated-and-form killed it by value before READAND (krust 48414cea98 krun of this edit's own kcompile on mac-worker, answer.ts --expect: nomodel(kk:t836-written-facts-no-denotation) against the [default_end] finals {d(j(b), b)}), but that kill rested on a reader defect, kore.k not reading p's body \\and(\\equals(j(a), j(b)), \\top), which kept j(a) and j(b) apart; since READAND reads it the mutant gives c1339's end (measured the same way). No control tells it apart. Why none can (a8's ruling, ERRPARAM2): the edit only changes which of the no models that stand ranks first in worseEv beside another answer; under NOMODELSET's same-rank union an end's no model is the Set of every entry that states a standing no model, so which one ranks first cannot change the value, the union; and AUDIT3 measured the same answer under kore.k and the mutant at every [default_end] (the text-alone reading and the default coincide on every end: kore.k runs in default mode, where a theory with no model under the decided defaults ends in that no model whatever ticket stands beside it). So it is equivalent, and its [code_mutant] row (behind KK-NOMODEL-BESIDE-TICKET) is dropped; the e5 entry finding AUDIT3 raised closes with it. Reopen condition: a text where the standing no models have DIFFERENT ranks. There the mutant changes the named id (ids are part of the value: a different decided nomodel id Set is a different value, a8, 2026-12-01), so it would be killable by value, and this mutant then needs that text as its control. Since WORSEUNION2 (k-rust-a8's ruling of 2026-12-04) every settled no model ranks 6 (rule worseev-text-nomodel-rank) and no rule reads textAloneIds, so the edit changes no rule's result: equivalent by construction, and the reopen condition can no longer arise"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues())"
   replace = "rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues()) SetItem(writtenFactsNoDen())"
+
+[[mutation]]
+id = "worseunion2-text-rank-first"
+misunderstanding = "worseEv ranks a settled no model below a ticket unless one of its ids rests on the text alone (kore.k before WORSEUNION2: rule worseev-text-nomodel-rank gave 4, or 6 at noModelByText), so a ticket met beside a no model takes it, its ids with it, and which ids reach the end depends on the order of the walk (rank 4, a ticket, then 6 gives the 6's ids alone; rank 4 with 6, then a ticket, gives both). Against k-rust-a8's ruling of 2026-12-04 (WORSEUNION2): worseEv is a join, the nomodel ids are the union of every no model met in any order, and a ticket never takes ids away. The edit restores main's rank rule at its one site. Killers by value: native/controls/c4820-worseunion2-ticket-then-nomodels and c4821-worseunion2-nomodels-then-ticket, k(z(a), ..) over f(a)'s t836 no model, g(a)'s t210 owise tie and h(a)'s KK-WAVE0-S2-FN-LHS (h's one equation h(p(X0)) = a, an argument pattern applying p, a function symbol with a one-value sentence and no equation, rule one-ticket-arg, met in the run) in both orders, end nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation; the mutant takes the ticket over both no models in either order and drops it beside z(a)'s empty argument (consArg), answering the start's empty value. The order pin a8 named (t836 at 4, a ticket at 5, t340 at 6) cannot be built from a text: t340's one in-run producer is preempted by the whole-text check before the start (AUDIT13 (v)), so the pins use t210's and t836's no models with an empty sibling, where the ticket the mutant keeps is dropped and the difference is a value. The pins rest on t836 (c)'s and t210's forms being found only in the run (no check of wholeNoModel reads them; WORSEUNION3, reported to a8): a whole-text check for them would answer the pins' no model before the run under kore.k and the mutant alike. WORSEUNION2's first pins applied c(plus(1, 35)) instead, whose KK-WAVE0-S2-HOOK the start's ground gate answers before any step, so they ended in that ticket under kore.k and the mutant alike and did not reach worseEv. Measured (WORSEUNION3, krust 48414cea98 krun of WORSEUNION2's desktop kcompiles of beb3fe2983 and of this edit, answer.ts --expect): kore.k nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation) at both, its end; the mutant done({}) at both, killed by value"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(_:Set)) => 6"
+  replace = "rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Ids:Set)) => #if noModelByText(Ids) #then 6 #else 4 #fi"
 
 # --- hooks: INT.add on two Int literals (H0) ------------------------------------------------------
 
@@ -2977,7 +2984,7 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 # c1-collection-value-operand-unread is retired by construction (AUDIT10, 2026-12-02, in the form of
 #   t481-least-fixpoint-taken's retirement; a8 held it pending AUDIT12's reading of decVal's rules and
 #   of worseEv's six other callers, (iii) and (iv) below; AUDIT13 closed (iv)'s point (b), (v) below;
-#   still pending on (iv)'s point (a) alone). Its one edit turned decVal's rule for a
+#   still pending on (iv)'s point (a), and since WORSEUNION2 on (vi) below). Its one edit turned decVal's rule for a
 #   collection operand whose value is a collection term (kore.k section 12: dec(K, Cx, Sg, Stk, Th, V)
 #   where collTermAt(K, Cx, V)) into decStop(evStop(unsupported(ticketCollArg()))), and its only
 #   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket.
@@ -3013,11 +3020,12 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #       vals(.List) (the owise rule, any D); at its decItems T.
 #     - keptOf changes only a one-value vals, which no answer above at decStop(T) is, so decResids'
 #       .List at a decStop changes nothing.
-#   worseEv(T, E2) is a ticket unless evRank(E2) >= 6 (a no model on the text alone, or evNeeds, a
-#   fork), and then it is E2. There kore.k's answer is E2 too at D = decItems, and at D = decStop(E')
+#   worseEv(T, E2) is a ticket unless evRank(E2) >= 6 (a settled no model, evNoModelAt, which since
+#   WORSEUNION2 ranks 6 whatever its ids; before it, one on the text alone; or evNeeds, a fork), and
+#   then it is E2. There kore.k's answer is E2 too at D = decItems, and at D = decStop(E')
 #   with evRank(E') <= 5. So the mutant can differ from kore.k by value only where kore.k's D is decNone
-#   or a stop of evRank >= 6 and a sibling answers a no model on the text alone (kk:t340-hook-eq-values')
-#   or a fork, where kore.k answers none or E' and the mutant E2.
+#   or a stop of evRank >= 6 and a sibling answers a settled no model or a fork, where kore.k answers
+#   none or E' and the mutant E2.
 #   (iii) kore.k's D at the edited rule (AUDIT12 read decVal's rules for it, 2026-12-02, at a8's
 #   request, not its note). The rule reads V, ev's one value, a collection term (collTermAt: an
 #   application, no sort arguments, of a c1Sym symbol whose role is unit, element or concatenation),
@@ -3048,10 +3056,12 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #   stopsOf, folds of worseEv; stopsOfClasses, which skips a value class and folds worseEv over the
 #   rest. consArg and jAnd drop a stop only beside a none or a failed premise, whose result holds
 #   whatever the operand; unionEv is worseEv. Where kore.k's X has evRank >= 6 (an evNeeds fork from
-#   the items kore.k reads, or a no model on the text alone) the mutant's T is a ticket against it, or,
+#   the items kore.k reads, or a settled no model; before WORSEUNION2 one on the text alone) the
+#   mutant's T is a ticket against it, or,
 #   beside a sibling Y of rank >= 6, Y: kore.k then forks on X's point, and each class, run at a
 #   reading of it, meets Y again (Y does not rest on that point), so every class ends in Y's no model,
-#   and noModelEndAt's union is Y's ids (kk:t340-hook-eq-values', the one text-alone id); or, Y a
+#   and noModelEndAt's union is Y's ids (kk:t340-hook-eq-values' when this was written, then the one
+#   text-alone id; for X a settled no model beside a settled Y see (vi)); or, Y a
 #   fork too, both runs fork, and the ends at each reading are the same (the end at a reading does not
 #   depend on which point forks first). Not read, so the retirement still waits on them: (a) ev's
 #   stability at each value form in (iii) (1) is argued from the rule kinds, not read rule by rule
@@ -3077,7 +3087,28 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #   of rank >= 6 in a run is an evNeeds fork only, and the case (ii) leaves is kore.k's D at decNone or
 #   at decStop of an evNeeds beside a sibling fork. Point (a) closes it (D is decItems or a stop of
 #   rank <= 5); without (a), the fork order argument of (iv) would have to be read through branch,
-#   endsOf and narrowEnd for a fork the mutant makes and kore.k does not. If (a) holds, on
+#   endsOf and narrowEnd for a fork the mutant makes and kore.k does not.
+#   (vi) WORSEUNION2 (k-rust-a8's ruling of 2026-12-04) reopens point (b) (WORSEUNION3, read, not
+#   measured). Every settled no model now ranks 6 (rule worseev-text-nomodel-rank), and settled no
+#   models arise in runs: rules t836-equality-against-equations, t836-empty-tie-no-model,
+#   t836-empty-beside-written-one-value (met in a run beside a ticket at
+#   native/controls/c4820-worseunion2-ticket-then-nomodels), t836-apart-tie-no-model,
+#   t836-hook-no-value-no-model and t836-map-concat-no-value-no-model, t210's t210-owise-tie-no-model
+#   (met at c4820 too) and t210-owise-empty-tie-no-model, and a fork's noModelEndAt union of these
+#   (evOfEnd). So (v)'s premise (a rank-6
+#   evNoModelAt holds t340 alone and is never met in a run) no longer holds, nor its conclusion that a
+#   sibling of rank >= 6 in a run is a fork only. (ii) and (iii) stand: (iii) bounds kore.k's D by
+#   ev's re-derivation, not by ranks, and (ii) reads every rank-6 sibling alike. What changes is (iv)
+#   where kore.k's X, a dec caller's own answer over decItems, is a settled no model and the mutant
+#   has T: beside no sibling, or one below rank 6, the mutant answers a ticket against X's no model
+#   (no value, no kill); beside a settled Y the mutant answers Y's ids and kore.k the union of X's and
+#   Y's, which differ where X holds an id Y lacks (a8, 2026-12-01: a different id Set is a different
+#   value). Every in-run producer above names kk:t836-written-facts-no-denotation (t210's rules add
+#   kk:t210-eq-several-owise beside it, never alone), so the two differ only where X holds t210 and Y
+#   does not, and t210 is produced only at a tie of owise equations at an application (owiseTie,
+#   section 6). Whether a dec caller's reading of decItems (lookupBy, listBy, inBy, queryBy,
+#   choiceBy, listingBy, ...) can reach such a tie is not read rule by rule: the retirement waits on
+#   that as on (a). If (a) and (vi) hold, on
 #   every input the mutant agrees with kore.k or answers a ticket: it never gives a value or a no
 #   model kore.k does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
 #   term denotes the collection of its items whatever names it (kk:t34-collection-values), and an
@@ -3587,14 +3618,14 @@ misunderstanding = "fField's format ticket (ticketFloatFormat) is taken at maxVa
 
 [[mutation]]
 id = "t525-thin-format-finite-data-rest-taken"
-misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading rest is taken at its point thin-format-finite-data ((7)'s reading, T525MUT): the literal sentence states a format's representation only as a generalization of IEEE 754, so a thin format's finite data are what each interpretation gives, against the registry's decided default ieee-encoding (parameter float-thin-format-finite-data), under which p1x1's finite data are its two zeros (t525 (3)). Taken, neither p1x1 value is stated: maxValueFloat(1, 1) is a datum in an interpretation where p1x1 has a largest finite datum and none where it has none, and minValueFloat(1, 1) a datum where p1x1 has a positive one and none where it has none (min-no-positive-datum's no-value reached only there): each a residual of unknown definedness (hRest; the reading's value some-or-none). The edits are at the two rules that read the encoding at p1x1, t525-p1x1-max-zero-unnamed (kore.k, fMaxTk) and t525-min-no-positive-datum-no-value (fMinTk). They are every reader kore.k reaches: the format's other readers at a thin format, fClass's overflow test (fOverT, fOverTBy's M = 1 case, fEmax, fMinE) and the reader and writer above it, sit behind fFmtTk, which answers ticketFloatFormat at every format but binary32 and binary64, so no thin format reaches them. native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default the end is {d}; taken, the residual c(mv(1, 1)) beside d (T525MUT: krust 48414cea98 krun of the mutant's own kcompile, mac-worker, answer.ts --expect, 2026-12-02: differs). native/controls/c1337-float-maxvalue-t525-p1x1 does not kill it (same measurement: equal, {c(mx(1, 1)), d}): the residual c(mx(1, 1)) held as a final carries its definedness pointwise, so rest and the unnamed value give one answer there (a8's EXISTLOSS correction); a killer at maxValueFloat(1, 1) rewrites past the residual (c(X) => d) [premise: defaults]"
+misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading rest is taken at its point thin-format-finite-data ((7)'s reading, T525MUT): the literal sentence states a format's representation only as a generalization of IEEE 754, so a thin format's finite data are what each interpretation gives, against the registry's decided default ieee-encoding (parameter float-thin-format-finite-data), under which p1x1's finite data are its two zeros (t525 (3)). Taken, neither p1x1 value is stated: maxValueFloat(1, 1) is a datum in an interpretation where p1x1 has a largest finite datum and none where it has none, and minValueFloat(1, 1) a datum where p1x1 has a positive one and none where it has none (min-no-positive-datum's no-value reached only there): each a residual of unknown definedness (hRest; the reading's value some-or-none). The edits are at the two rules that read the encoding at p1x1, t525-p1x1-max-zero-unnamed (kore.k, fMaxTk) and t525-min-no-positive-datum-no-value (fMinTk). They are every reader kore.k reaches: the format's other readers at a thin format, fClass's overflow test (fOverT, fOverTBy's M = 1 case, fEmax, fMinE) and the reader and writer above it, sit behind fFmtTk, which answers ticketFloatFormat at every format but binary32 and binary64, so no thin format reaches them. native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default the end is {d}; taken, the residual c(mv(1, 1)) beside d (T525MUT: krust 48414cea98 krun of the mutant's own kcompile, mac-worker, answer.ts --expect, 2026-12-02: differs). native/controls/c1337-float-maxvalue-t525-p1x1 does not kill it (same measurement: equal, {c(mx(1, 1)), d}): the residual c(mx(1, 1)) held as a final carries its definedness pointwise, so rest and the unnamed value give one answer there (a8's EXISTLOSS correction); a killer at maxValueFloat(1, 1) rewrites past the residual (c(X) => d). Re-measured at MUTFIX6 (2026-12-04; the min edit's find names the whole right side hNoValueDecided; desktop krust 48414cea98 krun of the mutant's own kcompile, scratch m-mutfix6-5 f544c9a699 over main 8827be6fe9, answer.ts --expect): the kill holds by value, c1333 done of {c(mv(1, 1)), d} against {d} (.out sha256 451d79794e60), a value end and no ticket; c1337 equal (3b00b9566e48) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hUnnamed'''
   replace = '''rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hRest'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue'''
+  find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided'''
   replace = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hRest'''
 
 [[mutation]]
@@ -7427,13 +7458,13 @@ misunderstanding = "UNSTG2: the rule t423-condnf-cc-open is removed: where a con
 
 [[mutation]]
 id = "unstg2-cc-meets-dropped"
-misunderstanding = "UNSTG2: the rule t12-ctor-equation-closure-meets is removed: where the ground congruence closure of the equations meeting the fact's closed set puts L and T in one class, with T or L one value, the matcher's undecided verdict stands, as if T's being L's element were a fact the theory leaves open. By meaning \\equals(L, T) then holds in every model (the congruence closure theorem), and the set being non-empty, T is L's element and the rule applies (k-rust-a8's ruling G1b of 2026-12-02; kk:t02-step-successors [ruling.kore] (1), (2)). Expected killers native/controls/c1286-kreadctor4-t12-ctor-equation-decides-start, c1287-kreadctor4-t423-ctor-equation-decides-left and c1222-ksplitgate4-t423-unread-bears-through-read: under the rule c cut by k(a) (c1286, c1287) and {c} (c1222); removed, the matcher's verdict at the start stays undecided, the split on it is tried, and the gate, whose closure puts the start and k(a) in one class (ccMerged, not ccOpen), keeps unsupported(\"KK-WAVE0-L3-UNSTATED\") at all three (measured once, UNSTG3: mac-worker krust 48414cea98 krun of the mutant's own kcompile, scratch branch m-unstg3-meets b7a486a684, plus answer.ts --expect). A ticket is no kill (a8's OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG2: the rule t12-ctor-equation-closure-meets is removed: where the ground congruence closure of the equations meeting the fact's closed set puts L and T in one class, with T or L one value, the matcher's undecided verdict stands, as if T's being L's element were a fact the theory leaves open. By meaning \\equals(L, T) then holds in every model (the congruence closure theorem), and the set being non-empty, T is L's element and the rule applies (k-rust-a8's ruling G1b of 2026-12-02; kk:t02-step-successors [ruling.kore] (1), (2)). Expected killers native/controls/c1286-kreadctor4-t12-ctor-equation-decides-start, c1287-kreadctor4-t423-ctor-equation-decides-left and c1222-ksplitgate4-t423-unread-bears-through-read: under the rule c cut by k(a) (c1286, c1287) and {c} (c1222); removed, the matcher's verdict at the start stays undecided, the split on it is tried, and the gate, whose closure puts the start and k(a) in one class (ccMerged, not ccOpen), keeps unsupported(\"KK-WAVE0-L3-UNSTATED\") at all three (measured once, UNSTG3: mac-worker krust 48414cea98 krun of the mutant's own kcompile, scratch branch m-unstg3-meets b7a486a684, plus answer.ts --expect). Re-measured at MUTFIX6 (2026-12-04; edit addressed to the one rule, the mutant text unchanged; desktop krust 48414cea98 krun of the mutant's own kcompile, scratch m-mutfix6-1 7560608136 over main 8827be6fe9, answer.ts --expect): all three now give their pinned ends under the mutant (c1286 and c1287 c cut by k(a), c1222 {c}; .out sha256 97d12ea08fca, dc2cbad1ee20, f47023c79c11), so no control tells the rule's removal apart, by value or by ticket: survivor, needs killer (one where the closure, and nothing else kore.k reads, decides the meet)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    requires valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy
-  rule ccMatchBy'''
-  replace = '''    requires false andBool (valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy)
-  rule ccMatchBy'''
+  find = '''rule [t12-ctor-equation-closure-meets]: ccMatchBy(ccMerged, Fa, L:KorePattern, T:KorePattern, _) => matched(.Map)
+    requires valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy'''
+  replace = '''rule [t12-ctor-equation-closure-meets]: ccMatchBy(ccMerged, Fa, L:KorePattern, T:KorePattern, _) => matched(.Map)
+    requires false andBool (valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy)'''
 
 [[mutation]]
 id = "unstg4-meet-split-ticket"
@@ -7864,13 +7895,13 @@ misunderstanding = "a no-junk sentence \\or{D}(c(), \\bottom{D}()) with c of exa
 
 [[mutation]]
 id = "forcedeq-congruence-dropped"
-misunderstanding = "two applications of one symbol at arguments that are one set are not taken as one set, as if a symbol could tell apart two names of one set (against introduction-to-matching-logic.tex:704-715: an application to a set is the union of the applications at its elements, so it depends on the set alone). The edit makes the labelled rule forcedeq-congruence (kore.k section 5, fcCong) give false. Expected killers native/controls/c3572-condnfnarrow-nojunk-bears-through-read and native/controls/c1222-ksplitgate4-t423-unread-bears-through-read ({c}; taken, d1 and d2 are one but p(d1) and p(d2) are not carried to k(a) and k(b), and kore.k answers KK-WAVE0-L3-UNSTATED): tickets, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+misunderstanding = "two applications of one symbol at arguments that are one set are not taken as one set, as if a symbol could tell apart two names of one set (against introduction-to-matching-logic.tex:704-715: an application to a set is the union of the applications at its elements, so it depends on the set alone). The edit makes the labelled rule forcedeq-congruence (kore.k section 5, fcCong) give false. Expected killers native/controls/c3572-condnfnarrow-nojunk-bears-through-read and native/controls/c1222-ksplitgate4-t423-unread-bears-through-read ({c}; taken, d1 and d2 are one but p(d1) and p(d2) are not carried to k(a) and k(b), and kore.k answers KK-WAVE0-L3-UNSTATED): tickets, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Measured once at MUTFIX6 (2026-12-04; desktop krust 48414cea98 krun of the mutant's own kcompile, scratch m-mutfix6-2 ec02a8b0c1 over main 8827be6fe9, answer.ts --expect): c3572 answers KK-WAVE0-L3-UNSTATED against its pinned end (.out sha256 4a68fdc9707c), a ticket and no kill; c1222 gives its pinned {c} (f47023c79c11). Survivor, needs killer."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => fcArgs(As, Bs, R)
-  rule fcCong(_, _, _) => false [owise]'''
-  replace = '''    => false andBool fcArgs(As, Bs, R)
-  rule fcCong(_, _, _) => false [owise]'''
+  find = '''rule [forcedeq-congruence]: fcCong(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), `kore'App`(F, Ss, Bs:KorePatterns), R:Set)
+    => fcArgs(As, Bs, R)'''
+  replace = '''rule [forcedeq-congruence]: fcCong(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), `kore'App`(F, Ss, Bs:KorePatterns), R:Set)
+    => false andBool fcArgs(As, Bs, R)'''
 
 [[mutation]]
 id = "forcedeq-meet-definedness-dropped"
@@ -7926,11 +7957,11 @@ misunderstanding = "r|-> declared at (Range, V) : R is read as the library opera
 
 [[mutation]]
 id = "t207-element-range-any-injection-taken"
-misunderstanding = "r|-> declared at (Range, V) : R, V below SortKItem{}, is read as the library operation whatever the number of sortInjection{}() symbols, as if two elements of V were one KItem exactly where they are one element of V under every injection (against kk:t841-several-sort-injections (4): under several injections which one takes V into KItem is unstated, so whether two values apart in V are apart range-map values rests on that point). The edit makes oneInjSym (kore.k section 12, c1Decl) true at every count, so a range map stands where kore.k answers the gate's ticket. Expected killer: none yet; a text with two sortInjection{}() symbols and r|-> at (Range, N) gives a value against the base's ticket, no kill by a8's OVERASK until a held form is built there (survivor, needs killer; C2186, 2026-12-03) [premise: hooks]"
+misunderstanding = "r|-> declared at (Range, V) : R, V below SortKItem{}, is read as the library operation whatever the number of sortInjection{}() symbols, as if two elements of V were one KItem exactly where they are one element of V under every injection (against kk:t841-several-sort-injections (4): under several injections which one takes V into KItem is unstated, so whether two values apart in V are apart range-map values rests on that point). The edit makes oneInjSym (kore.k section 12, c1Decl) true at every count, so a range map stands where kore.k answers the gate's ticket. Expected killer: none yet; a text with two sortInjection{}() symbols and r|-> at (Range, N) gives a value against the base's ticket, no kill by a8's OVERASK until a held form is built there (survivor, needs killer; C2186, 2026-12-03). The edit is at oneInjSym's owise rule alone (MUTFIX6, 2026-12-04): its kcompile parses, and c2186 (one injection) gives its pinned end under it (desktop krust 48414cea98, scratch m-mutfix6-3 21fd6ffb58 over main 8827be6fe9, answer.ts --expect, .out sha256 40b262cefc80) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = "  rule oneInjSym(someSym(_:KoreSymbolId)) => true\n  rule oneInjSym(_) => false [owise]"
-  replace = "  rule oneInjSym(_) => true"
+  find = "rule oneInjSym(_) => false [owise]"
+  replace = "rule oneInjSym(_) => true [owise]"
 
 # MUTFLOAT (2026-12-03): the float readings that had no mutant of their own name. t837's nan-no-value
 # at ^Float (t837-arith-nan-no-value-taken holds it at +Float and its kin under another name),
@@ -7948,11 +7979,11 @@ misunderstanding = "kk:t837-float-arith-nan-operand's reading nan-no-value is ta
 
 [[mutation]]
 id = "t824-unnamed-or-none-taken"
-misunderstanding = "kk:t824-float-log-tan-asin-acos-operands's reading unnamed-or-none is taken: logFloat, tanFloat, asinFloat and acosFloat at a finite binary64 operand whose real value exists and is no datum (logFloat(2.0)) are, per interpretation, nothing or one Float the text does not name, as if no sentence said how FLOAT brings an exact value into a format, against the registry's decided default nearest-even (parameter float-transcendental-rounding; k-rust-a8's FLOATROUND, 2026-12-02): the datum of the format nearest the real value. kore.k does not reach that datum yet (krust evaluates none of the four hooks, NOT_EVALUATED, krust-integ11 included, and no rule computes them in K), so fPart answers ticketFloatPointUnread there under the FLOW.toml expectation waiver; the edit puts the reading's residual (hRest) in that ticket's place, as t532-irrational-angle-rest-taken does at atan2Float's unread rounding. The edit is at fPart's unlabelled ticket rule (kore.k, section 15). native/controls/c4265-floatround-log-two kills it by value: its end under nearest-even is {c(0.69314718055994528622676398299518041312694549560546875p53x11)}; taken, the residual c(lg(2.0)) of unknown definedness. Killed by value (MUTFLOAT2, 2026-12-03): at c4265 the mutant's answer is done of the one final c(lg(2.0p53x11)), the residual, against the pinned {c(0.69314718055994528622676398299518041312694549560546875p53x11)}, a value end and no ticket (kore.k itself answers the waived ticket there); measured once on the scratch mutant m-mutfloat a424f532c0 (krust 48414cea98, mac-worker; .out sha256 f9bbc69943c4), which also carried t837-nan-no-value-taken-pow's edit. That edit is unreached at c4265: it is the rule t837-pow-nan-propagates of fGapNan, which only fGap reaches, and fGap only hookValue at FLOAT.pow and FLOAT.rem; c4265's one hooked symbol is lg at FLOAT.log, and its operand 2.0 is no NaN (a8's rule of 2026-12-03, t532)"
+misunderstanding = "kk:t824-float-log-tan-asin-acos-operands's reading unnamed-or-none is taken: logFloat, tanFloat, asinFloat and acosFloat at a finite binary64 operand whose real value exists and is no datum (logFloat(2.0)) are, per interpretation, nothing or one Float the text does not name, as if no sentence said how FLOAT brings an exact value into a format, against the registry's decided default nearest-even (parameter float-transcendental-rounding; k-rust-a8's FLOATROUND, 2026-12-02): the datum of the format nearest the real value. kore.k does not reach that datum yet (krust evaluates none of the four hooks, NOT_EVALUATED, krust-integ11 included, and no rule computes them in K), so fPart answers ticketFloatPointUnread there under the FLOW.toml expectation waiver; the edit puts the reading's residual (hRest) in that ticket's place, as t532-irrational-angle-rest-taken does at atan2Float's unread rounding. The edit is at the rule t824-irrational-nearest-even (kore.k, section 15, fPartAt; FLOATSUP7 re-anchored it there from fPart's unlabelled ticket rule, which since FLOATSUP7 only other formats reach, when kore.k began taking the datum from the host's logFloat, tanFloat, asinFloat and acosFloat, krust since FLOATEVAL 820506ca93; a one-site re-anchor, the reading and the edit's effect at c4265 unchanged: the residual where kore.k answered the ticket, or the datum on a FLOATEVAL host). native/controls/c4265-floatround-log-two kills it by value: its end under nearest-even is {c(0.69314718055994528622676398299518041312694549560546875p53x11)}; taken, the residual c(lg(2.0)) of unknown definedness. Killed by value (MUTFLOAT2, 2026-12-03): at c4265 the mutant's answer is done of the one final c(lg(2.0p53x11)), the residual, against the pinned {c(0.69314718055994528622676398299518041312694549560546875p53x11)}, a value end and no ticket (kore.k then answered the waived ticket there; since FLOATSUP7 it answers the pinned value, and the edit is re-anchored onto t824-irrational-nearest-even, the rule c4265 now reaches, re-measured 2026-12-04 on the scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun: the residual c(lg(2.0p53x11)) against the pinned value, kore.k's head equal); measured once on the scratch mutant m-mutfloat a424f532c0 (krust 48414cea98, mac-worker; .out sha256 f9bbc69943c4), which also carried t837-nan-no-value-taken-pow's edit. That edit is unreached at c4265: it is the rule t837-pow-nan-propagates of fGapNan, which only fGap reaches, and fGap only hookValue at FLOAT.pow and FLOAT.rem; c4265's one hooked symbol is lg at FLOAT.log, and its operand 2.0 is no NaN (a8's rule of 2026-12-03, t532)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fPart(A, fVal(F)) => hTicket(ticketFloatPointUnread()) requires notBool (fB64(F) andBool F ==Float A)'''
-  replace = '''rule fPart(A, fVal(F)) => hRest requires notBool (fB64(F) andBool F ==Float A)'''
+  find = '''rule [t824-irrational-nearest-even]: fPartAt(true, X, F) => fNear(lxHost(X, F))'''
+  replace = '''rule [t824-irrational-nearest-even]: fPartAt(true, _, _) => hRest'''
 
 [[mutation]]
 id = "t825-field-taken"
@@ -8153,13 +8184,13 @@ misunderstanding = "kk:t537-rat2float-nearest's reading nearest-finite is taken 
 
 [[mutation]]
 id = "hookkept-library-lemma-kept"
-misunderstanding = "HOOKKEPT: the lemmas K's library states of one hook through others (domains.md:749 SET.union, 955 LIST.push, 1438 and 1440 INT.bitRange and signExtendBitRange, 1442 INT.ediv, 1450 and 1451 INT.min, 1453 INT.ne, 1170 BOOL.ne, 2355 KEQUAL.ne), each true at every valuation by the entries that state the hooks' values (kk:t564-list-push, kk:t503-set-difference-intersection (3u) and (4) with kk:t35-set-concat-overlap, kk:t201-int-bitrange with kk:t200-int-shift-log2 and kk:t30-hooks-strict, kk:t31-int-division, kk:t32-keq-ite), are not decided: each stays on its symbol's list, as before HOOKKEPT, and the whole text answers KK-WHOLETEXT-HOOK-KEPT (or KK-WHOLETEXT-HOOK-UNREAD). The edit makes rule hookkept-library-lemma-true never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas (the 27 prelude sentences, end {done}); the mutant answers a ticket there, which is no kill: keeping a sentence can only turn a value end into a ticket, never into another value, so no program tells the mutant by a value. Survivor, needs killer."
+misunderstanding = "HOOKKEPT: the lemmas K's library states of one hook through others (domains.md:749 SET.union, 955 LIST.push, 1438 and 1440 INT.bitRange and signExtendBitRange, 1442 INT.ediv, 1450 and 1451 INT.min, 1453 INT.ne, 1170 BOOL.ne, 2355 KEQUAL.ne), each true at every valuation by the entries that state the hooks' values (kk:t564-list-push, kk:t503-set-difference-intersection (3u) and (4) with kk:t35-set-concat-overlap, kk:t201-int-bitrange with kk:t200-int-shift-log2 and kk:t30-hooks-strict, kk:t31-int-division, kk:t32-keq-ite), are not decided: each stays on its symbol's list, as before HOOKKEPT, and the whole text answers KK-WHOLETEXT-HOOK-KEPT (or KK-WHOLETEXT-HOOK-UNREAD). The edit makes rule hookkept-library-lemma-true give false, the answer plTab's owise rule gives, so it decides no lemma true. Expected killer native/controls/c4600-hookkept-prelude-lemmas (the 27 prelude sentences, end {done}); the mutant answers a ticket there, which is no kill: keeping a sentence can only turn a value end into a ticket, never into another value, so no program tells the mutant by a value. Measured once at MUTFIX6 (2026-12-04; desktop krust 48414cea98 krun of the mutant's own kcompile, scratch m-mutfix6-6 2aacc3e873 over main 8827be6fe9, answer.ts --expect): c4600 answers KK-WHOLETEXT-HOOK-KEPT against {done} (.out sha256 3524828dccb3), a ticket. Survivor, needs killer."
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
     requires ('''
-  replace = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
-    requires false andBool ('''
+  replace = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => false
+    requires ('''
 
 [[mutation]]
 id = "hookkept-in-and-unread"
@@ -8231,6 +8262,36 @@ misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)), P non-empt
   file = "kore.k"
   find = '''    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)'''
   replace = '''    => false andBool someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)'''
+
+# FLOATSUP7 (2026-12-04): the declaration readings at an infinite operand of the eight one-operand
+# transcendentals and at log, asin and acos outside their domain (kore.k section 15, fTot, fPart,
+# fPartAt). Each edit puts the unnamed application in hDeclSilent's place, the reading any-member (or
+# K's declaration read as the text's); each killer is a text whose own declaration writes no one-value
+# fact, so the default end is rest's conditioned final and the mutant's {d}: a value end against a
+# value end. Measured once on the scratch mutant group (FLOATSUP7 hand-back names its build).
+[[mutation]]
+id = "t725-infinity-builtin-total-taken"
+misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at an infinite datum are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (5)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's rulings (b) and (1) of 2026-12-01 as they stand at a NaN (t725-nan-builtin-total-taken): t725 (5) gives an infinite operand what it gives a NaN, no sentence naming a value (an infinite value is no real number, 1541, and no sentence reads the infinities as extended reals), so the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-infinity-declared (kore.k, fTot). native/controls/c4750-floatsup7-exp-infinity-not-total kills it: ex declared function and not total, under rest the conditioned final d where ex(Infinity) is defined; taken, {d}. Killed by value at c4750 (measured 2026-12-04: krust 48414cea98 kcompile of the four-edit scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun, which carries FLOATEVAL, run-controls.sh; answer.ts --expect against this branch's documents: the mutant's end {d} against the conditioned final, kore.k's head equal) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t725-infinity-declared]: fTot(_, fInf(_, _, _)) => hDeclSilent'''
+  replace = '''rule [t725-infinity-declared]: fTot(_, fInf(_, _, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t531-infinity-any-member-taken"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at an infinite datum: the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no entry rules an infinite operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9), kk:t820-float-log-zero (7)) and no sentence states a value there (each names the function's value at a real number, t531 (2), and an infinite value is none, 1541; t820 (3), t725 (5): no sentence reads the infinities as extended reals), so, as at a NaN (t468-any-member-taken-fpart), K declares the four functions and not total (domains.md:1614, 1617-1619), kompile writes no one-value fact for them, and by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-infinity-declared (kore.k, fPart), which then answers hUnnamed whatever the declaration. native/controls/c4751-floatsup7-log-infinity-rest kills it: under rest the conditioned final d where log(Infinity) is defined; taken, {d}. Killed by value at c4751 (measured 2026-12-04: krust 48414cea98 kcompile of the four-edit scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun, which carries FLOATEVAL, run-controls.sh; answer.ts --expect against this branch's documents: the mutant's end {d} against the conditioned final, kore.k's head equal) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hDeclSilent'''
+  replace = '''rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t824-off-domain-any-member-taken"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, asinFloat and acosFloat at a finite binary64 operand outside the function's domain (log at x <= 0, both zeros included; asin and acos at |x| > 1): the application is one Float none names, against the registry's decided default rest: the function has no real value there and no sentence says the application has one or has none (kk:t824-float-log-tan-asin-acos-operands (5), kk:t531-float-log-tan-asin-acos (4), kk:t820-float-log-zero (4), each recorded with no reading), so only the declaration constrains it, function and not total (domains.md:1614, 1618-1619), no one-value fact written: t468's point by kk:t405-hook-attribute reason (14), the residual. The edit is at the rule t824-off-domain-declared (kore.k, fPartAt). native/controls/c4752-floatsup7-log-negative-rest kills it: under rest the conditioned final d where log(-1.0) is defined; taken, {d}. Killed by value at c4752 (measured 2026-12-04: krust 48414cea98 kcompile of the four-edit scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun, which carries FLOATEVAL, run-controls.sh; answer.ts --expect against this branch's documents: the mutant's end {d} against the conditioned final, kore.k's head equal) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t824-off-domain-declared]: fPartAt(false, _, _) => hDeclSilent'''
+  replace = '''rule [t824-off-domain-declared]: fPartAt(false, _, _) => hUnnamed'''
 
 # TOTALFIX4K (2026-12-04): njDisj's bound variables built by Set concatenation again, as before TOTALFIX4 (kore.k, the no-junk form, njDisj).
 [[mutation]]

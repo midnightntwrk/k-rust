@@ -164,6 +164,7 @@ fn right_side_left_owing(
             .collect();
         rhs.retain(|predicate| {
             !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
+                && !implied_by_hook_domain(definition, &known, predicate)
         });
     }
     Ok(rhs)
@@ -2296,10 +2297,51 @@ pub(crate) fn apply_ceil_equation(
     if let Some(condition) = ceil_theory_condition(definition, term) {
         return Some(condition);
     }
+    // A backend hook's domain as its row's entry states it (`builtin::HOST_HOOK_DOMAINS`), where
+    // no ceil equation of the definition states it: exactly the arguments where the condition
+    // holds have a value, so the condition (simplified, as a ceil equation's is) is the
+    // application's definedness beyond its arguments'. A row that states only part of the domain
+    // leaves the `\ceil` opaque here; the facts of an equation's instance discharge it where they
+    // imply that part (`right_side_left_owing`).
+    if let Some(crate::builtin::TableDomain::Exactly(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    {
+        return Some(
+            simplified_ceil_condition(definition, condition)
+                .into_iter()
+                .filter(|predicate| predicate != &Predicate::True)
+                .collect(),
+        );
+    }
     if !definition.irreducible_application_is_defined(term) {
         return None;
     }
     value_production_ceil_equations(definition, term)
+}
+
+/// Whether `obligation`, the opaque `\ceil` of an application whose hook's row states part of its
+/// domain ([`crate::builtin::TableDomain::Includes`]), is implied by `known`: the integer readers
+/// show the row's condition from it (`confluence::conditions::implied_by_integers`). Where the
+/// condition holds the application has a value at defined arguments, and the arguments'
+/// definedness is owed separately by the walk, so the `\ceil` adds nothing there.
+fn implied_by_hook_domain(
+    definition: &BackendDefinition,
+    known: &[Predicate],
+    obligation: &Predicate,
+) -> bool {
+    let Predicate::Ceil(term) = obligation else {
+        return false;
+    };
+    let Some(crate::builtin::TableDomain::Includes(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    else {
+        return false;
+    };
+    crate::confluence::conditions::implied_by_integers(
+        definition,
+        known,
+        &Predicate::And(condition.into()),
+    )
 }
 
 /// The definedness of a symbolic application at an open point, as a symbolic decider states it
@@ -2377,42 +2419,11 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     if !only_builtin_power_ceil_equations(definition, term) {
         return None;
     }
-    let at_least = definition.symbols().values().find(|candidate| {
-        candidate.sort_variables.is_empty()
-            && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.is_computed()
-            && candidate
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly)
-            && matches!(&candidate.attributes.smt,
-                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
-            && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
-    })?;
     // The point is found at every sort the definition gives the integers by its hook
     // (`builtin::power_point`), `SortN` hooked `INT.Int` included, so the region's literals are
-    // the integers at their operand's sort: `\dv{SortInt{}}("0")` beside an exponent of `SortN`
-    // would be a term of another sort, equal to none of the exponent's values.
+    // the integers at their operand's sort (`int_at_least`).
     let integer = |at: &Term, value: &str| definition.domain_value(at.sort(), value).ok();
-    let comparison = Term::application(
-        at_least.clone(),
-        Vec::new(),
-        vec![exponent.clone(), integer(exponent, "0")?],
-    );
-    // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
-    // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
-    // another name states its truth by that sort's own `true`.
-    let comparison_sort = comparison.sort();
-    let boolean = crate::term::DomainKind::Bool;
-    let natural = if definition.has_domain(&comparison_sort, boolean)
-        && !definition.reads_as(&comparison_sort, boolean)
-    {
-        Predicate::Equals(
-            comparison,
-            definition.domain_value(comparison_sort, "true").ok()?,
-        )
-    } else {
-        Predicate::Term(comparison)
-    };
+    let natural = int_at_least(definition, exponent, "0")?;
     let nonzero = match modulus {
         Some(modulus) => Some(Predicate::Not(Arc::new(Predicate::Equals(
             modulus.clone(),
@@ -2473,6 +2484,57 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
         picked,
         unstated,
     })
+}
+
+/// `operand >=Int bound` as a predicate of `definition`: the application of its total `INT.ge`
+/// of `smt-hook` `>=` over the operand's sort to the operand and the integer `bound` at that
+/// sort, required true. `None` where the definition declares no such `INT.ge`, or `bound` is no
+/// integer of the operand's sort.
+///
+/// The literal is the integer at the operand's sort, which may be any sort the definition gives
+/// the integers by its hook (`SortN` hooked `INT.Int` included): `\dv{SortInt{}}("0")` beside an
+/// operand of `SortN` would be a term of another sort, equal to none of the operand's values.
+pub(crate) fn int_at_least(
+    definition: &BackendDefinition,
+    operand: &Term,
+    bound: &str,
+) -> Option<Predicate> {
+    let at_least = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some("INT.ge")
+            && candidate.attributes.is_computed()
+            && candidate
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly)
+            && matches!(&candidate.attributes.smt,
+                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
+            && candidate.argument_sorts == [operand.sort(), operand.sort()]
+    })?;
+    let comparison = Term::application(
+        at_least.clone(),
+        Vec::new(),
+        vec![
+            operand.clone(),
+            definition.domain_value(operand.sort(), bound).ok()?,
+        ],
+    );
+    // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
+    // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
+    // another name states its truth by that sort's own `true`.
+    let comparison_sort = comparison.sort();
+    let boolean = crate::term::DomainKind::Bool;
+    Some(
+        if definition.has_domain(&comparison_sort, boolean)
+            && !definition.reads_as(&comparison_sort, boolean)
+        {
+            Predicate::Equals(
+                comparison,
+                definition.domain_value(comparison_sort, "true").ok()?,
+            )
+        } else {
+            Predicate::Term(comparison)
+        },
+    )
 }
 
 /// The definedness of `term`, a symbolic application at an open point ([`open_region`]), that
@@ -5336,6 +5398,174 @@ mod tests {
         let definition =
             BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
         for (head, _, _, _, gives, why) in cases {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            assert_eq!(definition.equation_gives_a_value(rule), gives, "{head}");
+            let reported = match definition.equation_value_not_shown(rule) {
+                None => "-".to_owned(),
+                Some(ValueNotShown::Owed(owed)) => owed
+                    .iter()
+                    .map(|owed| {
+                        let (symbol, hook) = owed.owed_by.clone().unwrap_or_default();
+                        format!(
+                            "owed {symbol} {} {}",
+                            hook.unwrap_or_default(),
+                            owed.requires.name()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                Some(other) => other.name().to_owned(),
+            };
+            assert_eq!(reported, why, "{head}");
+        }
+    }
+
+    /// The backend hooks' domains (`builtin::HOST_HOOK_DOMAINS`) at symbols no ceil equation
+    /// speaks of: `INT.tdiv`, `INT.shl`, the comparison `FLOAT.eq` and `FLOAT.min`, which has no
+    /// row, over the hooked sorts, with the total comparisons the conditions are read by.
+    const HOOK_DOMAIN_TEXT: &str = r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+                hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
+                hooked-symbol shlInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.shl")]
+                hooked-symbol eqFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
+                    [function{}(), hook{}("FLOAT.eq")]
+                hooked-symbol minFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
+                    [function{}(), hook{}("FLOAT.min")]
+                hooked-symbol gtInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+                hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                $EXTRA
+            endmodule []"#;
+
+    /// An equation `head(X, Y) = rhs` of a `total` head with arguments of `argument` and result of
+    /// `result`, under `requires` (`\top{R}()` for none), with no `ensures`.
+    fn sorted_equation(
+        head: &str,
+        argument: &str,
+        result: &str,
+        requires: &str,
+        rhs: &str,
+    ) -> String {
+        format!(
+            r#"symbol {head}{{}}({argument}{{}}, {argument}{{}}) : {result}{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{{argument}{{}}, R}}(X0:{argument}{{}}, X:{argument}{{}}),
+                        \and{{R}}(\in{{{argument}{{}}, R}}(Y0:{argument}{{}}, Y:{argument}{{}}), \top{{R}}()))),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(X0:{argument}{{}}, Y0:{argument}{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [label{{}}("{head}-eq")]"#
+        )
+    }
+
+    /// A backend hook's row is read by the existence walk where no ceil equation states the
+    /// domain. `X /Int Y` owes `Y =/=Int 0` (kk:t31-int-division), which `requires Y =/=Int 0`
+    /// states and `requires Y >Int 0` implies by the integer readers; with no `requires`, or under
+    /// `Y >=Int 0`, which admits 0, it stays owed, named by the division. At a literal divisor the
+    /// condition is decided: `X /Int 2` owes nothing. `X <<Int Y` owes `Y >=Int 0`
+    /// (kk:t200-int-shift-log2), shown under `requires Y >Int 0` and owed with none. The Float
+    /// comparison `X ==Float Y` owes nothing (kk:t144-float-comparisons, a Bool under both
+    /// readings), where `minFloat(X, Y)`, which differs only in its hook, one no settled entry
+    /// gives a domain, stays owed.
+    #[test]
+    fn a_backend_hooks_domain_row_is_read_by_the_existence_walk() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let ne = holds(&format!("neInt{{}}(Y:SortInt{{}}, {zero})"));
+        let gt = holds(&format!("gtInt{{}}(Y:SortInt{{}}, {zero})"));
+        let ge = holds(&format!("geInt{{}}(Y:SortInt{{}}, {zero})"));
+        let top = r"\top{R}()".to_owned();
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let shift = "shlInt{}(X:SortInt{}, Y:SortInt{})";
+        let int =
+            |head: &'static str, requires: &str, rhs: &str, gives: bool, why: &'static str| {
+                (
+                    head,
+                    sorted_equation(head, "SortInt", "SortInt", requires, rhs),
+                    gives,
+                    why,
+                )
+            };
+        let cases = [
+            int("qa", &ne, quotient, true, "-"),
+            int("qb", &gt, quotient, true, "-"),
+            int(
+                "qc",
+                &top,
+                quotient,
+                false,
+                "owed divInt INT.tdiv no-requires",
+            ),
+            int(
+                "qd",
+                &ge,
+                quotient,
+                false,
+                "owed divInt INT.tdiv requires-does-not-imply",
+            ),
+            int(
+                "qe",
+                &top,
+                r#"divInt{}(X:SortInt{}, \dv{SortInt{}}("2"))"#,
+                true,
+                "-",
+            ),
+            int("sa", &gt, shift, true, "-"),
+            int("sb", &top, shift, false, "owed shlInt INT.shl no-requires"),
+            (
+                "fa",
+                sorted_equation(
+                    "fa",
+                    "SortFloat",
+                    "SortBool",
+                    &top,
+                    "eqFloat{}(X:SortFloat{}, Y:SortFloat{})",
+                ),
+                true,
+                "-",
+            ),
+            (
+                "fb",
+                sorted_equation(
+                    "fb",
+                    "SortFloat",
+                    "SortFloat",
+                    &top,
+                    "minFloat{}(X:SortFloat{}, Y:SortFloat{})",
+                ),
+                false,
+                "owed minFloat FLOAT.min no-requires",
+            ),
+        ];
+        let equations = cases
+            .iter()
+            .map(|(_, equation, _, _)| equation.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &equations);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        for (head, _, gives, why) in cases {
             let rule = definition
                 .function_theory()
                 .values()

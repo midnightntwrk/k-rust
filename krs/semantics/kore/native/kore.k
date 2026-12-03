@@ -13061,45 +13061,65 @@ module KORE-NATIVE
   //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
   //     operands again, and the combination is made under each; two forks keep the first, and
   //     the other is met again in each branch;
-  //   - an unsupported answer beside anything else but the case below is unsupported: the other
-  //     operand's answer, open or no model, may not stand where a construct is not read (beside an
-  //     open: ruled);
+  //   - an unsupported answer beside anything else but a settled no model (below) is unsupported:
+  //     the other operand's answer, open or the interim no model (evNoModel), may not stand where a
+  //     construct is not read (beside an open: ruled);
   //     two unsupported give one ticket, either being true, by worse's order (section 4,
   //     ticketBefore: a construct's ticket before a missing fact's, then the lesser String;
   //     CTORPREM2), so the result is one whatever the order;
-  //   - but a no model that rests on the text alone beside an unsupported answer is that no model
-  //     (WORSEEV, k-rust-a8's principle of 2026-11-30): where no reading of any point gives the
-  //     text a model, no reading of the construct the ticket names gives it one, and the theory
-  //     has none whatever that construct means (a theory with no model has no final configuration
-  //     in any model, kk:t340-hook-eq-values [ruling] (6)). Which no models rest on the text alone
-  //     is noModelByText's (below); every other no model beside a ticket keeps the ticket, since
-  //     whether the text has a model may then depend on the point the ticket leaves unread;
+  //   - a settled no model (evNoModelAt(Ids)) beside any answer but a fork is that no model, and
+  //     two settled no models give the union of their ids, whatever entries they name
+  //     (WORSEUNION2, k-rust-a8's ruling of 2026-12-04): each no-model derivation met is a reason
+  //     the text has no model under the readings Sg the run is under, and a ticket beside it says
+  //     only that a construct is not read, which gives the theory no model it lacks. So a ticket
+  //     never takes ids away, and the end is the no model with every id met, under Sg as recorded
+  //     (endOfEv, the fork's ends). Before WORSEUNION2 a settled no model ranked 4 unless one of
+  //     its ids rested on the text alone (noModelByText, 6; WORSEEV, k-rust-a8's principle of
+  //     2026-11-30), so a ticket (5) between two no models of rank 4 and 6 took the first one's
+  //     ids or kept them by the order of the walk: rank 4, a ticket, then 6 gave the 6 alone, and
+  //     rank 4 with 6, then a ticket, gave both (OLDBR on kdworseunion; the AUDIT13 rank drop);
   //   - no model beside an open is no model: each operand is evaluated under the same readings
   //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
   //     theory has no model there under each of them; a settled no-model (nomodel(Ids)) before the
-  //     interim, a no model on the text alone before one that is not, and two others of one rank
-  //     the union of their ids (NOMODELSET: an end's no model is the Set of the settled entries
-  //     that rule it, and both operands' entries rule a no model the run reaches; before NOMODELSET
-  //     the lesser of two ids, a choice no ruling made; no run on main met two different ids of one
-  //     rank, so the change moved no answer);
+  //     interim one (evNoModel, no id, which ends as a ticket, noModelEnd; NOMODELSET: an end's no
+  //     model is the Set of the settled entries that rule it, and both operands' entries rule a no
+  //     model the run reaches);
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
+  // Why the order of the walk cannot change the end. Read the answers met as a pair (Ids, t): Ids
+  // the Set of settled no-model ids met, t the worst of the other answers (a fork 7, a ticket 5,
+  // the interim no model 4, an open 2, an unwritable value 1), and the end nomodel(Ids) where Ids is
+  // not empty, else t. The union is a join, the worst ticket is a max of ranks with each rank's ties
+  // joined (ticketBefore's least, the union of opens, unwritableBefore's least), and a product of
+  // joins is a join; the end ignores t once Ids is not empty, and the union of a non-empty Set is
+  // not empty, so evNoModelAt(Ids) stands for every (Ids, t) with Ids non-empty and worseEv computes
+  // the product's join on these representatives. A fork is above all of it (the run forks and meets
+  // the rest again under each reading). Not a join, and outside the pair: two forks, two answers of
+  // rank 1 that are not both unwritable, and two of rank 0, which keep the first (the owise rule).
   // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
   // caller of worseEv (the conjuncts of a premise, jAnd; the disjuncts of a right side, unionEv; an
   // application's arguments, consArg; the members at a number, meetEv; the equalities, against;
-  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes the
-  // text-only no model first: it holds of the whole theory, so it holds whichever operand, branch
-  // or class met it, and whatever the others answer.
+  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes a
+  // settled no model first: it holds of the whole theory under Sg, so it holds whichever operand,
+  // branch or class met it, and whatever the others answer.
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
-  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Ids:Set)) => #if noModelByText(Ids) #then 6 #else 4 #fi
+  // Every settled no model ranks 6, above every ticket and below a fork (WORSEUNION2, above), so two
+  // of them always meet at one rank and [nomodel-same-rank-union] takes the union of their ids.
+  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(_:Set)) => 6
   rule evRank(_) => 0 [owise]
+  // Read by no rule since WORSEUNION2 (evRank no longer asks it; every settled no model ranks 6).
+  // It stays as the record of which ids rest on the text alone, and so that the mutations
+  // worseunion2-text-rank-first and worseev-t12-text-alone-taken (native/MUTATIONS.toml) still apply.
   // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
   // (WORSEEV): decided under every reading of every point, from the written sentences and settled
   // entries only. The entry being settled is not enough: the producer must read no decided default
-  // and no fact whose source may be one. kore.k's producers of evNoModelAt, by case:
+  // and no fact whose source may be one. Before WORSEUNION2 a no model not on the text alone ranked
+  // 4 and the ticket beside it stood ("the ticket stood" below); since WORSEUNION2 each ranks 6 and
+  // stands beside a ticket, and the cases below are the record alone. kore.k's producers of
+  // evNoModelAt, by case:
   //   - kk:t340-hook-eq-values (rule [t340-hook-eq-false-no-model], section 11): a written sentence
   //     about a BOOL hook or (HOOKEQ1) a total INT hook at its library signature, false of the hook's
   //     values at one valuation of its Bool variables, Int literals read by t405 [ruling.kore] (3)
@@ -13114,24 +13134,27 @@ module KORE-NATIVE
   //     injectivity-unless-equated, kk:t400-ctor-functional's one-value, among others), and the
   //     facts do not carry their source; the equations' value rests too on the walk's order
   //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
-  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
-  //     stands (rule [worseev-other-id-not-text]).
+  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: not on the
+  //     text alone (rule [worseev-other-id-not-text]; the ticket stood).
   //     The same id at a tie (rule [t836-apart-tie-no-model], section 6): the members' values
-  //     judged apart over the facts, as above: the ticket stands.
+  //     judged apart over the facts, as above: not on the text alone.
   //     The same id at an empty value (rules [t836-empty-tie-no-model] and
   //     [t836-empty-beside-written-one-value], section 6, emptyAt): read from the written one-value
-  //     sentences and the right sides' forms, but on the walk's order and numbers as above: the
-  //     ticket stands (rank 4).
+  //     sentences and the right sides' forms, but on the walk's order and numbers as above: not on
+  //     the text alone (rank 4 before WORSEUNION2).
   //   - kk:t210-eq-several-owise (rule [t210-owise-tie-no-model], section 6): two owise equations'
-  //     values judged apart over the facts, as t836's are: the ticket stands.
+  //     values judged apart over the facts, as t836's are: not on the text alone. These equation
+  //     forms are found only where the run applies the symbol: no check of wholeNoModel reads them
+  //     (WORSEUNION3; native/controls/c4820-worseunion2-ticket-then-nomodels meets them beside a
+  //     ticket in the run).
   //   - evOfEnd(noModelEndAt(Ids)) (classesAt, section 7): a fork whose every class ended in a
   //     settled no model, Ids the union of the classes' ids; each id is its own case.
   // A Set of ids rests on the text alone where one of its ids does (textAloneIds): that id's no
   // model holds of the whole theory, whatever the others' rest on. The ids that do are listed in
   // textAloneIds, so that no rule takes an element out of the Set.
   // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
-  // case, settled), reads the facts as t836's does and has no id: kore.k cannot tell, and the ticket
-  // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
+  // case, settled), reads the facts as t836's does and has no id: it ends as a ticket (noModelEnd),
+  // and an unsupported answer beside it stands (its rank, 4, below 5). nomodel(kk:t100-ctor-unit) and
   // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
   // modelOf and wholeNoModel: unitNoModel, t770NoModel) and never meet worseEv.
   syntax Bool ::= noModelByText(Set) [function, total, symbol(noModelByText)]
@@ -13188,9 +13211,12 @@ module KORE-NATIVE
   rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
   // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the union of their
   // ids (NOMODELSET: an end's no model is the Set of the settled entries that rule it, and both
-  // operands' entries rule a no model the run reaches), and a settled one beside the interim one
-  // (evNoModel, rank 4), the settled one, named over unnamed, where it ranks 4 too; of two ranks
-  // the rank rules above decide, the one on the text alone. The guards compare the ranks
+  // operands' entries rule a no model the run reaches), which since WORSEUNION2 is every pair of
+  // settled ones (all rank 6); and a settled one beside the interim one (evNoModel), the settled
+  // one, named over unnamed: since WORSEUNION2 by the rank rules (6 over 4), so the two
+  // named-over-unnamed rules below apply nowhere; they state the same result at one rank, and keep
+  // the mutation worseunion2-text-rank-first faithful to main before WORSEUNION2, where a settled
+  // no model could rank 4 beside evNoModel. The guards compare the ranks
   // themselves, so each is the rank rules' complement: evRank(E1) ==Int evRank(E2) where they
   // require >Int or <Int, the union rule's written as both negated (CRITPAIR8, above). (==Bool
   // binds looser than andBool: a test of one rank written
@@ -17625,6 +17651,20 @@ module KORE-NATIVE
                 | "hNoValueDecided" [symbol(hNoValueDecided)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
+  // TOTALFIX7 (a8 2026-12-04): h2Value is declared partial, not total, and that is its meaning: at h2In
+  // it applies its hook's host operation, which has no value off the hook's domain (A /Int 0), and
+  // nothing in h2Value's own arguments says the list is inside it. Its callers establish the domain:
+  // every hookValue row writes h2Value(xDom(L), H, L), the predicate taken at the very list it
+  // passes, and each predicate is built to answer h2In only inside the domain its entry rules (the
+  // domains listed above, and each family's own; argued there by construction, not re-verified by
+  // TOTALFIX7). So hookValue, declared total, is defined wherever it is called, and no ticket is owed
+  // at h2Value; an [owise] cannot help, since an h2In row matches every list of its shape. bMIntAt is
+  // the one caller that passes an HDom it did not take at the list: its owise passes any HDom but
+  // h2In (whose answer is bMIntCall's), and h2Value is defined by its own rules at each of those but
+  // h2From(J, h2In), which re-enters an h2In row at a list no predicate took. Only findDom builds
+  // h2From (STRING.find), and bIntDom never answers it, but that is a caller's argument: bMIntAt's
+  // partiality at h2From was real, and H2DOM (a8 2026-12-04, ruling 3) tickets it there
+  // (bMIntAt's h2From rule, KK-WAVE0-S2-UNBUILT), so bMIntAt passes h2Value no h2From.
   syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
@@ -17717,9 +17757,18 @@ module KORE-NATIVE
   rule mintLitOf(intVal(V), D) => mintIn(String2Int(D), V) requires D =/=String "" andBool digitsOnly(D)
   rule mintLitOf(_, _) => dvLitNone [owise]
   // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
-  rule mintIn(N, V) => dvLitMInt(N, V) requires V >=Int 0 andBool 2 *Int V <Int 2 ^Int N
+  rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
   // mint-literal-out-of-range's pick, out of range under some reading: kk:t427-mint-literal-width#residue.
-  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires N >=Int 0 andBool notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): a width below 0.
+  // MInt{N}'s values are the machine integers of N bits (t427 (1)), and below 0 bits there are none:
+  // no format, so no machine integer, no range and no residue modulo 2^N (2^N being no integer there).
+  // The two rules above read 2^N and stop at N >= 0 (a width of 0 keeps its value, 2^0 = 1); below
+  // it the answer is a named ticket, never a literal. DvLit carries one (dvLitTicket), and the one
+  // that fits is KK-WAVE0-S2-UNBUILT (ticketUnbuilt): a case no rule builds, kept so the function is
+  // total. No text reaches the rule, so no mutant: mintIn's one caller, mintLitOf, passes the width
+  // String2Int(D) of digits alone (digitsOnly(D)), which is never below 0.
+  rule mintIn(N, _) => dvLitTicket(ticketUnbuilt()) requires N <Int 0
   syntax KorePattern ::= mintDv(KoreSort, Int, Int) [function, total, symbol(mintDv)]
   rule mintDv(R:KoreSort, N, U) => \dv { R } ( koreString("\"" +String Int2String(U) +String "p" +String Int2String(N) +String "\"") )
   syntax Bool ::= widthsPart(DvLit, DvLit) [function, total, symbol(widthsPart)]
@@ -18138,8 +18187,13 @@ module KORE-NATIVE
   rule mintAt8("MINT.shl", A, B)  => hMInt(8, MInt2Unsigned(A <<MInt B))
   rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))
   rule mintAt8("MINT.lshr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))
-  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  // CRITMINT (2026-12-04): each width's signed div/rem value rules also state MInt2Unsigned(B) =/=Int 0,
+  // which their MInt2Signed(B) >Int 0 already implies (B's signed reading is 0 exactly where its
+  // unsigned reading is). Written out, it is the negation of the zero-divisor rule's literal
+  // MInt2Unsigned(B) ==Int 0, so the critical-pair check refutes the overlap as written (as CRITPAIR8
+  // wrote worseEv's guards); the check does not relate the two readings of one MInt.
+  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt8(H, A, B) => mintDivZero(H, 8, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt8(_, _, _) => hNone [owise]
@@ -18174,8 +18228,8 @@ module KORE-NATIVE
   rule mintAt64("MINT.shl", A, B)  => hMInt(64, MInt2Unsigned(A <<MInt B))
   rule mintAt64("MINT.ashr", A, B) => hMInt(64, MInt2Unsigned(A >>aMInt B))
   rule mintAt64("MINT.lshr", A, B) => hMInt(64, MInt2Unsigned(A >>lMInt B))
-  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt64(H, A, B) => mintDivZero(H, 64, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt64(_, _, _) => hNone [owise]
@@ -18210,8 +18264,8 @@ module KORE-NATIVE
   rule mintAt256("MINT.shl", A, B)  => hMInt(256, MInt2Unsigned(A <<MInt B))
   rule mintAt256("MINT.ashr", A, B) => hMInt(256, MInt2Unsigned(A >>aMInt B))
   rule mintAt256("MINT.lshr", A, B) => hMInt(256, MInt2Unsigned(A >>lMInt B))
-  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt256(H, A, B) => mintDivZero(H, 256, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt256(_, _, _) => hNone [owise]
@@ -18247,8 +18301,8 @@ module KORE-NATIVE
   rule mintAt13("MINT.smin", A, B) => hMInt(13, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt13("MINT.umax", A, B) => hMInt(13, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt13("MINT.umin", A, B) => hMInt(13, MInt2Unsigned(uMinMInt(A, B)))
-  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
-  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Unsigned(B) =/=Int 0 andBool MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
   rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt13(H, A, B) => mintDivZero(H, 13, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt13(_, _, _) => hNone [owise]
@@ -21354,6 +21408,16 @@ module KORE-NATIVE
   rule bMInt(_, L) => hTicket(ticketMIntWidth()) requires size(mintWidths(L)) >Int 1
   rule bMInt(H, L) => bMIntAt(H, bIntDom(bIntOf(H), mintInts(L)), L) requires size(mintWidths(L)) <=Int 1
   rule bMIntAt(H, h2In, L) => bMIntCall(H, L)
+  // H2DOM (k-rust-a8, 2026-12-04, ruling 3): an h2From answer is ticketed here, never passed to
+  // h2Value. h2Value reads h2From(J, D) as D at the list with its third item replaced by hInt(J), so
+  // at D = h2In (or another h2From around it) it would apply an Int variant's host operation at a
+  // list no predicate took, which may lie off that operation's domain. h2From states an index that
+  // moves (STRING.find's t184), which no BYTES MInt variant has: bIntDom answers bGetDom, bUpdateDom,
+  // bSubstrDom, replaceAtDom, padDom or h2Open, and none of those (nor their helpers) builds h2From.
+  // So no program reaches this rule, and it carries no mutant; it keeps bMIntAt from re-entering an
+  // h2In row by construction rather than by that caller's argument. The ticket is the unbuilt case's
+  // (KK-WAVE0-S2-UNBUILT), as at mintIn.
+  rule bMIntAt(_, h2From(_, _), _) => hTicket(ticketUnbuilt())
   rule bMIntAt(H, D, L) => h2Value(D, bIntOf(H), mintInts(L)) [owise]
   rule mintWidths(.List) => .Set
   rule mintWidths(ListItem(hMInt(N, _)) L) => SetItem(N) |Set mintWidths(L)
@@ -27318,6 +27382,19 @@ module KORE-NATIVE
                 | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
+    requires precisionFloat(X) >=Int 1 andBool exponentBitsFloat(X) >=Int 1 andBool precisionFloat(Y) >=Int 1 andBool exponentBitsFloat(Y) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): an operand of a
+  // format with a field of 0 or less (b). The exact result is built from each operand's least bit
+  // (fExactOf, fUlpOf), whose formula has a value at fields >= 1 alone, and no reading states the data
+  // of such a format (kk:t442-float-nonpositive-format-field (5); kk:t90-float-literal-forms's
+  // productions admit p0x0 and name no datum of it), nor at two formats a one-format value t145's
+  // some-value could stand on; so the answer is the reader's ticket for that format's literal (fFmtTk),
+  // never a value, and fUlpOf is not reached there. No text reaches the rule, so no mutant: fVal holds
+  // only what the literal reader builds after fFmtTk sends every field below 2 to a ticket, a hook's
+  // Float result reaches another hook only as floatDv's \dv read back by that reader, and Int2Float,
+  // roundFloat, maxValueFloat and minValueFloat answer no value at a field of 0 or less (fField).
+  rule fArith(_, fVal(X), fVal(Y)) => hTicket(ticketFloatForm())
+    requires precisionFloat(X) <Int 1 orBool exponentBitsFloat(X) <Int 1 orBool precisionFloat(Y) <Int 1 orBool exponentBitsFloat(Y) <Int 1
   rule fArith(_, A, B) => fArithNan(fNaNOne(A, B), A, B) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
   // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's
@@ -27428,9 +27505,21 @@ module KORE-NATIVE
               | fExactBy(FOp, Int, Int, Int, Int)     [function, total, symbol(fExactBy)]   // X's I and U, Y's
   syntax Int ::= fUlpOf(Float)      [function, total, symbol(fUlpOf)]
                | fSigAt(Float, Int) [function, total, symbol(fSigAt)]
+  // TOTALFIX6 (a8 via e1's HOOKDOMAIN measure, 2026-12-04): fUlpOf's formula has a value at fields
+  // >= 1 alone (2^(M-1), fMinE, fE2's fPow2), and that a Float's fields are >= 1 is no fact: under
+  // kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms's productions a field of
+  // 0 may name a format, whose data no sentence states. fUlpOf is an Int and carries no ticket, so (b)
+  // by the declaration: the equation keeps its formula's own domain, and at a field of 0 or less the
+  // value is the one integer fUlpOf's `total` states and no sentence names (as TOTALFIX2 left fEmax
+  // and fMinE). Its callers (fExactOf, fRndPast, fRootBy, fRootCmp, fRemExactBy, fRemTieBy, fRemTwice,
+  // fPowDatum, fFmtEBy) test no field themselves; the HVal heads they are reached from do, and ticket
+  // first (ticketFloatForm): fArith, fRnd, fRoot and fGap (TOTALFIX7) and fFmtHexBy (TOTALFIX6), so
+  // that unnamed integer is never read into a value. Every Float a text gives has fields >= 2
+  // (fFmtTk), so no value moves.
   rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
                                precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
                            fMinE(precisionFloat(F), exponentBitsFloat(F)))
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
   rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F))
                        #else fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F)) #fi
   rule fExactOf(Op, X, Y) => fExactAt(Op, X, fUlpOf(X), Y, fUlpOf(Y))
@@ -27496,6 +27585,12 @@ module KORE-NATIVE
                  >=Int 2 -Int 2 ^Int (exponentBitsFloat(F) -Int 1),
                fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
                exponentBitsFloat(F))
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX6: a nonzero datum at a field of 0 or less (b): such a format is named under no decided
+  // reading (t442's no-value, t90's prose-form) and its data's exponent under none (t90's productions
+  // admit p0x0 and state no datum of it), so the answer is the point the reader's own ticket for that
+  // format's literal names (fFmtTk), never a value; t728's emin and e are stated only from M >= 1.
+  rule fExpoBy(false, F) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
   // A subnormal datum (FLOATSUP, 2026-12-03): nonzero, its leading bit below the normal range. Under
   // t728's decided exponent the value is the exponent the representation records, and the
@@ -27575,8 +27670,16 @@ module KORE-NATIVE
   syntax HVal ::= fFmtHexBy(Bool, Float, String)       [function, total, symbol(fFmtHexBy)]   // "%Ra" or "%RA", F, the format
                 | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // F is nonzero, F, K, the format
   rule fFmtHexBy(false, F, S) => fFmtEBy(S ==String "%Re" orBool S ==String "%RE", F, S)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
   rule fFmtHexBy(true, F, S)
     => fFmtHexAt(F =/=Float 0.0, F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX6: a datum at a field of 0 or less, at every conversion (b): the digits of a, A, e and E
+  // are written from the format's own precision and exponent range (t472's own-precision, fE2,
+  // fUlpOf), which no reading states at such a format (t442 (5); t90's productions name it and no
+  // datum of it), so the answer is the reader's ticket for that format's literal (fFmtTk), and no
+  // string is written from fUlpOf's unnamed integer there.
+  rule fFmtHexBy(_, F, _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
   rule [t808-floatformat-hex-zero]: fFmtHexAt(false, F, _, S) => hStr(fFmtSign(F, 0) +String #if S ==String "%RA" #then "0X0P+0" #else "0x0p+0" #fi)
   // T472PREC (2026-11-30): Float2String(F, "%Re") and Float2String(F, "%RE") at a number F, one
@@ -27764,10 +27867,10 @@ module KORE-NATIVE
   rule hookValue("FLOAT.cos", ListItem(hFl(D)))  => fTot(fxCos, D)
   rule hookValue("FLOAT.sin", ListItem(hFl(D)))  => fTot(fxSin, D)
   rule hookValue("FLOAT.atan", ListItem(hFl(D))) => fTot(fxAtan, D)
-  rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPart(1.0, D)
-  rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPart(1.0, D)
-  rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPart(0.0, D)
-  rule hookValue("FLOAT.asin", ListItem(hFl(D))) => fPart(0.0, D)
+  rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPartOf(fxLog, D)
+  rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPartOf(fxAcos, D)
+  rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPartOf(fxTan, D)
+  rule hookValue("FLOAT.asin", ListItem(hFl(D))) => fPartOf(fxAsin, D)
   rule hookValue("FLOAT.atan2", ListItem(hFl(A)) ListItem(hFl(B))) => fAtan2(A, B)
   rule hookValue("STRING.float2string", ListItem(hFl(D))) => fF2s(D)
   rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
@@ -27835,7 +27938,17 @@ module KORE-NATIVE
   rule fNearBy(true, R) => hFloat(R)
   rule fNearBy(false, _) => hTicket(ticketFloatPointUnread())
   rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent
-  rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  // FLOATSUP7: at an infinite datum t725 (5) states what it states at a NaN: the sentences compute a
+  // function of a real number and an infinite value is none (domains.md:1541); that e^x at an
+  // infinite x is an infinity or a zero reads the infinities as extended reals, which no sentence
+  // writes. So no sentence names a value there, under both readings of (4)'s point (nearest-even
+  // rounds a real value, and there is none), and the text's own declaration decides, as at a NaN:
+  // hDeclSilent (rule t725-infinity-declared), every format, a declaration reading needing no format
+  // premise. fInf is the datum a token Infinity names under kk:t144-float-comparisons's decided ends
+  // (registry parameter float-infinity-token-order; t725 (5) leaves which value a token names to
+  // t144 and rules the infinite datum whichever token names it). Alternative: the unnamed
+  // application whatever the text declares (t725-infinity-builtin-total-taken).
+  rule [t725-infinity-declared]: fTot(_, fInf(_, _, _)) => hDeclSilent
   rule fTot(_, fSome(T)) => hTicket(T)
   rule fTot(_, fMaybe(T)) => hTicket(T)
   // logFloat, tanFloat, asinFloat and acosFloat, not total (1614, 1617-1619), by
@@ -27843,14 +27956,37 @@ module KORE-NATIVE
   // asin at a zero (the real 0, which both zeros have: the entry's 0.0 names a zero of value 0 under
   // every reading of kk:t290-float-literal-neg-zero), a zero of binary64 whose sign no sentence names
   // (its (3); rule t531-zero-sign-unnamed). Its other points are silences at listed arguments or not
-  // ruled (its (4), (6)), not read yet: ticketFloatPointUnread, or the literal's own ticket. Among them
-  // the operands where the real value exists and is no datum (logFloat(2.0)):
-  // kk:t824-float-log-tan-asin-acos-operands's point, decided nearest-even (registry parameter
-  // float-transcendental-rounding), the nearest datum, which kore.k does not compute (krust evaluates
-  // none of the four, NOT_EVALUATED, and no rule computes them in K): the ticket. expFloat, sinFloat,
-  // cosFloat and atanFloat at a finite nonzero binary64 operand (t725-nonzero-nearest-even, above) and
-  // atan2Float at an irrational angle of binary64 (t532-irrational-angle-nearest-even, below) reach
-  // the datum since FLOATSUP, the host evaluating those five.
+  // ruled (its (4), (6)), which kk:t824-float-log-tan-asin-acos-operands and kk:t820-float-log-zero
+  // split at the other finite operands of binary64 (FLOATSUP7; fPartOf below knows the hook, which
+  // fPart(A, D) cannot: log and acos share A):
+  //   The second kind (t824 (4)): the real value exists and is irrational, no datum (logFloat(2.0);
+  // log at x > 0, x =/= 1; tan at every finite x =/= 0; asin at 0 < |x| <= 1; acos at -1 <= x < 1):
+  // t824's point, decided nearest-even (registry parameter float-transcendental-rounding), the datum
+  // nearest the real value, which kore.k takes from the host's logFloat, tanFloat, asinFloat or
+  // acosFloat (rule t824-irrational-nearest-even), as t725-nonzero-nearest-even takes expFloat's: the
+  // host computes that datum (krust since FLOATEVAL, 820506ca93; an older host leaves it uncomputed).
+  // fNear keeps it only where it is a normal number of binary64 (tan and asin at a subnormal operand
+  // meet the subnormal data: the ticket). lxHost's rules carry each function's domain, so the host is
+  // asked only where the real value exists. Alternative: t824's unnamed-or-none, the residual
+  // (t824-unnamed-or-none-taken).
+  //   The third kind (t824 (5), t820 (4), t531 (4)): no real value, log at x <= 0 (both zeros, whose
+  // value is 0, t820 (2)), asin and acos at |x| > 1. The sentences compute the function outside its
+  // domain and say nothing of what that gives, and no sentence says the application has a value or
+  // has none: only the declaration constrains it, as at a NaN (FLOATNAN, below): hDeclSilent (rule
+  // t824-off-domain-declared). Alternative: the unnamed application whatever the text declares
+  // (t824-off-domain-any-member-taken).
+  //   An infinite datum (rule t531-infinity-declared). No entry rules it (t531 (6), t824 (9), t820
+  // (7) list it as not ruled), and no sentence states a value there: each sentence names the
+  // function's value at a real number (t531 (2)), and an infinite value is none (1541); reading log
+  // at Infinity as Infinity reads the infinities as extended reals, which no sentence writes (t820
+  // (3), t725 (5)). So the point is a silence of the kind FLOATNAN reads at a NaN, and the
+  // declaration decides: hDeclSilent, every format. fInf is the datum a token names under
+  // kk:t144-float-comparisons's decided ends, as at fTot. Alternative: the unnamed application
+  // whatever the text declares (t531-infinity-any-member-taken).
+  //   Operands of another format than binary64 stay ticketFloatPointUnread (t531 (6), t824 (9)).
+  // expFloat, sinFloat, cosFloat and atanFloat at a finite nonzero binary64 operand
+  // (t725-nonzero-nearest-even, above) and atan2Float at an irrational angle of binary64
+  // (t532-irrational-angle-nearest-even, below) reach the datum since FLOATSUP.
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states a value (t531
   // (6) lists a NaN operand as not ruled; kk:t824-float-log-tan-asin-acos-operands (9) likewise), so
   // only the declaration constrains the application: rule t531-nan-declared answers hDeclSilent, which
@@ -27863,9 +27999,31 @@ module KORE-NATIVE
   rule [t531-zero-sign-unnamed]: fPart(A, fVal(F)) => hZeroAny(53, 11) requires fB64(F) andBool F ==Float A
   rule fPart(A, fVal(F)) => hTicket(ticketFloatPointUnread()) requires notBool (fB64(F) andBool F ==Float A)
   rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hDeclSilent
-  rule fPart(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hDeclSilent
   rule fPart(_, fSome(T)) => hTicket(T)
   rule fPart(_, fMaybe(T)) => hTicket(T)
+  syntax LxOp ::= "fxLog" [symbol(fxLog)] | "fxTan" [symbol(fxTan)] | "fxAsin" [symbol(fxAsin)] | "fxAcos" [symbol(fxAcos)]
+  syntax HVal ::= fPartOf(LxOp, FDat)        [function, total, symbol(fPartOf)]   // the hook, the operand
+                | fPartAt(Bool, LxOp, Float) [function, total, symbol(fPartAt)]   // the real value exists, the hook, a binary64 operand whose real value is not 0
+  syntax Float ::= lxZero(LxOp)              [function, total, symbol(lxZero)]    // the operand of value 0's image
+                 | lxHost(LxOp, Float)       [function, symbol(lxHost)]           // the host's datum, at an operand in the domain only
+  syntax Bool ::= lxIn(LxOp, Float)          [function, total, symbol(lxIn)]      // the function has a real value at the operand
+  rule lxZero(fxLog) => 1.0
+  rule lxZero(fxAcos) => 1.0
+  rule lxZero(fxTan) => 0.0
+  rule lxZero(fxAsin) => 0.0
+  rule lxIn(fxLog, F) => F >Float 0.0
+  rule lxIn(fxTan, _) => true
+  rule lxIn(fxAsin, F) => absFloat(F) <=Float 1.0
+  rule lxIn(fxAcos, F) => absFloat(F) <=Float 1.0
+  rule fPartOf(X, fVal(F)) => fPartAt(lxIn(X, F), X, F) requires fB64(F) andBool F =/=Float lxZero(X)
+  rule fPartOf(X, D) => fPart(lxZero(X), D) [owise]
+  rule [t824-irrational-nearest-even]: fPartAt(true, X, F) => fNear(lxHost(X, F))
+  rule [t824-off-domain-declared]: fPartAt(false, _, _) => hDeclSilent
+  rule lxHost(fxLog, F) => logFloat(F) requires lxIn(fxLog, F)
+  rule lxHost(fxTan, F) => tanFloat(F) requires lxIn(fxTan, F)
+  rule lxHost(fxAsin, F) => asinFloat(F) requires lxIn(fxAsin, F)
+  rule lxHost(fxAcos, F) => acosFloat(F) requires lxIn(fxAcos, F)
   // atan2Float, not total (1621): kk:t532-float-atan2's open point, which float is the ordinate,
   // decided ordinate-first (registry parameter atan2-argument-order): atan2Float(Y, X) is the angle of
   // the point (X, Y), at operands not negative (rule t532-ordinate-first; fAtan2Pt takes the ordinate
@@ -28110,6 +28268,15 @@ module KORE-NATIVE
   // n = floor(I / 2^-U) + 1 in magnitude, tested by fOverQ. truncFloat's integer lies between 0 and the
   // operand and never reaches the point.
   rule fRnd(Op, fVal(F)) => fRndOvf(fRndPast(Op, F), Op, F)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): a datum of a format with a field of 0 or less (b). n past the range is
+  // tested from the datum's least bit (fRndPast, fUlpOf), whose formula has a value at fields >= 1
+  // alone, and t247's integer is a datum of the operand's format, which no reading states at such a
+  // format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for that
+  // format's literal (fFmtTk), never a value, and fUlpOf is not reached. No text reaches the rule, so
+  // no mutant: no text gives fVal a field below 1 (fFmtTk; floatDv's \dv read back by that reader;
+  // fField's no value at the four Int-field operations), as at fArith.
+  rule fRnd(_, fVal(F)) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   syntax HVal ::= fRndOvf(Bool, FRnd, Float) [function, total, symbol(fRndOvf)]   // n past the range, the operation, the operand
   syntax Bool ::= fRndPast(FRnd, Float)      [function, total, symbol(fRndPast)]
                 | fRndPastQ(FQ, Float)       [function, total, symbol(fRndPastQ)]   // |F|'s odd form, F
@@ -28223,6 +28390,15 @@ module KORE-NATIVE
   syntax Bool ::= fPowEq(FQ, FQ, Int, Int)                    [function, total, symbol(fPowEq)]    // R's, F's, N, P
                 | fPowSel(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowSel)]   // I = 1, N <= P, I, U, J, V, N
   rule fRoot(fVal(F), N) => fRootBy(F >Float 0.0 andBool N >=Int 1, F, N)
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): a datum of a format with a field of 0 or less (b). The exactness test
+  // reads the operand's and the root's least bits (fRootBy, fRootCmp, fUlpOf), whose formula has a
+  // value at fields >= 1 alone, and t522's root is a datum of F's format, which no reading states at
+  // such a format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for
+  // that format's literal (fFmtTk), never a value, and fUlpOf is not reached (the host's R is tested
+  // only beside F of one format, fOneFmt). No text reaches the rule, so no mutant: no text gives fVal
+  // a field below 1 (fFmtTk; floatDv's \dv read back by that reader; fField), as at fArith.
+  rule fRoot(fVal(F), _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule fRoot(D, _) => hTicket(fTk(D)) [owise]
   // A NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): t522 (6) lists a NaN operand as
   // not ruled, and "the Nth root" names nothing at what is no number (1541); no decided row reads
@@ -28290,6 +28466,17 @@ module KORE-NATIVE
                 | fR2f(FField, Int, Int, Int, Int) [function, total, symbol(fR2f)]   // the format, N, D, P, E
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
   rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G, X, Y)
+    requires precisionFloat(X) >=Int 1 andBool exponentBitsFloat(X) >=Int 1 andBool precisionFloat(Y) >=Int 1 andBool exponentBitsFloat(Y) >=Int 1
+  // TOTALFIX7 (a8 2026-12-04): an operand of a format with a field of 0 or less (b). Whether f^g is a
+  // datum, whether f/g is an integer or halfway, are read from the operands' least bits (fPowDatum,
+  // fRemExact, fRemTieQ, fRemTwice, fUlpOf), whose formula has a value at fields >= 1 alone, and the
+  // value of ^Float and %Float is a datum of the operands' format, which no reading states at such a
+  // format (t442 (5); t90's productions name it and no datum of it): the reader's ticket for that
+  // format's literal (fFmtTk), never a value, and fUlpOf is not reached. No text reaches the rule, so
+  // no mutant: no text gives fVal a field below 1 (fFmtTk; floatDv's \dv read back by that reader;
+  // fField), as at fArith.
+  rule fGap(_, fVal(X), fVal(Y)) => hTicket(ticketFloatForm())
+    requires precisionFloat(X) <Int 1 orBool exponentBitsFloat(X) <Int 1 orBool precisionFloat(Y) <Int 1 orBool exponentBitsFloat(Y) <Int 1
   rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), by
   // the operation. Each value below is a decided reading whose words name "the operands' format", so

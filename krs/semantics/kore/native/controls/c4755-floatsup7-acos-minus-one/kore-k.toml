@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4755-floatsup7-acos-minus-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4265-floatround-log-two's shape, ac declared with hook{}("FLOAT.acos") at (F) : F, a
+#   function and not total, as K's text declares acosFloat (domains.md:1619), with no one-value axiom; the
+#   one rewrite axiom go => c(ac(-1.0)), -1.0 a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The operand. -1.0 is a binary64 literal, the datum of value -1 exactly: the lower end of the
+#   arccosine's domain [-1, 1], so in it (this control pins that bound: an operand below -1 has no real
+#   value, t824 (5)).
+#   The value of ac(-1.0). arccos(-1) = pi, irrational (kk:t824-float-log-tan-asin-acos-operands (2), at a
+#   rational x with -1 <= x < 1; (4) names acosFloat(-1.0) among its second kind), the value of no datum of
+#   binary64; acosFloat's sentence names the arccosine and no rounding (1595): t824's point, decided
+#   nearest-even by the registry's row float-transcendental-rounding (k-rust-a8's FLOATROUND, 2026-12-02).
+#   The end under nearest-even: pi lies in [2^1, 2^2), whose data are the multiples of 2^-51 by
+#   significands in [2^52, 2^53). pi by Machin's formula, 16 atan(1/5) - 4 atan(1/239), each series in
+#   exact integer arithmetic at 400 fractional bits (error below 2^-390): pi * 2^51 =
+#   7074237752028440.2757...; its distance from the midpoint 7074237752028440.5 is above 2^-3, far beyond
+#   the error, so the nearest datum is 7074237752028440 * 2^-51 = 884279719003555 * 2^-48, an odd
+#   significand.
+#   Its spelling: kore.k's number writer (rules floatDv, fDatText, fOdd, fDecText, fFrac, fPad, fSuf):
+#   I = 884279719003555, J = -48; I * 5^48 = 3141592653589793115997963468544185161590576171875, 49 digits,
+#   so the integer part 3 and the fraction the other 48, and the suffix p53x11: the end is
+#   {c(3.141592653589793115997963468544185161590576171875p53x11)}, the pinned [default_end].
+#   The end under unnamed-or-none: the residual c(ac(-1.0)) of unknown definedness; not the datum.
+#   The strict end: open on kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3).
+#   What kore.k answers. Since FLOATSUP7 the datum, from the host's acosFloat (rule
+#   t824-irrational-nearest-even, lxIn's bound |x| <= 1): on a krust with FLOATEVAL (820506ca93) the
+#   default end; an older krust evaluates no FLOAT.acos and kore.k gives no value there.
+
+[inputs]
+DEF = { "$file" = "c4755-floatsup7-acos-minus-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4755-FLOATSUP7-ACOS-MINUS-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.141592653589793115997963468544185161590576171875p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
