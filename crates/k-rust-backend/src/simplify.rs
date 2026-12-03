@@ -6992,7 +6992,10 @@ fn first_predicate_term(predicate: &Predicate) -> Option<&Term> {
 ///   equations conjoined with `\ceil(a) /\ \ceil(b)`: one disjunct holding says nothing of the
 ///   other operand, which the strict connective requires defined.
 /// - A K or integer equality becomes the equation or disequation of its operands conjoined with
-///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`.
+///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`. A `KEQUAL`
+///   comparison is pointwise, so this holds only where its operands denote one element each
+///   enough ([`kequal_reads_one_element`]); where that rests on a reading not taken, the
+///   equation is returned as it is.
 ///
 /// Each obligation is the operand's `ceil_term`, which is empty for a `ceil_free` operand, so a
 /// predicate over defined-by-construction terms keeps its plain form. Where `ceil_term` cannot
@@ -7164,9 +7167,43 @@ fn normalize_hooked_boolean_predicate(
     ) else {
         return Predicate::Equals(left, right);
     };
+    // Asked last, where the rewrite is otherwise made: a rewrite left undone for another cause
+    // rests on no reading.
+    if matches!(hook, "KEQUAL.eq" | "KEQUAL.ne")
+        && !kequal_reads_one_element(&left_operand, &right_operand, negate)
+    {
+        return Predicate::Equals(left, right);
+    }
     predicates.extend(right_obligations);
     predicates.push(condition);
     normalize_predicate(Predicate::And(predicates.into()))
+}
+
+/// Whether a `KEQUAL` comparison of `left` and `right` stated `true` (`negate` false) or `false`
+/// (`negate` true) is the equation (the disequation) of its operands, asking the reading that
+/// rests on where it does.
+///
+/// `==K` applies pointwise (kk:t32-keq-ite: element equality), so on operands denoting the
+/// sets `A` and `B`, `A ==K B = true` holds exactly where both are nonempty and every element
+/// of `A` equals every element of `B`, that is `A = B = {v}`; and `A ==K B = false` exactly
+/// where both are nonempty and disjoint. The equation `\equals(A, B)` with both obligations is
+/// the first wherever one operand denotes at most one element; the disequation
+/// `\not(\equals(A, B))` with both obligations is the second only where both do (`{x}` and
+/// `{x, y}` differ, and are not disjoint). An operand denotes at most one element where it holds
+/// no constructor whose at most one value rests on kk:t400-ctor-functional's reading
+/// (`Term::constructor_resting_on_one_value`), and elsewhere only under that reading, asked
+/// here (`Term::constructor_one_value_read`): a default-mode scope takes it and records it, a
+/// strict one stops at its point, and work in no scope leaves the comparison as it is, as the
+/// hook leaves the application (`builtin::evaluate_equality`; a8 2026-12-02 KEQUAL). The
+/// equation asks `left`'s alone where both operands hold one: one operand of one element is
+/// enough there.
+fn kequal_reads_one_element(left: &Term, right: &Term, negate: bool) -> bool {
+    let rests = |term: &Term| term.constructor_resting_on_one_value().is_some();
+    if negate {
+        left.constructor_one_value_read() && right.constructor_one_value_read()
+    } else {
+        !rests(left) || !rests(right) || left.constructor_one_value_read()
+    }
 }
 
 /// Whether the Boolean `hook` denotes the equality (`Some(true)`) or the disequality
