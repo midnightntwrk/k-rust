@@ -1201,3 +1201,214 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
         );
     }
 }
+
+/// [`set_definition`] with `#if` at the library `SortSet` and at `SortSSet`, a `SET.Set` sort of
+/// `SortS` elements (no library Set: its element is not at `KItem`, `SetSortKind::Other`), and
+/// these function equations, each named by its label:
+/// - `pick(B, X) = #if B #then SetItem(X) #else .Set #fi`, and `pickFn` with `SetItem(fn(X))`
+///   (`fn` partial, no equation);
+/// - `pickTwo(B, X, Y)` with `SetItem(X) SetItem(Y)` at `SortSet`, and `pickTwoOther` and
+///   `pickOneOther` with `sItem(X) sItem(Y)` and `sItem(X)` at `SortSSet`;
+/// - `both() = SetItem(k1()) SetItem(k2())` and `same() = SetItem(k1()) SetItem(k3())`, where the
+///   total constants `k1`, `k2`, `k3` have the one equations `k1() = 1`, `k2() = 2`, `k3() = 1`.
+fn existence_definition() -> BackendDefinition {
+    let equation = |label: &str, head: &str, sort: &str, arguments: &[(&str, &str)], rhs: &str| {
+        let mut antecedent = r"\top{R}()".to_owned();
+        for (index, (argument_sort, variable)) in arguments.iter().enumerate().rev() {
+            antecedent = format!(
+                r"\and{{R}}(\in{{{argument_sort}, R}}(X{index}:{argument_sort}, {variable}:{argument_sort}), {antecedent})"
+            );
+        }
+        let parameters = arguments
+            .iter()
+            .enumerate()
+            .map(|(index, (argument_sort, _))| format!("X{index}:{argument_sort}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), {antecedent}), \equals{{{sort}, R}}({head}{{}}({parameters}), \and{{{sort}}}({rhs}, \top{{{sort}}}()))) [label{{}}("{label}")]"#
+        )
+    };
+    let item = |term: &str| format!("LblSetItem{{}}(inj{{SortS{{}}, SortKItem{{}}}}({term}))");
+    let int_item =
+        |term: &str| format!("LblSetItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({term}))");
+    let concat = |left: &str, right: &str| format!("Lbl'Unds'Set'Unds'{{}}({left}, {right})");
+    let if_set = |then: &str| format!("iteSet{{}}(B:SortBool{{}}, {then}, Lbl'Stop'Set{{}}())");
+    let if_other = |then: &str| format!("iteSSet{{}}(B:SortBool{{}}, {then}, sUnit{{}}())");
+    let picked = [("SortBool{}", "B"), ("SortS{}", "X")];
+    let two = [("SortBool{}", "B"), ("SortS{}", "X"), ("SortS{}", "Y")];
+    let constant = |head: &str, value: &str| {
+        equation(
+            head,
+            head,
+            "SortInt{}",
+            &[],
+            &format!(r#"\dv{{SortInt{{}}}}("{value}")"#),
+        )
+    };
+    let sentences = [
+        r#"hooked-symbol iteSet{}(SortBool{}, SortSet{}, SortSet{}) : SortSet{}
+            [function{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-sort SortSSet{}
+            [hook{}("SET.Set"), unit{}(sUnit{}()), element{}(sItem{}()), concat{}(sConcat{}())]
+        hooked-symbol sUnit{}() : SortSSet{} [function{}(), total{}(), hook{}("SET.unit")]
+        hooked-symbol sItem{}(SortS{}) : SortSSet{} [function{}(), total{}(), hook{}("SET.element")]
+        hooked-symbol sConcat{}(SortSSet{}, SortSSet{}) : SortSSet{}
+            [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+        hooked-symbol iteSSet{}(SortBool{}, SortSSet{}, SortSSet{}) : SortSSet{}
+            [function{}(), total{}(), hook{}("KEQUAL.ite")]
+        symbol pick{}(SortBool{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickFn{}(SortBool{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickTwo{}(SortBool{}, SortS{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickTwoOther{}(SortBool{}, SortS{}, SortS{}) : SortSSet{} [function{}()]
+        symbol pickOneOther{}(SortBool{}, SortS{}) : SortSSet{} [function{}()]
+        symbol k1{}() : SortInt{} [function{}(), total{}()]
+        symbol k2{}() : SortInt{} [function{}(), total{}()]
+        symbol k3{}() : SortInt{} [function{}(), total{}()]
+        symbol both{}() : SortSet{} [function{}()]
+        symbol same{}() : SortSet{} [function{}()]"#
+            .to_owned(),
+        equation(
+            "pick",
+            "pick",
+            "SortSet{}",
+            &picked,
+            &if_set(&item("X:SortS{}")),
+        ),
+        equation(
+            "pickFn",
+            "pickFn",
+            "SortSet{}",
+            &picked,
+            &if_set(&item("fn{}(X:SortS{})")),
+        ),
+        equation(
+            "pickTwo",
+            "pickTwo",
+            "SortSet{}",
+            &two,
+            &if_set(&concat(&item("X:SortS{}"), &item("Y:SortS{}"))),
+        ),
+        equation(
+            "pickTwoOther",
+            "pickTwoOther",
+            "SortSSet{}",
+            &two,
+            &if_other("sConcat{}(sItem{}(X:SortS{}), sItem{}(Y:SortS{}))"),
+        ),
+        equation(
+            "pickOneOther",
+            "pickOneOther",
+            "SortSSet{}",
+            &picked,
+            &if_other("sItem{}(X:SortS{})"),
+        ),
+        constant("k1", "1"),
+        constant("k2", "2"),
+        constant("k3", "1"),
+        equation(
+            "both",
+            "both",
+            "SortSet{}",
+            &[],
+            &concat(&int_item("k1{}()"), &int_item("k2{}()")),
+        ),
+        equation(
+            "same",
+            "same",
+            "SortSet{}",
+            &[],
+            &concat(&int_item("k1{}()"), &int_item("k3{}()")),
+        ),
+    ]
+    .join("\n");
+    set_definition_with(&sentences)
+}
+
+/// Why the existence check does not show the equation labelled `label` gives a value.
+fn value_not_shown(
+    definition: &BackendDefinition,
+    label: &str,
+) -> Option<k_rust_backend::definedness::ValueNotShown> {
+    let rule = definition
+        .function_theory()
+        .values()
+        .flat_map(|groups| groups.values().flatten())
+        .find(|rule| rule.attributes.label.as_deref() == Some(label))
+        .unwrap_or_else(|| panic!("the definition has the equation {label}"));
+    definition.equation_value_not_shown(rule)
+}
+
+/// The obligations left owed, each with the name of the application that owes it.
+fn owed(definition: &BackendDefinition, label: &str) -> Vec<(Predicate, Option<String>)> {
+    match value_not_shown(definition, label) {
+        Some(k_rust_backend::definedness::ValueNotShown::Owed(owed)) => owed
+            .into_iter()
+            .map(|owed| (owed.obligation, owed.owed_by.map(|(name, _)| name)))
+            .collect(),
+        other => panic!("{label}: only obligations are left, not {other:?}"),
+    }
+}
+
+/// The existence check is a reading of the text, which executes nothing: the deferred atom of
+/// the operand `#if` does not evaluate means `\ceil` of it, and is decided as `\ceil` is. A set of
+/// one element and no rest owes only its element's definedness (one element has no other to share
+/// a value with), so `pick`, whose element is a variable, gives every instance a value, with no
+/// reading. Its contrast `pickFn` differs only in the element, the partial `fn(X)`: the one
+/// obligation left is `\ceil(fn(X))`, owed by `fn`, not the set's.
+#[test]
+fn the_existence_check_decides_a_deferred_singleton_set_by_its_element() {
+    let definition = existence_definition();
+    assert_eq!(value_not_shown(&definition, "pick"), None);
+    let left = owed(&definition, "pickFn");
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(
+        matches!(&left[0], (Predicate::Ceil(_), Some(name)) if name == "fn"),
+        "{left:?}"
+    );
+}
+
+/// Two variable elements may denote one element. At the library Set the walk owes their
+/// disequality (kk:t35-set-concat-overlap); at `SortSSet`, another `SET.Set` sort, what such a set
+/// denotes is hook-at-declared-sort's open point: the walk, which takes no reading, meets it, so
+/// the equation is not shown, and the cause names the point (the reading a default-mode walk
+/// takes, `hook-carries`). A single element at that sort reaches no repeat, but whether its
+/// element symbol `sItem` has a value at all is the same point: where the hook does not carry to
+/// `SortSSet` it is a declared symbol. So `pickOneOther` is not shown either, for the same cause,
+/// while the library's singleton `pick` is shown (the contrast differs only in the sort).
+#[test]
+fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() {
+    use k_rust_backend::definedness::ValueNotShown;
+    let definition = existence_definition();
+    let library = owed(&definition, "pickTwo");
+    assert!(
+        matches!(library.as_slice(), [(Predicate::Not(_), None)]),
+        "{library:?}"
+    );
+    for label in ["pickTwoOther", "pickOneOther"] {
+        let other = value_not_shown(&definition, label);
+        assert!(
+            matches!(&other, Some(ValueNotShown::AnsweredOpenPoint(readings))
+            if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+                [("hook-at-declared-sort", "hook-carries")]
+            )),
+            "{label}: {other:?}"
+        );
+    }
+    assert_eq!(value_not_shown(&definition, "pick"), None);
+}
+
+/// Two set elements that are applications of equation heads are not apart by their shape, so the
+/// walk owes their disequality. The text's own equations give `k1()` the value 1 and `k2()` the
+/// value 2 in every model, so the disequality holds and `both` gives a value. Its contrast `same`
+/// differs only in `k3()`, whose value is 1 too: the disequality stays owed.
+#[test]
+fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
+    let definition = existence_definition();
+    assert_eq!(value_not_shown(&definition, "both"), None);
+    let left = owed(&definition, "same");
+    assert!(
+        matches!(left.as_slice(), [(Predicate::Not(_), None)]),
+        "{left:?}"
+    );
+}

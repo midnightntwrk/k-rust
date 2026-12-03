@@ -10994,10 +10994,29 @@ fn retained_remainder_evaluation_is_anchored_after_the_remainder_transition() {
     }
 }
 
-/// Decides an implication only under knowledge that negates a condition, which only a
+/// Decides an implication only under knowledge that negates a condition on `cond`, which only a
 /// remainder supplies, and calls every constraint set satisfiable: a rule's condition stays
 /// undecided when it is attempted, and a remainder's simplification uses what its negation says.
+/// It looks for the negated `cond` condition itself, not for any negation: a definedness the
+/// knowledge assumes may be a negation too (`Y =/=Int 0` for a division, kk:t31-int-division).
 struct RemainderKnowledgeSolver;
+
+fn negates_a_cond_condition(predicate: &Predicate) -> bool {
+    let applies_cond = |term: &Term| {
+        matches!(
+            term.kind(),
+            TermKind::Application { symbol, .. } if symbol.name.as_ref() == "cond"
+        )
+    };
+    let Predicate::Not(inner) = predicate else {
+        return false;
+    };
+    match inner.as_ref() {
+        Predicate::Equals(left, right) => applies_cond(left) || applies_cond(right),
+        Predicate::Term(term) => applies_cond(term),
+        _ => false,
+    }
+}
 
 impl SmtSolver for RemainderKnowledgeSolver {
     fn is_sat(
@@ -11014,16 +11033,11 @@ impl SmtSolver for RemainderKnowledgeSolver {
         _substitution: &Substitution,
         _checked: &[Predicate],
     ) -> Stoppable<Result<Validity, SmtError>> {
-        Ok(Ok(
-            if known
-                .iter()
-                .any(|predicate| matches!(predicate, Predicate::Not(_)))
-            {
-                Validity::Valid
-            } else {
-                Validity::Contingent
-            },
-        ))
+        Ok(Ok(if known.iter().any(negates_a_cond_condition) {
+            Validity::Valid
+        } else {
+            Validity::Contingent
+        }))
     }
 }
 

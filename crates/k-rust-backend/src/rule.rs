@@ -126,7 +126,10 @@ pub enum Predicate {
     /// condition of a collection of literal keys, one equation step selected by matching alone,
     /// whose instance's atoms are decided in turn within a step budget, a known fact, and the
     /// solver, which reads it as it reads `\ceil(t)`: by the domain plan
-    /// of `t`, a term-level `\and`'s included).
+    /// of `t`, a term-level `\and`'s included). Those steps are an execution's. The existence
+    /// check of an equation (`BackendDefinition::equation_gives_a_value`), a reading of the text
+    /// that executes nothing, reads the atom as the `\ceil(t)` it means: by `t`'s own
+    /// definedness walk (`definedness::deferred_atoms_walked`).
     Defined(Term),
 }
 

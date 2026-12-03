@@ -849,6 +849,16 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// pinned as a change trigger: `exactly_one_value_stated` (the class table), and
 /// `StatedSymbolFacts::one_value_at` and term.rs `instance_of` (the instance match), where a wrong
 /// `true` would be a wrong `\top`. Every other entry is unchanged.
+/// Re-recorded 2026-12-04 at main e5dca19dca, judged by meaning: `ground_defined`'s window grew
+/// by the reporting functions EXISTHIST added inside the same `impl` (`equation_gives_a_value`,
+/// `equation_value_not_shown`, `ground_evaluation`), and by DEFERDEF's existence check
+/// (`deferred_atoms_walked`, `literals_apart`: a deferred atom read as the `\ceil` it means, and a
+/// disequality of two different ground literals discharged); `apply_ceil_equation` gives, at a hook whose
+/// host domain row states its domain exactly (HOOKDOMAIN, `builtin::host_hook_domain`), that
+/// condition in place of an opaque `\ceil`, the same definedness made exact; `ceil_theory_instance`
+/// matches through `equation_instances_counting` (EXISTLEAST's spine counts); `selector_checked`
+/// counts only the rows conditioned on the selector's own definedness (EXISTLEAST-2). The probes of
+/// these answers in this file (the class probe, the instance probes) answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1123,7 +1133,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "1a3068a03d7b6dc297b1f0b9534a08bf512c810de12dae558ba1718cb6ea20c9"
+                "7e0c8a7cc2398a360feefe2886123b65581f09bf1be89281bf6e7f2d1a142c69"
             ),
             (
                 "only_top",
@@ -1147,7 +1157,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "apply_ceil_equation",
-                "e7a27ecb91157f16c831f71230978be739a7000b6223ebd54bd14d995095117c"
+                "a60be84f3fe4aa4dbf8b8c02b48775ebf51ed51d401dcf71f6d8b16b1c1b11cc"
             ),
             (
                 "value_production_ceil_equations",
@@ -1159,7 +1169,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "3a55a8a7a0158a7492a68a02eb3de61b561ddefce44b7f97d2958d1549662da6"
+                "9371d354056d10b3b45d873c926dd121b9f3967f8f7e736121b459359f3d8296"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1175,7 +1185,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "30e1a086c958382b5f78be1bf3b2bed0f5ae1ef83e211720195efeb585be2f11"
+                "4125514b05c9bc33a458e0c6c82c0b8c241ddfb762c2ba6ad6907e591a3d543f"
             ),
             (
                 "map_lookup_domain",

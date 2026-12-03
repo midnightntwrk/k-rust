@@ -1471,6 +1471,108 @@ fn a_requires_false_at_every_related_instance_decides_an_anywhere_pair() {
     }
 }
 
+/// [`simple_heating_text`]'s two rules under a configuration `top(Exp, Tag, Tag)` whose last
+/// two arguments stand for SIMPLE's thread id, which kompile's thread-cell rules write twice
+/// (once as the thread map's key, once in the thread's `<id>` cell): the lookup rule
+/// `top(lv(look(N)), T1, T2) => top(loc(N), T1, T2)` writes them apart, the heating rule
+/// `top(lv(get(E, H)), T, T) => top(heated(E), T, T) requires isval(E) = value` writes one
+/// variable twice. `tag(Num)` is a free constructor whose one value no sentence states and no
+/// `functional{}()` claims, so it rests on kk:t400-ctor-functional's `one-value`.
+fn simple_heating_under_a_shared_id(value: &str) -> BackendDefinition {
+    load(&format!(
+        r#"{}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortTag{{}} []
+  symbol tag{{}}(SortNum{{}}) : SortTag{{}} [constructor{{}}(), injective{{}}()]
+  symbol top{{}}(SortExp{{}}, SortTag{{}}, SortTag{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol heated{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol isval{{}}(SortExp{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
+      \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isval-val")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(top{{}}(lv{{}}(look{{}}(N:SortNum{{}})), T1:SortTag{{}}, T2:SortTag{{}}), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(top{{}}(loc{{}}(N:SortNum{{}}), T1:SortTag{{}}, T2:SortTag{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(top{{}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})), T:SortTag{{}}, T:SortTag{{}}),
+          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("{value}"), isval{{}}(E:SortExp{{}}))),
+      \and{{SortExp{{}}}}(top{{}}(heated{{}}(E:SortExp{{}}), T:SortTag{{}}, T:SortTag{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
+"#,
+        simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
+    ))
+}
+
+/// k-rust-a8's ruling Q1 (2026-12-02, restated 2026-12-03) where the rule's left side writes a
+/// variable twice (lane MATRIXHALT: SIMPLE's heating rules for `lvalue(_[_])` bind the thread id
+/// twice, and halted at `lvalue(lookup(4))`): the related instances of `get(E, H)` are built
+/// from the other pairs' bindings, `T` bound twice to `tag(1)`, and the `requires` instantiated
+/// by them speaks of every instance only where `tag(1)` denotes at most one element. So the
+/// exclusion rests on kk:t818-kore-anywhere-apart's `congruence-apart` and on `tag`'s one value
+/// (kk:t400-ctor-functional's `one-value`), as a success binding `T` twice does.
+///
+/// - `requires isval(E) = false`: a default run steps by the lookup rule alone to
+///   `top(loc(5), tag(1), tag(1))`, stuck, recording both readings; a strict run stops at the
+///   heating rule on kk:t818's point, the first asked, taking no reading.
+/// - The contrast, `requires isval(E) = true`, which differs only in the value: the related
+///   instances satisfy it, so nothing decides the heating rule, and the run stops at the start
+///   in both modes on the unstated apartness of `get` and `look`.
+#[test]
+fn a_requires_false_at_every_related_instance_decides_past_a_variable_bound_twice() {
+    use k_rust_backend::matching::MissingFact;
+    const INITIAL: &str = r#"top{}(lv{}(look{}(\dv{SortNum{}}("5"))), tag{}(\dv{SortNum{}}("1")), tag{}(\dv{SortNum{}}("1")))"#;
+    let decided = simple_heating_under_a_shared_id("false");
+    let start = internal_term(&decided, INITIAL);
+    let end = internal_term(
+        &decided,
+        r#"top{}(loc{}(\dv{SortNum{}}("5")), tag{}(\dv{SortNum{}}("1")), tag{}(\dv{SortNum{}}("1")))"#,
+    );
+    let default = run(&decided, INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == end
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+                && leaf.readings().contains(&crate::support::ONE_VALUE)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&decided, INITIAL, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                        if rule_id == "heat" && *points == OpenPoint::KORE_ANYWHERE_APART
+                )
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+
+    let contrast = simple_heating_under_a_shared_id("true");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&contrast, INITIAL, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == start
+                    && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                        IndeterminateReason::UnstatedFact {
+                            fact: MissingFact::Apartness { head, constructor, .. },
+                            ..
+                        }) if &**head == "get" && &**constructor == "look")
+            ),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
 /// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
 /// congruence-apart-one-level, on [`simple_array_access_text`]: `get`'s class of side roots is
 /// `{get, look}`, so `look(X)` against an application of `get` is not decided by the root

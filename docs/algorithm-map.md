@@ -144,7 +144,7 @@ No phase contains these algorithms and no representation connects them to a comm
 - backend.fresh.variables — O(c log v) per name, amortized O(log v) with one… +5 modes — at backend/fresh.rs `FreshCounter::mint`
 - backend.implication.check — O(r) matching problems and antecedent… +2 modes — in: [match result], [extracted substitution], [unification result] — at backend/implication.rs `check_established`
 - backend.matching.relation_query — O(1) when the supersort (for known_overlap, both… +2 modes — at backend/matching/mod.rs `SortGraph::check_subsort`
-- backend.observation.selectors — O(C * (I + E) + A) catalog work plus structural… — at backend/observation.rs `Selectors::of`
+- backend.observation.selectors — O(A + R + C * E) catalog work plus structural… — at backend/observation.rs `Selectors::of`
 - backend.rewrite.apply — one matching problem, at most one is_sat query… +1 mode — in: [match result], [extracted substitution] — at backend/rewrite/apply.rs `apply_rule_with_match`
 - backend.rewrite.recover — each strategy either declines or returns matches… +1 mode — in: [match result], [collection solution], [unification result] — at backend/rewrite/recover.rs `recover_indeterminate_match`
 - backend.rewrite.refutation_memo — one expected O(1) rule-address lookup, then O(K)… +1 mode — at backend/rewrite/refutation_memo.rs `RefutationMemo::apply_rule`

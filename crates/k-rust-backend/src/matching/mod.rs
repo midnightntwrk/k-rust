@@ -1860,6 +1860,11 @@ pub(crate) struct AnywhereRelated {
         Vec<Vec<crate::term::head::ArgumentRoots>>,
         crate::term::ValueReadings,
     )>,
+    /// The constructors whose at most one value the other pairs' bindings rest on, a variable
+    /// written twice being bound twice to one term holding them (`Matcher::bind`): a decision
+    /// built from `substitution` asks their reading ([`missing_constructor_one_value`]), as a
+    /// success does.
+    pub(crate) shared: Vec<std::sync::Arc<crate::term::Symbol>>,
 }
 
 /// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
@@ -2391,6 +2396,13 @@ impl<'a> Matcher<'a> {
     /// free-constructor decomposition above the pair on a written or reading-free ground. `None`
     /// anywhere else, and where the pair is not an anywhere pair in one bounded class whose
     /// closure is known (`head::anywhere_related_forms`).
+    ///
+    /// A variable the pattern writes twice, bound twice to one term whose constructors' at most
+    /// one value rests on kk:t400-ctor-functional's `one-value` (`constructor_shared`), does not
+    /// keep the related instances from being read: the instances are built from those bindings,
+    /// so a decision that rests on them rests on that one value too, and the constructors are
+    /// carried along for the decision to ask (`AnywhereRelated::shared`), as a success asks them
+    /// once the match is otherwise settled (ruling a8, which sites ask t400 (3)).
     fn anywhere_related(&self, result: &Result<(), FailReason>) -> Option<AnywhereRelated> {
         let [(pattern, subject)] = self.unvalued_pairs.as_slice() else {
             return None;
@@ -2411,8 +2423,7 @@ impl<'a> Matcher<'a> {
             && !self.unstated_clash
             && self.anywhere_clash.is_none()
             && self.split_writings.is_none()
-            && !self.hookless_shared
-            && self.constructor_shared.is_empty();
+            && !self.hookless_shared;
         if !settled {
             return None;
         }
@@ -2439,6 +2450,7 @@ impl<'a> Matcher<'a> {
             pattern: pattern.clone(),
             forms,
             narrowed,
+            shared: self.constructor_shared.clone(),
         })
     }
 
