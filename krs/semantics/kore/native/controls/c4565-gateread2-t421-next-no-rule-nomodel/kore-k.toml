@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4565-gateread2-t421-next-no-rule-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constants a, b, c of SortS with no attribute, each with its written one-value sentence,
+#   pairwise apart by three written sentences \not(\and(..)); the sentence \implies{S}(a(), \next{S}(b()));
+#   the one rewrite axiom a => c. The start is a().
+#   No model. kk:t02-step-successors [ruling.kore] (2) adds at SortS the closure: a state steps only by a
+#   rule whose restricted left side holds it, and only into that rule's right side. The one rule's right
+#   side is c(), whose element is apart from b's (written), so no state has a successor in b(): \next(b())
+#   is empty in every model, and the sentence makes a() empty, against a's one-value sentence.
+#   nomodel(kk:t02-step-successors), a settled entry's convention, so no reading is opened
+#   (k-rust-a8's corrected t421 ruling of 2026-12-04, after KCore's second read; kk:t421-next-control (2)
+#   applies the same closure).
+#   What this control tells. kore.k decides this no model by its whole-text check gr2NextNoModel (rule
+#   [gateread2-next-no-step]): every rule at SortS has its left side's head apart from a's or its right
+#   side's head apart from b's. The mutation gateread2-next-no-step-unread leaves the sentence to the
+#   gate's ticket here, no value.
+
+[inputs]
+DEF = { "$file" = "c4565-gateread2-t421-next-no-rule-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4565-GATEREAD2-T421-NEXT-NO-RULE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")))" } }]
