@@ -193,8 +193,8 @@ strict = false
 "kk:t356-list-off-range#from-back-update" = { status = "uncovered", waits_on = "COLLSLICE", gap = "kill-unrecorded" }
 "kk:t356-list-off-range#no-value" = { status = "uncovered", waits_on = "COLLSLICE", gap = "kill-unrecorded" }
 "kk:t356-list-off-range#rest" = { status = "uncovered", waits_on = "COLLSLICE", gap = "kill-unrecorded" }
-"kk:t357-endianness-extended#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "no-mutant" }
-"kk:t357-endianness-extended#described" = { status = "uncovered", waits_on = "BYTESSLICE", gap = ["no-mutant", "kill-unrecorded"] }
+"kk:t357-endianness-extended#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
+"kk:t357-endianness-extended#described" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t357-endianness-extended#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t396-ctor-attribute-alone#constructors-for-sort" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t396-ctor-attribute-alone#constructors-unless-equated" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
