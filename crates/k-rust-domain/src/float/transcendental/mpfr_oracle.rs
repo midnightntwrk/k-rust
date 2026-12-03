@@ -86,6 +86,10 @@ fn mpfr(function: Transcendental, operand: &FloatValue) -> FloatValue {
         Transcendental::Sin => Float::with_val_round(precision, x.sin_ref(), Round::Nearest),
         Transcendental::Cos => Float::with_val_round(precision, x.cos_ref(), Round::Nearest),
         Transcendental::Atan => Float::with_val_round(precision, x.atan_ref(), Round::Nearest),
+        Transcendental::Log => Float::with_val_round(precision, x.ln_ref(), Round::Nearest),
+        Transcendental::Tan => Float::with_val_round(precision, x.tan_ref(), Round::Nearest),
+        Transcendental::Asin => Float::with_val_round(precision, x.asin_ref(), Round::Nearest),
+        Transcendental::Acos => Float::with_val_round(precision, x.acos_ref(), Round::Nearest),
         Transcendental::Angle => panic!("one operand"),
     };
     into_format(value, direction, &operand.format)
@@ -171,12 +175,49 @@ fn check(function: Transcendental, operand: &FloatValue) {
     );
 }
 
+/// The functions computed in a part of their domain only.
+const PARTIAL_FUNCTIONS: [Transcendental; 4] = [
+    Transcendental::Log,
+    Transcendental::Tan,
+    Transcendental::Asin,
+    Transcendental::Acos,
+];
+
+/// [`check`] where `function`'s value at `operand` is irrational, and nothing computed elsewhere
+/// (the value 0, or no real value).
+fn check_partial(function: Transcendental, operand: &FloatValue) {
+    let in_domain = match &operand.magnitude {
+        FloatMagnitude::Zero => function == Transcendental::Acos,
+        _ => irrational_in_domain(function, &finite_nonzero(operand).unwrap()),
+    };
+    if in_domain {
+        check(function, operand);
+    } else {
+        assert_eq!(
+            correctly_rounded(function, operand),
+            None,
+            "{function:?} at {}",
+            operand.text()
+        );
+    }
+}
+
 #[test]
 fn every_value_of_small_formats_agrees_with_mpfr() {
     for (precision, exponent_bits) in [(2, 2), (3, 3), (5, 4), (8, 5), (11, 4)] {
+        let format = FloatFormat::of(precision, exponent_bits);
+        for negative in [false, true] {
+            check_partial(
+                Transcendental::Acos,
+                &FloatValue::zero(format.clone(), negative),
+            );
+        }
         for operand in every_value(precision, exponent_bits) {
             for function in FUNCTIONS {
                 check(function, &operand);
+            }
+            for function in PARTIAL_FUNCTIONS {
+                check_partial(function, &operand);
             }
         }
     }
@@ -194,6 +235,9 @@ fn random_values_of_binary32_binary64_and_wider_formats_agree_with_mpfr() {
         for operand in random_values(precision, exponent_bits, count, 0x9E37_79B9_7F4A_7C15) {
             for function in FUNCTIONS {
                 check(function, &operand);
+            }
+            for function in PARTIAL_FUNCTIONS {
+                check_partial(function, &operand);
             }
         }
     }
@@ -228,6 +272,12 @@ fn edge_values_agree_with_mpfr() {
             (3, -2),
             (1, 100),
             (1, 1000),
+            // Beside 1, where ln, arcsin and arccos lose relative precision to a naive
+            // evaluation, and beside a half.
+            (9_007_199_254_740_991, -53),
+            (4_503_599_627_370_497, -52),
+            (16_777_215, -24),
+            (1, -1),
         ] {
             let value = super::tests::value_of(numerator, shift, &format);
             if value.is_infinite() {
@@ -244,6 +294,9 @@ fn edge_values_agree_with_mpfr() {
             }
             for function in FUNCTIONS {
                 check(function, &operand);
+            }
+            for function in PARTIAL_FUNCTIONS {
+                check_partial(function, &operand);
             }
         }
     }

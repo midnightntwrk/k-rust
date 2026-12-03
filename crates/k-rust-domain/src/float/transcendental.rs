@@ -1,10 +1,15 @@
-//! `expFloat`, `sinFloat`, `cosFloat`, `atanFloat` and `atan2Float` correctly rounded: the datum
-//! of a format nearest the real value, ties to even, subnormals included, an overflow giving the
-//! infinity and an underflow the zero of the value's sign.
+//! `expFloat`, `sinFloat`, `cosFloat`, `atanFloat`, `atan2Float`, `logFloat`, `tanFloat`,
+//! `asinFloat` and `acosFloat` correctly rounded: the datum of a format nearest the real value,
+//! ties to even, subnormals included, an overflow giving the infinity and an underflow the zero
+//! of the value's sign.
 //!
-//! The real value at a finite nonzero operand (at `atan2Float`, at a positive ordinate) is
-//! irrational, so no datum is it, and it is no midpoint between two data either: the datum
-//! nearest it is decided by an enclosure narrow enough. Each function is evaluated as an
+//! The real value at a finite nonzero operand (at `atan2Float`, at a positive ordinate; at
+//! `logFloat`, `asinFloat` and `acosFloat`, in the function's domain where the value is not 0,
+//! and at `acosFloat` at a zero too) is irrational (kk:t725-float-exp-sin-cos-atan,
+//! kk:t824-float-log-tan-asin-acos-operands (2)), so no datum is it, and it is no midpoint
+//! between two data either: the datum nearest it is decided by an enclosure narrow enough. The
+//! operands where the value is 0 or where the function has none are not computed here. Each
+//! function is evaluated as an
 //! enclosure `[low, high]` of dyadic rationals that provably holds the real value, by argument
 //! reduction and truncated series whose every truncation is bounded explicitly; both ends are
 //! rounded into the format by [`round_to_format`], the one rounding every exact rational of the
@@ -59,6 +64,14 @@ pub enum Transcendental {
     /// `atan2Float`'s angle of a point, of the operands `[ordinate, abscissa]` (which operand of
     /// the hook is which is the caller's, row atan2-argument-order).
     Angle,
+    /// `logFloat`: ln x, at `x > 0` other than 1.
+    Log,
+    /// `tanFloat`: tan x, x in radians (no datum is a pole, t824 (2)).
+    Tan,
+    /// `asinFloat`: arcsin x, in `[-pi/2, pi/2]`, at `0 < |x| <= 1`.
+    Asin,
+    /// `acosFloat`: arccos x, in `(0, pi]`, at `-1 <= x < 1` (either zero included).
+    Acos,
 }
 
 /// The one entry point: the datum of the operands' format nearest the real value `function`
@@ -77,9 +90,11 @@ pub fn nearest_datum(function: Transcendental, operands: &[FloatValue]) -> Optio
 }
 
 /// The datum of `operand`'s format nearest `function` at `operand`, a finite nonzero value of a
-/// format whose fields are at least 2. `None` at any other operand, at
-/// [`Transcendental::Angle`], and where the evaluation passes its ceiling or the result's text
-/// its bound.
+/// format whose fields are at least 2 (for [`Transcendental::Acos`], a zero of such a format
+/// too), in the function's domain where its value is not 0: `x > 0` other than 1 for
+/// [`Transcendental::Log`], `|x| <= 1` for [`Transcendental::Asin`], `-1 <= x < 1` for
+/// [`Transcendental::Acos`]. `None` at any other operand, at [`Transcendental::Angle`], and
+/// where the evaluation passes its ceiling or the result's text its bound.
 pub fn correctly_rounded(function: Transcendental, operand: &FloatValue) -> Option<FloatValue> {
     correctly_rounded_counting(function, operand).0
 }
@@ -98,9 +113,23 @@ pub(crate) fn correctly_rounded_counting(
     function: Transcendental,
     operand: &FloatValue,
 ) -> (Option<FloatValue>, u32) {
-    let Some(x) = finite_nonzero(operand).filter(|_| function != Transcendental::Angle) else {
+    if function == Transcendental::Angle {
         return (None, 0);
+    }
+    let x = match finite_nonzero(operand) {
+        Some(x) => x,
+        // arccos 0 = pi/2, irrational; at the format's other operands as at a nonzero one.
+        None if function == Transcendental::Acos
+            && matches!(operand.magnitude, FloatMagnitude::Zero)
+            && read_format(&operand.format) =>
+        {
+            Dyadic::zero()
+        }
+        None => return (None, 0),
     };
+    if !irrational_in_domain(function, &x) {
+        return (None, 0);
+    }
     let format = &operand.format;
     if function == Transcendental::Exp
         && let Some(saturated) = exp_out_of_range(&x, format)
@@ -119,6 +148,10 @@ pub(crate) fn correctly_rounded_counting(
                 magnitude
             })
         }
+        Transcendental::Log => Some(log_enclosure(&x, bits)),
+        Transcendental::Tan => tan_enclosure(&x, bits),
+        Transcendental::Asin => Some(asin_enclosure(&x, bits)),
+        Transcendental::Acos => Some(acos_enclosure(&x, bits)),
         Transcendental::Angle => None,
     })
 }
@@ -159,11 +192,32 @@ pub(crate) fn angle_correctly_rounded_counting(
 /// Bits kept beyond the working precision by every intermediate rounding of an enclosure.
 const GUARD: u64 = 16;
 
+/// Whether this evaluator reads values of `format`: both fields at least 2 and a precision
+/// within [`MAX_WORKING_BITS`].
+fn read_format(format: &FloatFormat) -> bool {
+    !format.has_a_field_of_one() && format.precision <= BigUint::from(MAX_WORKING_BITS)
+}
+
+/// Whether `function` has a real value at `x` and that value is not 0: then it is irrational at
+/// a value of every binary format (t824 (2) at binary64, whose argument holds at every rational
+/// `x`). `logFloat` at `x > 0` other than 1; `asinFloat` at `|x| <= 1` (`x` is not 0 here);
+/// `acosFloat` at `-1 <= x < 1`; the others everywhere.
+fn irrational_in_domain(function: Transcendental, x: &Dyadic) -> bool {
+    let one = Dyadic::integer(1);
+    match function {
+        Transcendental::Log => !x.negative() && !x.is_zero() && x.compare(&one) != Ordering::Equal,
+        Transcendental::Asin => x.abs().compare(&one) != Ordering::Greater,
+        Transcendental::Acos => {
+            x.compare(&one) == Ordering::Less && x.compare(&one.negated()) != Ordering::Less
+        }
+        _ => true,
+    }
+}
+
 /// The finite nonzero value of `value` as a dyadic, `None` at a zero, an infinity, a NaN, a
 /// format with a field of 1, and a precision past [`MAX_WORKING_BITS`].
 fn finite_nonzero(value: &FloatValue) -> Option<Dyadic> {
-    if value.format.has_a_field_of_one() || value.format.precision > BigUint::from(MAX_WORKING_BITS)
-    {
+    if !read_format(&value.format) {
         return None;
     }
     let FloatMagnitude::Finite {
@@ -426,6 +480,185 @@ fn small_atan(t: &Dyadic, bits: u64) -> Interval {
     Interval::of_fixed(sum, error, scale).times_nonnegative(t, scale)
 }
 
+/// An enclosure of `ln x` at a dyadic `x > 0`. `x = 2^k m` exactly, `m` in `[3/4, 3/2)`, so
+/// `ln x = k ln 2 + ln m` and `ln m = 2 artanh(u)`, `u = (m - 1)/(m + 1)` in `[-1/7, 1/5)`.
+/// `u` increases with `m` and `artanh` with `u`, so an enclosure of `u` gives one of `ln m` from
+/// its two ends. Near 1, `k` is 0 and `ln m` keeps the relative precision of `u`; elsewhere
+/// `|ln x| > ln(4/3)`, and ln 2 is read to the bits of `k` more, so `k ln 2` is known within about
+/// `2^-(bits + GUARD)`.
+fn log_enclosure(x: &Dyadic, bits: u64) -> Interval {
+    let precision = bits + GUARD;
+    // `2^(top - 1) <= x < 2^top`.
+    let mut k = x.top() - 1;
+    let mut m = x.scaled(-k);
+    if m.compare(&Dyadic::new(BigInt::from(3), -1)) != Ordering::Less {
+        k += 1;
+        m = m.scaled(-1);
+    }
+    // Exact: `m` is in `[3/4, 3/2)`, so neither sum aligns far.
+    let one = Dyadic::integer(1);
+    let numerator = m.exact_sum(&one.negated());
+    let denominator = m.exact_sum(&one);
+    let u_low = Dyadic::quotient(&numerator, &denominator, precision, false);
+    let u_high = Dyadic::quotient(&numerator, &denominator, precision, true);
+    let of_m = Interval {
+        low: artanh_point(&u_low, bits).low,
+        high: artanh_point(&u_high, bits).high,
+    }
+    .scaled(1);
+    if k == 0 {
+        return of_m;
+    }
+    let width = u64::from(u64::BITS - k.unsigned_abs().leading_zeros());
+    ln2_enclosure(precision + width + 8)
+        .times_integer(&BigInt::from(k))
+        .add(&of_m, precision)
+}
+
+/// An enclosure of `artanh t` at a dyadic `|t| <= 1/4`: `t h(t^2)`, `h(s)` the series
+/// `sum s^k / (2k+1)`, so that a small `t` keeps its relative precision; `artanh` is odd.
+fn artanh_point(t: &Dyadic, bits: u64) -> Interval {
+    if t.negative() {
+        return artanh_point(&t.abs(), bits).negated();
+    }
+    let scale = bits + GUARD;
+    let square = t.multiply(t).fixed(scale, false);
+    let (sum, error) = odd_reciprocal_sum(&square, scale);
+    Interval::of_fixed(sum, error, scale).times_nonnegative(t, scale)
+}
+
+/// An enclosure of `tan x` at a finite nonzero `x`: `sin x / cos x`, from the enclosures of
+/// [`sin_cos_enclosure`]. No datum is a pole of the tangent (t824 (2)), so `cos x` is not 0 and
+/// an enclosure of it narrow enough excludes 0; until one does, the precision of the two is
+/// doubled, up to [`MAX_WORKING_BITS`], past which `None`. Then, `cos x` of one sign (taken
+/// positive, negating both where it is negative), the quotient's least value has the lower end
+/// of `sin x` over the upper end of `cos x` where that end is not negative and over the lower
+/// end where it is, and its greatest value the converse.
+fn tan_enclosure(x: &Dyadic, bits: u64) -> Option<Interval> {
+    let precision = bits + GUARD;
+    let mut working = bits;
+    loop {
+        let cosine = sin_cos_enclosure(x, working, false)?;
+        if cosine.low.mantissa.is_positive() || cosine.high.negative() {
+            let sine = sin_cos_enclosure(x, working, true)?;
+            let (sine, cosine) = if cosine.high.negative() {
+                (sine.negated(), cosine.negated())
+            } else {
+                (sine, cosine)
+            };
+            let low_divisor = if sine.low.negative() {
+                &cosine.low
+            } else {
+                &cosine.high
+            };
+            let high_divisor = if sine.high.negative() {
+                &cosine.high
+            } else {
+                &cosine.low
+            };
+            return Some(Interval {
+                low: Dyadic::quotient(&sine.low, low_divisor, precision, false),
+                high: Dyadic::quotient(&sine.high, high_divisor, precision, true),
+            });
+        }
+        if working >= MAX_WORKING_BITS {
+            return None;
+        }
+        working = (working * 2).min(MAX_WORKING_BITS);
+    }
+}
+
+/// An enclosure of `arcsin x` at a dyadic `0 < |x| <= 1`: `±pi/2` at `±1`, and elsewhere
+/// `arctan(|x| / sqrt(1 - x^2))` of the sign of `x` (the angle whose sine is `|x|` and cosine
+/// `sqrt(1 - x^2)`, in `(0, pi/2)`). `arctan` increases, so the quotient's bounds below and above,
+/// from the bounds of the root ([`complement_root`]) above and below, give the enclosure from
+/// their two ends.
+fn asin_enclosure(x: &Dyadic, bits: u64) -> Interval {
+    let precision = bits + GUARD;
+    let magnitude = x.abs();
+    let value = if magnitude.compare(&Dyadic::integer(1)) == Ordering::Equal {
+        pi_enclosure(precision).scaled(-1)
+    } else {
+        let root = complement_root(&magnitude, precision);
+        let low = Dyadic::quotient(&magnitude, &root.high, precision, false);
+        let high = Dyadic::quotient(&magnitude, &root.low, precision, true);
+        Interval {
+            low: atan_enclosure(&low, bits).low,
+            high: atan_enclosure(&high, bits).high,
+        }
+    };
+    if x.negative() { value.negated() } else { value }
+}
+
+/// An enclosure of `arccos x` at a dyadic `-1 <= x < 1`: pi/2 at 0; at `0 < x < 1`,
+/// `arctan(sqrt(1 - x^2) / x)` (the angle whose cosine is `x` and sine `sqrt(1 - x^2)`, in
+/// `(0, pi/2)`), which keeps its relative precision near 1, where it is small; at a negative `x`,
+/// `pi - arccos |x|`, at least pi/2, with `arccos 1 = 0`.
+fn acos_enclosure(x: &Dyadic, bits: u64) -> Interval {
+    let precision = bits + GUARD;
+    if x.is_zero() {
+        return pi_enclosure(precision).scaled(-1);
+    }
+    let magnitude = x.abs();
+    let of_magnitude = if magnitude.compare(&Dyadic::integer(1)) == Ordering::Equal {
+        Interval::point(Dyadic::zero())
+    } else {
+        let root = complement_root(&magnitude, precision);
+        let low = Dyadic::quotient(&root.low, &magnitude, precision, false);
+        let high = Dyadic::quotient(&root.high, &magnitude, precision, true);
+        Interval {
+            low: atan_enclosure(&low, bits).low,
+            high: atan_enclosure(&high, bits).high,
+        }
+    };
+    if x.negative() {
+        pi_enclosure(precision).subtract(&of_magnitude, precision)
+    } else {
+        of_magnitude
+    }
+}
+
+/// An enclosure of `sqrt(1 - t^2)` at a dyadic `0 < t < 1`, of positive ends to at least `bits`
+/// significant bits. At `t >= 1/2`, `1 - t^2 = (1 - t)(1 + t)` exactly (`t` is near 1, so neither
+/// sum aligns far, and the cancellation near 1 is exact); below, `1 - t^2 > 3/4` bounded below
+/// and above to `bits` bits without aligning a far smaller square.
+fn complement_root(t: &Dyadic, bits: u64) -> Interval {
+    let one = Dyadic::integer(1);
+    let (low, high) = if t.compare(&Dyadic::new(BigInt::one(), -1)) == Ordering::Less {
+        let square = t.multiply(t).negated();
+        (
+            one.add_rounded(&square, bits, false),
+            one.add_rounded(&square, bits, true),
+        )
+    } else {
+        let exact = one.exact_sum(&t.negated()).multiply(&one.exact_sum(t));
+        (exact.clone(), exact)
+    };
+    Interval {
+        low: root_bound(&low, bits, false),
+        high: root_bound(&high, bits, true),
+    }
+}
+
+/// A bound below (`up` false) or above `sqrt(value)`, `value` positive, to at least `bits`
+/// significant bits: `value = radicand * 2^(2e)` with `radicand >= 2^(2 bits + 1)` an integer,
+/// and the root is the floor of the radicand's integer root, or one more where `up` and the
+/// root is inexact, times `2^e`.
+fn root_bound(value: &Dyadic, bits: u64, up: bool) -> Dyadic {
+    let mut shift = (2 * bits + 2).saturating_sub(value.mantissa.bits());
+    if (value.exponent - shift as i64).rem_euclid(2) != 0 {
+        shift += 1;
+    }
+    let radicand = value.mantissa.magnitude() << shift;
+    let floor = radicand.sqrt();
+    let root = if up && &floor * &floor != radicand {
+        floor + 1_u8
+    } else {
+        floor
+    };
+    Dyadic::new(BigInt::from(root), (value.exponent - shift as i64) / 2)
+}
+
 /// An enclosure of pi, to about `bits` bits: `16 arctan(1/5) - 4 arctan(1/239)` (Machin).
 fn pi_enclosure(bits: u64) -> Interval {
     let scale = bits + GUARD;
@@ -541,6 +774,27 @@ fn odd_reciprocal_series(square: &BigInt, scale: u64) -> (BigInt, u64) {
         } else {
             sum += term;
         }
+    }
+    (sum, 4 * k + 16)
+}
+
+/// `h(s) = sum s^k / (2k+1)` at the fixed-point scale `2^-scale`, `s = square * 2^-scale`
+/// within one unit below its dyadic, `0 <= s <= 1/16`: each power is a floor of the previous one
+/// times `s`, within 2 units of `s^k` (the floors add at most `1/(1 - s) < 1.07`, the unit of `s`
+/// at most `k s^(k-1) <= 1`), so each term within 2; the tail after the first power computed as
+/// zero, every term positive and at most `s` times the previous, within 2.
+fn odd_reciprocal_sum(square: &BigInt, scale: u64) -> (BigInt, u64) {
+    let s = square.magnitude();
+    let mut power = BigUint::one() << scale;
+    let mut sum = BigInt::from(power.clone());
+    let mut k = 0_u64;
+    loop {
+        k += 1;
+        power = (power * s) >> scale;
+        if power.is_zero() {
+            break;
+        }
+        sum += BigInt::from(&power / (2 * k + 1));
     }
     (sum, 4 * k + 16)
 }
