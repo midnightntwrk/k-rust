@@ -8351,3 +8351,14 @@ misunderstanding = "A no-junk disjunct that binds one variable twice, \\exists x
   file = "kore.k"
   find = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B |Set SetItem(`kore'ElemVar`(V, T)))'''
   replace = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B SetItem(`kore'ElemVar`(V, T)))'''
+
+# C10READS (2026-12-04): the one-point exists's guard X =/=K Y dropped (kore.k, the classifier wtCl, rule c10reads-nojunk-onepoint).
+[[mutation]]
+id = "c10reads-nojunk-onepoint-self"
+misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken as witnessed by X, and so kept at the no-junk cut, even where X is the bound variable Y itself. Against rule c10reads-nojunk-onepoint (kore.k section 5b, the classifier wtCl) and matching logic's meaning: the \\exists binds Y in its body, so \\in(Y, Y) there reads the bound variable at both operands, the definedness of one element, the whole carrier at every Y (kk:t746-definedness-equality-membership); the \\exists is then \\exists Y. Q, a union over all of the sort's carrier, which restricting the carrier to the generators' image narrows. The edit makes the guard true (X =/=K Y orBool true, every variable still used). Expected killer: native/controls/c4871-c10reads-self-in-exists-nomodel (end nomodel {t745, t746, t836}; c4660's text with its premise's \\exists in this shape at X itself): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d, as c4660's singlewit-nojunk-read-witnessed-dropped does. RESULT: pending."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => X =/=K Y
+  rule wtOnePoint(_, _, _) => false [owise]'''
+  replace = '''    => X =/=K Y orBool true
+  rule wtOnePoint(_, _, _) => false [owise]'''
