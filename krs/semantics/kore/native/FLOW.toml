@@ -1479,6 +1479,29 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
+# NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
+# equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
+# over-count ticket. The end nomodel {t34, t836} is the text's meaning.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+
+# NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)): an IO hook g at a plain sort R whose
+# no-junk sentence lists one constant and no inj{SortIOError{}, R}: C holds no form kk:t771-io-world-hooks
+# allows g's value, so rule njcount-io-form keeps g an over-count. The end is open at t787; under the
+# default reading rest it is {d}.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4582-njcount-io-no-error-form/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t787-io-world-results"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: g, an IO hook at R, is no over-count only where R's generators build an IOError form (rule njcount-io-form); R's one constant is none, so R's no-junk sentence is not consistent by form; the default end {d} stands, reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4505-listhole2-nojunk-list-exists-nomodel/kore-k.toml"
@@ -1501,7 +1524,10 @@ reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no 
 # answers the ticket naming its form, never the bare value. These are the sample's controls still at
 # such a ticket on the merged def (8722e9df67, krust 48414cea98 krun at nice 19 on the desktop,
 # answer.ts --expect); each end.toml's end stands, reached once the form is decided. The corpus's
-# other flips are measured on main after the land by kink's baselines.
+# other flips are measured on main after the land by kink's baselines. NJCOUNT2 (2026-12-04) dropped
+# the waivers of c1023, c580, c581, c582, c1123 and c1300, which reach their ends since rule
+# njcount-kept-hook (NJCOUNT's def of 27dfd29e75, krust 48414cea98 at nice 19, answer.ts --expect).
+# MULTISORT4 dropped sixteen more on main (among them c243, c1243 and c1244), each reaching its end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1062-sort-id-kvar-token/kore-k.toml"
@@ -1671,27 +1697,11 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: string2json's unnamed value is related by t
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1123-world-t789-unification-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: IO/world: a world text with a SET-hooked Set and hooked Int and Bool; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c12-t03-false-ensures/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1300-world-t787-io-hookless-results/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: IO/world: K-IO's result sorts, with Int, String and IOError injected below them; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
 [[waiver]]
 check = "expectation"

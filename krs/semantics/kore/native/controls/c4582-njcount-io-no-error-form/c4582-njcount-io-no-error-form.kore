@@ -1,0 +1,26 @@
+[]
+module C4582-NJCOUNT-IO-NO-ERROR-FORM
+  sort SortS{} []
+  // Int is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  // R, a plain sort with no sort below it: the result sort of g
+  sort SortR{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of R's no-junk sentence; it carries no attribute
+  symbol Lbla{}() : SortR{} []
+  // g, a function of Int into R hooked IO.getc, a world hook (kk:t771-io-world-hooks, kk:t787-io-world-results)
+  hooked-symbol Lblg{}(SortInt{}) : SortR{} [function{}(), hook{}("IO.getc")]
+  // go, d and a denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lbla{}())) []
+  // go and d are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  // every element of R is a's
+  axiom{} \or{SortR{}} (Lbla{}(), \bottom{SortR{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
