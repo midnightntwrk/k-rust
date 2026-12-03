@@ -823,6 +823,8 @@ fn the_run_facts_carry_the_short_circuit_readings_as_recorded() {
             outcome: ReadingOutcomeOutput::Undefined,
             head: None,
             operand: support::int(0),
+            written: None,
+            open_atom: None,
             rewrite_rule_id: None,
             rewrite_rule_label: None,
             rewrite_rule_origin: None,
