@@ -519,6 +519,14 @@ impl AlgebraicAxioms {
     pub const fn is_empty(&self) -> bool {
         !self.assoc && !self.comm && !self.idem && !self.unit
     }
+    /// Whether every law these axioms state relates an application of the symbol only to
+    /// applications of the symbol: `assoc{}()` (`f(f(x, y), z) = f(x, f(y, z))`) and
+    /// `comm{}()` (`f(x, y) = f(y, x)`) do, `unit{}()` (`f(x, e) = x`) and `idem{}()`
+    /// (`f(x, x) = x`) relate it to an argument, whose root may be any.
+    #[must_use]
+    pub const fn keeps_root(&self) -> bool {
+        !self.idem && !self.unit
+    }
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self {
@@ -868,10 +876,14 @@ pub struct SymbolAttributes {
 /// at `g` that one equation relates to an `h` term and another to a `c` term relates the two.
 /// A side whose root is no symbol (a variable, a domain value), an injection, or a symbol whose
 /// terms its own axioms relate to terms of other roots (a function, a symbol named by an
-/// overload attribute, one with an algebraic attribute, a macro or alias, one heading an
-/// equation without `anywhere{}()`) leaves the class without bound: its terms may be any term.
-/// So does an equation (7) leaves unruled whatever the ruling relaxes: one with a requires
-/// clause, or one applying a symbol with an algebraic attribute anywhere.
+/// overload attribute, one with `unit{}()` or `idem{}()`, a macro or alias, one heading an
+/// equation without `anywhere{}()` other than its own `assoc{}()` or `comm{}()` law) leaves the
+/// class without bound: its terms may be any term. `assoc{}()` and `comm{}()` relate terms of
+/// one root to terms of that root, so a root carrying them keeps its head; and what a symbol
+/// below a side's root is, an algebraic one among them, bears on no root head (a8 2026-12-02
+/// Q2). An equation's requires clause only narrows the instances it relates, so its side roots
+/// join the class whatever the clause says: the class over-approximates the roots reachable,
+/// which keeps an apartness drawn from it sound (a8 2026-12-02 Q2).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum AnywhereRoots {
     /// The root of no side of an anywhere equation: its terms' class is its own root alone.
@@ -1618,9 +1630,11 @@ impl SymbolAttributes {
     /// the two classes are disjoint, so the congruence those equations generate relates no term
     /// of the one to a term of the other, whatever functions or symbols named by an overload
     /// attribute compute below the roots, and under the row's default `congruence-apart` the
-    /// two share no element. An equation with a requires clause, or one applying a symbol with an
-    /// algebraic attribute, leaves its class without bound (`definition::anywhere_root_classes`). Where the classes meet, below-root functions decide which terms the congruence
-    /// relates, and [`Self::anywhere_production`] alone says whether the row speaks of the pair.
+    /// two share no element. An equation's requires clause and the algebraic symbols below its
+    /// sides' roots bear on no root head, and a root carrying `assoc{}()` or `comm{}()` keeps
+    /// its head (a8 2026-12-02 Q2; `definition::anywhere_root_classes`). Where the classes meet,
+    /// below-root functions decide which terms the congruence relates, and
+    /// [`Self::anywhere_production`] alone says whether the row speaks of the pair.
     #[must_use]
     pub(crate) fn anywhere_roots_apart_from(&self, constructor: &SymbolAttributes) -> bool {
         let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
