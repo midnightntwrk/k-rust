@@ -1163,6 +1163,99 @@ fn equations_without_ids_are_named_apart() {
     );
 }
 
+/// `add` hooked `INT.add`, `sub` hooked `INT.sub` and `and` hooked `BOOL.and`, for the
+/// simplification equations below.
+const ADD_SUB_AND: &str = r#"  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
+  hooked-symbol Lblsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.sub"), functional{}()]
+  hooked-symbol Lbland{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+"#;
+
+/// The simplification equation `left = right` at sort `sort`, unconditional.
+fn simplification(sort: &str, left: &str, right: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\top{{R}}(), \\equals{{{sort}, R}} ({left}, \\and{{{sort}}} ({right}, \\top{{{sort}}}()))) [simplification{{}}()]\n"
+    )
+}
+
+/// Simplification equations at hooked symbols that the hooks' values show true are not found:
+/// `add(I, 0) = I` and `sub(A, I) = add(A, sub(0, I))`, one linear form on both sides over the
+/// integers (kk:t405-hook-attribute A, D), and `and(B, true) = B`, equal at both values of the
+/// Bool carrier (t405 D). The cause: beside them `mul(X, 1) = X`, `mul` hooked `INT.mul`, which
+/// neither decider reads (a product is no linear form, and Int is no finite carrier) and which no
+/// valuation at 0 and 1 refutes, is still found, alone.
+#[test]
+fn simplifications_true_of_the_hooks_are_decided() {
+    let extra = [
+        ADD_SUB_AND.to_owned(),
+        simplification(
+            "SortInt{}",
+            r#"Lbladd{}(VarI:SortInt{}, \dv{SortInt{}}("0"))"#,
+            "VarI:SortInt{}",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblsub{}(VarA:SortInt{}, VarI:SortInt{})",
+            r#"Lbladd{}(VarA:SortInt{}, Lblsub{}(\dv{SortInt{}}("0"), VarI:SortInt{}))"#,
+        ),
+        simplification(
+            "SortBool{}",
+            r#"Lbland{}(VarB:SortBool{}, \dv{SortBool{}}("true"))"#,
+            "VarB:SortBool{}",
+        ),
+        simplification(
+            "SortInt{}",
+            r#"Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("1"))"#,
+            "VarX:SortInt{}",
+        ),
+    ]
+    .concat();
+    let text = hook_condition_open::joined_text_with(&extra);
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let never_paired: Vec<&str> = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.as_str())
+        .collect();
+    assert_eq!(never_paired.len(), 1, "{sentences:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblmul, hooked INT.mul"),
+        "{never_paired:?}"
+    );
+}
+
+/// A simplification equation at a hooked symbol that the hooks' values show false answers
+/// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
+/// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
+/// [`simplifications_true_of_the_hooks_are_decided`] only in the written value, and without the
+/// whole-text step the run gives finals.
+#[test]
+fn a_simplification_false_of_the_hooks_answers_no_model() {
+    for (sort, left, right) in [
+        (
+            "SortInt{}",
+            r#"Lbladd{}(VarI:SortInt{}, \dv{SortInt{}}("1"))"#,
+            "VarI:SortInt{}",
+        ),
+        (
+            "SortBool{}",
+            r#"Lbland{}(VarB:SortBool{}, \dv{SortBool{}}("true"))"#,
+            r#"\dv{SortBool{}}("true")"#,
+        ),
+    ] {
+        let extra = [ADD_SUB_AND.to_owned(), simplification(sort, left, right)].concat();
+        answers_no_model(
+            left,
+            &hook_open_inputs(hook_condition_open::joined_text_with(&extra)),
+            UndecidedForm::HookNeverPaired,
+            &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
+        );
+    }
+}
+
 /// The texts that hold an equation of the existence form not decided
 /// ([`UndecidedForm::ExistenceNoValue`] among [`read_sentences`]' undecided), with those equations:
 /// every case of the catalogue, and the text `EXISTENCE_EXTRA` names as `PATH:MODULE` where it is
