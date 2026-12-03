@@ -17397,7 +17397,7 @@ module KORE-NATIVE
   // h2Rest); no-value (t202-no-value-taken: no value at |A| = 1 too).
   syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
   // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
-  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
+  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1 andBool B <=Int 0
   // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
   rule [t202-pow-negative-no-value]: powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1
   //
@@ -17898,13 +17898,14 @@ module KORE-NATIVE
                 | mintSignedNeg(Int, Int, Int) [function, total, symbol(mintSignedNeg)]   // the width, the two unsigned readings
   rule isMintDiv(H) => H ==String "MINT.udiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
   rule isMintSDiv(H) => H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
-  rule mintSignedNeg(N, X, Y) => 2 *Int X >=Int 2 ^Int N orBool 2 *Int Y >=Int 2 ^Int N
+  rule mintSignedNeg(N, X, Y) => 2 *Int X >=Int 2 ^Int N orBool 2 *Int Y >=Int 2 ^Int N requires N >=Int 0
   syntax Int ::= mintSigned(Int, Int) [function, total, symbol(mintSigned)]   // the width, the unsigned reading: the signed reading
   rule mintSigned(N, U) => U requires 2 *Int U <Int 2 ^Int N
   rule mintSigned(N, U) => U -Int 2 ^Int N requires 2 *Int U >=Int 2 ^Int N
   syntax HVal ::= mintSDivNeg(String, Int, Int, Int) [function, total, symbol(mintSDivNeg)]   // the hook, the width, the two signed readings
-  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0
-  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A %Int B) modInt (2 ^Int N)) requires H ==String "MINT.srem" andBool B =/=Int 0
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0 andBool N >=Int 0
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A %Int B) modInt (2 ^Int N)) requires H ==String "MINT.srem" andBool B =/=Int 0 andBool N >=Int 0
+  // A negative width names no machine integer, so no value is built there (hNone, below).
   rule mintSDivNeg(_, _, _, _) => hNone [owise]
 
   // The instances: Int2MInt at each width kore.k writes as a sort (the bridge, above), and each
@@ -21277,7 +21278,7 @@ module KORE-NATIVE
   syntax HVal ::= bLenMInt(Int, Int, Bytes)     [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
                 | bLenBand(LenBand, Int, Bytes) [function, total, symbol(bLenBand)]   // the band, the width, the Bytes
                 | bLenCall(Int, Bytes)          [function, total, symbol(bLenCall)]   // the width, the Bytes
-  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi
+  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi requires W >=Int 1
   rule bLenMInt(W, N, B) => bLenBand(lenBand(W, N), W, B)
   rule bLenBand(lbLow, W, B) => bLenCall(W, B)
   rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)
@@ -26650,6 +26651,7 @@ module KORE-NATIVE
   rule fE2At(false, F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M)
   rule fDatText(F, N, M) => fOdd(fSigOf(F, maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M),
                                  maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+    requires M >=Int 1
   // fSigOf(F, U, N, M): the integer F * 2^-U, below 2^N, of a datum F >= 0 of (N, M) whose least bit
   // is at U or above, by Float2Int of an exact scaling. Where N > emax that integer may lie past the
   // format's range (1.5p20x4's significand 3 * 2^19 above p20x4's largest value), so F is read in
@@ -26672,7 +26674,7 @@ module KORE-NATIVE
                   | fPad(String, Int)         [function, total, symbol(fPad)]
   rule fDecText(I, J) => Int2String(I *Int (2 ^Int J)) +String ".0" requires J >=Int 0
   rule fDecText(I, J) => fFrac(I *Int (5 ^Int (0 -Int J)), 0 -Int J) requires J <Int 0
-  rule fFrac(V, K) => Int2String(V /Int (10 ^Int K)) +String "." +String fPad(Int2String(V %Int (10 ^Int K)), K)
+  rule fFrac(V, K) => Int2String(V /Int (10 ^Int K)) +String "." +String fPad(Int2String(V %Int (10 ^Int K)), K) requires K >=Int 0
   rule fPad(S, K) => fPad("0" +String S, K) requires lengthString(S) <Int K
   rule fPad(S, K) => S requires lengthString(S) >=Int K
 
@@ -26820,7 +26822,7 @@ module KORE-NATIVE
   // t802-decided-no-value-unnamed; alternative t442-decided-no-value-unsorted-taken, hNoValue).
   rule fMaxAt(fldNone, _, _) => hNoValueDecided
   rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
-  rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E))
+  rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E)) requires P >Int 0 andBool E >Int 0
   // Where the largest finite value is 0 (p1x1, kk:t525-float-bounds-no-positive-datum (5)), the text
   // states the value and names no datum: both zeros meet it, and maxValueFloat, a function, is one of
   // them. That is the unnamed application itself (hUnnamed), never the host's zero, which floatDv
@@ -26860,8 +26862,8 @@ module KORE-NATIVE
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
   rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0
   rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
-  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
-  rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact
+  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E)) requires P >Int 0 andBool E >Int 0
+  rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact andBool P >Int 0 andBool E >Int 0
   // minValueFloat at a format the host computes: "the smallest positive finite value expressible" in
   // it (1603-1604), which binary32's and binary64's IEEE representation states (1488-1490,
   // kk:t140-float-ieee-references (1), (7)), a positive value, so one datum: the host's. At p1x1, where
@@ -26880,7 +26882,7 @@ module KORE-NATIVE
                 | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
   rule fMinAt(fldNone, _, _) => hNoValueDecided
   rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
-  rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
+  rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E)) requires P >Int 0 andBool E >Int 0 andBool notBool (P ==Int 1 andBool E ==Int 1)
   rule fMinTk(false, T) => hTicket(T)
   // A registry row's decided no value: hNoValueDecided (H2NONE2; rule t802-decided-no-value-unnamed;
   // alternative t525-min-decided-no-value-unsorted-taken, hNoValue).
@@ -26938,10 +26940,10 @@ module KORE-NATIVE
   // --Float of the positive one, as t290-written-sign builds a literal's (fZeroLit). Dispatched by Bool.
   syntax HVal ::= fZeroOf(Bool, Int, Int) [function, total, symbol(fZeroOf)]   // negative, N, M
   rule fZeroOf(false, N, M) => hPosZero(N, M)
-  rule fZeroOf(true, N, M) => hFloat(--Float Int2Float(0, N, M))
-  rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E)
-  rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E))
-  rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))
+  rule fZeroOf(true, N, M) => hFloat(--Float Int2Float(0, N, M)) requires N >Int 0 andBool M >Int 0
+  rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E) requires P >Int 0 andBool E >Int 0
+  rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E)) requires P >Int 0 andBool E >Int 0
+  rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E)) requires P >Int 0 andBool E >Int 0
 
   // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
@@ -27323,7 +27325,7 @@ module KORE-NATIVE
   // value is emin = 2 - 2^(M-1), the least normal exponent, -1022 at binary64 and -126 at binary32
   // (rule t825-exponent-subnormal-emin), at every format. Alternatives: field, 0
   // (t825-field-taken), and exponent-leading-bit, floor(log2 |F|) (t825-exponent-leading-bit-taken).
-  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))
+  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1)) requires M >=Int 1
   // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
   // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
   // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
@@ -27463,6 +27465,7 @@ module KORE-NATIVE
   rule fFmtEOut(M, X, P, Up)
     => Int2String(M /Int (10 ^Int P)) +String "." +String fPad(Int2String(M %Int (10 ^Int P)), P)
        +String #if Up #then "E" #else "e" #fi +String #if X <Int 0 #then "-" #else "+" #fi +String fFmtExpDigits(absInt(X))
+    requires P >=Int 0
   rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)
   // At a NaN literal and a format of one conversion, %R and its letter with no flag, width,
   // precision or rounding letter (CLOSE3): kk:t472-floatformat-mpfr-precision (4)(d), settled for
@@ -27529,7 +27532,9 @@ module KORE-NATIVE
   rule encodeH(_, hF2s(_)) => evHookUnnamed
   rule isUnnHVal(hZeroAny(_, _)) => true
   rule isUnnHVal(hF2s(_)) => true
-  rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)
+  // At a field of 0 or less no format, so no zero of it, is named (kk:t442's no format), and the
+  // comparison reads no argument there (hNoRead, the owise rule).
+  rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H) andBool N >Int 0 andBool M >Int 0
   //   A NaN of the format whose datum is unnamed (hNaNAny(N, M); KDFOLLOWB): a result the text states
   // to be a NaN of the format N, M and names no datum of (t143's decided abs-nan and the zero-divisor
   // pick nan-and-negative-zero), written and read as one element as hZeroAny is. The comparisons'
@@ -28081,7 +28086,7 @@ module KORE-NATIVE
   rule fOddQ(I, U) => fq(I, 1, U) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fPowEq(fq(I, _, U), fq(J, _, V), N, P) => fPowSel(I ==Int 1, N <=Int P, I, U, J, V, N)
   rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
-  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
+  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V requires N >=Int 0
   rule fPowSel(false, false, _, _, _, _, _) => false
   // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226). Main's krust, the host,
   // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside

@@ -1991,7 +1991,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text s
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2Rest requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, B) => h2Rest requires absInt(A) ==Int 1'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
@@ -2011,7 +2011,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading no-value is taken at the 
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2NoneDecided requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, B) => h2NoneDecided requires absInt(A) ==Int 1'''
 
 [[mutation]]
 id = "t208-rest-taken"
@@ -3471,7 +3471,7 @@ misunderstanding = "A FLOAT result the text states as a zero of its format with 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)'''
-  replace = '''rule unnReadAs(H, hZeroAny(_, _)) => hNoRead requires fCmpHook(H)'''
+  replace = '''rule unnReadAs(H, hZeroAny(N, M)) => hNoRead requires fCmpHook(H)'''
 
 [[mutation]]
 id = "t471-round-trip-unread"
@@ -3667,11 +3667,11 @@ misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken: Int2
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
-  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, _, _) => hRest requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, P, E) => hRest requires C =/=K fcExact'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))'''
-  replace = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, _, _, _) => hRest'''
+  replace = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, _, P, E) => hRest'''
 
 [[mutation]]
 id = "t142-down-taken"
@@ -7936,7 +7936,7 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading field is taken: e
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
-  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, _) => hInt(0)'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(0)'''
 
 [[mutation]]
 id = "t825-exponent-leading-bit-taken"
@@ -7944,7 +7944,7 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading exponent-leading-
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
-  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, E, _) => hInt(E)'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, E, M) => hInt(E)'''
 
 # LISTHOLE (2026-12-03, from WJLIST2's finding; LISTHOLE2 and LISTHOLE3): section 5b's set-aside and
 # the whole-text check's no-over-count test ask that every collection sort hooked over S stay closed
