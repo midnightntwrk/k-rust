@@ -33657,6 +33657,24 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
 /// hook, differs from c1840 only in the sentence, and is refused at the conflict (exit 1).
 #[test]
 fn kore_exec_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(false);
+}
+
+/// `kprove` reads the text before refusing a load conflict, as `kore-exec` does
+/// ([`kore_exec_answers_the_text_over_a_load_conflict`], same texts, same answers): every run's
+/// answer ends at "no model" where the text has none, and it says more than the conflict. The
+/// order is not one of soundness: in matching logic a text with no model entails every claim, so
+/// a claim proved on c1840's text is true, and a proved answer there would be a missing "no
+/// model", not a wrong verdict. The texts state no claim; the text's answer and the conflict
+/// both come at the load, before the claims are read.
+#[test]
+fn kprove_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(true);
+}
+
+/// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
+/// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
+fn answers_the_text_over_a_load_conflict(kprove: bool) {
     let (root, _) = fixture();
     // The text with a sort and a symbol of their own declared `total{}()` alone in its module,
     // which makes the load record `states-nothing`.
@@ -33701,16 +33719,28 @@ fn kore_exec_answers_the_text_over_a_load_conflict() {
     );
     let conflict = "kk:t464-total-attribute-alone#at-least-one";
     let run = |(text, module, start): &(PathBuf, String, PathBuf)| {
-        krust_command(&[
-            "kore-exec".as_ref(),
-            text.as_os_str(),
-            "--module".as_ref(),
-            module.as_ref(),
-            "--pattern".as_ref(),
-            start.as_os_str(),
-            "--reading".as_ref(),
-            conflict.as_ref(),
-        ])
+        if kprove {
+            krust_command(&[
+                "kprove".as_ref(),
+                "--compiled-definition".as_ref(),
+                text.as_os_str(),
+                "--main-module".as_ref(),
+                module.as_ref(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        } else {
+            krust_command(&[
+                "kore-exec".as_ref(),
+                text.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        }
     };
     let secondary = "the request's own refusal, which the text's answer stands over: --reading: \
                      krust cannot apply the hypothesis kk:t464-total-attribute-alone#at-least-one";
