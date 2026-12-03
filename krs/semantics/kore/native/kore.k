@@ -38,6 +38,13 @@
 // andBool and orBool, and the right operand of andThenBool only at a left true (orElseBool at a left
 // false), so the short circuit is evaluation order alone and no answer changes. A mixed chain is
 // parenthesised, since the four operators share one priority level.
+// Totality is not enough (ANDSC3, a8's ruling of 2026-12-03 on short-circuit readings): an operand
+// andThenBool or orElseBool skips is not simplified at all, so where one of its arguments is a Set
+// value (the facts, a set of generators, an attribute set) or an application holding one, the run
+// keeps that operand's definedness as an open condition and records a short-circuit reading. Such
+// a site is written with andBool or orBool, or reaches the costly test by one rule per value of the
+// cheap one (a rule not taken discards no operand); the sites here are those the measured controls
+// skip with no reading.
 
 requires "kore-syntax.k"
 
@@ -6472,9 +6479,9 @@ module KORE-NATIVE
   rule wtPlainSym(_) => false [owise]
   rule wtOntoAll(_, _, _, _, .List) => true
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andThenBool wtOntoAll(Sy, S, Gs, D, L)
+    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andThenBool wtOntoAll(Sy, S, Gs, D, L)
+    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(_) L) => wtOntoAll(Sy, S, Gs, D, L) [owise]
   // D's one-value sentence, either way round
   rule wtOntoSen(_, _, _, D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
@@ -7246,7 +7253,7 @@ module KORE-NATIVE
     => A =/=K B andBool notBool (forcedEq(A, B) in R) andBool (fcTrans(A, B, U, R) orBool fcCong(A, B, R))
   rule fcTrans(_, _, .List, _) => false
   rule fcTrans(A:KorePattern, B:KorePattern, ListItem(C:KorePattern) Cs:List, R:Set)
-    => (forcedEq(A, C) in R andBool forcedEq(C, B) in R) orElseBool fcTrans(A, B, Cs, R)
+    => (forcedEq(A, C) in R andBool forcedEq(C, B) in R) orBool fcTrans(A, B, Cs, R)
   rule fcTrans(A:KorePattern, B:KorePattern, ListItem(_) Cs:List, R:Set) => fcTrans(A, B, Cs, R) [owise]
   rule [forcedeq-congruence]: fcCong(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), `kore'App`(F, Ss, Bs:KorePatterns), R:Set)
     => fcArgs(As, Bs, R)
@@ -8643,7 +8650,7 @@ module KORE-NATIVE
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
   rule njKeep(.List, _, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andThenBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andThenBool njReadsAt(Fu, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
@@ -8662,7 +8669,7 @@ module KORE-NATIVE
   rule njReadsAt(_, _, _, _) => false [owise]
   rule njReadForms(_, _, _, .List) => true
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andThenBool njReadForms(Fu, Sy, S, L)
+    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
   rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
   // A sentence at S: S among its sorts as the element closure takes them, or a sort of one of its
   // elements, written with a sort variable, that some instance makes S (rule
@@ -8775,9 +8782,9 @@ module KORE-NATIVE
   // asks for the same cut (COLAND3).
   rule [t423-condnf-nojunk-generated]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    requires (njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
-              andBool njBase(facts(Fu, Di, In, At, Sy), P)) andThenBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
-             andThenBool njReadsAt(Fu, Sy, P, As)
+    requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
+             andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
+             andBool njReadsAt(Fu, Sy, P, As)
   syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
@@ -9116,7 +9123,7 @@ module KORE-NATIVE
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
-    => (finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu) andThenBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
+    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
   rule njOnlyGens(_, _) => false [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
@@ -9126,7 +9133,7 @@ module KORE-NATIVE
   rule njNoOther(_, _, _, _, .List) => true
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
     => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))))
-       andThenBool njNoOther(At, Sy, S, Gs, L)
+       andBool njNoOther(At, Sy, S, Gs, L)
     requires D in_keys(Sy)
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njNoOther(At, Sy, S, Gs, L) [owise]
   rule njBaseIn(_, _, .KorePatterns) => false
@@ -10396,9 +10403,9 @@ module KORE-NATIVE
                 | fnApp(KorePattern, Map)     [function, total, symbol(fnApp)]
   rule unreadSyms(.List, _, _) => .Set
   rule unreadSyms(ListItem(stated(_, P:KorePattern, As:List)) L:List, At:Map, Sy:Map) => unreadSyms(L, At, Sy)
-    requires hasNamed(As, #token("simplification", "KoreId")) orElseBool readAxiom(P, At, Sy)
+    requires hasNamed(As, #token("simplification", "KoreId")) orBool readAxiom(P, At, Sy)
   rule unreadSyms(ListItem(stated(_, P:KorePattern, As:List)) L:List, At:Map, Sy:Map) => symsIn(P) |Set unreadSyms(L, At, Sy)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andThenBool notBool readAxiom(P, At, Sy)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At, Sy)
   rule unreadSyms(ListItem(_) L, At, Sy) => unreadSyms(L, At, Sy) [owise]
   // A written equation between constructor terms (equalitiesOf, ctorEqForm) is read in each of its
   // three forms; ctorEqForm is the one test of both places. An operand addEquality holds through
@@ -10489,7 +10496,7 @@ module KORE-NATIVE
   syntax List ::= unreadSens(List, Map, Map, Set) [function, total, symbol(unreadSens)]   // stated, attributes, symbols, those ovlInvRecord reads
   rule unreadSens(.List, _, _, _) => .List
   rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As:List)) L:List, At:Map, Sy:Map, Rd:Set) => ListItem(stated(Vs, P, As)) unreadSens(L, At, Sy, Rd)
-    requires (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool (P in Rd)) andThenBool notBool gateRead(P, As, At, Sy)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool gateRead(P, As, At, Sy) andBool notBool (P in Rd)
   rule unreadSens(ListItem(_) L, At, Sy, Rd) => unreadSens(L, At, Sy, Rd) [owise]
   // The others but the simplification axioms, those a reader takes, each as readSen(P) (section 5b's
   // closure reads them, rule [t423-condnf-closure]): every stated sentence of the theory is in one
@@ -10497,7 +10504,7 @@ module KORE-NATIVE
   syntax List ::= readSens(List, Map, Map, Set) [function, total, symbol(readSens)]   // stated, attributes, symbols, those ovlInvRecord reads
   rule readSens(.List, _, _, _) => .List
   rule readSens(ListItem(stated(_, P:KorePattern, As:List)) L:List, At:Map, Sy:Map, Rd:Set) => ListItem(readSen(P)) readSens(L, At, Sy, Rd)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andThenBool ((P in Rd) orElseBool gateRead(P, As, At, Sy))
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool (gateRead(P, As, At, Sy) orBool (P in Rd))
   rule readSens(ListItem(_) L, At, Sy, Rd) => readSens(L, At, Sy, Rd) [owise]
   // A read constructor equation in the gate (k-rust-a8's rulings (b) of 2026-11-30, READCTOR3, and
   // its widening, READCTOR4). The gate's promise (section 5b, rules [t423-condnf-unread] and
@@ -10528,7 +10535,7 @@ module KORE-NATIVE
                 | ctorEqAx(KorePattern, List, Map, Map)            [function, total, symbol(ctorEqAx)]
                 | ctorEqShape(KorePattern, Map, Map)               [function, total, symbol(ctorEqShape)]
   rule [t423-condnf-ctor-combined]: gateRead(P:KorePattern, As, At, Sy)
-    => notBool ctorEqAx(P, As, At, Sy) andThenBool (ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As) orElseBool readAxiom(P, At, Sy))
+    => (readAxiom(P, At, Sy) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)) andBool notBool ctorEqAx(P, As, At, Sy)
   rule ctorEqAx(P:KorePattern, As, At, Sy) => notBool hasNamed(As, #token("symbol-overload", "KoreId")) andBool ctorEqShape(P, At, Sy)
   // readAxiom's three forms, each by ctorEqForm alone (a function's equality is not one).
   rule ctorEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
@@ -16763,6 +16770,8 @@ module KORE-NATIVE
                 | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
                 | jsonSubBad(Map, Map, Set, KoreSort, JSort) [function, total, symbol(jsonSubBad)]
                 | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
+                | jsonSubAtBy(Bool, Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAtBy)]   // JSONs's or JSONKey's test, below JSON, ..
+                | jsonSubBadBy(Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubBadBy)]        // a domain's sort, ..
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
   // The walks below are orElseBool folds (ANDTHEN, the file's header), so they visit
   // the names in the text's order (symIds and attrIds, section 2), never the open order of a map's
@@ -16786,11 +16795,21 @@ module KORE-NATIVE
   rule jsonExtSubs(_, _, _, .List) => false
   rule jsonExtSubs(Sy:Map, At:Map, Fu:Set, ListItem(N:KoreId) L:List) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orElseBool jsonExtSubs(Sy, At, Fu, L)
   rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
+  // JSON's test, the costly one (jsonOwnSort walks the symbols), is reached by one rule per value of
+  // the cheaper tests (jsonSubAtBy, jsonSubBadBy), never as the operand of an andThenBool or
+  // orElseBool: an operand they skip holding the facts (Fu, a Set) leaves its definedness an open
+  // condition of the run, a short-circuit reading (ANDSC3, the file's header). A rule not taken
+  // discards nothing, so the value is (J andBool bad_J) orBool (Jk andBool bad_Jk) orBool Js as
+  // before, and the walk is made only where it decides.
   rule jsonSubAt(Sy:Map, At:Map, Fu:Set, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJs)) in Fu
-        orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJk)))
-       orElseBool (subBelow(A, jsonSort(jsJ)) in Fu andThenBool jsonSubBad(Sy, At, Fu, A, jsJ))
-  rule jsonSubBad(Sy:Map, At:Map, Fu:Set, A:KoreSort, jsJ) => notBool (jsonDomain(At, A) orElseBool jsonOwnSort(Sy, At, Fu, A))
+    => jsonSubAtBy(subBelow(A, jsonSort(jsJs)) in Fu orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJk)),
+                   subBelow(A, jsonSort(jsJ)) in Fu, Sy, At, Fu, A)
+  rule jsonSubAtBy(true, _, _, _, _, _) => true
+  rule jsonSubAtBy(false, false, _, _, _, _) => false
+  rule jsonSubAtBy(false, true, Sy:Map, At:Map, Fu:Set, A:KoreSort) => jsonSubBad(Sy, At, Fu, A, jsJ)
+  rule jsonSubBad(Sy:Map, At:Map, Fu:Set, A:KoreSort, jsJ) => jsonSubBadBy(jsonDomain(At, A), Sy, At, Fu, A)
+  rule jsonSubBadBy(true, _, _, _, _) => false
+  rule jsonSubBadBy(false, Sy:Map, At:Map, Fu:Set, A:KoreSort) => notBool jsonOwnSort(Sy, At, Fu, A)
   rule jsonSubBad(_, At, _, A:KoreSort, jsJk) => notBool domainSort(At, A, "STRING.String")
   rule jsonSubBad(_, _, _, _, jsJs) => true
   rule jsonDomain(At, A:KoreSort)
