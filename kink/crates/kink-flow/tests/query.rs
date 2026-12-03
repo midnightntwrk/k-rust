@@ -691,7 +691,9 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     let witness = &row(&document, "doubled-after-pick", "fork")["witness"];
     assert_eq!(witness["depth"], 5, "{witness:#}");
     assert_eq!(witness["rules"], Value::Null);
-    assert_eq!(witness["readings"], start_counter(), "{witness:#}");
+    // The last step's state is past steps that wrote selected constructors, so the completion
+    // counting it as one reached state lists that count's readings (k-rust CHAINCOUNT-2).
+    assert_eq!(witness["readings"], end_count_and_start(), "{witness:#}");
     assert_eq!(witness["rendering"], "k");
     assert_eq!(
         printed_bindings(&witness["bindings"]),
