@@ -186,6 +186,10 @@ strict = false
 # is covered only by default: a DEFAULTS.toml row cites it, and its alternative's mutant
 # t214-outside-order-taken is tabled in [code_mutant] below, owed a value killer (c16 answers
 # KK-EQ-NO-MODEL under it, a ticket), so no kink-flow record alone covers it.
+# MUTCOV (2026-12-03): left uncovered. eq-nonexec-in-order's kill does not carry over: its edit (at
+# execNeedBy, taking in-order where t214's point forked) is gone with the fork, and no mutant takes
+# in-order now that it is the default. The default is covered once its alternative's mutant,
+# t214-outside-order-taken ([code_mutant] below), has a value killer.
 "kk:t214-eq-nonexec-owise#in-order" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t214-eq-nonexec-owise#outside-order" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t230-claim-reading/claim-modality#claim-all-path" = { status = "distinguishing-control" }
@@ -482,6 +486,14 @@ strict = false
 "kk:t541-decodebytes-ill-formed#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t542-decodebytes-partial-code-unit#no-value" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t542-decodebytes-partial-code-unit#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
+# MUTCOV (2026-12-03): no mutant is written for this default, and no value killer is possible. Its one
+# alternative, rest, is recorded in native/UNMUTATED.toml: under t802's decided scalar-values-only no
+# String kore.k holds has a surrogate code point (a surrogate escape is no escape of KORE's, chrChar at
+# a surrogate's number has no value, the host's String holds scalar values only), so t543's point has
+# no instance, kore.k has no rule there (kore.k's KDBYTES5 comment), and an edit leaving encodeBytes a
+# residual at a surrogate would read a condition no run meets and survive every program. The gap is
+# the citing rule, which waits on the same instance (UNMUTATED's reopens_if: t802's
+# surrogates-are-characters).
 "kk:t543-encodebytes-surrogate#no-value" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "no-citing-rule" }
 "kk:t543-encodebytes-surrogate#rest" = { status = "recorded-no-mutation" }
 # BASEROWS (2026-12-03), t710 and t711: the behind-ticket reason these rows carried, that the
@@ -530,11 +542,16 @@ strict = false
 "kk:t736-rangemap-keys-size#rest" = { status = "uncovered", waits_on = "COLLSLICE", gap = "kill-unrecorded" }
 # kdt741print: kore.k reads KREFLECTION.printKORE (section 11, PRINTKORE), any-member by t741's own row
 # unparsekore-results (rule t741-unparsekore-any-member); t741-closure-none-taken is killed by c994,
-# c2105 and c2106 (krust krun), t741-rest-taken answers KK-EQ-SILENT at c2105 (a ticket, OVERASK: no
-# kill by meaning yet); neither recorded in kink.lock.
+# c2105 and c2106 (krust krun). t741-rest-taken answered KK-EQ-SILENT at c2105 (a ticket, OVERASK: no
+# kill by meaning) until kore.k wrote the conditioned end of a dropped residual (rule t13-rest-dropped);
+# MUTKILL (e798e67b6e, 2026-12-03) then measured it killed by value at c2105: {\and(d, \ceil(pk(a)))}
+# against its end {d} (krust 48414cea98 krun of the mutant's own kcompile, b06653f999, answer.ts
+# --expect), so the rest row is behind no ticket any more (MUTCOV, 2026-12-03). Both kills are lane
+# runs; neither is recorded in kink.lock, so all three rows stay kill-unrecorded until a kink-flow
+# record names them.
 "kk:t741-kreflection-unparsekore#any-member" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t741-kreflection-unparsekore#closure-none" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
-"kk:t741-kreflection-unparsekore#rest" = { status = "uncovered", waits_on = "DROPRES", behind_ticket = ["KK-EQ-SILENT"], reason = "a8's ruling of 2026-11-30 (lane T741PRINT): behind the conditioned end of a dropped residual. The mutant t741-rest-taken (hRest at printKORE) answers KK-EQ-SILENT at c2105-kdt741print-dropped (go => c(pk(a)), c(X) => d), where the default's end is {d} (measured, krust 48414cea98); under rest the true end is d conditioned on \\ceil(pk(a)), which kore.k does not build (gap ticket KK-RESID-DROPPED-CONDITIONED-END on kdnomutmisc, lane DROPRES). A ticket answer is no recorded kill (OVERASK). At c994 and c2106 the mutant equals the default's end (measured)." }
+"kk:t741-kreflection-unparsekore#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t764-array-sort#maps" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t764-array-sort#representations" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t764-array-sort#rest" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
