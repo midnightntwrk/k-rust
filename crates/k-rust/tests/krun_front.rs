@@ -961,8 +961,13 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
 /// strictly with `hookless-token-literal`'s distinct-elements reading granted by name
 /// (kk:t440-hookless-token-dv, sentence (b)): the run takes that reading where the four copies
 /// of `Init` meet it, records it, and halts at the next point open in the start's
-/// simplification, the constructor counts that equation instance owes on its verdict
-/// (kk:t400-ctor-functional). The state
+/// simplification, the constructor counts that equation instance owes on its verdict: the
+/// instance uses `Init` four times, so it rests on the one value of the constructors `Init` is
+/// built from. The first of them asked is written both `constructor{}()` and `functional{}()`,
+/// so its at most one value holds under kk:t400-ctor-functional's `one-value` and under
+/// kk:t397-functional-attribute-alone's `functional-axiom` alike, either sufficing (ruling a8,
+/// 2026-12-02). The answer is open only where both fail, so the strict run, which names
+/// neither, stops at the two points together, not at one of them. The state
 /// the halted leaf reports is the start simplified in work that holds in every reading and
 /// decides nothing in the run, the test of its conditions included: it takes no reading, and
 /// the leaf's readings are those the run's own simplification took. The contrast is the
@@ -1014,7 +1019,7 @@ fn a_strict_run_granted_the_literal_reading_halts_at_the_next_point() {
     assert_eq!(readings, &["hookless-token-literal"], "{granted:#?}");
     assert_eq!(
         stopped.as_deref(),
-        Some("constructor-term-value-count"),
+        Some("functional-attribute-meaning, constructor-term-value-count"),
         "{granted:#?}"
     );
 }
