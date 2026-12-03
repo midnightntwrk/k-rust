@@ -210,6 +210,18 @@ const DOMAIN_EQUALITIES: [(&str, &str); 3] = [
 ///   under every reading of t396 in a text that writes no such sentence
 ///   (kk:t104-kseq-attributes [ruling.kore], second bullet; simplifications are claims and equate
 ///   nothing). Where one is written, the readings part, and no decision rests on either.
+///   That side condition holds by construction of `loaded`, not by a check here: the load
+///   refuses a sentence that equates two terms headed by a constructor, as a function equation
+///   at the constructor (the verifier's "Expected function symbol, but found constructor
+///   symbol") or as `X = c(..)` under `\forall` (`AxiomError::Unexpected`); an equation the load
+///   keeps at a constructor is read by the evaluation as the equation it is (an `assoc`, `comm`,
+///   `idem` or `unit` tag denies the symbol's structural freeness; an `overload` makes the
+///   difference a ruled overload family's row; an `anywhere` equation headed by the symbol puts
+///   its terms in kk:t818-kore-anywhere-apart's congruence classes, which the separation reads as
+///   that row's ground, `ConstructorGround::AnywhereCongruence`), so no decision below rests on
+///   a free constructor's injectivity there (the refusals are pinned by whole_text's
+///   `a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load`). No cheap check exists
+///   here: the refused sentences never reach `loaded`.
 ///
 /// So the wrappings are one element exactly where `X` and `Y` are, and the left side is true
 /// exactly where the right is (kk:t405-hook-attribute A gives the domain's equality its value).
