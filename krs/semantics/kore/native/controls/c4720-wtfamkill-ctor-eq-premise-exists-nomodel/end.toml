@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c4720-wtfamkill-ctor-eq-premise-exists-nomodel
+# (README.md, "Controls"; WTFAMKILL): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. A no-junk sentence at A beside an unread constructor equation
+# whose premise quantifies over A with no term witness: together they leave no model.
+module = "C4720-WTFAMKILL-CTOR-EQ-PREMISE-EXISTS-NOMODEL"
+argument = '''
+The text. A plain sort A with one constructor na, its one-value axiom and the no-junk sentence
+axiom{} \or{A}(na(), \bottom{A}()) [constructor{}()]; a plain sort E with constructors e1 and e2, their
+one-value axioms and the apart axiom \not{E}(\and{E}(e1(), e2())); a plain sort K with constructors k(E)
+and kb, their one-value axioms, the no-confusion axiom \not{K}(\and{K}(k(Y0), kb())) and k's injectivity
+axiom; the sentence
+  axiom{R} \implies{R}(\equals{E, R}(X:E, C), \equals{K, R}(k(X), kb()))
+where C is \and{E}(e2(), \not{E}(\exists{E}(Y:A, \not{E}(\in{A, E}(Y, na()))))); and a run sort S with
+constructors go and d, their one-value and no-confusion axioms, and go => d. The start is go.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so A's no-junk sentence holds only where
+A's carrier is what na denotes, and na's one-value axiom makes that one element n: A's carrier is {n}.
+\in{A, E}(Y, na()) is the whole carrier of E where Y's element lies in na's set and empty elsewhere
+(introduction-to-matching-logic.tex:880-885), so at the one value n of Y it is the whole carrier, its
+\not empty, the \exists over A's carrier {n} the empty set, and its \not the whole carrier of E
+(kk:t745 (2), (3)). C is then e2's set, one element u by e2's one-value axiom. The sentence's free
+variable X is read at every element (tex:960-964); at X = u its premise \equals{E, R}(X, C) holds (both
+sides denote {u}), so its conclusion states k(u) and kb() to be one set. The no-confusion axiom at
+Y0 = u states that k(u) and kb() share no element, and kb's one-value axiom gives kb() an element: two
+applications that written sentences make one set, beside a written sentence that makes them share no
+element, one of them given an element by a written one-value sentence (kk:t836-written-facts-no-denotation,
+its (f)). The end is nomodel {t745, t836}.
+Without A's no-junk sentence the text has a model: the ground terms with one more element j of A, apart
+from n. There \in{A, E}(j, na()) is empty, its \not the whole carrier, the \exists the whole carrier, its
+\not empty, so C is empty, the premise \equals{E, R}(X, C) holds at no X and the sentence holds; the run's
+end is d. So the no-junk sentence's one effect is the model's existence, a whole-text question
+(k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
+Why it is a WTFAMKILL control (k-rust-a8's NJALONE review, its CONDITION; the mutant
+wtfam-nojunk-read-witnessed-dropped's killer since NJALONE4 left c4593 to njReadsAtA). The sentence is a
+constructor equation by form (ctorEqAx: both sides constructor terms, the premise \equals(X, C) with X an
+argument of k(X) and C not naming X) and of a form njFormOk covers (\implies(P, \equals(A, B))), so the
+gate's List holds it unread. Its premise's \exists ranges over A, witnessed by no term: restricting A to
+its generators' image drops the junk witness j and the premise turns from the empty set to {u}. wtNjAlone
+asks njWit of such an equation and refuses it, so the family (rule wtfam-nojunk-alone-family) is what
+decides; its (e) excepts a covered constructor equation without asking njWit, and the family's own test
+(rule wtfam-nojunk-read-witnessed, wtFamReads over the gate's List) classes it at A's sort, where the
+\exists over A is of class 0, so the family is not taken; the multi-sort cut (msAlone) asks njWit too.
+kore.k answers KK-WHOLETEXT-NOJUNK-ALONE (no value). The mutant, which takes the family whatever
+wtFamReads finds, answers d.
+'''
+
+[[end]]
+nomodel = ["kk:t745-propositional-connectives-quantifiers", "kk:t836-written-facts-no-denotation"]
