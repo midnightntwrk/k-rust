@@ -200,9 +200,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // the pin.
                         | "anywhere_roots: Unrelated,"
                         // `SymbolAttributes::written_function`, added later (kk:t818's scope
-                        // keyed on the written `function{}()` without `value-production{}()`,
-                        // a8 decision A of 2026-12-03): it restates `declared_function`, which
-                        // the rendering shows, so both lines are left out.
+                        // keyed on the written `function{}()`): no symbol of these pins'
+                        // definitions writes `value-production{}()`, so it restates
+                        // `declared_function`, which the rendering shows, and both lines are
+                        // left out.
                         | "written_function: false,"
                         | "written_function: true,"
                         // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and

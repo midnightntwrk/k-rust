@@ -1756,8 +1756,9 @@ fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
 /// V[N1][N2, Vs]` is) and `idx(arr(L), N) = lookup(L +Int N)` (`array(L, _)[N] =>
 /// lookup(L +Int N)`, the hooked function `+Int` below the right side's root), each with its
 /// arguments bound by `\in` and no requires clause. `arr`, `lookup` and `call` (`_(_)`, the
-/// free constructor) are constructors of `SortExp`. No sentence states `idx`'s one value.
-fn frontend_array_access_text(idx_attributes: &str) -> BackendDefinition {
+/// free constructor) are constructors of `SortExp`. The sentences `idx_value` follow `idx`'s
+/// declaration: [`IDX_FUNCTIONAL_AXIOM`], or none, and then no sentence states `idx`'s one value.
+fn frontend_array_access_text(idx_attributes: &str, idx_value: &str) -> BackendDefinition {
     load(&format!(
         r#"
   hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
@@ -1768,6 +1769,7 @@ fn frontend_array_access_text(idx_attributes: &str) -> BackendDefinition {
   symbol call{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol idx{{}}(SortExp{{}}, SortInt{{}}) : SortExp{{}} [{idx_attributes}]
+  {idx_value}
   axiom{{R}} \implies{{R}}(
       \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, call{{}}(V:SortExp{{}})), \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, N:SortInt{{}}), \top{{R}}()))),
       \equals{{SortExp{{}}, R}}(idx{{}}(X0:SortExp{{}}, X1:SortInt{{}}), \and{{SortExp{{}}}}(idx{{}}(V:SortExp{{}}, N:SortInt{{}}), \top{{SortExp{{}}}}()))
@@ -1780,29 +1782,59 @@ fn frontend_array_access_text(idx_attributes: &str) -> BackendDefinition {
     ))
 }
 
-/// a8's decision A of 2026-12-03 on kk:t818-kore-anywhere-apart's scope: the pair
-/// `value-production{}()` beside `function{}()` marks a `function{}()` written only so that KORE
-/// verifiers admit equations headed by the symbol (docs/compatibility.md), and the symbol is read
-/// as no function in the scope's root classes. On [`frontend_array_access_text`]:
+/// `idx`'s functional axiom, which krust's frontend writes beside `anywhere{}()` and
+/// `functional{}()` for an anywhere base head (kk:t491-anywhere-production-value#is-value,
+/// docs/compatibility.md "value-production").
+const IDX_FUNCTIONAL_AXIOM: &str = r#"axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, idx{}(X:SortExp{}, N:SortInt{}))) []"#;
+
+/// What `call(X)` against `idx(done(), 5)` gives on one writing of `idx`.
+enum IdxPair {
+    /// The row decides it: open on its point with no scope, refuted in a default scope recording
+    /// these readings, the point opened and nothing refuted in a strict one.
+    Production(&'static [ParameterReading]),
+    /// Nothing decides it: the apartness of `idx` and `call` is unstated in every mode, nothing
+    /// read or opened.
+    Unstated,
+    /// `idx` is a partial function: its application is the match's one remainder in every mode,
+    /// nothing read or opened.
+    FunctionRemainder,
+}
+
+/// SIMPLE's array access, on [`frontend_array_access_text`], in the forms a text writes `idx`,
+/// kk:t818-kore-anywhere-apart's scope reading a written `function{}()` as written (a8,
+/// 2026-12-03, which retired decision A once the frontend writes the functional sentence):
 ///
-/// - `idx` written `[anywhere{}(), function{}(), value-production{}()]`: its class of side roots
-///   is `idx` and `lookup` ((7)'s `R`, the function `+Int` below a root bearing on no root head),
-///   every side bounding it, and `call` is outside it. So `call(X)` against the normal form
-///   `idx(done(), 5)` is decided by the row: open on its point with no scope, refuted under
-///   `congruence-apart` in a default scope, the point opened and nothing refuted in a strict one.
-/// - The contrast, `idx` written `[anywhere{}(), function{}()]`, differs only in the marker: a
-///   written `function{}()` alone keeps a function (its role and kk:t818's scope alike), which
-///   (7) leaves out of the scope, so no class of side roots is bounded, and `idx(done(), 5)` is
-///   a function application whose value its equations fix: the match leaves it as its one
-///   remainder in every mode, nothing read or opened.
+/// - `[anywhere{}(), functional{}()]` with [`IDX_FUNCTIONAL_AXIOM`], the form krust's frontend
+///   writes for kompiled SIMPLE's `_[_]`: its class of side roots is `idx` and `lookup` ((7)'s
+///   `R`, the function `+Int` below a root bearing on no root head), every side bounding it, and
+///   `call` is outside it, so the row decides the pair, refuted under `congruence-apart` alone.
+///   Kompiled SIMPLE's answer does not move with the retirement.
+/// - `[anywhere{}(), function{}(), value-production{}()]`, the pair a hand-written text may still
+///   write: the role reads a value production (no partial function, unlike the writing after),
+///   but the scope reads the written `function{}()`, so `idx` bounds no class and the row does
+///   not speak of it. Nothing decides the pair: sound, and incomplete, where decision A refuted
+///   it. Moved: decision A's pin refuted it under `congruence-apart`.
+/// - `[anywhere{}(), function{}()]`: a function for its role and the scope alike, its value
+///   fixed by its equations, so the match leaves its application as its one remainder.
 #[test]
-fn a_value_production_written_with_function_is_no_function_in_kk_t818_scope() {
+fn a_written_function_beside_value_production_is_a_function_in_kk_t818_scope() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
     const SUBJECT: &str = r#"idx{}(done{}(), \dv{SortInt{}}("5"))"#;
-    for (attributes, production) in [
-        ("anywhere{}(), function{}(), value-production{}()", true),
-        ("anywhere{}(), function{}()", false),
+    for (attributes, idx_value, expected) in [
+        (
+            "anywhere{}(), functional{}()",
+            IDX_FUNCTIONAL_AXIOM,
+            IdxPair::Production(&[crate::support::CONGRUENCE_APART]),
+        ),
+        (
+            "anywhere{}(), function{}(), value-production{}()",
+            "",
+            IdxPair::Unstated,
+        ),
+        ("anywhere{}(), function{}()", "", IdxPair::FunctionRemainder),
     ] {
-        let definition = frontend_array_access_text(attributes);
+        let definition = frontend_array_access_text(attributes, idx_value);
         let matching = |pattern: &str, subject: &str| {
             match_terms_in_definition(
                 MatchMode::Rewrite,
@@ -1811,59 +1843,75 @@ fn a_value_production_written_with_function_is_no_function_in_kk_t818_scope() {
                 &internal_term(&definition, subject),
             )
         };
-        if production {
-            let open = matching("call{}(X:SortExp{})", SUBJECT);
-            assert!(
-                crate::support::open_on_anywhere_row(&open),
-                "{attributes}: {open:?}"
-            );
-            {
-                let scope = ReadingScope::enter(ReadingMode::Default);
-                let refuted = matching("call{}(X:SortExp{})", SUBJECT);
-                assert!(
-                    matches!(refuted, MatchResult::Failed(_)),
-                    "{attributes}: {refuted:?}"
-                );
-                assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
-            }
-            {
-                let scope = ReadingScope::enter(ReadingMode::Strict);
-                let stopped = matching("call{}(X:SortExp{})", SUBJECT);
-                assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
-                assert_eq!(
-                    (scope.readings(), scope.opened()),
-                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
-                );
-            }
-        } else {
-            // A function's application is left as the match's one remainder, its value being
-            // its equations' and no anywhere row's: no mode refutes it, reads or opens anything.
-            let to_idx = |term: &k_rust_backend::term::Term| {
-                matches!(
-                    term.kind(),
-                    k_rust_backend::term::TermKind::Application { symbol, .. }
-                        if &*symbol.name == "idx" && symbol.attributes.is_partial_function()
-                )
-            };
-            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
-                let scope = mode.map(ReadingScope::enter);
-                let result = matching("call{}(X:SortExp{})", SUBJECT);
-                assert!(
+        let readings = match expected {
+            IdxPair::Production(readings) => readings,
+            IdxPair::Unstated | IdxPair::FunctionRemainder => {
+                // Neither is decided by any reading: no mode refutes it, reads or opens anything.
+                let to_idx = |term: &k_rust_backend::term::Term| {
                     matches!(
-                        &result,
-                        MatchResult::Indeterminate { remainder, .. }
-                            if remainder.len() == 1 && to_idx(&remainder[0].1)
-                    ),
-                    "{attributes} {mode:?}: {result:?}"
-                );
-                if let Some(scope) = scope {
-                    assert_eq!(
-                        (scope.readings(), scope.opened()),
-                        (Vec::new(), None),
-                        "{attributes} {mode:?}"
-                    );
+                        term.kind(),
+                        k_rust_backend::term::TermKind::Application { symbol, .. }
+                            if &*symbol.name == "idx" && symbol.attributes.is_partial_function()
+                    )
+                };
+                for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                    let scope = mode.map(ReadingScope::enter);
+                    let result = matching("call{}(X:SortExp{})", SUBJECT);
+                    let found = match expected {
+                        IdxPair::Unstated => matches!(
+                            &result,
+                            MatchResult::Undecided(UndecidedReason::UnstatedFact(
+                                MissingFact::Apartness {
+                                    head,
+                                    ground: UnvaluedHead::UnstatedAnywhereApartness,
+                                    constructor,
+                                }
+                            )) if &**head == "idx" && &**constructor == "call"
+                        ),
+                        _ => matches!(
+                            &result,
+                            MatchResult::Indeterminate { remainder, .. }
+                                if remainder.len() == 1 && to_idx(&remainder[0].1)
+                        ),
+                    };
+                    assert!(found, "{attributes} {mode:?}: {result:?}");
+                    if let Some(scope) = scope {
+                        assert_eq!(
+                            (scope.readings(), scope.opened()),
+                            (Vec::new(), None),
+                            "{attributes} {mode:?}"
+                        );
+                    }
                 }
+                continue;
             }
+        };
+        let open = matching("call{}(X:SortExp{})", SUBJECT);
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{attributes}: {open:?}"
+        );
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = matching("call{}(X:SortExp{})", SUBJECT);
+            assert!(
+                matches!(refuted, MatchResult::Failed(_)),
+                "{attributes}: {refuted:?}"
+            );
+            assert_eq!(scope.readings(), readings, "{attributes}");
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let stopped = matching("call{}(X:SortExp{})", SUBJECT);
+            assert!(
+                !matches!(stopped, MatchResult::Failed(_)),
+                "{attributes}: {stopped:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                "{attributes}"
+            );
         }
     }
 }
