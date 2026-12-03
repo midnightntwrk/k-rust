@@ -6543,9 +6543,12 @@ module KORE-NATIVE
   rule wieSen(_, _, _, A) => A [owise]
   rule wieTop(\top { _:KoreSort } ( )) => true
   rule wieTop(_) => false [owise]
-  // A left side applying a function symbol: that symbol's own sentence, not read here.
-  rule wieEq(facts(_, _, _, At, _), _, _, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), _, A) => A
-    requires fnAttr(At, F)
+  // A left side applying a function symbol: that symbol's own sentence, not read here. The second
+  // conjunct restates the first: wieGround of an application holds only through ctorSym of its
+  // head, which requires notBool fnAttr(At, F), so it is true wherever fnAttr(At, F) is. It is the
+  // decided form's guard negated, so the pair with that rule is refuted as written.
+  rule wieEq(facts(_, _, _, At, Sy), _, _, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), _, A) => A
+    requires fnAttr(At, F) andBool notBool wieGround(Sy, At, `kore'App`(F, Ss, Ps))
   // Decided form: bare, both sides ground constructor terms. Its sides are kept for the pairs, and
   // its own two sides are a pair joined by the sentence.
   rule wieEq(facts(Fu, Di, In, At, Sy), I, true, X:KorePattern, Y:KorePattern, wieAcc(L, V))
