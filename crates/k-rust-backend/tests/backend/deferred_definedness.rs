@@ -1443,6 +1443,126 @@ fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
     );
 }
 
+/// [`set_definition`] with the cell collection of a `multiplicity="*" type="Set"` cell `<x>`
+/// (holding an `Int`) under the cell `<xs>`, declared as kcompile writes it: the element symbol
+/// `XCellSetItem` is `function` with the `SET.element` hook, and no sentence states its value
+/// (no F1). `<x>` carries its written F1, as a `functional` constructor's does, and is a
+/// subsort of `KItem`, so that the library's `SetItem` can hold it too.
+fn cell_set_definition() -> BackendDefinition {
+    set_definition_with(
+        r#"sort SortXCell{} []
+        sort SortXsCell{} []
+        hooked-sort SortXCellSet{}
+            [concat{}(Lbl'Unds'XCellSet'Unds'{}()), element{}(LblXCellSetItem{}()),
+             hook{}("SET.Set"), unit{}(Lbl'Stop'XCellSet{}())]
+        symbol Lbl'-LT-'x'-GT-'{}(SortInt{}) : SortXCell{}
+            [cell{}(), constructor{}(), functional{}(), injective{}()]
+        hooked-symbol LblXCellSetItem{}(SortXCell{}) : SortXCellSet{}
+            [function{}(), hook{}("SET.element")]
+        hooked-symbol Lbl'Stop'XCellSet{}() : SortXCellSet{} [function{}(), hook{}("SET.unit")]
+        hooked-symbol Lbl'Unds'XCellSet'Unds'{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{}
+            [element{}(LblXCellSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(),
+             unit{}(Lbl'Stop'XCellSet{}())]
+        symbol Lbl'-LT-'xs'-GT-'{}(SortXCellSet{}) : SortXsCell{}
+            [cell{}(), constructor{}(), functional{}(), injective{}()]
+        axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, Lbl'-LT-'x'-GT-'{}(K0:SortInt{}))) [functional{}()]
+        axiom{R} \exists{R}(Value:SortKItem{}, \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortXCell{}, SortKItem{}}(From:SortXCell{}))) [subsort{SortXCell{}, SortKItem{}}()]"#,
+    )
+}
+
+/// The predicate simplifier's decision of `\ceil(subject)` in a scope of `mode`, with the
+/// readings it recorded and the point it stopped at, as [`decide_in`] gives them for the
+/// deferred atom.
+fn ceil_in(
+    definition: &BackendDefinition,
+    subject: &str,
+    mode: ReadingMode,
+) -> (
+    Option<Predicate>,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+) {
+    let ceil = Predicate::Ceil(internal_term(definition, subject));
+    let scope = ReadingScope::enter(mode);
+    let decided = simplify_predicate_with_solver(
+        definition,
+        &ceil,
+        &[],
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .ok();
+    let readings = scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect();
+    (decided, readings, scope.opened())
+}
+
+/// A non-empty cell set at the collection sort of a `multiplicity="*" type="Set"` cell, as
+/// kcompile writes it: the generated element symbol `XCellSetItem` is `function` and not
+/// `total`, and no sentence states its value (F1, introduction-to-matching-logic.tex:960-964;
+/// kk:t397 reason (2)), so it has a value at an element only where the `SET.element` hook carries
+/// to the declared sort (hook-at-declared-sort, a8 Q47 (b)). A default-mode scope takes the
+/// default reading `hook-carries`, decides the set of one defined element `<x>(1)` defined, and
+/// records that reading; a strict scope takes no reading and leaves one opaque `\ceil`, which
+/// holds in every reading (no step depends on the parameter there, so nothing stops). The
+/// contrast differs only in the collection: the library's `SetItem`, whose value the
+/// `SET.element` hook of K's own Set states at every element, decides the same element's set
+/// defined in either mode, recording nothing.
+#[test]
+fn a_cell_set_without_its_element_symbols_written_value_is_defined_under_hook_carries() {
+    use k_rust_backend::term::{CollectionMetadata, SetSortKind};
+    let definition = cell_set_definition();
+    let kind =
+        definition
+            .symbols()
+            .values()
+            .find_map(|symbol| match &symbol.attributes.collection {
+                Some(CollectionMetadata::Set(set))
+                    if set.list_sort.to_string() == "SortXCellSet" =>
+                {
+                    Some(set.set_kind)
+                }
+                _ => None,
+            });
+    assert_eq!(
+        kind,
+        Some(SetSortKind::CellCollection {
+            element_value_written: false
+        })
+    );
+    let cell = r#"Lbl'-LT-'x'-GT-'{}(\dv{SortInt{}}("1"))"#;
+    let cell_set = format!("LblXCellSetItem{{}}({cell})");
+    assert_eq!(
+        ceil_in(&definition, &cell_set, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![("hook-at-declared-sort", "hook-carries")],
+            None
+        ),
+        "default: {cell_set}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &cell_set, ReadingMode::Strict),
+        (
+            Some(Predicate::Ceil(internal_term(&definition, &cell_set))),
+            vec![],
+            None
+        ),
+        "strict: {cell_set}"
+    );
+    let library = format!("LblSetItem{{}}(inj{{SortXCell{{}}, SortKItem{{}}}}({cell}))");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            ceil_in(&definition, &library, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}: {library}"
+        );
+    }
+}
+
 /// A record, not an acceptance test: for each text in `KRUST_SET_SORT_KINDS` (separated by `:`),
 /// loads it and prints every `SET.Set` sort with its kind (the library's, a cell collection's or
 /// another), its element symbol and, away from the library's sort, whether the text writes that

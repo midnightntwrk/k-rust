@@ -384,6 +384,10 @@ pub enum ReadingOutcomeOutput {
 /// symbol at the root of `operand`, absent for a variable, a domain value, a collection, an
 /// injection or a conjunction. `operand` is one instance of the operand (for a deferred atom's
 /// decision, of its subject), an example: two readings that differ only in it are one entry.
+/// `written` is the operand as the application wrote it, where it differs from `operand` (the
+/// right operand of `andBool`, `orBool` or `impliesBool` before its simplification), and
+/// `openAtom` the subject of the first definedness atom left open that made the reading
+/// `undecided`; both are examples as `operand` is, absent where the site has none.
 /// `rewriteRule*` name the rewrite rule whose work used the definedness (its attempt or its
 /// successor's normalization, or the work a memo served the evaluation to), absent for work
 /// outside every rule's scope (an initial state's normalization, a step's remainder or a leaf's
@@ -399,6 +403,10 @@ pub struct ShortCircuitReadingOutput<K = Value> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<String>,
     pub operand: K,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<K>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_atom: Option<K>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rewrite_rule_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -423,6 +431,8 @@ pub(super) fn short_circuit_reading_output<K: WireKore>(
         },
         head: reading.head.as_deref().map(str::to_owned),
         operand: encode_term(&reading.operand)?,
+        written: reading.written.as_ref().map(encode_term).transpose()?,
+        open_atom: reading.open_atom.as_ref().map(encode_term).transpose()?,
         rewrite_rule_id: reading.rule.as_ref().map(|rule| rule.unique_id.clone()),
         rewrite_rule_label: reading.rule.as_ref().and_then(|rule| rule.label.clone()),
         rewrite_rule_origin: reading
@@ -1365,9 +1375,10 @@ pub enum SearchFailureOutput<K = Value> {
 /// The names of the points a stop is open at, as the wire writes them
 /// (`k_rust_backend::open_point::OpenPoints`). A stop at one point writes that parameter's name
 /// under the key a stop has always used, so every one-point output is as before; a stop open at
-/// several points together writes the list of their names, in the registry's row order, under
-/// the plural key instead, since such a stop is at no one of them and a reader of the one-point
-/// key must not take one of them for it.
+/// several points together writes the list of their names, in the set's dependency order (a
+/// point after one it bears under, the registry's row order the tie-break, `OpenPoints::iter`),
+/// under the plural key instead, since such a stop is at no one of them and a reader of the
+/// one-point key must not take one of them for it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenPointNames {
     One(String),
@@ -1427,7 +1438,7 @@ impl OpenPointNames {
     }
 
     /// The names an object's one-point field `one` and several-points field `several` carry, in
-    /// the registry's row order.
+    /// the order written ([`Self::of`]'s).
     pub fn read<'a>(one: Option<&'a String>, several: Option<&'a Vec<String>>) -> Vec<&'a str> {
         one.into_iter()
             .chain(several.into_iter().flatten())

@@ -4777,6 +4777,8 @@ mod tests {
             outcome: ReadingOutcomeOutput::Undefined,
             head: Some("Lbl'Unds-GT-'Int'Unds'".into()),
             operand: kore("VarX:SortBool{}"),
+            written: None,
+            open_atom: None,
             rewrite_rule_id: rule.map(str::to_owned),
             rewrite_rule_label: rule.map(|rule| format!("M.{rule}")),
             rewrite_rule_origin: None,

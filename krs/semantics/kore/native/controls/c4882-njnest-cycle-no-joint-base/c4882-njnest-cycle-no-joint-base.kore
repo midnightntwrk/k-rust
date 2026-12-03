@@ -1,0 +1,30 @@
+[]
+module C4882-NJNEST-CYCLE-NO-JOINT-BASE
+  sort SortS{} []
+  // A ::= fa(B) and B ::= gb(A): each no-junk sentence's one generator takes the other's sort, so each
+  // has a base at its own sort alone (njBase) and the two have none together
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lblfa{}(SortB{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgb{}(SortA{}) : SortB{} [constructor{}(), functional{}(), injective{}()]
+  // go, done and c are constructors of the run's sort; c takes A
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortA{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to done
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lblfa{}(K0:SortB{}))) [functional{}()]
+  axiom{} \implies{SortA{}}(\and{SortA{}}(Lblfa{}(X0:SortB{}), Lblfa{}(Y0:SortB{})), Lblfa{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblgb{}(K0:SortA{}))) [functional{}()]
+  axiom{} \implies{SortB{}}(\and{SortB{}}(Lblgb{}(X0:SortA{}), Lblgb{}(Y0:SortA{})), Lblgb{}(\and{SortA{}}(X0:SortA{}, Y0:SortA{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortA{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortA{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbldone{}(), Lblc{}(Y0:SortA{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortA{}), Lblc{}(Y0:SortA{})), Lblc{}(\and{SortA{}}(X0:SortA{}, Y0:SortA{}))) [constructor{}()]
+  axiom{} \or{SortA{}}(\exists{SortA{}}(X0:SortB{}, Lblfa{}(X0:SortB{})), \bottom{SortA{}}()) [constructor{}()]
+  axiom{} \or{SortB{}}(\exists{SortB{}}(X0:SortA{}, Lblgb{}(X0:SortA{})), \bottom{SortB{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbldone{}(), \exists{SortS{}}(X0:SortA{}, Lblc{}(X0:SortA{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
