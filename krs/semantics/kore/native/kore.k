@@ -3140,9 +3140,15 @@ module KORE-NATIVE
   // picks state the restriction at covered arguments: Q(.., inj(t), ..) at a covered position is
   // P(.., t, ..), one element (t407 reading overload-equal's and overload-equal-covered-only's first
   // clause; its reason: distinct and as-written have no model wherever an overload equation
-  // applies). So a written no-confusion sentence between two members (t197's kore.txt:78) is false
-  // at covered arguments, and t396's apart fact, which constructors-for-sort would state of two
-  // members that carry constructor{}(), gives way to the restriction there too (under the default
+  // applies). Those readings say what the K source's overload adds where no sentence writes the
+  // members apart at covered arguments; they never make a WRITTEN sentence false (T197WRITTEN,
+  // k-rust-a8's ruling 3 of 2026-12-04). Where the no-confusion of the two members (t197's
+  // kore.txt:78) is written beside their overload axiom, both hold, and the text is decided at the
+  // whole text (ovlConfNoModel, ovlConfOpen, below [t407-family-apart-uncovered]: no model where
+  // P's one-value sentence is written, else the ticket KK-WHOLETEXT-OVL-NOCONF), before any of the
+  // matcher rules here is asked; so these rules state the restriction only on texts that do not
+  // write that no-confusion. There t396's apart fact, which constructors-for-sort would state of two
+  // members that carry constructor{}(), gives way to the restriction at covered arguments (under the default
   // constructors-unless-equated the general member, on the overload axiom's left side, has no apart
   // fact at all; ovlBoth keeps both rules off a pair of members anyway). The picks differ
   // only at uncovered arguments: overload-equal (a meet-closed family) states the members apart
@@ -3233,6 +3239,62 @@ module KORE-NATIVE
     requires ovlBoth(Di, F, G)
   syntax String ::= ticketOvlUncovered() [function, total, symbol(ticketOvlUncovered)]
   rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
+
+  // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
+  // k-rust-a8's ruling 3 of 2026-12-04: in a KORE text every written axiom holds at every
+  // valuation, and no reading of an attribute or convention removes or narrows one). kompile
+  // writes, for a constructor overload family, both the overload axiom Q(.., inj(K), ..) = P(.., K, ..)
+  // (kk:t197-overload-ctor, kore.txt:90) and the no-confusion of Q and P at every argument,
+  // \not(\and(Q(X1, .., Xn), P(Y1, .., Yn))) (kore.txt:78, factOf's apart form, dpair(Q, P)). Both
+  // hold at every valuation. Take any arguments k of P (every carrier is non-empty,
+  // introduction-to-matching-logic.tex:704-707). Where a written one-value sentence of P
+  // (\exists V. V = P(K1, .., Kn), factOf's form: P in the one-value Set; kore.txt:80) gives P(k) an
+  // element, the overload axiom makes Q(.., inj(k), ..) the same non-empty set, and the no-confusion
+  // at the elements of inj(k) and at k makes Q(.., inj(k), ..) and P(k) share no element: a
+  // non-empty set shares no element with itself, which no interpretation satisfies. So the text has
+  // no model, whatever its rules and start, and the check stands with the other whole-text no-model
+  // checks (wholeNoModel, section 5) under kk:t836-written-facts-no-denotation's clause (f) (written
+  // sentences making two applications one set, a written sentence making them share no element,
+  // and a written one-value sentence giving one of them an element; e5's ruling of 2026-12-03).
+  // Only P's written sentence is read as the element's source. Where P's element rests on
+  // functional{}() alone (no one-value sentence written), it is kk:t397-functional-attribute-alone's
+  // point, whose strict end is open, not nomodel; where no fact gives either side an element, P's
+  // terms may be empty at every argument and the two sentences together say only that. kore.k does
+  // not decide those (it does not read Q's sentence through the injections either): the pair is a
+  // whole-text form left open, and a value end becomes the ticket KK-WHOLETEXT-OVL-NOCONF (wtOpenOf's
+  // caller, rule [nomodelset-whole-model]; rule a8-wholetext-ticket), never the overload-equal value.
+  // So rule [t197-overload-equal] and its companions (section 4; [t407-overload-equal-uncovered]
+  // below) read the restriction as overload-equal only where the no-confusion of the pair is not
+  // written: the attribute-implied case, the K source's convention, as t330's reading is (rule
+  // [t330-written-no-confusion-holds]). The alternative, the narrowing kore.k read before
+  // T197WRITTEN (the written kore.txt:78 false at covered arguments, so overload-equal's value is
+  // given on a text with no model; c4514 answered done({a})), is mutation
+  // t197written-narrowing-restored, an edit of rule [t197-written-no-confusion-holds]: false, which
+  // turns off both readers (the no model and the ticket).
+  syntax Bool ::= ovlCtorNoConf()                            [function, total, symbol(ovlCtorNoConf)]
+                | ovlConfNoModel(Facts, List)                [function, total, symbol(ovlConfNoModel)]   // the facts, the stated List
+                | ovlConfIn(Facts, List, Bool)               [function, total, symbol(ovlConfIn)]        // .., P's one-value sentence written
+                | ovlConfAt(Facts, KorePattern, List, Bool)  [function, total, symbol(ovlConfAt)]        // .., the sentence, its attributes, ..
+  syntax Set ::= ovlConfOpen(Facts, List)                    [function, total, symbol(ovlConfOpen)]
+  syntax String ::= ticketWtOvlNoConf()                      [function, total, symbol(ticketWtOvlNoConf)]
+  rule [t197-written-no-confusion-holds]: ovlCtorNoConf() => true
+  rule ovlConfNoModel(Fa, St) => ovlCtorNoConf() andBool ovlConfIn(Fa, St, true)
+  rule ovlConfOpen(Fa, St) => #if ovlCtorNoConf() andBool ovlConfIn(Fa, St, false) #then SetItem(ticketWtOvlNoConf()) #else .Set #fi
+  rule ticketWtOvlNoConf() => "KK-WHOLETEXT-OVL-NOCONF"
+  rule ovlConfIn(_, .List, _) => false
+  rule ovlConfIn(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, B:Bool) => ovlConfAt(Fa, P, As, B) orBool ovlConfIn(Fa, L, B)
+  rule ovlConfIn(Fa, ListItem(_) L, B:Bool) => ovlConfIn(Fa, L, B) [owise]
+  // A written overload axiom of section 3b's constructor form (ovlAxiom, the one ovlRecord records),
+  // the written no-confusion of its two heads (dpair, recorded only from factOf's written form at the
+  // whole text), and whether P's one-value sentence is written.
+  rule ovlConfAt(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
+                  `kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns) ), L, B:Bool)
+    => ovlAxiom(facts(Fu, Di, In, At, Sy), \equals { S , R } ( `kore'App`(Q, .KoreSorts, As) , `kore'App`(P, .KoreSorts, Ks) ), L)
+       andBool dpair(Q, P) in Di andBool ((P in Fu) ==Bool B)
+  // ==Bool binds looser than andBool (domains.md's BOOL priorities): unbracketed, the conjunction
+  // above would be compared with B, and at B = false every \equals of two applications that is no
+  // written overload pair would count (c113 and c640 answered KK-WHOLETEXT-OVL-NOCONF so).
+  rule ovlConfAt(_, _, _, _) => false [owise]
 
   // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row
   // constructor-overloading-function, default overload-equal). The overload axiom of such a pair:
@@ -5066,11 +5128,15 @@ module KORE-NATIVE
   rule ovlPreMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // not reached: the rule's guard
   // Two heads an overload axiom relates (section 3b): kk:t197-overload-ctor's decided default
   // overload-equal (registry row overload-covered-arguments), the restriction at covered arguments,
-  // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. A Q-pattern
+  // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. It is reached
+  // only on a text that does not write the pair's no-confusion: where kore.txt:78's form is written
+  // beside the overload axiom, the whole text is decided first (section 3b, ovlConfNoModel and
+  // ovlConfOpen; T197WRITTEN), and the written sentence is never read as false here. A Q-pattern
   // against a P-term: the P-term is the Q-term of its arguments, each covered one under its
-  // injection, so the match is against that term. Its alternatives are edits of this rule:
-  // distinct (the restriction dropped: apart, t197-distinct-taken), as-written (both the
-  // restriction and the written no-confusion hold: no model at the pair, t197-as-written-taken).
+  // injection, so the match is against that term. Its alternative distinct (the restriction
+  // dropped: apart, t197-distinct-taken) is an edit of this rule; as-written's no model at a
+  // written pair (t197-as-written-taken's meaning) is kore.k's behaviour since T197WRITTEN, read
+  // at the whole text.
   rule [t197-overload-equal]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
     => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
@@ -6178,7 +6244,9 @@ module KORE-NATIVE
   // iteAbsText's ids at KEQUAL.ite, hbStrictText's marker at a hook), ARRAY under t764's reading maps, a cell below its collection
   // (t260), a finite hooked carrier (t405), a sort generated with no base (t710), a MINT carrier
   // (t810), a one-element no-junk sort against two apart values (t836, rule
-  // t192-nojunk-one-collapse), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
+  // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
+  // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
+  // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model).
@@ -6212,7 +6280,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6237,6 +6305,7 @@ module KORE-NATIVE
          ListItem(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()))
          ListItem(wholeIf(finMint(cxFa(Cx)), finMintEntry()))
          ListItem(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()))
+         ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
@@ -6340,11 +6409,14 @@ module KORE-NATIVE
   //     (6)(ii), kk:t710-ctor-terms-finite (2), (5)). It is consistent by form exactly where section
   //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
-  //     generator, S plain, nothing below it, else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
-  //     S of a covered form injecting nothing into S (njReadsAt over the whole List; one-way
+  //     generator, S plain, nothing below it, every collection over S closed, njCollClosed, else
+  //     KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
+  //     S of a covered form injecting nothing into S, and no read sentence injecting into a
+  //     collection over S (njReadsAt over the whole List, njCollInj; one-way
   //     sentences of a symbol no equation equates are covered, [t423-condnf-nojunk-oneway]; else
   //     KK-WHOLETEXT-NOJUNK-READS), and no other
-  //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
+  //     unread sentence at S or at a collection over S (njCollAt, [listhole-nojunk-coll-alone]) but
+  //     a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
   //     generators' image could empty that sentence's generators, unless it is itself consistent
   //     by form with no exception, wtNjSelf, WTBASE2), else KK-WHOLETEXT-NOJUNK-ALONE.
@@ -6354,6 +6426,11 @@ module KORE-NATIVE
   //     c3571; a read sentence of another form or an injection into S: c3981, c4190).
   //   - any other sentence no reader takes is recorded (wtOtherUnread) and decides nothing here: the
   //     ruling names the two forms above; the count of the rest is for a8 (WHOLETEXT's table).
+  //   - a constructor overload family's written no-confusion beside its written overload axiom where
+  //     P's one-value sentence is not written (ovlConfOpen, section 3b, T197WRITTEN; added beside
+  //     wtOpenOf by rule [nomodelset-whole-model]): no model where P's terms have an element (on
+  //     functional{}() alone, kk:t397-functional-attribute-alone's open point), P's terms empty
+  //     where they have none; kore.k does not decide which: KK-WHOLETEXT-OVL-NOCONF.
   // Where several forms are open, the ticket is the least name of those met (wtPick over the names
   // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
   // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
@@ -6377,7 +6454,8 @@ module KORE-NATIVE
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
-                              ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
+                              ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
+                              ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -6512,6 +6590,7 @@ module KORE-NATIVE
   rule wtCountOk(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
     => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
        andBool wtNoOther(At, Sy, S, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At), All)
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b)
   rule wtCountOk(_, _, _) => false [owise]
   rule wtNoOther(_, _, _, _, .List, _) => true
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
@@ -6795,8 +6874,8 @@ module KORE-NATIVE
   // wtbase2-nojunk-alone-self-dropped): every other unread sentence at S blocks, as before WTBASE2.
   rule wtNjAlone(_, _, _, _, _, .List) => true
   rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
-    => wtNjAloneBy(Q =/=K P andBool njAtS(Sy, S, Q)   // at S as njReadForms takes it
-                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q))
+    => wtNjAloneBy(Q =/=K P andBool (njAtS(Sy, S, Q) orBool njCollAt(At, Sy, S, Q))   // at S as njReadForms takes it, or at a collection over S (rule [listhole-nojunk-coll-alone])
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q))
                    andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
                    Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
   rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
@@ -8802,7 +8881,10 @@ module KORE-NATIVE
   //     parameter (finVarResult, which njNoOther fails but at inj); k-rust-a8, 2026-12-03 18:40),
   //     no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18:
   //     no injected element), and S carries neither hook{}() nor hasDomainValues{}()
-  //     (finPlainSort: no domain value, and no carrier a hook fixes). Then every element a read
+  //     (finPlainSort: no domain value, and no carrier a hook fixes), and every symbol whose result
+  //     is a collection sort hooked over S is that collection's own unit, element or concatenation
+  //     (njCollClosed, rule [listhole-nojunk-coll-closed]: such a sort's carrier follows S's, so it
+  //     is no carrier the set-aside keeps unless it stays closed). Then every element a read
   //     sentence names at S is a generator's value, and the elements the generators build from
   //     the other sorts' carriers (closed under the generators, which are S's only symbols) are,
   //     in a model of the other sentences, a carrier for S at which the sentences kore.k reads at
@@ -8899,6 +8981,7 @@ module KORE-NATIVE
                 | njReadForms(Set, Map, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
                 | njIteOne(Map, Map, KoreSort, KorePattern)     [function, total, symbol(njIteOne)]   // attributes, symbols, S, the sentence
                 | njIteBy(Map, Map, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njIteBy)]   // .., S, the symbol, its arguments
+                | njCollFree(Map, Map, KoreSort, KorePattern)   [function, total, symbol(njCollFree)]   // attributes, symbols, S, the sentence
                 | njOneValAdm(Map, KoreSort, Set, KorePattern) [function, total, symbol(njOneValAdm)]   // symbols, S, admitted, the sentence
                 | njInjIntoA(Map, KoreSort, Set, KorePattern) [function, total, symbol(njInjIntoA)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
@@ -8914,9 +8997,18 @@ module KORE-NATIVE
   rule njReadsAtA(Fu, At, Sy, \or { S:KoreSort } ( _:KorePatterns ), Adm:Set, As:List) => njReadForms(Fu, At, Sy, S, Adm, As)
   rule njReadsAtA(_, _, _, _, _, _) => false [owise]
   rule njReadForms(_, _, _, _, _, .List) => true
+  // Every read sentence, at S or not, injects nothing into a collection sort over S (njCollInj, rule
+  // [listhole-nojunk-coll-inj]); an admitted injection (Adm, OVLINJ) is one into S, never into such
+  // a sort, so it is not exempt. ite's one-value sentence (njIteOne) is: njCollInj holds it as
+  // applying a parametric-result symbol at a sort variable, an instance of which may be a collection
+  // L over S, but at that instance too ite{L}(b, x, y) is x or y (kk:t32-keq-ite, as at
+  // [iteread-nojunk-onevalue] below), so at every valuation of x and y into L's restricted carrier its
+  // value is one of them, and the restricted collections are closed under it as S's carrier is
+  // (rule [iteread-coll-exempt]; alternative MUTATIONS.toml iteread-coll-exempt-dropped).
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
     => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool njReadForms(Fu, At, Sy, S, Adm, L)
+       andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+  rule [iteread-coll-exempt]: njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
@@ -9421,7 +9513,152 @@ module KORE-NATIVE
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))
   rule njOnlyGens(_, _) => false [owise]
+  // The collections over S stay closed (LISTHOLE, from WJLIST2's finding, 2026-12-03). The set-aside
+  // argument restricts S's carrier to C, the generators' image, and keeps "every sentence not at S"
+  // because every other carrier is kept. That holds of a plain sort, whose carrier no other sort's
+  // depends on, but not of a collection sort hooked over S: a sort hooked LIST.List, SET.Set or
+  // MAP.Map whose unit, element and concatenation are named has as elements exactly the finite
+  // sequences, sets or maps of its element symbol's argument sorts' elements (kk:t34-collection-values
+  // [ruling.kore] (2), (3), and (4) at a cell collection's sort, settled). Where the element symbol
+  // takes S, restricting S to C restricts that sort to the collections whose items lie in C, so its
+  // carrier changes with S's (and so does a collection's whose element takes such a sort: counted
+  // over S too). The restricted structure is then a model of the sentences only where it is a
+  // structure at all: every symbol whose result is such a sort must take arguments in the
+  // restricted carriers to values in the restricted one. The collection's own unit, element and
+  // concatenation do (the empty collection; one item, of the arguments; the items of both
+  // operands, t34 (3)); a symbol whose values are the model's to choose need not, and a constant k
+  // of List over KItem may denote a sequence holding an element outside C. Then the sentences that
+  // fix k are not kept: with KItem's no-junk sentence of one valued generator a, KItem is {a's
+  // element}, lists over it commute under concatenation, and p(k1 k2) = b, p(k2 k1) = c with b and
+  // c apart leaves the text no model (native/controls/c4503-listhole-nojunk-list-commute-nomodel),
+  // as k nonempty and a no item of k does (c4502-listhole-nojunk-list-in-nomodel), while every
+  // sentence is read, of a covered form, and the only one at KItem as the element closure takes
+  // it is a one-value, equality or no-junk sentence. Counting those sentences as at S would not
+  // close it: each is of a covered form, and the step that fails is the carrier's closure, not the
+  // form. So the set-aside asks, for every declared symbol whose result is a collection sort over S,
+  // that it be that collection's own unit, element or concatenation (hook{}() LIST.unit,
+  // LIST.element, LIST.concat at a LIST.List sort, and so of SET and MAP), and that no sort lie
+  // below that collection sort (sortHasBelow: no injected element). A parametric-result symbol but
+  // inj already fails njNoOther. Every sentence kore.k reads (one-value sentences naming a term,
+  // equations, equalities, apart sentences) is then kept at the restricted structure, which is
+  // closed under every symbol; a collection sort with no single element symbol is counted over S
+  // (no closure shown). Elsewhere the sentence is held as bearing and the ticket stands (section
+  // 5b) or KK-WHOLETEXT-NOJUNK-COUNT is the end (the whole-text check, wtCountOk). Alternative
+  // (MUTATIONS.toml listhole-nojunk-coll-closed-dropped): no collection sort is asked anything, as
+  // before LISTHOLE, which lets c4503 through to the value d at a text with no model.
+  // A sort hooked RANGEMAP.RangeMap is such a sort too (LISTHOLE3): kore.k reads it as a collection
+  // (section 12 (d), kk:t405 [ruling.kore] (2), kk:t798 (2)), its elements the finite maps whose values
+  // are elements of its element symbol's KItem argument (r|->, hooked RANGEMAP.elementRng at (Range,
+  // KItem)), so its carrier follows KItem's as a List's does and a constant of it may hold a value
+  // outside C. Its own unit, elementRng and concat keep the restricted maps (no map; one range bound to
+  // an argument in C; the bindings of both operands, or none where they overlap), so they are its own
+  // symbols here. ARRAY needs no clause: K's library declares Array with no hook (domains.md, module
+  // ARRAY-SYNTAX), so it is a plain sort the restriction keeps, and "ARRAY.Array" written on a sort is
+  // no library hook (libraryHook), a foreign one whose carrier is the model's (rule t405-foreign-hook);
+  // arr at arguments in the restricted carriers stays in Array's kept carrier, and Array's no-junk
+  // sentence, quantifying over KItem and List, is at S (njAtS) or at a collection over S (njCollAt).
+  syntax Bool ::= njCollClosed(Set, Map, Map, KoreSort, List)  [function, total, symbol(njCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys
+                | njCollOver(Map, Map, KoreSort, KoreSort)     [function, total, symbol(njCollOver)]     // attributes, symbols, S, a symbol's result sort
+                | njCollElem(Map, Map, KoreSort, ElemOf)       [function, total, symbol(njCollElem)]     // .., the collection's element symbol
+                | njCollArgs(Map, KoreSort, List)              [function, total, symbol(njCollArgs)]     // attributes, S, the element's argument sorts
+                | njCollSortHooked(Map, KoreSort)              [function, total, symbol(njCollSortHooked)]
+                | njCollHooked(Map, KoreId)                    [function, total, symbol(njCollHooked)]
+                | njCollOwn(Map, KoreSymbolId, KoreSort)       [function, total, symbol(njCollOwn)]      // attributes, the symbol, its result sort
+  syntax List ::= njDeclArgs(SymDecl)                          [function, total, symbol(njDeclArgs)]
+  rule njCollClosed(_, _, _, _, .List) => true
+  rule [listhole-nojunk-coll-closed]: njCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L)
+    => (notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))
+        orBool (njCollOwn(At, D, resultOf({Sy:Map [ D ]}:>SymDecl)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+       andBool njCollClosed(Fu, At, Sy, S, L)
+    requires D in_keys(Sy)
+  rule njCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L) => njCollClosed(Fu, At, Sy, S, L) [owise]
+  rule njCollOver(At, Sy, S:KoreSort, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollElem(At, Sy, S, elemOf({At:Map [ N ]}:>List, noElem))
+    requires N in_keys(At) andBool njCollHooked(At, N)
+  rule njCollOver(_, _, _, _) => false [owise]
+  rule njCollElem(At, Sy, S:KoreSort, elemIs(E:KoreSymbolId)) => njCollArgs(At, S, njDeclArgs({Sy:Map [ E ]}:>SymDecl))
+    requires E in_keys(Sy)
+  rule njCollElem(_, _, _, _) => true [owise]
+  rule njDeclArgs(sym(_, As:KoreSorts, _, _)) => sortList(As)
+  rule njDeclArgs(_) => .List [owise]
+  rule njCollArgs(_, _, .List) => false
+  rule njCollArgs(At, S:KoreSort, ListItem(T:KoreSort) L) => T ==K S orBool njCollSortHooked(At, T) orBool njCollArgs(At, S, L)
+  rule njCollArgs(At, S:KoreSort, ListItem(_) L) => njCollArgs(At, S, L) [owise]
+  rule njCollSortHooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollHooked(At, N) requires N in_keys(At)
+  rule njCollSortHooked(_, _) => false [owise]
+  rule njCollHooked(At, N:KoreId) => hookIs(At, N, "LIST.List") orBool hookIs(At, N, "SET.Set") orBool hookIs(At, N, "MAP.Map")
+                                     orBool hookIs(At, N, "RANGEMAP.RangeMap")
+  rule njCollOwn(At, D:KoreSymbolId, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => (hookIs(At, N, "LIST.List") andBool (hookIs(At, D, "LIST.unit") orBool hookIs(At, D, "LIST.element") orBool hookIs(At, D, "LIST.concat")))
+       orBool (hookIs(At, N, "SET.Set") andBool (hookIs(At, D, "SET.unit") orBool hookIs(At, D, "SET.element") orBool hookIs(At, D, "SET.concat")))
+       orBool (hookIs(At, N, "MAP.Map") andBool (hookIs(At, D, "MAP.unit") orBool hookIs(At, D, "MAP.element") orBool hookIs(At, D, "MAP.concat")))
+       orBool (hookIs(At, N, "RANGEMAP.RangeMap") andBool (hookIs(At, D, "RANGEMAP.unit") orBool hookIs(At, D, "RANGEMAP.elementRng") orBool hookIs(At, D, "RANGEMAP.concat")))
+  rule njCollOwn(_, _, _) => false [owise]
+  // No read sentence injects into a collection sort over S (LISTHOLE2, a8's ruling of 2026-12-03 on
+  // LISTHOLE's open item (1); CONDNFINJ's hole one sort up). njCollClosed counts the symbols whose
+  // DECLARED result is such a sort L, and so passes inj over: its declared result is the parameter
+  // To, and an injected element is left to the written subsort relation (sortHasBelow), which is only
+  // what the subsort attributes write (kk:t399-inj-coherence-convention [ruling.kore] (4)). inj{X, L}
+  // applied in a read sentence is a symbol at L all the same, whatever pairs are written: a symbol
+  // applied to the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715, as t399
+  // [ruling.kore] (5) reads it), so an equality g(inj{X, L}(Y)) = Y read makes inj{X, L}(x) a nonempty
+  // set of L's elements at every x of X, and nothing keeps those elements among the collections over
+  // the restricted S. The restricted structure is closed under every symbol only where no read
+  // sentence applies one whose values the restriction does not keep, so the set-aside fails wherever a
+  // read sentence, at S or not (a sentence at L alone names no element of S, njAtS), applies a symbol
+  // whose declared result is a sort parameter at an instance whose result is a collection sort over S
+  // (njCollOver), or a sort variable, which some instance makes L: with KItem's no-junk sentence of
+  // one valued generator a, a List over KItem, g(inj{E, List}(Y)) = Y and p's equations at
+  // cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) of apart values, the text has no model
+  // (native/controls/c4504-listhole2-nojunk-list-inj-nomodel) while every sentence is read and of a
+  // covered form. A sort application with a sort variable in it is no instance of L, which takes no
+  // sort argument. Alternative (MUTATIONS.toml listhole-nojunk-coll-inj-dropped): no read sentence's
+  // injection into L is asked about, as at 94fa53bb8b.
+  syntax Bool ::= njCollInj(Map, Map, KoreSort, KorePattern)   [function, total, symbol(njCollInj)]      // attributes, symbols, S, the sentence
+                | njCollInjAll(Map, Map, KoreSort, List)       [function, total, symbol(njCollInjAll)]
+                | njCollInjRes(Map, Map, KoreSort, KoreSort)   [function, total, symbol(njCollInjRes)]   // .., the instance's result
+  rule [listhole-nojunk-coll-inj]: njCollInj(At, Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => (finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
+       orBool njCollInjAll(At, Sy, S, patList(Ps))
+    requires F in_keys(Sy)
+  rule njCollInj(At, Sy, S:KoreSort, P:KorePattern) => njCollInjAll(At, Sy, S, subPatterns(P)) [owise]
+  rule njCollInjAll(_, _, _, .List) => false
+  rule njCollInjAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollInj(At, Sy, S, P) orBool njCollInjAll(At, Sy, S, L)
+  rule njCollInjAll(At, Sy, S:KoreSort, ListItem(_) L) => njCollInjAll(At, Sy, S, L) [owise]
+  rule njCollInjRes(_, _, _, _:KoreId) => true
+  rule njCollInjRes(At, Sy, S:KoreSort, R:KoreSort) => njCollOver(At, Sy, S, R) [owise]
+  // No other unread sentence at a collection sort over S (LISTHOLE2, a8's ruling of 2026-12-03 on
+  // LISTHOLE's open item (2)), as the whole-text check asks of S itself (wtNjAlone). Section 5b needs
+  // nothing more: every unread sentence left in the gate's List bears there, whatever its sorts (rule
+  // [t423-condnf-unread]). The whole-text argument restricts S to the generators' image in a model M of
+  // every sentence but P, and keeps a model of each sentence whose carriers the restriction leaves; a
+  // collection sort L over S does not stay (rule [listhole-nojunk-coll-closed]), so a sentence at L that
+  // kore.k does not read need not survive it: \exists X:L. q(X) = c holds in M at a collection holding
+  // an element outside the generators' image and may fail at every collection that remains. With
+  // KItem's no-junk sentence of one valued generator a, a List over KItem, q(unit) = b and q(cat(el(a),
+  // Y)) = b read, b and c apart, that unread sentence leaves the text no model
+  // (native/controls/c4505-listhole2-nojunk-list-exists-nomodel), while it names no element of KItem
+  // (njAtS) and applies no hooked symbol (so no hook-sentence form meets it). So a sentence at L counts
+  // as at S: a sort it is written at (sortsHere, each subpattern's) or a declared argument or result
+  // sort of a symbol it applies is a collection sort over S (njCollOver). A sort variable that may be L
+  // is a bare variable, which njAtS takes as at S already (njVarAt). Alternative (MUTATIONS.toml
+  // listhole-nojunk-coll-alone-dropped): only the sentences at S block, as at 94fa53bb8b.
+  syntax Bool ::= njCollAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njCollAt)]      // attributes, symbols, S, the sentence
+                | njCollAtAll(Map, Map, KoreSort, List)        [function, total, symbol(njCollAtAll)]
+                | njCollIn(Map, Map, KoreSort, List)           [function, total, symbol(njCollIn)]      // .., sorts
+  syntax List ::= njAppSorts(Map, KorePattern)                 [function, total, symbol(njAppSorts)]
+  rule [listhole-nojunk-coll-alone]: njCollAt(At, Sy, S:KoreSort, P:KorePattern)
+    => njCollIn(At, Sy, S, sortsHere(P) njAppSorts(Sy, P)) orBool njCollAtAll(At, Sy, S, subPatterns(P))
+  rule njCollAtAll(_, _, _, .List) => false
+  rule njCollAtAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollAt(At, Sy, S, P) orBool njCollAtAll(At, Sy, S, L)
+  rule njCollAtAll(At, Sy, S:KoreSort, ListItem(_) L) => njCollAtAll(At, Sy, S, L) [owise]
+  rule njCollIn(_, _, _, .List) => false
+  rule njCollIn(At, Sy, S:KoreSort, ListItem(T:KoreSort) L) => njCollOver(At, Sy, S, T) orBool njCollIn(At, Sy, S, L)
+  rule njCollIn(At, Sy, S:KoreSort, ListItem(_) L) => njCollIn(At, Sy, S, L) [owise]
+  rule njAppSorts(Sy, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => njDeclArgs({Sy:Map [ F ]}:>SymDecl) ListItem(resultOf({Sy:Map [ F ]}:>SymDecl))
+    requires F in_keys(Sy)
+  rule njAppSorts(_, _) => .List [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
   rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
@@ -25665,7 +25902,36 @@ module KORE-NATIVE
   rule hookValue("FLOAT.root", ListItem(hFl(D)) ListItem(hInt(N))) => fRoot(D, N)
   rule hookValue("FLOAT.pow", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgPow, A, B)
   rule hookValue("FLOAT.rem", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgRem, A, B)
-  rule hookValue("FLOAT.rat2float", ListItem(hInt(_)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E))) => fR2f(fField(P, E), D)
+  rule hookValue("FLOAT.rat2float", ListItem(hInt(N)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E)))
+    => fR2fAt(fR2fPast(fField(P, E), N, D, P, E), N, D, P, E)
+  // #Rat2Float past the range (FLOATSUP4, 2026-12-03): at a format the host computes, a nonzero
+  // denominator and a nonzero numerator whose quotient r (kk:t827-rat2float-nonpositive-denominator:
+  // N / D at every nonzero D) is at or above the overflow threshold in magnitude (fOverQ: MAX plus half
+  // its last place, a tie there going past MAX), kk:t537-rat2float-nearest's point above-range, decided
+  // overflow-to-infinity (registry parameter rat2float-above-range): the infinity of r's sign, negative
+  // where exactly one of N and D is (fAboveRange, rule t537-above-range-overflow-to-infinity), written
+  // in K with no host call. Every other argument goes to fR2f as before (the host ticket inside the
+  // domain, a zero numerator included).
+  syntax HVal ::= fR2fAt(Bool, Int, Int, Int, Int)  [function, total, symbol(fR2fAt)]     // r past the range, N, D, P, E
+                | fAboveRange(Bool, Int, Int)       [function, total, symbol(fAboveRange)]   // negative, the format
+  syntax Bool ::= fR2fPast(FField, Int, Int, Int, Int)      [function, total, symbol(fR2fPast)]     // the format, N, D, P, E
+                | fR2fPastBy(Bool, Int, Int, Int, Int)      [function, total, symbol(fR2fPastBy)]   // N and D nonzero, N, D, P, E
+                | fOverQ(Int, Int, Int, Int)                [function, total, symbol(fOverQ)]       // A / B > 0 overflows (P, E): A, B, P, E
+                | fOverQBy(Bool, Int, Int, Int, Int)        [function, total, symbol(fOverQBy)]     // A / B >= 2^emax possible, A, B, P, E
+  rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)
+  rule fR2fAt(false, _, D, P, E) => fR2f(fField(P, E), D)
+  rule fR2fPast(fldHost, N, D, P, E) => fR2fPastBy(N =/=Int 0 andBool D =/=Int 0, N, D, P, E)
+  rule fR2fPast(_, _, _, _, _) => false [owise]
+  rule fR2fPastBy(true, N, D, P, E) => fOverQ(absInt(N), absInt(D), P, E)
+  rule fR2fPastBy(false, _, _, _, _) => false
+  // fOverQ, at a format the host computes (both fields >= 2, so MAX is normal and at least 2^emax):
+  // A / B < 2^(log2Int(A) + 1 - log2Int(B)), so where that exponent is at most emax the rational lies
+  // below 2^emax <= MAX and cannot overflow, and no power of the format's size is built; else fOverT's
+  // exact test, whose power 2^(emax - P) is then below 2A.
+  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E)
+  rule fOverQBy(true, A, B, P, E) => fOverT(A, B, P, E)
+  rule fOverQBy(false, _, _, _, _) => false
+  rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)
   syntax Bool ::= fOneFmt(Float, Float) [function, total, symbol(fOneFmt)]   // two data of one format
   rule fOneFmt(X, Y) => precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y)
   // floorFloat, ceilFloat and truncFloat, total (1610-1612), by kk:t247-float-round-integral
@@ -25703,7 +25969,27 @@ module KORE-NATIVE
   rule fRndHost(fFloor, F) => floorFloat(F)
   rule fRndHost(fCeil, F)  => ceilFloat(F)
   rule fRndHost(fTrunc, F) => truncFloat(F)
-  rule fRnd(Op, fVal(F)) => fRndAt(fRndHost(Op, F), F)
+  //   Past the range (FLOATSUP4, 2026-12-03): ceilFloat at a positive number and floorFloat at a
+  // negative one whose integer n (the next one above, below) lies past the format's MAX, at or above
+  // its overflow threshold (only where MAX is no integer: p11x2's MAX 3.998046875 and ceilFloat(3.5p11x2),
+  // whose n is 4), meet kk:t537-rat2float-nearest's point above-range (its (4): the double rounding of
+  // 1655-1658 brings n into the operand's format as Rat2Float brings a rational), decided
+  // overflow-to-infinity (registry parameter rat2float-above-range): the infinity of the operand's sign
+  // (fAboveRange, rule t537-above-range-overflow-to-infinity, with no host call). n is read in K:
+  // |F| = I * 2^U with I odd (fOddQ); at U >= 0 F is an integer, n is F, a datum; at U < 0 F is none, and
+  // n = floor(I / 2^-U) + 1 in magnitude, tested by fOverQ. truncFloat's integer lies between 0 and the
+  // operand and never reaches the point.
+  rule fRnd(Op, fVal(F)) => fRndOvf(fRndPast(Op, F), Op, F)
+  syntax HVal ::= fRndOvf(Bool, FRnd, Float) [function, total, symbol(fRndOvf)]   // n past the range, the operation, the operand
+  syntax Bool ::= fRndPast(FRnd, Float)      [function, total, symbol(fRndPast)]
+                | fRndPastQ(FQ, Float)       [function, total, symbol(fRndPastQ)]   // |F|'s odd form, F
+  rule fRndOvf(true, _, F) => fAboveRange(signFloat(F), precisionFloat(F), exponentBitsFloat(F))
+  rule fRndOvf(false, Op, F) => fRndAt(fRndHost(Op, F), F)
+  rule fRndPast(fCeil, F) => fRndPastQ(fOddQ(fSigAt(absFloat(F), fUlpOf(F)), fUlpOf(F)), F) requires F >Float 0.0
+  rule fRndPast(fFloor, F) => fRndPastQ(fOddQ(fSigAt(absFloat(F), fUlpOf(F)), fUlpOf(F)), F) requires F <Float 0.0
+  rule fRndPast(_, _) => false [owise]
+  rule fRndPastQ(fq(I, _, U), F) => fOverQ(I /Int (2 ^Int (0 -Int U)) +Int 1, 1, precisionFloat(F), exponentBitsFloat(F)) requires U <Int 0
+  rule fRndPastQ(fq(_, _, U), _) => false requires U >=Int 0
   rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))
   rule [t247-integral-zero-unnamed]: fRndBy(true, _, N, M) => hZeroAny(N, M)
   rule [t247-integral-host]: fRndBy(false, R, _, _) => hFloat(R)
@@ -25856,9 +26142,9 @@ module KORE-NATIVE
   // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside
   // that domain (fPowAt, below; FLOATHOSTK). It
   // does not evaluate #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
-  // applies FLOAT.rem yet: that rule, with t146's tie test and a zero result kept off the host
-  // (kk:t809-float-rem-special-operands's zero-result-sign), is kore.k's own open work, and until it
-  // stands fGapBy answers the ticket without asking the host. Inside the domain their entries rule the value is the
+  // applies FLOAT.rem at a nonzero remainder yet: that rule, with t146's tie test, is kore.k's own
+  // open work, and until it stands fGapBy answers the ticket without asking the host (a zero
+  // remainder is written in K, below: kk:t809-float-rem-special-operands's zero-result-sign). Inside the domain their entries rule the value is the
   // host's: ^Float at two data of one format, the exponent positive, the base positive
   // (kk:t535-float-pow-exact) or negative at an integer exponent (kk:t826-float-pow-negative-base),
   // where the power is a datum (fPowAt), %Float at two
@@ -25868,8 +26154,8 @@ module KORE-NATIVE
   // (kk:t537-rat2float-nearest at the pair's quotient, kk:t827-rat2float-nonpositive-denominator):
   // the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
   // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
-  // read here yet; a value outside the domain, %Float's points there kk:t809-float-rem-special-operands's,
-  // unsettled; a nonpositive field, which t442 rules at its four Int-field operations and not at
+  // read here yet; a value of ^Float outside the domain (%Float's there are t809's decided points,
+  // below); a nonpositive field, which t442 rules at its four Int-field operations and not at
   // #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute its own.
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
@@ -25919,8 +26205,64 @@ module KORE-NATIVE
   rule fGapDom(fgPow, X, Y) => Y >Float 0.0 andBool (X >Float 0.0 orBool (X <Float 0.0 andBool floorFloat(Y) ==Float Y))
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
   rule fGapBy(true, fgPow, X, Y) => fPowAt(fPowDatum(X, Y), X, Y)
-  rule fGapBy(true, fgRem, _, _) => hTicket(ticketFloatUnevaluatedRem())
-  rule fGapBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fGapBy(true, fgRem, X, Y) => fRemZero(fRemExact(X, Y), X)
+  rule fGapBy(false, fgPow, _, _) => hTicket(ticketFloatPointUnread())
+  rule fGapBy(false, fgRem, X, Y) => fRemZd(fOneFmt(X, Y), X)
+  // %Float at kk:t809-float-rem-special-operands's four points past nan-operand (FLOATSUP4,
+  // 2026-12-03), each decided by the registry, applied in t809 (8)'s order: a NaN operand first (above,
+  // fGapNan), then an infinite dividend, an infinite divisor, a zero divisor, and, at two finite
+  // operands, a zero result. Each decided reading names "the operands' format" or the dividend at one
+  // format, so each rule needs one format; two formats stay kk:t145-float-arith-two-formats's, not read
+  // here (the tickets they had). The infinity points hold under kk:t144-float-comparisons's decided
+  // ends (registry parameter float-infinity-token-order): the token is the end beyond every finite
+  // value.
+  //   - infinite-dividend (t809 (5), (8)), decided infinite-dividend-nan (parameter
+  //     float-rem-infinite-dividend): no integer n makes Infinity - n*g a number, so a NaN of the
+  //     operands' format whose datum no sentence names (hNaNAny), whatever the divisor of that format,
+  //     a zero or an infinity included (rule t809-infinite-dividend-nan). Alternative:
+  //     infinite-dividend-no-value (t809-infinite-dividend-infinite-dividend-no-value-taken).
+  //   - infinite-divisor (t809 (6)), decided infinite-divisor-dividend (parameter
+  //     float-rem-infinite-divisor): a finite dividend f is its own remainder at every finite divisor
+  //     of magnitude past 2|f|, so at the end beyond them all the value is the dividend itself, a zero
+  //     with its sign included (rule t809-infinite-divisor-dividend). Alternative:
+  //     infinite-divisor-no-value (t809-infinite-divisor-infinite-divisor-no-value-taken).
+  //   - zero-divisor (t809 (4)), decided zero-divisor-nan (parameter float-rem-zero-divisor): at a
+  //     finite dividend, 0.0 %Float 0.0 included, the quotient has no nearest integer, and the value is a
+  //     NaN of the operands' format whose datum no sentence names (rule t809-zero-divisor-nan; fGapDom
+  //     keeps a zero divisor out of the domain, so fGapBy's false case at one format is exactly it).
+  //     Alternative: zero-divisor-no-value (t809-zero-divisor-zero-divisor-no-value-taken).
+  //   - zero-result-sign (t809 (3)), decided dividend-sign (parameter float-rem-zero-result-sign): at
+  //     two finite data of one format, the divisor nonzero, f - n*g is 0 exactly where the quotient f/g
+  //     is an integer (then n is that integer, no tie), and the zero is the dividend's sign, written by
+  //     kore.k (fZeroOf) with no host call (rule t809-zero-result-dividend-sign). Whether f/g is an
+  //     integer is decided in K, in integers (fRemExact): at f a zero, yes (n = 0); else with |f| =
+  //     I * 2^U and |g| = J * 2^V, I and J odd (fOddQ), f/g = (I/J) * 2^(U-V), an integer exactly where J
+  //     divides I and U >= V (J odd shares no factor 2 with the power). At a zero divisor, which the
+  //     domain excludes (no caller but a mutant of fGapDom), no quotient is a number: false. A
+  //     nonzero remainder keeps the host ticket (t536's value, t146's tie: kore.k's open work).
+  //     Alternative: positive-zero (t809-zero-result-sign-positive-zero-taken).
+  rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNaNAny(P, E) requires fRemFmt(B, P, E)
+  rule [t809-infinite-divisor-dividend]: fGap(fgRem, fVal(X), fInf(_, P, E)) => hFloat(X)
+    requires precisionFloat(X) ==Int P andBool exponentBitsFloat(X) ==Int E
+  syntax HVal ::= fRemZd(Bool, Float)   [function, total, symbol(fRemZd)]     // one format (the divisor a zero), the dividend
+                | fRemZero(Bool, Float) [function, total, symbol(fRemZero)]   // the remainder is 0, the dividend
+  syntax Bool ::= fRemFmt(FDat, Int, Int)                [function, total, symbol(fRemFmt)]       // a number or a token of the format (P, E)
+                | fRemExact(Float, Float)                [function, total, symbol(fRemExact)]     // f/g an integer
+                | fRemExactBy(Bool, Bool, Float, Float)  [function, total, symbol(fRemExactBy)]   // g a zero, f a zero, f, g
+                | fRemDiv(FQ, FQ)                        [function, total, symbol(fRemDiv)]       // |f|'s odd form, |g|'s
+  rule fRemFmt(fVal(Y), P, E) => precisionFloat(Y) ==Int P andBool exponentBitsFloat(Y) ==Int E
+  rule fRemFmt(fInf(_, P1, E1), P, E) => P1 ==Int P andBool E1 ==Int E
+  rule fRemFmt(_, _, _) => false [owise]
+  rule [t809-zero-divisor-nan]: fRemZd(true, X) => hNaNAny(precisionFloat(X), exponentBitsFloat(X))
+  rule fRemZd(false, _) => hTicket(ticketFloatPointUnread())
+  rule [t809-zero-result-dividend-sign]: fRemZero(true, X) => fZeroOf(signFloat(X), precisionFloat(X), exponentBitsFloat(X))
+  rule fRemZero(false, _) => hTicket(ticketFloatUnevaluatedRem())
+  rule fRemExact(X, Y) => fRemExactBy(Y ==Float 0.0, X ==Float 0.0, X, Y)
+  rule fRemExactBy(true, _, _, _) => false
+  rule fRemExactBy(false, true, _, _) => true
+  rule fRemExactBy(false, false, X, Y)
+    => fRemDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
+  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V
   // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
   // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
   // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real

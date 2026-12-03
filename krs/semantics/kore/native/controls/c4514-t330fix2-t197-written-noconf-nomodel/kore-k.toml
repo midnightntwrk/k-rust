@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4514-t330fix2-t197-written-noconf-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4514-t330fix2-t197-written-noconf-nomodel.kore): a constructor
+#   overload family of kk:t197-overload-ctor's shape at one argument. q of (E) to E with anywhere{}(),
+#   functional{}() and injective{}() (:9, kompile's spelling of the general production), p of (V) to E with
+#   constructor{}(), functional{}() and injective{}() (:11, its more specific overload); V below E by
+#   inj{V, E} and its subsort axiom (:12); the constants a : E and v : V and their one-value sentences
+#   (:13, :14); one-value sentences of every q-term (:15) and of every p-term (:16, kore.txt:80's form);
+#   q-terms written apart from a (:18); the no-confusion of q and p at all arguments (:20, kore.txt:78's
+#   form); the overload axiom q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p()) (:22, kore.txt:90's
+#   form); and r = q(X) => a (:24). The start is p(v).
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-04): no reading of an attribute or convention removes or narrows a written sentence. The theory
+#   has no model:
+#   - :16 at K0 = v makes p(v) one element, so not empty.
+#   - :22 at K0 = v makes q(inj(v)) the same set as p(v), so not empty.
+#   - :20 at Y0 = v and at X0 each element of inj(v) makes q(inj(v)) (the union of q at those elements,
+#     a symbol applied to a set being the union of its applications) share no element with p(v).
+#   - A set that is not empty shares an element with itself: no interpretation satisfies the three.
+#   So the run ends at no model before any step, named by the entry whose clause states it:
+#   kk:t836-written-facts-no-denotation, clause (f) (written sentences making two applications one set,
+#   here :22; a written sentence making them share no element, :20; a written one-value sentence giving
+#   one of them an element, :16; e5's ruling of 2026-12-03).
+#   No open point bears.
+#   - kk:t197-overload-ctor and kk:t407-overload-uncovered (parameters overload-covered-arguments,
+#     overload-uncovered-arguments). Their readings are of the K source's convention for an overload, and
+#     bear only where no written sentence states the members apart at covered arguments (e5's scope rule,
+#     a8 2026-12-03). Here :20 is written, so neither bears: under every reading both :20 and :22 hold.
+#     Read with :20 false at covered arguments (the registry's overload-equal as kore.k read it before
+#     T197WRITTEN), r would apply to p(v) as q(inj(v)) and the end would be {a}: main d80ccb654c answered
+#     done({a}). That is the narrowing (mutation t197written-narrowing-restored), and this end refutes it.
+#   - kk:t397-functional-attribute-alone. p's element rests on the written one-value sentence :16, not on
+#     functional{}() alone, and t397 says a written sentence holds under every reading.
+#   - kk:t493-injective-attribute-alone, kk:t396-ctor-attribute-alone. The derivation uses no injectivity
+#     and no apartness the attributes alone would state; :20 is written.
+
+[inputs]
+DEF = { "$file" = "c4514-t330fix2-t197-written-noconf-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4514-T330FIX2-T197-WRITTEN-NOCONF-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

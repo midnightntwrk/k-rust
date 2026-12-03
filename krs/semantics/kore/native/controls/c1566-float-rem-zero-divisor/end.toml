@@ -13,16 +13,24 @@ under every reading of kk:t290-float-literal-neg-zero, so the quotient 5/0 names
 no integer is nearest it.
 kk:t536-float-rem-non-tie (settled) states F %Float G for finite floats of one format with G
 nonzero; a zero divisor is not ruled there (t536 (6)). It is the point zero-divisor of
-kk:t809-float-rem-special-operands (since FLOATREM, 2026-11-30), unsettled between no value and a
-NaN, with no registry row yet. So the catalogue gives no value of rem(5.0, 0.0) to compute, and
-kore.k would not ask its host for one even where the host evaluated %Float: the application answers
-ticketFloatPointUnread (fGapBy, outside fGapDom), open work of kore.k's, never coverage; it moves
-when t809's zero-divisor is decided. It is decided before
-the host gap of %Float (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM), met only inside the ruled domain.
-What this control tells. A reader that drops the nonzero divisor from %Float's domain (mutation
-t536-zero-divisor-unchecked) takes the application for one inside the ruled domain and answers the
-host ticket in place of this one.
+kk:t809-float-rem-special-operands (its (4)), readings zero-divisor-no-value and zero-divisor-nan,
+decided zero-divisor-nan (registry parameter float-rem-zero-divisor): a NaN of binary64 whose datum no
+sentence names, written as the unnamed application rem(5.0, 0.0), as
+c3934-floatnan3-rem-nan-operand writes its NaN. Under zero-divisor-no-value rem(5.0, 0.0) denotes
+nothing, and go's step has no successor under t03's decided applied-blocks, {}. The strict end is
+open on t809 and t03. (Before FLOATSUP4 the point had no registry row and the end was kore.k's
+ticketFloatPointUnread, KK-WAVE0-S2-FLOAT-POINT-UNREAD; the row moved it to the decided value.)
+What kore.k answers: rule t809-zero-divisor-nan (FLOATSUP4), the unnamed NaN, with no host call.
+What this control tells. Under t809-zero-divisor-zero-divisor-no-value-taken kore.k gives {}, a no-model against a
+value: a kill by value. A reader that drops the nonzero divisor from %Float's domain (mutation
+t536-zero-divisor-unchecked) takes the application for one inside the ruled domain, where the
+remainder is not zero (fRemExact: no quotient by a zero is a number), and answers the host ticket
+KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM in place of the value: a ticket, no kill by meaning.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblrem{}(\dv{SortF{}}("5.0p53x11"), \dv{SortF{}}("0.0p53x11")))']
+defaults = { float-rem-zero-divisor = "zero-divisor-nan", rule-blocks-with-undefined-result = "applied-blocks" }

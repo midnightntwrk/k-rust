@@ -50,7 +50,8 @@ impl Failure {
     /// question unasked ([`EXIT_UNASKED`]: fix the implementation or its declaration).
     #[must_use]
     pub fn status(&self) -> u8 {
-        if self.kind == "timeout" || self.kind == EXHAUSTED {
+        // A call with no record (`super::staged`) is no answer yet: a fill gives one.
+        if self.kind == "timeout" || self.kind == EXHAUSTED || self.kind == super::UNRECORDED {
             EXIT_UNANSWERED
         } else {
             EXIT_UNASKED
@@ -921,7 +922,7 @@ pub(super) fn run_process(
 }
 
 /// The signal that ended a run, where the platform says.
-fn signal(status: std::process::ExitStatus) -> Option<i32> {
+pub(super) fn signal(status: std::process::ExitStatus) -> Option<i32> {
     #[cfg(unix)]
     {
         std::os::unix::process::ExitStatusExt::signal(&status)
@@ -934,14 +935,14 @@ fn signal(status: std::process::ExitStatus) -> Option<i32> {
 }
 
 /// The last [`STDERR_QUOTED`] bytes of `bytes`, as text.
-fn quoted_end(bytes: &[u8]) -> String {
+pub(super) fn quoted_end(bytes: &[u8]) -> String {
     let start = bytes.len().saturating_sub(STDERR_QUOTED);
     String::from_utf8_lossy(&bytes[start..]).into_owned()
 }
 
 /// The executable a command's first word names: a path with a `/` relative to `directory`, the
 /// manifest's directory; a bare name as the system looks it up on `PATH`.
-fn executable(word: &str, directory: &Path) -> PathBuf {
+pub(super) fn executable(word: &str, directory: &Path) -> PathBuf {
     if word.contains('/') {
         directory.join(word)
     } else {
@@ -976,6 +977,27 @@ pub fn identity_of(
         .transpose()
 }
 
+/// The digest of `implementation`'s `calls.identity` under `root` ([`identity_digest`]), `None`
+/// where it declares no `calls`: every call record's key names it (`super::staged`).
+///
+/// # Errors
+///
+/// As [`identity_of`], the detail naming `run.identity`.
+pub fn calls_identity_of(
+    root: &Path,
+    implementation: &ImplementationSection,
+) -> Result<Option<String>, String> {
+    implementation
+        .calls
+        .as_ref()
+        .map(|calls| {
+            identity_digest(root, &calls.identity).map_err(|detail| {
+                format!("implementation `{}`: calls.{detail}", implementation.name)
+            })
+        })
+        .transpose()
+}
+
 /// What refuses `compare` of every implementation of `manifest` with the front end's
 /// `vocabulary` and reads no more than the declarations' own files, so that a caller asks it
 /// before any program runs (`admit --compare`, [`crate::candidates`]): a front end that cannot
@@ -1003,7 +1025,11 @@ pub(crate) fn declared_refusal(
     manifest
         .implementations
         .iter()
-        .find_map(|implementation| identity_of(&root, implementation).err())
+        .find_map(|implementation| {
+            identity_of(&root, implementation)
+                .and_then(|_| calls_identity_of(&root, implementation))
+                .err()
+        })
         .map(|detail| ("identity", detail))
 }
 

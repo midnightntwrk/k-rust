@@ -598,6 +598,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
 # T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
 "t330fix-narrowing-restored" = ["ml-meaning"]
+# T197WRITTEN: a written no-confusion of two members of a constructor overload family narrowed again at covered arguments.
+"t197written-narrowing-restored" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
@@ -1181,6 +1183,19 @@ t837-nan-no-value-taken-pow = ["defaults"]
 t824-unnamed-or-none-taken = ["defaults"]
 t825-field-taken = ["defaults"]
 t825-exponent-leading-bit-taken = ["defaults"]
+# LISTHOLE (kore.k section 5b, njCollClosed, njCollInj, njCollAt): a collection sort hooked over a
+# no-junk sentence's S follows S's carrier (kk:t34), so the restriction must keep it closed.
+listhole-nojunk-coll-closed-dropped = ["collections"]
+listhole-nojunk-coll-inj-dropped = ["collections"]
+listhole-nojunk-coll-alone-dropped = ["collections"]
+iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
 # the decided operand-sign.
 t819-exact-value-sign-taken = ["defaults"]
+# FLOATSUP4 (kore.k section 15, fGap and fAboveRange): t809's four points past nan-operand and t537's
+# above-range, each mutant the other reading of its point against the decided default.
+t809-zero-result-sign-positive-zero-taken = ["defaults"]
+t809-zero-divisor-zero-divisor-no-value-taken = ["defaults"]
+t809-infinite-dividend-infinite-dividend-no-value-taken = ["defaults"]
+t809-infinite-divisor-infinite-divisor-no-value-taken = ["defaults"]
+t537-above-range-nearest-finite-taken = ["defaults"]

@@ -1,36 +1,34 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c381-ovl-uncovered-ticket.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c380-ovl-covered-lower's family and sentences (kk:t197-overload-ctor's sumEE and sumEI,
-#   its kore.txt:78 and :90 forms), without the sentence that sumEE and c are apart, and the one rewrite
-#   axiom r = sumEI(E, I) => c. The start is sumEE(a, a).
-#   The point. The start is a term of the general production at an argument the overload does not
-#   cover: its second argument a is a constant of SortE, which carries constructor{}() and is named by
-#   no overload attribute, and SortV is below SortE (the subsort axiom) while SortE is not below SortV,
-#   so a shares no element with any inj{SortV{}, SortE{}}(i) (kk:t401-inj-ctor-distinct (1)). KCore's
-#   registry decides kk:t407-overload-uncovered (parameter overload-uncovered-arguments, policy
-#   meet-closed-family); the family {sumEE, sumEI} is meet-closed (the meet of (SortE, SortV) and
-#   (SortE, SortE) is (SortE, SortV), sumEI's own), so the pick is overload-equal, under which a term
-#   of a production at arguments no more specific overload covers shares no element with a term of
-#   another production of the family at its own such arguments. sumEE(a, a) is such a term, and any
-#   sumEI(e, i) is at arguments no overload more specific than sumEI covers (it has none), so they are
-#   apart: r's left side does not match the start. The restriction, the only sentence equating the two
-#   productions' terms, gives sumEE(e, inj(i)) = sumEI(e, i) and says nothing at a. The written
-#   kore.txt:78 sentence (no confusion at all arguments) states the same apartness here, and is false
-#   only at covered arguments, which this start is not at.
-#   The end. r is the only rewrite axiom and does not apply to sumEE(a, a), so the start is final and
-#   the end is the finals {sumEE(a, a)}. Under kk:t407-overload-uncovered#overload-equal-covered-only
-#   nothing is stated of sumEE(a, a) against sumEI's terms, so whether r applies is not determined;
-#   under #as-written the theory has no model (the overload axiom and kore.txt:78 contradict at every
-#   e and i); under #distinct the end is {sumEE(a, a)} as under the default. Before OVLSLICE's
-#   increment 2 kore.k answered unsupported("KK-OVL-UNCOVERED") here.
-#   The strict end. Since overload-equal-covered-only and as-written move the end, the strict end is open
-#   on kk:t407-overload-uncovered, and the default end {sumEE(a, a)} follows from the registry's decided
-#   policy and its pick here (row overload-uncovered-arguments, meet-closed-family, overload-equal,
-#   kcore/open-points.toml).
+#   The text (a bare :N is a line of c381-ovl-uncovered-ticket.kore): kk:t197-overload-ctor's family at sorts SortE{} and
+#   SortV{} below it (inj{SortV{}, SortE{}} and its subsort axiom): sumEE at (SortE, SortE), kompile's
+#   spelling of the general production, and sumEI at (SortE, SortV), its more specific overload. Among
+#   its sentences: sumEI's one-value sentence at every argument (:18, kore.txt:80's form), the
+#   no-confusion of sumEE and sumEI at all arguments (:21, kore.txt:78's form), and the overload axiom
+#   sumEE(K0, inj(K1)) = sumEI(K0, K1) carrying symbol-overload{}(sumEE(), sumEI()) (:23, kore.txt:90's
+#   form). The start is sumEE(a, a), at an argument the overload does not cover, and the one rewrite axiom r = sumEI(E, I) => c (:25).
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-04): no reading of an attribute or convention removes or narrows a written sentence. The theory
+#   has no model:
+#   - Every carrier is non-empty; take e of SortE and i of SortV. :18 at K0 = e, K1 = i makes sumEI(e, i)
+#     one element, so not empty.
+#   - :23 at K0 = e, K1 = i makes sumEE(e, inj(i)) the same set as sumEI(e, i), so not empty.
+#   - :21 at X0 = e, X1 each element of inj(i), Y0 = e, Y1 = i makes sumEE(e, inj(i)) share no element
+#     with sumEI(e, i).
+#   - A set that is not empty shares an element with itself: no interpretation satisfies the three.
+#   So the run ends at no model before any step, whatever the start and the rules, named by the entry
+#   whose clause states it: kk:t836-written-facts-no-denotation, clause (f) (written sentences making two
+#   applications one set, :23; a written sentence making them share no element, :21; a written one-value
+#   sentence giving one of them an element, :18).
+#   No open point bears.
+#   - kk:t197-overload-ctor and kk:t407-overload-uncovered (parameters overload-covered-arguments,
+#     overload-uncovered-arguments) are scoped to texts where no written sentence states the members apart
+#     at covered arguments (a8 2026-12-03, e5-ovlscope); :21 is written, so neither bears. Until T197WRITTEN this end was t407's default end {sumEE(a, a)} (overload-equal at a meet-closed family): the run never meets a covered pair, but the no model is of the whole text, not of the run, so the start's argument does not matter.
+#   - kk:t397-functional-attribute-alone: sumEI's element rests on the written sentence :18, not on
+#     functional{}() alone.
 
 [inputs]
 DEF = { "$file" = "c381-ovl-uncovered-ticket.kore" }
@@ -39,4 +37,4 @@ MODULE = "C381-OVL-UNCOVERED-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"LblsumEE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

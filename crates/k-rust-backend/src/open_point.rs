@@ -1569,7 +1569,6 @@ pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t525-float-bounds-no-positive-datum's reading `ieee-encoding`, the registry's default at
 /// float-thin-format-finite-data: a thin format's finite data are those of IEEE 754's binary
 /// encoding at its widths (p1x1's its zeros, p2x1's its zeros and ±1).
-#[cfg(test)]
 pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
 /// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`, the first
@@ -4663,7 +4662,10 @@ impl RecordWrites {
                         }
                     }
                 }
-                None => debug_assert!(self.asks.is_empty(), "asks replayed outside provisional work"),
+                None => debug_assert!(
+                    self.asks.is_empty(),
+                    "asks replayed outside provisional work"
+                ),
             }
         });
         record_written();

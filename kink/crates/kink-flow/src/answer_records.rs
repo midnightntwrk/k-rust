@@ -27,8 +27,20 @@
 //! run sent to no program is `stale`, listed and never deleted; that is known only where every
 //! program's request was built, so a run that built some program's request not (its baseline
 //! stopped, its inputs unreadable) lists none, and names those programs (`stale_undecided`).
+//!
+//! An implementation that declares `calls` (`crate::compare::staged`) keeps other records in the
+//! same directory, each `{key.., payload}` named by its key's digest as above: a *call record*
+//! ([`IMPLEMENTATION_CALL_VERSION`], payload `raw`, the backend's reply to one call) and an *answer
+//! note* ([`IMPLEMENTATION_CALLS_ANSWER_VERSION`], payload `answer`, the answer the protocol read
+//! when the program's calls were recorded). They are its own by its calls identity alone, stale
+//! where no program's sequence read them, and decided for stale only for a program whose sequence
+//! ended in an answer. A note whose answer today differs is listed in `moved`, a member present
+//! only where some implementation declares `calls`.
 
-use crate::compare::{AnswerKey, EXHAUSTED, IMPLEMENTATION_ANSWER_VERSION};
+use crate::compare::{
+    AnswerKey, CallKey, EXHAUSTED, IMPLEMENTATION_ANSWER_VERSION, IMPLEMENTATION_CALL_VERSION,
+    IMPLEMENTATION_CALLS_ANSWER_VERSION,
+};
 use crate::manifest::ImplementationSection;
 use kink_patch::{canonical_json, sha256};
 use serde_json::{Value, json};
@@ -55,6 +67,17 @@ pub(crate) enum AnswerSource {
     Record,
     Cache,
     Run,
+    /// An implementation whose backend calls are memoized (`calls`): its adapter answered, every
+    /// call it made served by its record.
+    Calls,
+    /// Such an implementation's adapter made some call live (under `compare --fill`), and its
+    /// record was written.
+    Filled,
+    /// Such an implementation's call has no record, and the compare runs no reference.
+    Unrecorded,
+    /// Such an implementation's adapter made some call live and kept no record of it (a
+    /// candidate's call, `calls.misses` `live`).
+    Live,
 }
 
 impl AnswerSource {
@@ -63,6 +86,10 @@ impl AnswerSource {
             Self::Record => "record",
             Self::Cache => "cache",
             Self::Run => "run",
+            Self::Calls => "calls",
+            Self::Filled => "fill",
+            Self::Unrecorded => "unrecorded",
+            Self::Live => "live",
         }
     }
 }
@@ -79,6 +106,12 @@ struct Directory {
     sent: BTreeSet<String>,
     /// The programs whose request this run built.
     built: BTreeSet<String>,
+    /// Where the implementation's backend calls are memoized: the digest of its `calls.identity`,
+    /// which its call records and answer notes name.
+    calls: Option<String>,
+    /// Where its backend calls are memoized: the digests of the requests this run built for its
+    /// programs, whose answer records (written before it declared `calls`) it reads no more.
+    requests: BTreeSet<String>,
 }
 
 /// The record directories of the selected implementations that declare `answers`.
@@ -90,6 +123,7 @@ pub(crate) struct Records {
     written: Vec<Value>,
     missing: Vec<Value>,
     unwritten: Vec<Value>,
+    moved: Vec<Value>,
 }
 
 impl Records {
@@ -114,6 +148,8 @@ impl Records {
                         command: json!(implementation.command),
                         sent: BTreeSet::new(),
                         built: BTreeSet::new(),
+                        calls: None,
+                        requests: BTreeSet::new(),
                     },
                 ))
             })
@@ -125,6 +161,127 @@ impl Records {
             written: Vec::new(),
             missing: Vec::new(),
             unwritten: Vec::new(),
+            moved: Vec::new(),
+        }
+    }
+
+    /// Name `implementation`'s backend calls memoized (`calls`), `identity` the digest of its
+    /// `calls.identity`: its call and answer-note records are then its own, listed stale where
+    /// no program's call sequence reads them.
+    pub(crate) fn staged(&mut self, implementation: &str, identity: &str) {
+        if let Some(directory) = self.directories.get_mut(implementation) {
+            directory.calls = Some(identity.to_owned());
+        }
+    }
+
+    /// `implementation`'s answer to `program`, whose request's digest is `request_sha256`, was
+    /// given (its call sequence ended in an answer document): its records are decided for stale.
+    /// Called on no other path, so a program whose sequence stopped (an unrecorded call, a
+    /// failed adapter, a replay that diverged) leaves stale undecided.
+    pub(crate) fn asked(&mut self, implementation: &str, program: &str, request_sha256: &str) {
+        if let Some(directory) = self.directories.get_mut(implementation) {
+            directory.built.insert(program.to_owned());
+            directory.requests.insert(request_sha256.to_owned());
+        }
+    }
+
+    /// The payload (`raw` of a call record, `answer` of an answer note) of `implementation`'s
+    /// record of `key`, where it has one that reads; the key is read either way, so its record
+    /// is not stale.
+    pub(crate) fn read_keyed(&mut self, implementation: &str, key: &CallKey) -> Option<Value> {
+        let directory = self.directories.get_mut(implementation)?;
+        directory.sent.insert(key.name.clone());
+        read_keyed_record(
+            &directory.path.join(format!("{}.json", key.name)),
+            &key.name,
+        )
+        .ok()
+    }
+
+    /// `implementation`'s call `call` (its place in `program`'s sequence) has no record of `key`,
+    /// and none is made: listed with the missing records. The record's path, relative to the
+    /// flow's directory.
+    pub(crate) fn unrecorded(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        call: usize,
+        key: &CallKey,
+    ) -> String {
+        let Some(directory) = self.directories.get(implementation) else {
+            return format!("{}.json", key.name);
+        };
+        let record = format!("{}/{}.json", directory.written_as, key.name);
+        if self.mode != RecordMode::Read {
+            self.missing.push(json!({
+                "implementation": implementation,
+                "program": program,
+                "record": record,
+                "stage": "call",
+                "call": call,
+                "session_sha256": key.record["session_sha256"],
+                "request_sha256": key.record["request_sha256"],
+            }));
+        }
+        record
+    }
+
+    /// The answer `implementation` gives `program` today, `derived`, is not the one its answer
+    /// note of `key` recorded, `recorded`: listed as moved, to judge.
+    pub(crate) fn moved(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        key: &CallKey,
+        recorded: Value,
+        derived: Value,
+    ) {
+        let Some(directory) = self.directories.get(implementation) else {
+            return;
+        };
+        self.moved.push(json!({
+            "implementation": implementation,
+            "program": program,
+            "record": format!("{}/{}.json", directory.written_as, key.name),
+            "recorded": recorded,
+            "derived": derived,
+        }));
+    }
+
+    /// Write `implementation`'s record of `key` with its payload `value` (`raw` or `answer`, by
+    /// the key's version). Only where no file is there, as every record.
+    pub(crate) fn write_keyed(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        key: &CallKey,
+        value: &Value,
+    ) {
+        let Some(directory) = self.directories.get(implementation) else {
+            return;
+        };
+        let name = format!("{}.json", key.name);
+        let path = directory.path.join(&name);
+        if path.symlink_metadata().is_ok() {
+            return;
+        }
+        let record = format!("{}/{name}", directory.written_as);
+        let entry = json!({"implementation": implementation, "program": program, "record": record});
+        let mut text = key.record.clone();
+        text[payload(&key.record)] = value.clone();
+        let text = format!("{}\n", canonical_json(&text));
+        match self.mode {
+            RecordMode::Read => {}
+            RecordMode::Locked => self.missing.push(entry),
+            RecordMode::Write => match write_new(&directory.path, &path, &text) {
+                Ok(true) => self.written.push(entry),
+                Ok(false) => {}
+                Err(error) => {
+                    let mut entry = entry;
+                    entry["detail"] = json!(format!("{record} cannot be written: {error}"));
+                    self.unwritten.push(entry);
+                }
+            },
         }
     }
 
@@ -231,14 +388,23 @@ impl Records {
             .filter(|directory| seen.insert(directory.path.clone()))
             .flat_map(unreadable)
             .collect::<Vec<_>>();
-        Some(json!({
+        let staged = self
+            .directories
+            .values()
+            .any(|directory| directory.calls.is_some());
+        let mut value = json!({
             "written": self.written,
             "missing": self.missing,
             "unwritten": self.unwritten,
             "unreadable": unreadable,
             "stale": stale,
             "stale_undecided": undecided,
-        }))
+        });
+        // Only where some implementation is staged, so a document without one is as it was.
+        if staged {
+            value["moved"] = json!(self.moved);
+        }
+        Some(value)
     }
 }
 
@@ -310,6 +476,63 @@ fn read_record(path: &Path, name: Option<&str>) -> Result<String, String> {
     }
 }
 
+/// Whether the file at `path` is a record of the name `stem`: an answer record, or a call record
+/// or answer note (by its `version`); otherwise why it is none.
+fn check_record(path: &Path, stem: &str) -> Result<(), String> {
+    let bytes = std::fs::read(path).map_err(|error| format!("cannot be read: {error}"))?;
+    let record: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("does not decode as JSON: {error}"))?;
+    if keyed(&record) {
+        read_keyed_record(path, stem).map(|_| ())
+    } else {
+        read_record(path, Some(stem)).map(|_| ())
+    }
+}
+
+/// Whether `record` is a call record or an answer note, by its `version`.
+fn keyed(record: &Value) -> bool {
+    record["version"] == IMPLEMENTATION_CALL_VERSION
+        || record["version"] == IMPLEMENTATION_CALLS_ANSWER_VERSION
+}
+
+/// The payload member of a call record (`raw`) or of an answer note (`answer`), by its key's
+/// `version`.
+pub(crate) fn payload(key: &Value) -> &'static str {
+    if key["version"] == IMPLEMENTATION_CALL_VERSION {
+        "raw"
+    } else {
+        "answer"
+    }
+}
+
+/// The payload the file at `path` holds where it is a call record or an answer note whose key's
+/// digest is `name`; otherwise why it is none. Its spelling is not read.
+fn read_keyed_record(path: &Path, name: &str) -> Result<Value, String> {
+    let bytes = std::fs::read(path).map_err(|error| format!("cannot be read: {error}"))?;
+    let mut record: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("does not decode as JSON: {error}"))?;
+    if !keyed(&record) {
+        return Err(format!(
+            "is no record of `{IMPLEMENTATION_CALL_VERSION}` or \
+             `{IMPLEMENTATION_CALLS_ANSWER_VERSION}` (its `version` is {})",
+            record["version"]
+        ));
+    }
+    let member = payload(&record);
+    let value = record
+        .as_object_mut()
+        .ok_or_else(|| "is no JSON object".to_owned())?
+        .remove(member)
+        .ok_or_else(|| format!("has no `{member}` member"))?;
+    let digest = sha256(canonical_json(&record).as_bytes()).to_string();
+    if digest != name {
+        return Err(format!(
+            "its key's digest is {digest}, not its name's: the record of another key"
+        ));
+    }
+    Ok(value)
+}
+
 /// The files of `directory` (`*.json`, not hidden) that are no record of their name, with why,
 /// sorted by path.
 fn unreadable(directory: &Directory) -> Vec<Value> {
@@ -324,7 +547,7 @@ fn unreadable(directory: &Directory) -> Vec<Value> {
             if name.starts_with('.') || path.is_dir() {
                 return None;
             }
-            let detail = read_record(&path, Some(stem)).err()?;
+            let detail = check_record(&path, stem).err()?;
             let record = format!("{}/{name}", directory.written_as);
             Some(json!({"record": record, "detail": format!("{record} {detail}")}))
         })
@@ -346,12 +569,30 @@ fn stale(directory: &Directory) -> Vec<String> {
             let path = entry.ok()?.path();
             let name = path.file_name()?.to_str()?;
             let stem = name.strip_suffix(".json")?;
-            read_record(&path, Some(stem)).ok()?;
+            check_record(&path, stem).ok()?;
             let record: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-            (record["identity_sha256"] == directory.identity.as_str()
-                && record["command"] == directory.command
-                && !directory.sent.contains(stem))
-            .then(|| format!("{}/{name}", directory.written_as))
+            // A call record or answer note is the implementation's by its calls identity alone
+            // (its key names no command); an answer record as it always was, and, where its calls
+            // are memoized, one of its command whose request this run built for a program,
+            // whatever identity it was written under (an earlier build's, before the leg declared
+            // `calls`): the leg reads no answer record, so that program's is read no more. A
+            // record of a request no program of this run sends is not listed under another
+            // identity: it may be another flow's that shares the directory and the command.
+            let answer_own = record["identity_sha256"] == directory.identity.as_str()
+                && record["command"] == directory.command;
+            let own = match &directory.calls {
+                Some(identity) if keyed(&record) => record["identity_sha256"] == identity.as_str(),
+                Some(_) => {
+                    answer_own
+                        || (record["command"] == directory.command
+                            && record["request_sha256"]
+                                .as_str()
+                                .is_some_and(|request| directory.requests.contains(request)))
+                }
+                None => answer_own,
+            };
+            (own && !directory.sent.contains(stem))
+                .then(|| format!("{}/{name}", directory.written_as))
         })
         .collect::<Vec<_>>();
     stale.sort();
@@ -394,6 +635,16 @@ pub fn record_lines(document: &Value) -> Vec<String> {
             .into_iter()
     };
     let missing = entries("missing").map(|entry| {
+        if entry["stage"] == "call" {
+            return format!(
+                "{}: no record of call {} of {}'s reference on {} (compare runs no reference: run \
+                 compare --fill and commit the record)",
+                entry["record"].as_str().unwrap_or("?"),
+                entry["call"],
+                entry["implementation"].as_str().unwrap_or("?"),
+                entry["program"].as_str().unwrap_or("?"),
+            );
+        }
         format!(
             "{}: no record of {}'s answer to {} (--locked writes none: run compare without it \
              and commit the record)",
@@ -411,5 +662,19 @@ pub fn record_lines(document: &Value) -> Vec<String> {
             entry["detail"].as_str().unwrap_or("?")
         )
     });
-    missing.chain(unwritten).chain(unreadable).collect()
+    let moved = entries("moved").map(|entry| {
+        format!(
+            "{}: the answer {} gives {} from its recorded calls moved since this note was \
+             written (to judge; to accept it, delete the note, and the next compare --fill \
+             writes a new one)",
+            entry["record"].as_str().unwrap_or("?"),
+            entry["implementation"].as_str().unwrap_or("?"),
+            entry["program"].as_str().unwrap_or("?"),
+        )
+    });
+    missing
+        .chain(unwritten)
+        .chain(unreadable)
+        .chain(moved)
+        .collect()
 }
