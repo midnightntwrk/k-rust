@@ -47,6 +47,16 @@ pub struct RunnableArtifact {
     pub definition_kore: String,
 }
 
+impl RunnableArtifact {
+    /// The name [`Self::definition_kore`] declares [`Self::main_module`] with, the one a backend
+    /// loads `definition.kore` at. [`Self::main_module`] stays the K name, the module's identity
+    /// in the frontend definition the configuration is assembled from.
+    #[must_use]
+    pub fn kore_main_module(&self) -> String {
+        kore_module_name(&self.main_module)
+    }
+}
+
 /// The execution definition of a runnable artifact, as its digest-checked payload.
 ///
 /// Execution runs from `definition.kore`; the execution definition is read only to compile a
@@ -116,6 +126,9 @@ pub fn write_runnable_artifact(
     execution_rewrite_order: &[String],
     definition_kore: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // The loader reads the main module's K name back from the frontend payload and refuses a
+    // manifest that does not name its encoding, so the two must name one module.
+    debug_assert_eq!(main_module, frontend_definition.main_module);
     unpublish_runnable_artifact(directory)?;
     // Both payloads hold only what the runtime reads; removing the other generated sentences
     // avoids serializing the large compiled rule set a second time.
@@ -209,6 +222,16 @@ pub fn load_runnable_artifact(
         .map_err(|error| payload_decode_error(&manifest.frontend.file, error, remedy))?;
     // The configuration is assembled at the frontend's main module, which the manifest names in
     // its KORE spelling; a manifest naming another module is not this frontend's.
+    //
+    // This check is also what refuses an artifact of the earlier writer, without a version bump.
+    // Both writers wrote the frontend definition loaded at the main module and that module's
+    // name in the manifest: the earlier writer wrote the K name F as is, the current one writes
+    // `kore_module_name(F)`. The check compares the manifest against `kore_module_name(F)`, F
+    // read back from the frontend payload. So a current artifact always passes, and an earlier
+    // one is refused exactly where `kore_module_name(F) != F`, which is exactly where the two
+    // writers' manifests differ (a name with `_`, for example); where the encoding leaves F
+    // unchanged both writers wrote the same manifest, which loads. The refusal carries the
+    // recompile remedy, as every other incompatible artifact does.
     let main_module = frontend.definition.main_module.clone();
     if kore_module_name(&main_module) != manifest.main_module {
         return Err(corrupt_payload_error(
