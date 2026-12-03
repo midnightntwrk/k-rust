@@ -24978,8 +24978,8 @@ module KORE-NATIVE
   // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
   // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
   // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
-  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a token keeps its own
-  // ticket (a NaN literal: FLOATNAN, below), a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // rules). A subnormal datum, a NaN and the infinities are not ruled by t728 (its (6)): a token keeps its own
+  // ticket (a NaN literal: FLOATNAN, below), a subnormal datum t825's emin (below), a past-range literal its
   // ticket as at every hook but the four t296 rules name.
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states the value: t728
   // (6) lists a NaN as not ruled under either reading (as kk:t825-float-exponent-subnormal (6) does),
@@ -25007,7 +25007,15 @@ module KORE-NATIVE
                fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
                exponentBitsFloat(F))
   rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
-  rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  // A subnormal datum (FLOATSUP, 2026-12-03): nonzero, its leading bit below the normal range. Under
+  // t728's decided exponent the value is the exponent the representation records, and the
+  // representation K describes writes a subnormal datum 0.f x 2^emin, with no leading 1 (1487-1488;
+  // kk:t825-float-exponent-subnormal (2)): t825's point, readings field, exponent-emin and
+  // exponent-leading-bit, decided exponent-emin (registry parameter float-exponent-subnormal). So the
+  // value is emin = 2 - 2^(M-1), the least normal exponent, -1022 at binary64 and -126 at binary32
+  // (rule t825-exponent-subnormal-emin), at every format. Alternatives: field, 0
+  // (t825-field-taken), and exponent-leading-bit, floor(log2 |F|) (t825-exponent-leading-bit-taken).
+  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))
   // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
   // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
   // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
@@ -25184,10 +25192,12 @@ module KORE-NATIVE
   rule fFmtStr(fMaybe(T), _) => hTicket(T)
 
   // FLOATZERO (2026-11-29): the transcendental hooks, atan2, Float2String and String2Float, at the
-  // points their entries rule. krust evaluates none of exp, cos, sin, atan, log, tan, asin, acos and
-  // atan2 (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and at each point read
-  // below the text states the value itself (1.0, a zero of the format, an unnamed value, none), so no
-  // host hook is called but the reader's and the comparisons'.
+  // points their entries rule. At each point read below the text states the value itself (1.0, a
+  // zero of the format, an unnamed value, none), so no host hook is called there but the reader's and
+  // the comparisons'. FLOATSUP (2026-12-03): at a computed irrational result of exp, cos, sin, atan
+  // and atan2 at binary64, decided nearest-even, the host's hook gives the nearest datum (krust
+  // evaluates the five since e1's INTEG11); log, tan, asin and acos it still does not evaluate
+  // (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), so their rounding stays a ticket.
   //   A zero of the format whose sign is unnamed (hZeroAny(N, M)): a result the text states to have
   // the value 0, a datum of the operand's format, and names neither zero of (kk:t247-float-round-integral
   // (4)'s form, which kk:t725-float-exp-sin-cos-atan (3), kk:t531-float-log-tan-asin-acos (3) and
@@ -25257,10 +25267,10 @@ module KORE-NATIVE
   rule hookSig("FLOAT.atan2") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
   rule hookSig("STRING.float2string") => hsig(ListItem("FLOAT.Float"), "STRING.String")
   rule hookSig("STRING.string2float") => hsig(ListItem("STRING.String"), "FLOAT.Float")
-  rule hookValue("FLOAT.exp", ListItem(hFl(D)))  => fTot(true, D)
-  rule hookValue("FLOAT.cos", ListItem(hFl(D)))  => fTot(true, D)
-  rule hookValue("FLOAT.sin", ListItem(hFl(D)))  => fTot(false, D)
-  rule hookValue("FLOAT.atan", ListItem(hFl(D))) => fTot(false, D)
+  rule hookValue("FLOAT.exp", ListItem(hFl(D)))  => fTot(fxExp, D)
+  rule hookValue("FLOAT.cos", ListItem(hFl(D)))  => fTot(fxCos, D)
+  rule hookValue("FLOAT.sin", ListItem(hFl(D)))  => fTot(fxSin, D)
+  rule hookValue("FLOAT.atan", ListItem(hFl(D))) => fTot(fxAtan, D)
   rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPart(1.0, D)
   rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPart(1.0, D)
   rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPart(0.0, D)
@@ -25280,10 +25290,15 @@ module KORE-NATIVE
   // computed irrational result is one question across FLOAT, which kk:t804-float-inexact-arithmetic,
   // kk:t142-float-inexact-rounding, kk:t90-float-literal-forms and kk:t824-float-log-tan-asin-acos-operands
   // (registry parameter float-transcendental-rounding) answer nearest-even: the datum nearest the real
-  // value, as logFloat(2.0) is. kore.k answers these points as it answers logFloat(2.0) (fPart's
-  // ticket, below): krust evaluates none of the eight hooks (NOT_EVALUATED, above) and kore.k computes
-  // no transcendental function in K, so the nearest datum is not reached and the application answers
-  // ticketFloatPointUnread (rule t725-nonzero-rounding-unread), at every format, as logFloat's does.
+  // value. FLOATSUP (2026-12-03, after e1's INTEG11): at binary64 (t725 (8)) kore.k takes that datum
+  // from the host's expFloat, cosFloat, sinFloat or atanFloat (rule t725-nonzero-nearest-even), as
+  // t804-inexact-arithmetic-rounding takes the rounded sum from the host's +Float: the host computes
+  // the datum nearest the real value (krust since INTEG11, its FLOATEVAL evaluator), which is what the
+  // decided reading states. The datum is kept only where it is a normal number of binary64 (fNear):
+  // a result past the largest datum (exp above 709.78) is t537's above-range point, and one below the
+  // least normal (exp below -708.4, sin and atan at a subnormal operand) meets the subnormal data,
+  // which this rule does not read; both answer ticketFloatPointUnread, as every other format does
+  // (rule t725-nonzero-rounding-unread), whose data the host does not compute.
   // The point is t725's own since e5's restatement (its (4), (6): readings nearest-even and unnamed,
   // registry parameter float-exp-sin-cos-atan-rounding, decided nearest-even). Alternatives: t725's
   // reading unnamed, read through the text's own declaration as FLOATNAN4 did (hDeclSilent: the
@@ -25304,13 +25319,28 @@ module KORE-NATIVE
   // of the format has it is t725 (8)'s further question. Alternative at a NaN: the unnamed application
   // whatever the text declares (t725-nan-builtin-total-taken). A token is not ruled (which value it
   // names is t144's point): its ticket; a literal kore.k does not compute, its ticket.
-  syntax HVal ::= fTot(Bool, FDat)           [function, total, symbol(fTot)]     // exp or cos, the operand
-                | fTotAt(Bool, Bool, Bool)   [function, total, symbol(fTotAt)]   // binary64, a zero, exp or cos
-  rule fTot(One, fVal(F)) => fTotAt(fB64(F), F ==Float 0.0, One)
-  rule [t725-exp-cos-zero-one]: fTotAt(true, true, true) => hFloat(1.0)
-  rule [t725-sin-atan-zero-sign-unnamed]: fTotAt(true, true, false) => hZeroAny(53, 11)
-  rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())
-  rule fTotAt(false, true, _) => hTicket(ticketFloatPointUnread())
+  syntax FxOp ::= "fxExp" [symbol(fxExp)] | "fxCos" [symbol(fxCos)] | "fxSin" [symbol(fxSin)] | "fxAtan" [symbol(fxAtan)]
+  syntax HVal ::= fTot(FxOp, FDat)                 [function, total, symbol(fTot)]     // the hook, the operand
+                | fTotAt(Bool, Bool, Bool, FxOp, Float) [function, total, symbol(fTotAt)]   // binary64, a zero, exp or cos, the hook, the operand
+                | fNear(Float)                     [function, total, symbol(fNear)]    // the host's datum at binary64
+                | fNearBy(Bool, Float)             [function, total, symbol(fNearBy)]  // a normal number, the datum
+  syntax Float ::= fxHost(FxOp, Float)             [function, total, symbol(fxHost)]
+  rule fTot(X, fVal(F)) => fTotAt(fB64(F), F ==Float 0.0, X ==K fxExp orBool X ==K fxCos, X, F)
+  rule [t725-exp-cos-zero-one]: fTotAt(true, true, true, _, _) => hFloat(1.0)
+  rule [t725-sin-atan-zero-sign-unnamed]: fTotAt(true, true, false, _, _) => hZeroAny(53, 11)
+  rule [t725-nonzero-nearest-even]: fTotAt(true, false, _, X, F) => fNear(fxHost(X, F))
+  rule [t725-nonzero-rounding-unread]: fTotAt(false, false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fTotAt(false, true, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fxHost(fxExp, F) => expFloat(F)
+  rule fxHost(fxCos, F) => cosFloat(F)
+  rule fxHost(fxSin, F) => sinFloat(F)
+  rule fxHost(fxAtan, F) => atanFloat(F)
+  // fNear: the host's binary64 datum where it is a normal number (at least 2^-1022 in magnitude and
+  // not past the largest datum, fBeyond); elsewhere the ticket of the FLOAT points kore.k does not read
+  // (t537's above-range, the subnormal data).
+  rule fNear(R) => fNearBy(absFloat(R) >=Float fPow2(1 -Int fEmax(11), 53, 11) andBool notBool fBeyond(R), R)
+  rule fNearBy(true, R) => hFloat(R)
+  rule fNearBy(false, _) => hTicket(ticketFloatPointUnread())
   rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent
   rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
   rule fTot(_, fSome(T)) => hTicket(T)
@@ -25324,10 +25354,10 @@ module KORE-NATIVE
   // the operands where the real value exists and is no datum (logFloat(2.0)):
   // kk:t824-float-log-tan-asin-acos-operands's point, decided nearest-even (registry parameter
   // float-transcendental-rounding), the nearest datum, which kore.k does not compute (krust evaluates
-  // none of the four, and no rule computes them in K): the ticket. expFloat, sinFloat, cosFloat and
-  // atanFloat at a finite nonzero operand (t725-nonzero-rounding-unread, above) and atan2Float at an
-  // irrational angle (t532-irrational-angle-rounding-unread, below) answer the same (FLOATROUND,
-  // k-rust-a8's ruling of 2026-12-02).
+  // none of the four, NOT_EVALUATED, and no rule computes them in K): the ticket. expFloat, sinFloat,
+  // cosFloat and atanFloat at a finite nonzero binary64 operand (t725-nonzero-nearest-even, above) and
+  // atan2Float at an irrational angle of binary64 (t532-irrational-angle-nearest-even, below) reach
+  // the datum since FLOATSUP, the host evaluating those five.
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states a value (t531
   // (6) lists a NaN operand as not ruled; kk:t824-float-log-tan-asin-acos-operands (9) likewise), so
   // only the declaration constrains the application: rule t531-nan-declared answers hDeclSilent, which
@@ -25385,15 +25415,16 @@ module KORE-NATIVE
   // if a sentence stated the absence; killed by value at c4250). The ticket the origin answered before
   // FLOAT145 is no reading, so it has no mutation.
   rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0
-  syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
+  syntax HVal ::= fAtan2By(Bool, Bool, Bool, Float, Float) [function, total, symbol(fAtan2By)]   // the angle zero, an irrational angle, binary64, the ordinate, the abscissa
   // Two formats: FLOAT145 read the quarter turn at two formats as at one (t145 decides only the
   // result's format). Under FLOATROUND an irrational angle at one format answers the unread rounding's
-  // ticket, and two formats (fOneFmt false) reach the same ticket (fAtan2By(false, false), below).
+  // ticket, and two formats (fOneFmt false) reach the same ticket (fAtan2By(false, false, ...), below).
   rule fAtan2Pt(O, A)
     => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
-                fOneFmt(O, A) andBool O >Float 0.0 andBool (A >Float 0.0 orBool (A ==Float 0.0 andBool notBool signFloat(A))))
+                fOneFmt(O, A) andBool O >Float 0.0 andBool (A >Float 0.0 orBool (A ==Float 0.0 andBool notBool signFloat(A))),
+                fB64(O) andBool fB64(A), O, A)
     requires notBool (O ==Float 0.0 andBool A ==Float 0.0)
-  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
+  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _, _, _, _) => hZeroAny(53, 11)
   // An irrational angle (FLOATROUND, k-rust-a8's ruling of 2026-12-02, which supersedes FLOATNAN3's
   // declaration reading at the quarter turn and H2NONE2's at (1.0, 1.0)): under the decided
   // ordinate-first (registry parameter atan2-argument-order) atan2Float(O, A), O > 0, is the angle of
@@ -25405,17 +25436,22 @@ module KORE-NATIVE
   // float-atan2-irrational-rounding, decided nearest-even). Rounding a computed irrational result is
   // one question across FLOAT, answered nearest-even (kk:t804-float-inexact-arithmetic,
   // kk:t142-float-inexact-rounding, kk:t90-float-literal-forms, kk:t824-float-log-tan-asin-acos-operands,
-  // kk:t725-float-exp-sin-cos-atan): the datum nearest the angle, as logFloat(2.0) is. kore.k answers
-  // these points as it answers logFloat(2.0): krust does not evaluate FLOAT.atan2 and kore.k computes
-  // no arctangent in K, so the application answers ticketFloatPointUnread (rule
-  // t532-irrational-angle-rounding-unread), the same ticket as fPart's. Alternative: t532's reading
+  // kk:t725-float-exp-sin-cos-atan): the datum nearest the angle. FLOATSUP (2026-12-03, after e1's
+  // INTEG11): at binary64 kore.k takes that datum from the host's atan2Float, given the ordinate
+  // first as the decided order reads it (rule t532-irrational-angle-nearest-even), as
+  // t725-nonzero-nearest-even takes expFloat's; the host computes the datum nearest the angle (krust
+  // since INTEG11), and fNear keeps it where it is a normal number (arctan(O/A) below 2^-1022 at a
+  // tiny ratio meets the subnormal data, which this rule does not read: the ticket). At another
+  // format the host computes no datum, and the application answers ticketFloatPointUnread (rule
+  // t532-irrational-angle-rounding-unread), as fPart does. Alternative: t532's reading
   // rest, read through the text's own declaration as FLOATNAN3 read the quarter turn (hDeclSilent: the
   // unnamed application where the text writes atan2's functional axiom, t468's rest where it writes
   // none), t532-irrational-angle-rest-taken. Two formats (fOneFmt false) fall to
   // the ticket below: kk:t145-float-arith-two-formats decides only the result's format, which this
   // rule does not read.
-  rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hTicket(ticketFloatPointUnread())
-  rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
+  rule [t532-irrational-angle-nearest-even]: fAtan2By(false, true, true, O, A) => fNear(atan2Float(O, A))
+  rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true, false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fAtan2By(false, false, _, _, _) => hTicket(ticketFloatPointUnread())
   // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
   // string at every Float, which the text names none of. At a number the unnamed string hF2s(D), whose
   // String2Float is D (rule t471-float2string-unnamed); at a NaN literal and a token one string too,
@@ -25652,7 +25688,18 @@ module KORE-NATIVE
   // total (1607): at such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the
   // residual. Alternative: t468's any-member there, the unnamed application (t468-any-member-taken-root).
   rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hDeclSilent
-  rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  // A zero operand and N >= 1 (FLOATSUP, 2026-12-03): the root of 0 is 0, the value both zeros have
+  // (1638), so the one question is which zero, kk:t819-float-root-off-domain's point (readings
+  // operand-sign and exact-value-sign, registry parameter float-root-zero-sign, decided
+  // operand-sign): the root of a zero is the operand itself, the datum of its format with its sign
+  // (rule t819-root-zero-operand-sign; rootFloat(-0.0, 3) is -0.0, rootFloat(0.0f, 2) is 0.0f), at
+  // every format, since the operand is already a datum of it. Alternative: exact-value-sign, the
+  // positive zero of the format whatever the operand's sign (t819-exact-value-sign-taken). A negative
+  // operand and N <= 0 stay ticketFloatPointUnread (t522 (6)).
+  syntax HVal ::= fRootZero(Bool, Float) [function, total, symbol(fRootZero)]   // a zero and N >= 1, F
+  rule fRootBy(false, F, N) => fRootZero(F ==Float 0.0 andBool N >=Int 1, F)
+  rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)
+  rule fRootZero(false, _) => hTicket(ticketFloatPointUnread())
   rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
   rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
   rule fRootFarBy(false, _, F, N) => fRootHost(fBinFmt(F), F, N)

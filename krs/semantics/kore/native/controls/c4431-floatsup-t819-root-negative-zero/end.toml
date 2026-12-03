@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4431-floatsup-t819-root-negative-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4431-FLOATSUP-T819-ROOT-NEGATIVE-ZERO"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's shape, with rt declared with hook{}("FLOAT.root") at (F, I) : F,
+function{}() and no total{}(), as K's text declares rootFloat (domains.md:1607), with no one-value axiom;
+I is hooked INT.Int. The one rewrite axiom go => c(rt(-0.0, 3)), -0.0 a \dv of F of binary64 and 3 a
+\dv of I. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The operand. -0.0 names binary64's negative zero under kk:t290-float-literal-neg-zero's decided
+written-sign (registry parameter float-zero-literal-sign); under its other reading it may name the
+positive zero.
+The value of rt(-0.0, 3). The real cube root of 0 is 0, the value both zeros have (domains.md:1638), so
+a value exists under every reading and the one question is which zero: kk:t819-float-root-off-domain's
+point, readings operand-sign (the root of a zero is the operand itself, -0.0) and exact-value-sign (the
+exact 0 brought into the format, the positive zero), decided operand-sign (registry parameter
+float-root-zero-sign). Its answer names rootFloat(-0.0, 3) as -0.0.
+The end per reading. Under operand-sign and written-sign c's argument is the negative zero of binary64,
+{c(-0.0p53x11)}, kore.k's spelling of that datum (c2523's convention). Under exact-value-sign it is the
+positive zero, {c(0.0p53x11)}. The strict end is open on t819 and t290.
+What kore.k answers: rule t819-root-zero-operand-sign (FLOATSUP), the operand itself, {c(-0.0p53x11)}.
+What this control tells. Under t819-exact-value-sign-taken kore.k gives {c(0.0p53x11)}: another value,
+so the control kills it by value.
+'''
+
+[[end]]
+open = ["kk:t819-float-root-off-domain", "kk:t290-float-literal-neg-zero"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-0.0p53x11"))']
+defaults = { float-root-zero-sign = "operand-sign", float-zero-literal-sign = "written-sign" }
