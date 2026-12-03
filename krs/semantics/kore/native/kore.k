@@ -6308,7 +6308,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6323,6 +6323,7 @@ module KORE-NATIVE
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), stepSuccessorsEntry()))   // GATEREAD2: a \next sentence no rule meets (section 6)
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
          ListItem(wholeIf(gr2EmptyNoModel(cxFa(Cx), St, St), writtenFactsNoDen()))    // NEXTEMPTY: a \next sentence into a term written empty, t836 (h) (section 6)
+         ListItem(w836Ids(Cx))                                                        // WHOLE836: an empty equation beside a written one value, t836 (c); two owise equations, t210
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -6408,6 +6409,163 @@ module KORE-NATIVE
     => notBool symHasNamed(At, N, #token("hook", "KoreId"))
        andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
   rule noIntegerSort(_, _, _) => false [owise]
+  // An empty equation beside a written one-value sentence, and two owise equations, decided at the
+  // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
+  // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read
+  // only where a run applies the symbol (emptyAt and owiseTie, section 7, at the walk's least
+  // number), so a start that never reaches the symbol answered a value on a text with no model
+  // (WORSEUNION3's probe c9-bare: done({a}); native/controls/c4830-whole836-empty-unapplied-nomodel
+  // and c4831-whole836-owise-unapplied-nomodel are its two halves).
+  // What is read. f a key of the equation axioms (wtEqs: the kept equation axioms the walk reads),
+  // and its equations in either form:
+  //   (c) an equation of f whose right side denotes nothing by its form (rhsNothing: \bottom, or its
+  //       \and with \top, kk:t128-eq-rhs-bottom), f with a written one-value sentence (writtenOne, F
+  //       in Fu: factOf's written forms; never functional{}() alone, attrOne, which is t397's point:
+  //       native/controls/c4464-singlesb2-t836-c-functional-attribute keeps its end);
+  //   t210 two or more equations of f marked owise{}() and nothing else (owiseOnly, as owiseTie reads).
+  // Guard first (WTCOST's argument, cost only): each key's shape is tested on the symbol before any
+  // equation is walked (writtenOne, a Set membership, and the list's size), dispatched by rule; an
+  // equation is tested for owise by hasNamed before marksOf; nothing is evaluated but at a form's
+  // point.
+  // The point of an equation eqn(I, f, T1..Tn, P, Q, As) (w836Point): each Ti a ground term every
+  // symbol of which has a written one-value sentence (writtenSome), or a variable Xi with a conjunct
+  // \in(Xi, Ti') of P, Ti' such a term. Each such term denotes exactly one element (its symbols'
+  // written one-value sentences, by induction on the term), so the point v is one argument tuple of
+  // elements, and the equation applies at no other: its pattern Ti, or its conjunct \in(Xi, Ti'),
+  // admits only that element at position i.
+  // The decision is the walk's own (section 7): the value of f(v), ev at no valuation, no readings and
+  // no stack, as a run takes it at a reached f(v); so t12's restriction by number, the premise with
+  // its requires, and the members at the least number are judged as at a reached application:
+  //   - evNoModelAt(Ids): no model, Ids, as the walk names them (emptyAt's (c) and (a'), owiseTie's
+  //     {t210, t836}; so each mutant of those rules moves this answer too). Sound: every model
+  //     interprets f at v's tuple of elements, and each no model the walk names there is a
+  //     contradiction among sentences of the theory at that tuple: t836 (4a') and (6), an empty set
+  //     against a set a written one-value sentence gives an element; kk:t210-eq-several-owise
+  //     [ruling], two owise equations that both apply state both their right sides, read after t12's
+  //     restriction, which the walk applies before it reads the least number. Every written axiom
+  //     holds at every valuation, reached or not, so the text has no model whatever its rules and
+  //     start, and the check stands with the other whole-text checks (wholeNoModel).
+  //   - vals(_): nothing. The form's equation applies at most at v (above), and there the walk found
+  //     the members of the least number agreeing, or the form's equation restricted by a smaller
+  //     number, so the form denies no model.
+  //   - anything else (a ticket; a fork on a parameter the readings would fix, since no readings map is
+  //     read here; the bare evNoModel; evCondOn; evNoMember): undecided.
+  // Per form: (c), each empty equation of f, decided at its point; where it has none, undecided.
+  // t210, each pair of owise-only equations of f: their common arguments lie within either one's
+  // point, so where one has a point the pair is decided there; where neither has one, the pair agrees
+  // where both apply if their right sides are one ground term (==K, no free variable: one set), else
+  // it is undecided (t210's disagreement must be decided at an argument where both apply, and kore.k
+  // has none it can evaluate). Undecided answers the whole-text ticket KK-WHOLETEXT-EQ-FORM-UNDECIDED
+  // (w836Open at rule [nomodelset-whole-model]; rule a8-wholetext-ticket: a value end becomes the
+  // ticket), never "measured with no effect" (native/controls/c4832-whole836-owise-no-point-ticket).
+  // The alternatives (MUTATIONS.toml): whole836-check-dropped (the List item removed: kore.k before
+  // WHOLE836) and whole836-open-dropped (the open reader removed: the value stands where undecided).
+  syntax W836R ::= w836R(Set, Bool)                                [symbol(w836R)]   // the ids decided, some form left undecided
+                 | w836Of(Ctx)                                     [function, total, symbol(w836Of)]
+                 | w836In(Ctx, Map, List, W836R)                   [function, total, symbol(w836In)]   // .., f |-> its equations, the keys to visit, ..
+                 | w836Key(Ctx, KoreSymbolId, List, Bool, Bool, W836R) [function, total, symbol(w836Key)]   // .., f, its equations, (c)'s shape, t210's shape, ..
+                 | w836Empty(Ctx, KoreSymbolId, List, W836R)       [function, total, symbol(w836Empty)]
+                 | w836EmptyBy(Bool, Ctx, KoreSymbolId, KorePatterns, KorePattern, W836R) [function, total, symbol(w836EmptyBy)]
+                 | w836OwiseN(Ctx, KoreSymbolId, List, W836R)      [function, total, symbol(w836OwiseN)]
+                 | w836Owise(Bool, Ctx, KoreSymbolId, List, W836R) [function, total, symbol(w836Owise)]   // two or more, .., the owise-only equations, ..
+                 | w836Pointed(Ctx, KoreSymbolId, List, List, W836R) [function, total, symbol(w836Pointed)]   // .., to visit, the right sides of those with no point, ..
+                 | w836PointedBy(W836P, Ctx, KoreSymbolId, KorePattern, List, List, W836R) [function, total, symbol(w836PointedBy)]
+                 | w836Agree(List, W836R)                          [function, total, symbol(w836Agree)]
+                 | w836At(Ctx, KoreSymbolId, W836P, W836R)         [function, total, symbol(w836At)]
+                 | w836Val(EvRes, W836R)                           [function, total, symbol(w836Val)]
+                 | w836Und(W836R)                                  [function, total, symbol(w836Und)]
+  syntax W836P ::= w836Pt(KorePatterns)                            [symbol(w836Pt)]
+                 | "w836NoPt"                                      [symbol(w836NoPt)]
+                 | w836Point(Facts, KorePatterns, List)            [function, total, symbol(w836Point)]   // the facts, T1..Tn, P's conjuncts
+                 | w836PtCons(W836A, W836P)                        [function, total, symbol(w836PtCons)]
+  syntax W836A ::= w836Arg(KorePattern)                            [symbol(w836Arg)]
+                 | "w836NoArg"                                     [symbol(w836NoArg)]
+                 | w836ArgOf(Facts, KorePattern, List)             [function, total, symbol(w836ArgOf)]
+                 | w836ArgBy(Bool, Facts, KorePattern, List)       [function, total, symbol(w836ArgBy)]
+                 | w836InOf(Facts, KorePattern, List)              [function, total, symbol(w836InOf)]
+                 | w836InBy(Bool, Facts, KorePattern, KorePattern, List) [function, total, symbol(w836InBy)]
+  syntax List ::= w836OwiseOf(List)                                [function, total, symbol(w836OwiseOf)]
+                | w836OwiseBy(Bool, EqAx, List)                    [function, total, symbol(w836OwiseBy)]
+                | w836OwiseKeep(Bool, EqAx, List)                  [function, total, symbol(w836OwiseKeep)]
+  syntax Set ::= w836Ids(Ctx)                                      [function, total, symbol(w836Ids)]
+               | w836IdsOf(W836R)                                  [function, total, symbol(w836IdsOf)]
+               | w836Open(Ctx)                                     [function, total, symbol(w836Open)]
+               | w836OpenOf(W836R)                                 [function, total, symbol(w836OpenOf)]
+  syntax String ::= ticketWtEqForm()                               [function, total, symbol(ticketWtEqForm)]
+  rule ticketWtEqForm() => "KK-WHOLETEXT-EQ-FORM-UNDECIDED"
+  rule w836Ids(Cx) => w836IdsOf(w836Of(Cx))
+  rule w836IdsOf(w836R(Ids:Set, _)) => Ids
+  rule w836IdsOf(_) => .Set [owise]   // not reached: w836Of ends at a w836R
+  rule w836Open(Cx) => w836OpenOf(w836Of(Cx))
+  rule w836OpenOf(w836R(_, true)) => SetItem(ticketWtEqForm())
+  rule w836OpenOf(_) => .Set [owise]
+  rule w836Of(Cx) => w836In(Cx, wtEqs(Cx), keysAmong(symIds(cxAt(Cx)), wtEqs(Cx)), w836R(.Set, false))
+  rule w836In(_, _, .List, R) => R
+  rule w836In(Cx, E, ListItem(F:KoreSymbolId) Ks, R)
+    => w836In(Cx, E, Ks, w836Key(Cx, F, eqsAt(E, F), writtenOne(cxFa(Cx), F), size(eqsAt(E, F)) >=Int 2, R))
+  rule w836In(Cx, E, ListItem(_) Ks, R) => w836In(Cx, E, Ks, R) [owise]
+  rule w836Key(Cx, F:KoreSymbolId, L:List, true, O:Bool, R) => w836Key(Cx, F, L, false, O, w836Empty(Cx, F, L, R))
+  rule w836Key(Cx, F:KoreSymbolId, L:List, false, true, R) => w836OwiseN(Cx, F, w836OwiseOf(L), R)
+  rule w836OwiseN(Cx, F:KoreSymbolId, Os:List, R) => w836Owise(size(Os) >=Int 2, Cx, F, Os, R)
+  rule w836Key(_, _, _, false, false, R) => R
+  // (c): each equation whose right side is empty by its form, at its point
+  rule w836Empty(_, _, .List, R) => R
+  rule w836Empty(Cx, F:KoreSymbolId, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _)) L, R)
+    => w836Empty(Cx, F, L, w836EmptyBy(rhsNothing(Q), Cx, F, Ts, P, R))
+  rule w836Empty(Cx, F:KoreSymbolId, ListItem(_) L, R) => w836Empty(Cx, F, L, R) [owise]
+  rule w836EmptyBy(false, _, _, _, _, R) => R
+  rule [whole836-empty-at-point]: w836EmptyBy(true, Cx, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, R) => w836At(Cx, F, w836Point(cxFa(Cx), Ts, conjOf(P)), R)
+  // t210: the owise-only equations (hasNamed first, then owiseOnly's marks)
+  rule w836OwiseOf(.List) => .List
+  rule w836OwiseOf(ListItem(eqn(I, G, Ts, P, Q, As)) L) => w836OwiseBy(hasNamed(As, #token("owise", "KoreId")), eqn(I, G, Ts, P, Q, As), L)
+  rule w836OwiseOf(ListItem(_) L) => w836OwiseOf(L) [owise]
+  rule w836OwiseBy(true, E:EqAx, L) => w836OwiseKeep(owiseOnly(E), E, L)
+  rule w836OwiseBy(false, _, L) => w836OwiseOf(L)
+  rule w836OwiseKeep(true, E:EqAx, L) => ListItem(E) w836OwiseOf(L)
+  rule w836OwiseKeep(false, _, L) => w836OwiseOf(L)
+  rule w836Owise(false, _, _, _, R) => R
+  rule w836Owise(true, Cx, F:KoreSymbolId, Os:List, R) => w836Pointed(Cx, F, Os, .List, R)
+  rule w836Pointed(_, _, .List, Us:List, R) => w836Agree(Us, R)
+  rule w836Pointed(Cx, F:KoreSymbolId, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _)) Os, Us, R)
+    => w836PointedBy(w836Point(cxFa(Cx), Ts, conjOf(P)), Cx, F, Q, Os, Us, R)
+  rule w836Pointed(Cx, F:KoreSymbolId, ListItem(_) Os, Us, R) => w836Pointed(Cx, F, Os, Us, R) [owise]   // not reached: w836OwiseOf keeps eqn items only
+  rule [whole836-owise-at-point]: w836PointedBy(w836Pt(Vs), Cx, F:KoreSymbolId, _, Os, Us, R) => w836Pointed(Cx, F, Os, Us, w836At(Cx, F, w836Pt(Vs), R))
+  rule w836PointedBy(_, Cx, F:KoreSymbolId, Q:KorePattern, Os, Us, R) => w836Pointed(Cx, F, Os, Us ListItem(Q), R) [owise]
+  // the owise equations with no point: at most one, or all one ground right side; else undecided
+  rule w836Agree(.List, R) => R
+  rule w836Agree(ListItem(_), R) => R
+  rule w836Agree(ListItem(Q:KorePattern) ListItem(Q2:KorePattern) Us, R) => w836Agree(ListItem(Q) Us, R)
+    requires Q ==K Q2 andBool freeVars(Q, .Set) ==K .Set
+  rule [whole836-owise-no-point]: w836Agree(_, R) => w836Und(R) [owise]
+  // the point
+  rule w836Point(_, .KorePatterns, _) => w836Pt(.KorePatterns)
+  rule w836Point(Fa, `kore'Patterns`(T:KorePattern, Ts:KorePatterns), Cs) => w836PtCons(w836ArgOf(Fa, T, Cs), w836Point(Fa, Ts, Cs))
+  rule w836PtCons(w836Arg(T:KorePattern), w836Pt(Vs:KorePatterns)) => w836Pt(`kore'Patterns`(T, Vs))
+  rule w836PtCons(_, _) => w836NoPt [owise]
+  rule w836ArgOf(Fa, T:KorePattern, Cs) => w836ArgBy(writtenSome(Fa, T), Fa, T, Cs)
+  rule w836ArgBy(true, _, T:KorePattern, _) => w836Arg(T)
+  rule w836ArgBy(false, Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), Cs) => w836InOf(Fa, `kore'ElemVar`(X, S), Cs)
+  rule w836ArgBy(_, _, _, _) => w836NoArg [owise]
+  rule w836InOf(_, _, .List) => w836NoArg
+  rule w836InOf(Fa, V:KorePattern, ListItem(\in { _:KoreSort , _:KoreSort } ( V2:KorePattern , T:KorePattern )) Cs) => w836InBy(writtenSome(Fa, T), Fa, V, T, Cs)
+    requires V2 ==K V
+  rule w836InOf(Fa, V:KorePattern, ListItem(_) Cs) => w836InOf(Fa, V, Cs) [owise]
+  rule w836InBy(true, _, _, T:KorePattern, _) => w836Arg(T)
+  rule w836InBy(false, Fa, V:KorePattern, _, Cs) => w836InOf(Fa, V, Cs)
+  // the walk at the point. Rules whole836-no-point (an empty equation with no point) and
+  // whole836-undecided (a walk with no value and no named no model) carry no mutant: no control or
+  // corpus text reaches them with a value end (the survey of WHOLE836: the only (c) forms with a
+  // written one value, c3990, c4460 and t836's entry, name the point a), and where one is reached
+  // beside a no model the ticket is not answered (a8-wholetext-ticket rewrites value ends only), so
+  // no program tells either rule's removal apart; each is the ruling's ticket where kore.k does not
+  // decide, the argument of the comment above.
+  rule w836At(Cx, F:KoreSymbolId, w836Pt(Vs:KorePatterns), R) => w836Val(ev(Cx, .Map, .List, .Map, `kore'App`(F, .KoreSorts, Vs)), R)
+  rule [whole836-no-point]: w836At(_, _, _, R) => w836Und(R) [owise]
+  rule [whole836-nomodel]: w836Val(evNoModelAt(I:Set), w836R(Ids:Set, U:Bool)) => w836R(Ids |Set I, U)
+  rule w836Val(vals(_), R) => R
+  rule [whole836-undecided]: w836Val(_, R) => w836Und(R) [owise]
+  rule w836Und(w836R(Ids:Set, _)) => w836R(Ids, true)
+  rule w836Und(R) => R [owise]   // not reached: every caller gives a w836R
   // A written no-confusion sentence beside written equations, decided at the whole text (WHOLEINJ;
   // k-rust-a8's ruling 2 of 2026-12-04, binding: a whole-text check, not an accepted limit). In a
   // KORE text every written axiom holds at every valuation, and no reading of an attribute or a
@@ -6700,7 +6858,7 @@ module KORE-NATIVE
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
-  rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
+  rule wtTicket(Ts) => wtPick(ListItem(ticketWtEqForm()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
                               ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
