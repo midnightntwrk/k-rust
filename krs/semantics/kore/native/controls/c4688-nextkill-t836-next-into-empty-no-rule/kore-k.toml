@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4688-nextkill-t836-next-into-empty-no-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4564's text without its rewrite axiom: a constant a of SortS with no attribute and its
+#   written one-value sentence; c declared with function{}() and the sentence c() = \bottom{SortS}(); the
+#   sentence \implies{S}(a(), \next{S}(c())). No rewrite axiom is written. The start is a().
+#   No model, by two derivations, each from written sentences, each stated by its own entries.
+#   (1) A next into the empty set, kk:t836-written-facts-no-denotation clause (h), as at c4564: c() =
+#   \bottom (:10) makes c() the empty set in every model (introduction-to-matching-logic.tex:880-885);
+#   \next(c()), the set of states with a successor in c()'s set (introduction-to-matching-logic.tex:1954-
+#   1962), is empty; the implication (:12) makes a() empty, against a's written one-value sentence (:8), its
+#   at-least part, a having no attribute (:4), so under each reading of kk:t400-ctor-functional and not on
+#   functional{}() alone (kk:t397-functional-attribute-alone is not met). No closure is used.
+#   (2) No step, kk:t02-step-successors [ruling.kore] (2) read by kk:t421-next-control, as at c4565: the
+#   closure adds at SortS that a state steps only by a rule whose restricted left side holds it, into that
+#   rule's right side; no rewrite axiom is written, so no state of SortS has a successor at all, and
+#   \next(c()) is empty whatever c()'s value; kk:t421-next-control [reason] (4) reads the implication as a
+#   sentence a model must satisfy, which then makes a() empty, against a's written element. c()'s emptiness
+#   is not used.
+#   Each derivation's entries state that the text has no model, so the id set is their union, as where two
+#   entries' statements each deny a text a model (NOMODELSET, the union of the entries the derivations use;
+#   k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04 for (2)'s pair, its correction of 2026-12-03 for (1)'s
+#   t836): nomodel(kk:t02-step-successors, kk:t421-next-control, kk:t836-written-facts-no-denotation).
+#   What this control tells. Both whole-text checks of kore.k section 6 hold here: rule
+#   [gateread2-next-no-step] ((3), every rule at SortS, none, has its heads apart) and rule
+#   [gateread2-next-into-empty] ((4)). Where the latter is removed (mutation gateread2-next-into-empty-unread)
+#   the first still decides a no model, with the smaller id set {t02, t421}: a different no model, without
+#   t836's statement, which the text's written \equals of c() with \bottom states.
+
+[inputs]
+DEF = { "$file" = "c4688-nextkill-t836-next-into-empty-no-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4688-NEXTKILL-T836-NEXT-INTO-EMPTY-NO-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
