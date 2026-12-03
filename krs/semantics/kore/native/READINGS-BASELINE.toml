@@ -380,7 +380,7 @@ strict = false
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#some-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
-"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding" = { status = "uncovered", gap = ["no-mutant", "no-citing-rule"] }
+"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding" = { status = "uncovered", gap = "no-mutant" }
 "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#rest" = { status = "uncovered", gap = "no-mutant" }
 "kk:t529-string2token-hooked-sort#no-model" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
 "kk:t529-string2token-hooked-sort#rest" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
@@ -555,7 +555,7 @@ strict = false
 "kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-dividend" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
-"kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t809-float-rem-special-operands/nan-operand#nan-operand-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-nan" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
@@ -593,7 +593,7 @@ strict = false
 # kk:t837-float-arith-nan-operand (2026-12-01, FLOATNAN): waits on its KCore row; kore.k answers
 # KK-WAVE0-S2-FLOAT-NAN there (item (7)).
 "kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
-"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "kill-unrecorded", "no-citing-rule"] }
+"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "kill-unrecorded"] }
 "kk:t837-float-arith-nan-operand#unit-power-one" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "covered-by-default" }

@@ -22207,11 +22207,18 @@ module KORE-NATIVE
   //     (p1x1) MAX is a zero (kk:t525-float-bounds-no-positive-datum (5)), and every positive q rounds
   //     at precision 1 to a power of two above it: every positive q overflows (the row's every
   //     positive literal of p1x1).
+  // The M = 1 data are kk:t525-float-bounds-no-positive-datum's point thin-format-finite-data,
+  // decided ieee-encoding (registry parameter float-thin-format-finite-data): IEEE 754's binary
+  // encoding at the format's widths, the all-ones exponent code kept for the infinities, which at
+  // M = 1 is the one nonzero code, so the finite data are the zeros and the subnormals, and at N = 1
+  // the zeros alone. The two M = 1 rules state the threshold from those data: the labelled rules
+  // t525-thin-exponent-one-ieee-encoding and t525-p1x1-ieee-encoding-overflow. Under the reading
+  // rest a thin format's data are unstated, and with them the threshold.
   rule fClassQ(A, B, N, M) => fClassAbove(fOverT(A, B, N, M), A, B, N, M)
   rule fOverT(A, B, N, M) => fOverTBy(M >=Int 2, A, B, N, M)
   rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N)
-  rule fOverTBy(false, A, B, N, _) => A *Int (2 ^Int N) >Int (2 ^Int (N +Int 1) -Int 3) *Int B requires N >=Int 2
-  rule fOverTBy(false, _, _, N, _) => true requires N <Int 2
+  rule [t525-thin-exponent-one-ieee-encoding]: fOverTBy(false, A, B, N, _) => A *Int (2 ^Int N) >Int (2 ^Int (N +Int 1) -Int 3) *Int B requires N >=Int 2
+  rule [t525-p1x1-ieee-encoding-overflow]: fOverTBy(false, _, _, N, _) => true requires N <Int 2
   rule fGeQC(A, B, C, K) => A >=Int C *Int (2 ^Int K) *Int B requires K >=Int 0
   rule fGeQC(A, B, C, K) => A *Int (2 ^Int (0 -Int K)) >=Int C *Int B requires K <Int 0
   rule fClassAbove(true, _, _, _, _) => fcRange
@@ -22459,8 +22466,11 @@ module KORE-NATIVE
   // format, p1x1 (t525 (2), kk:t141-float-thin-formats), and t442's point does not arise; the host
   // computes no thin format (fFmtTk), so fField answers ticketFloatFormat there. That ticket says
   // the host's value is not asked, not that the arguments name no format, and the value at (1, 1)
-  // needs no host: t525 (5) states it from the fields alone, no open point. So fMaxTk gives it at
-  // (1, 1) under the format ticket: the labelled rule t525-p1x1-max-zero-unnamed. Every other format
+  // needs no host: t525 (5) states it from the fields alone under the entry's point
+  // thin-format-finite-data, decided ieee-encoding (registry parameter float-thin-format-finite-data:
+  // p1x1's finite data are its two zeros), and opens no point of its own. So fMaxTk gives it at
+  // (1, 1) under the format ticket: the labelled rule t525-p1x1-max-zero-unnamed, which decides
+  // ieee-encoding there (under rest p1x1's data, and so its MAX, are unstated). Every other format
   // the host does not compute keeps the ticket. fMaxBy's true case stays for a format the host
   // computes whose largest finite value is 0, which binary32 and binary64 are not.
   syntax HVal ::= fMaxBy(Bool, Float) [function, total, symbol(fMaxBy)]   // the value is 0, the value
