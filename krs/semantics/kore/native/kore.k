@@ -17678,9 +17678,18 @@ module KORE-NATIVE
   rule mintLitOf(intVal(V), D) => mintIn(String2Int(D), V) requires D =/=String "" andBool digitsOnly(D)
   rule mintLitOf(_, _) => dvLitNone [owise]
   // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
-  rule mintIn(N, V) => dvLitMInt(N, V) requires V >=Int 0 andBool 2 *Int V <Int 2 ^Int N
+  rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool V >=Int 0 andBool 2 *Int V <Int 2 ^Int N
   // mint-literal-out-of-range's pick, out of range under some reading: kk:t427-mint-literal-width#residue.
-  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires N >=Int 0 andBool notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): a width below 0.
+  // MInt{N}'s values are the machine integers of N bits (t427 (1)), and below 0 bits there are none:
+  // no format, so no machine integer, no range and no residue modulo 2^N (2^N being no integer there).
+  // The two rules above read 2^N and stop at N >= 0 (a width of 0 keeps its value, 2^0 = 1); below
+  // it the answer is a named ticket, never a literal. DvLit carries one (dvLitTicket), and the one
+  // that fits is KK-WAVE0-S2-UNBUILT (ticketUnbuilt): a case no rule builds, kept so the function is
+  // total. No text reaches the rule, so no mutant: mintIn's one caller, mintLitOf, passes the width
+  // String2Int(D) of digits alone (digitsOnly(D)), which is never below 0.
+  rule mintIn(N, _) => dvLitTicket(ticketUnbuilt()) requires N <Int 0
   syntax KorePattern ::= mintDv(KoreSort, Int, Int) [function, total, symbol(mintDv)]
   rule mintDv(R:KoreSort, N, U) => \dv { R } ( koreString("\"" +String Int2String(U) +String "p" +String Int2String(N) +String "\"") )
   syntax Bool ::= widthsPart(DvLit, DvLit) [function, total, symbol(widthsPart)]

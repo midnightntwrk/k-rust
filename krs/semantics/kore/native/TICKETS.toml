@@ -381,7 +381,7 @@ ticket = "KK-WAVE0-S2-UNBUILT"
 family = "KK-WAVE0-S2"
 construct = "no construct"
 function = "ticketUnbuilt"
-prose ="A case no rule builds, kept so each function stays total: two different reasons of one rank (worse), an undecided match with no reason (argsDone, undecidedOf, whyAnswer), the gate's walk finding nothing where the gate read a construct out (gateTicket, symGate), an end's canonical order meeting a variant no final holds (ordRank, patFields, nfForm, section 13). No program reaches it."
+prose ="A case no rule builds, kept so each function stays total: two different reasons of one rank (worse), an undecided match with no reason (argsDone, undecidedOf, whyAnswer), the gate's walk finding nothing where the gate read a construct out (gateTicket, symGate), an end's canonical order meeting a variant no final holds (ordRank, patFields, nfForm, section 13), an MInt literal's width below 0, which names no machine integers (mintIn; TOTALFIX7, 2026-12-04: mintLitOf reads the width from digits alone). No program reaches it."
 
 [[ticket]]
 ticket = "KK-EQ-NO-MODEL"
