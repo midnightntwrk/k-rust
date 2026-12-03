@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c4882-njnest-cycle-no-joint-base (README.md,
+# "Controls"; NJNEST): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c4590's cycle with its two nullary bases removed and gb
+# taking A only: each no-junk sentence has a base at its own sort, the two have none together.
+module = "C4882-NJNEST-CYCLE-NO-JOINT-BASE"
+argument = '''
+The text. Plain sorts A, B and S; constructors fa(B) : A, gb(A) : B, go : S, done : S and c(A) : S,
+each with the axioms kompile writes for a constructor (its one-value axiom, injectivity and, at S,
+no-confusion with the others of its sort); the no-junk sentences \or{A}(fa(X0), \bottom),
+\or{B}(gb(X0), \bottom) and \or{S}(go, done, c(X0), \bottom), each [constructor{}()]; and one rewrite
+axiom, go => done. The start is go.
+The theory has a model, a cyclic one: A = {a}, B = {b}, fa(b) = a, gb(a) = b, S = {go, done, c(a)}
+with c(a) its own element. Every carrier is non-empty (kk:t192-sort-no-constructor (1)). The
+one-value axioms hold (each application one element), injectivity holds (fa, gb and c are one to one
+on one-element carriers), no-confusion holds (go, done and c(a) are three elements), and each no-junk
+sentence holds: every element of A is fa of an element of B, of B gb of an element of A, of S go,
+done or c of an element of A (a disjunction denotes the union of its disjuncts,
+kk:t745-propositional-connectives-quantifiers (3)(a)). No written sentence states that elements are
+finite or acyclic (kk:t710-ctor-terms-finite (2)), so the cycle fa(gb(a)) = a breaks none.
+The run. go's rule applies at go and its right side done is one element by its one-value axiom
+(kk:t02-step-successors). No rule applies at done: go's left side is apart from done by the written
+no-confusion axiom. So done is go's one successor and it is final (kk:t06-final-configuration), in
+every model of the text: the end is that one final.
+What kore.k answers. A's sentence is at B (gb takes A) and B's at A (fa takes B), so neither passes
+the whole-text check at its own sort alone (wtNjAlone; WTBASE2's depth-one exemption needs the other
+sentence alone at its sort). The family (rule wtfam-nojunk-alone-family) restricts its members' sorts
+together to the least fixpoint of their generators; its condition (a), the joint base (rule
+njnest-family-joint-base), takes S at the first stage (go) and never A or B: fa's argument lies at B
+and gb's at A, neither taken. That fixpoint is empty at A and B, so the construction gives no
+structure there and A's and B's members are dropped; the multi-sort check's inhabitation fixpoint
+(msInh) refuses for the same reason. kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the interim ticket on
+the model's existence (FLOW.toml's waiver); the model above is cyclic, which no least-fixpoint
+construction over generators builds, and kore.k has no other way to show a model.
+What this control pins. The mutation njnest-family-joint-base-dropped (MUTATIONS.toml) counts every
+member as inhabited: it admits A's and B's members and answers done, this control's end. So the
+control is no killer of that mutation (a value equal to the end), as at
+multisort-inhabited-other-sort: a killer needs a text with no model whose only refused test is the
+joint base.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']
