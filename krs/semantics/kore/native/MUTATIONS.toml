@@ -2144,7 +2144,7 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading no-confusion is taken
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finNoBaseDecl(At, Sy, Sy:Map [ C ] orDefault C)'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]
@@ -3454,10 +3454,10 @@ misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test tha
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
-    => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
+    => ctorSelected(Sy, At, G) andBool domainSort(At, resultIn(Sy:Map [ G ] orDefault G), "INT.Int")
        andBool unmentionedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy'''
   replace = '''rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
-    => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
+    => ctorSelected(Sy, At, G) andBool domainSort(At, resultIn(Sy:Map [ G ] orDefault G), "INT.Int")
        andBool notBool equatedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy'''
 
 [[mutation]]
@@ -6875,7 +6875,7 @@ misunderstanding = "kk:t710-ctor-terms-finite's reading one-step is taken: being
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finNoBaseDecl(At, Sy, Sy:Map [ C ] orDefault C)'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]
@@ -7841,7 +7841,7 @@ misunderstanding = "A hook rule njcount-kept-hook admits is admitted whatever se
 # NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)).
 [[mutation]]
 id = "njcount-io-form-unasked"
-misunderstanding = "An IO hook (IO.open, tell, getc, accept, mkstemp) rule njcount-kept-hook admits is kept at S whatever S's generators build, as if any element of the generators' image C could stand for its re-chosen value. kk:t771-io-world-hooks (3), (6) state the forms an IO hook's value takes (the success value, the IOError of a failure, #EOF); where C holds none, under the reading any-member (kk:t787-io-world-results (4)) no re-choice in C is admissible, and the text may have no model there. The edit makes rule njcount-io-form's test true (true orBool it). native/controls/c4582-njcount-io-no-error-form tells it apart: kore.k answers KK-WHOLETEXT-NOJUNK-COUNT, the mutant reaches {d}, which is that control's default end under the reading rest: a ticket against the default end's value, no kill. Survivor, needs killer: a control read under any-member, whose end is then no model (NJCOUNT2, not run)."
+misunderstanding = "An IO hook (IO.open, tell, getc, accept, mkstemp) rule njcount-kept-hook admits is kept at S whatever S's generators build, as if any element of the generators' image C could stand for its re-chosen value. kk:t771-io-world-hooks (3), (6) state the forms an IO hook's value takes (the success value, the IOError of a failure, #EOF); where C holds none, under the reading any-member (kk:t787-io-world-results (4)) no re-choice in C is admissible, and the text may have no model there. The edit makes rule njcount-io-form's test true (true orBool it). native/controls/c4582-njcount-io-no-error-form tells it apart: kore.k answers KK-WHOLETEXT-NOJUNK-COUNT, the mutant reaches {d}, which is that control's default end under the reading rest: a ticket against the default end's value, no kill. Survivor, needs killer: a control read under any-member, whose end is then no model (NJCOUNT2, not run). CASTS2 (2026-12-04): the find and replace are unchanged, but the line they edit moved from rule njcount-io-form into wtIoDecl's SymDecl rule, which the labelled rule calls with D's entry (an entry that is no SymDecl answers false, as an absent key does, k-rust-a8's ruling 1 of 2026-12-04, and no text builds one). No kill was recorded, so none is carried; by ruling 4 of 2026-12-04 it is a new mutant of the same edit, and c4582 is to be re-run once against it."
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => notBool wtIoHook(hookOf(At, D))'''
@@ -8058,11 +8058,11 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading exponent-leading-
 # listhole-nojunk-coll-alone). Three soundness mutants, each with its own killer control, end nomodel.
 [[mutation]]
 id = "listhole-nojunk-coll-closed-dropped"
-misunderstanding = "Restricting a no-junk sentence's sort S to its generators' image is taken to keep every sentence not at S even where a collection sort is hooked over S, as kore.k did before LISTHOLE. Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): such a sort's elements are exactly the finite collections of its element's argument sorts' elements, so its carrier follows S's, and the restricted structure is a model only where every symbol whose result is that sort keeps the restricted collections (the collection's own unit, element and concatenation do; a constant no hook gives need not). The edit makes the labelled rule's per-symbol test true. Killer: native/controls/c4503-listhole-nojunk-list-commute-nomodel (KItem's no-junk sentence of one generator, lists over it commuting, p(k1 k2) = b and p(k2 k1) = c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit a0a4a349c7 over c1bb8f503a, desktop krust 48414cea98) answers c4503 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect) [premise: collections]"
+misunderstanding = "Restricting a no-junk sentence's sort S to its generators' image is taken to keep every sentence not at S even where a collection sort is hooked over S, as kore.k did before LISTHOLE. Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): such a sort's elements are exactly the finite collections of its element's argument sorts' elements, so its carrier follows S's, and the restricted structure is a model only where every symbol whose result is that sort keeps the restricted collections (the collection's own unit, element and concatenation do; a constant no hook gives need not). The edit makes the labelled rule's per-symbol test true. Killer: native/controls/c4503-listhole-nojunk-list-commute-nomodel (KItem's no-junk sentence of one generator, lists over it commuting, p(k1 k2) = b and p(k2 k1) = c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit a0a4a349c7 over c1bb8f503a, desktop krust 48414cea98) answers c4503 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect). CASTS2 (2026-12-04): the line the edit makes true moved from the labelled rule into njCollClosedDecl's SymDecl rule, which the labelled rule calls with D's entry (an entry that is no SymDecl is passed over, k-rust-a8's ruling 1 of 2026-12-04, and no text builds one), and its three reads of D's result sort became resultOf(Sd) of the matched entry; the replace inserts the same `true orBool` at the same disjunct. By ruling 4 of 2026-12-04 that is not the same site, so this is a new mutant of the same edit: the kill above was recorded before the move and is to be re-run once against c4503 [premise: collections]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => (notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))'''
-  replace = '''    => (true orBool notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))'''
+  find = '''    => (notBool njCollOver(At, Sy, S, resultOf(Sd))'''
+  replace = '''    => (true orBool notBool njCollOver(At, Sy, S, resultOf(Sd))'''
 
 [[mutation]]
 id = "listhole-nojunk-coll-inj-dropped"
