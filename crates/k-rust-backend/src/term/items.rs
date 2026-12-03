@@ -837,6 +837,7 @@ pub(crate) struct ItemSummary {
     reading_pair_key: Any,
     reading_float: Any,
     rigidity_reading: Any,
+    element_value_reading: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
     /// What the constructor-like keys hold together ([`TextSeparation`]); a key that is not
@@ -874,6 +875,9 @@ impl ItemSummary {
                 .iter()
                 .any(|term| term.attributes().holds_reading_float())),
             rigidity_reading: Any(terms.iter().any(|term| term.attributes().rigidity_reading)),
+            element_value_reading: Any(terms
+                .iter()
+                .any(|term| term.attributes().element_value_reading)),
             k_cells: Saturating::of(
                 terms
                     .iter()
@@ -950,6 +954,12 @@ impl ItemSummary {
         self.rigidity_reading.0
     }
 
+    /// Whether some item term holds a set whose value rests on the reading `hook-carries` of
+    /// hook-at-declared-sort (`TermAttributes::element_value_reading`).
+    pub(crate) fn has_element_value_reading(&self) -> bool {
+        self.element_value_reading.0
+    }
+
     /// The `k_cells` attributes of the item terms, summed and saturated at 2.
     pub(crate) fn k_cells(&self) -> u8 {
         u8::try_from(self.k_cells.get()).expect("a count saturated at 2")
@@ -993,6 +1003,7 @@ impl Summary for ItemSummary {
             reading_pair_key: Any::identity(),
             reading_float: Any::identity(),
             rigidity_reading: Any::identity(),
+            element_value_reading: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
             constructor_like_text: TextSeparation::NONE,
@@ -1011,6 +1022,9 @@ impl Summary for ItemSummary {
             reading_pair_key: self.reading_pair_key.combine(&right.reading_pair_key),
             reading_float: self.reading_float.combine(&right.reading_float),
             rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
+            element_value_reading: self
+                .element_value_reading
+                .combine(&right.element_value_reading),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
             constructor_like_text: self.constructor_like_text.with(right.constructor_like_text),

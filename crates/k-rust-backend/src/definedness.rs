@@ -1803,6 +1803,16 @@ fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     }
 }
 
+/// Whether a value claim on a set holding an element at a sort whose element symbol has a
+/// value only under the reading `hook-carries` of hook-at-declared-sort
+/// (`term::SetSortKind::element_open_point`) may be taken: asked exactly as the walk above asks
+/// it at such a set ([`repeat_reading_stated`]), so the claim and the walk agree in every scope.
+/// A default-mode scope takes the reading and records it; strict work and work that takes no
+/// reading withhold the claim (`term::TermAttributes::value_claimed`).
+pub(crate) fn element_value_stated() -> bool {
+    repeat_reading_stated(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+}
+
 /// A collection's own canonical obligations, without walking its strict operands again.
 /// Callers retain the operand domains separately and bound the footprint before this call.
 #[cfg(any(feature = "z3", test))]
