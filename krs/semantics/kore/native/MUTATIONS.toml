@@ -6765,6 +6765,11 @@ misunderstanding = "kk:t260-cell-collection-subsort's reading apart is taken: a 
   file = "kore.k"
   find = '''rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set'''
   replace = '''rule [t260-cell-below-its-collection]: t260Items(Sy:Map, At:Map, Ps:List) => t260Chains(Sy, At, cellsIn(At), Ps, supersOf(Ps, .Map))'''
+  # KDC2051: the same reading's value of inj{C, Y}(c), read by the no-junk guard njCellPair, is no longer one-cell-collection's.
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t260-one-cell-collection-value]: t260OneCell() => true'''
+  replace = '''rule [t260-one-cell-collection-value]: t260OneCell() => false'''
 
 [[mutation]]
 id = "t562-round-same-width-identity-taken"
