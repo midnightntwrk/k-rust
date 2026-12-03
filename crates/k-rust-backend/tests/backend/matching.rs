@@ -60,13 +60,11 @@ fn domain_value(sort: Sort, value: &str) -> Term {
 fn constructor() -> Arc<Symbol> {
     let mut symbol = Symbol::constructor("con1", vec![sort()], sort());
     let one_way = symbol.attributes.stated_facts().one_way();
-    symbol.attributes = symbol
-        .attributes
-        .with_stated_facts(StatedSymbolFacts::new(
-            true,
-            one_way,
-            std::collections::BTreeSet::new(),
-        ));
+    symbol.attributes = symbol.attributes.with_stated_facts(StatedSymbolFacts::new(
+        true,
+        one_way,
+        std::collections::BTreeSet::new(),
+    ));
     Arc::new(symbol)
 }
 
@@ -75,13 +73,11 @@ fn constructor() -> Arc<Symbol> {
 fn injective_constructor(name: &str, argument_sorts: Vec<Sort>, result_sort: Sort) -> Arc<Symbol> {
     let mut symbol = Symbol::constructor(name, argument_sorts, result_sort);
     let one_value = symbol.attributes.stated_facts().one_value();
-    symbol.attributes = symbol
-        .attributes
-        .with_stated_facts(StatedSymbolFacts::new(
-            one_value,
-            true,
-            std::collections::BTreeSet::new(),
-        ));
+    symbol.attributes = symbol.attributes.with_stated_facts(StatedSymbolFacts::new(
+        one_value,
+        true,
+        std::collections::BTreeSet::new(),
+    ));
     Arc::new(symbol)
 }
 
@@ -520,38 +516,38 @@ fn overload_definition_with(greater: &str) -> BackendDefinition {
 }
 
 fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
-    use Outcome::{Failed as F, Indeterminate as I, Success as S};
+    use Outcome::{Failed as F, Indeterminate as I, Success as S, Undecided as U};
     match mode {
         MatchMode::Rewrite => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
             [F, F, F, S, F, F, F, I, I],
             [F, F, F, F, S, F, F, I, I],
             [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [S, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Evaluate => [
             [I, S, S, F, F, F, S, S, I],
-            [I, S, F, F, F, F, F, I, I],
+            [I, S, F, F, F, F, U, I, I],
             [I, F, S, I, I, I, F, I, I],
             [I, F, I, S, F, F, F, I, I],
             [I, F, I, F, S, F, F, I, I],
             [I, F, I, F, F, S, F, I, I],
-            [I, F, F, F, F, F, S, I, I],
+            [I, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, S, I],
             [I, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Implies => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
             [F, F, F, S, F, F, F, I, I],
             [F, F, F, F, S, F, F, I, I],
             [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [S, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
@@ -561,48 +557,70 @@ fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
 #[test]
 fn matching_outcomes_follow_the_term_kind_grid_in_every_mode() {
     use k_rust_backend::open_point::{ReadingMode, ReadingScope};
-    // The grid is the outcome under kk:t396's default reading: the hand-built constructor has no
-    // written no-confusion sentence, so it is apart from a domain value or a collection of its
-    // sort by `constructor{}()` alone (ruling a8). A default scope records the reading there, and
-    // outside a scope such a cell is undecided; every other cell reads nothing.
+    // The grid is the same in every scope, and no cell reads anything. The hand-built
+    // constructor against a domain value of its sort is apart under no reading of
+    // kk:t396-ctor-attribute-alone: nothing makes a constructor apart from a domain value
+    // (t396 (13)). Those cells are undecided for that cause
+    // (`UndecidedReason::UnstatedApartness`), asking nothing; where a mode leaves a cell
+    // indeterminate before that pair is met (an `And` subject under `Evaluate`), it stays so.
+    // The contrast is the cause: the collections are of sorts of their own, distinct from the
+    // constructor's, so no instance of one is the other and those cells fail by the sorts alone
+    // (`FailReason::DifferentSorts`), reading nothing.
     let kinds = kinds();
     let sorts = sort_graph();
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
-        let mut attribute_cells = Vec::new();
+        let mut unstated_cells = Vec::new();
         for ((pattern_name, pattern, _), expected_row) in kinds.iter().zip(expected(mode)) {
             for ((subject_name, _, subject), expected) in kinds.iter().zip(expected_row) {
-                let read = {
-                    let scope = ReadingScope::enter(ReadingMode::Default);
+                for reading_mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                    let scope = reading_mode.map(ReadingScope::enter);
+                    let result = match_terms(mode, &sorts, pattern, subject);
                     assert_eq!(
-                        outcome(match_terms(mode, &sorts, pattern, subject)),
+                        outcome(result.clone()),
                         expected,
-                        "{mode:?}: {pattern_name} vs {subject_name}"
+                        "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
                     );
-                    !scope.readings().is_empty()
-                };
-                let unscoped = if read { Outcome::Undecided } else { expected };
-                assert_eq!(
-                    outcome(match_terms(mode, &sorts, pattern, subject)),
-                    unscoped,
-                    "{mode:?} outside a scope: {pattern_name} vs {subject_name}"
-                );
-                if read {
-                    attribute_cells.push((*pattern_name, *subject_name));
+                    if let Some(scope) = scope {
+                        assert!(
+                            scope.readings().is_empty() && scope.opened().is_none(),
+                            "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                    }
+                    let collection = ["Map", "List", "Set"];
+                    if (collection.contains(pattern_name) && *subject_name == "Constructor")
+                        || (*pattern_name == "Constructor" && collection.contains(subject_name))
+                    {
+                        assert!(
+                            matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..))),
+                            "{mode:?}: {pattern_name} vs {subject_name}: {result:?}"
+                        );
+                    }
+                    if expected == Outcome::Undecided {
+                        assert_eq!(
+                            result,
+                            MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                            "{mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                        if reading_mode.is_none() {
+                            unstated_cells.push((*pattern_name, *subject_name));
+                        }
+                    }
                 }
             }
         }
-        if mode == MatchMode::Rewrite {
-            let constructor = ["And", "Constructor"];
-            let other = ["DomainValue", "Map", "List", "Set"];
-            let mut by_meaning = other
-                .iter()
-                .flat_map(|other| constructor.map(|constructor| (*other, constructor)))
-                .chain(other.iter().map(|other| ("Constructor", *other)))
-                .collect::<Vec<_>>();
-            by_meaning.sort_unstable();
-            attribute_cells.sort_unstable();
-            assert_eq!(attribute_cells, by_meaning);
-        }
+        let constructor = if mode == MatchMode::Evaluate {
+            &["Constructor"][..]
+        } else {
+            &["And", "Constructor"][..]
+        };
+        let mut by_meaning = constructor
+            .iter()
+            .map(|constructor| ("DomainValue", *constructor))
+            .chain([("Constructor", "DomainValue")])
+            .collect::<Vec<_>>();
+        by_meaning.sort_unstable();
+        unstated_cells.sort_unstable();
+        assert_eq!(unstated_cells, by_meaning, "{mode:?}");
     }
 }
 
@@ -2307,23 +2325,21 @@ fn a_set_holding_an_element_twice_matches_nothing() {
         ],
     );
     // `pair` is a hand-built constructor with no written injectivity: `X` is bound to `element`
-    // by decomposing it, which only `constructor{}()` states (without it `X = b` gives an equal
-    // set). A default scope takes `constructors-unless-equated` and records it.
+    // by decomposing it (without it `X = b` gives an equal set). No sentence equates `pair`, so
+    // its injectivity holds in every reading of kk:t396-ctor-attribute-alone (t396 (4)), and a
+    // strict scope refutes the match reading nothing. Where a constructor's injectivity rests
+    // on a reading, the matcher asks it (`src/tests/matching.rs`,
+    // `a_declared_injective_function_is_not_matched_by_its_arguments`, at `u` carrying
+    // `unit{}()`).
     let scope = k_rust_backend::open_point::ReadingScope::enter(
-        k_rust_backend::open_point::ReadingMode::Default,
+        k_rust_backend::open_point::ReadingMode::Strict,
     );
     assert!(matches!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
         MatchResult::Failed(FailReason::DuplicateKeys(..))
     ));
-    assert_eq!(
-        scope
-            .readings()
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>(),
-        [("constructor-attribute-meaning", "constructors-unless-equated")]
-    );
+    assert!(scope.readings().is_empty());
+    assert_eq!(scope.opened(), None);
 }
 
 /// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an
@@ -2377,10 +2393,7 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
         matched(&other),
         MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
     ));
-    assert_eq!(
-        scope.readings(),
-        [carries()]
-    );
+    assert_eq!(scope.readings(), [carries()]);
     drop(scope);
 
     // The contrast: at the library's Set the repeat refutes the match in strict mode too, and no
