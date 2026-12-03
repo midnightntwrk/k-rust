@@ -17,6 +17,8 @@ module C4570-MULTISORT-H2-RELATED-NOMODEL
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
   axiom{R} \exists{R} (Val:SortJSON{}, \equals{SortJSON{}, R} (Val:SortJSON{}, LblJSONnull{}())) []
+  // go and d are apart, so d is no rule's left side
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
   // j2s's two equation axioms, as kompile writes a function's rules: j2s at s2j("1") is "1", j2s at s2j("2") is "2"
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortJSON{}, R} (X0:SortJSON{}, Lbls2j{}(\dv{SortString{}}("1"))), \top{R} ())), \equals{SortString{}, R} (Lblj2s{}(X0:SortJSON{}), \and{SortString{}} (\dv{SortString{}}("1"), \top{SortString{}} ()))) []
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortJSON{}, R} (X0:SortJSON{}, Lbls2j{}(\dv{SortString{}}("2"))), \top{R} ())), \equals{SortString{}, R} (Lblj2s{}(X0:SortJSON{}), \and{SortString{}} (\dv{SortString{}}("2"), \top{SortString{}} ()))) []

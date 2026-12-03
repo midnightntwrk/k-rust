@@ -1622,6 +1622,18 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
 
+# MULTISORT3 (2026-12-04, kdmultisort; measured at 8325915797, desktop kcompile, krust 48414cea98,
+# answer.ts --expect): c4570's end is nomodel (two read j2s equations relate string2json's unnamed value
+# at a one-element JSON); the multi-sort check's H2 row refuses where a List item applies string2json
+# (a8's H2 condition), so kore.k answers the single-sort ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4570-multisort-h2-related-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: string2json's unnamed value is related by two read equations, so the H2 row's re-choice is not taken (rule multisort-h2-string2json, wtUnapplied: a8's H2 condition) and the over-count at JSON stands; the end nomodel stands, reached once a model check decides it"
+
 # c95-alias-validity-undecided had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (RESTACK7/9 above). COUNT4
 # (kdcount2 merged with main 95d9342db7, mac-worker kcompile of 831951b0d8, krust 48414cea98,
 # answer.ts --expect): it reaches its end {b}, the over-count excluded since COUNT2 (its alias, which
