@@ -7671,7 +7671,8 @@ misunderstanding = "r|-> declared at (Range, V) : R, V below SortKItem{}, is rea
 # at ^Float (t837-arith-nan-no-value-taken holds it at +Float and its kin under another name),
 # t824's unnamed-or-none at fPart's unread rounding (as t532-irrational-angle-rest-taken at atan2's),
 # and t825's two readings at exponentFloat's subnormal ticket. t537's above-range, t809's four points
-# and t819's zero sign have no rule of kore.k that decides them yet, so no one-site mutant here.
+# and t819's zero sign had no rule of kore.k that decided them then, so no one-site mutant here (their
+# mutants: FLOATSUP's t819-exact-value-sign-taken and FLOATSUP4's block at the end of this file).
 [[mutation]]
 id = "t837-nan-no-value-taken-pow"
 misunderstanding = "kk:t837-float-arith-nan-operand's reading nan-no-value is taken at ^Float: ^Float at a NaN operand beside a datum of its format has no value, the power read as an operation of numbers and a NaN outside what its sentence describes (domains.md:1541, 1563), against the registry's decided default nan-propagates (parameter float-arith-nan-operand): a NaN of the operands' format, which NaN datum not said. The reading names ^Float with +Float, -Float, *Float and /Float (its answer: NaN ^Float 2.0 and 2.0 ^Float NaN denote nothing); t837-arith-nan-no-value-taken takes it at the other four. The edit is at the rule t837-pow-nan-propagates (kore.k, fGapNan), before the unit pairs are told apart. native/controls/c3933-floatnan3-pow-nan-rest kills it: pw declared function and not total, under the default pw(NaN, 2.0) is a NaN and the end is {d}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {}. Killed by value (MUTFLOAT2, 2026-12-03): at c3933 the mutant's answer is done of the empty set, the end {} against the pinned {d}, a value end and no ticket; measured once on the scratch mutant m-mutfloat a424f532c0 (krust 48414cea98, mac-worker; .out sha256 ce1df163edf5), which also carried t824-unnamed-or-none-taken's edit. That edit is unreached at c3933: it is in fPart, which only hookValue reaches at FLOAT.log, FLOAT.acos, FLOAT.tan and FLOAT.asin, and c3933's one hooked symbol is pw at FLOAT.pow (a8's rule of 2026-12-03, t532)"
@@ -7713,3 +7714,46 @@ misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is 
   file = "kore.k"
   find = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)'''
   replace = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
+
+# FLOATSUP4 (2026-12-03): t809's four points past nan-operand (zero-result-sign, zero-divisor,
+# infinite-dividend, infinite-divisor) and t537's above-range, each now decided by a rule of kore.k
+# (section 15, fGap, fRemZd, fRemZero, fAboveRange), each mutant the other reading of its point.
+[[mutation]]
+id = "t809-zero-result-sign-positive-zero-taken"
+misunderstanding = "kk:t809-float-rem-special-operands's reading positive-zero is taken at its point zero-result-sign: a zero remainder of %Float is the difference f - n*g of two equal values, read as t143's signed-limits reads a zero difference, the positive zero whatever the dividend's sign, against the registry's decided default dividend-sign (parameter float-rem-zero-result-sign): the zero of the dividend's sign, so -6.0 %Float 3.0 is -0.0. The edit is at rule t809-zero-result-dividend-sign (kore.k, fRemZero), which then writes the positive zero of the dividend's format. native/controls/c4520-floatsup4-t809-rem-zero-result-negative kills it by value: the end {c(-0.0p53x11)}; taken, {c(0.0p53x11)} (measurement pending: FLOATSUP4)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t809-zero-result-dividend-sign]: fRemZero(true, X) => fZeroOf(signFloat(X), precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t809-zero-result-dividend-sign]: fRemZero(true, X) => hPosZero(precisionFloat(X), exponentBitsFloat(X))'''
+
+[[mutation]]
+id = "t809-zero-divisor-zero-divisor-no-value-taken"
+misunderstanding = "kk:t809-float-rem-special-operands's reading zero-divisor-no-value is taken at its point zero-divisor: %Float at a finite dividend and a zero divisor has no value, the quotient having no nearest integer, against the registry's decided default zero-divisor-nan (parameter float-rem-zero-divisor): a NaN of the operands' format, which datum not named. The edit is at rule t809-zero-divisor-nan (kore.k, fRemZd). native/controls/c4521-floatsup4-t809-rem-zero-by-zero kills it by value: under the default the unnamed NaN {c(rm(0.0p53x11, 0.0p53x11))}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {}; native/controls/c1566-float-rem-zero-divisor likewise at rem(5.0, 0.0) (measurement pending: FLOATSUP4)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t809-zero-divisor-nan]: fRemZd(true, X) => hNaNAny(precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t809-zero-divisor-nan]: fRemZd(true, _) => hNoValue'''
+
+[[mutation]]
+id = "t809-infinite-dividend-infinite-dividend-no-value-taken"
+misunderstanding = "kk:t809-float-rem-special-operands's reading infinite-dividend-no-value is taken at its point infinite-dividend: under t144's ends no sentence states a quotient of an end of the order, so %Float at an infinite dividend has no value, against the registry's decided default infinite-dividend-nan (parameter float-rem-infinite-dividend): a NaN of the operands' format, which datum not named. The edit is at rule t809-infinite-dividend-nan (kore.k, fGap). native/controls/c4522-floatsup4-t809-rem-infinite-dividend kills it by value: under the default the unnamed NaN {c(rm(Infinityp53x11, 3.0p53x11))}; taken, {} (t03's decided applied-blocks) (measurement pending: FLOATSUP4)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNaNAny(P, E) requires fRemFmt(B, P, E)'''
+  replace = '''rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNoValue requires fRemFmt(B, P, E)'''
+
+[[mutation]]
+id = "t809-infinite-divisor-infinite-divisor-no-value-taken"
+misunderstanding = "kk:t809-float-rem-special-operands's reading infinite-divisor-no-value is taken at its point infinite-divisor: under t144's ends no sentence states a quotient by an end of the order, so %Float at a finite dividend and an infinite divisor has no value, against the registry's decided default infinite-divisor-dividend (parameter float-rem-infinite-divisor): the dividend itself, the remainder every finite divisor of magnitude past twice the dividend gives. The edit is at rule t809-infinite-divisor-dividend (kore.k, fGap). native/controls/c4523-floatsup4-t809-rem-infinite-divisor kills it by value: the end {c(-5.0p53x11)}; taken, {} (t03's decided applied-blocks) (measurement pending: FLOATSUP4)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t809-infinite-divisor-dividend]: fGap(fgRem, fVal(X), fInf(_, P, E)) => hFloat(X)'''
+  replace = '''rule [t809-infinite-divisor-dividend]: fGap(fgRem, fVal(X), fInf(_, P, E)) => hNoValue'''
+
+[[mutation]]
+id = "t537-above-range-nearest-finite-taken"
+misunderstanding = "kk:t537-rat2float-nearest's reading nearest-finite is taken at its point above-range: Rat2Float at a rational at or above the format's overflow threshold (MAX plus half a unit in its last place), and ceilFloat or floorFloat at an integer past MAX, is the finite float at least distance, MAX of the value's sign, against the registry's decided default overflow-to-infinity (parameter rat2float-above-range): IEEE 754's rounding to nearest, the infinity of the value's sign. The edit is at rule t537-above-range-overflow-to-infinity (kore.k, fAboveRange), reached from #Rat2Float (fR2fAt) and from ceilFloat and floorFloat (fRndOvf), which then writes the host's maxValueFloat of the format, negated at a negative value. native/controls/c4524-floatsup4-t537-rat2float-above-range kills it by value: the end {c(Infinityp24x8, -Infinityp24x8)}; taken, binary32's MAX and its negation; native/controls/c4525-floatsup4-t537-integral-above-range at ceilFloat(3.5p11x2) and floorFloat(-3.5p11x2): the end {c(Infinityp11x2, -Infinityp11x2)}; taken, 3.998046875p11x2 and its negation (measurement pending: FLOATSUP4)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)'''
+  replace = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hFloat(#if Neg #then --Float maxValueFloat(P, E) #else maxValueFloat(P, E) #fi)'''

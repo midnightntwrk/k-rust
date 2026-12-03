@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4520-floatsup4-t809-rem-zero-result-negative (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4520-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's, with the one rewrite axiom go => c(rm(-6.0, 3.0)), each
+literal a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value. -6.0 and 3.0 are finite data of one format and the divisor is nonzero; the quotient -2 is
+an integer, so n = -2 and f - n*g = 0 (kk:t536-float-rem-non-tie (2)): the value 0, which both zeros
+have (domains.md:1638), and which zero is kk:t809-float-rem-special-operands's point zero-result-sign
+(its (3)), readings positive-zero and dividend-sign, decided dividend-sign (registry parameter
+float-rem-zero-result-sign): the zero of the dividend's sign, -0.0. c is a constructor, go's rule has
+no requires and c-terms are no left side, so the one successor is final (kk:t06-final-configuration).
+The end per reading: under dividend-sign {c(-0.0p53x11)}; under positive-zero {c(0.0p53x11)}. The
+strict end is open on t809.
+What kore.k answers: rule t809-zero-result-dividend-sign (FLOATSUP4), {c(-0.0p53x11)}.
+What this control tells. Under t809-zero-result-sign-positive-zero-taken kore.k gives {c(0.0p53x11)},
+another value, so the control kills it by value.
+'''
+
+[[end]]
+open = "kk:t809-float-rem-special-operands"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-0.0p53x11"))']
+defaults = { float-rem-zero-result-sign = "dividend-sign" }

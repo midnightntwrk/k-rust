@@ -894,15 +894,77 @@ labels = ["KORE-NATIVE.t837-arith-nan-propagates", "KORE-NATIVE.t837-pow-nan-pro
 # DEFCITE (kore.k, FLOATNAN3, fGapNan): %Float at a NaN literal beside a datum of its format is a NaN
 # of the operands' format whose datum no sentence names (hNaNAny; rule t809-nan-operand-nan). Two
 # formats are t145's. Alternative: nan-operand-no-value, t809-nan-operand-nan-operand-no-value-taken,
-# killed by native/controls/c3934-floatnan3-rem-nan-operand. t809's other four points
-# (zero-result-sign, zero-divisor, infinite-dividend, infinite-divisor) have no rule yet: kore.k
-# answers a ticket there (fGapBy), so no row cites them.
+# killed by native/controls/c3934-floatnan3-rem-nan-operand. t809's other four points: the rows
+# below (FLOATSUP4).
 [[default]]
 entry = "kk:t809-float-rem-special-operands"
 parameter = "float-rem-nan-operand"
 point = "nan-operand"
 reading = "kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan"
 labels = ["KORE-NATIVE.t809-nan-operand-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap and fRemZero): %Float at two finite data of one format, the
+# divisor nonzero, whose quotient is an integer (decided in K, fRemExact) is the zero of the
+# dividend's sign, with no host call (rule t809-zero-result-dividend-sign). Alternative:
+# positive-zero, t809-zero-result-sign-positive-zero-taken, killer
+# native/controls/c4520-floatsup4-t809-rem-zero-result-negative ({c(0.0p53x11)} against {c(-0.0p53x11)}).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-zero-result-sign"
+point = "zero-result-sign"
+reading = "kk:t809-float-rem-special-operands/zero-result-sign#dividend-sign"
+labels = ["KORE-NATIVE.t809-zero-result-dividend-sign"]
+
+# FLOATSUP4 (kore.k, section 15, fRemZd): %Float at a finite dividend and a zero divisor of one
+# format, 0.0 %Float 0.0 included, is a NaN of the format whose datum no sentence names (hNaNAny;
+# rule t809-zero-divisor-nan). Alternative: zero-divisor-no-value, t809-zero-divisor-zero-divisor-no-value-taken,
+# killers native/controls/c4521-floatsup4-t809-rem-zero-by-zero and c1566-float-rem-zero-divisor ({}
+# against the unnamed NaN).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-zero-divisor"
+point = "zero-divisor"
+reading = "kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-nan"
+labels = ["KORE-NATIVE.t809-zero-divisor-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap): under t144's decided ends, %Float at a token Infinity as the
+# dividend beside a number or a token of its format is a NaN of the format whose datum no sentence
+# names (hNaNAny; rule t809-infinite-dividend-nan). Alternative: infinite-dividend-no-value,
+# t809-infinite-dividend-infinite-dividend-no-value-taken, killer
+# native/controls/c4522-floatsup4-t809-rem-infinite-dividend ({} against the unnamed NaN).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-infinite-dividend"
+point = "infinite-dividend"
+reading = "kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-nan"
+labels = ["KORE-NATIVE.t809-infinite-dividend-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap): under t144's decided ends, %Float at a finite dividend and a
+# token Infinity of its format as the divisor is the dividend itself (rule
+# t809-infinite-divisor-dividend). Alternative: infinite-divisor-no-value,
+# t809-infinite-divisor-infinite-divisor-no-value-taken, killer
+# native/controls/c4523-floatsup4-t809-rem-infinite-divisor ({} against {c(-5.0p53x11)}).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-infinite-divisor"
+point = "infinite-divisor"
+reading = "kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-dividend"
+labels = ["KORE-NATIVE.t809-infinite-divisor-dividend"]
+
+# FLOATSUP4 (kore.k, section 15, fAboveRange): #Rat2Float at a format the host computes and a
+# rational at or above the overflow threshold in magnitude (fR2fAt, fOverQ), and ceilFloat at a
+# positive or floorFloat at a negative float whose integer lies past MAX (fRndOvf; formats whose MAX
+# is no integer, as p11x2), are the infinity of the value's sign, written in K with no host call
+# (rule t537-above-range-overflow-to-infinity). Alternative: nearest-finite,
+# t537-above-range-nearest-finite-taken (MAX of the sign), killers
+# native/controls/c4524-floatsup4-t537-rat2float-above-range and
+# c4525-floatsup4-t537-integral-above-range.
+[[default]]
+entry = "kk:t537-rat2float-nearest"
+parameter = "rat2float-above-range"
+point = "above-range"
+reading = "kk:t537-rat2float-nearest/above-range#overflow-to-infinity"
+labels = ["KORE-NATIVE.t537-above-range-overflow-to-infinity"]
 
 # KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
 # an exact zero sum or difference is the negative zero where both addends are negative zeros
