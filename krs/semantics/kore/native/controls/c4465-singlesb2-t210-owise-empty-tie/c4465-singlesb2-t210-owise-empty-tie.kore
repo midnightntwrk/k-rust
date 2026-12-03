@@ -1,0 +1,14 @@
+[]
+module C4465-SINGLESB2-T210-OWISE-EMPTY-TIE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and b each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // f1, f2: two owise equations of f, f(a) = \bottom and f(a) = b, both applying at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) [owise{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [owise{}()]
+endmodule []

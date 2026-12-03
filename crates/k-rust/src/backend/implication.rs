@@ -13,6 +13,7 @@ use k_rust_backend::{
         check_implication_with_existentials_complete, check_negated_consequent,
         grade_bottom_consequent, special_consequent, validate_request,
     },
+    open_point::{self, ReadingMode, RequestAnswer},
     rule::Predicate,
     stop::Stoppable,
     substitution::Substitution,
@@ -94,6 +95,66 @@ impl Backend {
         let antecedent = definition.associated_collections(antecedent);
         let consequent = definition.associated_collections(consequent);
         self.implies_associated(definition, &antecedent, &consequent, admission, finish)
+    }
+
+    /// [`Self::implies_kore`] as a request that is no run in reading mode `mode`
+    /// (`open_point::read_request`), as `kore-implies` and the RPC `implies` method answer one:
+    /// in default mode the check takes a decided parameter's default where a step depends on
+    /// one (kk:t396-ctor-attribute-alone's `constructors-unless-equated` at a refutation only
+    /// `constructor{}()` states, among others), and the answer lists the readings taken, those
+    /// the definition's load rests on included; where it takes no reading of a parameter a step
+    /// depends on (strict mode, or an undecided parameter) the answer is that open point,
+    /// whatever the check produced. The out-of-range machine-integer literals the two patterns
+    /// hold as written are read as a run's request reads them
+    /// ([`super::simplification::request_literals`]).
+    ///
+    /// [`Self::implies_kore`] is unchanged: it opens no reading scope, so a step that rests on
+    /// a reading withholds there.
+    pub fn implies_kore_reading(
+        &mut self,
+        module: Option<&str>,
+        antecedent: &Pattern,
+        consequent: &Pattern,
+        admission: Admission,
+        mode: ReadingMode,
+    ) -> Result<RequestAnswer<(ImplicationVerdict, Sort)>, BackendError> {
+        // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
+        let _proof = EvaluationScope::enter(EvaluationMode::Proof);
+        let definition = self.definition_of(module)?;
+        let antecedent = definition.associated_collections(antecedent);
+        let consequent = definition.associated_collections(consequent);
+        self.with_solver_on(
+            definition,
+            &[&antecedent, &consequent],
+            |definition, solver| {
+                let sort_variables = antecedent
+                    .sort_variables()
+                    .into_iter()
+                    .chain(consequent.sort_variables())
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .map(Name::from)
+                    .collect::<Vec<_>>();
+                let literals = super::simplification::request_literals(
+                    definition,
+                    &[&antecedent, &consequent],
+                    &sort_variables,
+                );
+                // The reading scope opens where the work runs, on the operation's stack.
+                match open_point::read_request(mode, definition, &literals, || {
+                    check_kore(definition, solver, &antecedent, &consequent, admission)
+                }) {
+                    RequestAnswer::Open(point) => Ok(RequestAnswer::Open(point)),
+                    RequestAnswer::Answered { value, readings } => {
+                        let value = value?;
+                        // As in `implies_associated`: a cancellation set aside during the work
+                        // is the answer.
+                        k_rust_backend::stop::check().map_err(stopped_operation)?;
+                        Ok(RequestAnswer::Answered { value, readings })
+                    }
+                }
+            },
+        )
     }
 
     /// [`Self::implies_kore_with`] in `definition`, of the two patterns with their builtin
@@ -220,10 +281,31 @@ fn check_kore(
                 solver,
             )
             .map_err(stopped_operation)?
-            .map_err(error("could not check implication"))?
+            .map_err(implication_error("could not check implication"))?
         }
     };
     Ok((verdict, result_sort))
+}
+
+/// [`error`] for a check's failure, naming the ticket under which krust withholds a match that
+/// fails only through a free constructor's no confusion that `constructor{}()` alone states
+/// (`UndecidedReason::ConstructorAttribute`) where no reading scope is open, so that
+/// kk:t396-ctor-attribute-alone's reading could not be recorded
+/// ([`crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS`]). Under a scope, the same
+/// reason is a strict stop, which the scope's answer reports instead
+/// ([`Backend::implies_kore_reading`]).
+fn implication_error(context: &'static str) -> impl FnOnce(ImplicationError) -> BackendError {
+    move |cause| match cause {
+        ImplicationError::UndecidedMatch(
+            k_rust_backend::matching::UndecidedReason::ConstructorAttribute,
+        ) => BackendError::new(format!(
+            "{context}: {cause} [{}]",
+            crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS
+        )),
+        cause @ (ImplicationError::Subsorting(_)
+        | ImplicationError::UndecidedMatch(_)
+        | ImplicationError::Simplification(_)) => error(context)(cause),
+    }
 }
 
 /// Render the CLI implication contract while the surface retains only file and stdout handling.
@@ -538,6 +620,68 @@ mod tests {
                 c{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))
             ) [constructor{}()]
         endmodule []"#;
+
+    /// Two free constructors with no written no-confusion sentence (F2) and none that equates
+    /// them: `a` against `b` is apart in every reading of kk:t396-ctor-attribute-alone (t396 (4)).
+    const UNWRITTEN: &str = r#"[]
+        module MAIN
+            sort SortK{} []
+            symbol a{}() : SortK{} [constructor{}(), functional{}()]
+            symbol b{}() : SortK{} [constructor{}(), functional{}()]
+        endmodule []"#;
+
+    /// `a => b` over [`UNWRITTEN`]: the consequent's match fails at a clash of two free
+    /// constructors no sentence equates, which holds in every reading (t396 (4)), so a check no
+    /// reading scope encloses answers `invalid` as one in a default-mode scope does, and neither
+    /// reads anything; so does the check over [`CHAIN`], whose written sentence states `c(z)`
+    /// apart from `z`. The withhold under KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS is for a clash
+    /// resting on `constructors-unless-equated` alone, which no text the backend loads reaches
+    /// yet (ruling a8 2026-12-02 keeps the path): the backend pins the withhold
+    /// (`implication::tests::a_scopeless_check_withholds_a_clash_resting_on_the_attribute_alone`)
+    /// and [`the_attribute_only_withhold_is_named_by_its_ticket`] its naming here.
+    #[test]
+    fn a_scopeless_check_of_two_free_constructors_answers_reading_nothing() {
+        let a = parse_pattern("a{}()").expect("antecedent should parse");
+        let b = parse_pattern("b{}()").expect("consequent should parse");
+        let mut backend = Backend::new(UNWRITTEN, "MAIN", BackendOptions::DEFAULT)
+            .expect("the definition should internalize");
+        let (verdict, _) = backend
+            .implies_kore(None, &a, &b, Admission::Verified)
+            .expect("the clash holds in every reading");
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+        let RequestAnswer::Answered {
+            value: (verdict, _),
+            readings,
+        } = backend
+            .implies_kore_reading(None, &a, &b, Admission::Verified, ReadingMode::Default)
+            .expect("a default-mode check answers")
+        else {
+            panic!("a default-mode check answers");
+        };
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+        assert!(readings.is_empty(), "{readings:?}");
+        let (_, _, verdict, _) = chain_implication(&chain(1), &chain(0));
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+    }
+
+    /// A check the backend withholds because its match fails only under
+    /// `constructors-unless-equated`, outside any reading scope
+    /// (`UndecidedMatch(ConstructorAttribute)`), is reported under the ticket
+    /// KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS (ruling a8); another undecided match is not.
+    #[test]
+    fn the_attribute_only_withhold_is_named_by_its_ticket() {
+        use k_rust_backend::matching::UndecidedReason;
+        let ticket = crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS;
+        let named = |reason| {
+            implication_error("could not check implication")(ImplicationError::UndecidedMatch(
+                reason,
+            ))
+            .message()
+            .contains(ticket)
+        };
+        assert!(named(UndecidedReason::ConstructorAttribute));
+        assert!(!named(UndecidedReason::UnstatedApartness));
+    }
 
     /// `c^depth(z{}())` as KORE text.
     fn chain(depth: usize) -> String {

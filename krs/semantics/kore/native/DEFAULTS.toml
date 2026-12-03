@@ -432,7 +432,8 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # PRINTKORE, rule t741-unparsekore-any-member, the unnamed application, its head's one value read by
 # hookUnnamedBy (and at an instance by printHeadAt, section 16) from the same rule (kdt741print; the
 # gate's KK-WAVE0-S2-HOOK before). Alternatives: closure-none, t741-closure-none-taken (c994, c2105,
-# c2106: {} in place of the final); rest, t741-rest-taken (c2105: KK-EQ-SILENT in place of {d}).
+# c2106: {} in place of the final); rest, t741-rest-taken (c2105: \and(d, \ceil(pk(a))) in place of
+# {d}, MUTKILL).
 # KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
 # function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point; the
 # application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). At MINT.sext and
@@ -453,7 +454,8 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # label. Alternatives at t468's hooks: closure-none, t468-closure-none-taken-world (c1126), {} in
 # place of the residual final; any-member, t468-any-member-taken-world (c1126), KK-WAVE0-L3-UNSTATED
 # in place of it (by meaning any-member's end is the residual's pattern there; kore.k stops at the
-# unnamed value's missing one-value fact). Those two edit the shared rule at t468's classes alone
+# unnamed value's missing one-value fact; a ticket, so a survivor: c4430, where the two readings' ends
+# part, answers the same stop, and is its value killer once kore.k gives {d} there). Those two edit the shared rule at t468's classes alone
 # (wRand, wRemove), so the family controls keep their ends under them. The family entries' own readings
 # at each class (KDMUTWAD): closure-none, t787-/t775-/t781-/t788-closure-none-taken (c995, c1276,
 # c1278, c1280); any-member, t787-/t775-/t781-/t788-any-member-taken (the dropped controls c1275,
@@ -1070,6 +1072,20 @@ point = "min-no-positive-datum"
 reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
 labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 
+# T525MUT (kore.k, fMaxTk and fMinTk): p1x1's finite data are those of IEEE 754's binary encoding at
+# one bit of precision and one of exponent, its two zeros (t525 (3)), the premise both p1x1 rules
+# read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
+# t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
+# Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both rules answer a residual
+# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
+# T525MUT); c1337-float-maxvalue-t525-p1x1 gives the same answer under both readings.
+[[default]]
+entry = "kk:t525-float-bounds-no-positive-datum"
+parameter = "float-thin-format-finite-data"
+point = "thin-format-finite-data"
+reading = "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding"
+labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
@@ -1363,7 +1379,8 @@ labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-co
 
 # RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
 # 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
-# (native/controls/c1413-range5-rangemap-keys-lists).
+# (native/controls/c1413-range5-rangemap-keys-lists); rest: t469-choice-key-or-range-rest-taken (the same
+# control, MUTCOLL).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-key-or-range"
@@ -1372,7 +1389,8 @@ reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-k
 labels = ["KORE-NATIVE.t469-choice-key"]
 
 # RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
-# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty).
+# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty);
+# rest: t469-choice-empty-rest-taken (the same control, MUTCOLL).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-empty"

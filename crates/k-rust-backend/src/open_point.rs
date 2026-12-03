@@ -402,13 +402,19 @@ open_points! {
     /// kk:t396-ctor-attribute-alone: what `constructor{}()` states of a symbol's applications.
     /// krust takes the default `constructors-unless-equated` (ruling a8, 2026-11-29): a
     /// constructor that heads the left side of no equation of the theory is a free constructor
-    /// (`term::SymbolAttributes::constructor_equated`). Its no confusion is built in, recorded
-    /// nowhere, at every separating site but one: the deferred definedness of a set literal
-    /// whose elements are apart by it (`deferred::literal_collection`, ruling a8) asks the
-    /// reading ([`rests_on_constructors_unless_equated`]) where the apartness's route rests on
-    /// the attribute alone (`term::head::ConstructorGround::AttributeOnly`): a clash or
-    /// decomposition a written sentence states (ruling a8, 2026-11-30), or one at `kseq` and
-    /// `dotk`, asks nothing.
+    /// (`term::SymbolAttributes::constructor_equated`). Every site that separates two terms by
+    /// a free constructor's no confusion (the matcher, the unifier, the deferred definedness of
+    /// a set literal, `definedness`'s apartness) asks the reading
+    /// ([`rests_on_constructors_unless_equated`]) where the separation's route rests on the
+    /// attribute alone (`term::head::ConstructorGround::AttributeOnly`), and a site that cannot
+    /// record it (a pre-filter keyed on roots) leaves such a pair to one that does: a default
+    /// run records it, a strict run stops there, and work no run answers with withholds the
+    /// separation. Where the default states nothing of the pair, at a constructor that carries
+    /// `unit{}()` or heads an equation's left side
+    /// (`term::head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01), the same
+    /// ask is made ([`constructors_unless_equated_states_nothing`]) and the pair is never
+    /// separated. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
+    /// or one every reading states (`term::head::ConstructorGround::ReadingFree`), asks nothing.
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
@@ -3466,10 +3472,78 @@ pub(crate) fn rests_on_injectivity_unless_equated() -> bool {
 /// with withholds. Where the answer is no, the caller leaves its decision open, which holds in
 /// every reading.
 pub(crate) fn rests_on_constructors_unless_equated() -> bool {
-    answer(
+    let read = answer(
         OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
         &[CONSTRUCTORS_UNLESS_EQUATED],
-    ) == Answer::Read
+    ) == Answer::Read;
+    if !read {
+        ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
+    }
+    read
+}
+
+/// Work whose separation rests on a free constructor's no confusion that the default
+/// `constructors-unless-equated` of kk:t396-ctor-attribute-alone does not state, while
+/// `no-confusion` does (`term::head::ConstructorGround::DefaultStatesNothing`: a constructor that
+/// carries `unit{}()` or heads an equation's left side, t396 (11), ruling a8 2026-12-01): the
+/// separation is not made in any scope, but that answer rests on the reading, so the point is
+/// asked as at any other ([`answer`]): default mode records it on the path, strict mode stops
+/// there. Taken, the reading decides nothing here, so an unread answer is counted as
+/// [`rests_on_constructors_unless_equated`]'s is, and a read one is counted apart
+/// ([`default_silent_since`]): what the work left undecided there is open under the reading it
+/// took, so a hook that reduced nothing for that cause left its value open, not uncomputed.
+pub(crate) fn constructors_unless_equated_states_nothing() {
+    let read = answer(
+        OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+        &[CONSTRUCTORS_UNLESS_EQUATED],
+    ) == Answer::Read;
+    if read {
+        DEFAULT_SILENT.set(DEFAULT_SILENT.get().wrapping_add(1));
+    } else {
+        ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
+    }
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading where it asked
+    /// [`rests_on_constructors_unless_equated`]: it stopped there or withheld the decision.
+    static ATTRIBUTE_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many times work on this thread took `constructors-unless-equated` where it states
+    /// nothing of the separation asked ([`constructors_unless_equated_states_nothing`]).
+    static DEFAULT_SILENT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the answers of [`constructors_unless_equated_states_nothing`] that took the
+/// reading on this thread so far ([`default_silent_since`]).
+pub(crate) fn default_silent_mark() -> u64 {
+    DEFAULT_SILENT.get()
+}
+
+/// Whether work on this thread took `constructors-unless-equated` at a separation it states
+/// nothing of since `mark` ([`default_silent_mark`]): what the work left undecided there is
+/// open under that reading, where `no-confusion` would decide it.
+pub(crate) fn default_silent_since(mark: u64) -> bool {
+    DEFAULT_SILENT.get() != mark
+}
+
+/// Forgets the answers counted since `mark` ([`default_silent_mark`]): provisional work whose
+/// asks were dropped unasked or asked again (`builtin::asked_once_settled`) took no reading
+/// that stands.
+pub(crate) fn forget_default_silent_since(mark: u64) {
+    DEFAULT_SILENT.set(mark);
+}
+
+/// A mark of the unread answers of [`rests_on_constructors_unless_equated`] on this thread so
+/// far ([`attribute_unread_since`]).
+pub(crate) fn attribute_unread_mark() -> u64 {
+    ATTRIBUTE_UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of [`rests_on_constructors_unless_equated`]
+/// since `mark` ([`attribute_unread_mark`]): what it left undecided may be decided by that
+/// reading, so a hook that reduced nothing for that cause left its value open, not uncomputed.
+pub(crate) fn attribute_unread_since(mark: u64) -> bool {
+    ATTRIBUTE_UNREAD.get() != mark
 }
 
 /// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of

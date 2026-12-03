@@ -27,7 +27,9 @@
 #   e-term. The end is two finals: the e-term e(root(2.0, 2)), whose definedness is the root's and is
 #   carried by the pattern (absorption, ../SCHEMA.md 2.3), and go under \not(\ceil(root(2.0, 2))), the
 #   complementary condition, one list in every model (kk:t423-unstated-fact-conditional-end (5)). kore.k
-#   writes no such end there: it answers KK-EQ-SILENT (residStepBy, at go's step), under a
+#   writes it since EQSILENT3 (rule t03-rhs-undefined-split, kore.k section 5b: the e-term under the
+#   root's \ceil, absorbed at the final, and go under its \not; krust krun 48414cea98 and answer.ts
+#   --expect). Until then it answered KK-EQ-SILENT (residStepBy, at go's step), under a
 #   native/FLOW.toml expectation waiver. Until the end was stated by meaning (k-rust-a8's ruling of
 #   2026-12-01: a ticket is never an end) this block expected that ticket.
 #   What this control tells. Read the e-term as a successor that drops the residual (mutation

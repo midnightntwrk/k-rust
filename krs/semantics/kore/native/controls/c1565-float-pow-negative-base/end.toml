@@ -31,15 +31,13 @@ t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in ever
 part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
 t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
 end, where the c-term is final (C1); pow's value is t826's and needs none.
-What kore.k answers today. Its ^Float domain (fGapDom) is t535's, both operands positive, so at a
-negative base the application answers ticketFloatPointUnread (fGapBy), KK-WAVE0-S2-FLOAT-POINT-UNREAD,
-the waiver of this control in native/FLOW.toml: open work, never coverage. It moves when kore.k's
-domain admits a negative base at a positive integer exponent (t826) and its host evaluates FLOAT.pow
-there; until krust does, the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW comes first.
+What kore.k answers. Since FLOATHOSTK its ^Float domain (fGapDom) admits a negative base at a positive
+integer exponent (t826), and its host krust evaluates FLOAT.pow there (FLOATPOW): -8.0, the
+[default_end]'s final.
 What this control tells. Before t826 it killed mutation t535-base-sign-unchecked (fGapDom without the
-base's sign), whose misunderstanding t826 now rules in part: a negative base at a positive integer
-exponent is stated, at a non-integer exponent it is not (t826 (5)). Once reached, the end tells a
-reader that drops the base's sign ((-2)^3 read as 8) or takes 2 for the base.
+base's sign), whose misunderstanding t826 rules in part, retired with it: a negative base at a positive
+integer exponent is stated, at a non-integer exponent it is not (t826 (5)). The end tells a reader that
+drops the base's sign ((-2)^3 read as 8) or takes 3 for the base.
 '''
 
 [[end]]

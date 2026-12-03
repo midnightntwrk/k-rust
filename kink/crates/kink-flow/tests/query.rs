@@ -618,6 +618,21 @@ fn start_counter() -> Value {
     json!(["kk:t439-kompiled-start#initializer-value"])
 }
 
+/// What a hit's witness lists where the matched state is past a rule's step that wrote a
+/// selected constructor (k-rust INTEG9, T400-END): counting the state as one reached state rests
+/// on how many values that constructor's application denotes, which a default-mode match reads
+/// as one (`constructor-term-value-count`, `one-value`) by the meaning of its `functional`
+/// attribute (`functional-attribute-meaning`, `functional-axiom`), beside the start's reading
+/// ([`start_counter`]). A state where the run began owes nothing, so the start's witness lists
+/// the start's reading alone.
+fn end_count_and_start() -> Value {
+    json!([
+        "kk:t397-functional-attribute-alone#functional-axiom",
+        "kk:t400-ctor-functional#one-value",
+        "kk:t439-kompiled-start#initializer-value"
+    ])
+}
+
 fn chain_obligations() -> Vec<(String, String, Option<String>)> {
     owed(&[
         ("doubled-after-pick", "hit", Some("fork")),
@@ -750,7 +765,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     );
     assert!(hit["witness"].get("steps").is_none(), "{hit:#}");
     assert!(hit["witness"]["rules"].is_array(), "{hit:#}");
-    assert_eq!(hit["witness"]["readings"], start_counter(), "{hit:#}");
+    assert_eq!(hit["witness"]["readings"], end_count_and_start(), "{hit:#}");
     let single_record = pattern_record(&dir, &document, "four-logged", "countdown");
     assert_eq!(
         fs::read(&single_record).unwrap(),
@@ -903,7 +918,11 @@ fn a_chain_takes_the_corpus_stop() {
         (&single["answer"], &single["route"]),
         (&json!("hit"), &json!("stopped-run"))
     );
-    assert_eq!(single["witness"]["readings"], start_counter(), "{single:#}");
+    assert_eq!(
+        single["witness"]["readings"],
+        end_count_and_start(),
+        "{single:#}"
+    );
     assert_eq!(
         obligation(&document, "doubled-after-pick")["status"],
         "open"
@@ -1226,7 +1245,9 @@ fn the_initial_and_the_final_states_count() {
     );
     // A match four steps past the start rests on the start's reading too: k-rust records the
     // readings the search's request passes (`startReadings`) on every state after the start.
-    assert_eq!(end["witness"]["readings"], start_counter(), "{end:#}");
+    // The path's steps wrote the state, so counting it as one reached state also rests on the
+    // count its path owes ([`end_count_and_start`]).
+    assert_eq!(end["witness"]["readings"], end_count_and_start(), "{end:#}");
     assert_eq!(row(&document, "zero", "twice")["answer"], NO);
 }
 
@@ -1723,7 +1744,7 @@ fn a_stopped_no_needs_every_count_of_undecided_solver_answers_zero() {
         assert_eq!(one["answer"], "hit", "{one:#}");
         assert_eq!(one["witness"]["depth"], 1, "{one:#}");
         assert_eq!(one["witness"]["rules"], Value::Null, "{one:#}");
-        assert_eq!(one["witness"]["readings"], start_counter(), "{one:#}");
+        assert_eq!(one["witness"]["readings"], end_count_and_start(), "{one:#}");
 
         let (units, status) = query(
             &dir.join("FLOW-units.toml"),
