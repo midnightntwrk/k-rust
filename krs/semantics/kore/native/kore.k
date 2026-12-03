@@ -6306,6 +6306,82 @@ module KORE-NATIVE
     => notBool symHasNamed(At, N, #token("hook", "KoreId"))
        andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
   rule noIntegerSort(_, _, _) => false [owise]
+  // A written no-confusion sentence beside written equations, decided at the whole text (WHOLEINJ;
+  // k-rust-a8's ruling 2 of 2026-12-04, binding: a whole-text check, not an accepted limit). In a
+  // KORE text every written axiom holds at every valuation, and no reading of an attribute or a
+  // convention removes or narrows one; where kore.k cannot decide what the written sentences
+  // together imply, it answers a ticket, never a value. Before WHOLEINJ the only reader of a
+  // symbol's written injectivity beside its written equations was the site guard of section 7
+  // (rule [injguard-written-no-confusion-holds]), met only where the run applies the equation: a
+  // text whose contradiction lies among sentences no run reaches answered a value
+  // (native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel: k's injectivity,
+  // k(a) = c and k(b) = c, a and b written apart, and the rewrite s => d, which applies no k,
+  // answered done({d})).
+  // What is read. A symbol Q has a written no-confusion sentence where factOf (section 3) records
+  // one from a written sentence: its injectivity, \implies(\and(Q(X..), Q(Y..)), Q(\and(X, Y)..))
+  // (Q in the one-way Set), or an apart sentence \not(\and(Q(..), G(..))) (dpair(Q, G) in the apart
+  // Set): ctorConfWritten, the site guard's own test. Neither Set holds what an attribute or a
+  // convention implies (constructor{}(), injective{}(): t396, t493, t801), so where Q's
+  // injectivity rests on injective{}() alone nothing here is read: that is kk:t493-injective-
+  // attribute-alone's point, not t836's. The sentences read are the written equalities of
+  // <stated>, no claim among them (kk:t217-simp-ens): a bare \equals(A, B), one under a premise
+  // \implies(P, \equals(A, B)) or \implies(P, \and(\equals(A, B), ..)), or \and(\equals(A, B), ..),
+  // each side read through andTop. One whose left side applies a function symbol is that symbol's
+  // own sentence (its equation, t12's key, or an equality section 6 reads at its applications) and
+  // is not read here. A sentence is decided-form where it is bare (or under \top) and both sides
+  // are ground constructor terms: applications, with no sort arguments, of declared symbols with no
+  // function{}() and no hook (ctorSym), all the way down, no variable, \dv or injection among them.
+  // Each such sentence states that its two sides denote one set at every valuation
+  // (introduction-to-matching-logic.tex:880-885).
+  // The pairs. Two terms t1 and t2 bear on a written no-confusion where they are different and
+  // either their heads are one symbol Q with written injectivity, or two symbols written apart
+  // (dpair). The two sides of a decided-form sentence are a pair, joined by the sentence itself;
+  // and a side of one decided-form sentence and a side of another are a pair, joined by what faces
+  // them, the two other sides.
+  // The decision, for each pair that bears:
+  //   - nomodel, where the pair is joined by a common term v (the two other sides one term, or, for
+  //     the two sides of one sentence, either side), the two terms conflict, and v has an element by
+  //     written sentences alone. They conflict where t1 = Q(a..) and t2 = Q(b..), Q's injectivity
+  //     written and a and b written apart at some argument position (the heads there two symbols
+  //     of a written apart sentence), or where t1 and t2 are headed by two symbols written apart.
+  //     v has an element where every symbol it applies has its one-value sentence written (bare in
+  //     the one-value Set; its at-least part gives v an element, by induction on the ground term).
+  //     Sound from those written sentences alone: v's element x is in t1's set and in t2's. Under
+  //     the injectivity, x is in Q(u..) and in Q(w..) for some elements u of a's sets and w of b's
+  //     (tex:728-730, the pointwise extension); u and w differ at the apart position, so the meet
+  //     \and(u, w) there is empty, and the injectivity sentence at X = u, Y = w puts x into Q
+  //     applied to the empty set, which is empty: kk:t836-written-facts-no-denotation clause (g).
+  //     Under an apart sentence of the two heads, x is in two sets that share no element at every
+  //     argument: clause (f). No interpretation satisfies the sentences read, so the text has no
+  //     model whatever its rules and start, and the check stands with the other whole-text checks
+  //     (wholeNoModel), its id t836's (writtenFactsNoDen).
+  //   - separated, where the pair is joined by two other sides written apart (two heads of a
+  //     written apart sentence): t1's set and t2's share no element in every model, so the
+  //     injectivity's antecedent \and(Q(u..), Q(w..)) is empty there and the apart sentence holds
+  //     of them; the no-confusion asks nothing of the pair. Two terms that are one term do not bear.
+  //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, through wtOpenOf's caller, rule
+  //     [nomodelset-whole-model], and rule a8-wholetext-ticket: a value end becomes the ticket):
+  //       (i) a pair that conflicts while v's element rests on no written one-value sentence (on
+  //           functional{}() alone it is kk:t397-functional-attribute-alone's point, whose strict
+  //           end is open; with no element, v may be empty and the sentences state only that);
+  //       (ii) a pair of one injective head joined by a common term whose arguments are neither one
+  //           term nor written apart: the injectivity makes the arguments share an element, a fact
+  //           a run may rest on;
+  //       (iii) a pair that bears whose other sides are neither one term nor written apart (a chain
+  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them);
+  //       (iv) a written equality not of decided form a side of which applies a symbol with a
+  //           written no-confusion sentence: under a premise, with a variable (two valuations of one
+  //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
+  //           (inj(1), inj(2)) and (inj(2), inj(1)) through INT.add, which this check does not
+  //           evaluate), or with a \dv, an injection or a function symbol in a side.
+  // A nomodel is answered wherever one pair gives it (wholeNoModel's union); else the ticket where
+  // some pair or sentence is left open; else ("consistent") the check adds nothing and the run
+  // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
+  // "consistent" decides only the pairs above, not that the text has a model, so it does not lift
+  // the guard. Reached and unreached runs alike: the check reads only <stated> and the facts, never
+  // <rules> or the start. Not read here (left as before): a function symbol's own sentences whose
+  // values meet (f(x) = Q(a) beside f(x) = Q(b), unreached), sentences of no equality form (\in, a
+  // \forall prefix), and an apartness of arguments that is derived rather than written.
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a
