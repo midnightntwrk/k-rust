@@ -3390,7 +3390,11 @@ fn at_open_points(
             },
         ));
     }
-    if readings.iter().all(|(_, reading)| reading.is_some()) {
+    // At a symbol known not total the declaration excludes nothing, and the outcome is computed
+    // only where the point is read (`answered_at_open_point`).
+    if readings.iter().all(|(_, reading)| reading.is_some())
+        && declared_total_as_asked() != Some(false)
+    {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         // The declaration is asked only where the readings give the application no value, the

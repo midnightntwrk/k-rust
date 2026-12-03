@@ -1275,6 +1275,18 @@ mod tests {
             Some(OpenPoint::RANDOM_AND_UUID_RESULTS)
         );
         assert_eq!(stopped_at("Sort8", rests), Some(OpenPoint::MINT_KORE_WIDTH));
+        // A default-mode run at `MInt{Sort8}` records `by-name` alone, the one reading the
+        // value rests on, and not t397's `functional-axiom`.
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
+        let arguments = [closed(&["a", "b", "c"])];
+        let (result, readings) =
+            crate::builtin::open_point_scopes::in_mode(ReadingMode::Default, || {
+                let _application = Application::enter(rests, &arguments);
+                size_mint(&arguments, Some(&sort))
+            })
+            .expect("a default-mode run takes by-name");
+        assert!(matches!(result, BuiltinResult::Value(_)), "{result:?}");
+        assert_eq!(readings, vec![BY_NAME]);
     }
 
     /// `evaluation` in a strict scope: a value no reading is taken for.
