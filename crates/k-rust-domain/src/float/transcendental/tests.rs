@@ -262,3 +262,139 @@ fn an_operand_whose_value_lies_near_a_midpoint_is_refined_until_its_side_is_deci
     assert_eq!(result.unwrap().binary64().unwrap(), 1.0 + f64::EPSILON);
     assert_eq!(count, 1);
 }
+
+// `std::f64::consts` are decimal literals with more digits than binary64 carries, each read as
+// the datum nearest it, which is the datum nearest the constant (no datum's midpoint, a rational,
+// lies between an irrational constant and a decimal of 36 digits beside it). Doubling or halving
+// a datum is exact, so `2^j` times the datum nearest `y` is the datum nearest `2^j y` within the
+// normal range.
+
+#[test]
+fn log_of_powers_of_two_is_a_multiple_of_ln_2_rounded() {
+    use std::f64::consts::{LN_2, LN_10};
+    assert_eq!(of(Transcendental::Log, 2.0), LN_2);
+    assert_eq!(of(Transcendental::Log, 0.5), -LN_2);
+    assert_eq!(of(Transcendental::Log, 4.0), 2.0 * LN_2);
+    assert_eq!(of(Transcendental::Log, 2_f64.powi(512)), 512.0 * LN_2);
+    // A subnormal operand: 2^-1024.
+    assert_eq!(of(Transcendental::Log, 2_f64.powi(-1024)), -1024.0 * LN_2);
+    assert_eq!(of(Transcendental::Log, 10.0), LN_10);
+}
+
+#[test]
+fn log_near_one_keeps_its_relative_precision() {
+    // ln(1 + 2^-52) = 2^-52 - 2^-105 + 2^-156/3 - ...: 2^-156/3 above the datum 2^-52 - 2^-105
+    // (2^-52's predecessor, the data below 2^-52 being 2^-105 apart).
+    let epsilon = f64::EPSILON;
+    assert_eq!(
+        of(Transcendental::Log, 1.0 + epsilon),
+        epsilon - epsilon * epsilon / 2.0
+    );
+    // ln(1 - 2^-53) = -2^-53 - 2^-107 - ...: a quarter of the gap 2^-105 past -2^-53, so -2^-53.
+    assert_eq!(of(Transcendental::Log, 1.0 - epsilon / 2.0), -epsilon / 2.0);
+}
+
+#[test]
+fn asin_and_acos_at_the_operands_whose_angles_are_fractions_of_pi() {
+    use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6, PI};
+    assert_eq!(of(Transcendental::Asin, 0.5), FRAC_PI_6);
+    assert_eq!(of(Transcendental::Asin, -0.5), -FRAC_PI_6);
+    assert_eq!(of(Transcendental::Asin, 1.0), FRAC_PI_2);
+    assert_eq!(of(Transcendental::Asin, -1.0), -FRAC_PI_2);
+    assert_eq!(of(Transcendental::Acos, 0.5), FRAC_PI_3);
+    assert_eq!(of(Transcendental::Acos, -0.5), 2.0 * FRAC_PI_3);
+    assert_eq!(of(Transcendental::Acos, 0.0), FRAC_PI_2);
+    assert_eq!(of(Transcendental::Acos, -0.0), FRAC_PI_2);
+    assert_eq!(of(Transcendental::Acos, -1.0), PI);
+}
+
+#[test]
+fn acos_near_one_keeps_its_relative_precision() {
+    // arccos(1 - d) = sqrt(2d) (1 + d/12 + 3d^2/160 + ...): at d = 2^-53, 2^-26 times
+    // 1 + 2^-56.6 or so, below half a unit (2^-53, relative) above 2^-26, so 2^-26.
+    let d = f64::EPSILON / 2.0;
+    assert_eq!(of(Transcendental::Acos, 1.0 - d), 2_f64.powi(-26));
+}
+
+#[test]
+fn tan_and_asin_of_a_tiny_operand_are_the_operand() {
+    // tan x = x + x^3/3 + ... and arcsin x = x + x^3/6 + ...: at x = 2^-30 the excess is at most
+    // 2^-60/3 relative, below half a unit (2^-53), so x; at the least subnormal, the same.
+    for x in [2_f64.powi(-30), 5e-324] {
+        for function in [Transcendental::Tan, Transcendental::Asin] {
+            assert_eq!(of(function, x), x, "{function:?} {x:e}");
+            assert_eq!(of(function, -x), -x, "{function:?} -{x:e}");
+        }
+    }
+}
+
+#[test]
+fn log_tan_asin_acos_compute_nothing_where_the_value_is_zero_or_absent() {
+    let none = |function, x: f64| correctly_rounded(function, &binary64(x)).is_none();
+    // The value 0 (a zero of a sign no sentence states), beside a contrast operand computed.
+    assert!(none(Transcendental::Log, 1.0) && !none(Transcendental::Log, 2.0));
+    assert!(none(Transcendental::Acos, 1.0) && !none(Transcendental::Acos, 0.5));
+    for function in [Transcendental::Tan, Transcendental::Asin] {
+        assert!(none(function, 0.0) && none(function, -0.0) && !none(function, 0.5));
+    }
+    // Outside the domain, beside its edge.
+    assert!(none(Transcendental::Log, -2.0) && none(Transcendental::Log, -0.0));
+    assert!(none(Transcendental::Log, 0.0) && !none(Transcendental::Log, 5e-324));
+    for function in [Transcendental::Asin, Transcendental::Acos] {
+        assert!(none(function, 1.0 + f64::EPSILON) && none(function, -2.0));
+        assert!(!none(function, -1.0));
+    }
+    // Infinities and NaN.
+    for function in [
+        Transcendental::Log,
+        Transcendental::Tan,
+        Transcendental::Asin,
+        Transcendental::Acos,
+    ] {
+        for x in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            assert!(none(function, x), "{function:?} {x}");
+        }
+    }
+}
+
+#[test]
+fn log_tan_asin_acos_of_a_small_format_round_to_a_neighbour_of_their_binary64_value() {
+    // As `every_value_of_a_small_format_rounds_to_a_neighbour_of_its_binary64_value`: Rust's
+    // binary64 functions are within a unit or so of binary64's last place, far below one of
+    // p8x5's. Both signs, in each function's domain; outside it, nothing.
+    let format = FloatFormat::of(8, 5);
+    for value in positive_values(8, 5)
+        .into_iter()
+        .flat_map(|value| [value.negated(), value])
+    {
+        let dyadic = finite_nonzero(&value).unwrap();
+        let (negative, n, d) = value.ratio().unwrap();
+        let magnitude = num_traits::ToPrimitive::to_f64(&n).unwrap()
+            / num_traits::ToPrimitive::to_f64(&d).unwrap();
+        let x = if negative { -magnitude } else { magnitude };
+        for (function, estimate) in [
+            (Transcendental::Log, x.ln()),
+            (Transcendental::Tan, x.tan()),
+            (Transcendental::Asin, x.asin()),
+            (Transcendental::Acos, x.acos()),
+        ] {
+            let result = correctly_rounded(function, &value);
+            if !irrational_in_domain(function, &dyadic) {
+                assert_eq!(result, None, "{function:?} at {x:e}");
+                continue;
+            }
+            let result = result.unwrap_or_else(|| panic!("{function:?} at {x:e}"));
+            assert_eq!(result.format, format);
+            let estimate_datum =
+                rounded(&dyadic_of(estimate), &format).expect("the estimate rounds");
+            if result != estimate_datum {
+                let low = rounded(&dyadic_of(estimate * (1.0 - 1e-12)), &format).unwrap();
+                let high = rounded(&dyadic_of(estimate * (1.0 + 1e-12)), &format).unwrap();
+                assert!(
+                    low != high && (result == low || result == high),
+                    "{function:?} at {x:e}: {result:?} against the estimate {estimate:e}"
+                );
+            }
+        }
+    }
+}

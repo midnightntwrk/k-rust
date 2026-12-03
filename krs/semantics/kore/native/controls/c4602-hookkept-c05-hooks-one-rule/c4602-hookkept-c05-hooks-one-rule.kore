@@ -1,0 +1,35 @@
+[]
+module C4602-HOOKKEPT-C05-HOOKS-ONE-RULE
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortBool{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  // c05-hooks' eleven hooks, each at K's signature for it (domains.md), function only
+  hooked-symbol Lblmul{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.mul")]
+  hooked-symbol Lblsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.sub")]
+  hooked-symbol Lbleq{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.eq")]
+  hooked-symbol Lblne{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.ne")]
+  hooked-symbol Lbllt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.lt")]
+  hooked-symbol Lblle{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.le")]
+  hooked-symbol Lblgt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.gt")]
+  hooked-symbol Lblge{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), hook{}("INT.ge")]
+  hooked-symbol Lblnot{}(SortBool{}) : SortBool{} [function{}(), hook{}("BOOL.not")]
+  hooked-symbol Lbland{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), hook{}("BOOL.and")]
+  hooked-symbol Lblor{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), hook{}("BOOL.or")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  // go => done requires the conjunction of c05-hooks' worked points (its [ruling] (1), (2)):
+  // -7 *Int 2 ==Int -14, -7 -Int 2 ==Int -9, notBool -5 <Int -9, notBool -5 <=Int -9,
+  // notBool -14 >Int -3, notBool -14 >=Int -3, -3 =/=Int -1, -5 >Int -9 orBool -14 <Int -3
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \equals{SortBool{}, SortS{}} (
+      Lbland{}(
+        Lbland{}(
+          Lbland{}(Lbleq{}(Lblmul{}(\dv{SortInt{}}("-7"), \dv{SortInt{}}("2")), \dv{SortInt{}}("-14")), Lbleq{}(Lblsub{}(\dv{SortInt{}}("-7"), \dv{SortInt{}}("2")), \dv{SortInt{}}("-9"))),
+          Lbland{}(Lblnot{}(Lbllt{}(\dv{SortInt{}}("-5"), \dv{SortInt{}}("-9"))), Lblnot{}(Lblle{}(\dv{SortInt{}}("-5"), \dv{SortInt{}}("-9"))))),
+        Lbland{}(
+          Lbland{}(Lblnot{}(Lblgt{}(\dv{SortInt{}}("-14"), \dv{SortInt{}}("-3"))), Lblnot{}(Lblge{}(\dv{SortInt{}}("-14"), \dv{SortInt{}}("-3")))),
+          Lbland{}(Lblne{}(\dv{SortInt{}}("-3"), \dv{SortInt{}}("-1")), Lblor{}(Lblgt{}(\dv{SortInt{}}("-5"), \dv{SortInt{}}("-9")), Lbllt{}(\dv{SortInt{}}("-14"), \dv{SortInt{}}("-3")))))),
+      \dv{SortBool{}}("true"))), Lbldone{}()) []
+endmodule []

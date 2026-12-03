@@ -260,7 +260,7 @@ const DEFINITION_TRACES_DIRECTORY: &str = "definition-traces";
 /// The format and meaning of a definition trace entry (its key's `version` and its digest's
 /// domain).
 const DEFINITION_TRACE_VERSION: &str = "kink-flow/definition-trace/v2";
-/// The most bytes of an implementation's stderr a failure quotes, its end.
+/// The bytes of an implementation's stderr a failure quotes at each end ([`protocol::quoted_end`]).
 const STDERR_QUOTED: usize = 2000;
 
 #[cfg(test)]

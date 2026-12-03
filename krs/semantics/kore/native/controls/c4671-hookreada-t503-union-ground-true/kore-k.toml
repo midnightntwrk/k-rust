@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4671-hookreada-t503-union-ground-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3953-hookeqset-t35-set-ground-true's, with union declared by hook{}("SET.union") at
+#   (T, T) : T (the signature K's library declares |Set at, domains.md:748, that of SET.difference, which
+#   passes kk:t405-hook-attribute [ruling.kore] (2)'s test), function, functional and total, with its
+#   one-value axiom, and its two sentences replaced by two ground equalities:
+#   \equals(union(concat(elem(1), elem(2)), concat(elem(2), elem(3))), concat(elem(1), concat(elem(2), elem(3))))
+#   and \equals(union(elem(1), elem(1)), elem(1)). The start is a(concat(elem(1), elem(2))). No name is read.
+#   The values, as at c3953: T's elements the finite sets of KItem's elements, elem the set of one item,
+#   concat the set of the items of both where they have no item in common and no value where they have one
+#   (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3);
+#   kk:t35-set-concat-overlap [ruling]); 1, 2 and 3 three integers (kk:t405-hook-attribute [ruling.kore]
+#   (3)). union(S1, S2) is the set of the items of either, each once, a value at every two sets, sets with an
+#   item in common included (kk:t503-set-difference-intersection, settled, form hook-value, (3u); its points
+#   (SetItem(1) SetItem(2)) |Set (SetItem(2) SetItem(3)) = the set of 1, 2 and 3, and S |Set S = S).
+#   The first sentence. The left side is the set of 1, 2 and 3; the right side, two concatenations each of
+#   sets with no item in common, the set of 1, 2 and 3 too (t35 [ruling]). One set: true.
+#   The second sentence. The left side is the set of 1 (t503 (3u): S |Set S = S); the right side elem(1), the
+#   set of 1. True. Each states no value beside the hooks' (kk:t193-hook-eq-user (3)).
+#   So the hooks give the start's argument its value, as at c3953: the start is a(s), s the set of 1 and 2,
+#   with two successors, b(1, elem(2)) and b(2, elem(1)), both final (kk:t38-collection-patterns [ruling]
+#   reason (6), kk:t02-step-successors, kk:t06-final-configuration).
+#   The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
+#   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+#   bears.
+#   kore.k reads each ground sentence by the hooks (hbKeep, section 9: hbList's values, rule
+#   t503-hook-eq-set-union, HOOKREADA) and finds it true, so it is dropped; before HOOKREADA union had no
+#   reader and the whole text answered KK-WHOLETEXT-HOOK-UNREAD.
+#   What this control kills. hookreada-set-union-as-concat (MUTATIONS.toml) reads union as the
+#   concatenation, with no value at two sets with an item in common: the second sentence's left side then
+#   has none while elem(1) has one, and the text is taken to have no model,
+#   nomodel(kk:t35-set-concat-overlap), where it has the two finals.
+
+[inputs]
+DEF = { "$file" = "c4671-hookreada-t503-union-ground-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4671-HOOKREADA-T503-UNION-GROUND-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

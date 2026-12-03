@@ -861,6 +861,27 @@ fn a_rewrite_rule_over_a_withdrawn_head_keeps_its_definedness_obligation() {
     assert!(!withdrawn_rule_is_discharged());
 }
 
+/// The same withdrawn head with its one value written: the sentence `∃V. V = vp(X)` (form F1),
+/// which states that every application of `vp` has exactly one value (kk:t397 reason (2),
+/// kk:t296). The check still withdraws `vp`'s claims, which are the load's conclusions from its
+/// equations, but a written sentence is the text's own theory and states what it states
+/// whatever the load concludes (`StatedSymbolFacts`), so the rule over `vp(s(z))` is
+/// discharged. The contrast is the test above, which differs only in the sentence.
+#[test]
+fn a_rewrite_rule_over_a_withdrawn_head_whose_one_value_is_written_is_discharged() {
+    let written = r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, vp{}(K0:SortNat{})))
+        [functional{}()]";
+    assert!(rule_over_vp_is_discharged(
+        PLAIN_VALUE_PRODUCTION,
+        &[
+            vp_equation("z{}()", "m{}(z{}())"),
+            vp_equation("z{}()", "m{}(s{}(z{}()))"),
+            written.to_owned(),
+        ],
+        &["vp"],
+    ));
+}
+
 /// With `vp(z) = m(z)` alone the check leaves the plain `vp` untainted, and the rule over the
 /// irreducible `vp(s(z))` is discharged: an irreducible `value-production` application with
 /// defined arguments at an untainted index is defined (`kk:t491`), and the discharge reads no

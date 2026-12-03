@@ -560,10 +560,10 @@ open_points! {
     /// `asinFloat` and `acosFloat` at a finite binary64 operand where the function has a real
     /// value that is not 0, which is irrational and so the value of no datum (`builtin::float`).
     /// The registry decides the row's default [`NEAREST_EVEN`], the datum nearest that value,
-    /// which krust has no evaluator for: a default-mode run records it and leaves the
-    /// application unevaluated, defined, as the unsupported hook
-    /// (`builtin::UnsupportedHookReason::ValueUncomputed`); `unnamed-or-none` gives some value
-    /// or none.
+    /// which the correctly rounded evaluator computes: a default-mode run records it and the
+    /// application is that datum (left unevaluated, defined, as the unsupported hook
+    /// `builtin::UnsupportedHookReason::ValueUncomputed`, only past the evaluator's ceiling);
+    /// `unnamed-or-none` gives some value or none.
     pub const FLOAT_TRANSCENDENTAL_ROUNDING: Self = Self::at("float-transcendental-rounding");
 
     /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,

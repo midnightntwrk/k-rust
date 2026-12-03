@@ -1,0 +1,18 @@
+[]
+module C4640-FLOATSUP5-R2F-THRESHOLD-SIGN
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // #Rat2Float, by its hook attribute, a function not total at (numerator, denominator, precision, exponent bits), as K's text declares it (rat.md:226)
+  hooked-symbol Lblr2f{}(SortN{}, SortN{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.rat2float")]
+  // go steps to c of binary32's overflow threshold 2^128 - 2^103 over 1, 2^128 over -1 and -2^128 over -1, at binary32
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblr2f{}(\dv{SortN{}}("340282356779733661637539395458142568448"), \dv{SortN{}}("1"), \dv{SortN{}}("24"), \dv{SortN{}}("8")), Lblr2f{}(\dv{SortN{}}("340282366920938463463374607431768211456"), \dv{SortN{}}("-1"), \dv{SortN{}}("24"), \dv{SortN{}}("8")), Lblr2f{}(\dv{SortN{}}("-340282366920938463463374607431768211456"), \dv{SortN{}}("-1"), \dv{SortN{}}("24"), \dv{SortN{}}("8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

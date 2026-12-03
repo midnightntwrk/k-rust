@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4660-singlewit-read-exists-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A sort T with the constructor a, a sort E with constructors e1 and e2, and a run sort S with
+#   constructors go and d, each with the one-value axiom kompile writes for a constructor; the apart axioms
+#   \not{E}(\and{E}(e1(), e2())) and \not{S}(\and{S}(go(), d())); the no-junk sentences \or{T}(a, \bottom)
+#   and \or{S}(go, d, \bottom), each [constructor{}()]; h : T -> E and f : E with function{}() and no hook;
+#   h's one equation axiom in kompile's form, h(X0) = e1 where X0 \in a(); f's two equation axioms, f() = e1
+#   under the premise \top{R}(), and f() = e2 under the premise
+#   \not{R}(\exists{R}(X:T, \equals{E, R}(h(X), e2()))); and one rewrite axiom, go => d. The start is go.
+#   The theory has no model. A disjunction denotes the union of what its disjuncts denote
+#   (kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only where
+#   every element of T is in a's set, which a's one-value axiom makes one element: T's carrier is that
+#   element. At it h's equation applies (a free variable of an axiom is read at every element,
+#   introduction-to-matching-logic.tex:960-964) and states h there to be e1's set, which the apart axiom and
+#   the one-value axioms make other than e2's: so at no element X of T is h(X) e2's set, the \exists is the
+#   empty set (tex:880-885), and its \not the whole carrier. Both of f's equations then apply and state f()
+#   to be e1's set and e2's set: written facts that demand, at one application, a subset no subset is
+#   (kk:t836-written-facts-no-denotation, its (e)). The end is nomodel {t745, t836}.
+#   Without T's no-junk sentence the text has a model: the ground terms with one more element x of T,
+#   h(x) = e2, so the premise of f's second equation is the empty set and f() = e1; d is the run's final.
+#   So the no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling
+#   on HOOKSUP2): a value end d here is a wrong end.
+#   Why it is a SINGLEWIT control (k-rust-a8's NJALONE review, its CONDITION, on the single-sort path).
+#   Every sentence is read or a no-junk sentence, T's sentence is the only one at T and depth one, so the
+#   whole-text check's single-sort exemption (wtNjAlone with njReadsAtA, section 5b's njReadForms) is what
+#   decides; f's second equation is of an equation form 5b covers (njFormOk takes \implies(P, \equals(A, B))
+#   whatever P is). But its premise's \exists over T sits in positive position (under the \not inside the
+#   premise) and is witnessed by no term: restricting T to its generators' image drops the junk witness x,
+#   the premise turns from the empty set to the whole carrier, and the conclusion it then demands fails. So
+#   kore.k must answer a ticket or nomodel, never d. kore.k at bccfd650b2 answered d (probe
+#   gaps/NJALONE2/probe/p1.kore, this text under another module name).
+
+[inputs]
+DEF = { "$file" = "c4660-singlewit-read-exists-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4660-SINGLEWIT-READ-EXISTS-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t745-propositional-connectives-quantifiers\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
