@@ -183,6 +183,13 @@ impl Operations {
         let mut found = false;
         for row in offered {
             found = true;
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory,
+            // withheld at every site alike (`definedness::ceil_claim_gate`): the view does not
+            // read it, as a source or as an altered domain. The view's own domain of a
+            // concatenation is the walk's, its keys' absence from its rest.
+            if crate::definedness::ceil_claim_gate(definition, row).withheld() {
+                continue;
+            }
             if !super::plain(row) || !row.requires.is_empty() || row.attributes.priority != 50 {
                 return false;
             }
