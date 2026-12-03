@@ -6876,3 +6876,11 @@ misunderstanding = "A read one-way sentence at a no-junk sentence's sort S, \\im
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)'''
   replace = '''    => false andBool njOneWayFree(Fu, F)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)'''
+
+[[mutation]]
+id = "wtcount-onto-unread"
+misunderstanding = "A symbol D of result S that is no generator of S's no-junk sentence is taken to be an over-count in the whole-text check even where the text defines D onto the generators (D with no sort parameter and no hook, every sentence applying D its one-value sentence or an equation D(A..) = R whose sides and premise are unchanged by restricting S's carrier to the generators' image), as kore.k did before WTCOUNT. Against k-rust-a8's rulings of 2026-12-02 (05:45 and 06:25, WHOLETEXT's COUNT form): such a D adds no junk; from any model of the other sentences, giving D at each argument its value where that lies among the generators' elements, its part there, or one generators' element where it has a value elsewhere only, keeps every sentence that applies D and D's definedness, so the no-junk sentence is consistent by form (kore.k, the whole-text check, rule wt-nojunk-count-onto). The edit makes wtNoOther's disjunct false (false andBool it, every variable still used). Expected killer: native/controls/c10-t211-owise-premise (f(a) = b and f's owise equation f(X) = c, the no-junk sentence of a, b, c, d): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-COUNT. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
+  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
