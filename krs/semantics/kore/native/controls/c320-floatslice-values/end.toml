@@ -38,9 +38,29 @@ kk:t141-float-thin-formats (3), (4)), so isNaN is true.
 precisionFloat and exponentBitsFloat. 1.0P24X8's suffix names 24 bits of precision (kk:t726-float-precision-exponent-bits (2); 1484-1490);
 Infinityp53x11's names 11 bits of exponent (t144 (6): the suffix names the token's format; which
 value within it the token names is open, and exponentBitsFloat, which retrieves the bits of exponent range of a Float's format (kk:t726-float-precision-exponent-bits (1)), does not depend on it).
-So c-term is one element, which no axiom gives a successor: {c(1500.0p53x11, 0.5p24x8, 0.125p53x11,
-true, true, true, 24, 11, true, true)}.
+So c-term is one element under the count's default below, which no axiom gives a successor:
+{c(1500.0p53x11, 0.5p24x8, 0.125p53x11, true, true, true, 24, 11, true, true)}.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+c's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds the c-term
+(KSHAPE3's added axioms are isNaN's, prec's and expb's): it may denote two elements v1 and v2, and go's
+step, which the rule writes into that c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open
+on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where the c-term is final (C1); its ten arguments are
+literals and hooks' values and need none.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("1500.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("0.125p53x11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortN{}}("24"), \dv{SortN{}}("11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"))']

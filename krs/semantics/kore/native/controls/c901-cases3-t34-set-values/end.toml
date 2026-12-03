@@ -42,10 +42,32 @@ The end: three finals, written in ../SCHEMA.md 2.3's normal form of a library co
 convention, not a ruling): a Set's nest flattened, its units dropped, its operands in SCHEMA's order
 (el(a) before el(b): their children's symbols differ first, a before b), a lone operand standing
 alone, and the empty set its unit. So r(cat(el(b), el(a))) and r(cat(el(a), cat(nil, el(b)))) are
-the one final r(cat(el(a), el(b))). No unsettled entry bears: the end is the same in every model.
+the one final r(cat(el(a), el(b))).
+The count of the r-, a- and b-terms (T400-END; a8's ruling of 2026-12-02: a strict end at a
+rule-written constructor that kk:t400-ctor-functional's test selects is open on its count). The test
+([ruling.kore] (3)) selects r, a and b, symbol sentences at sorts other than SortK with none of the
+attributes it excludes (el, nil and cat are hooked, and not selected), and each carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+their written one-value axioms are stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), each attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, each one-value axiom keeps its at-least part alone, and no other sentence bounds an r-term,
+a or b (the apart, one-to-one and no-junk axioms relate two terms, not the elements of one): r({b})
+may denote two elements v1 and v2, and go's step, which the third rule writes into r(el(b)), reaches
+v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's
+t400 parting test 3(a), 2026-11-30); and a or b of two elements makes el(a) or el(b) hold two sets.
+So no pattern list gives the finals in every model. The two points part the end only together, so
+the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries
+functional{}(), the open set is {t397, t400}). The count is asked at the end, where the r-terms are
+final (C1). No other unsettled entry bears.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())))''',
   '''Lblr{}(Lblel{}(Lblb{}()))''',

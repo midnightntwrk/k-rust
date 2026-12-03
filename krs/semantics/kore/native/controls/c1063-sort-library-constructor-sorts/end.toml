@@ -23,14 +23,36 @@ MetaVariable. It has no production, yet it has an element in every model, which 
 denotes (kk:t782-unification-world). The text writes no axiom of the sort, and every sort's carrier is
 nonempty, so \exists X:MetaVariable. \top is \top: the conjunct holds and the left side of go's rule
 is go.
-The run. go's rule applies at go; its right side is one element (the functional axioms of c,
-#istream and #sint), go's one successor (kk:t02-step-successors). bad1's rule does not match it, its
+The run. go's rule applies at go; its right side is one element under the count's default below (the
+functional axioms of c, #istream and #sint), go's one successor (kk:t02-step-successors). bad1's rule does not match it, its
 stream #istream(0) being apart from #ostream(0); bad2's rule does not match it, #sint being apart
 from #void; go's rule does not match a c-term (no-confusion). So the successor is final
-(kk:t06-final-configuration), and the end is that one final, in every model of the text.
+(kk:t06-final-configuration), and the end is that one final, in every model of the text under the
+count's default below.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects
+c, #istream and #sint, symbol sentences at a sort other than SortK with none of the attributes it
+excludes, and each carries functional{}() (K-shaped). Under t400's one-value, the registry's decided
+default (constructor-term-value-count), their functional axioms, kompile's, are stated (t400
+[ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's
+decided default (functional-attribute-meaning), the attribute states one value at every argument.
+Under either the argument above holds, and its end is the [default_end] below. Under at-least-one and
+stated-laws-only together, each functional axiom keeps its at-least part alone and no other sentence
+bounds the c-term (the no-confusion and no-junk axioms keep terms apart and cover the sorts without
+bounding any): it may denote two elements v1 and v2, and go's step, which the rule writes into that
+c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open
+on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where the c-term is final (C1); bad1's and bad2's rules
+still miss every element of it, by the injectivity and no-confusion axioms.
 What this control tells. A reading that took a sort with no production to be empty would make the
 conjunct \bottom and go's rule never apply: go would be final and the end {go}.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(Lblistream{}(\dv{SortInt{}}("0")), Lblsint{}())']

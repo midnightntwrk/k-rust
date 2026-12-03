@@ -141,7 +141,7 @@ pub enum BuiltinError {
     /// meaning: the evaluation stops there, naming the point, as the simplifier does for such a
     /// set wherever it is built (`SimplificationError::OpenPoint`, which this becomes).
     OpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
 }
@@ -1481,9 +1481,11 @@ fn evaluate_with_context(
     .map_err(|failure| match failure {
         // A point the evaluator answers at the application names it (`at_open_point`).
         Unwind::Fail(failure) => Unwind::Fail(match *failure {
-            BuiltinError::OpenPoint { point, .. } if answered_at_the_application(point) => {
+            BuiltinError::OpenPoint { points, .. }
+                if points.iter().all(answered_at_the_application) =>
+            {
                 Box::new(BuiltinError::OpenPoint {
-                    point,
+                    points,
                     term: term.clone(),
                 })
             }
@@ -1498,12 +1500,18 @@ fn evaluate_with_context(
     // `Term::at_most_one_element_read`). Where several are unread, every one of them is a true
     // reason the value is left open, and the answer names one: the first of that order,
     // whichever source's site asked first. The two readings of what a value denotes come
-    // before the count of a term's values, which counts the values of terms holding them.
+    // before the count of a term's values, which counts the values of terms holding them. A
+    // count left open at a pair of points (t400's `one-value` with t397's `functional-axiom`,
+    // `open_point::either_count_answer`) is left open at each, and names the first of them
+    // here, as the field names one point; a strict run's stop names the set
+    // (`open_point::stopped_since`).
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair)
-            .or_else(|| crate::open_point::constructor_unread_since(constructor_unread))
+        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
+            crate::open_point::constructor_unread_since(constructor_unread)
+                .map(crate::open_point::OpenPoints::first)
+        })
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and
@@ -1511,9 +1519,9 @@ fn evaluate_with_context(
         // strict run stops there, and work that withholds the point leaves the value open, as
         // the text does.
         BuiltinResult::NotApplicable if let Some(unread_point) = unread_point => {
-            if let Some(point) = crate::open_point::stopped_since(&stops) {
+            if let Some(points) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
-                    point,
+                    points,
                     term: term.clone(),
                 }
                 .into());
@@ -3281,9 +3289,9 @@ pub(crate) fn existence_basis(total: Totality, at: &Term) -> HookResult<bool> {
         Totality::Stated(total) => total,
         Totality::RestsOnFunctionalAttribute => declared_total(),
     };
-    if !total && let Some(point) = crate::open_point::stopped_since(&stops) {
+    if !total && let Some(points) = crate::open_point::stopped_since(&stops) {
         return Err(BuiltinError::OpenPoint {
-            point,
+            points,
             term: at.clone(),
         }
         .into());
@@ -3490,7 +3498,7 @@ fn answered_at_open_point(
         crate::open_point::Answer::Withhold => Ok(unknown()),
         // The stop names the row whose reading the run lacks, as the scope records it.
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
-            point: crate::open_point::halt_point_of(point, readings),
+            points: crate::open_point::halt_point_of(point, readings).into(),
             term: at.clone(),
         }
         .into()),
@@ -3505,7 +3513,8 @@ pub(crate) mod open_point_scopes {
     use crate::stop::Unwind;
 
     /// What `evaluation` gives in a run's scope of reading mode `mode`: its result and the
-    /// readings the scope recorded, or the open point at which it stopped.
+    /// readings the scope recorded, or the open point at which it stopped (each hook stops at
+    /// one point; a stop at a set of several fails the test).
     pub(crate) fn in_mode(
         mode: ReadingMode,
         evaluation: impl FnOnce() -> HookResult<BuiltinResult>,
@@ -3514,7 +3523,9 @@ pub(crate) mod open_point_scopes {
         match evaluation() {
             Ok(result) => Ok((result, scope.readings())),
             Err(Unwind::Fail(failure)) => match *failure {
-                BuiltinError::OpenPoint { point, .. } => Err(point),
+                BuiltinError::OpenPoint { points, .. } => {
+                    Err(points.single().expect("a hook stops at one point"))
+                }
                 failure => panic!("the evaluation failed: {failure:?}"),
             },
             Err(Unwind::Stop(stop)) => panic!("the evaluation stopped: {stop:?}"),
@@ -3529,7 +3540,11 @@ pub(crate) mod open_point_scopes {
     pub(crate) fn in_scope<T>(
         mode: ReadingMode,
         evaluation: impl FnOnce() -> T,
-    ) -> (T, Vec<ParameterReading>, Option<OpenPoint>) {
+    ) -> (
+        T,
+        Vec<ParameterReading>,
+        Option<crate::open_point::OpenPoints>,
+    ) {
         use crate::path_facts::PathFact;
         let scope = ReadingScope::enter(mode);
         let (result, facts) = crate::path_facts::collect(evaluation);
@@ -3567,7 +3582,7 @@ pub(crate) mod open_point_scopes {
                     (answer, vec![ParameterReading::of(point, reading)], None),
                     "default"
                 );
-                assert_eq!(strict, (none, Vec::new(), Some(point)), "strict");
+                assert_eq!(strict, (none, Vec::new(), Some(point.into())), "strict");
             }
             None => {
                 assert_eq!(default, (none.clone(), Vec::new(), None), "default");
@@ -5397,7 +5412,7 @@ mod tests {
             assert_eq!(evaluate_equality(&left, &left, None), None);
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
@@ -5438,7 +5453,7 @@ mod tests {
             assert_eq!(le(&constant), Ok(None));
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         let scope = ReadingScope::enter(ReadingMode::Default);
@@ -6980,7 +6995,7 @@ mod tests {
         assert!(
             matches!(
                 result,
-                Ok(Err(BuiltinError::OpenPoint { point, .. })) if point == POINT
+                Ok(Err(BuiltinError::OpenPoint { points, .. })) if points == POINT
             ),
             "{hook}{arguments:?} strict: {result:?}"
         );
@@ -7856,8 +7871,8 @@ mod tests {
                     crate::open_point::ReadingMode::Strict => assert!(
                         matches!(
                             result,
-                            Ok(Err(BuiltinError::OpenPoint { point, .. }))
-                                if point == crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD
+                            Ok(Err(BuiltinError::OpenPoint { points, .. }))
+                                if points == crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD
                         ),
                         "{}: {result:?}",
                         case(hook, &arguments)
@@ -8129,12 +8144,12 @@ mod tests {
                 assert!(
                     matches!(
                         evaluate_int("INT.pow", &[base, exponent]),
-                        Ok(Err(BuiltinError::OpenPoint { point, .. }))
-                            if point == OpenPoint::INT_POW_NEGATIVE
+                        Ok(Err(BuiltinError::OpenPoint { points, .. }))
+                            if points == OpenPoint::INT_POW_NEGATIVE
                     ),
                     "{base} ^Int {exponent}"
                 );
-                assert_eq!(strict.opened(), Some(OpenPoint::INT_POW_NEGATIVE));
+                assert_eq!(strict.opened(), Some(OpenPoint::INT_POW_NEGATIVE.into()));
                 drop(strict);
                 assert!(
                     matches!(

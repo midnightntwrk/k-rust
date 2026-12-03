@@ -41,8 +41,23 @@ kk:t468-rand-uuid-results's point (decided rest); this control does not ask that
 The step. go is go's left side; c at those two elements is one element (c's one-value axiom), so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)). c(X, Y) => d applies at
 every c-term, whatever its arguments' elements are, so c of them steps to d alone, and d, apart from go
-and every c-term, is final (kk:t06-final-configuration). The end is {d}, settled with no default: it
+and every c-term, is final (kk:t06-final-configuration). The end is {d} under the defaults below: it
 needs only that each application has exactly one value, not which.
+The count of the d-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects d,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and d, K-shaped,
+carries functional{}(). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), d's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value. Under either the argument above holds,
+and its end is the [default_end] below. Under at-least-one and stated-laws-only together, d's one-value
+axiom keeps its at-least part alone and no other sentence bounds d: it may denote two elements v1 and
+v2, and the step of c(X, Y) => d, which writes d, reaches v1 alone in one model and both in another (as
+at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern
+list gives the finals in every model. The two points part the end only together, so the strict end is
+open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set
+is {t397, t400}). The count is asked at the end, where d is final (C1); the c-term between is no end,
+and c(X, Y) => d meets each of its elements alike.
 What this control tells. Before PARAM6 kore.k answered at uvalueMInt{SortW} as MINTWIDTH reads a passing
 instance (its argument no MInt literal: the hook's argument ticket), and andMInt{SortW, Sort8} failed
 msig's one-sort test (KK-WAVE0-S2-PARAM). The mutant t296-no-width-no-value-taken gives go's right side no
@@ -53,4 +68,8 @@ reached only where they have values.
 '''
 
 [[end]]
-finals = ['Lbld{}()']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lbld{}()']

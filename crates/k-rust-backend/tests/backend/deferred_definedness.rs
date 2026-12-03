@@ -10,7 +10,7 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
-    open_point::{OpenPoint, ReadingMode, ReadingScope},
+    open_point::{OpenPoint, OpenPoints, ReadingMode, ReadingScope},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::Predicate,
     simplify::SimplificationOptions,
@@ -670,7 +670,7 @@ fn decide_in(
 ) -> (
     Option<Predicate>,
     Vec<(&'static str, &'static str)>,
-    Option<OpenPoint>,
+    Option<OpenPoints>,
 ) {
     let atom = Predicate::Defined(internal_term(definition, subject));
     let scope = ReadingScope::enter(mode);
@@ -719,7 +719,10 @@ fn a_set_of_elements_apart_by_free_constructors_reads_constructors_unless_equate
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
 }
 
 /// One ground constructor term twice, `box(1)`, whose at most one value no sentence states: the
@@ -740,7 +743,7 @@ fn a_set_of_one_constructor_term_twice_is_bottom_under_one_value() {
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT));
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()));
 }
 
 /// One hooked domain value twice beside a constructor term (so the elements are not all domain
@@ -803,7 +806,7 @@ fn a_set_of_one_function_application_twice_at_a_constructor_reads_its_one_value(
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT));
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()));
 }
 
 /// A constructor term and a function application, `a` and `fn(a)`: no equation states `fn`'s
@@ -890,7 +893,10 @@ fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_constructor
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
 }
 
 /// Two hookless literals of different texts beside a constructor term: the literals are apart
@@ -918,7 +924,7 @@ fn a_set_of_hookless_literals_apart_under_sentence_a_reads_only_that_reading() {
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into()));
 }
 
 /// The pairs of the two tests above that rest on `a`'s and `box`'s no confusion (`a` against
@@ -969,7 +975,10 @@ fn a_set_apart_only_by_an_erratum_no_confusion_reads_constructors_unless_equated
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
 }
 
 /// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`
@@ -1019,7 +1028,10 @@ fn a_set_apart_by_an_unwritten_decomposition_is_not_ceil_free_by_construction() 
         "strict: {subject}"
     );
     assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
     let kompiled = kompiled_set_definition();
     assert!(internal_term(&kompiled, &subject).attributes().ceil_free());
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -1037,7 +1049,11 @@ fn match_in(
     pattern: &str,
     subject: &str,
     mode: ReadingMode,
-) -> (MatchResult, Vec<(&'static str, &'static str)>, Option<OpenPoint>) {
+) -> (
+    MatchResult,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+) {
     let (pattern, subject) = (
         internal_term(definition, pattern),
         internal_term(definition, subject),
@@ -1081,7 +1097,10 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
         );
         assert_eq!(
             (readings, opened),
-            (vec![], Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING))
+            (
+                vec![],
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+            )
         );
     }
     let kompiled = kompiled_set_definition();

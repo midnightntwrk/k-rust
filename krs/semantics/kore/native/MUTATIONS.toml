@@ -1100,7 +1100,7 @@ misunderstanding = "a verdict that answers the missing fact's ticket KK-WAVE0-L3
 
 [[mutation]]
 id = "t423-condnf-unread-sort-dropped"
-misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit makes the labelled rule t423-condnf-unread (kore.k section 5b) count an unread sentence as bearing only where it applies a symbol of the fact's closure (before CONDNFGAPS it dropped clause (ii), sortsTouch, from the rule's closure test; since CONDNFGAPS every unread sentence bears). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element is made and the answer is the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3). c1221's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1221"
+misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit makes the labelled rule t423-condnf-unread (kore.k section 5b) count an unread sentence as bearing only where it applies a symbol of the fact's closure (before CONDNFGAPS it dropped clause (ii), sortsTouch, from the rule's closure test; since CONDNFGAPS every unread sentence bears). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answered KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element was made and the answer was the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3), while c1221's expectation was waived. Since FORCEDEQ kore.k reads c1221's axiom as a carrier bound and records e and b as one set (rules forcedeq-pigeonhole and forcedeq-meet), so c1221 reaches {a} with no split and the gate this edit changes is not reached there; c1221's waiver and this mutant's mutation waiver are gone: survivor, needs killer (FORCEDEQ, 2026-12-02; not run)."
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)\n    => true"
@@ -6096,6 +6096,35 @@ misunderstanding = "two set values read inside a SET hook's own sentence (HOOKEQ
 # hook-eq-coll-map-unread-taken is retired by construction with hook-eq-coll-order-ticket-kept
 #   (AUDIT3; the argument is written above, at that mutant's place).
 
+# ITEINST2 (KEQUAL.ite's own sentences, kore.k section 9). Two of its rules only give support:
+# t336-ite-sentence-true-taken (rule t336-ite-sentence-true-adds-nothing => false: no ite sentence
+# read, kore.k before ITEINST2) and t340-ite-sentence-false-taken (rule t340-ite-sentence-false =>
+# false: no ite sentence decided false) are each retired-by-construction (support removal; k-rust-a8's
+# ruling 2 of 2026-12-02 06:25): each leaves the sentence unread, so the symbols it applies stay in
+# unreadSyms's U and their applications answer KK-WAVE0-S2-HOOK-EQ where kore.k gave a value or a
+# nomodel, never another value. The final full run confirms it.
+
+[[mutation]]
+id = "t336-ite-sentence-unchecked-taken"
+misunderstanding = "a sentence of KEQUAL.ite at a ground instance passing the hook's signature is taken as true of the conditional without deciding it, as if every such sentence were K-EQUAL's own equations of #if: it is read as adding no value even where it is false of the hook, against kk:t340-hook-eq-values (settled, no-model) and kk:t336-ite-own-hook reason (4) (a sentence beside the hook adds nothing only where it is true of the conditional). The edit makes rule t336-ite-sentence-true-adds-nothing (iteTrue, kore.k section 9, ITEINST2) hold at every such head. Expected killer native/controls/c1285-iteinst-untaken-branch-no-value (nomodel; taken, the run goes on to c(1)): its sentence ite{N}(true, X, 1 /Int 0) = X is read, so ite and INT.tdiv leave U. native/controls/c1284-iteinst-false-sentence-kept kills it too (end nomodel {t340}; taken, c(1)): iteFalseSen decides a sentence false only where iteTrue does not hold of it, so with iteTrue holding everywhere iteFalseText finds no witness and the false sentence is read as adding nothing. Both kills measured once (ITEINST3/ITEINST4, krust krun of the mutant's own kcompile at 58db18e700, answer.ts --expect)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => iteHead(At, Sy, A) andBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)'''
+  replace = '''    => iteHead(At, Sy, A) andBool (P ==K P) andBool (Q ==K Q)'''
+
+[[mutation]]
+id = "t336-ite-untaken-branch-unguarded"
+misunderstanding = "a sentence of KEQUAL.ite at a ground instance whose chosen branch is its right side is taken as true of the conditional whatever the branch not taken is, as if the conditional had the chosen branch's value also where the other argument has none (a short-circuiting #if), against kk:t30-hooks-strict (settled: an application of a hooked symbol to an argument with no value has none). The edit drops the ccVar guard of rules t30-ite-untaken-guard-true and t30-ite-untaken-guard-false (iteBranch, kore.k section 9, ITEINST2). Expected killer native/controls/c1285-iteinst-untaken-branch-no-value (nomodel; taken, c(1)): its branch not taken is 1 /Int 0, which has no value (kk:t31-int-division). Killed there, measured once (ITEINST3/ITEINST4, krust krun of the mutant's own kcompile at e272705b05, answer.ts --expect: c(1)); c1284 and c624 answer their ends under it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t30-ite-untaken-guard-true]: iteBranch(At, Sy, Rho, M, hBool(true), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(Y) andBool iteSame(At, Sy, Rho, M, andTop(X), Q)'''
+  replace = '''rule [t30-ite-untaken-guard-true]: iteBranch(At, Sy, Rho, M, hBool(true), X:KorePattern, _:KorePattern, Q:KorePattern) => iteSame(At, Sy, Rho, M, andTop(X), Q)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t30-ite-untaken-guard-false]: iteBranch(At, Sy, Rho, M, hBool(false), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(X) andBool iteSame(At, Sy, Rho, M, andTop(Y), Q)'''
+  replace = '''rule [t30-ite-untaken-guard-false]: iteBranch(At, Sy, Rho, M, hBool(false), _:KorePattern, Y:KorePattern, Q:KorePattern) => iteSame(At, Sy, Rho, M, andTop(Y), Q)'''
+
 [[mutation]]
 id = "t34-collection-values-unread-taken"
 misunderstanding = "two ground collection values of one library sort (as a variable met twice binds, or two values of one application are) are compared as two applications, argument by argument, so their apartness rests on a one-way fact of the element and concatenation symbols, which the text does not write (and the concatenation is no one-way symbol: (A B) C and A (B C) are one list), kore.k before HOOKEQC2: the match answers KK-WAVE0-L3-UNSTATED (oneWayWhy), against kk:t34-collection-values [ruling.kore] (2)(c) (settled: two collection terms are one collection exactly where they have the same items, for LIST.List in the same order, and otherwise have no element in common, whatever facts the element symbol's attributes state). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4, HOOKEQC2), which it never applies. native/controls/c1623-hookeqc2-t34-list-values-apart kills it: p(L, L) => same(L) at p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), the start final, against the unstated fact [premise: collections]"
@@ -6992,6 +7021,71 @@ misunderstanding = "A symbol D of result S that is no generator of S's no-junk s
   find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
   replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
 
+# FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
+# ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
+# ruling 2 of 2026-12-02 06:25); the two guards' mutants survive, needing a killer.
+[[mutation]]
+id = "forcedeq-meet-dropped"
+misunderstanding = "two ground terms the text makes one set in every model are taken as undecided against each other at a match, as if only a sentence naming both, or their symbols' facts, could decide that one is the other's element (against introduction-to-matching-logic.tex:880-885 with k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over read equalities, and the finite-carrier pigeonhole, are sound in every model). The edit makes the labelled rule forcedeq-meet (kore.k section 4) never apply. Expected killers native/controls/c1221-ksplitgate3-t423-unread-sort-bears ({a}; taken, KK-WAVE0-L3-UNSTATED) and native/controls/c3572-condnfnarrow-nojunk-bears-through-read ({c}; taken, the same ticket): tickets, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [forcedeq-meet]: match(facts(Fu, Di, In, At, Sy), L:KorePattern, T:KorePattern) => matched(.Map)
+    requires forcedEq(L, T) in Di:Set andBool'''
+  replace = '''rule [forcedeq-meet]: match(facts(Fu, Di, In, At, Sy), L:KorePattern, T:KorePattern) => matched(.Map)
+    requires false andBool forcedEq(L, T) in Di:Set andBool'''
+
+[[mutation]]
+id = "forcedeq-written-dropped"
+misunderstanding = "a written ground equality \\equals(A, B) of plain terms is not taken as making A and B one set, as if a bare equality stated nothing beyond the value of its left head's application (against introduction-to-matching-logic.tex:880-885: \\equals denotes the whole carrier exactly where its operands are one set, and an axiom holds where it denotes the whole carrier). The edit makes the labelled rule forcedeq-written (kore.k section 5, fcWritten) record no seed. Expected killers native/controls/c3572-condnfnarrow-nojunk-bears-through-read and native/controls/c1222-ksplitgate4-t423-unread-bears-through-read ({c}; taken, p's equalities carry nothing to k(a) and k(b), and kore.k answers KK-WAVE0-L3-UNSTATED): tickets, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> fcPairIf(A =/=K B andBool fcPlain(Fa, A) andBool fcPlain(Fa, B), A, B) fcWritten(Fa, L)'''
+  replace = '''=> fcPairIf(false andBool A =/=K B andBool fcPlain(Fa, A) andBool fcPlain(Fa, B), A, B) fcWritten(Fa, L)'''
+
+[[mutation]]
+id = "forcedeq-pigeonhole-dropped"
+misunderstanding = "a written carrier bound of n elements is taken to decide nothing short of n + 1 pairwise apart patterns, as if n pairwise apart non-empty patterns did not fill the carrier (against kk:t842-carrier-bound-nomodel reason (4)(i), settled: the sentence holds exactly where D has at most n elements; n pairwise disjoint non-empty subsets of it are then single elements covering it, so a further non-empty pattern apart from all of them but one is that one's element). The edit makes the labelled rule forcedeq-pigeonhole (kore.k section 5, fcPigeonWith) record no pair. Expected killer native/controls/c1221-ksplitgate3-t423-unread-sort-bears ({a}; taken, KK-WAVE0-L3-UNSTATED): a ticket, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> fcNullPair(C =/=K E andBool notBool (cbAp(C, E) in Ap:Set)'''
+  replace = '''=> fcNullPair(false andBool C =/=K E andBool notBool (cbAp(C, E) in Ap:Set)'''
+
+[[mutation]]
+id = "forcedeq-nojunk-one-dropped"
+misunderstanding = "a no-junk sentence \\or{D}(c(), \\bottom{D}()) with c of exactly one value is taken to say nothing of D's other valued constants, as if it bounded no carrier (against kk:t192-sort-no-constructor (3): the sentence holds only where c's set is all of D, so D is one element and every non-empty pattern at D is c's). The edit makes the labelled rule forcedeq-nojunk-one (kore.k section 5, fcNjSort) never apply. Expected killer native/controls/c3572-condnfnarrow-nojunk-bears-through-read ({c}; taken, d2 and d1 are not one and kore.k answers KK-WAVE0-L3-UNSTATED): a ticket, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => fcNjWith(Fa, D, C, symIds(cxAtOf(Fa)))
+    requires oneValueWhy(Fa, C) ==K noWhy'''
+  replace = '''    => fcNjWith(Fa, D, C, symIds(cxAtOf(Fa)))
+    requires false andBool oneValueWhy(Fa, C) ==K noWhy'''
+
+[[mutation]]
+id = "forcedeq-congruence-dropped"
+misunderstanding = "two applications of one symbol at arguments that are one set are not taken as one set, as if a symbol could tell apart two names of one set (against introduction-to-matching-logic.tex:704-715: an application to a set is the union of the applications at its elements, so it depends on the set alone). The edit makes the labelled rule forcedeq-congruence (kore.k section 5, fcCong) give false. Expected killers native/controls/c3572-condnfnarrow-nojunk-bears-through-read and native/controls/c1222-ksplitgate4-t423-unread-bears-through-read ({c}; taken, d1 and d2 are one but p(d1) and p(d2) are not carried to k(a) and k(b), and kore.k answers KK-WAVE0-L3-UNSTATED): tickets, no kill by a8's OVERASK. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing a support rule moves kore.k from a value to a ticket only, never to another value; the final full run confirms it. Not run."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => fcArgs(As, Bs, R)
+  rule fcCong(_, _, _) => false [owise]'''
+  replace = '''    => false andBool fcArgs(As, Bs, R)
+  rule fcCong(_, _, _) => false [owise]'''
+
+[[mutation]]
+id = "forcedeq-meet-definedness-dropped"
+misunderstanding = "a state T that is one set with a left side L is taken to be L's element whether or not T has a value, as if a true \\equals(T, L) made T meet L also where both denote nothing (against k-rust-a8's ruling G1b of 2026-12-02: a true \\equals(T, L) makes T meet L only with the set non-empty). The edit drops the one-value guard (valuesIn) from the labelled rule forcedeq-meet (kore.k section 4). It acts only where a recorded pair's state holds a symbol with no one-value fact, which only a written ground equality (forcedeq-written) can record; there kore.k keeps the split gate's ticket, so no control's end tells the two apart until kore.k decides such a state's definedness: survivor, needs killer (FORCEDEQ, 2026-12-02; not run, no control id block held)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires forcedEq(L, T) in Di:Set andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy [priority(28)]'''
+  replace = '''requires forcedEq(L, T) in Di:Set [priority(28)]'''
+
+[[mutation]]
+id = "forcedeq-consistency-dropped"
+misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket, which no control's end states: survivor, needs killer (FORCEDEQ, 2026-12-02; not run, no control id block held)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
+  replace = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
+
 # --- HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (parameter json2string-object-non-entry).
 [[mutation]]
@@ -7011,3 +7105,27 @@ misunderstanding = "STRING.token2string at an element of a sort hooked INT.Int i
   file = "kore.k"
   find = '''rule [t527-token2string-hooked-silent]: hookValue("STRING.token2string", ListItem(hInt(_))) => hDeclSilent'''
   replace = '''rule [t527-token2string-hooked-silent]: hookValue("STRING.token2string", ListItem(hInt(I))) => hStr(Int2String(I))'''
+
+[[mutation]]
+id = "t207-hook-at-declared-sort-element-range-unread"
+misunderstanding = "a symbol hooked RANGEMAP.elementRng declared at (Range, V) : R, V below SortKItem{} and R a RangeMap sort whose element is that symbol, is taken as unread, as if the hook stated nothing at a signature K's text does not state (against kk:t207-hook-result-sort (7) under the registry's decided hook-carries, row hook-at-declared-sort: the library operation at its declared signature, its arguments and result taken at the declared sorts). The edit makes the labelled rule t207-hook-at-declared-sort-element-range (kore.k section 12, c1Decl) give false, so the gate answers KK-WAVE0-S2-HOOK there again. Expected killer native/controls/c2186-kdt469apart-t469-hook-declared-sort (default end the finals g(elem([0, 1), 1), elem([0, 1), 2)); taken, KK-WAVE0-S2-HOOK): a ticket, so no kill by a8's OVERASK: retired-by-construction (support removal), k-rust-a8's ruling 2 of 2026-12-02 06:25: the edit only removes a support rule, which moves kore.k from a value to a ticket, never to another value; the final full run confirms. The edit acts only where c1Decl's test holds, and there every hook read answers the gate's ticket, as main a7efc85544 did at c2186 (C2186, 2026-12-03) [premise: ends]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "  rule [t207-hook-at-declared-sort-element-range]: declElemRng(true, Sy, At, F:KoreSymbolId)\n    => declElemSig(At, F, {Sy:Map [ F ]}:>SymDecl) andBool oneInjSym(injSymIn(At, symIds(At)))\n    requires F in_keys(Sy)"
+  replace = "  rule [t207-hook-at-declared-sort-element-range]: declElemRng(true, _, _, _) => false"
+
+[[mutation]]
+id = "t207-element-range-any-value-sort-taken"
+misunderstanding = "r|-> declared at (Range, V) : R is read as the library operation whatever V is, as if every element of V were a KItem the operation takes (against kk:t207-hook-result-sort (7)'s hook-carries, the arguments taken at the declared sorts: an element of a sort not below SortKItem{} is no argument of r|->, whose K text takes a KItem, domains.md:525). The edit makes rmValSort (kore.k section 12 (d)) true at every value sort, so a range map stands where kore.k answers the gate's ticket. Expected killer: none yet; a text with r|-> at (Range, V), V not below SortKItem{}, gives a value against the base's ticket, no kill by a8's OVERASK until the no-value there is built (survivor, needs killer; C2186, 2026-12-03) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule rmValSort(Fu, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), _, _)) => V ==K kitemSort() orBool subBelow(V, kitemSort()) in Fu"
+  replace = "rule rmValSort(_, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _, _)) => true"
+
+[[mutation]]
+id = "t207-element-range-any-injection-taken"
+misunderstanding = "r|-> declared at (Range, V) : R, V below SortKItem{}, is read as the library operation whatever the number of sortInjection{}() symbols, as if two elements of V were one KItem exactly where they are one element of V under every injection (against kk:t841-several-sort-injections (4): under several injections which one takes V into KItem is unstated, so whether two values apart in V are apart range-map values rests on that point). The edit makes oneInjSym (kore.k section 12, c1Decl) true at every count, so a range map stands where kore.k answers the gate's ticket. Expected killer: none yet; a text with two sortInjection{}() symbols and r|-> at (Range, N) gives a value against the base's ticket, no kill by a8's OVERASK until a held form is built there (survivor, needs killer; C2186, 2026-12-03) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "  rule oneInjSym(someSym(_:KoreSymbolId)) => true\n  rule oneInjSym(_) => false [owise]"
+  replace = "  rule oneInjSym(_) => true"

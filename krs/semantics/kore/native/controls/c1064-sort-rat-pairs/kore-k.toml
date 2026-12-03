@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1064-sort-rat-pairs.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The sort Rat, its injected integers and its pairs, on a K-shaped text (n1/CASEPLAN.toml group
@@ -20,12 +21,30 @@
 #   is the convention of kk:t401-inj-ctor-distinct (its [ruling.kore] (1)), held here at Int < Rat. The
 #   comment of rat.md:99, that a pair is canonical (I =/= 0, J >= 2, coprime), restricts no sentence: the
 #   pairs outside that form are further elements (kk:t297-prose-against-sentence, RAT). So <2, 4>Rat and
-#   <4, 2>Rat, neither canonical, are elements, each one by the pair's functional axiom.
-#   The run. go's rule applies at go; its right side is the one element c(<2, 4>Rat, <4, 2>Rat), go's
-#   one successor (kk:t02-step-successors). bad1's rule does not match it, since <2, 4>Rat is not
+#   <4, 2>Rat, neither canonical, are elements, each one by the pair's functional axiom under the count's
+#   default below.
+#   The run. go's rule applies at go; its right side is c(<2, 4>Rat, <4, 2>Rat), one element under the
+#   count's default below, go's one successor (kk:t02-step-successors). bad1's rule does not match it, since <2, 4>Rat is not
 #   <1, 2>Rat (2 is not 1); bad2's rule does not match it, since <4, 2>Rat is no injected Int; go's rule
 #   does not match a c-term (no-confusion). So the successor is final (kk:t06-final-configuration), and
-#   the end is that one final, in every model of the text.
+#   the end is that one final, in every model of the text under the count's default below.
+#   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+#   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects
+#   c and pair, symbol sentences at a sort other than SortK with none of the attributes it excludes, and
+#   each carries functional{}() (K-shaped). Under t400's one-value, the registry's decided default
+#   (constructor-term-value-count), their functional axioms, kompile's, are stated (t400 [ruling.kore] (1),
+#   (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, each functional axiom keeps its at-least part alone and no other sentence bounds the c-term
+#   (the text holds none of RAT's equations, and the injectivity, no-confusion and no-junk axioms keep terms
+#   apart and cover the sorts without bounding any): it may denote two elements v1 and v2, and go's step,
+#   which the rule writes into that c-term, reaches v1 alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open
+#   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where the c-term is final (C1); bad1's and bad2's rules
+#   still miss every element of it.
 #   What this control tells. A reading that took <2, 4>Rat as the rational 1/2, or the comment as
 #   excluding non-canonical pairs, would equate <2, 4>Rat with <1, 2>Rat and end at bad1, or leave go's
 #   right side without a value; a reading that took <4, 2>Rat as the integer 2 would end at bad2.
