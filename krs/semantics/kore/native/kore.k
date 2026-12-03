@@ -6487,6 +6487,7 @@ module KORE-NATIVE
   syntax List ::= w836OwiseOf(List)                                [function, total, symbol(w836OwiseOf)]
                 | w836OwiseBy(Bool, EqAx, List)                    [function, total, symbol(w836OwiseBy)]
                 | w836OwiseKeep(Bool, EqAx, List)                  [function, total, symbol(w836OwiseKeep)]
+  syntax Bool ::= w836HasOwise(EqAx)                               [function, total, symbol(w836HasOwise)]
   syntax Set ::= w836Ids(Ctx)                                      [function, total, symbol(w836Ids)]
                | w836IdsOf(W836R)                                  [function, total, symbol(w836IdsOf)]
                | w836Open(Ctx)                                     [function, total, symbol(w836Open)]
@@ -6517,8 +6518,10 @@ module KORE-NATIVE
   rule [whole836-empty-at-point]: w836EmptyBy(true, Cx, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, R) => w836At(Cx, F, w836Point(cxFa(Cx), Ts, conjOf(P)), R)
   // t210: the owise-only equations (hasNamed first, then owiseOnly's marks)
   rule w836OwiseOf(.List) => .List
-  rule w836OwiseOf(ListItem(eqn(I, G, Ts, P, Q, As)) L) => w836OwiseBy(hasNamed(As, #token("owise", "KoreId")), eqn(I, G, Ts, P, Q, As), L)
+  rule w836OwiseOf(ListItem(E:EqAx) L) => w836OwiseBy(w836HasOwise(E), E, L)
   rule w836OwiseOf(ListItem(_) L) => w836OwiseOf(L) [owise]
+  rule w836HasOwise(eqn(_, _, _, _, _, As)) => hasNamed(As, #token("owise", "KoreId"))
+  rule w836HasOwise(_) => false [owise]
   rule w836OwiseBy(true, E:EqAx, L) => w836OwiseKeep(owiseOnly(E), E, L)
   rule w836OwiseBy(false, _, L) => w836OwiseOf(L)
   rule w836OwiseKeep(true, E:EqAx, L) => ListItem(E) w836OwiseOf(L)
