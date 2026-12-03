@@ -2546,6 +2546,9 @@ impl Drop for ReadingScope {
                 if !inner.used.is_empty() || inner.opened.is_some() {
                     record_written();
                 }
+                if inner.opened.is_some() {
+                    stop_recorded();
+                }
                 outer.used.extend(inner.used);
                 outer.opened = outer.opened.or(inner.opened);
             }
@@ -4399,12 +4402,16 @@ fn record_written() {
 /// that answered one; the counts of answers resting on a reading of the load ([`RESTED`],
 /// [`FUNCTIONAL_RESTED`]), which the load's discharge of a rule compares ([`RestedMark`]); and
 /// the count and latest point of [`constructor_one_value_answer`]'s unread answers, which a
-/// hook's evaluation compares ([`constructor_unread_since`]).
+/// hook's evaluation compares ([`constructor_unread_since`]); and the counts of
+/// [`constructors_unless_equated_states_nothing`]'s answers, read ([`default_silent_since`]) or
+/// not ([`attribute_unread_since`]).
 pub(crate) struct AnswerMark {
     answered: u64,
     rested: (u64, u64),
     functional: u64,
     constructor_unread: u64,
+    attribute_unread: u64,
+    default_silent: u64,
     writes: u64,
 }
 
@@ -4415,6 +4422,8 @@ pub(crate) fn answer_mark() -> AnswerMark {
         rested: RESTED.get(),
         functional: FUNCTIONAL_RESTED.get(),
         constructor_unread: CONSTRUCTOR_UNREAD.get().0,
+        attribute_unread: ATTRIBUTE_UNREAD.get(),
+        default_silent: DEFAULT_SILENT.get(),
         writes: RECORD_WRITES.get(),
     }
 }
@@ -4423,13 +4432,16 @@ impl AnswerMark {
     /// What the answers since the mark added to the counters ([`AnswerMark`]), where none of
     /// them wrote a scope's record; `None` where one did.
     pub(crate) fn counts_since(&self) -> Option<AnswerCounts> {
-        if RECORD_WRITES.get() != self.writes {
-            return None;
-        }
+        (RECORD_WRITES.get() == self.writes).then(|| self.counts())
+    }
+
+    /// What the answers since the mark added to the counters ([`AnswerMark`]), whatever else
+    /// they wrote: the part of their trace a [`RecordCapture`] does not hold.
+    pub(crate) fn counts(&self) -> AnswerCounts {
         let (rested, rested_answered) = RESTED.get();
         let (unread, unread_point) = CONSTRUCTOR_UNREAD.get();
         let unread = unread.wrapping_sub(self.constructor_unread);
-        Some(AnswerCounts {
+        AnswerCounts {
             answered: ANSWERED.get().wrapping_sub(self.answered),
             rested: (
                 rested.wrapping_sub(self.rested.0),
@@ -4437,7 +4449,156 @@ impl AnswerMark {
             ),
             functional: FUNCTIONAL_RESTED.get().wrapping_sub(self.functional),
             constructor_unread: (unread != 0).then_some((unread, unread_point)),
+            attribute_unread: ATTRIBUTE_UNREAD.get().wrapping_sub(self.attribute_unread),
+            default_silent: DEFAULT_SILENT.get().wrapping_sub(self.default_silent),
+        }
+    }
+}
+
+thread_local! {
+    /// How many times work on this thread recorded a stop in a scope's record ([`stop`], or an
+    /// inner scope handing its stop to its parent). Unlike [`STOPPED`], a withdrawal
+    /// ([`withdraw_stops`]) does not move it back ([`RecordCapture`]).
+    static STOPS_RECORDED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Note that work recorded a stop in a scope's record ([`STOPS_RECORDED`]).
+fn stop_recorded() {
+    STOPS_RECORDED.set(STOPS_RECORDED.get().wrapping_add(1));
+}
+
+/// What a piece of work writes of its answers into the record of the scope it runs in, read by
+/// setting aside what the record held ([`capture_record`]).
+///
+/// The work's writes into that record are of three kinds: a reading inserted into its readings
+/// (`used`, a set), an ask pushed onto a provisional scope's asks where no equal ask is there,
+/// and a stop (`opened`, kept where an earlier stop is there). While the work runs, the record's
+/// readings and asks start empty, so that what is there when it ends is exactly what the work
+/// inserted and pushed, each once in the order first met, however much of it the record already
+/// held; then the record gets back what it held, with those added as the work added them (a set
+/// union, and a push of each ask not already there, in order), which is the record the work
+/// would have left had nothing been set aside. That is sound because no answer reads the
+/// record's readings or asks beyond those two writes' own dedupe: `used` is read only by the
+/// scope's owner ([`ReadingScope::readings`], and the scopes [`read_apart`] and
+/// [`read_for_prelude`] open for themselves), and the asks only by [`provisionally`], of the
+/// scope it opened. Stops are not set aside: a capture over work that recorded one, even one
+/// withdrawn after, gives nothing.
+#[must_use]
+pub(crate) struct RecordCapture {
+    /// What the innermost scope's record held, set aside: its readings and, in a provisional
+    /// scope, its asks; `None` with no scope open.
+    held: Option<(BTreeSet<ParameterReading>, Option<Vec<Ask>>)>,
+    opened: Option<OpenPoints>,
+    stops: u64,
+}
+
+/// Start capturing what work writes into the innermost scope's record ([`RecordCapture`]).
+pub(crate) fn capture_record() -> RecordCapture {
+    let (held, opened) = SCOPE.with_borrow_mut(|scope| match scope {
+        Some(record) => (
+            Some((
+                std::mem::take(&mut record.used),
+                record.provisional.as_mut().map(std::mem::take),
+            )),
+            record.opened,
+        ),
+        None => (None, None),
+    });
+    RecordCapture {
+        held,
+        opened,
+        stops: STOPS_RECORDED.get(),
+    }
+}
+
+impl RecordCapture {
+    /// What the work since the capture wrote into the record, which gets back what it held with
+    /// that added; `None` where the work recorded a stop, in any scope.
+    pub(crate) fn finish(mut self) -> Option<RecordWrites> {
+        let opened = SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.opened));
+        let stopped = STOPS_RECORDED.get() != self.stops || opened != self.opened;
+        let writes = self.restore();
+        (!stopped).then_some(writes)
+    }
+
+    fn restore(&mut self) -> RecordWrites {
+        let Some((used, asks)) = self.held.take() else {
+            return RecordWrites::default();
+        };
+        SCOPE.with_borrow_mut(|scope| {
+            let Some(record) = scope else {
+                return RecordWrites::default();
+            };
+            let readings = std::mem::replace(&mut record.used, used);
+            record.used.extend(readings.iter().copied());
+            let asks = match (record.provisional.as_mut(), asks) {
+                (Some(noted), Some(held)) => {
+                    let asked = std::mem::replace(noted, held);
+                    for ask in &asked {
+                        if !noted.contains(ask) {
+                            noted.push(ask.clone());
+                        }
+                    }
+                    asked
+                }
+                _ => Vec::new(),
+            };
+            RecordWrites {
+                readings: readings.into_iter().collect(),
+                asks,
+            }
         })
+    }
+}
+
+impl Drop for RecordCapture {
+    fn drop(&mut self) {
+        self.restore();
+    }
+}
+
+/// What work wrote into the record of the scope it ran in, stops aside ([`RecordCapture`]): the
+/// readings it inserted, sorted, and the asks it pushed, in order, each once.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct RecordWrites {
+    readings: Vec<ParameterReading>,
+    asks: Vec<Ask>,
+}
+
+impl RecordWrites {
+    /// Whether the work noted an ask of provisional work.
+    pub(crate) fn asked(&self) -> bool {
+        !self.asks.is_empty()
+    }
+
+    /// Whether the work took a reading into the record.
+    pub(crate) fn read(&self) -> bool {
+        !self.readings.is_empty()
+    }
+
+    /// Write them again into the innermost scope's record, as the work wrote them: each reading
+    /// inserted, each ask pushed where no equal one is there.
+    pub(crate) fn replay(&self) {
+        if !self.read() && !self.asked() {
+            return;
+        }
+        SCOPE.with_borrow_mut(|scope| {
+            let Some(record) = scope else {
+                return;
+            };
+            record.used.extend(self.readings.iter().copied());
+            match record.provisional.as_mut() {
+                Some(noted) => {
+                    for ask in &self.asks {
+                        if !noted.contains(ask) {
+                            noted.push(ask.clone());
+                        }
+                    }
+                }
+                None => debug_assert!(self.asks.is_empty(), "asks replayed outside provisional work"),
+            }
+        });
+        record_written();
     }
 }
 
@@ -4449,6 +4610,8 @@ pub(crate) struct AnswerCounts {
     functional: u64,
     /// How many unread answers of [`constructor_one_value_answer`], and the point of the latest.
     constructor_unread: Option<(u64, Option<OpenPoints>)>,
+    attribute_unread: u64,
+    default_silent: u64,
 }
 
 impl AnswerCounts {
@@ -4465,6 +4628,8 @@ impl AnswerCounts {
         if let Some((count, point)) = self.constructor_unread {
             CONSTRUCTOR_UNREAD.set((CONSTRUCTOR_UNREAD.get().0.wrapping_add(count), point));
         }
+        ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(self.attribute_unread));
+        DEFAULT_SILENT.set(DEFAULT_SILENT.get().wrapping_add(self.default_silent));
     }
 }
 
@@ -4730,6 +4895,7 @@ fn takes_in(
 /// A stop of the work in `record` at `points`, taking no reading of any ([`Answer::Open`]).
 fn stop(record: &mut Record, points: OpenPoints) -> Answer {
     record_written();
+    stop_recorded();
     record.opened = record.opened.or(Some(points));
     STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(points)));
     Answer::Open
