@@ -4820,6 +4820,70 @@ misunderstanding = "List2Set(L) is written with one item per place of L, a repea
   find = '''rule [t504-list2set]: queryVal("SET.list2set", Cx, Fa, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, qDedup(Fa, L, .List), .List)'''
   replace = '''rule [t504-list2set]: queryVal("SET.list2set", Cx, _, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, selOk(L), .List)'''
 
+# --- the Map and Set hooks of kk:c22-map-hooks and kk:c29-set-hooks (kore.k section 12 (c), lane MAPSET7)
+# Removing one of the seven queryVal rules only reaches queryVal's [owise] ticket, which is no kill, so
+# each mutation edits the rule's value instead.
+
+[[mutation]]
+id = "c22-map-in-keys-values"
+misunderstanding = "K in_keys(M) is read as K being one of the values M binds, against kk:c22-map-hooks (5): in_keys checks \"whether a key is present in a map\" (domains.md:354), so 1 in_keys(1 |-> 2) is true. The edit is at rule [c22-map-in-keys] (kore.k section 12 (c)): K tested against M's values (valsOf) in place of its keys. native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size kills it: ink(k(1), 1|->2) is true; taken, false"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => inclOut(R, crossOne(Fa, K, keysOf(collMap, M)))'''
+  replace = '''    => inclOut(R, crossOne(Fa, K, valsOf(M)))'''
+
+[[mutation]]
+id = "c22-map-lookup-or-default-missing-no-value"
+misunderstanding = "M[K] orDefault D is read as M[K], with no value at a K M does not bind, kk:t37-map-lookup-missing's point carried to the total lookup, against kk:c22-map-hooks (2): the function \"assigns a specific default value if the key is not present in the map\" (domains.md:276-278), so M[5] orDefault 0 is 0 at 1 |-> 2. The edit is at rule [c22-map-lookup-or-default] (kore.k section 12 (c)): the default dropped and the lookup's value taken (lookAt). native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size kills it: lod(1|->2, k(5), k(0)) is k(0); taken, no value, so r has none and the run has no final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c22-map-lookup-or-default]: queryVal("MAP.lookupOrDefault", _, Fa, _, ListItem(M:List) ListItem(ListItem(K:KorePattern)) ListItem(ListItem(D:KorePattern)))
+    => orDefaultAt(lookIn(Fa, M, K), D)'''
+  replace = '''rule [c22-map-lookup-or-default]: queryVal("MAP.lookupOrDefault", _, Fa, R:KoreSort, ListItem(M:List) ListItem(ListItem(K:KorePattern)) ListItem(ListItem(_:KorePattern)))
+    => lookAt(R, lookIn(Fa, M, K))'''
+
+[[mutation]]
+id = "c22-map-remove-keeps-key"
+misunderstanding = "M[K <- undef] is read as the pair of key K alone, the pair named rather than the pairs left, against kk:c22-map-hooks (4): the operation removes \"a key/value pair from a map via its key\" (domains.md:295-296), so (1 |-> 2)[1 <- undef] is .Map. The edit is at rule [c22-map-remove] (kore.k section 12 (c)): the pairs whose key is K selected (qSelect at true) in place of those whose key is apart from K. native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size kills it: rem(1|->2, k(1)) is empty; taken, 1|->2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, ListItem(K)), .List)'''
+  replace = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, true, M, ListItem(K)), .List)'''
+
+[[mutation]]
+id = "c22-map-size-counts-items"
+misunderstanding = "size(M) is read as the number of items M holds, a key and a value for each pair, against kk:c22-map-hooks (5): size is \"the number of key/value pairs in a map\" (domains.md:370), so size(1 |-> 2) is 1. The edit is at rule [c22-map-size] (kore.k section 12 (c)): twice the number of pairs. native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size kills it: sz(1|->2) is 1; taken, 2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c22-map-size]: queryVal("MAP.size", _, _, R:KoreSort, ListItem(M:List)) => vals(ListItem(intDv(R, size(M)::Int)))'''
+  replace = '''rule [c22-map-size]: queryVal("MAP.size", _, _, R:KoreSort, ListItem(M:List)) => vals(ListItem(intDv(R, 2 *Int size(M)::Int)))'''
+
+[[mutation]]
+id = "c22-map-update-first-wins"
+misunderstanding = "M[K <- V] keeps M's value at a key M binds, inserting K |-> V only where K is no key of M, against kk:c22-map-hooks (3): the operation inserts the pair (domains.md:286-287) and one key has at most one value (domains.md:223-225; kk:t34-collection-values (1)), so (1 |-> 2)[1 <- 7] is 1 |-> 7. The edit is at rule [c22-map-update] (kore.k section 12 (c)): M's pairs, then K |-> V where its key is apart from each of M's keys, as c1-map-update-all-first-wins reads updateMap. native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size kills it: upd(1|->2, k(1), k(7)) is 1|->7; taken, 1|->2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, ListItem(K)), ListItem(pr(K, V)))'''
+  replace = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, ListItem(pr(K, V)), keysOf(collMap, M)), M)'''
+
+[[mutation]]
+id = "c29-set-in-nonempty"
+misunderstanding = "E in S is read as S holding an item, whatever E, against kk:c29-set-hooks (2): in computes \"whether an element is a member of a set\" (domains.md:774), so 5 in SetItem(1) is false, 5 being apart from S's one item. The edit is at rule [c29-set-in] (kore.k section 12 (c)): true at a set with an item, false at the empty set, E not tested. native/controls/c4863-kundech-set-in-size kills it: sin(k(5), el(k(1))) is false; taken, true"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c29-set-in]: queryVal("SET.in", _, Fa, R:KoreSort, ListItem(ListItem(E:KorePattern)) ListItem(S:List))
+    => inclOut(R, crossOne(Fa, E, S))'''
+  replace = '''rule [c29-set-in]: queryVal("SET.in", _, _, R:KoreSort, ListItem(ListItem(_:KorePattern)) ListItem(S:List))
+    => inclOut(R, #if S ==K .List #then kApart #else kSame #fi)'''
+
+[[mutation]]
+id = "c29-set-size-from-zero"
+misunderstanding = "size(S) is read as the index of S's last item counted from 0, as a List's indices are, one less than the number of items, against kk:c29-set-hooks (2): size is \"the number of elements (the cardinality) of a set\" (domains.md:791), so size(SetItem(1)) is 1. The edit is at rule [c29-set-size] (kore.k section 12 (c)): the number of items less one. native/controls/c4863-kundech-set-in-size kills it: sz(el(k(1))) is 1; taken, 0"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c29-set-size]: queryVal("SET.size", _, _, R:KoreSort, ListItem(S:List)) => vals(ListItem(intDv(R, size(S)::Int)))'''
+  replace = '''rule [c29-set-size]: queryVal("SET.size", _, _, R:KoreSort, ListItem(S:List)) => vals(ListItem(intDv(R, size(S)::Int -Int 1)))'''
+
 [[mutation]]
 id = "inj-same-sort-identity"
 misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. It is one rule, injWrap's rule that wraps the value, its left side written at two sort arguments: evParam reaches injWrap only through injApp, which holds at an application of two sort arguments and one argument alone, so at every other pair the rule wraps as before. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"

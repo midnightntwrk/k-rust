@@ -419,6 +419,14 @@ c1-set-difference-operands-swapped = ["collections"]
 c1-set-intersection-as-difference = ["collections"]
 c1-set-inclusion-strict-at-equal = ["collections"]
 c1-list2set-keeps-repeats = ["collections"]
+# MAPSET7: the Map and Set hooks of kk:c22-map-hooks and kk:c29-set-hooks (kore.k section 12 (c)).
+c22-map-in-keys-values = ["collections"]
+c22-map-lookup-or-default-missing-no-value = ["collections"]
+c22-map-remove-keeps-key = ["collections"]
+c22-map-size-counts-items = ["collections"]
+c22-map-update-first-wins = ["collections"]
+c29-set-in-nonempty = ["collections"]
+c29-set-size-from-zero = ["collections"]
 # MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
 # mint-division-by-zero), each -taken mutant against its default.
 t427-no-value-taken = ["defaults"]

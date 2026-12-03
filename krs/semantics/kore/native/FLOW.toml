@@ -2289,24 +2289,7 @@ name = "llvm-agrees-with-l2"
 projection = "answer"
 subjects = ["reference-k-direct", "llvm-direct"]
 
-# KUNDEC-H (2026-12-04): the Map and Set hooks the legacy cases kk:c22-map-hooks and kk:c29-set-hooks
-# rule (MAP.in_keys, lookupOrDefault, remove, size, update; SET.in, size) applied directly in a small
-# control's start. kore.k reads none of the seven (no cSigOf row, section 12), so each application
-# answers KK-WAVE0-S2-HOOK at the gate; the ends are the hooks' values by the cases' rulings.
-# `reaches` by krust 75ce2b3a34 krun (kcompile kc-0aace56c07) plus answer.ts, and kink-flow d3137a3b2b
-# --baselines-only on this flow judged both programs `waived` (reaching exactly `reaches`).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:c22-map-hooks"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "KK-WAVE0-S2-HOOK: MAP.in_keys, MAP.lookupOrDefault, MAP.remove, MAP.size and MAP.update at the library's signature on a one-pair map; c22's ruling gives each value (end.toml's argument), and kore.k reads none of the five hooks yet; closed forward by a collection slice that reads them"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4863-kundech-set-in-size/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:c29-set-hooks"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "KK-WAVE0-S2-HOOK: SET.in and SET.size at the library's signature on a one-item set; c29's ruling gives each value (end.toml's argument), and kore.k reads neither hook yet; closed forward by a collection slice that reads them"
+# MAPSET7 (2026-12-04) dropped the two KUNDEC-H waivers of c4862-kundech-map-lookup-update-remove-inkeys-size
+# (kk:c22-map-hooks) and c4863-kundech-set-in-size (kk:c29-set-hooks), KK-WAVE0-S2-HOOK: kore.k reads
+# the seven hooks (section 12 (c)), and both controls equal their ends (krust 75ce2b3a34 kcompile of
+# 0914320e02, krun, answer.ts --expect).
