@@ -216,8 +216,10 @@ const DOMAIN_EQUALITIES: [(&str, &str); 3] = [
 ///   symbol") or as `X = c(..)` under `\forall` (`AxiomError::Unexpected`); an equation the load
 ///   keeps at a constructor is read by the evaluation as the equation it is (an `assoc`, `comm`,
 ///   `idem` or `unit` tag denies the symbol's structural freeness; an `overload` makes the
-///   difference a ruled overload family's row), so no decision below rests on a free
-///   constructor's injectivity there (the refusals are pinned by whole_text's
+///   difference a ruled overload family's row; an `anywhere` equation headed by the symbol puts
+///   its terms in kk:t818-kore-anywhere-apart's congruence classes, which the separation reads as
+///   that row's ground, `ConstructorGround::AnywhereCongruence`), so no decision below rests on
+///   a free constructor's injectivity there (the refusals are pinned by whole_text's
 ///   `a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load`). No cheap check exists
 ///   here: the refused sentences never reach `loaded`.
 ///
