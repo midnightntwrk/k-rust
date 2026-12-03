@@ -1605,6 +1605,196 @@ fn conditional_value_law_holds(
         })
 }
 
+/// The value laws of hooks that hold at every argument and are of no algebraic law's form, each a
+/// fact of the operation the hook names (kk:t405-hook-attribute A) stated by the settled entry it
+/// cites; a sibling of [`HOOK_LAWS`] and [`CONDITIONAL_VALUE_LAWS`]. The table implements those
+/// entries and is no authority of its own: a hook value is read here only where an entry states it.
+///
+/// - `IO.log` and `IO.traceTerm` have the value `.K` at every argument
+///   (kk:t740-io-logtofile-trace-unit, settled, form hook-value): "#logToFile(N, V) is .K at every
+///   two strings N and V, the empty string included. #trace(I) is .K at every KItem I. #traceK(K)
+///   is .K at every K: at one item, at .K and at a sequence of several items." The writing to a
+///   file and the printing are effects, not values (t740 (2)), so the value is `.K` whatever they
+///   are. The law is read at distinct variables only: at each valuation a variable denotes an
+///   element of its sort, an argument t740 gives the value `.K`; an argument that may have no
+///   value is kk:t30-hooks-strict's point (t740 (6)), not this law's.
+/// - `c *Int K ==Int c *Int K' = K ==Int K'` for an integer literal `c` other than 0, `*Int` hooked
+///   `INT.mul` and `==Int` hooked `INT.eq`: `*Int` is the product of two integers
+///   (kk:t237-hook-eq-owed (3), domains.md:1232, settled), on the unbounded integers (t405 D), and
+///   `==Int` is their equality. The integers form an integral domain: `c k = c k'` gives
+///   `c (k - k') = 0`, and with `c != 0` that gives `k - k' = 0`, so `k = k'`; conversely `k = k'`
+///   gives `c k = c k'`. So the two `==Int` have one truth value at every valuation. The product
+///   commutes (`HOOK_LAWS`), so `c` is read on either side of each product. A `c` that may be 0
+///   is no case of the law: at `c = 0` the left side is true at every `K` and `K'`.
+const HOOK_VALUE_LAWS: [HookValueLaw; 3] = [
+    HookValueLaw::new(
+        "IO.log",
+        HookValueForm::UnitValue,
+        "kk:t740-io-logtofile-trace-unit",
+    ),
+    HookValueLaw::new(
+        "IO.traceTerm",
+        HookValueForm::UnitValue,
+        "kk:t740-io-logtofile-trace-unit",
+    ),
+    HookValueLaw::new(
+        "INT.eq",
+        HookValueForm::ProductCancellation,
+        "kk:t237-hook-eq-owed",
+    ),
+];
+
+/// A row of [`HOOK_VALUE_LAWS`]: the hook of the equation's head, its law, and the entry that
+/// states it.
+struct HookValueLaw {
+    hook: &'static str,
+    form: HookValueForm,
+    entry: &'static str,
+}
+
+impl HookValueLaw {
+    const fn new(hook: &'static str, form: HookValueForm, entry: &'static str) -> Self {
+        Self { hook, form, entry }
+    }
+}
+
+/// The form of a value law of [`HOOK_VALUE_LAWS`] at a head `f`, its variables distinct element
+/// variables.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HookValueForm {
+    /// `f(X1, ..., Xn) = .K`, `f` at the library's sorts: `(S, S) : K` with `S` hooked
+    /// `STRING.String` for `IO.log`, `(KItem) : K` or `(K) : K` for `IO.traceTerm`.
+    UnitValue,
+    /// `f(c * K, c * K') = f(K, K')`, `f` at `(S, S) : B`, `*` hooked `INT.mul` at `(S, S) : S`,
+    /// `S` hooked `INT.Int`, `c` one integer literal other than 0 in both products, on either side.
+    ProductCancellation,
+}
+
+/// The entry stating the law, where the simplification equation `left = right` is one of the
+/// value laws of [`HOOK_VALUE_LAWS`] at its head's hook. Each holds at every valuation of its
+/// variables, so the equation is true of the hooks' values whatever its `requires` narrows, and
+/// adds nothing.
+fn hook_value_law_holds(
+    loaded: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<&'static str> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = left.kind()
+    else {
+        return None;
+    };
+    if !symbol.sort_variables.is_empty() {
+        return None;
+    }
+    let hook = symbol.attributes.hook.as_deref()?;
+    let sort_hook = |sort: &k_rust_backend::term::Sort| match sort.node() {
+        SortNode::Application { name, .. } => loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref()),
+        SortNode::Variable(_) => None,
+    };
+    let sort_named = |sort: &k_rust_backend::term::Sort, wanted: &str| matches!(sort.node(), SortNode::Application { name, .. } if &**name == wanted);
+    let variable = |term: &Term| match term.kind() {
+        TermKind::Variable(variable)
+            if variable.kind == k_rust_backend::term::VariableKind::Element =>
+        {
+            Some(variable.clone())
+        }
+        _ => None,
+    };
+    let distinct_variables = |terms: &[Term]| {
+        let variables: Option<Vec<_>> = terms.iter().map(variable).collect();
+        variables.is_some_and(|variables| {
+            variables
+                .iter()
+                .enumerate()
+                .all(|(at, one)| variables[..at].iter().all(|other| other != one))
+        })
+    };
+    let law = HOOK_VALUE_LAWS.iter().find(|law| law.hook == hook)?;
+    let holds = match law.form {
+        HookValueForm::UnitValue => {
+            let result = symbol.result_sort;
+            let at_library_sorts = sort_named(&result, "SortK")
+                && match hook {
+                    "IO.log" => {
+                        symbol.argument_sorts.len() == 2
+                            && symbol
+                                .argument_sorts
+                                .iter()
+                                .all(|sort| sort_hook(sort) == Some("STRING.String"))
+                    }
+                    _ => {
+                        matches!(symbol.argument_sorts.as_slice(), [only]
+                            if *only == result || sort_named(only, "SortKItem"))
+                    }
+                };
+            let unit = matches!(right.kind(), TermKind::Application {
+                    symbol: unit, arguments: none, ..
+                } if &*unit.name == "dotk" && none.is_empty() && unit.result_sort == result);
+            at_library_sorts && unit && distinct_variables(arguments)
+        }
+        HookValueForm::ProductCancellation => {
+            let [first, second] = arguments.as_slice() else {
+                return None;
+            };
+            let [domain, domain_again] = symbol.argument_sorts.as_slice() else {
+                return None;
+            };
+            if domain != domain_again || sort_hook(domain) != Some("INT.Int") {
+                return None;
+            }
+            let domain = *domain;
+            // The literal and the variable of a product `c * K` or `K * c`.
+            let product = |term: &Term| {
+                let TermKind::Application {
+                    symbol: times,
+                    arguments,
+                    ..
+                } = term.kind()
+                else {
+                    return None;
+                };
+                if times.attributes.hook.as_deref() != Some("INT.mul")
+                    || !times.sort_variables.is_empty()
+                    || times.argument_sorts.as_slice() != [domain, domain]
+                    || times.result_sort != domain
+                {
+                    return None;
+                }
+                let literal = |term: &Term| match term.kind() {
+                    TermKind::DomainValue { sort, value } if *sort == domain => {
+                        value.as_utf8().ok().and_then(never_paired::integer)
+                    }
+                    _ => None,
+                };
+                match arguments.as_slice() {
+                    [factor, operand] | [operand, factor] if literal(factor).is_some() => {
+                        Some((literal(factor)?, operand.clone()))
+                    }
+                    _ => None,
+                }
+            };
+            let (Some((c, k)), Some((c_again, k_again))) = (product(first), product(second)) else {
+                return None;
+            };
+            let cancelled = matches!(right.kind(), TermKind::Application {
+                    symbol: equal, arguments, ..
+                } if equal.name == symbol.name
+                    && (arguments.as_slice() == [k.clone(), k_again.clone()]
+                        || arguments.as_slice() == [k_again.clone(), k.clone()]));
+            c == c_again
+                && c != num_bigint::BigInt::default()
+                && distinct_variables(&[k.clone(), k_again.clone()])
+                && cancelled
+        }
+    };
+    holds.then_some(law.entry)
+}
+
 /// The value every model gives the ground `term`: the evaluation's result where it reaches a
 /// domain value by the text's equations and hooks and applies no claim
 /// ([`BackendDefinition::ground_evaluation`]). Each step it took is then an axiom of the text or

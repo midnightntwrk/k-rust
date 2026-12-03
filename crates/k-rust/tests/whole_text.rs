@@ -1441,6 +1441,81 @@ module KEQTWINS
     )
 }
 
+/// `lf` hooked `IO.log` at `(String, String) : K`, `tr` and `tk` hooked `IO.traceTerm` at
+/// `(KItem) : K` and `(K) : K`, `ls` hooked `IO.logString` at `(String) : K`, and `mul` hooked
+/// `INT.mul`, for the value laws at every argument below.
+const VALUE_AT_EVERY_ARGUMENT_HOOKS: &str = r#"  hooked-symbol Lbllf{}(SortString{}, SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.log")]
+  hooked-symbol Lbltr{}(SortKItem{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm")]
+  hooked-symbol Lbltk{}(SortK{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm")]
+  hooked-symbol Lblls{}(SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString")]
+  hooked-symbol Lblmul{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), functional{}(), hook{}("INT.mul")]
+"#;
+
+/// `#logToFile(N, V) = .K`, `#trace(I) = .K` and `#traceK(K) = .K` at symbolic arguments are
+/// decided true by the value kk:t740-io-logtofile-trace-unit states of `IO.log` and
+/// `IO.traceTerm`, `.K` at every argument: none is found. The cause: the same sentence at `ls`,
+/// hooked `IO.logString`, whose value no settled entry states (kk:t524-io-log-string), is still
+/// found, and it alone is.
+#[test]
+fn the_io_log_and_trace_hooks_are_dot_k_at_every_argument() {
+    let unit = |left: &str| simplification("SortK{}", left, "dotk{}()");
+    let extra = [
+        VALUE_AT_EVERY_ARGUMENT_HOOKS.to_owned(),
+        unit("Lbllf{}(VarN:SortString{}, VarV:SortString{})"),
+        unit("Lbltr{}(VarI:SortKItem{})"),
+        unit("Lbltk{}(VarK:SortK{})"),
+        unit("Lblls{}(VarS:SortString{})"),
+    ]
+    .concat();
+    let (never_paired, decided_false) = keq_found(&keq_text(true, &extra));
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblls, hooked IO.logString"),
+        "{never_paired:?}"
+    );
+}
+
+/// `2 *Int K ==Int K' *Int 2 = K ==Int K'` is decided true by the cancellation law of the product
+/// of integers by a factor other than 0 (kk:t237-hook-eq-owed (3): `*Int` is the product; the
+/// integers form an integral domain): it is not found. The cause: the same sentence with a
+/// variable factor `C`, which may be 0, where `0 *Int K ==Int 0 *Int K'` is true at every `K` and
+/// `K'`, is no case of the law. Under a requires that admits `C = 0` (`C ==Int C`) it is still
+/// found, and it alone is; with no requires it is decided false (kk:t340-hook-eq-values: at
+/// `C = 0`, `K = 1`, `K' = 0` the left side is true and the right false), and it alone is.
+#[test]
+fn a_product_by_a_nonzero_literal_cancels_under_int_equality() {
+    let left = |factor: &str| {
+        format!(
+            "Lbleqint{{}}(Lblmul{{}}({factor}, VarK:SortInt{{}}), Lblmul{{}}(VarL:SortInt{{}}, {factor}))"
+        )
+    };
+    let right = "Lbleqint{}(VarK:SortInt{}, VarL:SortInt{})";
+    let admitting_zero = format!(
+        "  axiom{{R}} \\implies{{R}} (\\equals{{SortBool{{}}, R}} (Lbleqint{{}}(VarC:SortInt{{}}, VarC:SortInt{{}}), \\dv{{SortBool{{}}}}(\"true\")), \\equals{{SortBool{{}}, R}} ({}, \\and{{SortBool{{}}}} ({right}, \\top{{SortBool{{}}}}()))) [simplification{{}}()]\n",
+        left("VarC:SortInt{}")
+    );
+    let found = |sentences: &[String]| {
+        keq_found(&keq_text(
+            true,
+            &[VALUE_AT_EVERY_ARGUMENT_HOOKS.to_owned(), sentences.concat()].concat(),
+        ))
+    };
+    let literal = simplification("SortBool{}", &left(r#"\dv{SortInt{}}("2")"#), right);
+    let (never_paired, decided_false) = found(&[literal.clone(), admitting_zero]);
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lbleqint, hooked INT.eq"),
+        "{never_paired:?}"
+    );
+    let unconditional = simplification("SortBool{}", &left("VarC:SortInt{}"), right);
+    let (never_paired, decided_false) = found(&[literal, unconditional]);
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert_eq!(decided_false.len(), 1, "{decided_false:?}");
+    assert!(decided_false[0].contains("Lbleqint"), "{decided_false:?}");
+}
+
 /// `kseq(inj{S, KItem}(X), dotk) ==K kseq(inj{S, KItem}(Y), dotk) = X ==S Y`, kore.k's lemma at
 /// `S` one of `Int`, `String` and `Bool`, with `==S` the hooked symbol `equality`.
 fn keq_twin(sort: &str, equality: &str) -> String {
