@@ -7961,19 +7961,24 @@ mod set_overlap_readings {
     /// under `dedup` `R` may also hold the element `X` took, so those two are all the solutions
     /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule.
     /// The contrasts: `one-i`'s `oneI({X})` against `oneI({1})` has the one solution in every
-    /// reading, but its subject `{1}` is a set of `isetItem`, whose element symbol no sentence
-    /// gives one value, so the set's value, and with it the step, rests on `hook-carries` of the
-    /// same point (kk:t207-hook-result-sort; a8 Q50): a default-mode run takes and records it,
-    /// and a strict run stops at `one-i` naming the point, the set's `\ceil` left opaque being
-    /// what the step lacks (`definedness::ask_element_value_at_step`); `drop-k`, the frame rule
-    /// at the library's Set, gives the two successors in every mode, taking no reading of the
-    /// point (kk:t35-set-concat-overlap).
+    /// reading. Its subject `{1}` is a set of `isetItem`, whose element symbol no sentence gives
+    /// one value, so the set's value rests on `hook-carries` of the same point
+    /// (kk:t207-hook-result-sort; a8 Q50): a default-mode run takes and records it. A strict run
+    /// leaves the set's `\ceil` opaque, but that is the start's own definedness, which the run
+    /// carries (`UndefinedInitialInstances`); the step consumes a subterm of its subject, so the
+    /// condition it states is implied by the carried one and adds nothing in any reading
+    /// (`definedness::element_value_implied`; a8 Q62). So `one-i` applies in both modes, and
+    /// what distinguishes it from `drop-i` is the cause: `drop-i`'s set of solutions differs
+    /// between the point's readings, `one-i`'s does not. `drop-k`, the frame rule at the
+    /// library's Set, gives the two successors in every mode, taking no reading of the point
+    /// (kk:t35-set-concat-overlap).
     ///
     /// Each successor is an end the step wrote (`builtI(..)`, `got(..)`, `builtK(..)`), a
     /// constructor no sentence gives one value, so its claim rests on its count (T400-END,
     /// re-recorded): a default-mode run records [`END_COUNT`](super::END_COUNT) there, and a
-    /// strict run whose step took no reading of the point (`drop-k`'s) reaches the end and stops
-    /// there, at the count, naming the rule that wrote it, not at hook-at-declared-sort.
+    /// strict run whose step took no reading of the point (`one-i`'s, `drop-k`'s) reaches the
+    /// end and stops there, at the count, naming the rule that wrote it, not at
+    /// hook-at-declared-sort.
     #[test]
     fn a_set_pattern_with_a_frame_beside_an_element_is_the_point() {
         let definition = definition();
@@ -8001,13 +8006,27 @@ mod set_overlap_readings {
         assert_eq!(run(&definition, &initial, ReadingMode::Default), read);
 
         let single = format!("oneI{{}}(isetItem{{}}({}))", int(1));
+        // The strict leaf carries the start's opaque condition, which its path names.
+        let opaque = Predicate::Ceil(internal_term(
+            &definition,
+            &format!("isetItem{{}}({})", int(1)),
+        ));
+        let strict = executed(&definition, &single, ReadingMode::Strict);
+        assert!(strict.leaves.iter().all(|leaf| leaf.diagnostics.contains(
+            &k_rust_backend::diagnostic::BackendDiagnostic::UndefinedInitialInstances {
+                definedness: vec![opaque.clone()],
+            }
+        )));
         assert_eq!(
-            run(&definition, &single, ReadingMode::Strict),
+            leaves(&strict),
             [(
-                printed(&definition, &single),
+                printed(&definition, &format!("got{{}}({})", int(1))),
+                vec![format!("{opaque:?}")],
                 vec![],
-                vec![],
-                Some(("one-i".to_owned(), POINT.into()))
+                Some((
+                    "one-i".to_owned(),
+                    OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()
+                ))
             )]
         );
         assert_eq!(
@@ -8543,23 +8562,38 @@ mod set_overlap_readings {
         let [entry] = found.undecided.as_slice() else {
             panic!("one undecided state");
         };
+        // The state's existence rests on `hook-carries` before its count (a8 Q60): a strict
+        // match takes no reading of it, so the state is not shown to exist (re-recorded; was
+        // `undecided-match` while the set's value claim leaked into strict work).
         assert_eq!(
             (entry.reason, entry.count, entry.first.depth),
-            (UndecidedMatchReason::UndecidedMatch, 1, 1)
+            (UndecidedMatchReason::NotCeilFree, 1, 1)
         );
         assert_eq!(entry.first.readings, []);
 
-        // The contrast: the start owes nothing, so it reaches under no reading in both modes.
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let (result, found) = run(&dropped, 0, mode);
-            assert_eq!(
-                leaves(&result),
-                [(printed(&definition, &dropped), vec![], vec![], None)],
-                "{mode:?}"
-            );
-            assert_eq!((found.matched, found.refuted), (1, 0), "{mode:?}");
-            assert_eq!(reach_readings(&found), [], "{mode:?}");
-        }
+        // The contrast: the start owes no count. A default run reaches it under `hook-carries`
+        // alone, without the count; a strict run's leaf carries no stop, and its match is left
+        // `not-ceil-free` by the set alone.
+        let (result, found) = run(&dropped, 0, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(printed(&definition, &dropped), vec![], vec![CARRIES], None)]
+        );
+        assert_eq!((found.matched, found.refuted), (1, 0));
+        assert_eq!(reach_readings(&found), [CARRIES]);
+        let (result, found) = run(&dropped, 0, ReadingMode::Strict);
+        assert_eq!(
+            leaves(&result),
+            [(printed(&definition, &dropped), vec![], vec![], None)]
+        );
+        assert_eq!((found.matched, found.refuted), (1, 0));
+        let [entry] = found.undecided.as_slice() else {
+            panic!("one undecided state");
+        };
+        assert_eq!(
+            (entry.reason, entry.count, entry.first.depth),
+            (UndecidedMatchReason::NotCeilFree, 1, 0)
+        );
     }
 
     /// [`FROM_END`]'s path from `holdI({1, 2, 3}, .List)` through `hold` to `dropI({1, 2, 3})`,
@@ -8762,36 +8796,42 @@ mod set_overlap_readings {
                 open: Some(IndeterminateReason::OpenPoint { points, .. })
             } if points == open
         ));
+        // The start's existence rests on `hook-carries` (a8 Q60): a strict run's chain takes no
+        // reading of it, so the first step is left `not-ceil-free` at the start and no partial
+        // reaches the end (re-recorded; was `undecided-match` at the last step while the set's
+        // value claim leaked into strict work).
         assert!(found.first_clean_completion.is_none() && found.first_dirty_completion.is_none());
         let [entry] = found.undecided.as_slice() else {
             panic!("one undecided part: {found:?}");
         };
         assert_eq!(
             (entry.part, entry.reason, entry.count, entry.first.depth),
-            (
-                ChainPart::Step(1),
-                UndecidedMatchReason::UndecidedMatch,
-                1,
-                1
-            )
+            (ChainPart::Step(0), UndecidedMatchReason::NotCeilFree, 1, 0)
         );
         assert_eq!(entry.first.readings, []);
-        assert_eq!(
-            entry.bindings,
-            [(shared.clone(), internal_term(&definition, &set))]
-        );
+        assert_eq!(entry.bindings, []);
 
-        // The contrast: the start owes nothing, so the chain completes there under no reading in
-        // both modes.
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let (result, found) = run(&dropped, dropping, 0, mode);
-            assert_eq!(
-                leaves(&result),
-                [(printed(&definition, &dropped), vec![], vec![], None)],
-                "{mode:?}"
-            );
-            assert_eq!(witness(&found), (vec![0, 0], vec![]), "{mode:?}");
-        }
+        // The contrast: the start owes no count. A default run's chain completes there under
+        // `hook-carries` alone, which its states' existence took; a strict run's leaf carries no
+        // stop, and its first step is left `not-ceil-free` by the set alone.
+        let (result, found) = run(&dropped, dropping, 0, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(printed(&definition, &dropped), vec![], vec![CARRIES], None)]
+        );
+        assert_eq!(witness(&found), (vec![0, 0], vec![CARRIES]));
+        let (result, found) = run(&dropped, dropping, 0, ReadingMode::Strict);
+        assert_eq!(
+            leaves(&result),
+            [(printed(&definition, &dropped), vec![], vec![], None)]
+        );
+        let [entry] = found.undecided.as_slice() else {
+            panic!("one undecided part: {found:?}");
+        };
+        assert_eq!(
+            (entry.part, entry.reason, entry.count, entry.first.depth),
+            (ChainPart::Step(0), UndecidedMatchReason::NotCeilFree, 1, 0)
+        );
     }
 
     /// The one leaf of an execution, stuck: no rule applies to it.

@@ -741,7 +741,11 @@ fn undecided_conditions(
     conditions: &[Predicate],
     undecided: IndeterminateReason,
 ) -> PhaseExit {
-    crate::definedness::ask_element_value_at_step(conditions);
+    crate::definedness::ask_element_value_at_step(
+        conditions,
+        &context.pattern.term,
+        &context.pattern.constraints,
+    );
     match refuse_uncomputed_applications(context.definition, None, conditions) {
         Err(stop) => PhaseExit::Stop(stop),
         Ok(Err(error)) => {
@@ -2305,10 +2309,27 @@ fn definedness(
             }],
         }));
     }
+    // The opaque `\ceil` of a subterm of the subject whose set's value rests on `hook-carries`
+    // (left so where that reading was withheld) is a condition the step carries already: the
+    // subject's definedness implies it (`definedness::element_value_implied`). Stated again, it
+    // would leave the attempt to the solver, which cannot read it, though it holds on every
+    // instance the step rewrites.
+    let implied = |condition: &Predicate| match condition {
+        Predicate::Ceil(term) | Predicate::Defined(term) => {
+            term.attributes().rests_on_element_value_reading()
+                && (crate::definedness::element_value_implied(
+                    term,
+                    &context.pattern.term,
+                    path_knowledge,
+                ) || crate::definedness::element_value_implied(term, &subject, path_knowledge))
+        }
+        _ => false,
+    };
     extend_unique(
         match_conditions,
         definedness_conditions.into_iter().filter(|condition| {
             predicates_truth(std::slice::from_ref(condition)) == Truth::Unknown
+                && !implied(condition)
         }),
     );
     Ok(())
