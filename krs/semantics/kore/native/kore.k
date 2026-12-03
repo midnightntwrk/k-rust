@@ -6812,10 +6812,17 @@ module KORE-NATIVE
   // applies another non-generator at S stops it too (D's values would be that symbol's).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
+                | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
+                | wtCountAdm(Set, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountAdm)]    // wtAdm's set, ..
+                | wtCountGo(Bool, Set, Map, Map, KoreSort, Set, List)        [function, total, symbol(wtCountGo)]       // S's subsorts admitted, .., the generators, the List
+                | wtCountColl(Bool, Set, Map, Map, KoreSort, List)           [function, total, symbol(wtCountColl)]     // wtNoOther's value, ..
                 | wtNoOther(Map, Map, KoreSort, Set, List, List)             [function, total, symbol(wtNoOther)]       // attributes, symbols, S, the generators, the keys, the List
+                | wtNoOtherBy(Bool, Map, Map, KoreSort, Set, KoreSymbolId, List) [function, total, symbol(wtNoOtherBy)] // D a generator or no symbol of result S, attributes, symbols, S, the generators, D, the List
                 | wtOnto(Map, Map, KoreSort, Set, KoreSymbolId, List)        [function, total, symbol(wtOnto)]
+                | wtOntoBy(Bool, Map, KoreSort, Set, KoreSymbolId, List)     [function, total, symbol(wtOntoBy)]        // D's declaration onto-shaped, symbols, S, the generators, D, the List
                 | wtPlainSym(SymDecl)                                        [function, total, symbol(wtPlainSym)]
                 | wtOntoAll(Map, KoreSort, Set, KoreSymbolId, List)          [function, total, symbol(wtOntoAll)]       // symbols, S, the generators, D, the List
+                | wtOntoOne(Bool, Map, KoreSort, Set, KoreSymbolId, KorePattern) [function, total, symbol(wtOntoOne)]   // the sentence applies D, symbols, S, the generators, D, the sentence
                 | wtOntoSen(Map, KoreSort, Set, KoreSymbolId, KorePattern)   [function, total, symbol(wtOntoSen)]
                 | wtVarArgs(KorePatterns)                                    [function, total, symbol(wtVarArgs)]
                 | wtRhs(Map, KoreSort, Set, KorePattern, KorePattern)        [function, total, symbol(wtRhs)]           // .., the left side, the right side
@@ -6829,34 +6836,59 @@ module KORE-NATIVE
                 | wtPrem(Map, KoreSort, Set, KorePattern)                    [function, total, symbol(wtPrem)]
                 | wtPremAll(Map, KoreSort, Set, List)                        [function, total, symbol(wtPremAll)]
                 | wtPremOwise(Map, KoreSort, Set, KoreId, KorePattern)       [function, total, symbol(wtPremOwise)]
+  // Guard first (WTCOST, cost only): andBool, orBool and #if take both arguments evaluated, so each
+  // walk over the List below sits behind a helper whose first argument is the cheap guard, and runs
+  // only where that guard leaves the answer open. Same value: G orBool X is true at G true, and
+  // G andBool X false at G false, for any X; every walk is total. wtCountOk is the conjunction
+  // finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in A) andBool
+  // wtNoOther(.., njGens(Ds) |Set A, ..) andBool wtCollClosed(..), A = wtAdm(the facts, the sentence),
+  // read left to right (WTCOST2): wtAdm, a function, is computed once and only past finPlainSort;
+  // the two walks over the keys only past both cheap conjuncts; wtCollClosed only past wtNoOther.
   rule wtCountOk(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
-    => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
-       andBool wtNoOther(At, Sy, S, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At), All)
-       andBool wtCollClosed(Fu, At, Sy, S, symIds(At), All)   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b; and NJCOUNT's kept hooks, below)
+    => wtCountBy(finPlainSort(At, S), facts(Fu, Di, In, At, Sy), Fu, At, Sy, S, Ds, All)
   rule wtCountOk(_, _, _) => false [owise]
+  rule wtCountBy(false, _, _, _, _, _, _, _) => false
+  rule wtCountBy(true, F:Facts, Fu:Set, At:Map, Sy:Map, S:KoreSort, Ds:KorePatterns, All:List)
+    => wtCountAdm(wtAdm(F, \or { S } ( Ds )), Fu, At, Sy, S, Ds, All)
+  rule wtCountAdm(A:Set, Fu:Set, At:Map, Sy:Map, S:KoreSort, Ds:KorePatterns, All:List)
+    => wtCountGo((notBool sortHasBelow(S) in Fu orBool admSort(S) in A), Fu, At, Sy, S, njGens(Ds) |Set A, All)
+  rule wtCountGo(false, _, _, _, _, _, _) => false
+  rule wtCountGo(true, Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, All:List)
+    => wtCountColl(wtNoOther(At, Sy, S, Gs, symIds(At), All), Fu, At, Sy, S, All)
+  rule wtCountColl(false, _, _, _, _, _) => false
+  rule wtCountColl(true, Fu:Set, At:Map, Sy:Map, S:KoreSort, All:List)
+    => wtCollClosed(Fu, At, Sy, S, symIds(At), All)   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b; and NJCOUNT's kept hooks, below)
   rule wtNoOther(_, _, _, _, .List, _) => true
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
-    => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
-        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
-        orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
-        orBool wtOnto(At, Sy, S, Gs, D, All))
+    => wtNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
+                   At, Sy, S, Gs, D, All)
        andBool wtNoOther(At, Sy, S, Gs, L, All)
     requires D in_keys(Sy)
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L, All:List) => wtNoOther(At, Sy, S, Gs, L, All) [owise]
+  rule wtNoOtherBy(true, _, _, _, _, _, _) => true
+  rule wtNoOtherBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
+    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
+        orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
+        orBool wtOnto(At, Sy, S, Gs, D, All)
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
-    => cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
-                                   orBool wtFreeOk(At, Sy, S, Gs, D))
-       andBool wtOntoAll(Sy, S, Gs, D, All)
+    => wtOntoBy(cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+                                   orBool wtFreeOk(At, Sy, S, Gs, D)),
+                Sy, S, Gs, D, All)
     requires D in_keys(Sy)
   rule wtOnto(_, _, _, _, _, _) => false [owise]
+  rule wtOntoBy(true, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List) => wtOntoAll(Sy, S, Gs, D, All)
+  rule wtOntoBy(false, _, _, _, _, _) => false
   rule wtPlainSym(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, false)) => true
   rule wtPlainSym(_) => false [owise]
   rule wtOntoAll(_, _, _, _, .List) => true
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
+    => wtOntoOne(D in symsIn(P), Sy, S, Gs, D, P) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
+    => wtOntoOne(D in symsIn(P), Sy, S, Gs, D, P) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(_) L) => wtOntoAll(Sy, S, Gs, D, L) [owise]
+  // a sentence not applying D says nothing of D's values
+  rule wtOntoOne(true, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, P:KorePattern) => wtOntoSen(Sy, S, Gs, D, P)
+  rule wtOntoOne(false, _, _, _, _, _) => true
   // D's one-value sentence, either way round
   rule wtOntoSen(_, _, _, D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D, .KoreSorts, Xs:KorePatterns) ) )) => wtVarArgs(Xs)
@@ -7045,19 +7077,24 @@ module KORE-NATIVE
   syntax Bool ::= wtFreeOk(Map, Map, KoreSort, Set, KoreSymbolId)   [function, total, symbol(wtFreeOk)]   // attributes, symbols, S, the generators, D
                 | wtIteAt(Map, Map, KoreSort, KoreSymbolId, List)    [function, total, symbol(wtIteAt)]    // attributes, symbols, S, D, the List
                 | wtIteDecl(Map, SymDecl, KoreSort)                  [function, total, symbol(wtIteDecl)]
+                | wtIteBy(Bool, Map, KoreSort, KoreSymbolId, List)   [function, total, symbol(wtIteBy)]    // D an ite at S, symbols, S, D, the List
                 | wtIteAll(Map, KoreSort, KoreSymbolId, List)        [function, total, symbol(wtIteAll)]
                 | wtIteSen(Map, KoreSort, KoreSymbolId, KorePattern) [function, total, symbol(wtIteSen)]
+                | wtIteSenBy(Bool, Map, KoreSort, KoreSymbolId, KorePattern) [function, total, symbol(wtIteSenBy)]   // the sentence applies D, ..
                 | wtIteOne(KoreSymbolId, KorePattern)                [function, total, symbol(wtIteOne)]
                 | wtAliasOff(Map, KoreSymbolId, List)                [function, total, symbol(wtAliasOff)]
+                | wtUnappliedBy(Bool, KoreSymbolId, List)            [function, total, symbol(wtUnappliedBy)]  // the guard, D, the List: the guard andBool wtUnapplied(D, the List), guard first
                 | wtIsAlias(SymDecl)                                 [function, total, symbol(wtIsAlias)]
                 | wtUnapplied(KoreSymbolId, List)                    [function, total, symbol(wtUnapplied)]
   rule [wt-nojunk-count-free]: wtFreeOk(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
     => hookIs(At, D, "FFI.free") andBool worldSym(Sy, At, D)
        andBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) orBool (#token("dotk", "KoreId") in Gs andBool dotkDecl(Sy)))
   rule [wt-nojunk-count-ite]: wtIteAt(At, Sy, S:KoreSort, D:KoreSymbolId, All:List)
-    => hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S) andBool wtIteAll(Sy, S, D, All)
+    => wtIteBy(hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S), Sy, S, D, All)
     requires D in_keys(Sy)
   rule wtIteAt(_, _, _, _, _) => false [owise]
+  rule wtIteBy(true, Sy, S:KoreSort, D:KoreSymbolId, All:List) => wtIteAll(Sy, S, D, All)
+  rule wtIteBy(false, _, _, _, _) => false
   rule wtIteDecl(At, sym(`kore'SortVars`(V:KoreId, .KoreSortVars), As:KoreSorts, R:KoreSort, H:Bool), S:KoreSort)
     => R ==K V andBool iteSig(At, sym(`kore'SortVars`(V, .KoreSortVars), As, R, H), `kore'Sorts`(S, .KoreSorts))
   rule wtIteDecl(_, _, _) => false [owise]
@@ -7065,15 +7102,19 @@ module KORE-NATIVE
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(_) L) => wtIteAll(Sy, S, D, L) [owise]
-  rule wtIteSen(Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => notBool (D in symsIn(P) andBool njInjInto(Sy, S, P)) orBool wtIteOne(D, P)
+  rule wtIteSen(Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => wtIteSenBy(D in symsIn(P), Sy, S, D, P)
+  rule wtIteSenBy(false, _, _, _, _) => true
+  rule wtIteSenBy(true, Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => notBool njInjInto(Sy, S, P) orBool wtIteOne(D, P)
   rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D, _:KoreSorts, Xs:KorePatterns) ) )) => wtVarArgs(Xs)
   rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, _:KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, T) ) )) => wtVarArgs(Xs)
   rule wtIteOne(_, _) => false [owise]
-  rule [wt-nojunk-count-alias]: wtAliasOff(Sy, D:KoreSymbolId, All:List) => wtIsAlias({Sy:Map [ D ]}:>SymDecl) andBool wtUnapplied(D, All)
+  rule [wt-nojunk-count-alias]: wtAliasOff(Sy, D:KoreSymbolId, All:List) => wtUnappliedBy(wtIsAlias({Sy:Map [ D ]}:>SymDecl), D, All)
     requires D in_keys(Sy)
   rule wtAliasOff(_, _, _) => false [owise]
+  rule wtUnappliedBy(true, D:KoreSymbolId, All:List) => wtUnapplied(D, All)
+  rule wtUnappliedBy(false, _, _) => false
   rule wtIsAlias(ali(_, _, _)) => true
   rule wtIsAlias(_) => false [owise]
   rule wtUnapplied(_, .List) => true
@@ -7148,7 +7189,9 @@ module KORE-NATIVE
   // (MUTATIONS.toml njcount-kept-dropped, njcount-kept-sentences-unasked): no such hook is admitted,
   // as before NJCOUNT; such a hook is admitted whatever sentences apply it.
   syntax Bool ::= wtCollClosed(Set, Map, Map, KoreSort, List, List)   [function, total, symbol(wtCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys, the List
+                | wtCollBy(Bool, Set, Map, Map, KoreSymbolId, KoreSort, List) [function, total, symbol(wtCollBy)] // njCollClosed at D alone, the facts' first Set, attributes, symbols, D, D's result sort, the List
                 | wtKept(Map, Map, KoreSymbolId, List)                 [function, total, symbol(wtKept)]         // attributes, symbols, D, the List
+                | wtKeptBy(Bool, KoreSymbolId, List)                   [function, total, symbol(wtKeptBy)]       // wtKeptHook at D, D, the List
                 | wtKeptHook(Map, Map, KoreSymbolId)                   [function, total, symbol(wtKeptHook)]
                 | wtItemHook(String)                                   [function, total, symbol(wtItemHook)]
                 | wtWorldFree(String)                                  [function, total, symbol(wtWorldFree)]
@@ -7156,15 +7199,22 @@ module KORE-NATIVE
                 | wtIoForm(Map, Map, KoreSort, Set, KoreSymbolId)      [function, total, symbol(wtIoForm)]      // attributes, symbols, S, the generators (njGens |Set wtAdm), D
                 | wtOneValOnly(KoreSymbolId, List)                     [function, total, symbol(wtOneValOnly)]
   rule wtCollClosed(_, _, _, _, .List, _) => true
+  // Guard first (WTCOST2, cost only; WTCOST's argument above): the List walk wtOneValOnly runs only
+  // past wtKeptHook (wtKeptBy), and per key D only past njCollClosed at D alone (wtCollBy), each guard
+  // total and List-free.
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L, All:List)
-    => (njCollClosed(Fu, At, Sy, S, ListItem(D))
-        orBool (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+    => wtCollBy(njCollClosed(Fu, At, Sy, S, ListItem(D)), Fu, At, Sy, D, resultOf({Sy:Map [ D ]}:>SymDecl), All)
        andBool wtCollClosed(Fu, At, Sy, S, L, All)
     requires D in_keys(Sy)
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L, All:List) => wtCollClosed(Fu, At, Sy, S, L, All) [owise]
-  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)
+  rule wtCollBy(true, _, _, _, _, _, _) => true
+  rule wtCollBy(false, Fu:Set, At:Map, Sy:Map, D:KoreSymbolId, R:KoreSort, All:List)
+    => wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(R) in Fu
+  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)
     requires D in_keys(Sy)
   rule wtKept(_, _, _, _) => false [owise]
+  rule wtKeptBy(true, D:KoreSymbolId, All:List) => wtOneValOnly(D, All)
+  rule wtKeptBy(false, _, _) => false
   rule wtKeptHook(At, Sy, D:KoreSymbolId)
     => (wtItemHook(hookOf(At, D)) andBool c1Sig(Sy, At, {Sy:Map [ D ]}:>SymDecl, cSigOf(hookOf(At, D))))
        orBool (wtWorldFree(hookOf(At, D)) andBool worldSym(Sy, At, D))
@@ -7742,9 +7792,9 @@ module KORE-NATIVE
     requires D in_keys(Sy)
   rule msH1Item(_, _, _, _, _, _) => false [owise]
   rule [multisort-h1-get]: msItemRow(At, Sy, All:List, Rs:Set, T:KoreSort, D:KoreSymbolId, sym(_, `kore'Sorts`(L:KoreSort, `kore'Sorts`(I:KoreSort, .KoreSorts)), R:KoreSort, _))
-    => R ==K T andBool L in Rs andBool msItemOf(At, Sy, L) ==K someSort(T)
-       andBool ((hookIs(At, D, "LIST.get") andBool domainSort(At, I, "INT.Int")) orBool (hookIs(At, D, "LIST.getMInt") andBool domainSort(At, I, "MINT.MInt")))
-       andBool wtUnapplied(D, All)
+    => wtUnappliedBy(R ==K T andBool L in Rs andBool msItemOf(At, Sy, L) ==K someSort(T)
+                     andBool ((hookIs(At, D, "LIST.get") andBool domainSort(At, I, "INT.Int")) orBool (hookIs(At, D, "LIST.getMInt") andBool domainSort(At, I, "MINT.MInt"))),
+                     D, All)
   rule msItemRow(_, _, _, _, _, _, _) => false [owise]
   // H1 into a collection sort L: LIST.update at (L, Int, K) : L, LIST.updateMInt at (L, MInt{W}, K) : L,
   // LIST.range at (L, Int, Int) : L, each with silent points (t356, t456), so unapplied; LIST.push at
@@ -7755,11 +7805,11 @@ module KORE-NATIVE
   rule msH1Coll(_, _, _, _, _) => false [owise]
   rule [multisort-h1-update]: msCollRow(At, All:List, T:KoreSort, D:KoreSymbolId, someSort(K:KoreSort),
                                          sym(_, `kore'Sorts`(L:KoreSort, `kore'Sorts`(I:KoreSort, `kore'Sorts`(K2:KoreSort, .KoreSorts))), R:KoreSort, _))
-    => R ==K T andBool L ==K T
-       andBool ((hookIs(At, D, "LIST.update") andBool domainSort(At, I, "INT.Int") andBool K2 ==K K)
-                orBool (hookIs(At, D, "LIST.updateMInt") andBool domainSort(At, I, "MINT.MInt") andBool K2 ==K K)
-                orBool (hookIs(At, D, "LIST.range") andBool domainSort(At, I, "INT.Int") andBool domainSort(At, K2, "INT.Int")))
-       andBool wtUnapplied(D, All)
+    => wtUnappliedBy(R ==K T andBool L ==K T
+                     andBool ((hookIs(At, D, "LIST.update") andBool domainSort(At, I, "INT.Int") andBool K2 ==K K)
+                              orBool (hookIs(At, D, "LIST.updateMInt") andBool domainSort(At, I, "MINT.MInt") andBool K2 ==K K)
+                              orBool (hookIs(At, D, "LIST.range") andBool domainSort(At, I, "INT.Int") andBool domainSort(At, K2, "INT.Int"))),
+                     D, All)
   rule [multisort-h1-push]: msCollRow(At, _, T:KoreSort, D:KoreSymbolId, someSort(K:KoreSort), sym(_, `kore'Sorts`(K2:KoreSort, `kore'Sorts`(L:KoreSort, .KoreSorts)), R:KoreSort, _))
     => hookIs(At, D, "LIST.push") andBool K2 ==K K andBool L ==K T andBool R ==K T
   rule msCollRow(_, _, _, _, _, _) => false [owise]
@@ -7768,9 +7818,9 @@ module KORE-NATIVE
   // in valid JSON, none elsewhere (t475 (2), (4), (6); kk:t838), re-chosen, so unapplied (the
   // condition; the round-trip check above).
   rule [multisort-h2-string2json]: msH2(facts(Fu, Di, In, At, Sy), All:List, T:KoreSort, D:KoreSymbolId)
-    => s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
-       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
-       andBool wtUnapplied(D, All)
+    => wtUnappliedBy(s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
+                     andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
+                     D, All)
   rule msH2(_, _, _, _) => false [owise]
   // the read sentences at each sort of R, of covered forms (njReadForms, with that sort's own admitted
   // injections; none at a collection sort)
