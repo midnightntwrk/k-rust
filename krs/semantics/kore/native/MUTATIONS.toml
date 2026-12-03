@@ -4609,6 +4609,14 @@ file = "kore.k"
 find = "         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))\n"
 replace = ""
 
+[[mutation]]
+id = "wholeinj-point-agrees-always"
+misunderstanding = "WHOLEINJ-PREC (k-rust-a8's ruling of 2026-12-04 on NONHOLD6): a bare equality C = f(T1..Tn), C a ground constructor term a written no-confusion names and f a function symbol with no hook, is consistent with the no-confusion sentences by its form alone, f being no constructor, so whatever f's other sentences state at T1..Tn the sentence asks nothing of the text. Against the meaning of a KORE text: the equality states that f(T1..Tn) denotes C's set at the one point it names, and f's equations hold there too, reached or not; where an equation of f applies at that point with a value written apart from C, every model would hold f(T1..Tn)'s value in two disjoint sets, and the text has none (kk:t836-written-facts-no-denotation, clause (e)). The edit makes the point check (rule wholeinj-point-at) take every point as agreeing: its no-model test never holds and its agreement test (the rest's value C, INJPRECFIX) always does, so neither its no model nor its ticket is answered. Killer: native/controls/c4545-wholeinj-point-unreached-nomodel (e: f(X0) = b where X0 is a, q: c = f(a), b and c written apart, the start d => c applying no f; end nomodel(kk:t836-written-facts-no-denotation)): the head answers nomodel(kk:t836-written-facts-no-denotation); taken, the value end c (where c is no d), a value against the no-model end. Measured before INJPRECFIX (WHOLEINJ-PREC, kink-flow d3137a3b2b run --only wholeinj-point-agrees-always --full --program c4545 at kdinjprec d6a6db1626, KRUST_GATE_Z3=system, nice 19): does-not-hold, killed by c4545. INJPRECFIX rewrote rule wholeinj-point-at (no-model test first, agreement read in the rest), so the edit is new; measured at its site (INJPRECFIX, kink-flow d3137a3b2b run --only wholeinj-point-agrees-always --full --program c4545 at kdinjprec 4b91c966b7, KRUST_GATE_Z3=system, nice 19): does-not-hold, killed by c4545 on the answer (head nomodel(kk:t836-written-facts-no-denotation); taken, done({\\and(c, \\not(d))}), c and d not being written apart in c4545)."
+[[mutation.edit]]
+file = "kore.k"
+find = "    => #if R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if U ==K vals(ListItem(C)) #then .Set\n"
+replace = "    => #if false andBool R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if true orBool U ==K vals(ListItem(C)) #then .Set\n"
+
 # --- WHOLE836: an empty equation beside a written one value, and two owise equations, at the whole text (kore.k section 5)
 
 [[mutation]]

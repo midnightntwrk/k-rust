@@ -6479,7 +6479,10 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
+       <rules> Hs:List </rules>
+       <attrs> At:Map </attrs>
+       <symbols> Sy:Map </symbols>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set wiePtOpen(Cx, St, Hs, At, Sy) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6515,6 +6518,7 @@ module KORE-NATIVE
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
+         ListItem(wholeIf(wiePtNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))     // WHOLEINJ-PREC: a point's equality against f's applying equation, t836 (e)
          .List
        )
   // The fold: each item once, in one walk of the List, as the nested chain read each operand
@@ -6819,7 +6823,9 @@ module KORE-NATIVE
   //           written no-confusion sentence: under a premise, with a variable (two valuations of one
   //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
   //           (inj(1), inj(2)) and (inj(2), inj(1)) through INT.add, which this check does not
-  //           evaluate), or with a \dv, an injection or a function symbol in a side.
+  //           evaluate), or with a \dv, an injection or a function symbol in a side (where a bare
+  //           one faces a function symbol's application at a ground point, the point check below,
+  //           WHOLEINJ-PREC, decides it instead).
   // A nomodel is answered wherever one pair gives it (wholeNoModel's union); else the ticket where
   // some pair or sentence is left open; else ("consistent") the check adds nothing and the run
   // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
@@ -6894,6 +6900,20 @@ module KORE-NATIVE
   rule wieEq(facts(Fu, Di, In, At, Sy), I, true, X:KorePattern, Y:KorePattern, wieAcc(L, V))
     => wieAcc(L ListItem(wieE(I, X, Y)) ListItem(wieE(I, Y, X)), V |Set wieOwn(facts(Fu, Di, In, At, Sy), X, Y))
     requires wieGround(Sy, At, X) andBool wieGround(Sy, At, Y)
+  // A point (WHOLEINJ-PREC, below): bare, C a ground constructor term a written no-confusion names,
+  // facing f(T1..Tn), f a function symbol with no hook and no written no-confusion, the Ti ground
+  // constructor terms. Kept with its place for the point check (wiePts, which reads the rest without
+  // it), not for the pairs (wiePairs skips it), and
+  // not open here: the point check decides it or answers the ticket.
+  rule [wholeinj-point]: wieEq(facts(Fu, Di, In, At, Sy), I:Int, true, C:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), wieAcc(L, V))
+    => wieAcc(L ListItem(wiePt(I, F, Ts, C)), V)
+    requires wieGround(Sy, At, C) andBool wieTrig(facts(Fu, Di, In, At, Sy), C)
+             andBool eqDefines(`kore'App`(F, .KoreSorts, Ts), At) andBool wieGroundAll(Sy, At, Ts)
+             andBool notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), F)
+             andBool notBool wieGround(Sy, At, `kore'App`(F, .KoreSorts, Ts))
+  // The last conjunct restates eqDefines: wieGround of an application holds only through ctorSym of
+  // its head, which requires notBool fnAttr(At, F). It is the decided form's guard negated, so the
+  // pair with that rule is refuted as written.
   // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
   rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
     => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
@@ -6950,6 +6970,126 @@ module KORE-NATIVE
   rule wieArgsApart(Di, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => wieApartW(Di, A, B) orBool wieArgsApart(Di, As, Bs)
   rule wieArgsApart(_, _, _) => false [owise]
+  // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
+  // where the written equalities and the no-confusion sentences provably agree at the points the text
+  // names; otherwise the ticket stays; INJPRECFIX, a8 Q63b of 2026-12-04: the agreement is read
+  // without the sentence judged). Before it, a bare \equals(C, f(T1..Tn)) a side of which a written
+  // no-confusion names was open by (iv).
+  // The form read (rule [wholeinj-point]): bare, C a ground constructor term (wieGround) whose head a
+  // written no-confusion names (wieTrig: where none does, (iv) never opened the sentence, and it is
+  // left as before), facing f(T1..Tn) with f a function symbol carrying no hook (eqDefines: its values
+  // are its sentences', not a hook's, kk:t405-hook-attribute (A)) and no written no-confusion
+  // (ctorConfWritten false: no injectivity or apart sentence speaks of f-terms), and T1..Tn ground
+  // constructor terms. The sentence states that f(T1..Tn) and C denote one set (introduction-to-
+  // matching-logic.tex:880-885): it is a sentence about f's value at one point, the point the text
+  // names, and section 6 reads it there as an equality that is no equation axiom (t12, 3rd bullet).
+  // "Consistent" rests on one argument (a8, INJPRECFIX): where the rest of the text implies the
+  // sentence, the sentence removes no model, so the text has a model exactly where the rest does.
+  // That question is the rest's own, which its own whole-text decisions answer, and the per-text join
+  // composes with them: a whole-text no model is the answer whatever else (wholeUnion, rule
+  // [nomodelset-whole-nomodel]), a settled no model the run meets outranks every ticket (worseEv, rule
+  // [worseev-text-nomodel-rank]), and a form left open holds only a value end at its ticket (rule
+  // [a8-wholetext-ticket]). The rest is the text without every point (wieDrop of wiePlaces: each bare sentence rule
+  // [wholeinj-point] keeps, by its place in <stated>, the place wieRead and equalitiesOf both count
+  // from 0, one per item). Without every point, not this one alone: two points each implied by a rest
+  // holding the other (two copies of c = f(a), or c = f(a) and c = g(a) read through f's and g's
+  // sentences) are not implied by the text without both, and the join would take a definition of f at
+  // a for an implied sentence. Without all of them, each point the rest implies follows from
+  // sentences none of which is a point, so the text and the rest have the same models.
+  // The implication is read by the run's evaluator at the point, ev(f(T1..Tn)), in the rest's own
+  // context (wieRestCx: ctxOf and convCtx over <stated> less the points, as groundChecked builds the
+  // text's). There no reader holds a point: not f's equalities (bareEquality's addEquality holds the
+  // sentence under f alone, C applying no function symbol, and ctorEquality holds none, f(T1..Tn)
+  // being no constructor term and C no \dv), not the forced equalities the matcher reads (fcWritten
+  // takes a bare ground equality of plain terms, which a point is; rule forcedeq-meet), not the facts.
+  // Two conditions make ev's value a consequence of the rest:
+  //   (1) ev applies an equation only under its conditions: its premise shown at the valuation the
+  //       match gives (jdgEq: eqHolds only where the premise judges true; addLv keeps only those), no
+  //       smaller-numbered sibling taking the instance and an owise one only where every other fails
+  //       (walk, levelDone: the least number with a member, every equation of it judged, a premise
+  //       with no verdict a stop, jStop), and no application repeated on the path (applyBy: an
+  //       application already on the stack is a stop, ticketCycle). Priority alone never gives a
+  //       value: a member is an equation whose premise holds. The equalities read beside the
+  //       equations are judged the same way and must agree with them (equalities, against). So where
+  //       ev gives vals(C), f(T1..Tn) denotes C's set in every model of the rest.
+  //   (2) No circularity: the derivation never reads a point (none is in the rest's context), and
+  //       every sentence it does read has its own whole-text decision (the other checks of
+  //       wholeNoModel, and the run's own judgement where it applies the sentence's symbols).
+  //       That coverage of the non-point sentences is inherited from the whole-text checks, not
+  //       given here: a point implied by a non-point sentence (c = f(a) beside f(a) = c) is
+  //       consistent, since the whole text has a model iff the rest does, and the rest's own
+  //       satisfiability is the question the run's answer already depends on, point or not
+  //       (k-rust-a8 Q63b). The rest's one named gap, a function symbol's own sentences whose values
+  //       meet at unreached points, is global and is closed by FNMEET, not by this rule.
+  //   The rest's context lacks the start's free-premise reading (freePremCx), which only moves
+  //   sentences out of the unread list (cxSens); without it more sentences stay unread, which the
+  //   gates that read that list (offSyms, ctorOffApplies, unreadBearsOn) take as sentences that may
+  //   bear, answering their ticket. The attributes are the text's (section 1's one-time readings over
+  //   every sentence); none of their keys names a sentence by its place, so leaving the points out
+  //   shifts nothing they hold: gr2Key holds sentences by pattern (and no point, which has no
+  //   injection side), dvNamedKey symbols, of which a point's mention only narrows the Set,
+  //   mintLitsKey, cellsKey, subPairsKey and attrIdx no sentence's place.
+  // The verdicts (rule [wholeinj-point-at]):
+  //   - nomodel, where the evaluator in the text's own context, which reads every sentence, the point
+  //     among them, decides the point has none by t836's clause (e) (evNoModelAt of
+  //     writtenFactsNoDen: an applying equation against this equality, their values apart by the
+  //     facts, sameSets and the matcher's apart, not by a mere difference of terms; rule
+  //     [t836-equality-against-equations]): every model would hold f(T1..Tn)'s value in two
+  //     disjoint sets, so the text has none, reached or not (native/controls/
+  //     c4545-wholeinj-point-unreached-nomodel: e applies at a with b, q states c, b and c written
+  //     apart, and the start never applies f). This reading is not circular: the sentence is one
+  //     premise of a contradiction, not its own support. Read first: it is a claim about the text,
+  //     which the join lets outrank every other end.
+  //   - consistent, where the rest's evaluator gives exactly the one value C (the same term, ==K).
+  //     No model of the rest is built here, so a decided-form side (a written equality of two
+  //     constructor terms) bears nothing on it: the pairs judge that side (wiePairs).
+  //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, as (iv)): a value other than C, no value, a
+  //     fork on a reading, a stop, or a no model of no named entry.
+  // Rejected: the sole definition. Where every other sentence of f is silent at T1..Tn, the point
+  // would define f there afresh; that needs a model of the rest in which f's value at T1..Tn can be
+  // reset to C's element. A syntactic test of silence does not give one (another sentence may bear on
+  // f(T1..Tn) through another function, an injectivity, a no-junk sentence or a carrier bound), and
+  // the join gives some model of the rest, not a free one. So native/controls/c23-bare-equals-value
+  // (q: c = f(a), beside e: f(X0) = b where X0 is b, and the constants' apart sentences), whose rest
+  // gives f(a) no value, keeps KK-WHOLETEXT-INJ-EQ-UNDECIDED (FLOW.toml's waiver, NONHOLD6).
+  // "Consistent" lifts no site guard: where the run applies f at T1..Tn it judges the point there as
+  // before. The check is its own List item (wiePtNoModel, beside injEqNoModel) and its own open reader
+  // (wiePtOpen at rule [nomodelset-whole-model]); the point leaves the pairs' verdicts as they were
+  // where it does not apply. Mutation wholeinj-point-agrees-always takes every point as agreeing
+  // (neither its no model nor its ticket): c4545 then answers the value c against its no model.
+  syntax WiePt  ::= wiePt(Int, KoreSymbolId, KorePatterns, KorePattern) [symbol(wiePt)]   // the place in <stated>, f, T1..Tn, C
+  syntax Set    ::= wiePtVerdicts(Ctx, List, List, Map, Map)       [function, total, symbol(wiePtVerdicts)]   // the context, the stated List, the rules, attributes, symbols
+                  | wiePtsOf(Ctx, List, List, Map, Map, WieAcc)    [function, total, symbol(wiePtsOf)]
+                  | wiePtsBy(Bool, Ctx, List, List, Map, Map, List) [function, total, symbol(wiePtsBy)]   // some point, ..
+                  | wiePts(Ctx, Ctx, List)                         [function, total, symbol(wiePts)]   // the text's context, the rest's, the sides and points
+                  | wiePtAt(EvRes, EvRes, KorePattern)             [function, total, symbol(wiePtAt)]   // the value at the point in the text, in the rest, C
+                  | wiePtOpen(Ctx, List, List, Map, Map)           [function, total, symbol(wiePtOpen)]
+                  | wiePlaces(List)                                [function, total, symbol(wiePlaces)]
+  syntax Bool   ::= wiePtNoModel(Ctx, List, List, Map, Map)        [function, total, symbol(wiePtNoModel)]
+  syntax Ctx    ::= wieRestCx(List, List, Map, Map)                [function, total, symbol(wieRestCx)]   // the stated List less the points, the rules, attributes, symbols
+  syntax List   ::= wieDrop(List, Set, Int)                        [function, total, symbol(wieDrop)]     // the stated List, the points' places, the next place
+  rule wiePtNoModel(Cx, St, Hs, At, Sy) => wieNm in wiePtVerdicts(Cx, St, Hs, At, Sy)
+  rule wiePtOpen(Cx, St, Hs, At, Sy) => #if wieUnd in wiePtVerdicts(Cx, St, Hs, At, Sy) #then SetItem(ticketWtInjEq()) #else .Set #fi
+  rule wiePtVerdicts(Cx, St, Hs, At, Sy) => wiePtsOf(Cx, St, Hs, At, Sy, wieRead(cxFa(Cx), St, 0, wieAcc(.List, .Set)))
+  rule wiePtsOf(Cx, St, Hs, At, Sy, wieAcc(L, _)) => wiePtsBy(wiePlaces(L) =/=K .Set, Cx, St, Hs, At, Sy, L)
+  rule wiePtsOf(_, _, _, _, _, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
+  // Dispatch by rule: the rest's context is built only where the text names a point.
+  rule wiePtsBy(false, _, _, _, _, _, _) => .Set
+  rule wiePtsBy(true, Cx, St, Hs, At, Sy, L) => wiePts(Cx, wieRestCx(wieDrop(St, wiePlaces(L), 0), Hs, At, Sy), L)
+  rule wieRestCx(St, Hs, At, Sy) => convCtx(ctxOf(St, At, Sy), St Hs)
+  rule wieDrop(.List, _, _) => .List
+  rule wieDrop(ListItem(X:KItem) L, Ps, I) => #if I in Ps #then wieDrop(L, Ps, I +Int 1) #else ListItem(X) wieDrop(L, Ps, I +Int 1) #fi
+  rule wiePlaces(.List) => .Set
+  rule wiePlaces(ListItem(wiePt(I:Int, _, _, _)) L) => SetItem(I) |Set wiePlaces(L)
+  rule wiePlaces(ListItem(_) L) => wiePlaces(L) [owise]
+  rule wiePts(_, _, .List) => .Set
+  rule wiePts(Cx, Rx, ListItem(wiePt(_, F:KoreSymbolId, Ts:KorePatterns, C:KorePattern)) L)
+    => wiePtAt(ev(Cx, .Map, .List, .Map, `kore'App`(F, .KoreSorts, Ts)), ev(Rx, .Map, .List, .Map, `kore'App`(F, .KoreSorts, Ts)), C) |Set wiePts(Cx, Rx, L)
+  rule wiePts(Cx, Rx, ListItem(_) L) => wiePts(Cx, Rx, L) [owise]
+  rule [wholeinj-point-at]: wiePtAt(R:EvRes, U:EvRes, C:KorePattern)
+    => #if R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)
+       #else #if U ==K vals(ListItem(C)) #then .Set
+       #else SetItem(wieUnd) #fi #fi
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a

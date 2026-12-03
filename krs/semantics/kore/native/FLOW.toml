@@ -671,7 +671,12 @@ reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text,
 # is that land's, and these supply them. `reaches` by krust 75ce2b3a34 krun of main 0aace56c07's
 # kore.k (desk-kc) read by answer.ts --expect. WHOLEINJ-PREC is to decide "consistent" where the
 # written equalities and the no-confusion axioms provably agree at the points the text names, and
-# bring the values back unwaived.
+# bring the values back unwaived. WHOLEINJ-PREC's point check (kore.k section 5, wiePtNoModel and
+# wiePtOpen) decides a point consistent only where the rest of the text, the points left out, gives
+# the point's value (INJPRECFIX, a8 Q63b of 2026-12-04). c23's rest gives f(a) no value (e is silent
+# at a), and a sole definition is no implied sentence, so c23 keeps its waiver: the point check of
+# bb66ce3cfb judged q by an evaluation that read q itself and answered {c}, which dropped the waiver
+# in error. The four t332 texts, c23 and c10 stay waived.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
@@ -710,7 +715,7 @@ program = "native/controls/c23-bare-equals-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t12-eq-priority-owise"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; closed forward by WHOLEINJ-PREC"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; WHOLEINJ-PREC's point check (a8 Q63b) decides a point only where the rest of the text implies it, and here the rest gives f(a) no value (e is silent at a; q is the sole definition), so the ticket stays"
 
 [[waiver]]
 check = "expectation"
