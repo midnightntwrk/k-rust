@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4202-audit9-t448-replaceat-empty-stands (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (AUDIT9, 2026-12-01); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4202-AUDIT9-T448-REPLACEAT-EMPTY-STANDS"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+for that constant; i2b and rat declared with the hooks BYTES.int2bytes and BYTES.replaceAt at the
+sorts K's text states them at, rat function{}() and no total{}(); constants go and c of one Bytes
+argument; the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the
+no-junk axioms of S and E; and the one rewrite axiom go => c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE))).
+The run starts at go. It is c821-kddefcite-t448-replaceat-empty-below's replaceAt without c821's second
+rule c(X) => d: c holds the value as it is and nothing reads it.
+The value of rat(..). dest is two zero bytes and src no bytes (kk:t180-int2bytes-length (2)). replaceAt
+of an empty src at index -1, below 0: kk:t448-replaceat-empty-off-range's point, which the registry
+row replaceat-empty-off-range decides at its default description. The value is dest with the N bytes
+starting at the index replaced by src's (domains.md:2143-2144), and the #False sentence (2146-2147) is
+about those replaced positions. src has no byte, so there is no replaced position, none lies outside
+dest, and nothing is replaced: rat(..) is dest, two zero bytes, one element.
+The end. go steps to c(dest), which no rule rewrites (kk:t06-final-configuration): {c([0, 0])}.
+What this control tells. Under t448's rest the two sentences are read as conflicting and the text
+states nothing of rat(..), a residual of unknown definedness; c holds it and nothing reads it, so under
+kk:t03-applied-rule-blocks's decided default applied-blocks the final is c of the residual application
+itself, {c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE)))} (SCHEMA.md 2.3), a value by meaning that differs from
+the default's. At c821 the residual is dropped by c(X) => d and the end there is conditioned on its
+definedness (kore.k answers KK-EQ-SILENT); here it stands. The end is c821's form: under the
+registry's decided reading of the point.
+'''
+
+[[end]]
+defaults = { replaceat-empty-off-range = "description" }
+finals = ['''Lblc{}(\dv{SortB{}}("\x00\x00"))''']

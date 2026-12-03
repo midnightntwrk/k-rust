@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control
+# c4257-h2none6-t36-map-concat-shared-written-one-value (README.md, "Controls"): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand (lane H2NONE6,
+# c62-c1-map-concat-shared's text with concat's one-value sentence written, in the stated form of
+# c4110-chrrec-t174-chr-written-one-value); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4257-H2NONE6-T36-MAP-CONCAT-SHARED-WRITTEN-ONE-VALUE"
+argument = '''
+Unmarked (KK-KSHAPE), as c62-c1-map-concat-shared's frame is: the argument reads the text's one written
+axiom, concat's one-value sentence, and no constructor's marks or kompile axioms.
+The text: c62-c1-map-concat-shared's (KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"),
+its element symbol elem declared at (KItem, KItem); unit, elem, concat and lookup by their MAP hooks at
+the library's signature, concat with function{}() and no total{}(), as K's text declares _Map_; a
+constant c of one argument at KItem; no rewrite axiom), and one axiom more: concat's one-value sentence,
+\exists Val. Val = concat(K0, K1) at every two arguments (introduction-to-matching-logic.tex:960-964:
+concat(m, n) is exactly one element of M at every m and n). The start is c(lookup(concat(elem(1, 2),
+elem(1, 3)), 1)). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)); the signatures pass
+its [ruling.kore] (2)'s test as in c60-c1-map-lookup-present, and \dv{KItem}("1"), ("2") and ("3") are
+the integers 1, 2 and 3, one element each (its [ruling.kore] (3)).
+elem(1, 2) and elem(1, 3) are the maps of the pairs 1 |-> 2 and 1 |-> 3 (kk:t34-collection-values;
+elem is total and functional, each a value). Two written facts about concat of them. (1) The hook:
+concat is MAP.concat (kk:t405-hook-attribute [ruling] (A)), and where K's text states the operation has
+no value, the production has none there (its (B)). K's text states that the result is #False if the
+maps have keys in common (domains.md:227-229; kk:t36-map-concat, settled: its point (1 |-> 2) (1 |-> 3)
+is no value, [ruling.kore] (2) at K = 1, A = B = .Map). So concat(elem(1, 2), elem(1, 3)) is the empty
+set. (2) The written one-value sentence at these arguments: it is exactly one element of M.
+No subset of M's carrier is both empty and one element, so no interpretation of concat satisfies (1) and
+(2) and the text has no model, by the model definition alone (tex:704-713). That is
+kk:t836-written-facts-no-denotation's clause (c) in its hook form (its reason (6), "Through a hook"):
+the no value is one the hook's own entry rules (t36, settled), the hook reaches concat at the library's
+signature (t405 [ruling] (A); so kk:t207-hook-result-sort's point is not met), and the one value is a
+written sentence, not function{}() beside total{}() (concat carries no total{}()). The end names t836,
+the entry that states the no model, not t36 or t405, which supply the premise. concat carries
+function{}(), so kk:t400-ctor-functional's reader's test does not select it and its one-value sentence
+stands whole under each of t400's readings; no other sentence is used. No reading of an unsettled entry
+is used, so the strict end is the no model. The run reaches concat(..) at the start's lookup, and
+c62-c1-map-concat-shared, the same text without the sentence, ends at done of the empty set.
+kore.k reads it at rule t36-map-concat-shared-key-stated (decNoneStated) and rule
+t836-map-concat-no-value-no-model (section 12, decHead's concatenation, decStated).
+What this control kills. t36-map-concat-stated-unread: the shared key read as the unsorted no value
+(decNone), concat(..) empty whatever the text writes of its one value; lookup and c at an argument with
+no value have none (kk:t10-fn-innermost (2)), the start denotes nothing, done of the empty set
+(kk:t07-undefined-initial-term), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

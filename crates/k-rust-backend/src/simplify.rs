@@ -3955,24 +3955,33 @@ fn simplify_predicate_on_stack(
     // ceil's operand.
     match predicate {
         Predicate::Equals(left, right) => {
-            let simplified_left = predicate_operand(
-                definition,
-                left,
-                assumptions,
-                limit,
-                *remaining,
-                active_conditions,
-                solver,
-            )?;
-            let simplified_right = predicate_operand(
-                definition,
-                right,
-                assumptions,
-                limit,
-                *remaining,
-                active_conditions,
-                solver,
-            )?;
+            // `C = true` is a Boolean term read as a predicate, as `Predicate::Term(C)` is: `C` is
+            // the first link of its conjunct chain ([`ConjunctLink`]).
+            let truth = |side: &Term| crate::deferred::bool_literal(definition, side) == Some(true);
+            let simplified_left = {
+                let _link = ConjunctLink::next(left, truth(right));
+                predicate_operand(
+                    definition,
+                    left,
+                    assumptions,
+                    limit,
+                    *remaining,
+                    active_conditions,
+                    solver,
+                )?
+            };
+            let simplified_right = {
+                let _link = ConjunctLink::next(right, truth(left));
+                predicate_operand(
+                    definition,
+                    right,
+                    assumptions,
+                    limit,
+                    *remaining,
+                    active_conditions,
+                    solver,
+                )?
+            };
             equality_of_sides(
                 definition,
                 predicate,
@@ -4191,7 +4200,10 @@ fn other_predicate(
             unreachable!("the caller simplifies an equality, a ceil, a negation and a disjunction")
         }
         Predicate::Term(term) => {
-            let simplified = simplify_term(term)?.into_parts();
+            let simplified = {
+                let _link = ConjunctLink::next(term, true);
+                simplify_term(term)?.into_parts()
+            };
             with_simplification_constraints(
                 simplified.conditions.into_predicates(),
                 Predicate::Term(simplified.term),
@@ -7863,9 +7875,12 @@ fn simplify_on_stack(
     // replacement are each routed at their own level. The rule conditions active against
     // re-entry are part of the key: a simplification reads them only by membership tests (a
     // condition met again is kept as it is written, `simplify_rule_predicates`).
+    // A link of a predicate's conjunct chain notes no reading there, so it is neither served
+    // nor recorded ([`ConjunctLink`]).
     if normal_forms::open()
         && !term.attributes().variables.is_empty()
         && !matches!(term.kind(), TermKind::Variable(_))
+        && !CONJUNCT_LINK.get()
     {
         return simplify_through_record(
             definition,
@@ -9111,6 +9126,8 @@ fn simplify_children(
         _ => false,
     };
     if plain {
+        // No link: only a conjunction is one ([`ConjunctLink`]).
+        take_conjunct_link();
         simplify_plain_children(
             definition,
             term,
@@ -9302,6 +9319,8 @@ fn simplify_other_children(
     solver: &dyn SmtSolver,
     mut execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
+    // Whether this step is a link of a predicate's conjunct chain ([`ConjunctLink`]).
+    let link = take_conjunct_link();
     let mut accumulated = Accumulated::default();
     let children_unchanged = Cell::new(true);
     // The refutation of a discarded short-circuit operand that builtin hooks show undefined,
@@ -9382,9 +9401,12 @@ fn simplify_other_children(
             sort_arguments,
             arguments,
         } if let Some((kind, _)) = ShortCircuit::of(term) => {
-            let deciding = child(&arguments[0])?;
+            let deciding = operand_of(&arguments[0], link, || child(&arguments[0]))?;
             let deciding_bottom = child_definedness.get() == ChildDefinedness::Bottom;
             let operator = symbol.attributes.hook.as_deref();
+            // A link of a predicate's positive conjunct chain notes nothing
+            // ([`ConjunctLink`]).
+            let chained = link;
             let mut operands = Vec::with_capacity(arguments.len());
             operands.push(deciding.clone());
             match bool_literal(definition, &deciding) {
@@ -9392,7 +9414,7 @@ fn simplify_other_children(
                     let (selected, discarded) = kind.select(value);
                     for (position, operand) in arguments.iter().enumerate().skip(1) {
                         if Some(position) == selected {
-                            operands.push(child(operand)?);
+                            operands.push(operand_of(operand, link, || child(operand))?);
                         } else if Some(position) == discarded {
                             // A decided `#if` does not perform the console effects of the operand
                             // it discards, which the contract leaves to the backend in a run with
@@ -9417,11 +9439,13 @@ fn simplify_other_children(
                                 Folded::Bottom(undefined) => {
                                     // The strict application is `\bottom` by this operand alone,
                                     // which a short-circuiting reading skips.
-                                    crate::path_facts::note_short_circuit_reading(
-                                        operator,
-                                        ReadingOutcome::Undefined,
-                                        operand,
-                                    );
+                                    if !chained {
+                                        crate::path_facts::note_short_circuit_reading(
+                                            operator,
+                                            ReadingOutcome::Undefined,
+                                            operand,
+                                        );
+                                    }
                                     discarded_bottom = Some(undefined);
                                     operands.push(operand.clone());
                                 }
@@ -9443,7 +9467,10 @@ fn simplify_other_children(
                     for operand in &arguments[1..] {
                         let atoms = deferred_obligations(definition, operand)
                             .map_err(SimplificationError::from)?;
-                        if !deciding_bottom && !atoms_known(&atoms, assumptions.predicates) {
+                        if !deciding_bottom
+                            && !chained
+                            && !atoms_known(&atoms, assumptions.predicates)
+                        {
                             crate::path_facts::note_short_circuit_reading(
                                 operator,
                                 ReadingOutcome::Undecided,
@@ -9472,9 +9499,9 @@ fn simplify_other_children(
             && let Some(hook @ ("BOOL.and" | "BOOL.or" | "BOOL.implies")) =
                 symbol.attributes.hook.as_deref() =>
         {
-            let left = child(&arguments[0])?;
+            let left = operand_of(&arguments[0], link, || child(&arguments[0]))?;
             let left_definedness = child_definedness.get();
-            let right = child(&arguments[1]);
+            let right = operand_of(&arguments[1], link, || child(&arguments[1]));
             let right_definedness = child_definedness.get();
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
@@ -9490,13 +9517,15 @@ fn simplify_other_children(
                 note_effect_order(hook);
             }
             let right = right?;
-            note_strict_connective_reading(
-                definition,
-                hook,
-                (&left, left_definedness),
-                (&right, right_definedness),
-                assumptions.predicates,
-            );
+            if !link {
+                note_strict_connective_reading(
+                    definition,
+                    hook,
+                    (&left, left_definedness),
+                    (&right, right_definedness),
+                    assumptions.predicates,
+                );
+            }
             Term::application(symbol.clone(), *sort_arguments, vec![left, right])
         }
         TermKind::Application { .. } | TermKind::Injection { .. } => {
@@ -9676,6 +9705,88 @@ fn simplify_other_children(
         rebuilt
     };
     Ok(accumulated.finish(term))
+}
+
+thread_local! {
+    /// Whether the next children step on this thread is a link's ([`ConjunctLink`]).
+    static CONJUNCT_LINK: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The positive conjunct chain of a Boolean term `C` read as a predicate (`Predicate::Term`,
+/// which states `C = true`, or that equality written, `Predicate::Equals(C, true)`, the form of
+/// a frontend's `requires`): `C` itself when it is an `andBool` or `andThenBool` application,
+/// and, recursively, each operand of a link that is one too. While `C` is simplified, a link
+/// notes no short-circuit reading (`crate::path_facts::ShortCircuitReading`), as the
+/// predicate's truth does not rest on any.
+///
+/// The predicate holds in either reading exactly where every leaf of the chain (an operand of a
+/// link that is no link itself) is `true`. Strictly, an `andBool` is `true` exactly where both
+/// operands are, and is otherwise `false` or `\bottom`, neither of which is `true` (a condition
+/// holds where it evaluates to `true`, kk:t01-rule-applies; one that denotes nothing is not
+/// `{true}` and does not hold, kk:t236-cond-and-under-app reason (3)). The
+/// short-circuiting reading skips the right operand only where the left one is `false`, which
+/// makes the link `false`, so it too is `true` exactly where both operands are, the right one
+/// evaluated. So the predicate has the same truth value in both readings, at any polarity it
+/// stands at (under `\not`, in an `owise` equation's guard, as a rule's or an equation's
+/// `requires`), whatever the definedness of a skipped operand: the reading skips nothing the
+/// predicate's truth rests on, and the strict definedness k-rust reads there is no place where
+/// the readings part.
+///
+/// This holds only along the chain, where a link's value is read by `= true` alone. A link
+/// under `notBool`, an `orBool` or any other operator, or inside a leaf's own evaluation (a
+/// function's equation, its right-hand side), is read for its value, where `false` and
+/// `\bottom` differ; and `orBool`, `impliesBool` and `#if` are no links: `true orBool B` is
+/// `true` where `B` is skipped and `\bottom` where it is undefined.
+///
+/// So a link is known by the descent alone, not by the term: the predicate's simplification
+/// marks its term as the next link ([`ConjunctLink::next`]), the next children step on the
+/// thread (`simplify_children`) takes the mark, whatever term it is on, and a link marks each of
+/// its operands that is itself a conjunction as it simplifies it, and no other. Every other
+/// children step, the leaves' and all the work under them, finds no mark and notes as it does
+/// anywhere; a term rewritten at the root (a later round of its lineage) is no link either. A
+/// marked term is not served from or kept in the record of normal forms, whose entries a
+/// simplification outside the chain would be served. The mark is one flag on the thread, so a
+/// level of a recursion through a predicate's term takes no stack for it
+/// (`tests::recursion_stack`).
+struct ConjunctLink(bool);
+
+impl ConjunctLink {
+    /// Mark `term`, whose simplification follows in the scope of the guard, as a link where
+    /// `link` holds and `term` is an `andBool` or `andThenBool` application; the mark before is
+    /// the mark again on drop, so an operand whose simplification takes no children step leaves
+    /// none behind.
+    fn next(term: &Term, link: bool) -> Self {
+        let link = link
+            && matches!(
+                term.kind(),
+                TermKind::Application { symbol, arguments, .. }
+                    if arguments.len() == 2
+                        && matches!(
+                            symbol.attributes.hook.as_deref(),
+                            Some("BOOL.and" | "BOOL.andThen")
+                        )
+            );
+        Self(CONJUNCT_LINK.replace(link))
+    }
+}
+
+impl Drop for ConjunctLink {
+    fn drop(&mut self) {
+        CONJUNCT_LINK.set(self.0);
+    }
+}
+
+/// Whether the children step about to run is a link's ([`ConjunctLink`]), the mark taken.
+fn take_conjunct_link() -> bool {
+    CONJUNCT_LINK.replace(false)
+}
+
+/// `simplify`, the simplification of `operand`, an operand of a connective whose step is a link
+/// where `link` holds: the operand is marked as the next link where it is a conjunction there
+/// ([`ConjunctLink::next`]), and nothing is marked otherwise.
+fn operand_of<T>(operand: &Term, link: bool, simplify: impl FnOnce() -> T) -> T {
+    let _link = ConjunctLink::next(operand, link);
+    simplify()
 }
 
 /// Note the short-circuit reading of a simplified `andBool`, `orBool` or `impliesBool`
@@ -16528,9 +16639,112 @@ mod short_circuit_reading_tests {
                     [function{}(), total{}(), hook{}("BOOL.andThen")]
                 hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
             endmodule []"#;
         let syntax = parse_definition(source).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// The readings noted while `predicate` is simplified.
+    fn predicate_readings(definition: &BackendDefinition, predicate: &Predicate) -> Vec<Reading> {
+        readings(|| {
+            simplify_predicate_with_solver(
+                definition,
+                predicate,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .map_err(stop::Stop::into_cause)
+            .expect("no stop is armed")
+            .expect("the simplification succeeds")
+        })
+    }
+
+    /// A Boolean term read as a predicate (`Predicate::Term`, `C = true`) has the same truth
+    /// value in both readings along its positive conjunct chain (`ConjunctLink`): a link
+    /// `false andBool B` is `false` there and `\bottom` strictly where `B` is undefined, and
+    /// neither is `true`. So no link notes a reading, at any polarity of the predicate, with a
+    /// decided or a symbolic left operand, through a nested link and through `andThenBool`.
+    /// Contrast, differing only in where the link stands: the same term simplified as a term,
+    /// where its value is read, notes the reading; under `notBool` (`false` and `\bottom` part
+    /// there), as an operand of `orBool`, and inside a leaf, it is noted too; and `true orBool B`
+    /// is no link: it is `true` where `B` is skipped and `\bottom` where it is undefined.
+    #[test]
+    fn a_predicates_conjunct_chain_notes_no_reading() {
+        let definition = definition();
+        let undefined = format!("gtInt{{}}(divInt{{}}({}, {}), {})", int(1), int(0), int(0));
+        let partial = format!("p{{}}({X})");
+        let symbolic = format!("gtInt{{}}({X}, {})", int(0));
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+        let not = |operand: &str| format!("notBool{{}}({operand})");
+        let held = |source: &str| Predicate::Term(term(&definition, source));
+        let decided = and(&boolean(false), &undefined);
+        let undefined_and = [reading(
+            Some("BOOL.and"),
+            ReadingOutcome::Undefined,
+            "gtInt",
+        )];
+        for chain in [
+            decided.clone(),
+            and(&symbolic, &partial),
+            and(&decided, &symbolic),
+            and(&symbolic, &decided),
+            format!("andThenBool{{}}({}, {undefined})", boolean(false)),
+        ] {
+            assert_eq!(
+                predicate_readings(&definition, &held(&chain)),
+                [],
+                "{chain}"
+            );
+            assert_eq!(
+                predicate_readings(&definition, &Predicate::Not(Arc::new(held(&chain)))),
+                [],
+                "{chain}"
+            );
+            // The equality written, as a frontend writes a `requires`.
+            let equality =
+                Predicate::Equals(term(&definition, &chain), term(&definition, &boolean(true)));
+            assert_eq!(predicate_readings(&definition, &equality), [], "{chain}");
+        }
+        // Equal to `false`, the conjunction is read for its value: `false andBool B` is `false`
+        // there where `B` is skipped and `\bottom` strictly.
+        assert_eq!(
+            predicate_readings(
+                &definition,
+                &Predicate::Equals(
+                    term(&definition, &decided),
+                    term(&definition, &boolean(false))
+                )
+            ),
+            undefined_and
+        );
+        // The same link read for its value.
+        assert_eq!(simplified(&definition, &decided, &[]), undefined_and);
+        assert_eq!(
+            simplified(&definition, &and(&symbolic, &partial), &[]),
+            [reading(Some("BOOL.and"), ReadingOutcome::Undecided, "p")]
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&not(&decided))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&and(&symbolic, &not(&decided)))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&or(&decided, &symbolic))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&or(&boolean(true), &undefined))),
+            [reading(Some("BOOL.or"), ReadingOutcome::Undefined, "gtInt")]
+        );
     }
 
     fn term(definition: &BackendDefinition, source: &str) -> Term {

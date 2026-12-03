@@ -20,8 +20,9 @@
 #   every run (rule t447-replaceat-negative-start, and t447-memset-negative-start at memset). So rat(..)
 #   has no value, nor has len of it or c of that, and the step at go has no successor (t03's decided
 #   default applied-blocks): the end is {}, as at c201-strslice-t174-chr-no-value.
-#   What this control tells. Under t447's rest the run is not run to one end (t447-rest-taken answers
-#   KK-WAVE0-S2-BYTES-NEG-START), not {}.
+#   What this control tells. Under t447's rest rat(..) is a residual of unknown definedness, which len
+#   reads here, and t447-rest-taken answers a ticket (KK-WAVE0-S2-HOOK-ARG), no value; the value kill is
+#   at c4300-audit10-t447-replaceat-negative-stands, where c holds the residual as it is.
 #   The strict end. Both points move the end (under t447's rest the run reaches no one end; under
 #   undefined-rhs-does-not-block go is final, {go}), so the strict end is open on
 #   kk:t03-applied-rule-blocks and kk:t447-replaceat-memset-negative-start, and the default end {}

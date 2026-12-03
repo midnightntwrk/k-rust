@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4302-audit10-t450-memset-value-stands
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (AUDIT10, 2026-12-02); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4302-AUDIT10-T450-MEMSET-VALUE-STANDS"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+for that constant; i2b and mset declared with the hooks BYTES.int2bytes and BYTES.memset at the sorts
+K's text states them at, mset function{}() and no total{}(); constants go and c of one Bytes argument;
+the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the no-junk axioms
+of S and E; and the one rewrite axiom go => c(mset(i2b(2, 0, BE), 0, 1, 200)). The run starts at go.
+It is c306-bytesslice-t450-memset-value's memset, held by c as it is, read by no other hook.
+The value. i2b(2, 0, BE) is two zero bytes (kk:t180-int2bytes-length (2)). memset of 1 byte from
+index 0 is a run inside dest (0 + 1 = 1 <= 2), at v = 200, outside -128..127. That is
+kk:t450-memset-value-range's point. The registry decides it, parameter memset-value-range, default
+letter (kcore/open-points.toml): a v outside the range is no input memsetBytes accepts, so mset(..)
+has no value, nor has c of it (kk:t10-fn-innermost).
+The step at go. Its right side has no value: kk:t03-applied-rule-blocks's point, whose decided default
+applied-blocks gives go no successor, so go is no final configuration and the end is {}, as at c306.
+What this control tells. Under t450's rest the text states neither a value nor its absence, so mset(..)
+is a residual of unknown definedness; c holds it and nothing reads it, so under applied-blocks the
+final is c of the residual application itself, {c(mset(i2b(2, 0, BE), 0, 1, 200))} (SCHEMA.md 2.3), a
+value by meaning that differs from the default's {}. Under t450's description the value is two bytes,
+the first 200 % 256, which differs again. c306 reads the memset through bytes2int, where the residual
+meets another hook; here it stands.
+The strict end. Each of t450's readings and t03's moves the end (under undefined-rhs-does-not-block go
+would be final), so the strict end is open on both.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t450-memset-value-range"]
+
+[default_end]
+finals = []
+defaults = { memset-value-range = "letter", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -499,3 +499,114 @@ fn a_tie_probe_at_an_unspecified_application_leaves_the_open_attempt_on_the_stac
         );
     }
 }
+
+/// g, a function of one integer, with the equation g(X) = 0 requires X ==Int 0 and the sibling
+/// g(X) = 1 requires `sibling` (a KORE Boolean term over X), of one priority group; the run is
+/// `d => w(g(0))`.
+fn probed_text(sibling: &str) -> BackendDefinition {
+    let condition = |requires: &str, rhs: i64| {
+        format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\equals{{SortBool{{}}, R}} ({requires}, \
+             \\dv{{SortBool{{}}}}(\"true\")), \\and{{R}} (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, \
+             X:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} (Lblg{{}}(X0:SortInt{{}}), \
+             \\and{{SortInt{{}}}} (\\dv{{SortInt{{}}}}(\"{rhs}\"), \\top{{SortInt{{}}}} ()))) []\n"
+        )
+    };
+    let source = format!(
+        r#"[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblw{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+  hooked-symbol gtInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
+  hooked-symbol divInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+    [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
+  hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.and"), smt-hook{{}}("and")]
+  hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
+  hooked-symbol notBool{{}}(SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.not"), smt-hook{{}}("not")]
+{first}{second}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lblw{{}}(Lblg{{}}(\dv{{SortInt{{}}}}("0")))) []
+endmodule []
+"#,
+        first = condition(r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#, 0),
+        second = condition(sibling, 1),
+    );
+    load(&source)
+}
+
+/// The (operator, outcome, head) of each short-circuit reading the run listed.
+fn short_circuit_readings(result: &ExecutionResult) -> Vec<(String, String, String)> {
+    result
+        .short_circuit_readings
+        .iter()
+        .map(|reading| {
+            (
+                reading.operator.as_deref().unwrap_or_default().to_owned(),
+                format!("{:?}", reading.outcome),
+                reading.head.as_deref().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// At g(0) the first equation applies, and the tie check tries the sibling. A sibling whose
+/// `requires` is `X =/=Int 0 andBool 1 /Int X >Int 0` is `false` there under a reading that skips
+/// the right operand and `\bottom` strictly (1 /Int 0 is undefined); neither is `true`, so the
+/// sibling applies in neither reading, the run is the same in both, and no reading is listed:
+/// the conjunction is the positive conjunct chain of the condition's predicate
+/// (kk:t01-rule-applies, kk:t123-req-and; `simplify::ConjunctLink`). Contrast, the readings
+/// parting at the sibling: `X ==Int 0 orBool 1 /Int X >Int 0` is `true` where the right operand
+/// is skipped and `\bottom` strictly, and `notBool` of the conjunction above is `true` where it
+/// is skipped: each would apply the sibling only in the skipping reading, so the operand's
+/// strict reading is listed, in both modes.
+#[test]
+fn a_sibling_requires_decided_false_by_a_conjunct_lists_no_reading() {
+    let x = "X:SortInt{}";
+    let zero = r#"\dv{SortInt{}}("0")"#;
+    let undefined = format!(r#"gtInt{{}}(divInt{{}}(\dv{{SortInt{{}}}}("1"), {x}), {zero})"#);
+    let conjunction = format!("andBool{{}}(neInt{{}}({x}, {zero}), {undefined})");
+    let chain = probed_text(&conjunction);
+    let disjunction = probed_text(&format!("orBool{{}}(eqInt{{}}({x}, {zero}), {undefined})"));
+    let negated = probed_text(&format!("notBool{{}}({conjunction})"));
+    let listed = |operator: &str| {
+        vec![(
+            operator.to_owned(),
+            "Undefined".to_owned(),
+            "gtInt".to_owned(),
+        )]
+    };
+    for mode in MODES {
+        let result = run(&chain, mode);
+        assert_eq!(short_circuit_readings(&result), [], "{mode:?}");
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            result
+                .leaves
+                .iter()
+                .map(|leaf| leaf.pattern.term.clone())
+                .collect::<Vec<_>>(),
+            [internal_term(&chain, r#"Lblw{}(\dv{SortInt{}}("0"))"#)],
+            "{mode:?}"
+        );
+        assert_eq!(
+            short_circuit_readings(&run(&disjunction, mode)),
+            listed("BOOL.or"),
+            "{mode:?}"
+        );
+        assert_eq!(
+            short_circuit_readings(&run(&negated, mode)),
+            listed("BOOL.and"),
+            "{mode:?}"
+        );
+    }
+}

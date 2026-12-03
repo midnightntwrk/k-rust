@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c4136-keysorder6-ovldown-inj2 (README.md,
+# "Controls"; KEYSORDER6, kk:t841-several-sort-injections): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4136-KEYSORDER6-OVLDOWN-INJ2"
+argument = '''
+The text: c4135-keysorder6-inj2-term-inj-rule's (kk:t841-several-sort-injections's text with the
+one-value sentence of inj2 at (SortV, SortE)), with the rewrite axiom r = sumEI(X, Y) => c, a pattern
+of the more specific overload, in place of t841's r. The start is sumEE(a, inj2(v)): a term of the
+general production whose covered position (the second, SortV below SortE) holds inj2's term, against
+the overload axiom, written with inj.
+The point. Under the decided defaults (kk:t197-overload-ctor's overload-equal at covered arguments;
+kk:t407-overload-uncovered's meet-closed-family, whose pick at this meet-closed two-member family is
+overload-equal) the overload axiom makes sumEE(K0, inj(K1)) the element sumEI(K0, K1), and sumEE's
+terms at uncovered arguments apart from sumEI's. t841 [ruling] (2) and (6): the axiom states that fact
+of inj's terms, and nothing of inj2's. sumEE(a, inj2(v)) is some sumEI(x, y) exactly where inj2(v)
+shares an element with some inj(y) (then it is sumEE(a, inj(y)), which is sumEI(a, y)); where it
+shares none, the second argument is no injected element of SortV and the start is at uncovered
+arguments, apart from every sumEI term. Whether inj2(v) shares an element with some inj(y) is t841's
+point (3), unstated (reason (3): both extensions are models, inj2's one-value sentence holding in
+each). So whether r applies is an unstated fact, and the end takes kk:t423-unstated-fact-conditional-
+end's form (t841 [ruling] (8), [ruling.kore] (2)).
+The finals (t423 (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as c640-ovl-not-meet-closed writes them).
+The start is one element (sumEE's, a's, inj2's and v's one-value sentences). Where it is no instance
+of \exists X Y. sumEI(X, Y), no rule applies and it is final: \and{SortE{}}(sumEE(a, inj2(v)),
+\not{SortE{}}(\exists X. \exists Y. sumEI(X, Y))). Where it is one, r applies and the successor is c
+(r's right side holds no variable); c and sumEI are constructors, apart under
+kk:t396-ctor-attribute-alone's default constructors-unless-equated (sumEI heads no equation's left
+side), so c is final under W2's predicate: \and{SortE{}}(c, \ceil{SortE{}, SortE{}}(\and{SortE{}}(
+sumEE(a, inj2(v)), \exists X. \exists Y. sumEI(X, Y)))).
+The strict end. Under t197's as-written the theory has no model at a covered pair (t841 [ruling.kore]
+(1)); under distinct the restriction is dropped and the start, a sumEE term, is apart from every sumEI
+term: the end {sumEE(a, inj2(v))}; under overload-equal the conditioned end above. So the strict end is
+open on kk:t197-overload-ctor and kk:t407-overload-uncovered, and the default end is the conditioned
+list.
+What kore.k computes. A P-pattern (sumEI) against a Q-term (sumEE) an overload axiom links: rule
+[t197-overload-equal-down]. ovlDown reads the covered position against the injection the pair's
+overload axiom writes (ovlInjOf: inj), and finds inj2's term there: ovlOtherInj, and rule
+[t841-other-injection-unstated] answers the missing fact's ticket unsupported("KK-WAVE0-L3-UNSTATED"),
+on which section 5b splits (rule [t423-condnf-var-split]) and writes the two finals. KEYSORDER5's
+ovlDown stripped whichever sortInjection{}() symbol the term held and read the start as sumEI(a, v):
+the end {c} (mutations t841-strip-any-injection-taken and t841-several-injections-ticket-taken).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \not{SortE{}}(\exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{})))))''',
+  '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{}))))))''',
+]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
