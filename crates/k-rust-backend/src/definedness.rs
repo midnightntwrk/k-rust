@@ -68,19 +68,80 @@ pub(crate) fn rule_is_defined(definition: &BackendDefinition, rule: &RewriteRule
     let RuleRhs::Term(rhs) = &rule.rhs else {
         return false;
     };
-    // A rule whose definedness depends on an impure application in an operand a conditional
-    // never evaluates is not shown defined.
+    right_side_owes_nothing(definition, rule, rhs, Requires::OwesNothing)
+}
+
+/// What [`right_side_owes_nothing`] takes of a rule's `requires`.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Requires {
+    /// The requires owes no obligation itself, and its atoms are not assumed: the load's
+    /// discharge of a rewrite rule's definedness ([`rule_is_defined`]).
+    OwesNothing,
+    /// The requires holds: its atoms and its own obligations are known (an atom
+    /// `\equals(c, true)` holds only where `c` denotes, so each obligation of `c` holds there too).
+    Holds,
+}
+
+/// Whether every definedness obligation of `rhs`, the right side of `rule`, is one the rule's
+/// instance already has: an obligation of its left side (an instance where the rule applies is
+/// one where the left side denotes), or, where `requires` is [`Requires::Holds`], one of the
+/// requires' atoms (flattened through `\and`) or of their obligations. A rule whose definedness
+/// depends on an impure application in an operand a conditional never evaluates is not shown
+/// defined.
+fn right_side_owes_nothing(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    rhs: &Term,
+    requires: Requires,
+) -> bool {
     let defined = || -> Result<bool, DeferredOutcome> {
         let lhs = ceil_term(definition, &rule.lhs)?;
-        let mut requires = Vec::new();
+        let mut owed = Vec::new();
         for predicate in rule.requires.iter() {
-            requires.extend(ceil_predicate(definition, predicate)?);
+            owed.extend(ceil_predicate(definition, predicate)?);
+        }
+        if requires == Requires::OwesNothing && !owed.is_empty() {
+            return Ok(false);
+        }
+        // The requires' atoms as written, and as the simplification a ceil equation's condition
+        // takes (`simplified_ceil_condition`) states them, so that an obligation an instance of
+        // one states is compared with the atom in the same form.
+        let mut atoms: Vec<Predicate> = Vec::new();
+        if requires == Requires::Holds {
+            let mut written = Vec::new();
+            for predicate in rule.requires.iter() {
+                conjuncts(predicate, &mut written);
+            }
+            let written: Vec<Predicate> = written.into_iter().cloned().collect();
+            for predicate in simplified_ceil_condition(definition, written.clone()) {
+                let mut simplified = Vec::new();
+                conjuncts(&predicate, &mut simplified);
+                atoms.extend(simplified.into_iter().cloned());
+            }
+            atoms.extend(written);
         }
         let mut rhs = ceil_term(definition, rhs)?;
-        rhs.retain(|predicate| !lhs.contains(predicate) && !requires.contains(predicate));
-        Ok(requires.is_empty() && rhs.is_empty())
+        rhs.retain(|predicate| {
+            !(requires == Requires::Holds && *predicate == Predicate::True)
+                && !lhs.contains(predicate)
+                && !owed.contains(predicate)
+                && !atoms.contains(predicate)
+        });
+        Ok(rhs.is_empty())
     };
     defined().unwrap_or(false)
+}
+
+/// The conjuncts of `predicate`, flattened through `\and`, pushed onto `output`.
+fn conjuncts<'a>(predicate: &'a Predicate, output: &mut Vec<&'a Predicate>) {
+    match predicate {
+        Predicate::And(members) => {
+            for member in members.iter() {
+                conjuncts(member, output);
+            }
+        }
+        _ => output.push(predicate),
+    }
 }
 
 /// The definedness obligations of `term`, deduplicated: the ceil of every partial application
@@ -251,6 +312,93 @@ impl BackendDefinition {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether the equation `rule` (a function's or an `anywhere` one) is shown to give every
+    /// instance where it applies a value, in every model and under every reading: its right side
+    /// is a term that denotes wherever its `requires` holds, and its `ensures` holds there.
+    ///
+    /// The right side denotes where each obligation its definedness walk states ([`ceil_term`])
+    /// is one the instance has: an obligation of the left side, an atom of the `requires`, or an
+    /// obligation of one (`Requires::Holds`). So a right side of constructors and symbols with
+    /// one value at every argument owes nothing; an application of a hook whose domain the text
+    /// states by a ceil equation at the hooked symbol owes that equation's condition, which the
+    /// `requires` may state (`X /Int Y` under `requires Y =/=Int 0`). The `ensures` holds where
+    /// each of its atoms is one of the `requires`' atoms; any other `ensures` is not decided.
+    ///
+    /// The walk runs as the load's discharge does (detached, under the check's budget), and in
+    /// `Proof` mode with no reading. It shows nothing where any step answered an open point, or
+    /// rested on a reading of the load (kk:t491's production value, or kk:t397's
+    /// functional-axiom, which is not taken here: it withholds, and the obligation stays), where
+    /// it met a budget or stack stop, or where it applied a ceil equation at a symbol that is not
+    /// hooked: such an equation is a lemma about the equations' models, true in some and false in
+    /// others, and a definedness it gives would rest on it. A rule declared
+    /// `preserves-definedness` is judged by its terms, not by the declaration, and one holding an
+    /// open literal or resting on a reading of its K text is not shown.
+    #[must_use]
+    pub fn equation_gives_a_value(&self, rule: &RewriteRule) -> bool {
+        let RuleRhs::Term(rhs) = &rule.rhs else {
+            return false;
+        };
+        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
+        {
+            return false;
+        }
+        let mut atoms = Vec::new();
+        for predicate in rule.requires.iter() {
+            conjuncts(predicate, &mut atoms);
+        }
+        let mut ensured = Vec::new();
+        for predicate in rule.ensures.iter() {
+            conjuncts(predicate, &mut ensured);
+        }
+        if !ensured
+            .iter()
+            .all(|atom| **atom == Predicate::True || atoms.contains(atom))
+        {
+            return false;
+        }
+        let answered = crate::open_point::rested_mark();
+        let ((defined, coverage), stops) = crate::stop::detached(|| {
+            crate::confluence::budgeted(|| {
+                crate::coverage::collect(|| {
+                    crate::open_point::reading_free(|| {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || right_side_owes_nothing(self, rule, rhs, Requires::Holds),
+                        )
+                    })
+                })
+            })
+        });
+        defined
+            && !stops.any()
+            && !answered.answered_otherwise()
+            && !answered.rested()
+            && !answered.rested_on_functional_axiom()
+            && coverage
+                .applied
+                .iter()
+                .all(|id| self.is_hooked_ceil_equation(id))
+    }
+
+    /// Whether `id` names a ceil equation of this definition at an application of a hooked
+    /// symbol ([`Self::equation_gives_a_value`]).
+    fn is_hooked_ceil_equation(&self, id: &str) -> bool {
+        let mut named = self
+            .ceil_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+            .peekable();
+        named.peek().is_some()
+            && named.all(|rule| {
+                matches!(
+                    rule.lhs.kind(),
+                    TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
+                )
+            })
     }
 }
 
@@ -4350,8 +4498,14 @@ mod tests {
     /// `⌈divInt(I1, I2)⌉ = (neInt(I2, 0) = true)`, and the total `gtInt`, `plusInt` and `neInt`,
     /// over the hooked `SortInt` and `SortBool`.
     fn division_definition() -> BackendDefinition {
-        let syntax = parse_definition(
-            r#"[]
+        let syntax = parse_definition(&DIVISION_TEXT.replace("$EXTRA", ""))
+            .expect("the division definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the division definition internalizes")
+    }
+
+    /// [`division_definition`]'s text, with `$EXTRA` for further sentences.
+    const DIVISION_TEXT: &str = r#"[]
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -4371,11 +4525,67 @@ mod tests {
                             \dv{SortBool{}}("true")),
                         \top{R}())))
                     [label{}("ceil-div"), simplification{}()]
-            endmodule []"#,
+                $EXTRA
+            endmodule []"#;
+
+    /// An equation `head(X, Y) = rhs` of a `total` head, under `requires` (a predicate, `\top`
+    /// for none) and with `ensures` (`\top` for none), over [`division_definition`]'s symbols.
+    fn total_equation(head: &str, requires: &str, rhs: &str, ensures: &str) -> String {
+        format!(
+            r#"symbol {head}{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}, Y0:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, {ensures})))
+                    [label{{}}("{head}-eq")]"#
         )
-        .expect("the division definition parses");
-        BackendDefinition::internalize(&syntax, "MAIN")
-            .expect("the division definition internalizes")
+    }
+
+    /// `X /Int Y` under `requires Y =/=Int 0` owes the hook's domain the ceil equation at the
+    /// hooked `divInt` states, which the `requires` states: the equation gives every instance
+    /// where it applies a value. Under `requires Y >Int 0`, which implies it but is not one of
+    /// the `requires`' atoms, and under no `requires`, it is not shown; an `ensures` that is a
+    /// `requires` atom holds, and one that is not is not decided.
+    #[test]
+    fn an_equation_gives_a_value_where_its_requires_states_the_obligations() {
+        let ne = r#"\equals{SortBool{}, R}(neInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
+        let gt = r#"\equals{SortBool{}, R}(gtInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
+        let gt_sort = gt.replace("SortBool{}, R", "SortBool{}, SortInt{}");
+        let top = r"\top{R}()";
+        let top_int = r"\top{SortInt{}}()";
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
+        let cases = [
+            ("tq", ne, quotient, top_int.to_owned(), true),
+            ("tr", gt, quotient, top_int.to_owned(), false),
+            ("ts", top, quotient, top_int.to_owned(), false),
+            ("te", gt, sum, gt_sort.clone(), true),
+            ("tf", top, sum, gt_sort.clone(), false),
+        ];
+        let equations: String = cases
+            .iter()
+            .map(|(head, requires, rhs, ensures, _)| total_equation(head, requires, rhs, ensures))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = DIVISION_TEXT.replace("$EXTRA", &equations);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        for (head, _, _, _, gives) in cases {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            assert_eq!(definition.equation_gives_a_value(rule), gives, "{head}");
+        }
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";

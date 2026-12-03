@@ -862,6 +862,94 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     fs::write(path, rows.join("\n") + "\n").unwrap();
 }
 
+/// The texts that hold an equation of the existence form not decided
+/// ([`UndecidedForm::ExistenceNoValue`] among [`read_sentences`]' undecided), with those equations:
+/// every case of the catalogue, and the text `EXISTENCE_EXTRA` names as `PATH:MODULE` where it is
+/// set (kore.k's compiled text). Forms only, no run. Written to the file `EXISTENCE_TABLE` names.
+#[test]
+#[ignore = "a measurement over the whole catalogue, run by hand"]
+fn measure_the_undecided_existence_equations() {
+    let root = kore_root::kore_root();
+    let mut texts: Vec<(String, String, String)> = Vec::new();
+    if let Ok(extra) = std::env::var("EXISTENCE_EXTRA") {
+        let (path, module) = extra
+            .rsplit_once(':')
+            .expect("EXISTENCE_EXTRA is PATH:MODULE");
+        texts.push((
+            path.to_owned(),
+            fs::read_to_string(path).unwrap(),
+            module.to_owned(),
+        ));
+    }
+    let mut documents: Vec<PathBuf> = Vec::new();
+    for family in ["native/controls", "cases", "texts"] {
+        let Ok(entries) = fs::read_dir(root.join(family)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let document = entry.path().join("kore-k.toml");
+            if document.exists() {
+                documents.push(document);
+            }
+        }
+    }
+    documents.sort();
+    for document in &documents {
+        let (definition, _, module) = case_inputs(document);
+        let case = document
+            .parent()
+            .unwrap()
+            .strip_prefix(&root)
+            .unwrap()
+            .display()
+            .to_string();
+        texts.push((case, definition, module));
+    }
+    let mut rows = Vec::new();
+    let mut loaded_count = 0;
+    for (name, definition, module) in &texts {
+        let Ok(parsed) = parse_definition(definition) else {
+            continue;
+        };
+        let Ok(loaded) = BackendDefinition::internalize(&parsed, module) else {
+            continue;
+        };
+        loaded_count += 1;
+        let sentences = read_sentences(&parsed, module, &loaded);
+        let undecided: Vec<&str> = sentences
+            .undecided
+            .iter()
+            .filter(|found| found.form == UndecidedForm::ExistenceNoValue)
+            .map(|found| found.sentence.as_str())
+            .collect();
+        if !undecided.is_empty() {
+            let decided: Vec<String> = sentences
+                .decided_false
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            rows.push(format!(
+                "| {name} | {} | {} |",
+                decided.join("; "),
+                undecided.join("; ")
+            ));
+        }
+    }
+    let count = rows.len();
+    rows.insert(
+        0,
+        "| text | decided false too | undecided existence equations |".to_owned(),
+    );
+    rows.insert(1, "|---|---|---|".to_owned());
+    rows.push(String::new());
+    rows.push(format!(
+        "{} texts, {loaded_count} loaded, {count} with an undecided existence equation.",
+        texts.len()
+    ));
+    let path = std::env::var("EXISTENCE_TABLE").expect("EXISTENCE_TABLE names the output file");
+    fs::write(path, rows.join("\n") + "\n").unwrap();
+}
+
 fn summary(answer: &DirectAnswer) -> String {
     match answer {
         DirectAnswer::Finals(finals) => format!("finals ({})", finals.len()),
