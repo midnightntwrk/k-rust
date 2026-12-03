@@ -13,16 +13,20 @@
 //! the hooks with a builtin (`KEQUAL.ne`, `KEQUAL.ite`, `SET.union`) the builtin itself is also
 //! applied to the normalized arguments and must give the equation's value, so the agreement is
 //! the builtin's and does not rest on the order in which the simplifier tries a builtin and its
-//! symbol's equations (that order is not pinned here). `pushList` and `findChar` have no builtin
+//! symbol's equations (that order is not pinned here); `KEQUAL.ne` alone may give none instead,
+//! at a pair of items injected from two sorts (below). `pushList` and `findChar` have no builtin
 //! (k-rust-backend `builtin/evaluated.rs` `NOT_EVALUATED`): their equations are their meaning,
 //! and the check is that they evaluate; the LIST and STRING dispatch pins fail the day a builtin
 //! is added. `findChar` takes only strings, so no fresh value reaches it: it is in the list
 //! because its equation reaches `#if`, which is checked on fresh values. `==K`'s and `=/=K`'s
 //! builtin (`KEQUAL.eq`, `KEQUAL.ne`) is probed rather than pinned: both decide, as negations,
 //! the K pairs a fresh value of a user sort reaches, in a default-mode request as kink's runs read
-//! them (since k-rust's KEQUAL, e1 2026-12-03, a fresh constructor term compared with itself is
+//! them, in the definition; out of it (no sort graph) they may decline together a pair of items
+//! injected from two sorts ([`assert_kequal_agrees`]; with no sort graph they cannot tell whether
+//! the two sorts share elements, so declining is the sound answer there).
+//! Since k-rust's KEQUAL (e1 2026-12-03) a fresh constructor term compared with itself is
 //! equal only under t400's `one-value`, which such a request takes and records beside t397's
-//! `functional-axiom`, and which a request of no scope does not take), and where `==K` withholds (a fresh
+//! `functional-axiom`, and which a request of no scope does not take. Where `==K` withholds (a fresh
 //! constructor at a Map cell collection's instance sort, `insertion/premise-cells.k`, against its
 //! collection) `=/=K`'s equation still agrees with the hook. The prelude's equations and the
 //! other hook code they are checked against are pinned (`PREMISE_PASSAGES`): a change of either
@@ -317,8 +321,18 @@ fn the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor() {
             "{name}: the hook and the equation disagree on {left:?}"
         );
         assert_eq!(by_hook, expected, "{name}: {left:?}");
-        if let Some(hook) = builtin_of(name) {
-            assert_builtin_gives(&mut backend, name, hook, &left, &by_equation);
+        match builtin_of(name) {
+            // Out of the definition `KEQUAL.ne` declines a fresh item against an Int item (two
+            // sorts, which with no sort graph may share elements); a builtin that gives no value
+            // contradicts no equation, and the in-definition value of both hooks at such a pair
+            // is checked by `kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`.
+            Some(hook @ "KEQUAL.ne") => {
+                builtin_gives(&mut backend, name, hook, &left, &by_equation);
+            }
+            Some(hook) => {
+                assert_builtin_gives(&mut backend, name, hook, &left, &by_equation);
+            }
+            None => {}
         }
     }
 }
@@ -349,6 +363,26 @@ fn assert_builtin_gives(
     left: &Pattern,
     value: &Pattern,
 ) -> Vec<ParameterReading> {
+    builtin_gives(backend, name, hook, left, value)
+        .unwrap_or_else(|| panic!("{name}: {hook}'s builtin gives no value on {left:?}"))
+}
+
+/// [`assert_builtin_gives`], where the builtin may give no value (`NotApplicable`): `None`
+/// there, and otherwise the readings its value, which must be `value`, rests on. An error, a
+/// refusal or an answer resting on an open point fails as there.
+///
+/// The builtin is applied as `evaluate_hook` applies it, out of the definition: with no sort
+/// graph. k-rust's evaluation of a loaded definition's hooked application
+/// (`builtin::evaluate_in_definition`, with the definition's sort graph) is crate-private, so a
+/// pair the builtin declines out of the definition (two items injected from different sorts) is
+/// probed in the definition only through the simplifier.
+fn builtin_gives(
+    backend: &mut Backend,
+    name: &str,
+    hook: &str,
+    left: &Pattern,
+    value: &Pattern,
+) -> Option<Vec<ParameterReading>> {
     let Pattern::Application { arguments, .. } = left else {
         panic!("{name}: a hooked application");
     };
@@ -377,7 +411,14 @@ fn assert_builtin_gives(
                 given, value,
                 "{name}: {hook}'s builtin and the equation disagree"
             );
-            readings
+            Some(readings)
+        }
+        Some((Ok(Ok(BuiltinResult::NotApplicable)), readings)) => {
+            assert!(
+                readings.is_empty(),
+                "{name}: {hook}'s builtin gives no value yet takes {readings:?}"
+            );
+            None
         }
         Some((other, readings)) => {
             panic!("{name}: {hook}'s builtin gives no value: {other:?} under {readings:?}")
@@ -392,18 +433,89 @@ fn assert_builtin_gives(
 /// sort, a fresh item against an item of another sort (Int), and the empty sequence against a
 /// one-item sequence.
 fn kequal_pairs() -> Vec<(Pattern, Pattern, bool)> {
+    kequal_pairs_across()
+        .into_iter()
+        .map(|(left, right, differ, _)| (left, right, differ))
+        .collect()
+}
+
+/// [`kequal_pairs`], each with whether its operands are items injected from two different sorts
+/// (`across`): only there may the builtins decline out of the definition, which `evaluate_hook`
+/// does at k-rust main a9235d61b1 for the fresh item against the Int item (soundly, with no sort
+/// graph: see [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]).
+fn kequal_pairs_across() -> Vec<(Pattern, Pattern, bool, bool)> {
     let (f1, f2) = (Terms::fresh(1), Terms::fresh(2));
     vec![
-        (Terms::k(f1.clone()), Terms::k(f2), true),
-        (Terms::k(f1.clone()), Terms::k(f1.clone()), false),
-        (Terms::k(f1.clone()), Terms::k(Terms::z()), true),
+        (Terms::k(f1.clone()), Terms::k(f2), true, false),
+        (Terms::k(f1.clone()), Terms::k(f1.clone()), false, false),
+        (Terms::k(f1.clone()), Terms::k(Terms::z()), true, false),
         (
             Terms::k(f1.clone()),
             Terms::k_of("SortInt", support::int(1)),
             true,
+            true,
         ),
-        (Terms::dotk(), Terms::k(f1), true),
+        (Terms::dotk(), Terms::k(f1), true, false),
     ]
+}
+
+/// The two `KEQUAL` builtins on `operands` agree with a pair that differs (`differ`) or not, as
+/// kink's runs meet them. Out of the definition ([`builtin_gives`]) both give their value, as
+/// negations, or both decline, and they may decline only `across` sorts; where they give one, it
+/// rests on t400's one value exactly where the pair is
+/// one term compared with itself (`same`). In the definition (the simplifier, the definition's
+/// sort graph at hand) `==K`, no equation of which applies to a pair of K items, gives
+/// `!differ`, and `=/=K` gives `differ`, resting on the one value exactly where `same`.
+fn assert_kequal_agrees(
+    backend: &mut Backend,
+    terms: &Terms,
+    name: &str,
+    operands: Vec<Pattern>,
+    differ: bool,
+    across: bool,
+) {
+    let same = !differ;
+    let equal = builtin_gives(
+        backend,
+        name,
+        "KEQUAL.eq",
+        &terms.hook("KEQUAL.eq", operands.clone()),
+        &Terms::boolean(!differ),
+    );
+    let unequal = builtin_gives(
+        backend,
+        name,
+        "KEQUAL.ne",
+        &terms.hook("KEQUAL.ne", operands.clone()),
+        &Terms::boolean(differ),
+    );
+    match (equal, unequal) {
+        (Some(equal), Some(unequal)) => {
+            for readings in [&equal, &unequal] {
+                assert_eq!(rests_on_one_value(readings), same, "{name}: {readings:?}");
+            }
+        }
+        (None, None) => assert!(
+            across,
+            "{name}: KEQUAL declines out of the definition on {operands:?}, items of one sort"
+        ),
+        (equal, unequal) => panic!(
+            "{name}: KEQUAL.eq ({equal:?}) and KEQUAL.ne ({unequal:?}) neither decide nor decline together on {operands:?}"
+        ),
+    }
+    for (hook, value) in [("KEQUAL.eq", !differ), ("KEQUAL.ne", differ)] {
+        let (given, readings) = simplify_reading(backend, &terms.hook(hook, operands.clone()));
+        let expected = simplify(backend, &Terms::boolean(value));
+        assert_eq!(
+            given, expected,
+            "{name}: {hook} in the definition on {operands:?}"
+        );
+        assert_eq!(
+            rests_on_one_value(&readings),
+            same,
+            "{name}: {hook}: {readings:?}"
+        );
+    }
 }
 
 /// `==K`'s builtin itself (`KEQUAL.eq`, applied to the normalized operands) decides each pair of
@@ -411,6 +523,27 @@ fn kequal_pairs() -> Vec<(Pattern, Pattern, bool)> {
 /// `notBool (K1 ==K K2)` of `=/=K`'s equation is the builtin's value too, not a value the
 /// simplifier found some other way. This replaces the digest pin of `builtin.rs` `fn kequal(`
 /// (see [`the_premise_passages_are_pinned`]).
+///
+/// Re-derived (2026-12-03, k-rust T396UNIFY at main a9235d61b1): out of the definition, with no
+/// sort graph (`evaluate_hook`), both builtins now decline the fresh item against an Int item,
+/// `inj{Val,KItem}(fresh(1))` against `inj{Int,KItem}(1)`, where they gave `false` and `true`.
+/// They decline together, so the premise is not contradicted. Out of the definition a probe at a9235d61b1
+/// found an injected constructor application against an injected domain value of another sort
+/// declined (`fresh(1)` or `z` against an Int item, `fresh(1)` against a String item) and two
+/// injected domain values of two sorts decided (an Int item against a String item), so the
+/// decline follows the constructor-against-domain-value shape rather than the missing subsort
+/// order alone. With Val and Int unrelated, or under `Int < Val` (kk:t401-inj-ctor-distinct
+/// (1)), the pair is apart; under `Val < Int` the two injections share elements by coherence and
+/// kk:t401 (3) says nothing. Out of the definition there is no sort graph, so nothing rules out
+/// `Val < Int`, and the pair is not decided there: the decline is sound (kink, 2026-12-03, by
+/// meaning; no k-rust ruling is asked, since kink's runs never apply a hook out of the
+/// definition). In the definition, where `premise.k`
+/// relates Val to no builtin sort, `==K` simplifies to `false` and `=/=K` to `true` reading
+/// nothing: the pair is decided as kink's runs meet it. What is no longer shown at that pair is that the in-definition
+/// value is `KEQUAL.ne`'s builtin's rather than `=/=K`'s equation's (`==K` has no equation at two
+/// K items, so its value is the builtin's): k-rust's in-definition hook application is
+/// crate-private ([`builtin_gives`]). A builtin that gives no value contradicts no equation, so
+/// the premise does not rest on it.
 #[test]
 fn kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees() {
     let baseline = baseline();
@@ -418,35 +551,26 @@ fn kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees() {
     let terms = Terms {
         baseline: &baseline,
     };
-    for (left, right, differ) in kequal_pairs() {
+    for (left, right, differ, across) in kequal_pairs_across() {
         // `fresh(1)` against itself is equal only where `fresh(1)` denotes one element: in a
         // default-mode request both hooks take the end-count pair and record it (KEQUAL, a8's
         // reading); the pairs that differ are apart in every reading and take nothing of t400.
-        let same = left == right;
-        let operands = vec![left, right];
-        let equal = assert_builtin_gives(
+        assert_eq!(left == right, !differ);
+        assert_kequal_agrees(
             &mut backend,
-            "==K",
-            "KEQUAL.eq",
-            &terms.hook("KEQUAL.eq", operands.clone()),
-            &Terms::boolean(!differ),
+            &terms,
+            "KEQUAL",
+            vec![left, right],
+            differ,
+            across,
         );
-        let unequal = assert_builtin_gives(
-            &mut backend,
-            "=/=K",
-            "KEQUAL.ne",
-            &terms.hook("KEQUAL.ne", operands),
-            &Terms::boolean(differ),
-        );
-        for readings in [&equal, &unequal] {
-            assert_eq!(rests_on_one_value(readings), same, "{readings:?}");
-        }
     }
 }
 
 const CELLS: &str = "PREMISE-CELLS";
 
-/// The one place `==K` withholds (k-rust `cell-below-its-collection`, `docs/compatibility.md`):
+/// The one place `==K` withholds in the definition on a pair a fresh value reaches (k-rust
+/// `cell-below-its-collection`, `docs/compatibility.md`):
 /// an injected instance of a cell collection whose one-instance collection krust does not build
 /// against an injected collection of that cell sort. A fresh constructor reaches it when it is
 /// inserted at a Map cell collection's instance sort (`premise-cells.k`'s AcctCell): `fresh(1)`
@@ -462,9 +586,9 @@ const CELLS: &str = "PREMISE-CELLS";
 /// simplified `notBool (K1 ==K K2)` holds by construction; it is asserted only as a check of
 /// that. No claim kink-patch keeps is contradicted, and kink-patch reads no `==K` value itself
 /// (its `src/` names `==K` only in the catalogue's operator table). In contrast, `fresh(1)` against
-/// `fresh(2)` (both kept, one source) and against an Int item (sorts that share no value) are
-/// decided by the builtin, which a fresh value of a user sort meets everywhere else
-/// ([`kequal_pairs`]).
+/// `fresh(2)` (both kept, one source) is decided by the builtin, and against an Int item (sorts
+/// the definition relates by no subsort) in the definition, out of which the builtins decline it
+/// together, as at [`kequal_pairs`]'s Int item ([`assert_kequal_agrees`]).
 #[test]
 fn kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation_agrees() {
     let baseline = support::load_path(&support::dir().join("insertion/premise-cells.k"), CELLS);
@@ -513,21 +637,21 @@ fn kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation
         assert!(!is_bool(&by_hook), "=/=K decided: {by_hook:?}");
         assert!(!is_bool(&equal), "==K decided: {equal:?}");
     }
-    for (other, differ) in [
-        (Terms::k_of("SortAcctCell", Terms::fresh(2)), true),
-        (kept.clone(), false),
-        (Terms::k_of("SortInt", support::int(1)), true),
+    for (other, differ, across) in [
+        (Terms::k_of("SortAcctCell", Terms::fresh(2)), true, false),
+        (kept.clone(), false, false),
+        (Terms::k_of("SortInt", support::int(1)), true, true),
     ] {
         let operands = vec![kept.clone(), other];
-        let readings = assert_builtin_gives(
-            &mut backend,
-            "==K (cells)",
-            "KEQUAL.eq",
-            &terms.hook("KEQUAL.eq", operands.clone()),
-            &Terms::boolean(!differ),
-        );
         // Only `fresh(1)` against itself rests on its one value (KEQUAL).
-        assert_eq!(rests_on_one_value(&readings), !differ, "{readings:?}");
+        assert_kequal_agrees(
+            &mut backend,
+            &terms,
+            "KEQUAL (cells)",
+            operands.clone(),
+            differ,
+            across,
+        );
         let by_hook = simplify(&mut backend, &terms.hook("KEQUAL.ne", operands.clone()));
         let by_equation = simplify(
             &mut backend,
@@ -754,12 +878,36 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // [`the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor`] asserts of the builtin
     // itself (`assert_builtin_gives`), so a union that withheld there would fail that test, not
     // only this pin.
+    //
+    // Re-pin (2026-12-03; k-rust T396UNIFY-17 `4f97081e77` and -18 `82413187b9`, at main
+    // a9235d61b1; f18d9bd5 -> 559884be, 38 -> 60 lines, the whole function): one gate was added
+    // before the union is built. Where a missing element, one of the smaller operand's the larger
+    // lacks by term identity, is not separated by its text from each of the larger's elements
+    // (`items::TextSeparation`: some position meets a free constructor's application against a
+    // domain value, or a constructor whose clash is not one every reading states), or where it
+    // holds a Float zero token against a larger operand holding one (`0.0` against `-0.0`, two
+    // elements only under `written-sign`), the builtin gives no value. Re-derived: a builtin that
+    // gives no value contradicts no equation, as at the withheld arm above, whether or not the
+    // gate withholds more than it must (it treats a constructor against a domain value as
+    // unseparated at every position, as the out-of-definition `==K` does at a fresh item against an
+    // Int item, [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]); where
+    // the builtin gives a value it is
+    // the same union of the same element trees as before, kept once where shared as before. So
+    // the premise, a fact of the prelude's text, which is unchanged, is checked on the same
+    // ground. On the fresh sets checked here (`{fresh(1), fresh(2)}` and `{fresh(2), fresh(3)}`,
+    // of one size) the missing element, `fresh(1)` or `fresh(3)` as `smaller_first` picks the
+    // side, is an application of a free constructor kompile declares `constructor{}()` over an Int
+    // literal, separated by its text from the other side's elements (one root symbol, the
+    // literals the only difference), so the
+    // gate does not fire: [`the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor`]
+    // asserts of the builtin itself that it gives the equation's value there, and it does at
+    // a9235d61b1 in both profiles.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/set.rs",
         anchor: "fn union(",
         opening: "fn union(arguments",
-        lines: 38,
-        digest: "f18d9bd5565c73a24178914393e2881626b1f6370968fb3a463a3ae0cac07b5b",
+        lines: 60,
+        digest: "559884be2fb4381409686697ef65d47fae6f3b84e1b129a9d160e274f884573e",
     },
     // Re-pin (2026-11-30; k-rust `194dc5aa1c`, LIST.getMInt, updateMInt and sizeMInt evaluated;
     // 6472d9e7 -> a71ab63f, 15 -> 18 lines, the passage still running through the fallback arm):

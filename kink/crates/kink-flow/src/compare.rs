@@ -166,6 +166,7 @@ mod protocol;
 mod report;
 mod rows;
 mod silence;
+mod staged;
 mod store;
 pub mod summary;
 mod vocabulary;
@@ -175,6 +176,10 @@ pub use protocol::*;
 pub use report::*;
 pub use rows::*;
 pub use silence::{AGREE_INCOMPLETE, INCOMPLETE_VERDICT, Silence};
+pub(crate) use staged::CallKey;
+pub use staged::{
+    CALLS_PROTOCOL, IMPLEMENTATION_CALL_VERSION, IMPLEMENTATION_CALLS_ANSWER_VERSION, UNRECORDED,
+};
 pub(crate) use store::*;
 pub use vocabulary::*;
 

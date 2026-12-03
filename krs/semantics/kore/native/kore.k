@@ -3140,9 +3140,15 @@ module KORE-NATIVE
   // picks state the restriction at covered arguments: Q(.., inj(t), ..) at a covered position is
   // P(.., t, ..), one element (t407 reading overload-equal's and overload-equal-covered-only's first
   // clause; its reason: distinct and as-written have no model wherever an overload equation
-  // applies). So a written no-confusion sentence between two members (t197's kore.txt:78) is false
-  // at covered arguments, and t396's apart fact, which constructors-for-sort would state of two
-  // members that carry constructor{}(), gives way to the restriction there too (under the default
+  // applies). Those readings say what the K source's overload adds where no sentence writes the
+  // members apart at covered arguments; they never make a WRITTEN sentence false (T197WRITTEN,
+  // k-rust-a8's ruling 3 of 2026-12-04). Where the no-confusion of the two members (t197's
+  // kore.txt:78) is written beside their overload axiom, both hold, and the text is decided at the
+  // whole text (ovlConfNoModel, ovlConfOpen, below [t407-family-apart-uncovered]: no model where
+  // P's one-value sentence is written, else the ticket KK-WHOLETEXT-OVL-NOCONF), before any of the
+  // matcher rules here is asked; so these rules state the restriction only on texts that do not
+  // write that no-confusion. There t396's apart fact, which constructors-for-sort would state of two
+  // members that carry constructor{}(), gives way to the restriction at covered arguments (under the default
   // constructors-unless-equated the general member, on the overload axiom's left side, has no apart
   // fact at all; ovlBoth keeps both rules off a pair of members anyway). The picks differ
   // only at uncovered arguments: overload-equal (a meet-closed family) states the members apart
@@ -3233,6 +3239,62 @@ module KORE-NATIVE
     requires ovlBoth(Di, F, G)
   syntax String ::= ticketOvlUncovered() [function, total, symbol(ticketOvlUncovered)]
   rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
+
+  // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
+  // k-rust-a8's ruling 3 of 2026-12-04: in a KORE text every written axiom holds at every
+  // valuation, and no reading of an attribute or convention removes or narrows one). kompile
+  // writes, for a constructor overload family, both the overload axiom Q(.., inj(K), ..) = P(.., K, ..)
+  // (kk:t197-overload-ctor, kore.txt:90) and the no-confusion of Q and P at every argument,
+  // \not(\and(Q(X1, .., Xn), P(Y1, .., Yn))) (kore.txt:78, factOf's apart form, dpair(Q, P)). Both
+  // hold at every valuation. Take any arguments k of P (every carrier is non-empty,
+  // introduction-to-matching-logic.tex:704-707). Where a written one-value sentence of P
+  // (\exists V. V = P(K1, .., Kn), factOf's form: P in the one-value Set; kore.txt:80) gives P(k) an
+  // element, the overload axiom makes Q(.., inj(k), ..) the same non-empty set, and the no-confusion
+  // at the elements of inj(k) and at k makes Q(.., inj(k), ..) and P(k) share no element: a
+  // non-empty set shares no element with itself, which no interpretation satisfies. So the text has
+  // no model, whatever its rules and start, and the check stands with the other whole-text no-model
+  // checks (wholeNoModel, section 5) under kk:t836-written-facts-no-denotation's clause (f) (written
+  // sentences making two applications one set, a written sentence making them share no element,
+  // and a written one-value sentence giving one of them an element; e5's ruling of 2026-12-03).
+  // Only P's written sentence is read as the element's source. Where P's element rests on
+  // functional{}() alone (no one-value sentence written), it is kk:t397-functional-attribute-alone's
+  // point, whose strict end is open, not nomodel; where no fact gives either side an element, P's
+  // terms may be empty at every argument and the two sentences together say only that. kore.k does
+  // not decide those (it does not read Q's sentence through the injections either): the pair is a
+  // whole-text form left open, and a value end becomes the ticket KK-WHOLETEXT-OVL-NOCONF (wtOpenOf's
+  // caller, rule [nomodelset-whole-model]; rule a8-wholetext-ticket), never the overload-equal value.
+  // So rule [t197-overload-equal] and its companions (section 4; [t407-overload-equal-uncovered]
+  // below) read the restriction as overload-equal only where the no-confusion of the pair is not
+  // written: the attribute-implied case, the K source's convention, as t330's reading is (rule
+  // [t330-written-no-confusion-holds]). The alternative, the narrowing kore.k read before
+  // T197WRITTEN (the written kore.txt:78 false at covered arguments, so overload-equal's value is
+  // given on a text with no model; c4514 answered done({a})), is mutation
+  // t197written-narrowing-restored, an edit of rule [t197-written-no-confusion-holds]: false, which
+  // turns off both readers (the no model and the ticket).
+  syntax Bool ::= ovlCtorNoConf()                            [function, total, symbol(ovlCtorNoConf)]
+                | ovlConfNoModel(Facts, List)                [function, total, symbol(ovlConfNoModel)]   // the facts, the stated List
+                | ovlConfIn(Facts, List, Bool)               [function, total, symbol(ovlConfIn)]        // .., P's one-value sentence written
+                | ovlConfAt(Facts, KorePattern, List, Bool)  [function, total, symbol(ovlConfAt)]        // .., the sentence, its attributes, ..
+  syntax Set ::= ovlConfOpen(Facts, List)                    [function, total, symbol(ovlConfOpen)]
+  syntax String ::= ticketWtOvlNoConf()                      [function, total, symbol(ticketWtOvlNoConf)]
+  rule [t197-written-no-confusion-holds]: ovlCtorNoConf() => true
+  rule ovlConfNoModel(Fa, St) => ovlCtorNoConf() andBool ovlConfIn(Fa, St, true)
+  rule ovlConfOpen(Fa, St) => #if ovlCtorNoConf() andBool ovlConfIn(Fa, St, false) #then SetItem(ticketWtOvlNoConf()) #else .Set #fi
+  rule ticketWtOvlNoConf() => "KK-WHOLETEXT-OVL-NOCONF"
+  rule ovlConfIn(_, .List, _) => false
+  rule ovlConfIn(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, B:Bool) => ovlConfAt(Fa, P, As, B) orBool ovlConfIn(Fa, L, B)
+  rule ovlConfIn(Fa, ListItem(_) L, B:Bool) => ovlConfIn(Fa, L, B) [owise]
+  // A written overload axiom of section 3b's constructor form (ovlAxiom, the one ovlRecord records),
+  // the written no-confusion of its two heads (dpair, recorded only from factOf's written form at the
+  // whole text), and whether P's one-value sentence is written.
+  rule ovlConfAt(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
+                  `kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns) ), L, B:Bool)
+    => ovlAxiom(facts(Fu, Di, In, At, Sy), \equals { S , R } ( `kore'App`(Q, .KoreSorts, As) , `kore'App`(P, .KoreSorts, Ks) ), L)
+       andBool dpair(Q, P) in Di andBool ((P in Fu) ==Bool B)
+  // ==Bool binds looser than andBool (domains.md's BOOL priorities): unbracketed, the conjunction
+  // above would be compared with B, and at B = false every \equals of two applications that is no
+  // written overload pair would count (c113 and c640 answered KK-WHOLETEXT-OVL-NOCONF so).
+  rule ovlConfAt(_, _, _, _) => false [owise]
 
   // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row
   // constructor-overloading-function, default overload-equal). The overload axiom of such a pair:
@@ -5066,11 +5128,15 @@ module KORE-NATIVE
   rule ovlPreMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // not reached: the rule's guard
   // Two heads an overload axiom relates (section 3b): kk:t197-overload-ctor's decided default
   // overload-equal (registry row overload-covered-arguments), the restriction at covered arguments,
-  // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. A Q-pattern
+  // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. It is reached
+  // only on a text that does not write the pair's no-confusion: where kore.txt:78's form is written
+  // beside the overload axiom, the whole text is decided first (section 3b, ovlConfNoModel and
+  // ovlConfOpen; T197WRITTEN), and the written sentence is never read as false here. A Q-pattern
   // against a P-term: the P-term is the Q-term of its arguments, each covered one under its
-  // injection, so the match is against that term. Its alternatives are edits of this rule:
-  // distinct (the restriction dropped: apart, t197-distinct-taken), as-written (both the
-  // restriction and the written no-confusion hold: no model at the pair, t197-as-written-taken).
+  // injection, so the match is against that term. Its alternative distinct (the restriction
+  // dropped: apart, t197-distinct-taken) is an edit of this rule; as-written's no model at a
+  // written pair (t197-as-written-taken's meaning) is kore.k's behaviour since T197WRITTEN, read
+  // at the whole text.
   rule [t197-overload-equal]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
     => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
@@ -6178,7 +6244,9 @@ module KORE-NATIVE
   // iteAbsText's ids at KEQUAL.ite, hbStrictText's marker at a hook), ARRAY under t764's reading maps, a cell below its collection
   // (t260), a finite hooked carrier (t405), a sort generated with no base (t710), a MINT carrier
   // (t810), a one-element no-junk sort against two apart values (t836, rule
-  // t192-nojunk-one-collapse), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
+  // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
+  // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
+  // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model).
@@ -6212,7 +6280,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set injEqOpen(cxFa(Cx), St) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set injEqOpen(cxFa(Cx), St) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6237,6 +6305,7 @@ module KORE-NATIVE
          ListItem(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()))
          ListItem(wholeIf(finMint(cxFa(Cx)), finMintEntry()))
          ListItem(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()))
+         ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
@@ -6356,10 +6425,16 @@ module KORE-NATIVE
   //     argument: clause (f). No interpretation satisfies the sentences read, so the text has no
   //     model whatever its rules and start, and the check stands with the other whole-text checks
   //     (wholeNoModel), its id t836's (writtenFactsNoDen).
-  //   - separated, where the pair is joined by two other sides written apart (two heads of a
-  //     written apart sentence): t1's set and t2's share no element in every model, so the
-  //     injectivity's antecedent \and(Q(u..), Q(w..)) is empty there and the apart sentence holds
-  //     of them; the no-confusion asks nothing of the pair. Two terms that are one term do not bear.
+  //   - separated, where the pair is joined by two other sides that share no element by written
+  //     sentences: two heads of a written apart sentence, or two sides that themselves conflict
+  //     as above (one head with written injectivity and arguments written apart at some position,
+  //     whose meet the injectivity puts into the head applied to the empty set). Then t1's set and
+  //     t2's share no element in every model, so the injectivity's antecedent \and(Q(u..), Q(w..))
+  //     is empty there and the apart sentence holds of them; the no-confusion asks nothing of the
+  //     pair, and the one fact the pair forces (the other sides share no element) the written
+  //     sentences already state (native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-
+  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart). Two terms
+  //     that are one term do not bear.
   //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, through wtOpenOf's caller, rule
   //     [nomodelset-whole-model], and rule a8-wholetext-ticket: a value end becomes the ticket):
   //       (i) a pair that conflicts while v's element rests on no written one-value sentence (on
@@ -6368,7 +6443,7 @@ module KORE-NATIVE
   //       (ii) a pair of one injective head joined by a common term whose arguments are neither one
   //           term nor written apart: the injectivity makes the arguments share an element, a fact
   //           a run may rest on;
-  //       (iii) a pair that bears whose other sides are neither one term nor written apart (a chain
+  //       (iii) a pair that bears whose other sides are neither one term nor separated (a chain
   //           through a further equation, k(a) = c beside d = c and k(b) = d, among them);
   //       (iv) a written equality not of decided form a side of which applies a symbol with a
   //           written no-confusion sentence: under a premise, with a variable (two valuations of one
@@ -6470,11 +6545,12 @@ module KORE-NATIVE
   rule wiePair(Fa, wieE(I:Int, T1:KorePattern, O1:KorePattern), wieE(J:Int, T2:KorePattern, O2:KorePattern)) => wieJoin(Fa, T1, T2, O1, O2)
     requires I =/=Int J
   rule wiePair(_, _, _) => .Set [owise]   // two sides of one sentence: wieOwn's pair
-  // Two sides of two sentences: joined by one term, by two sides written apart, or left open.
+  // Two sides of two sentences: joined by one term, by two sides separated (written apart, or
+  // conflicting by a written injectivity at written-apart arguments), or left open.
   rule wieJoin(Fa, T1, T2, O1, O2)
     => #if notBool wieBear(Fa, T1, T2) #then .Set
        #else #if O1 ==K O2 #then wieConf(wieConflict(Fa, T1, T2), wieValued(wieFu(Fa), O1))
-       #else #if wieApartW(wieDi(Fa), O1, O2) #then .Set
+       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)) #then .Set
        #else SetItem(wieUnd) #fi #fi #fi
   // The two sides of one sentence, joined by it: either side's element is the joined set's.
   rule wieOwn(Fa, X, Y)
@@ -6552,6 +6628,11 @@ module KORE-NATIVE
   //     c3571; a read sentence of another form or an injection into S: c3981, c4190).
   //   - any other sentence no reader takes is recorded (wtOtherUnread) and decides nothing here: the
   //     ruling names the two forms above; the count of the rest is for a8 (WHOLETEXT's table).
+  //   - a constructor overload family's written no-confusion beside its written overload axiom where
+  //     P's one-value sentence is not written (ovlConfOpen, section 3b, T197WRITTEN; added beside
+  //     wtOpenOf by rule [nomodelset-whole-model]): no model where P's terms have an element (on
+  //     functional{}() alone, kk:t397-functional-attribute-alone's open point), P's terms empty
+  //     where they have none; kore.k does not decide which: KK-WHOLETEXT-OVL-NOCONF.
   // Where several forms are open, the ticket is the least name of those met (wtPick over the names
   // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
   // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
@@ -6575,7 +6656,8 @@ module KORE-NATIVE
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
-                              ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
+                              ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
+                              ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]

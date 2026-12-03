@@ -328,21 +328,52 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 let Some(identity) = identity else {
                     continue;
                 };
-                let key = AnswerKey::new(implementation, identity, &request_sha256);
+                // An implementation whose backend calls are memoized (`super::staged`): its calls
+                // served from their records or made now, its answer derived and never cached. It
+                // is not queued ahead: its adapter converses with this thread, admitted as a run
+                // made now is (`Runs::permit`).
+                let staged = declared[position]["calls"]["identity"]["sha256"].as_str();
+                if pass == Pass::Queue && staged.is_some() {
+                    continue;
+                }
+                let mut staged_note = None;
+                let staged_answer = staged.map(|calls_identity| {
+                    let (source, stdout, note) = super::staged::answer(
+                        &super::staged::Stage {
+                            implementation,
+                            identity: calls_identity,
+                            root,
+                            limit,
+                            miss: super::staged::Miss::Record,
+                        },
+                        &mut records,
+                        &runs,
+                        &program.id,
+                        &request,
+                        &request_sha256,
+                    );
+                    staged_note = note;
+                    (source, stdout)
+                });
+                let key = staged
+                    .is_none()
+                    .then(|| AnswerKey::new(implementation, identity, &request_sha256));
                 // Its committed record first, then the cache, then a run, as compare reads them.
-                let stored = records
-                    .read(&implementation.name, &program.id, &key)
-                    .map(|stdout| (AnswerSource::Record, stdout))
-                    .or_else(|| {
-                        key.read(&answers)
-                            .map(|stdout| (AnswerSource::Cache, stdout))
-                    });
+                let stored = key.as_ref().and_then(|key| {
+                    records
+                        .read(&implementation.name, &program.id, key)
+                        .map(|stdout| (AnswerSource::Record, stdout))
+                        .or_else(|| {
+                            key.read(&answers)
+                                .map(|stdout| (AnswerSource::Cache, stdout))
+                        })
+                });
                 if pass == Pass::Queue {
                     if stored.is_none() {
                         runs.queue(
                             (index, position),
                             &request_sha256,
-                            Some(key.name.as_str()),
+                            key.as_ref().map(|key| key.name.as_str()),
                             &implementation.command,
                             root,
                             bytes,
@@ -352,12 +383,18 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     }
                     continue;
                 }
-                let source = stored
-                    .as_ref()
-                    .map_or(AnswerSource::Run, |(source, _)| *source);
-                let stdout = match stored {
-                    Some((_, stdout)) => Ok(stdout),
-                    None => runs
+                let source = staged_answer.as_ref().map_or_else(
+                    || {
+                        stored
+                            .as_ref()
+                            .map_or(AnswerSource::Run, |(source, _)| *source)
+                    },
+                    |(source, _)| *source,
+                );
+                let stdout = match (staged_answer, stored) {
+                    (Some((_, stdout)), _) => stdout,
+                    (None, Some((_, stdout))) => Ok(stdout),
+                    (None, None) => runs
                         .run(
                             (index, position),
                             &request_sha256,
@@ -380,7 +417,9 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     let (keeps, answer) =
                         read_whole_answer(&stdout, asks, vocabulary, front, None, &incomplete);
                     if keeps {
-                        if source == AnswerSource::Run {
+                        if source == AnswerSource::Run
+                            && let Some(key) = &key
+                        {
                             key.write(&answers, &stdout);
                         }
                         readable = Some(stdout);
@@ -400,14 +439,17 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 let failure = answer.err();
                 // What of the row compare settles the record by: its failure.
                 let row = json!({"failure": failure.as_ref().map(Failure::value)});
-                if let Some(stdout) = &readable {
-                    records.settle(
+                if let (Some(stdout), Some(key)) = (&readable, &key) {
+                    records.settle(&implementation.name, &program.id, key, source, stdout, &row);
+                }
+                if let Some(note) = staged_note {
+                    super::staged::settle(
+                        &mut records,
                         &implementation.name,
                         &program.id,
-                        &key,
-                        source,
-                        stdout,
-                        &row,
+                        note,
+                        readable.as_deref(),
+                        true,
                     );
                 }
                 match (&failure, source) {

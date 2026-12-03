@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4532-t197written-twin-covered-down.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4532-t197written-twin-covered-down.kore): c641-ovl-covered-down's,
+#   less the no-confusion of sumEE and sumEI (c641's :21, kore.txt:78's form). sumEE at (SortE, SortE)
+#   (:10) and sumEI at (SortE, SortV) (:12); sumEI's one-value sentence (:18); a and c apart (:19); the
+#   overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) with symbol-overload{}(sumEE(), sumEI()) (:22);
+#   r = sumEI(E, I) => c (:24). The start is sumEE(a, inj(v)), the general production at covered
+#   arguments, written as :22's left side writes them.
+#   No written sentence states sumEE and sumEI apart, so kk:t197-overload-ctor's and
+#   kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
+#   of a written no-confusion is not met.
+#   The default end. By :22 the start is the element sumEI(a, v). r's left side matches it at E = a,
+#   I = v: r applies, and the successor is c, one element. c and sumEI both carry constructor{}() and no
+#   overload attribute names c, so they are apart under kk:t396-ctor-attribute-alone's default
+#   constructors-unless-equated (sumEI heads the left side of no no-claim equation; :22 has sumEE there)
+#   and under its other readings alike (c641's argument), so r does not apply to c: the finals {c}, under
+#   the registry's decided readings (overload-equal; meet-closed-family's pick overload-equal).
+#   The strict end. Under distinct or as-written the members share no element at covered arguments; :22
+#   holds as written (t197 [ruling] (4)) and with :18 makes sumEE(e, inj(i)) the non-empty set
+#   sumEI(e, i): no model. The readings that give no model are thus t197's distinct and as-written and
+#   t407's distinct and as-written: each adds a no-confusion of sumEE and sumEI beside the overload axiom
+#   (:22) and sumEI's one-value sentence (:18), and those have no model. So the strict end is open on both
+#   points, as c641's was before T197WRITTEN.
+#   This twin carries c641's killing of t407-distinct-taken from the general term's side (ovlDown's
+#   covered branch, rule [t197-overload-equal-down]; taken, the end {sumEE(a, inj(v))}).
+
+[inputs]
+DEF = { "$file" = "c4532-t197written-twin-covered-down.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4532-T197WRITTEN-TWIN-COVERED-DOWN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
