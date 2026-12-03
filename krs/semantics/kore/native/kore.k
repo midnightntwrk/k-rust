@@ -1615,6 +1615,8 @@ module KORE-NATIVE
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
+       <symbols> Sy </symbols>
+       <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] [ gr2Key <- gr2Cands(statedOf(Ax), rulesOf(Ax), At, Sy) ] </attrs>   // GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
   // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
@@ -6312,6 +6314,8 @@ module KORE-NATIVE
          ListItem(wholeIf(svEmptyNoModel(cxFa(Cx), St, Hs), svEmptyEntry()))
          ListItem(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy))
          ListItem(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()))
+         ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), stepSuccessorsEntry()))   // GATEREAD2: a \next sentence no rule meets (section 6)
+         ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -6448,20 +6452,18 @@ module KORE-NATIVE
   //   - separated, where the pair is joined by two other sides that share no element by written
   //     sentences: two heads of a written apart sentence, or two sides that themselves conflict
   //     as above (one head with written injectivity and arguments written apart at some position,
-  //     whose meet the injectivity puts into the head applied to the empty set), that head having
-  //     its one-value sentence written (wieOneValued: k-rust-a8's WHOLEINJ review (1) asks a
-  //     written at-most-one-value basis there, since an injectivity read as equality of
-  //     sets, \implies(\equals(k(X), k(Y)), X = Y), says nothing of k(x) = {1, 2} and k(y) = {2, 3},
-  //     which share 2; the form read here, the one-way sentence, is a meet at each pair of elements
-  //     u and w, k(u) and k(w) meeting only in k(\and(u, w)), and the basis is asked of it as
-  //     ruled; a value count no sentence writes, t400's default or t397's, is not read as one, so
-  //     such a pair is case (iii)'s). Then t1's set and
+  //     whose meet the injectivity puts into the head applied to the empty set). The injectivity
+  //     read there is the one-way sentence, the one form the one-way Set holds (factOf): a meet at
+  //     each pair of elements u and w, k(u) and k(w) meeting only in k(\and(u, w)), which is empty
+  //     for distinct u and w whatever k's value count, so no one-value sentence of k is asked
+  //     (k-rust-a8's WHOLEINJ3 ruling). Then t1's set and
   //     t2's share no element in every model, so the injectivity's antecedent \and(Q(u..), Q(w..))
   //     is empty there and the apart sentence holds of them; the no-confusion asks nothing of the
   //     pair, and the one fact the pair forces (the other sides share no element) the written
   //     sentences already state (native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-
-  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart, k's one-value
-  //     sentence written). Two terms
+  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart; and
+  //     native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided, the same text without
+  //     k's one-value sentence). Two terms
   //     that are one term do not bear.
   //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, through wtOpenOf's caller, rule
   //     [nomodelset-whole-model], and rule a8-wholetext-ticket: a value end becomes the ticket):
@@ -6472,10 +6474,7 @@ module KORE-NATIVE
   //           term nor written apart: the injectivity makes the arguments share an element, a fact
   //           a run may rest on;
   //       (iii) a pair that bears whose other sides are neither one term nor separated (a chain
-  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them; and two
-  //           sides k(a) and k(b), k's injectivity written and a and b written apart, where k's
-  //           one-value sentence is not written, whatever an attribute or a reader's default
-  //           would give: native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided);
+  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them);
   //       (iv) a written equality not of decided form a side of which applies a symbol with a
   //           written no-confusion sentence: under a premise, with a variable (two valuations of one
   //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
@@ -6493,10 +6492,7 @@ module KORE-NATIVE
   // some pair or sentence is left open. The List item reads wieNm (injEqNoModel); the open set
   // reads wieUnd (injEqOpen, at rule [nomodelset-whole-model]), so each reader reads its own
   // verdict and neither reads the other's result. The alternative, the check not read (mutation
-  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d. The
-  // alternative, a written injectivity separating two sides whatever their head's value count
-  // (mutation wholeinj-separated-one-value-dropped, the conjunct wieOneValued removed), is kore.k
-  // before WHOLEINJ3: c4544 answers d.
+  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d.
   syntax WieV   ::= "wieNm"  [symbol(wieNm)]
                   | "wieUnd" [symbol(wieUnd)]
   syntax WieE   ::= wieE(Int, KorePattern, KorePattern)            [symbol(wieE)]     // the sentence's place, a side, the side facing it
@@ -6523,7 +6519,6 @@ module KORE-NATIVE
                   | wieBear(Facts, KorePattern, KorePattern)       [function, total, symbol(wieBear)]
                   | wieBearH(Facts, KorePattern, KorePattern)      [function, total, symbol(wieBearH)]
                   | wieConflict(Facts, KorePattern, KorePattern)   [function, total, symbol(wieConflict)]
-                  | wieOneValued(Set, KorePattern)                 [function, total, symbol(wieOneValued)]   // the one-value Set, a side
                   | wieApartW(Set, KorePattern, KorePattern)       [function, total, symbol(wieApartW)]
                   | wieArgsApart(Set, KorePatterns, KorePatterns)  [function, total, symbol(wieArgsApart)]
   syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
@@ -6581,20 +6576,12 @@ module KORE-NATIVE
     requires I =/=Int J
   rule wiePair(_, _, _) => .Set [owise]   // two sides of one sentence: wieOwn's pair
   // Two sides of two sentences: joined by one term, by two sides separated (written apart, or
-  // conflicting by a written injectivity at written-apart arguments, the injective head one-valued
-  // by its written one-value sentence: wieOneValued), or left open.
+  // conflicting by a written injectivity at written-apart arguments), or left open.
   rule wieJoin(Fa, T1, T2, O1, O2)
     => #if notBool wieBear(Fa, T1, T2) #then .Set
        #else #if O1 ==K O2 #then wieConf(wieConflict(Fa, T1, T2), wieValued(wieFu(Fa), O1))
-       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)
-                                                      andBool wieOneValued(wieFu(Fa), O1)) #then .Set
+       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)) #then .Set
        #else SetItem(wieUnd) #fi #fi #fi
-  // The head of a side has at most one value at every argument by a written sentence: its one-value
-  // sentence, bare in the one-value Set (a functional{}() symbol's written functional axiom is that
-  // sentence). function{}() would bound it too, but no side read here applies a function symbol
-  // (wieGround's ctorSym), so the Set is the whole test.
-  rule wieOneValued(Fu, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => F in Fu
-  rule wieOneValued(_, _) => false [owise]
   // The two sides of one sentence, joined by it: either side's element is the joined set's.
   rule wieOwn(Fa, X, Y)
     => #if wieBear(Fa, X, Y) #then wieConf(wieConflict(Fa, X, Y), wieValued(wieFu(Fa), X) orBool wieValued(wieFu(Fa), Y)) #else .Set #fi
@@ -11174,7 +11161,355 @@ module KORE-NATIVE
     requires ctorEqForm(Sy, At, P, A, B) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   // An axiom carrying symbol-overload{}() is an overload axiom, which section 3b reads (ovlAxiom,
   // the matcher's rules); it is not held again as an equality here.
+  rule [gateread-dv-ctor-hold]: ctorEquality(E, Sy, At, I, \and { R:KoreSort } ( .KorePatterns ), A:KorePattern, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), As)
+    => E:Map [ C <- eqsAt(E, C) ListItem(written(eqn(I, C, .KorePatterns, \and { R } ( .KorePatterns ), A, As))) ]
+    requires dvNamedEq(At, Sy, A, `kore'App`(C, .KoreSorts, .KorePatterns)) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   rule ctorEquality(E, _, _, _, _, _, _, _) => E [owise]
+  // A written \dv equation naming a constant's value (GATEREAD, the support FLOW.toml names at
+  // native/controls/c3634-kdhours3-t405-int-ctor-rhs-named). The bare sentence \equals{S, R}(\dv{S}(L),
+  // c()), c a constructor-like symbol (ctorSym) of no argument and of result sort S, at a sort whose
+  // literals kore.k reads (dvRead: INT.Int, BOOL.Bool, MINT.MInt) and L one of them (dvOneLit: the
+  // literal denotes exactly one element of S, as valuesIn reads it). By the matching-logic equality
+  // (introduction-to-matching-logic.tex:880-885) the sentence holds exactly where c() and the literal
+  // denote one set, so in every model of the text c() denotes the literal's one element, whatever
+  // c's count would be without it (kk:t400-ctor-functional's two readings alike), and no carrier
+  // fact is needed beyond the literal being one element. It is held as a written equation of c with
+  // the literal for its right side (ctorEquality above; written(E), judged at c()'s application by
+  // section 7's writtenVal as any written constructor equation is), and is read by readAxiom and
+  // ctorEqShape through the one test dvNamedEq, so wherever kore.k counts it read it holds it.
+  //   The reading is sound alone only where nothing else of the text speaks of c: a second sentence
+  // naming c otherwise (7 = c(), c() = d() beside 7 = d(), f(a) = c() beside f(a) = 7, an attribute's
+  // convention that sets c apart from the literals) leaves the text no model, and writtenVal takes
+  // the first written equation that applies, so the value would hide that no model. So dvNamedEq
+  // holds only of a c (dvNamedOf, computed once over <stated> into the attribute map under
+  // dvNamedKey, a key no KORE name is, as mintLitsKey) that exactly one stated axiom mentions, that
+  // axiom being such an equation with neither simplification{}() nor symbol-overload{}(), and that
+  // no attribute's convention mentions (attrMentionedOf: unit, constructor, injective). "Mentions"
+  // is [t405-int-ctor-mentioned]'s: c's own one-value sentence is set aside (it states only that c()
+  // is one element, which the literal is), and a rewrite axiom is no sentence that names a value
+  // (kk:t02-step-successors [ruling.kore] (2): a rule constrains \next alone). A no-junk sentence at
+  // S that omits c mentions no c and is not set aside: section 7's gate answers it at c()'s
+  // application (rule [ctorprem4-nojunk-omits-ctor-bears]). Every other c, and every other form
+  // (c() = \dv, the form under a premise or a \forall, c(args)), stays unread: the gate's ticket.
+  //   For the gates it is a constructor equation (ctorEqShape, so ctorEqAx): kore.k uses it for the
+  // value of c() where the evaluation builds c(), never to decide a match, so the split gate counts
+  // it among the unread (rule [t423-condnf-ctor-combined]; with c() => x at the start 5 the matcher
+  // would not derive that 5 is c()), and the constructor gate's offSyms leaves it out, as it leaves
+  // out every constructor equation it holds.
+  //   The alternative, the form unread (mutation gateread-dv-ctor-unread, an edit of rule
+  // [gateread-dv-ctor-read]), is kore.k before GATEREAD.
+  syntax KItem ::= "dvNamedKey" [symbol(dvNamedKey)]
+  syntax Bool ::= dvCtorRead()                                  [function, total, symbol(dvCtorRead)]
+                | dvNamedEq(Map, Map, KorePattern, KorePattern) [function, total, symbol(dvNamedEq)]   // attributes, symbols, A, B
+                | dvEqHead(Map, Map, KoreSort, KoreString, KoreSymbolId) [function, total, symbol(dvEqHead)]   // attributes, symbols, S, L, c
+                | dvOneLit(DvLit)                               [function, total, symbol(dvOneLit)]
+  syntax Set ::= dvNamed(Map)                                   [function, total, symbol(dvNamed)]
+               | dvEqPair(Map, Map, KorePattern, KorePattern)   [function, total, symbol(dvEqPair)]   // attributes, symbols, A, B
+               | dvEqOf(Map, Map, KorePattern)                  [function, total, symbol(dvEqOf)]     // attributes, symbols, the sentence
+               | dvEqSyms(List, Map, Map)                       [function, total, symbol(dvEqSyms)]   // stated, attributes, symbols
+               | dvNamedOf(List, Map, Map)                      [function, total, symbol(dvNamedOf)]
+               | dvNamedIn(List, Set, List, Map, Map, Set)      [function, total, symbol(dvNamedIn)]  // symbols to visit, candidates, stated, attributes, symbols, those attributes mention
+               | dvNamedOne(Bool, KoreSymbolId, List, Map, Map, Set) [function, total, symbol(dvNamedOne)]
+  syntax Int ::= dvMentions(List, Map, Map, KoreSymbolId)       [function, total, symbol(dvMentions)]
+               | dvGoodEqs(List, Map, Map, KoreSymbolId)        [function, total, symbol(dvGoodEqs)]
+  rule [gateread-dv-ctor-read]: dvCtorRead() => true
+  rule dvNamedEq(At, Sy, A:KorePattern, B:KorePattern) => dvCtorRead() andBool dvEqPair(At, Sy, A, B) =/=K .Set andBool dvEqPair(At, Sy, A, B) <=Set dvNamed(At)
+  rule dvNamed(At) => {At:Map [ dvNamedKey ]}:>Set requires dvNamedKey in_keys(At)
+  rule dvNamed(_) => .Set [owise]
+  rule dvEqPair(At, Sy, \dv { S:KoreSort } ( L:KoreString ), `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => #if dvEqHead(At, Sy, S, L, C) #then SetItem(C) #else .Set #fi
+  rule dvEqPair(_, _, _, _) => .Set [owise]
+  rule dvEqHead(At, Sy, S:KoreSort, L:KoreString, C:KoreSymbolId)
+    => ctorSym(Sy, At, C) andBool resultOf({Sy:Map [ C ]}:>SymDecl) ==K S andBool dvRead(At, S) andBool dvOneLit(litOf(At, S, L))
+    requires C in_keys(Sy)
+  rule dvEqHead(_, _, _, _, _) => false [owise]
+  rule dvOneLit(dvLitInt(_)) => true
+  rule dvOneLit(dvLitBool(_)) => true
+  rule dvOneLit(dvLitMInt(_, _)) => true
+  rule dvOneLit(_) => false [owise]
+  rule dvEqOf(At, Sy, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => dvEqPair(At, Sy, A, B)
+  rule dvEqOf(_, _, _) => .Set [owise]
+  rule dvEqSyms(.List, _, _) => .Set
+  rule dvEqSyms(ListItem(stated(_, P:KorePattern, _)) L, At, Sy) => dvEqOf(At, Sy, P) |Set dvEqSyms(L, At, Sy)
+  rule dvEqSyms(ListItem(_) L, At, Sy) => dvEqSyms(L, At, Sy) [owise]
+  // The candidates first (one pass), and the counts only at a candidate, visited in the text's
+  // order of declaration (symIds), so the Set is the same whatever order a fold could take.
+  rule dvNamedOf(St, At, Sy) => dvNamedIn(symIds(At), dvEqSyms(St, At, Sy), St, At, Sy, .Set)
+  rule dvNamedIn(.List, _, _, _, _, _) => .Set
+  rule dvNamedIn(ListItem(C:KoreSymbolId) L, Cs, St, At, Sy, M) => dvNamedOne(C in Cs, C, St, At, Sy, M) |Set dvNamedIn(L, Cs, St, At, Sy, M)
+  rule dvNamedIn(ListItem(_) L, Cs, St, At, Sy, M) => dvNamedIn(L, Cs, St, At, Sy, M) [owise]
+  rule dvNamedOne(false, _, _, _, _, _) => .Set
+  rule dvNamedOne(true, C:KoreSymbolId, St, At, Sy, _)
+    => #if dvMentions(St, At, Sy, C) ==Int 1 andBool dvGoodEqs(St, At, Sy, C) ==Int 1 andBool notBool C in attrMentionedOf(Sy, At, symIds(At)) #then SetItem(C) #else .Set #fi
+  // every stated axiom that mentions c, or is a \dv equation of c (which mentions c whatever factOf reads of it)
+  rule dvMentions(.List, _, _, _) => 0
+  rule dvMentions(ListItem(stated(_, P:KorePattern, _)) L, At, Sy, C:KoreSymbolId)
+    => #if C in mentionedBy(P) orBool C in dvEqOf(At, Sy, P) #then 1 #else 0 #fi +Int dvMentions(L, At, Sy, C)
+  rule dvMentions(ListItem(_) L, At, Sy, C:KoreSymbolId) => dvMentions(L, At, Sy, C) [owise]
+  // those of them that are \dv equations of c carrying neither simplification{}() nor symbol-overload{}()
+  rule dvGoodEqs(.List, _, _, _) => 0
+  rule dvGoodEqs(ListItem(stated(_, P:KorePattern, As)) L, At, Sy, C:KoreSymbolId)
+    => #if C in dvEqOf(At, Sy, P) andBool notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId")) #then 1 #else 0 #fi
+       +Int dvGoodEqs(L, At, Sy, C)
+  rule dvGoodEqs(ListItem(_) L, At, Sy, C:KoreSymbolId) => dvGoodEqs(L, At, Sy, C) [owise]
+  // GATEREAD2 (k-rust-a8's GATEREAD rulings of 2026-12-04; the principle: every written axiom holds
+  // at every valuation, so a value on a text with no model is a wrong value). Two sentence forms
+  // kore.k reads as stating nothing it needs: every model of the rest of the text is, or becomes by
+  // a change no other sentence reads, a model of the sentence too. kore.k uses nothing of them, and
+  // loses nothing by it. Each is set beside the sentences section 3b's
+  // ovlInvRecord reads (ctxRead's Rd), out of the unread part of the evaluation's sentences (cxSens),
+  // so that neither the constructor gate (rule [ctorprem3-unread-ctor-ticket]) nor the covered test
+  // (rule [unreadeq-covered-ticket]) counts it. The candidates are found by form once, over the
+  // stated axioms and the rewrite axioms (gr2Cands, at theoryHeld, kept in the attribute map under
+  // gr2Key, a key no KORE name is, as dvNamedKey), and each is kept or left where the facts are built
+  // (gr2Sens, ctxRead), by the one fact its argument asks: a value of a term in every model (someIn,
+  // section 3: a written one-value sentence, functional{}(), function{}() with total{}(), total{}(),
+  // or kk:t400-ctor-functional's reader's test under its default one-value; a value that rests on a
+  // reading is that reading's, and the control's end cites it). someIn is asked only of a ground
+  // application or \dv (gr2Term), the terms it reads (it answers noWhy at every other form).
+  //
+  // (1) An injection at a pair no subsort sentence writes (kk:t413-inj-no-subsort-pair). The
+  // sentence \equals{B, R}(inj{A, B}(T), U), or with the two sides the other way, where:
+  //   - inj is a symbol of an injection's shape declared with sortInjection{}() and no other
+  //     attribute (gr2InjOnly), so no convention keyed on an attribute speaks of it at any instance
+  //     (functional{}() would give each instance one value, kk:t397-functional-attribute-alone);
+  //   - A and B are ground and (A, B) is no pair of the closed subsort relation of the text's written
+  //     subsort{A, B}() attributes (subClosure, section 18; a pair of one sort only where written), so
+  //     neither kk:t399-inj-coherence-convention nor kk:t401-inj-ctor-distinct adds a sentence of
+  //     inj{A, B} (t413 [ruling] (3));
+  //   - T and U are ground terms (gr2Term) in which inj{A, B} does not occur, and no other stated axiom
+  //     (whatever its attributes) and no rewrite axiom applies inj at (A, B) or at a sort argument
+  //     that is no ground sort (gr2InstIn), so the sentence is the only one that speaks of the instance;
+  //     the other side is no injection's application (gr2EqBy), so one instance is in question.
+  // By t413 [ruling] (2) a model interprets inj{A, B} as any function from A's elements to sets of
+  // B's, and the sentence states that inj{A, B}(T) and U denote one set (introduction-to-matching-
+  // logic.tex:880-885). Take any model M of the other sentences. Where T denotes a non-empty set in
+  // M, let inj{A, B} give each element of T's set U's set (and anything elsewhere): inj{A, B}(T) is
+  // then U's set, empty or not, and nothing else of the text reads the instance, so M so changed is a
+  // model of the whole text, with every other symbol's value unchanged. Where T denotes the empty
+  // set, inj{A, B}(T) is empty whatever inj{A, B} is, so the sentence asks U to be empty too: the
+  // remainder "U non-empty implies T non-empty", which can bear (a written a() = \bottom beside b's
+  // one-value sentence leaves the text no model). So:
+  //   - injEqSame: T and U are one term and A is B (inj{A, A}(a()) = a()): where T's set is empty both
+  //     sides are, and where it is not, inj{A, A} giving each element itself makes both sides one set;
+  //     no remainder, and the sentence is read (rule [gateread2-inj-eq-same]);
+  //   - injEqAt: otherwise the remainder is discharged by T's value in every model (someIn), and the
+  //     sentence is read there (rule [gateread2-inj-eq-basis]). Elsewhere it stays unread and the
+  //     gates answer KK-EQ-OFF-FORM: kore.k has no whole-text check that decides the remainder.
+  // No count through inj remains: inj{A, B} is no function there, so no count of T's elements is
+  // carried to U's.
+  //
+  // (2) A \next sentence a rule implies (kk:t421-next-control). The sentence \implies{S}(P,
+  // \next{S}(Q)) of no sort variable, S ground and P, Q ground terms, beside a rewrite axiom of no
+  // sort variable \rewrites{S}(L, R) with L and R the terms P and Q (as written, through andTop),
+  // whose number is stated (a decided number, gr2Num) and no greater than that of any other rewrite
+  // axiom that can stand at S (one of sort S, or of a sort that is no ground sort): its guard A_p is
+  // \bottom{S}() (kk:t02-step-successors [ruling.kore] (1)). By t02 [ruling.kore] (1)-(3) that rule
+  // enters the theory as (L and \ceil(R)) -> \next(R) at every valuation, and \next(R) is the set of
+  // states with some successor in R (introduction-to-matching-logic.tex:1954-1962, one path: the
+  // closure (2) reads it so). With Q non-empty in every model (someIn) \ceil(Q) is the whole carrier,
+  // so P -> \next(Q) holds in every model of the rule, whatever else the text states: the sentence
+  // states nothing more, and is read (rule [gateread2-next-implied]). Where no rule from P has a
+  // successor in Q by the closure, the text has no model ((3) below, a whole-text check). Elsewhere
+  // (no such rule, Q's value not known in every model, a rule the check cannot judge) the sentence
+  // stays unread and the gates answer KK-EQ-OFF-FORM, no value.
+  //
+  // The alternatives: mutation gateread2-inj-basis-dropped (rule [gateread2-inj-eq-basis] keeps the
+  // sentence whatever T's value) and gateread2-next-q-unvalued (rule [gateread2-next-implied] keeps
+  // it whatever Q's value), each a value where the text has no model; gateread2-next-no-step-unread
+  // at (3).
+  syntax KItem ::= "gr2Key" [symbol(gr2Key)]
+  syntax KItem ::= injEqAt(KorePattern, KorePattern)  [symbol(injEqAt)]     // the sentence, T
+                 | injEqSame(KorePattern)             [symbol(injEqSame)]   // the sentence
+                 | nextImp(KorePattern, KorePattern)  [symbol(nextImp)]     // the sentence, Q
+  syntax List ::= gr2Cands(List, List, Map, Map)                            [function, total, symbol(gr2Cands)]    // stated, rules, attributes, symbols
+                | gr2CandsIn(List, List, List, Map, Map)                    [function, total, symbol(gr2CandsIn)]  // to visit, stated, rules, attributes, symbols
+                | gr2Cand(KoreSortVars, KorePattern, List, List, List, Map, Map) [function, total, symbol(gr2Cand)]   // the sentence's sort variables, pattern and attributes, stated, rules, attributes, symbols
+                | gr2EqBy(Bool, Bool, KorePattern, KorePattern, KorePattern, List, List, Map, Map) [function, total, symbol(gr2EqBy)]   // left an injection's, right one's, the sentence, its sides, ..
+                | gr2InjEq(KorePattern, KorePattern, KorePattern, List, List, Map, Map) [function, total, symbol(gr2InjEq)]   // the sentence, inj{A, B}(T), U, ..
+                | gr2InjItem(Bool, KorePattern, KorePattern)                [function, total, symbol(gr2InjItem)]
+                | gr2NextBy(Bool, KorePattern, KorePattern)                 [function, total, symbol(gr2NextBy)]
+                | gr2Of(Map)                                                [function, total, symbol(gr2Of)]
+  syntax Set  ::= gr2Sens(List, Facts)                                      [function, total, symbol(gr2Sens)]
+                | gr2Keep(Facts, KItem)                                     [function, total, symbol(gr2Keep)]
+  syntax Bool ::= gr2Claim(List)                                            [function, total, symbol(gr2Claim)]
+                | gr2IsInj(Map, KorePattern)                                [function, total, symbol(gr2IsInj)]      // attributes
+                | gr2InjOnly(Map, Map, KoreSymbolId)                        [function, total, symbol(gr2InjOnly)]    // symbols, attributes
+                | gr2Ground(KoreSort)                                       [function, total, symbol(gr2Ground)]
+                | gr2GroundAll(KoreSorts)                                   [function, total, symbol(gr2GroundAll)]
+                | gr2Term(KorePattern)                                      [function, total, symbol(gr2Term)]
+                | gr2Terms(KorePatterns)                                    [function, total, symbol(gr2Terms)]
+                | gr2InstIn(KorePattern, KoreSymbolId, KoreSorts)           [function, total, symbol(gr2InstIn)]
+                | gr2InstInAll(List, KoreSymbolId, KoreSorts)               [function, total, symbol(gr2InstInAll)]
+                | gr2RulesMention(List, KoreSymbolId, KoreSorts)            [function, total, symbol(gr2RulesMention)]
+                | gr2Implied(List, List, KoreSort, KorePattern, KorePattern) [function, total, symbol(gr2Implied)]   // to visit, rules, S, P, Q
+                | gr2Least(List, Held, KoreSort, Int)                       [function, total, symbol(gr2Least)]      // rules, the rule, S, its number
+  syntax Int  ::= gr2StatedMention(List, KoreSymbolId, KoreSorts)           [function, total, symbol(gr2StatedMention)]
+                | gr2Num(Num)                                               [function, total, symbol(gr2Num)]
+  rule gr2Cands(St, Hs, At, Sy) => gr2CandsIn(St, St, Hs, At, Sy)
+  rule gr2CandsIn(.List, _, _, _, _) => .List
+  rule gr2CandsIn(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, St, Hs, At, Sy) => gr2Cand(Vs, P, As, St, Hs, At, Sy) gr2CandsIn(L, St, Hs, At, Sy)
+  rule gr2CandsIn(ListItem(_) L, St, Hs, At, Sy) => gr2CandsIn(L, St, Hs, At, Sy) [owise]
+  rule gr2Claim(As) => hasNamed(As, #token("simplification", "KoreId")) orBool hasNamed(As, #token("symbol-overload", "KoreId"))
+  rule gr2Cand(_, \equals { S:KoreSort , R:KoreSort } ( X:KorePattern , Y:KorePattern ), As, St, Hs, At, Sy)
+    => gr2EqBy(gr2IsInj(At, X), gr2IsInj(At, Y), \equals { S , R } ( X , Y ), X, Y, St, Hs, At, Sy)
+    requires notBool gr2Claim(As)
+  rule gr2Cand(.KoreSortVars, \implies { S:KoreSort } ( P:KorePattern , \next { S2:KoreSort } ( Q:KorePattern ) ), As, _, Hs, _, _)
+    => gr2NextBy(gr2Implied(Hs, Hs, S, P, Q), \implies { S } ( P , \next { S2 } ( Q ) ), Q)
+    requires notBool gr2Claim(As) andBool S ==K S2 andBool gr2Ground(S) andBool gr2Term(P) andBool gr2Term(Q)
+  rule gr2Cand(_, _, _, _, _, _, _) => .List [owise]
+  rule gr2EqBy(true, false, P:KorePattern, X:KorePattern, Y:KorePattern, St, Hs, At, Sy) => gr2InjEq(P, X, Y, St, Hs, At, Sy)
+  rule gr2EqBy(false, true, P:KorePattern, X:KorePattern, Y:KorePattern, St, Hs, At, Sy) => gr2InjEq(P, Y, X, St, Hs, At, Sy)
+  rule gr2EqBy(_, _, _, _, _, _, _, _, _) => .List [owise]
+  rule gr2InjEq(P:KorePattern, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(T:KorePattern, .KorePatterns)), U:KorePattern, St, Hs, At, Sy)
+    => gr2InjItem(T ==K U andBool A ==K B, P, T)
+    requires gr2InjOnly(Sy, At, F) andBool gr2Ground(A) andBool gr2Ground(B) andBool gr2Term(T) andBool gr2Term(U)
+             andBool notBool gr2InstIn(T, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+             andBool notBool gr2InstIn(U, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+             andBool gr2StatedMention(St, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) ==Int 1
+             andBool notBool gr2RulesMention(Hs, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+             andBool notBool subBelow(A, B) in subClosure(supersOf(subPairs(St Hs), .Map), subPairs(St Hs))
+  rule gr2InjEq(_, _, _, _, _, _, _) => .List [owise]
+  rule gr2InjItem(true, P:KorePattern, _) => ListItem(injEqSame(P))
+  rule gr2InjItem(false, P:KorePattern, T:KorePattern) => ListItem(injEqAt(P, T))
+  rule gr2NextBy(true, P:KorePattern, Q:KorePattern) => ListItem(nextImp(P, Q))
+  rule gr2NextBy(false, _, _) => .List
+  rule gr2IsInj(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => symHasNamed(At, F, #token("sortInjection", "KoreId"))
+  rule gr2IsInj(_, _) => false [owise]
+  rule gr2InjOnly(Sy, At, F:KoreSymbolId) => injSym(Sy, At, F) andBool attrNames({At:Map [ F ] orDefault .List}:>List) ==K SetItem(#token("sortInjection", "KoreId"))
+    requires F in_keys(Sy)
+  rule gr2InjOnly(_, _, _) => false [owise]
+  rule gr2Ground(`kore'Sort'App`(_:KoreId, Ss:KoreSorts)) => gr2GroundAll(Ss)
+  rule gr2Ground(_) => false [owise]   // a sort variable
+  rule gr2GroundAll(.KoreSorts) => true
+  rule gr2GroundAll(`kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => gr2Ground(S) andBool gr2GroundAll(Ss)
+  rule gr2Term(`kore'App`(_:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => gr2GroundAll(Ss) andBool gr2Terms(Ps)
+  rule gr2Term(\dv { S:KoreSort } ( _:KoreString )) => gr2Ground(S)
+  rule gr2Term(_) => false [owise]
+  rule gr2Terms(.KorePatterns) => true
+  rule gr2Terms(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => gr2Term(P) andBool gr2Terms(Ps)
+  rule gr2InstIn(`kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), F:KoreSymbolId, Is:KoreSorts)
+    => (G ==K F andBool (Ss ==K Is orBool notBool gr2GroundAll(Ss))) orBool gr2InstInAll(patList(Ps), F, Is)
+  rule gr2InstIn(P:KorePattern, F:KoreSymbolId, Is:KoreSorts) => gr2InstInAll(subPatterns(P), F, Is) [owise]
+  rule gr2InstInAll(.List, _, _) => false
+  rule gr2InstInAll(ListItem(P:KorePattern) L, F:KoreSymbolId, Is:KoreSorts) => gr2InstIn(P, F, Is) orBool gr2InstInAll(L, F, Is)
+  rule gr2InstInAll(ListItem(_) L, F:KoreSymbolId, Is:KoreSorts) => gr2InstInAll(L, F, Is) [owise]
+  rule gr2StatedMention(.List, _, _) => 0
+  rule gr2StatedMention(ListItem(stated(_, P:KorePattern, _)) L, F:KoreSymbolId, Is:KoreSorts)
+    => #if gr2InstIn(P, F, Is) #then 1 #else 0 #fi +Int gr2StatedMention(L, F, Is)
+  rule gr2StatedMention(ListItem(_) L, F:KoreSymbolId, Is:KoreSorts) => gr2StatedMention(L, F, Is) [owise]
+  rule gr2RulesMention(.List, _, _) => false
+  rule gr2RulesMention(ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Hs, F:KoreSymbolId, Is:KoreSorts)
+    => gr2InstIn(L, F, Is) orBool gr2InstIn(R, F, Is) orBool gr2RulesMention(Hs, F, Is)
+  rule gr2RulesMention(ListItem(_) Hs, F:KoreSymbolId, Is:KoreSorts) => gr2RulesMention(Hs, F, Is) [owise]
+  // The rule P => Q of sort S whose guard is \bottom{S}(): its number stated, and no other rule that
+  // can stand at S of a smaller or unstated one.
+  rule gr2Implied(.List, _, _, _, _) => false
+  rule gr2Implied(ListItem(heldRule(.KoreSortVars, S2:KoreSort, L:KorePattern, R:KorePattern, As)) Rs, Hs, S:KoreSort, P:KorePattern, Q:KorePattern)
+    => (S2 ==K S andBool andTop(L) ==K andTop(P) andBool andTop(R) ==K andTop(Q) andBool gr2Num(numOf(As)) >=Int 0
+        andBool gr2Least(Hs, heldRule(.KoreSortVars, S2, L, R, As), S, gr2Num(numOf(As))))
+       orBool gr2Implied(Rs, Hs, S, P, Q)
+  rule gr2Implied(ListItem(_) Rs, Hs, S:KoreSort, P:KorePattern, Q:KorePattern) => gr2Implied(Rs, Hs, S, P, Q) [owise]
+  rule gr2Least(.List, _, _, _) => true
+  rule gr2Least(ListItem(heldRule(Vs:KoreSortVars, S2:KoreSort, L:KorePattern, R:KorePattern, As)) Rs, H:Held, S:KoreSort, N:Int)
+    => (heldRule(Vs, S2, L, R, As) ==K H orBool notBool (S2 ==K S orBool notBool gr2Ground(S2)) orBool gr2Num(numOf(As)) >=Int N)
+       andBool gr2Least(Rs, H, S, N)
+  rule gr2Least(ListItem(_) Rs, H:Held, S:KoreSort, N:Int) => gr2Least(Rs, H, S, N) [owise]
+  // A decided number: one number stated (or the 50 or 200 of no mark or owise{}() alone); -1 where
+  // the number is open (several, badNum, unreadNum).
+  rule gr2Num(nums(Ns:Set, _, span(Lo:Int, Hi:Int))) => Lo requires size(Ns) ==Int 1 andBool Lo ==Int Hi
+  rule gr2Num(_) => -1 [owise]
+  // The candidates kept where the facts are built (ctxRead).
+  rule gr2Of(At) => {At:Map [ gr2Key ]}:>List requires gr2Key in_keys(At)
+  rule gr2Of(_) => .List [owise]
+  rule gr2Sens(.List, _) => .Set
+  rule gr2Sens(ListItem(I:KItem) L, Fa) => gr2Keep(Fa, I) |Set gr2Sens(L, Fa)
+  rule [gateread2-inj-eq-basis]: gr2Keep(Fa, injEqAt(P:KorePattern, T:KorePattern)) => #if someIn(Fa, T) ==K noWhy #then SetItem(P) #else .Set #fi
+  rule [gateread2-inj-eq-same]: gr2Keep(_, injEqSame(P:KorePattern)) => SetItem(P)
+  rule [gateread2-next-implied]: gr2Keep(Fa, nextImp(P:KorePattern, Q:KorePattern)) => #if someIn(Fa, Q) ==K noWhy #then SetItem(P) #else .Set #fi
+  rule gr2Keep(_, _) => .Set [owise]
+  //
+  // (3) The no model of a \next sentence (k-rust-a8's corrected t421 ruling of 2026-12-04, after
+  // KCore's second read). The closure kk:t02-step-successors [ruling.kore] (2) adds at every sort S
+  // \forall y. •y ⊆ ⋁_r D_r, D_r the restricted left side of each rewrite axiom r of sort S
+  // (\and(L_r, \not(A_p), \ceil(R_r))) with y in R_r: a state of S steps only by a rule whose left
+  // side holds it, and only into that rule's right side; kk:t421-next-control applies it ((2) there:
+  // without the rewrite axiom the text would have no model). So where the sentence \implies{S}(P,
+  // \next{S}(Q)) is written (no sort variable, S ground, P and Q ground terms), P denotes a non-empty
+  // set in every model by written sentences alone (gr2Written: each symbol P applies has its written
+  // one-value sentence, so no entry's reading is P's existence basis), and every rewrite axiom that
+  // can stand at S (of sort S, or of a sort that is no ground sort; every one of <rules>, whatever its
+  // priority, an undecided number counting as standing) is ground, a rule by its marks (its number
+  // not unreadNum: simplification and anywhere change an axiom's standing, section 2) and has its
+  // left side's head apart from P's or its right side's head apart from Q's by a written
+  // \not(\and(..)) (gr2Apart: a written pair, so no entry's reading such as t396's constructors' no
+  // confusion is used), no element of P has a successor in Q: P's element is held by no left side,
+  // or each rule that holds it steps outside Q. The guard \not(A_p) only removes steps, so every rule
+  // is taken as applying. kk:t421-next-control [reason] (4) reads the sentence: it holds exactly
+  // where every element of P has a successor in Q. So the sentence makes P empty, and the text has
+  // no model, whatever its start (k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, the union of the
+  // entries the derivation uses): nomodel(kk:t02-step-successors, kk:t421-next-control), two settled
+  // entries, so no reading is opened (gr2NextNoModel, two lines of wholeNoModel, section 5). It
+  // reads <rules>, which the other whole-text checks do not (k-rust-a8's GATEREAD2 ruling (1) of
+  // 2026-12-04): the closure is a sentence about the rules, and every rewrite axiom of the scope is
+  // in <rules>; an item there that it cannot classify gives no no model. A stated sentence holding a
+  // \rewrites (no rewrite axiom by its kind, kk:t421-next-control [reason] (4), but a sentence of
+  // steps) gives none either (gr2RwStated). Any other form (a rule with a variable, a premise, a
+  // head not written apart, P's existence resting on a reading) is undecided here, and the sentence
+  // stays unread: the gates' ticket, never a value. The alternative (mutation
+  // gateread2-next-no-step-unread: rule [gateread2-next-no-step] false) leaves every such text to
+  // the ticket.
+  syntax Bool ::= gr2NextNoModel(Facts, List, List)                         [function, total, symbol(gr2NextNoModel)]   // the facts, stated, rules
+                | gr2NextIn(Facts, List, List)                              [function, total, symbol(gr2NextIn)]        // the facts, stated to visit, rules
+                | gr2NextNo(Facts, KoreSortVars, KorePattern, List, List)   [function, total, symbol(gr2NextNo)]        // the facts, the sentence, its attributes, rules
+                | gr2NoStep(Facts, List, KoreSort, KorePattern, KorePattern) [function, total, symbol(gr2NoStep)]       // the facts, rules, S, P, Q
+                | gr2Apart(Facts, KorePattern, KorePattern)                 [function, total, symbol(gr2Apart)]
+                | gr2Written(Facts, KorePattern)                            [function, total, symbol(gr2Written)]
+                | gr2WrittenAll(Facts, KorePatterns)                        [function, total, symbol(gr2WrittenAll)]
+                | gr2RwStated(List)                                         [function, total, symbol(gr2RwStated)]
+                | gr2RwIn(KorePattern)                                      [function, total, symbol(gr2RwIn)]
+                | gr2RwInAll(List)                                          [function, total, symbol(gr2RwInAll)]
+  syntax String ::= stepSuccessorsEntry() [function, total, symbol(stepSuccessorsEntry)]
+                  | nextControlEntry()    [function, total, symbol(nextControlEntry)]
+  rule stepSuccessorsEntry() => "kk:t02-step-successors"
+  rule nextControlEntry() => "kk:t421-next-control"
+  rule gr2NextNoModel(Fa, St, Hs) => notBool gr2RwStated(St) andBool gr2NextIn(Fa, St, Hs)
+  rule gr2NextIn(_, .List, _) => false
+  rule gr2NextIn(Fa, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, Hs) => gr2NextNo(Fa, Vs, P, As, Hs) orBool gr2NextIn(Fa, L, Hs)
+  rule gr2NextIn(Fa, ListItem(_) L, Hs) => gr2NextIn(Fa, L, Hs) [owise]
+  rule [gateread2-next-no-step]: gr2NextNo(Fa, .KoreSortVars, \implies { S:KoreSort } ( P:KorePattern , \next { S2:KoreSort } ( Q:KorePattern ) ), As, Hs)
+    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2NoStep(Fa, Hs, S, P, Q)
+    requires notBool gr2Claim(As) andBool S ==K S2 andBool gr2Ground(S) andBool gr2Term(P) andBool gr2Term(Q)
+  rule gr2NextNo(_, _, _, _, _) => false [owise]
+  rule gr2NoStep(_, .List, _, _, _) => true
+  rule gr2NoStep(Fa, ListItem(heldRule(_, S2:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, S:KoreSort, P:KorePattern, Q:KorePattern)
+    => (notBool (S2 ==K S orBool notBool gr2Ground(S2))
+        orBool (numOf(As) =/=K unreadNum andBool gr2Term(andTop(L)) andBool gr2Term(andTop(R))
+                andBool (gr2Apart(Fa, andTop(L), P) orBool gr2Apart(Fa, andTop(R), Q))))
+       andBool gr2NoStep(Fa, Hs, S, P, Q)
+  rule gr2NoStep(_, ListItem(_) _, _, _, _) => false [owise]   // an item of <rules> no heldRule: not classified, so no no model
+  rule gr2Apart(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => F =/=K G andBool dpair(F, G) in Di andBool apartWhy(facts(Fu, Di, In, At, Sy), F, G) ==K noWhy
+  rule gr2Apart(_, _, _) => false [owise]
+  // P's existence by written sentences alone: each symbol P applies has its written one-value
+  // sentence (factOf's item F in the facts' first Set, which only such a sentence adds as a bare
+  // symbol), whose at-least part stands under every reading (kk:t400-ctor-functional's at-least-one
+  // sets aside only the at-most part).
+  rule gr2Written(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => F in Fu andBool gr2WrittenAll(facts(Fu, Di, In, At, Sy), Ps)
+  rule gr2Written(_, _) => false [owise]
+  rule gr2WrittenAll(_, .KorePatterns) => true
+  rule gr2WrittenAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => gr2Written(Fa, P) andBool gr2WrittenAll(Fa, Ps)
+  // A stated sentence that holds a \rewrites anywhere: no rewrite axiom by its kind as written, so
+  // it is none of the closure's rules, yet it speaks of steps; the check does not judge it.
+  rule gr2RwStated(.List) => false
+  rule gr2RwStated(ListItem(stated(_, P:KorePattern, _)) L) => gr2RwIn(P) orBool gr2RwStated(L)
+  rule gr2RwStated(ListItem(_) _) => true [owise]   // not reached: <stated> holds stated(..) alone
+  rule gr2RwIn(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule gr2RwIn(P:KorePattern) => gr2RwInAll(subPatterns(P)) [owise]
+  rule gr2RwInAll(.List) => false
+  rule gr2RwInAll(ListItem(P:KorePattern) L) => gr2RwIn(P) orBool gr2RwInAll(L)
+  rule gr2RwInAll(ListItem(_) L) => gr2RwInAll(L) [owise]
   rule ctorHold(E, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As)
     => E:Map [ F <- eqsAt(E, F) ListItem(written(eqn(I, F, Ts, P, B, As))) ]
   rule ctorHold(E, _, _, _, _, _) => E [owise]   // not reached: ctorEqForm holds only of an application
@@ -11237,6 +11572,7 @@ module KORE-NATIVE
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
        orBool iteTrueEq(Sy, At, A, B) orBool iteTrueEq(Sy, At, B, A)
+       orBool dvNamedEq(At, Sy, A, B)   // GATEREAD: a \dv equation naming a constant, held by ctorEquality (rule [gateread-dv-ctor-hold])
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), exactly where
   // equalitiesOf holds it: under \implies as the bare form is held, both operands through andTop
   // and the constructor equation under the premise P (no equation axiom holds f's left side here,
@@ -11350,7 +11686,7 @@ module KORE-NATIVE
   rule ctorEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
     => ctorEqForm(Sy, At, P, A, B)
   rule ctorEqShape(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
-    => ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
+    => ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B) orBool dvNamedEq(At, Sy, A, B)   // GATEREAD's \dv equation, a constructor equation for the gates
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), as
   // equalitiesOf's ctorEquality reads it: the same form with the \equals for the conjunction.
   rule ctorEqShape(\implies { R:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), At, Sy)
@@ -11448,7 +11784,8 @@ module KORE-NATIVE
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
-  rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq))
+  // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
+  rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq) |Set gr2Sens(gr2Of(At), Fa))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]

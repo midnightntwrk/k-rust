@@ -373,6 +373,13 @@ pub(crate) fn run_session(
         verify,
         front.progress,
         jobs.as_ref(),
+        // `--baselines-only`: nothing after the rows asks for a baseline run, so no live run is
+        // kept past its row, and the command's memory stays flat in the number of programs.
+        if baselines_only {
+            crate::results::StoredRuns::Dropped
+        } else {
+            crate::results::StoredRuns::Kept
+        },
     );
     // Once per command: the definition exclusion every document this run writes names.
     let exclusion = runner.definition_exclusion();

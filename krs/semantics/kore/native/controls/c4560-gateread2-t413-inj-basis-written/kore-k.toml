@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4560-gateread2-t413-inj-basis-written.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t413-inj-no-subsort-pair's text (inj declared with sortInjection{}() alone, constants a of
+#   SortA and b of SortB with no attribute, no subsort attribute anywhere, and the two sentences
+#   inj{A, B}(a()) = b() and inj{A, A}(a()) = a()), with a's one-value sentence written. No rewrite axiom
+#   stands. The start is a().
+#   The end. No rewrite axiom is written, so by kk:t02-step-successors [ruling.kore] (2) the closure at
+#   every sort has no disjunct and no state has a successor; each state a() denotes is final
+#   (kk:t06-final-configuration), and the end is {a()} in every model (t413 [ruling] (5)), however many
+#   elements a() denotes.
+#   The theory has a model, and what the two equations add. By t413 [ruling] (2)-(3) each instance of inj
+#   is a relation the text constrains by its one sentence alone: no subsort pair is written, so neither
+#   kk:t399-inj-coherence-convention nor kk:t401-inj-ctor-distinct adds one. a() denotes one element e
+#   (written). Give inj{A, B} at e the set b() denotes and inj{A, A} at e the set {e}: both sentences hold,
+#   in any interpretation of b. So the end is {a()}, a strict end that rests on no reading.
+#   What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413). inj{A, B}(a()) = b()
+#   leaves the remainder "b() non-empty implies a() non-empty"; a written existence basis of a (here its
+#   one-value sentence) discharges it, so kore.k reads the sentence (rule [gateread2-inj-eq-basis]) and
+#   inj{A, A}(a()) = a() leaves no remainder (rule [gateread2-inj-eq-same]).
+
+[inputs]
+DEF = { "$file" = "c4560-gateread2-t413-inj-basis-written.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4560-GATEREAD2-T413-INJ-BASIS-WRITTEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

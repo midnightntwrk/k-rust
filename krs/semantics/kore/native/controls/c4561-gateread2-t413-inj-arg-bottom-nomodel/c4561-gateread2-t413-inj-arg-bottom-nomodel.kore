@@ -1,0 +1,15 @@
+[]
+module C4561-GATEREAD2-T413-INJ-ARG-BOTTOM-NOMODEL
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // a is a function symbol: at most one value, and no sentence gives it one
+  symbol Lbla{}() : SortA{} [function{}()]
+  symbol Lblb{}() : SortB{} []
+  // no sentence carries subsort{SortA{}, SortB{}}()
+  // b's written one-value sentence: b() denotes exactly one element
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) []
+  // a() denotes the empty set
+  axiom{R} \equals{SortA{}, R} (Lbla{}(), \bottom{SortA{}}()) []
+  axiom{R} \equals{SortB{}, R} (inj{SortA{}, SortB{}}(Lbla{}()), Lblb{}()) []
+endmodule []
