@@ -94,44 +94,55 @@ fn right_side_owes_nothing(
     rhs: &Term,
     requires: Requires,
 ) -> bool {
-    let defined = || -> Result<bool, DeferredOutcome> {
-        let lhs = ceil_term(definition, &rule.lhs)?;
-        let mut owed = Vec::new();
+    right_side_left_owing(definition, rule, rhs, requires).is_ok_and(|left| left.is_empty())
+}
+
+/// The obligations [`right_side_owes_nothing`] finds the instance does not have, empty exactly
+/// where it holds: where `requires` is [`Requires::OwesNothing`] and the requires owes an
+/// obligation itself, those obligations; otherwise the obligations of `rhs` that neither the left
+/// side nor the requires discharges, in the walk's order. The walk's [`DeferredOutcome`] where it
+/// gives one.
+fn right_side_left_owing(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    rhs: &Term,
+    requires: Requires,
+) -> Result<Vec<Predicate>, DeferredOutcome> {
+    let lhs = ceil_term(definition, &rule.lhs)?;
+    let mut owed = Vec::new();
+    for predicate in rule.requires.iter() {
+        owed.extend(ceil_predicate(definition, predicate)?);
+    }
+    if requires == Requires::OwesNothing && !owed.is_empty() {
+        return Ok(owed);
+    }
+    // The requires' atoms as written, and as the simplification a ceil equation's condition
+    // takes (`simplified_ceil_condition`) states them, so that an obligation an instance of
+    // one states is compared with the atom in the same form.
+    let mut atoms: Vec<Predicate> = Vec::new();
+    if requires == Requires::Holds {
+        let mut written = Vec::new();
         for predicate in rule.requires.iter() {
-            owed.extend(ceil_predicate(definition, predicate)?);
+            conjuncts(predicate, &mut written);
         }
-        if requires == Requires::OwesNothing && !owed.is_empty() {
-            return Ok(false);
+        let written: Vec<Predicate> = written.into_iter().cloned().collect();
+        for predicate in simplified_ceil_condition(definition, written.clone()) {
+            let mut simplified = Vec::new();
+            conjuncts(&predicate, &mut simplified);
+            atoms.extend(simplified.into_iter().cloned());
         }
-        // The requires' atoms as written, and as the simplification a ceil equation's condition
-        // takes (`simplified_ceil_condition`) states them, so that an obligation an instance of
-        // one states is compared with the atom in the same form.
-        let mut atoms: Vec<Predicate> = Vec::new();
-        if requires == Requires::Holds {
-            let mut written = Vec::new();
-            for predicate in rule.requires.iter() {
-                conjuncts(predicate, &mut written);
-            }
-            let written: Vec<Predicate> = written.into_iter().cloned().collect();
-            for predicate in simplified_ceil_condition(definition, written.clone()) {
-                let mut simplified = Vec::new();
-                conjuncts(&predicate, &mut simplified);
-                atoms.extend(simplified.into_iter().cloned());
-            }
-            atoms.extend(written);
-        }
-        let mut rhs = ceil_term(definition, rhs)?;
-        rhs.retain(|predicate| {
-            !(requires == Requires::Holds && *predicate == Predicate::True)
-                && !lhs.contains(predicate)
-                && !owed.contains(predicate)
-                && !atoms.contains(predicate)
-                && !(requires == Requires::Holds
-                    && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
-        });
-        Ok(rhs.is_empty())
-    };
-    defined().unwrap_or(false)
+        atoms.extend(written);
+    }
+    let mut rhs = ceil_term(definition, rhs)?;
+    rhs.retain(|predicate| {
+        !(requires == Requires::Holds && *predicate == Predicate::True)
+            && !lhs.contains(predicate)
+            && !owed.contains(predicate)
+            && !atoms.contains(predicate)
+            && !(requires == Requires::Holds
+                && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
+    });
+    Ok(rhs)
 }
 
 /// Whether `term` is a concatenation of the library's Set (`SET.concat`, kk:t405-hook-attribute
@@ -392,14 +403,30 @@ impl BackendDefinition {
     /// others, and a definedness it gives would rest on it. A rule declared
     /// `preserves-definedness` is judged by its terms, not by the declaration, and one holding an
     /// open literal or resting on a reading of its K text is not shown.
+    ///
+    /// [`Self::equation_value_not_shown`] says why, where it is not shown.
     #[must_use]
     pub fn equation_gives_a_value(&self, rule: &RewriteRule) -> bool {
+        self.equation_value_not_shown(rule).is_none()
+    }
+
+    /// Why [`Self::equation_gives_a_value`] does not show that `rule` gives every instance where
+    /// it applies a value: `None` exactly where it shows it, otherwise the first cause in the
+    /// order that function checks them, a report of what is left undischarged, which decides
+    /// nothing. Where only obligations are left ([`ValueNotShown::Owed`]), each is named with the
+    /// application of the right side whose own definedness states it and with what the
+    /// `requires` states of it ([`OwedObligation`]); that naming is a second walk, after the
+    /// decision and apart from it, so it cannot change the decision.
+    #[must_use]
+    pub fn equation_value_not_shown(&self, rule: &RewriteRule) -> Option<ValueNotShown> {
         let RuleRhs::Term(rhs) = &rule.rhs else {
-            return false;
+            return Some(ValueNotShown::RightSideNotATerm);
         };
-        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
-        {
-            return false;
+        if !rule.computed_attributes.open_literals.is_empty() {
+            return Some(ValueNotShown::OpenLiterals);
+        }
+        if rule.attributes.rests_on_readings() {
+            return Some(ValueNotShown::RestsOnReadings);
         }
         let mut atoms = Vec::new();
         for predicate in rule.requires.iter() {
@@ -413,30 +440,79 @@ impl BackendDefinition {
             .iter()
             .all(|atom| **atom == Predicate::True || atoms.contains(atom))
         {
-            return false;
+            return Some(ValueNotShown::EnsuresNotAmongRequires);
         }
         let answered = crate::open_point::rested_mark();
-        let ((defined, coverage), stops) = crate::stop::detached(|| {
+        let ((left, coverage), stops) = crate::stop::detached(|| {
             crate::confluence::budgeted(|| {
                 crate::coverage::collect(|| {
                     crate::open_point::reading_free(|| {
                         crate::evaluation::with_evaluation(
                             crate::evaluation::EvaluationMode::Proof,
-                            || right_side_owes_nothing(self, rule, rhs, Requires::Holds),
+                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
                         )
                     })
                 })
             })
         });
-        defined
-            && !stops.any()
-            && !answered.answered_otherwise()
-            && !answered.rested()
-            && !answered.rested_on_functional_axiom()
-            && coverage
-                .applied
-                .iter()
-                .all(|id| self.is_hooked_ceil_equation(id))
+        if stops.any() {
+            return Some(ValueNotShown::Stopped);
+        }
+        // The readings a default-mode walk takes, apart and after the decision: the points the
+        // walk met, for the report.
+        let readings = || {
+            crate::stop::detached(|| {
+                crate::confluence::budgeted(|| {
+                    crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                        )
+                    })
+                })
+            })
+            .0
+            .1
+        };
+        if answered.answered_otherwise() {
+            return Some(ValueNotShown::AnsweredOpenPoint(readings()));
+        }
+        if answered.rested() {
+            return Some(ValueNotShown::RestedOnReading(readings()));
+        }
+        if answered.rested_on_functional_axiom() {
+            return Some(ValueNotShown::RestedOnFunctionalAxiom);
+        }
+        let left = match left {
+            Ok(left) => left,
+            Err(_) => return Some(ValueNotShown::Deferred),
+        };
+        if !left.is_empty() {
+            // The naming walk runs as the decision's did, after it: nothing it meets changes the
+            // decision above.
+            let (named, _) = crate::stop::detached(|| {
+                crate::confluence::budgeted(|| {
+                    crate::open_point::reading_free(|| {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || {
+                                left.into_iter()
+                                    .map(|obligation| {
+                                        OwedObligation::named(self, rhs, &atoms, obligation)
+                                    })
+                                    .collect()
+                            },
+                        )
+                    })
+                })
+            });
+            return Some(ValueNotShown::Owed(named));
+        }
+        coverage
+            .applied
+            .iter()
+            .find(|id| !self.is_hooked_ceil_equation(id))
+            .map(|id| ValueNotShown::UnhookedCeilEquation(id.clone()))
     }
 
     /// Whether `id` names a ceil equation of this definition at an application of a hooked
@@ -506,6 +582,207 @@ impl BackendDefinition {
         }
         let parts = simplification.into_parts();
         Some((parts.term, parts.applied_rules))
+    }
+}
+
+/// Why [`BackendDefinition::equation_gives_a_value`] does not show an equation gives every
+/// instance where it applies a value ([`BackendDefinition::equation_value_not_shown`]): a report
+/// of the first cause met, in the order that function checks them. It decides nothing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ValueNotShown {
+    /// The right side is no term.
+    RightSideNotATerm,
+    /// The equation holds an open literal.
+    OpenLiterals,
+    /// The equation rests on a reading of its K text.
+    RestsOnReadings,
+    /// An atom of the `ensures` is not one of the `requires`' atoms.
+    EnsuresNotAmongRequires,
+    /// The walk met a budget or stack stop.
+    Stopped,
+    /// A step of the walk answered an open point otherwise than by resting on a reading of the
+    /// load; with the readings a default-mode walk of the same equation takes (empty where it
+    /// takes none), which name the points met.
+    AnsweredOpenPoint(Vec<crate::open_point::ParameterReading>),
+    /// A step of the walk rested on a reading of the load (kk:t491's production value, for one);
+    /// with the readings a default-mode walk takes, as for [`Self::AnsweredOpenPoint`].
+    RestedOnReading(Vec<crate::open_point::ParameterReading>),
+    /// A step of the walk met an application whose one value rests on kk:t397's
+    /// functional-axiom, which is not taken here.
+    RestedOnFunctionalAxiom,
+    /// The walk gave a [`DeferredOutcome`]: an operand never evaluated whose definedness depends
+    /// on an impure application.
+    Deferred,
+    /// Obligations of the right side that neither the left side nor the `requires` discharges,
+    /// in the walk's order.
+    Owed(Vec<OwedObligation>),
+    /// The walk applied a ceil equation, by this id, at a symbol that is not hooked.
+    UnhookedCeilEquation(String),
+}
+
+/// An obligation of an equation's right side left undischarged ([`ValueNotShown::Owed`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OwedObligation {
+    /// The obligation.
+    pub obligation: Predicate,
+    /// The first application of the right side, in pre-order, whose own definedness (its opaque
+    /// `\ceil`, or what a ceil equation or the observation catalog states of it) holds the
+    /// obligation: its symbol's name and its hook. `None` where no application's own
+    /// definedness holds it (a collection's key condition, a set variable, a conjunction's
+    /// sides).
+    pub owed_by: Option<(String, Option<String>)>,
+    /// What the `requires` states that bears on the obligation.
+    pub requires: RequiresBearing,
+}
+
+/// What an equation's `requires` states that bears on an obligation left undischarged
+/// ([`OwedObligation::requires`]): a classification for a report, by variables alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RequiresBearing {
+    /// The equation has no `requires` atom besides `\top`.
+    None,
+    /// No atom of the `requires` mentions every variable of the obligation (or the obligation
+    /// has no variable): the `requires` does not speak of it.
+    Unrelated,
+    /// An atom of the `requires` mentions every variable of the obligation, and none is the
+    /// obligation itself: the `requires` may state it in another form.
+    SameVariables,
+}
+
+impl RequiresBearing {
+    /// The name a report writes.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "no-requires",
+            Self::Unrelated => "requires-unrelated",
+            Self::SameVariables => "requires-same-variables",
+        }
+    }
+}
+
+impl ValueNotShown {
+    /// The cause's name a report writes, the obligations' detail apart.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::RightSideNotATerm => "right-side-not-a-term",
+            Self::OpenLiterals => "open-literals",
+            Self::RestsOnReadings => "rests-on-readings",
+            Self::EnsuresNotAmongRequires => "ensures-not-among-requires",
+            Self::Stopped => "stopped",
+            Self::AnsweredOpenPoint(_) => "answered-open-point",
+            Self::RestedOnReading(_) => "rested-on-reading",
+            Self::RestedOnFunctionalAxiom => "rested-on-functional-axiom",
+            Self::Deferred => "deferred",
+            Self::Owed(_) => "owed",
+            Self::UnhookedCeilEquation(_) => "unhooked-ceil-equation",
+        }
+    }
+}
+
+impl OwedObligation {
+    /// `obligation`, left undischarged by an equation whose right side is `rhs` and whose
+    /// `requires` has the atoms `atoms`, named by the application owing it and what the
+    /// `requires` states of it. Run in the walk's scope ([`BackendDefinition::equation_value_not_shown`]).
+    fn named(
+        definition: &BackendDefinition,
+        rhs: &Term,
+        atoms: &[&Predicate],
+        obligation: Predicate,
+    ) -> Self {
+        let mut owed_by = None;
+        visit_applications(rhs, &mut |term| {
+            if owed_by.is_some() {
+                return;
+            }
+            let TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } = term.kind()
+            else {
+                return;
+            };
+            if !symbol.attributes.owes_definedness_at(sort_arguments) {
+                return;
+            }
+            let own = apply_ceil_equation(definition, term)
+                .unwrap_or_else(|| vec![Predicate::Ceil(term.clone())]);
+            if own.contains(&obligation) {
+                owed_by = Some((
+                    symbol.name.to_string(),
+                    symbol.attributes.hook.as_deref().map(str::to_owned),
+                ));
+            }
+        });
+        let stated: Vec<&&Predicate> = atoms
+            .iter()
+            .filter(|atom| ***atom != Predicate::True)
+            .collect();
+        let variables = obligation.free_variables();
+        let requires = if stated.is_empty() {
+            RequiresBearing::None
+        } else if !variables.is_empty()
+            && stated
+                .iter()
+                .any(|atom| variables.is_subset(&atom.free_variables()))
+        {
+            RequiresBearing::SameVariables
+        } else {
+            RequiresBearing::Unrelated
+        };
+        Self {
+            obligation,
+            owed_by,
+            requires,
+        }
+    }
+}
+
+/// Visit the applications of `term` in pre-order, those nested in collections included.
+fn visit_applications(term: &Term, visitor: &mut impl FnMut(&Term)) {
+    match term.kind() {
+        TermKind::Application { arguments, .. } => {
+            visitor(term);
+            for argument in arguments {
+                visit_applications(argument, visitor);
+            }
+        }
+        TermKind::And(left, right) => {
+            visit_applications(left, visitor);
+            visit_applications(right, visitor);
+        }
+        TermKind::Injection { term, .. } => visit_applications(term, visitor),
+        TermKind::Map { entries, rest, .. } => {
+            for (key, value) in entries {
+                visit_applications(key, visitor);
+                visit_applications(value, visitor);
+            }
+            if let Some(rest) = rest {
+                visit_applications(rest, visitor);
+            }
+        }
+        TermKind::List { heads, rest, .. } => {
+            for head in heads {
+                visit_applications(head, visitor);
+            }
+            if let Some((middle, tails)) = rest {
+                visit_applications(middle, visitor);
+                for tail in tails {
+                    visit_applications(tail, visitor);
+                }
+            }
+        }
+        TermKind::Set { elements, rest, .. } => {
+            for element in elements {
+                visit_applications(element, visitor);
+            }
+            if let Some(rest) = rest {
+                visit_applications(rest, visitor);
+            }
+        }
+        TermKind::DomainValue { .. } | TermKind::Variable(_) => {}
     }
 }
 
@@ -4665,23 +4942,49 @@ mod tests {
         let top_int = r"\top{SortInt{}}()";
         let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
         let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
+        // Each case with whether it is shown, and the report of why not
+        // (`equation_value_not_shown`): the cause, and for an obligation left the application
+        // owing it, its hook and what the `requires` states of it.
         let cases = [
-            ("tq", ne, quotient, top_int.to_owned(), true),
-            ("tr", gt, quotient, top_int.to_owned(), false),
-            ("ts", top, quotient, top_int.to_owned(), false),
-            ("te", gt, sum, gt_sort.clone(), true),
-            ("tf", top, sum, gt_sort.clone(), false),
+            ("tq", ne, quotient, top_int.to_owned(), true, "-"),
+            (
+                "tr",
+                gt,
+                quotient,
+                top_int.to_owned(),
+                false,
+                "owed divInt INT.tdiv requires-same-variables",
+            ),
+            (
+                "ts",
+                top,
+                quotient,
+                top_int.to_owned(),
+                false,
+                "owed divInt INT.tdiv no-requires",
+            ),
+            ("te", gt, sum, gt_sort.clone(), true, "-"),
+            (
+                "tf",
+                top,
+                sum,
+                gt_sort.clone(),
+                false,
+                "ensures-not-among-requires",
+            ),
         ];
         let equations: String = cases
             .iter()
-            .map(|(head, requires, rhs, ensures, _)| total_equation(head, requires, rhs, ensures))
+            .map(|(head, requires, rhs, ensures, _, _)| {
+                total_equation(head, requires, rhs, ensures)
+            })
             .collect::<Vec<_>>()
             .join("\n");
         let source = DIVISION_TEXT.replace("$EXTRA", &equations);
         let syntax = parse_definition(&source).expect("the equations' text parses");
         let definition =
             BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
-        for (head, _, _, _, gives) in cases {
+        for (head, _, _, _, gives, why) in cases {
             let rule = definition
                 .function_theory()
                 .values()
@@ -4692,6 +4995,23 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
             assert_eq!(definition.equation_gives_a_value(rule), gives, "{head}");
+            let reported = match definition.equation_value_not_shown(rule) {
+                None => "-".to_owned(),
+                Some(ValueNotShown::Owed(owed)) => owed
+                    .iter()
+                    .map(|owed| {
+                        let (symbol, hook) = owed.owed_by.clone().unwrap_or_default();
+                        format!(
+                            "owed {symbol} {} {}",
+                            hook.unwrap_or_default(),
+                            owed.requires.name()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                Some(other) => other.name().to_owned(),
+            };
+            assert_eq!(reported, why, "{head}");
         }
     }
 
