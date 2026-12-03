@@ -784,7 +784,7 @@ id = "t91-set-variable-empty-unchecked"
 misunderstanding = "A sentence with a free set variable is not tested at the assignment of the empty set, as kore.k did before SINGLESA3, against kk:t91-set-variable-lemmas (settled): a sentence holds at every assignment of a set of elements to its set variable, the empty set among them; there an application over the variable denotes nothing (kk:t308-rule-rhs-bottom-inside [ruling] (1), kk:t10-fn-innermost (2)), so an equation equating it with a term that has a value, or a rewrite axiom whose right side is so empty from a left side that has one, fails in every model and the text has none. The edit is rule [t91-set-variable-empty] (kore.k section 5, after t840's check), which then finds no such sentence. native/controls/c4452-setvar-eq-empty-unapplied kills it by value (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect): nomodel(kk:t91-set-variable-lemmas) against a's step to b, done({b}), f(@X) = b being read as f's equation and never applied. [premise: ml-meaning]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t91-set-variable-empty]: svEmptyNoModel(Fa, St, Hs) => svEmptyStated(Fa, St) orBool svEmptyRules(Fa, Hs)'''
+  find = '''rule [t91-set-variable-empty]: svEmptyNoModel(Fa, St, Hs) => svEmptyStated(Fa, St) orElseBool svEmptyRules(Fa, Hs)'''
   replace = '''rule [t91-set-variable-empty]: svEmptyNoModel(_, _, _) => false'''
 
 [[mutation]]
@@ -1123,8 +1123,8 @@ id = "t423-condnf-var-interim-taken"
 misunderstanding = "where the one undecided verdict at a state T is a left side L with variables, with no requires and a right side that holds none of them, and the match rests on a fact no sentence states (here the unstated fact kk:t407-overload-uncovered's decided pick overload-equal-covered-only leaves of a general production's term at uncovered arguments), the run has no end kore.k can write, and it answers the verdict's interim ticket KK-WAVE0-L3-UNSTATED, as at a fact that is no pattern of the text's symbols (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii) and (7), and k-rust-a8's ruling of 2026-11-30, CONDEND2: the fact the step needs is that T is some instance of L, \\exists X1 .. Xn. L, a pattern of the text's own symbols; T is at most one element, so in each model T is within the instances' union or shares no element with it, the successor is the right side whichever instance T is, and the end is one conditioned list, W1's cut and W2's predicate binding L's variables, ../SCHEMA.md 2.3). The edit adds to the labelled rule t423-condnf-var-split (kore.k section 5b) the condition that L is ground, as before CONDEND2. native/controls/c640-ovl-not-meet-closed kills it (taken, KK-WAVE0-L3-UNSTATED, against its two finals: Q(a, a) cut by \\exists X Y. L(X, Y), c under \\ceil of their meet), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))\n    requires condTaken(L) andBool condRhsOk(L, R)"
-  replace = "rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))\n    requires condTaken(L) andBool condRhsOk(L, R) andBool freeVars(lhsTerm(L), .Set) ==K .Set"
+  find = "rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))\n    requires (condTaken(L) andBool condRhsOk(L, R))"
+  replace = "rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))\n    requires (condTaken(L) andBool condRhsOk(L, R) andBool freeVars(lhsTerm(L), .Set) ==K .Set)"
 
 [[mutation]]
 id = "t423-condnf-var-unbound-taken"
@@ -1238,7 +1238,7 @@ misunderstanding = "a no-junk sentence of one one-value nullary generator is tak
   file = "kore.k"
   find = '''
 rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
-    => njOneSort(Fa, St, D, njOneGens(Ds)) orBool njOneScan(Fa, St, L)'''
+    => njOneSort(Fa, St, D, njOneGens(Ds)) orElseBool njOneScan(Fa, St, L)'''
   replace = '''
 rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( _:KorePatterns ), As:List)) L)
     => njOneScan(Fa, St, L)'''
@@ -7261,9 +7261,9 @@ misunderstanding = "UNSTG2: the rule t423-condnf-cc-open is removed: where a con
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => ccVerdict(Cx, L, T) ==K ccOpen
-       andBool notBool unreadBearsOn'''
-  replace = '''    => false andBool ccVerdict(Cx, L, T) ==K ccOpen
-       andBool notBool unreadBearsOn'''
+       andThenBool notBool unreadBearsOn'''
+  replace = '''    => false andThenBool ccVerdict(Cx, L, T) ==K ccOpen
+       andThenBool notBool unreadBearsOn'''
 
 [[mutation]]
 id = "unstg2-cc-meets-dropped"
