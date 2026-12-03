@@ -363,8 +363,21 @@ fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
             },
         );
         assert!(searched.incomplete.is_empty(), "{:#?}", searched.incomplete);
-        assert_eq!(searched.states.len(), 1, "{:#?}", searched.states);
+        let [final_] = searched.states.as_slice() else {
+            panic!("{reading_mode:?}: one final, {:#?}", searched.states);
+        };
         assert_eq!(searched.readings, Vec::new(), "{reading_mode:?}");
+        // No stop was held and withdrawn either: what tells this final apart from the
+        // withdrawal over [`load`]
+        // (`a_strict_search_withdraws_its_start_stop_where_its_final_is_the_start`).
+        assert!(
+            !final_.diagnostics.iter().any(|diagnostic| matches!(
+                diagnostic,
+                BackendDiagnostic::WithdrawnStartStop { .. }
+            )),
+            "{reading_mode:?}: {:#?}",
+            final_.diagnostics
+        );
 
         let stepped = execute(
             &definition,
