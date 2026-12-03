@@ -78,7 +78,7 @@
 //!   pointwise, so `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where `A` and `B` are all
 //!   of Int, or both empty. Its form is read, as a `\not` is, only where every atom on both
 //!   sides has exactly one element (at most one asked last, below, and defined as above), in the
-//!   bounds too. An atom a positive `\equals(t, c)` forces to one element, `c` an integer literal
+//!   bounds too, or where it is the linear arithmetic's lone witness (below). An atom a positive `\equals(t, c)` forces to one element, `c` an integer literal
 //!   or an element variable and the atom entering `t` with a nonzero coefficient through `+Int`,
 //!   `-Int` and `*Int` by a literal, needs no such test in any conjunct ([`one_element_atoms`]):
 //!   `t` is then `{c}`, and a sum of nonempty sets is a singleton only if each summand is. The
@@ -116,14 +116,18 @@
 //!   arguments are only under kk:t397-functional-attribute-alone's `functional-axiom`; the
 //!   complementary literals and the membership literals ask that reading last too
 //!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it.
-//!   The element is not asked of a *lone negative* ([`lone_negative_terms`], a8 2026-12-03): an
-//!   integer reader's one `\not` over terms that may denote several elements, every other
+//!   The element is not asked of a *lone witness* ([`lone_witness_terms`], a8 2026-12-03): an
+//!   integer reader's one `\not` (a *lone negative*), or for the linear arithmetic one positive
+//!   ML `\equals(t, u)` instead, over terms that may denote several elements, every other
 //!   conjunct it reads holding of every element (a comparison required true or false, or a
 //!   statement over terms of one element), its terms shown defined, and, for the linear
-//!   arithmetic, each subterm of several elements named once in it. The `\not` then fails at one
-//!   element, the value of one valuation, at which every other conjunct holds, so a refutation
-//!   of one valuation refutes it over any number of elements: `\not(K <Int 5)` beside
-//!   `K <Int 3` required true;
+//!   arithmetic, each subterm of several elements named once in it (in both sides of the
+//!   `\equals` together). The `\not` then fails at one element, the value of one valuation; the
+//!   `\equals`, two equal nonempty sets, meets at one element, the value of `t` at one valuation
+//!   and of `u` at another over different subterms, so of both at their union. Every other
+//!   conjunct holds there, so a refutation of one valuation refutes the conjunction over any
+//!   number of elements: `\not(K <Int 5)` beside `K <Int 3` required true, and `\equals(K, L)`
+//!   beside `L <Int K` required true (what `K ==Int L` required true simplifies to);
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -657,15 +661,15 @@ fn contradictory_without_cases(
             admit,
         )
     };
-    // The lone negative of each integer reader, read as one valuation asking nothing. Only the
+    // The lone witness of each integer reader, read as one valuation asking nothing. Only the
     // refutations take it, never the equalities the join applies ([`equalities_with_bounds`]).
-    let lone_key = lone_negative_terms(
+    let lone_key = lone_witness_terms(
         definition,
         conjuncts,
         &|conjunct| integer_constraint(definition, conjunct).map(|(key, ..)| vec![key]),
         false,
     );
-    let lone_atoms = lone_negative_terms(
+    let lone_atoms = lone_witness_terms(
         definition,
         conjuncts,
         &|conjunct| {
@@ -759,43 +763,51 @@ fn one_element_asking_nothing(term: &Term) -> bool {
     !term.holds_hookless_literal() && term.constructor_resting_on_one_value().is_none()
 }
 
-/// The terms an integer reader reads its *lone negative* over, which it then reads as one
+/// The terms an integer reader reads its *lone witness* over, which it then reads as one
 /// valuation asking nothing (module documentation, "literals under `\not`"); empty where there
 /// is none. `terms` gives the terms the reader reads a conjunct over, `None` for a conjunct it
-/// does not read. The lone negative is the one conjunct the reader reads as one valuation
+/// does not read. The lone witness is the one conjunct the reader reads as one valuation
 /// ([`reads_one_valuation`]) over a term that may denote several elements asking nothing (one
 /// neither [`one_element_atoms`] forces nor [`one_element_asking_nothing`] admits), where that
-/// conjunct is a `\not`:
-/// - (a) one: two `\not` literals over several elements can fail at different elements;
+/// conjunct is a `\not` (a *lone negative*, a8 2026-12-03) or, where `pointwise` holds, a
+/// positive ML `\equals(t, u)` (a8 2026-12-03, KEQUAL-9):
+/// - (a) one: two `\not` literals over several elements can fail at different elements, two
+///   positive `\equals` can meet at different elements (`\equals(A +Int 1, B)` beside
+///   `\equals(B, A)` holds at `A` and `B` all of Int), and a positive `\equals` beside a `\not`
+///   can each pick its own (`\equals(A, B)` beside `\not(A <Int B +Int 1)` holds at
+///   `A` = `B` = {0, 1}, its literal false at `A` = 1, `B` = 0);
 /// - (b) every other conjunct the reader reads is a comparison required true or false, which
 ///   holds of every element of its terms, or reads its terms as one element asking nothing; a
 ///   positive ML `\equals` over a term of several elements is equality of sets, not a statement
 ///   of each element (`\equals(K +Int 1, K)` holds at `K` = all of Int);
-/// - (c) where `pointwise` holds, its term names each subterm that may denote several elements
-///   at most once, so that each element of the term is the value of one valuation of those
-///   subterms: application is pointwise, each occurrence ranging on its own
-///   (`\not(K ==Int K +Int 0)` holds of a `K` of two elements, `K - K` of one valuation is 0).
-///   The integer bounds read one key, named once by its comparison, and need no such test;
-/// - (d) the reader reads it only where its terms are shown defined, as every `\not`.
+/// - (c) where `pointwise` holds, its term (for an `\equals`, its two sides together) names
+///   each subterm that may denote several elements at most once, so that each element of the
+///   term is the value of one valuation of those subterms: application is pointwise, each
+///   occurrence ranging on its own (`\not(K ==Int K +Int 0)` holds of a `K` of two elements,
+///   `K - K` of one valuation is 0). For an `\equals` this also makes its sides share no such
+///   subterm, so a valuation of `t`'s and one of `u`'s combine into one. The integer bounds read
+///   one key, named once by its comparison, and need no such test; they take no `\equals` as
+///   witness (a8's approval is for the linear reader; they read an `\equals` only against an
+///   integer literal, which forces its key to one element anyway);
+/// - (d) the reader reads it only where its terms are shown defined, as every `\not`; for an
+///   `\equals`, a `ceil_free` side or every atom shown defined, either of which makes both sides
+///   nonempty (equal sets, one of them nonempty). Where neither side is known nonempty both may
+///   be empty, where `\equals` holds of no element at all.
 ///
 /// Then, wherever the conjunction holds, the `\not` fails its literal at some element of its
-/// terms, the value of one valuation of them, and every other conjunct holds at that valuation
-/// (every term the reader reads is defined, so the valuation extends to them): a single
-/// valuation satisfying every literal the reader reads. Where the reader leaves no such
-/// valuation, no instance satisfies the conjunction, asking nothing. Not a statement about
-/// every element, so not for the equalities the join applies.
-fn lone_negative_terms(
+/// terms, the value of one valuation of them; a positive `\equals(t, u)` has `t` and `u` the
+/// same nonempty set, so some element `w` of it is `t` at one valuation of `t`'s subterms and
+/// `u` at one of `u`'s, which combine into one valuation at which `t = u`. Every other conjunct
+/// holds at that valuation (every term the reader reads is defined, so the valuation extends to
+/// them): a single valuation satisfying every literal the reader reads. Where the reader leaves
+/// no such valuation, no instance satisfies the conjunction, asking nothing. Not a statement
+/// about every element, so not for the equalities the join applies.
+fn lone_witness_terms(
     definition: &BackendDefinition,
     conjuncts: &[Predicate],
     terms: &dyn Fn(&Predicate) -> Option<Vec<Term>>,
     pointwise: bool,
 ) -> BTreeSet<Term> {
-    if !conjuncts
-        .iter()
-        .any(|conjunct| matches!(conjunct, Predicate::Not(_)))
-    {
-        return BTreeSet::new();
-    }
     let forced = one_element_atoms(definition, conjuncts);
     let one = |term: &Term| forced.contains(term) || one_element_asking_nothing(term);
     let mut needing = conjuncts.iter().filter_map(|conjunct| {
@@ -805,10 +817,15 @@ fn lone_negative_terms(
         let terms = terms(conjunct)?;
         (!terms.iter().all(one)).then_some((conjunct, terms))
     });
-    let (Some((Predicate::Not(inner), terms)), None) = (needing.next(), needing.next()) else {
+    let (Some((witness, terms)), None) = (needing.next(), needing.next()) else {
         return BTreeSet::new();
     };
-    if pointwise && !names_each_once(inner, &one) {
+    let named_once = match witness {
+        Predicate::Not(inner) => !pointwise || names_each_once(inner, &one),
+        Predicate::Equals(..) => pointwise && names_each_once(witness, &one),
+        _ => false,
+    };
+    if !named_once {
         return BTreeSet::new();
     }
     terms.into_iter().collect()
