@@ -770,7 +770,12 @@ fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
         "three calls and three notes: {cold:#}"
     );
     assert_eq!(misses(&one), ["record"; 3]);
-    assert_eq!(misses(&many), [vec!["record"; 3], vec!["stop"; 3]].concat());
+    // Every program is walked; a walk made after p1's records were written stands, so one to
+    // three programs converse under `record`, as the slots and the host's memory let them.
+    let cold_misses = misses(&many);
+    let recorded = cold_misses.iter().filter(|m| *m == "record").count();
+    assert_eq!(cold_misses.len() - recorded, 3, "{cold_misses:?}");
+    assert!((1..=3).contains(&recorded), "{cold_misses:?}");
 
     // Warm: every call has a record. With N above one each program is walked on a slot and
     // stands: no conversation under `record`, so no backend could start.
@@ -792,6 +797,10 @@ fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
     );
     assert_eq!(misses(&one), ["record"; 3]);
     assert_eq!(misses(&many), ["stop"; 3]);
+    // A plain compare of the warm flow: the same rows, every call served, either way.
+    let compared = alike(&one, &many, &[]);
+    assert_eq!(backend(&many), (3, 1, 0), "{compared:#}");
+    assert_eq!(compared["records"]["missing"], json!([]), "{compared:#}");
 
     // One call record removed (call 3, whose session was sent two requests before it): only
     // that call is made, by p1 (its backend sent calls 1 and 2 again first), and only its
