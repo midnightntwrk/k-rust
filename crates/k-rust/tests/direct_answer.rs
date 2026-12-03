@@ -2822,11 +2822,16 @@ fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
 /// arctan 1 and atan2(1, 1) at c4267-c4270, pi/2 at c3937's quarter turn, `{d}` at c3938, whose
 /// `ex` is not total: the rounding names the value whatever the declaration); a strict run stops
 /// at the rounding row, the end being open on the entry. Moved (cause: lane FLOATEVAL, a8's
-/// ruling of 2026-12-02): the default run refused the final holding the value it did not compute
-/// (`ValueUncomputed`). c1003's `atan2(0.0, 1.0)` under the default `ordinate-first` is the
-/// angle 0, its default end `{c(true)}`, and a strict run stops at atan2-argument-order; c1000's
-/// zeros read no row and end in its settled finals in a default run (its strict run stops at the
-/// count of `c(..)`, T400-END's pair, which its end.toml does not yet open).
+/// ruling of 2026-12-02): the default runs of c3938 and c4266-c4270 refused the final holding the
+/// value they did not compute (`ValueUncomputed`); c3937's quarter turn at a zero token was the
+/// unsupported hook reading nothing in both modes (cause, with FLOATEVAL: FZERO's reading of the
+/// zero token's sign and the order beside a zero). c1003's `atan2(0.0, 1.0)` under the default
+/// `ordinate-first` is the angle 0, a zero of unstated sign, its default end `{c(true)}`, and a
+/// strict run stops at atan2-argument-order; c1000's zeros read no row and end in its finals in
+/// a default run (moved, cause FLOAT-STATED and FZERO: c1000 and c1003 answered
+/// `KK-KRUST-L3-HOOK`). c1000's
+/// strict run stops at the count of `c(..)`, T400-END's pair (e1's decision for c3489 on STOPSET
+/// with T400-END), which its end.toml does not yet open.
 #[test]
 fn floateval_controls_reach_their_rounded_ends() {
     for (control, row) in [
@@ -2905,7 +2910,11 @@ fn floateval_controls_reach_their_rounded_ends() {
     let control = "c1000-float-transcendental-at-zero";
     match &control_record(control, ReadingModeArg::Default).answer {
         DirectAnswer::Finals(finals) => {
-            assert_eq!(printed(finals), control_finals(control), "{control}");
+            assert_eq!(
+                printed(finals),
+                control_default_mode_finals(control),
+                "{control}"
+            );
         }
         other => panic!("{control} default: {other:?}"),
     }
