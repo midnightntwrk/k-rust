@@ -643,6 +643,7 @@ mod cli {
                 request_literals: term.request_literals,
                 reading_mode: Default::default(),
                 named_readings: Default::default(),
+                undecided: None,
             },
         )
     }
