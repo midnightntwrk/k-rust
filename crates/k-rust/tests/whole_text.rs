@@ -1314,6 +1314,143 @@ fn laws_of_the_bitwise_and_are_decided() {
     );
 }
 
+/// A text with K's sequence (`kseq`, `dotk`), the injection, `eqk` hooked `KEQUAL.eq` and the
+/// equalities of three domains, `Int < KItem` and `Bool < KItem` written as subsort axioms, and
+/// `String < KItem` written where `string_subsort`, with the sentences `extra` added.
+fn keq_text(string_subsort: bool, extra: &str) -> String {
+    let string_subsort = if string_subsort {
+        r"  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortString{}, SortKItem{}} (From:SortString{}))) [subsort{SortString{}, SortKItem{}}()]
+"
+    } else {
+        ""
+    };
+    format!(
+        r#"[]
+module KEQTWINS
+  sort SortK{{}} []
+  sort SortKItem{{}} []
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int")]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool")]
+  hooked-sort SortString{{}} [hook{{}}("STRING.String")]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortInt{{}}, SortKItem{{}}}} (From:SortInt{{}}))) [subsort{{SortInt{{}}, SortKItem{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortBool{{}}, SortKItem{{}}}} (From:SortBool{{}}))) [subsort{{SortBool{{}}, SortKItem{{}}}}()]
+{string_subsort}  hooked-symbol Lbleqk{{}}(SortK{{}}, SortK{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("KEQUAL.eq")]
+  hooked-symbol Lbleqint{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("INT.eq")]
+  hooked-symbol Lblneint{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("INT.ne")]
+  hooked-symbol Lbleqbool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("BOOL.eq")]
+  hooked-symbol Lbleqstring{{}}(SortString{{}}, SortString{{}}) : SortBool{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("STRING.eq")]
+{extra}endmodule []
+"#
+    )
+}
+
+/// `kseq(inj{S, KItem}(X), dotk) ==K kseq(inj{S, KItem}(Y), dotk) = X ==S Y`, kore.k's lemma at
+/// `S` one of `Int`, `String` and `Bool`, with `==S` the hooked symbol `equality`.
+fn keq_twin(sort: &str, equality: &str) -> String {
+    keq_twin_through(sort, equality, &format!("inj{{{sort}, SortKItem{{}}}}"))
+}
+
+/// [`keq_twin`] with the item `item(X)` in place of the injection's.
+fn keq_twin_through(sort: &str, equality: &str, item: &str) -> String {
+    let wrap = |variable: &str| format!("kseq{{}}({item}({variable}:{sort}), dotk{{}}())");
+    simplification(
+        "SortBool{}",
+        &format!("Lbleqk{{}}({}, {})", wrap("VarX"), wrap("VarY")),
+        &format!("{equality}{{}}(VarX:{sort}, VarY:{sort})"),
+    )
+}
+
+/// The hook-never-paired sentences of `text`, module `KEQTWINS`, and its sentences decided false.
+fn keq_found(text: &str) -> (Vec<String>, Vec<String>) {
+    let parsed = parse_definition(text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "KEQTWINS").unwrap();
+    let sentences = read_sentences(&parsed, "KEQTWINS", &loaded);
+    let never_paired = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.clone())
+        .collect();
+    let decided_false = sentences
+        .decided_false
+        .iter()
+        .map(|found| format!("{found:?}"))
+        .collect();
+    (never_paired, decided_false)
+}
+
+/// kore.k's three `==K` lemmas, at Int, String and Bool, are decided true on one basis: `==K` is
+/// the equality of K's elements (kk:t32-keq-ite), `kseq` is injective (kk:t104-kseq-attributes
+/// [ruling.kore], under every reading of kk:t396-ctor-attribute-alone where no sentence of the
+/// theory equates two `kseq` terms) and so is each injection along the written subsort relation
+/// (kk:t399-inj-coherence-convention [ruling] (3), settled), so the left side is true exactly
+/// where `X` and `Y` are one element, as the hooked equality is. None is found and none is
+/// false. The causes are the contrasts below.
+#[test]
+fn the_k_equality_lemmas_over_domain_values_are_decided_on_one_basis() {
+    let extra = [
+        keq_twin("SortInt{}", "Lbleqint"),
+        keq_twin("SortString{}", "Lbleqstring"),
+        keq_twin("SortBool{}", "Lbleqbool"),
+    ]
+    .concat();
+    let (never_paired, decided_false) = keq_found(&keq_text(true, &extra));
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert!(decided_false.is_empty(), "{decided_false:?}");
+}
+
+/// The contrast of the wrapping's ground: the Int and Bool lemmas with the item built by `wrap`,
+/// a symbol that does not carry `constructor{}()`, in place of the injection. No reading of
+/// kk:t396-ctor-attribute-alone states anything of such a symbol (its reason (6)), so no basis
+/// makes `wrap` one-to-one: both are found, the Bool twin with the Int one (the Bool carrier
+/// does not decide it on another basis).
+#[test]
+fn the_k_equality_lemmas_through_a_symbol_of_no_stated_injectivity_are_found() {
+    let extra = [
+        "  symbol Lblwrapint{}(SortInt{}) : SortKItem{} []\n  symbol Lblwrapbool{}(SortBool{}) : SortKItem{} []\n".to_owned(),
+        keq_twin_through("SortInt{}", "Lbleqint", "Lblwrapint{}"),
+        keq_twin_through("SortBool{}", "Lbleqbool", "Lblwrapbool{}"),
+    ]
+    .concat();
+    let (never_paired, _) = keq_found(&keq_text(true, &extra));
+    assert_eq!(never_paired.len(), 2, "{never_paired:?}");
+    assert!(
+        never_paired
+            .iter()
+            .all(|found| found.ends_with("at the hooked symbol Lbleqk, hooked KEQUAL.eq")),
+        "{never_paired:?}"
+    );
+}
+
+/// The contrast of the injection's scope: the String lemma where the text writes no subsort
+/// axiom for `String < KItem`. kk:t399-inj-coherence-convention states the injectivity along the
+/// written subsort relation only (its [ruling.kore] (3), (4)), so the lemma is found, alone; the
+/// Int lemma beside it, whose pair is written, is decided.
+#[test]
+fn a_k_equality_lemma_through_an_unwritten_subsort_is_found() {
+    let extra = [
+        keq_twin("SortInt{}", "Lbleqint"),
+        keq_twin("SortString{}", "Lbleqstring"),
+    ]
+    .concat();
+    let (never_paired, _) = keq_found(&keq_text(false, &extra));
+    assert_eq!(never_paired.len(), 1, "{never_paired:?}");
+}
+
+/// The false contrast: `==K` of the two sequences said equal to `X =/=Int Y` is false at
+/// `X = Y`, where the left side is true and the right false, so the text has no model
+/// (kk:t340-hook-eq-values): decided false, not found.
+#[test]
+fn a_k_equality_lemma_false_of_the_hooks_is_decided_false() {
+    let (never_paired, decided_false) =
+        keq_found(&keq_text(true, &keq_twin("SortInt{}", "Lblneint")));
+    assert!(never_paired.is_empty(), "{never_paired:?}");
+    assert_eq!(decided_false.len(), 1, "{decided_false:?}");
+}
+
 /// A simplification equation at a hooked symbol that the hooks' values show false answers
 /// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
 /// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
