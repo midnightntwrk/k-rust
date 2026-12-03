@@ -1,0 +1,22 @@
+[]
+module C4430-MUTKILL-T468-WORLD-RAND-DROPPED
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rand is INT.rand at K's signature (domains.md:1352), declared a function and not total, as K's text declares it: no sentence and no attribute states that it has a value
+  hooked-symbol Lblrand{}(SortN{}) : SortN{} [function{}(), hook{}("INT.rand")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lbld{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortN{}, Lblc{}(X0:SortN{})), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+  // go steps to c(rand(5)), 5 a \dv of N
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrand{}(\dv{SortN{}}("5")))) []
+  // any c-term steps to d: the step reads that c's argument has a value, not which
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortN{}), Lbld{}()) []
+endmodule []

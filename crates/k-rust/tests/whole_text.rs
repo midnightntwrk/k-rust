@@ -4,6 +4,7 @@
 //! controls whose end is that no model, beside a contrast that differs only in the sentence being
 //! one krust decides, whose finals stand.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,10 +13,11 @@ use k_rust::direct_answer::{
     Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
 };
 use k_rust::k_rust_backend::definition::BackendDefinition;
-use k_rust::kore::ast::{Definition, Pattern, Sentence, Sort};
+use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use k_rust::kore::parser::parse_definition;
+use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort};
-use k_rust::whole_text::{UndecidedForm, UndecidedSentence, undecided_sentences};
+use k_rust::whole_text::{UndecidedForm, UndecidedSentence, read_sentences, undecided_sentences};
 
 const BUDGET: Budget = Budget {
     max_depth: 100_000,
@@ -60,24 +62,31 @@ fn record(inputs: &(String, String, String), mode: ReadingModeArg) -> DirectReco
     direct_record(definition, module, start, BUDGET, mode).unwrap()
 }
 
-/// The control refuses with `ticket` in both modes, finding a sentence of `form`; the cause: the
-/// same run without the refusal gives its finals in the default mode.
-fn refuses(name: &str, form: UndecidedForm, ticket: &str) {
-    let inputs = control(name);
-    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
-        .into_iter()
-        .map(|found| found.form)
-        .collect();
-    assert!(forms.contains(&form), "{name}: found {forms:?}");
+/// `inputs` refuse with `ticket` in both modes, finding a sentence of `form` that is not decided
+/// false; the cause: the same run without the refusal gives its finals in the default mode.
+fn refuses_inputs(
+    name: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    ticket: &str,
+) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+    assert!(
+        sentences.undecided.iter().any(|found| found.form == form),
+        "{name}: {sentences:?}"
+    );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        match record(&inputs, mode).answer {
+        match record(inputs, mode).answer {
             DirectAnswer::Unsupported { ticket: given, .. } => {
                 assert_eq!(given, ticket, "{name} in {mode:?}");
             }
             other => panic!("{name} in {mode:?}: {other:?}"),
         }
     }
-    let (definition, start, module) = &inputs;
+    let (definition, start, module) = inputs;
     let unrefused = direct_record_unrefused(
         definition,
         module,
@@ -109,18 +118,183 @@ fn finals_stand(name: &str) {
     );
 }
 
+/// The entries the control's `end.toml` ends in `nomodel` of.
+fn end_no_model(name: &str) -> BTreeSet<String> {
+    let end: toml::Table = fs::read_to_string(
+        kore_root::kore_root()
+            .join("native/controls")
+            .join(name)
+            .join("end.toml"),
+    )
+    .unwrap()
+    .parse()
+    .unwrap();
+    let ends = end["end"].as_array().unwrap();
+    let [only] = ends.as_slice() else {
+        panic!("{name}: {ends:?}");
+    };
+    only["nomodel"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry.as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// `inputs` answer `nomodel` of `entries` in both modes, a sentence of `form` decided false of
+/// every model naming them; the cause: without the whole-text step the default run gives finals.
+fn answers_no_model(
+    context: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    entries: &BTreeSet<String>,
+) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == form && entries.contains(found.entry)),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(inputs, mode).answer {
+            DirectAnswer::NoModel { entries: given, .. } => {
+                let given: BTreeSet<String> =
+                    given.iter().map(|entry| (*entry).to_owned()).collect();
+                assert_eq!(&given, entries, "{context} in {mode:?}");
+            }
+            other => panic!("{context} in {mode:?}: {other:?}"),
+        }
+    }
+    let (definition, start, module) = inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{context} without the whole-text step: {:?}",
+        unrefused.answer
+    );
+}
+
+/// The control answers its `end.toml`'s `nomodel` ([`answers_no_model`]).
+fn control_answers_no_model(name: &str, form: UndecidedForm) {
+    answers_no_model(name, &control(name), form, &end_no_model(name));
+}
+
+/// The control's inputs with its text changed by `edit` on the parsed text, printed back.
+fn edited(name: &str, edit: impl FnOnce(&mut Definition)) -> (String, String, String) {
+    let (definition, start, module) = control(name);
+    let mut parsed = parse_definition(&definition).unwrap();
+    edit(&mut parsed);
+    (Printer::compact().print_definition(&parsed), start, module)
+}
+
+/// The axioms of `definition` whose pattern `drop` accepts removed; there are `count` of them.
+fn remove_axioms(definition: &mut Definition, count: usize, drop: impl Fn(&Pattern) -> bool) {
+    let mut removed = 0;
+    for module in &mut definition.modules {
+        module.sentences.retain(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. } if drop(pattern) => {
+                removed += 1;
+                false
+            }
+            _ => true,
+        });
+    }
+    assert_eq!(removed, count);
+}
+
 /// A BOOL hook's own sentence false of the hook (or(b, true) = b), whether the run applies or
-/// (c1840, c2205) or not (c4053): the critical-pair check does not join it with BOOL.or's written
-/// meaning, so krust does not decide it.
+/// (c1840, c2205) or not (c4053): its pair with BOOL.or's written meaning reaches false and true
+/// at the ground or(false, true), where both surely apply, so the text has no model
+/// (kk:t340-hook-eq-values), in both modes.
 #[test]
-fn a_hook_sentence_false_of_the_hook_is_refused_in_both_modes() {
+fn a_hook_sentence_shown_false_of_the_hook_answers_no_model() {
     for name in [
         "c1840-hookeqb-t340-bool-eq-false",
         "c2205-worseev-t340-nomodel-beside-ticket",
         "c4053-audit4-t340-bool-eq-false-unapplied",
     ] {
-        refuses(name, UndecidedForm::HookNotJoined, tickets::HOOK_SENTENCE);
+        control_answers_no_model(name, UndecidedForm::HookNotJoined);
     }
+}
+
+/// The contrast: c1840's text with only its sentence's right side changed from `b` to `h(b)`, `h`
+/// a function at B the text declares with no sentence: or(b, true) = h(b) is false of the hook
+/// only where `h(b)` is not true, which nothing states, so the pair with BOOL.or's meaning reaches
+/// no two values shown different. The sentence is found and not decided, and the run refuses
+/// with the hook sentence's ticket in both modes.
+#[test]
+fn a_hook_sentence_not_shown_false_is_refused() {
+    let name = "c1840-hookeqb-t340-bool-eq-false";
+    let inputs = edited(name, |definition| {
+        let module = &mut definition.modules[0];
+        let bool_sort = Sort::Application {
+            name: "SortB".to_owned(),
+            arguments: Vec::new(),
+        };
+        let mut changed = 0;
+        for sentence in &mut module.sentences {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Pattern::Implies { right, .. } = pattern.as_mut() else {
+                continue;
+            };
+            let Pattern::Equals { right: value, .. } = right.as_mut() else {
+                continue;
+            };
+            let Pattern::And { arguments, .. } = value.as_mut() else {
+                continue;
+            };
+            let variable = arguments[0].clone();
+            assert!(matches!(variable, Pattern::Variable(_)), "{variable:?}");
+            arguments[0] = Pattern::Application {
+                symbol: Symbol {
+                    name: "Lblh".to_owned(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: vec![variable],
+            };
+            changed += 1;
+        }
+        assert_eq!(changed, 1);
+        module.sentences.insert(
+            0,
+            Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol: Symbol {
+                    name: "Lblh".to_owned(),
+                    sort_parameters: Vec::new(),
+                },
+                argument_sorts: vec![bool_sort.clone()],
+                result_sort: bool_sort,
+                attributes: Attributes(vec![Pattern::Application {
+                    symbol: Symbol {
+                        name: "function".to_owned(),
+                        sort_parameters: Vec::new(),
+                    },
+                    arguments: Vec::new(),
+                }]),
+            },
+        );
+    });
+    refuses_inputs(
+        name,
+        &inputs,
+        UndecidedForm::HookNotJoined,
+        tickets::HOOK_SENTENCE,
+    );
 }
 
 /// The contrast: the sentence true of the hook (or(b, true) = true) joins with the hook's
@@ -151,20 +325,61 @@ fn an_unjoined_hook_equation_ranked_below_another_leaves_the_finals() {
 }
 
 /// LIST sentences of the text's own carrying `unit{}()` or `assoc{}()` that are none of the laws
-/// the hook gives (right side the unit, or the variables permuted): the load does not read them.
+/// the hook gives: right side the unit (c1619, c1621), two lists of different lengths at the list
+/// of one item; or the variables permuted (c1622), two lists of two items in different orders at
+/// items valued 0 and 1 of the item sort hooked INT.Int. The text has no model
+/// (kk:t340-hook-eq-values), in both modes.
 #[test]
-fn a_collection_sentence_of_no_laws_form_is_refused_in_both_modes() {
+fn a_list_sentence_refuted_at_a_valuation_answers_no_model() {
     for name in [
         "c1619-hookeqc-t34-list-unit-false-kept",
         "c1621-hookeqc2-t34-list-unit-left-false-kept",
         "c1622-hookeqc2-t34-list-assoc-permuted-kept",
     ] {
-        refuses(
-            name,
-            UndecidedForm::CollectionLaw,
-            tickets::COLLECTION_SENTENCE,
-        );
+        control_answers_no_model(name, UndecidedForm::CollectionLaw);
     }
+}
+
+/// The contrast: c1622's text with only its item sort's hook attribute left out. The permuted
+/// sentence's two sides have one length at every valuation, and with no two items shown apart
+/// the order is not read (the sentence holds where the item sort has one element): it is found,
+/// not decided. The changed text is read beside the load of the unchanged one, whose literals
+/// need the hook.
+#[test]
+fn a_permuted_list_sentence_over_items_none_shown_apart_is_not_decided() {
+    let name = "c1622-hookeqc2-t34-list-assoc-permuted-kept";
+    let inputs = control(name);
+    let original = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&original, &inputs.2).unwrap();
+    let decided = read_sentences(&original, &inputs.2, &loaded);
+    assert!(!decided.decided_false.is_empty(), "{decided:?}");
+    let mut parsed = original.clone();
+    let mut unhooked = 0;
+    for module in &mut parsed.modules {
+        for sentence in &mut module.sentences {
+            if let Sentence::SortDeclaration {
+                attributes, hooked, ..
+            } = sentence
+                && attribute_string(attributes, "hook") == Some("INT.Int")
+            {
+                attributes.0.retain(|attribute| {
+                    !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
+                });
+                *hooked = false;
+                unhooked += 1;
+            }
+        }
+    }
+    assert_eq!(unhooked, 1);
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    assert!(
+        sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == UndecidedForm::CollectionLaw),
+        "{sentences:?}"
+    );
 }
 
 /// The contrast: the laws themselves (unit, associativity) written by the text are the hook's,
@@ -321,16 +536,40 @@ fn an_idempotency_sentence_at_a_concatenation_not_hooked_set_is_still_found() {
     );
 }
 
-/// A no-junk sentence of two generators beside a third constant written apart from both: whether
-/// the generators supply the elements is a count krust does not make.
+/// A no-junk sentence of two generators beside a third constant whose existence sentence is
+/// written and which is written apart from both: its element is a generator's and no
+/// generator's, so the text has no model (kk:t192-sort-no-constructor), in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model() {
     for name in [
         "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
         "c3982-condnfgaps-ng-nojunk-three-apart-nomodel",
     ] {
-        refuses(name, UndecidedForm::NoJunkApart, tickets::NOJUNK_COUNT);
+        control_answers_no_model(name, UndecidedForm::NoJunkApart);
     }
+}
+
+/// The contrast: c3573's text with only c's existence sentence left out. Nothing then states
+/// that c denotes an element, and where it denotes none the no-junk sentence and the apart
+/// sentences hold: the sentence is found and not decided, and the run refuses with the count's
+/// ticket in both modes.
+#[test]
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_is_refused() {
+    let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
+    let inputs = edited(name, |definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Exists { body, .. }
+                if matches!(body.as_ref(), Pattern::Equals { right, .. }
+                    if matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                        if symbol.name == "Lblc")))
+        });
+    });
+    refuses_inputs(
+        name,
+        &inputs,
+        UndecidedForm::NoJunkApart,
+        tickets::NOJUNK_COUNT,
+    );
 }
 
 /// The contrast: c3570, the text c3573 is built from (c3573 drops its two no-junk sentences and

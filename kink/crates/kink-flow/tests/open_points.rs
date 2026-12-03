@@ -324,6 +324,17 @@ const APPLIED_BLOCKS: &str = "kk:t03-applied-rule-blocks#applied-blocks";
 /// sorted order a leaf keeps.
 const START: &str = "kk:t439-kompiled-start#initializer-value";
 
+/// The readings a stuck end at a state a rule's step wrote records (k-rust INTEG9, T400-END), in
+/// the order the leaf lists them: the end is one reached configuration only if the selected
+/// constructor the step wrote denotes one value (`constructor-term-value-count`, `one-value`),
+/// which a default-mode run reads by the meaning of its `functional` attribute
+/// (`functional-attribute-meaning`, `functional-axiom`). The `Trivial` leaves of these fixtures
+/// record neither.
+const END_COUNT: [&str; 2] = [
+    "kk:t400-ctor-functional#one-value",
+    "kk:t397-functional-attribute-alone#functional-axiom",
+];
+
 /// The clause a cause names an open point by (kink-flow `report::open_point_clause`), which no
 /// default-mode run gives since DECIDE4.
 const STOPPED: &str = "taking no reading of it";
@@ -431,7 +442,14 @@ fn a_settled_end_beside_ends_under_the_decided_no_value_kills_cold_warm_and_veri
                     START.to_owned()
                 ]
             ),
-            (Stuck, vec![START.to_owned()])
+            (
+                Stuck,
+                vec![
+                    END_COUNT[0].to_owned(),
+                    END_COUNT[1].to_owned(),
+                    START.to_owned()
+                ]
+            )
         ]
     );
     let runs = runs(
@@ -558,7 +576,14 @@ fn a_settled_end_beside_undefined_steps_kills() {
                     START.to_owned()
                 ]
             ),
-            (Stuck, vec![START.to_owned()]),
+            (
+                Stuck,
+                vec![
+                    END_COUNT[0].to_owned(),
+                    END_COUNT[1].to_owned(),
+                    START.to_owned()
+                ]
+            ),
             (Trivial, vec![APPLIED_BLOCKS.to_owned(), START.to_owned()])
         ]
     );
