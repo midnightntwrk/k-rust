@@ -10318,19 +10318,32 @@ module KORE-NATIVE
   // MInt{W}, an instance of which is never S. Alternative (MUTATIONS.toml
   // wtbase2-nojunk-at-sort-var-dropped): any sort variable written at an element puts the sentence at S.
   syntax Bool ::= njAtS(Map, KoreSort, KorePattern)         [function, total, symbol(njAtS)]   // symbols, S, the sentence
-                | njVarAt(Map, KoreSort, KorePattern)       [function, total, symbol(njVarAt)]
-                | njVarAtAll(Map, KoreSort, List)           [function, total, symbol(njVarAtAll)]
                 | njVarAtHere(Map, KoreSort, KorePattern)   [function, total, symbol(njVarAtHere)]
                 | njSortsMayBe(List, KoreSort)              [function, total, symbol(njSortsMayBe)]
                 | njSortMayBe(KoreSort, KoreSort)           [function, total, symbol(njSortMayBe)]
                 | njHeadMayBe(KoreSort, KoreSort)           [function, total, symbol(njHeadMayBe)]
                 | njDeclMayBe(SymDecl, KoreSorts, KoreSort) [function, total, symbol(njDeclMayBe)]   // the declaration, the sort arguments, S
                 | njInstMayBe(Inst, List, KoreSort, KoreSorts) [function, total, symbol(njInstMayBe)]
-  rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)
-  rule [wtbase2-nojunk-at-sort-var]: njVarAt(Sy, S:KoreSort, P:KorePattern) => njVarAtHere(Sy, S, P) orBool njVarAtAll(Sy, S, subPatterns(P))
-  rule njVarAtAll(_, _, .List) => false
-  rule njVarAtAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njVarAt(Sy, S, P) orBool njVarAtAll(Sy, S, L)
-  rule njVarAtAll(Sy, S:KoreSort, ListItem(_) L) => njVarAtAll(Sy, S, L) [owise]
+                | njAtWalk(Map, KoreSort, Bool, KorePattern)   [function, total, symbol(njAtWalk)]      // symbols, S, S has no sort variable, a subpattern
+                | njAtWalkAll(Map, KoreSort, Bool, List)       [function, total, symbol(njAtWalkAll)]
+                | njAtHere(Map, KoreSort, Bool, KorePattern)   [function, total, symbol(njAtHere)]
+  // njAtS(Sy, S, P) is S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P), where njVarAt(Sy, S, P)
+  // is njVarAtHere(Sy, S, Q) at some subpattern Q of P (P itself among them). One walk (COSTJSON2,
+  // cost only; before it njAtS walked P twice, building elemFactSorts' Set, and njVarAt with its List
+  // walker carried the label now on njAtHere). By its rules elemFactSorts(Sy, P) is the union, over
+  // the same Q (subPatterns' KorePattern items, recursively; elemFactSortsAll and njAtWalkAll pass
+  // over the same other items), of noVarSorts(sortsHere(Q)) |Set declSorts(Sy, Q). S is in
+  // noVarSorts(L) exactly where S is in L and sortVarsOf(S) is empty (noVarSorts keeps an item of L
+  // just when it has no sort variable), so njAtS is the disjunction over those Q of njAtHere's three
+  // tests, which njAtWalk takes in tree order, by induction on P. Every function the walk skips
+  // after a true test is total, so stopping there changes no value.
+  rule njAtS(Sy, S:KoreSort, P:KorePattern) => njAtWalk(Sy, S, sortVarsOf(S) ==K .Set, P)
+  rule njAtWalk(Sy, S:KoreSort, G:Bool, P:KorePattern) => njAtHere(Sy, S, G, P) orBool njAtWalkAll(Sy, S, G, subPatterns(P))
+  rule njAtWalkAll(_, _, _, .List) => false
+  rule njAtWalkAll(Sy, S:KoreSort, G:Bool, ListItem(P:KorePattern) L) => njAtWalk(Sy, S, G, P) orBool njAtWalkAll(Sy, S, G, L)
+  rule njAtWalkAll(Sy, S:KoreSort, G:Bool, ListItem(_) L) => njAtWalkAll(Sy, S, G, L) [owise]
+  rule [wtbase2-nojunk-at-sort-var]: njAtHere(Sy, S:KoreSort, G:Bool, P:KorePattern)
+    => (G andBool S in sortsHere(P)) orBool S in declSorts(Sy, P) orBool njVarAtHere(Sy, S, P)
   rule njVarAtHere(_, S:KoreSort, `kore'ElemVar`(_:KoreId, T:KoreSort)) => njSortMayBe(T, S)
   rule njVarAtHere(_, S:KoreSort, `kore'SetVar`(_:KoreSetVarId, T:KoreSort)) => njSortMayBe(T, S)
   rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njDeclMayBe({Sy:Map [ F ]}:>SymDecl, Ss, S)
@@ -10815,6 +10828,7 @@ module KORE-NATIVE
                 | njCollArgs(Map, KoreSort, List)              [function, total, symbol(njCollArgs)]     // attributes, S, the element's argument sorts
                 | njCollSortHooked(Map, KoreSort)              [function, total, symbol(njCollSortHooked)]
                 | njCollHooked(Map, KoreId)                    [function, total, symbol(njCollHooked)]
+                | njCollHook(String)                           [function, total, symbol(njCollHook)]     // a hook string
                 | njCollOwn(Map, KoreSymbolId, KoreSort)       [function, total, symbol(njCollOwn)]      // attributes, the symbol, its result sort
   syntax List ::= njDeclArgs(SymDecl)                          [function, total, symbol(njDeclArgs)]
   rule njCollClosed(_, _, _, _, .List) => true
@@ -10837,8 +10851,17 @@ module KORE-NATIVE
   rule njCollArgs(At, S:KoreSort, ListItem(_) L) => njCollArgs(At, S, L) [owise]
   rule njCollSortHooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollHooked(At, N) requires N in_keys(At)
   rule njCollSortHooked(_, _) => false [owise]
+  // Where At has the hook index I = At[attrIdx(hookIdx)] (COSTJSON2, cost only), N's hook string is
+  // read once: hookOf(At, N) is then I[N] orDefault "" (hookOf's indexed rule), and each
+  // hookIs(At, N, H) is N in_keys(I) andBool (I[N] orDefault "") ==String H (hookIs's indexed rule).
+  // For a non-empty literal H the two agree: with N a key both compare I[N] with H, and without it
+  // hookIs is false and "" ==String H is false. So njCollHook(hookOf(At, N)), the same four literals
+  // compared with that one string, has the value of the four hookIs disjuncts at every At and N; the
+  // rule without the index is the disjunction as written.
+  rule njCollHooked(At, N:KoreId) => njCollHook(hookOf(At, N)) requires attrIdx(hookIdx) in_keys(At)
   rule njCollHooked(At, N:KoreId) => hookIs(At, N, "LIST.List") orBool hookIs(At, N, "SET.Set") orBool hookIs(At, N, "MAP.Map")
-                                     orBool hookIs(At, N, "RANGEMAP.RangeMap")
+                                     orBool hookIs(At, N, "RANGEMAP.RangeMap") [owise]
+  rule njCollHook(H) => H ==String "LIST.List" orBool H ==String "SET.Set" orBool H ==String "MAP.Map" orBool H ==String "RANGEMAP.RangeMap"
   rule njCollOwn(At, D:KoreSymbolId, `kore'Sort'App`(N:KoreId, .KoreSorts))
     => (hookIs(At, N, "LIST.List") andBool (hookIs(At, D, "LIST.unit") orBool hookIs(At, D, "LIST.element") orBool hookIs(At, D, "LIST.concat")))
        orBool (hookIs(At, N, "SET.Set") andBool (hookIs(At, D, "SET.unit") orBool hookIs(At, D, "SET.element") orBool hookIs(At, D, "SET.concat")))
