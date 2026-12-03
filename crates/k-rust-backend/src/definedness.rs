@@ -7157,38 +7157,72 @@ mod tests {
 
         // Work that takes no reading states none of `hook-carries`: under `dedup` the set is
         // defined where its element is in its rest too, so the set's own definedness stays one
-        // opaque `\ceil`, beside its element's. The map's absence is K's text at every map sort.
+        // opaque `\ceil`, beside its element's. So does the map's: `SortMap`'s element is at
+        // `SortKey`, where K's text states no concatenation (kk:t207-hook-result-sort (7)).
         let (withheld, _) = collection_obligations(&definition, map_source, set_source);
         assert!(withheld.contains(&expected[0]), "{withheld:?}");
-        assert!(withheld.contains(&expected[1]), "{withheld:?}");
+        assert!(!withheld.contains(&expected[1]), "{withheld:?}");
         assert!(!withheld.contains(&expected[2]), "{withheld:?}");
-        assert!(
-            withheld.contains(&Predicate::Ceil(internal(&definition, set_source))),
-            "{withheld:?}"
+        for source in [map_source, set_source] {
+            assert!(
+                withheld.contains(&Predicate::Ceil(internal(&definition, source))),
+                "{withheld:?}"
+            );
+        }
+        // The cause contrast: at the library's Map K's text states the concatenation
+        // (kk:t36-map-concat), and the absence is stated with no reading.
+        let library = library_collections_definition();
+        let library_source = "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})";
+        assert_eq!(
+            ceil_term(&library, &internal(&library, library_source)).unwrap(),
+            vec![absence(
+                &library,
+                &library_map(&library),
+                "K:SortKItem{}",
+                "M:SortMap{}"
+            )]
         );
     }
 
     /// Two entries over one rest: one absence per entry, each from the rest alone, beside the
-    /// keys' disequality.
+    /// keys' disequality. The map is the library's (`library_collections_definition`), whose
+    /// concatenation K's text states (kk:t36-map-concat), so work that takes no reading states
+    /// all three. (Moved from `collection_definition`'s `SortMap`, whose element is at
+    /// `SortKey`: there K's text states no concatenation (kk:t207-hook-result-sort (7)) and
+    /// such work leaves the map one opaque `\ceil`.)
     #[test]
     fn each_entry_beside_an_opaque_rest_has_its_own_absence_obligation() {
-        let definition = collection_definition("");
-        let (map, _) = keyed_collections(&definition);
-        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKey{}, V:SortValue{}),
-            mapItem{}(B:SortKey{}, W:SortValue{})), M:SortMap{})"#;
-        let (obligations, _) =
-            collection_obligations(&definition, source, "setItem{}(A:SortKey{})");
+        let definition = library_collections_definition();
+        let map = library_map(&definition);
+        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKItem{}, V:SortKItem{}),
+            mapItem{}(B:SortKItem{}, W:SortKItem{})), M:SortMap{})"#;
+        let obligations = ceil_term(&definition, &internal(&definition, source)).unwrap();
         assert_eq!(
             obligations,
             vec![
                 Predicate::Not(Arc::new(Predicate::Equals(
-                    internal(&definition, "A:SortKey{}"),
-                    internal(&definition, "B:SortKey{}")
+                    internal(&definition, "A:SortKItem{}"),
+                    internal(&definition, "B:SortKItem{}")
                 ))),
-                absence(&definition, &map, "A:SortKey{}", "M:SortMap{}"),
-                absence(&definition, &map, "B:SortKey{}", "M:SortMap{}"),
+                absence(&definition, &map, "A:SortKItem{}", "M:SortMap{}"),
+                absence(&definition, &map, "B:SortKItem{}", "M:SortMap{}"),
             ]
         );
+    }
+
+    /// The library Map of [`library_collections_definition`], as a keyed collection.
+    fn library_map(definition: &BackendDefinition) -> KeyedCollection {
+        let map = internal(
+            definition,
+            "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})",
+        );
+        let TermKind::Map {
+            definition: map, ..
+        } = map.kind()
+        else {
+            panic!("a map: {map:?}");
+        };
+        KeyedCollection::Map(map.clone())
     }
 
     /// A membership function at exactly the key (or element) and collection sorts states the
@@ -7228,14 +7262,19 @@ mod tests {
 
     /// Once its rest is a collection with entries, an absence is decided through them: false
     /// when they bind the key, the absences of the key and of theirs from their own rest when
-    /// they do not, and no obligation over a unit.
+    /// they do not, and no obligation over a unit. The map cases are at the library's Map,
+    /// whose concatenation K's text states (kk:t36-map-concat), with no reading. (Moved from
+    /// `collection_definition`'s `SortMap`, whose element is at `SortKey`, where K's text states
+    /// no concatenation, kk:t207-hook-result-sort (7).)
     #[test]
     fn an_absence_is_decided_through_the_entries_of_its_rest() {
+        let library = library_collections_definition();
+        let map = library_map(&library);
         let definition = collection_definition("");
-        let (map, set) = keyed_collections(&definition);
-        let simplified = |predicate: Predicate| {
+        let (_, set) = keyed_collections(&definition);
+        let simplified_in = |definition: &BackendDefinition, predicate: Predicate| {
             simplify_predicates_with_solver(
-                &definition,
+                definition,
                 &[predicate],
                 &[],
                 SimplificationOptions::default(),
@@ -7244,26 +7283,29 @@ mod tests {
             .unwrap()
             .unwrap()
         };
+        let simplified = |predicate: Predicate| simplified_in(&definition, predicate);
+        let one = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))"#;
+        let two = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))"#;
+        let map_rest = |key: &str| {
+            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortKItem{{}}), N:SortMap{{}})")
+        };
         let a = r#"\dv{SortKey{}}("a")"#;
         let b = r#"\dv{SortKey{}}("b")"#;
-        let map_rest = |key: &str| {
-            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortValue{{}}), N:SortMap{{}})")
-        };
         let set_rest = |key: &str| format!("setConcat{{}}(setItem{{}}({key}), T:SortSet{{}})");
 
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(a))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(one))),
             vec![Predicate::False]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(b))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(two))),
             vec![
-                absence(&definition, &map, a, "N:SortMap{}"),
-                absence(&definition, &map, b, "N:SortMap{}"),
+                absence(&library, &map, one, "N:SortMap{}"),
+                absence(&library, &map, two, "N:SortMap{}"),
             ]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, "mapUnit{}()")),
+            simplified_in(&library, absence(&library, &map, one, "mapUnit{}()")),
             Vec::<Predicate>::new()
         );
 

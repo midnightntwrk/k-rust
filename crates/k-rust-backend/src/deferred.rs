@@ -2540,6 +2540,30 @@ mod tests {
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
     }
 
+    /// The library's Map (keys and values at `KItem`, `Int`s injected) and its `choice`.
+    fn library_choice_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-symbol choice{}(SortMap{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
     fn term(definition: &BackendDefinition, source: &str) -> Term {
         let syntax = parse_pattern(source).expect("the term parses");
         definition
@@ -2703,13 +2727,19 @@ mod tests {
     /// (`crate::path_facts::suspend`) and a later read of its value get the same outcome, the
     /// application left unevaluated as defined, taking no reading. (Moved: a definedness read
     /// got the evaluator's member, and counted as answering the point so that the later read of
-    /// the value was evaluated again rather than served it.)
+    /// the value was evaluated again rather than served it. Moved again: the map is the
+    /// library's, [`library_choice_definition`]; at [`definition`]'s `SortMap`, keys at `SortInt`,
+    /// K's text states no concatenation (kk:t207-hook-result-sort (7)), so the two-binding
+    /// argument is no longer known defined with no reading.)
     #[test]
     fn a_definedness_read_at_collection_member_order_reads_the_unevaluated_application() {
         use crate::builtin::UnsupportedHookReason;
         use crate::open_point::{ReadingMode, ReadingScope};
-        let definition = definition();
-        let application = choice(&definition);
+        let definition = library_choice_definition();
+        let application = term(
+            &definition,
+            r#"choice{}(mapConcat{}(mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10"))), mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("20")))))"#,
+        );
         let _scope = HookValueScope::enter(&definition);
         let unevaluated = |value: &BuiltinResult| {
             matches!(
