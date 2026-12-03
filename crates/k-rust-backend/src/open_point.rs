@@ -3587,34 +3587,49 @@ pub(crate) fn rests_on_congruence_apart() -> bool {
     answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
 }
 
-/// The readings an anywhere apartness rests on: [`CONGRUENCE_APART`], and, where
-/// `production_value`, kk:t491-anywhere-production-value's [`ANYWHERE_PRODUCTION_IS_VALUE`]
-/// beside it: an injection apart from a bounded class of anywhere side roots by
+/// The readings an anywhere apartness rests on: [`CONGRUENCE_APART`], and beside it the
+/// readings `values` names: an injection apart from a bounded class of anywhere side roots by
 /// kk:t401-inj-ctor-distinct's argument, which asks that each member's term have a value (its
-/// reason (2)), where some member is an anywhere production whose value no written sentence
-/// states (k-rust-a8's ruling of 2026-12-03; `term::ClassApartness`).
-pub(crate) fn anywhere_apart_readings(production_value: bool) -> &'static [ParameterReading] {
-    if production_value {
-        &[CONGRUENCE_APART, ANYWHERE_PRODUCTION_IS_VALUE]
-    } else {
-        &[CONGRUENCE_APART]
+/// reason (2)), where some member's value no written sentence states (`term::ClassApartness`):
+/// kk:t491-anywhere-production-value's [`ANYWHERE_PRODUCTION_IS_VALUE`] for a `value-production`
+/// head (k-rust-a8's ruling Q3 of 2026-12-03), and kk:t397-functional-attribute-alone's
+/// [`FUNCTIONAL_AXIOM`] for a head whose one value rests on `functional{}()` alone (its ruling
+/// Q2 of 2026-12-03).
+pub(crate) fn anywhere_apart_readings(
+    values: crate::term::ValueReadings,
+) -> &'static [ParameterReading] {
+    match (values.production_value, values.functional_axiom) {
+        (false, false) => &[CONGRUENCE_APART],
+        (true, false) => &[CONGRUENCE_APART, ANYWHERE_PRODUCTION_IS_VALUE],
+        (false, true) => &[CONGRUENCE_APART, FUNCTIONAL_AXIOM],
+        (true, true) => &[
+            CONGRUENCE_APART,
+            ANYWHERE_PRODUCTION_IS_VALUE,
+            FUNCTIONAL_AXIOM,
+        ],
     }
 }
 
 /// [`rests_on_congruence_apart`] where the apartness rests on [`anywhere_apart_readings`]: one
-/// answer at the row's point for both. Default mode records each; a strict run takes none and
-/// stops at `open(kore-anywhere-apart)`, or, granted `congruence-apart` by name, at
-/// `open(anywhere-production-value)` ([`halt_point`]); work no run answers with withholds.
-pub(crate) fn rests_on_anywhere_apart(production_value: bool) -> bool {
+/// answer at the row's point for all of them. Default mode records each; a strict run takes
+/// none and stops at `open(kore-anywhere-apart)`, or, granted `congruence-apart` by name, at the
+/// point of the first other reading it is not granted (`open(anywhere-production-value)`,
+/// `open(functional-attribute-meaning)`; [`halt_point`]); work no run answers with withholds.
+///
+/// The value readings are asked here and nowhere else for this decision, not through
+/// [`rests_on_functional_axiom`]: that function answers by the reading at the load inside
+/// [`marking_functional_axiom`], where `congruence-apart` withholds, and the decision needs
+/// both. Through this one answer, work no run answers (the load) withholds the decision whole.
+pub(crate) fn rests_on_anywhere_apart(values: crate::term::ValueReadings) -> bool {
     answer(
         OpenPoint::KORE_ANYWHERE_APART,
-        anywhere_apart_readings(production_value),
+        anywhere_apart_readings(values),
     ) == Answer::Read
 }
 
 /// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]).
-pub(crate) fn anywhere_apart_halt_point(production_value: bool) -> OpenPoint {
-    let readings = anywhere_apart_readings(production_value)
+pub(crate) fn anywhere_apart_halt_point(values: crate::term::ValueReadings) -> OpenPoint {
+    let readings = anywhere_apart_readings(values)
         .iter()
         .map(|reading| (OpenPoint::listed(reading), Some(reading.reading)))
         .collect::<Vec<_>>();

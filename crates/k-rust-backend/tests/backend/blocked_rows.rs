@@ -1198,6 +1198,20 @@ const GET_VALUE_PRODUCTION: &str = r#"
   symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), value-production{}()]
 "#;
 
+/// `get` as [`GET_VALUE_PRODUCTION`] with the `function{}()` the Rust/Haskell target writes
+/// beside `value-production{}()` for KORE verifiers, which a8's decision A of 2026-12-03 reads as
+/// no function (docs/compatibility.md, "value-production"): its value is still
+/// kk:t491-anywhere-production-value's `is-value` alone.
+const GET_VALUE_PRODUCTION_WITH_FUNCTION: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), function{}(), value-production{}()]
+"#;
+
+/// `get` as [`GET_WITH_FUNCTIONAL_AXIOM`] without the axiom: `functional{}()` alone, so its one
+/// value is kk:t397-functional-attribute-alone's `functional-axiom` and nothing else.
+const GET_FUNCTIONAL_ALONE: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+"#;
+
 /// The sorts and the symbols of [`simple_array_access_text`] but `get`.
 const SIMPLE_ARRAY_SIGNATURE: &str = r#"
   hooked-sort SortNum{} [hook{}("INT.Int"), hasDomainValues{}()]
@@ -1461,7 +1475,14 @@ const IDEM_MEMBER: &str = r#"
 /// for `get`'s term rests on kk:t491-anywhere-production-value's `is-value` (k-rust-a8's ruling
 /// of 2026-12-03): the default records it beside `congruence-apart`, strict stops at the row's
 /// point, and strict granted `congruence-apart` by name stops at `anywhere-production-value`;
-/// with the axiom written, that named run refutes on `congruence-apart` alone.
+/// with the axiom written, that named run refutes on `congruence-apart` alone. Written with the
+/// `function{}()` decision A reads as no function ([`GET_VALUE_PRODUCTION_WITH_FUNCTION`]), the
+/// default records the same. With `get` written `functional{}()` alone ([`GET_FUNCTIONAL_ALONE`],
+/// k-rust-a8's ruling Q2 of 2026-12-03), reason (2) rests on kk:t397-functional-attribute-alone's
+/// `functional-axiom` instead: the default records it beside `congruence-apart`, strict stops
+/// first at `functional-attribute-meaning` (classifying `get`'s head asks it) and the match at
+/// the row's point, and strict granted `congruence-apart` by name stops at
+/// `functional-attribute-meaning`.
 ///
 /// The contrasts, each differing from the text in sentences added:
 /// - a sort below both `SortId` and `SortVal` ([`COMMON_LOWER_SORT`], SIMPLE's `Bottoms`): the
@@ -1589,6 +1610,91 @@ fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
         let refuted = matching(&decided);
         assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
         assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+
+    // `get` written `function{}()` beside `value-production{}()` (decision A: no function, for
+    // kk:t818's scope as for the role): its value is kk:t491's `is-value` as above, so the
+    // default refutes recording it beside `congruence-apart`.
+    {
+        let with_function = load(&simple_array_access(GET_VALUE_PRODUCTION_WITH_FUNCTION));
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&with_function);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [production_value, crate::support::CONGRUENCE_APART]
+        );
+    }
+
+    // `get` written `functional{}()` alone, no axiom (k-rust-a8's ruling Q2 of 2026-12-03):
+    // t401's reason (2) for `get`'s term is kk:t397-functional-attribute-alone's
+    // `functional-axiom`, so the default refutes recording it beside `congruence-apart`, and a
+    // strict run granted `congruence-apart` by name stops at kk:t397's point, the one reading
+    // left that the decision needs. It differs from the decided text only in the axiom.
+    let functional_axiom = k_rust_backend::open_point::ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    };
+    let functional_alone = load(&simple_array_access(GET_FUNCTIONAL_ALONE));
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&functional_alone)),
+        "{:?}",
+        matching(&functional_alone)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&functional_alone);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [functional_axiom, crate::support::CONGRUENCE_APART]
+        );
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&functional_alone);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::KORE_ANYWHERE_APART
+            ),
+            "{stopped:?}"
+        );
+        // The scope's stop is kk:t397's: classifying `get`'s head asks whether its normal forms
+        // are rigid, which rests on `functional-axiom` alone (`has_rigid_normal_forms`), before
+        // the match reaches the row; the head read open, the match itself then stops at the
+        // row's point.
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (
+                Vec::new(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+            )
+        );
+    }
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let stopped = matching(&functional_alone);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        );
+        assert!(!scope.readings().contains(&functional_axiom));
     }
 
     for (name, added) in [

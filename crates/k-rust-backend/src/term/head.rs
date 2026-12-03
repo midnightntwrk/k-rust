@@ -1804,21 +1804,23 @@ impl ArgumentRoots {
     /// value, as the matcher's injection comparison reads the order; any other pair of sources
     /// may meet.
     ///
-    /// `production_value` says whether a class whose members' values rest on
-    /// kk:t491-anywhere-production-value's `is-value` ([`super::ClassApartness`]) may be apart
-    /// from an injection; a caller that lets it records that reading where its decision needs it
+    /// `readings` says whether a class whose members' values rest on readings
+    /// ([`super::ClassApartness`]: kk:t491-anywhere-production-value's `is-value`,
+    /// kk:t397-functional-attribute-alone's `functional-axiom`) may be apart from an injection:
+    /// with `None` it may not; with `Some`, it may, and each such class taken apart adds its
+    /// readings to the cell, which the caller records where its decision needs them
     /// ([`anywhere_forms_apart`]).
     pub(crate) fn may_meet(
         &self,
         other: &Self,
         sorts: &crate::matching::SortGraph,
-        production_value: bool,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
     ) -> bool {
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
             (Self::Injection(left, inner), Self::Injection(right, other_inner)) => {
                 if left == right {
-                    inner.may_meet(other_inner, sorts, production_value)
+                    inner.may_meet(other_inner, sorts, readings)
                 } else {
                     sorts.meets_cell_collection(left, right)
                         || sorts.known_overlap(left, right) != Some(false)
@@ -1826,9 +1828,17 @@ impl ArgumentRoots {
             }
             (Self::Injection(source, _), Self::Class(_, apart))
             | (Self::Class(_, apart), Self::Injection(source, _)) => {
-                !apart.sources.contains(source)
-                    || (apart.rests_on_production_value && !production_value)
-                    || sorts.is_cell_collection_instance(source)
+                if !apart.sources.contains(source) || sorts.is_cell_collection_instance(source) {
+                    return true;
+                }
+                if apart.readings.is_empty() {
+                    return false;
+                }
+                let Some(taken) = readings else {
+                    return true;
+                };
+                taken.set(taken.get().union(apart.readings));
+                false
             }
             (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
             (left, right) => left == right,
@@ -1851,11 +1861,11 @@ impl SideArgument {
         &self,
         roots: &ArgumentRoots,
         sorts: &crate::matching::SortGraph,
-        production_value: bool,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
     ) -> bool {
         match self {
             Self::Variable(_) => true,
-            Self::Roots(own) => own.may_meet(roots, sorts, production_value),
+            Self::Roots(own) => own.may_meet(roots, sorts, readings),
         }
     }
 }
@@ -1901,13 +1911,13 @@ impl AnywhereSteps {
     /// to is the other side's root with that side's arguments' roots, a variable the first side
     /// binds as a whole argument taking the roots of the form's argument there, any other
     /// variable any roots. `None` where nothing is known ([`Self`]) or the forms exceed
-    /// [`MOST_ROOT_FORMS`]. `production_value` is [`ArgumentRoots::may_meet`]'s.
+    /// [`MOST_ROOT_FORMS`]. `readings` is [`ArgumentRoots::may_meet`]'s.
     fn forms(
         &self,
         root: &super::Name,
         arguments: Vec<ArgumentRoots>,
         sorts: &crate::matching::SortGraph,
-        production_value: bool,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
     ) -> Option<Vec<RootForm>> {
         let equations = self.0.as_deref()?;
         let mut forms: Vec<RootForm> = vec![(root.clone(), arguments)];
@@ -1924,7 +1934,7 @@ impl AnywhereSteps {
                             .arguments
                             .iter()
                             .zip(&roots)
-                            .all(|(side, roots)| side.admits(roots, sorts, production_value))
+                            .all(|(side, roots)| side.admits(roots, sorts, readings))
                     {
                         continue;
                     }
@@ -1981,28 +1991,30 @@ impl AnywhereSteps {
 /// `(lookup, ..)` and, through `lookup(L +Int N) = array(L, _)[N]`, `(_[_], {array}, ..)`, apart
 /// from the subject's at the first argument.
 ///
-/// `None` where the forms are not known apart; `Some(rests_on_production_value)` where they are.
-/// They are compared first with no class whose members' values rest on
-/// kk:t491-anywhere-production-value's `is-value` apart from an injection
-/// ([`super::ClassApartness`]); only where that leaves them meeting are they compared again with
-/// such classes apart, and then the decision rests on that reading too (`Some(true)`), which the
-/// caller records beside `congruence-apart` (k-rust-a8's ruling of 2026-12-03). A narrower
-/// [`ArgumentRoots::may_meet`] only removes forms, so the first comparison deciding means the
-/// second would too, and the reading is asked only where the decision needs it.
+/// `None` where the forms are not known apart; `Some(readings)` where they are, `readings` being
+/// what the apartness rests on beside `congruence-apart`. They are compared first with no class
+/// whose members' values rest on readings apart from an injection ([`super::ClassApartness`]:
+/// kk:t491-anywhere-production-value's `is-value`, kk:t397-functional-attribute-alone's
+/// `functional-axiom`); only where that leaves them meeting are they compared again with such
+/// classes apart, and then the decision rests on the readings of every class that comparison
+/// took apart (their union), which the caller records beside `congruence-apart` (k-rust-a8's
+/// rulings of 2026-12-03, Q3 and Q2). A narrower [`ArgumentRoots::may_meet`] only removes
+/// forms, so the first comparison deciding means the second would too, and the readings are
+/// asked only where the decision needs them.
 pub(crate) fn anywhere_forms_apart(
     left: &Term,
     right: &Term,
     steps: &AnywhereSteps,
     sorts: &crate::matching::SortGraph,
-) -> Option<bool> {
+) -> Option<super::ValueReadings> {
     let (left, right) = anywhere_pair_in_one_class(left, right)?;
-    let apart = |production_value: bool| {
+    let apart = |readings: Option<&std::cell::Cell<super::ValueReadings>>| {
         let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
             steps.forms(
                 &symbol.name,
                 arguments.iter().map(ArgumentRoots::of_term).collect(),
                 sorts,
-                production_value,
+                readings,
             )
         };
         let (Some(left), Some(right)) = (forms(left), forms(right)) else {
@@ -2014,14 +2026,15 @@ pub(crate) fn anywhere_forms_apart(
                     || left_roots
                         .iter()
                         .zip(right_roots)
-                        .any(|(left, right)| !left.may_meet(right, sorts, production_value))
+                        .any(|(left, right)| !left.may_meet(right, sorts, readings))
             })
         })
     };
-    if apart(false) {
-        Some(false)
-    } else if apart(true) {
-        Some(true)
+    let taken = std::cell::Cell::new(super::ValueReadings::default());
+    if apart(None) {
+        Some(super::ValueReadings::default())
+    } else if apart(Some(&taken)) {
+        Some(taken.get())
     } else {
         None
     }
@@ -2038,12 +2051,12 @@ pub(crate) fn anywhere_forms_apart(
 /// excludes every such instance does not apply (k-rust-a8's ruling Q1, 2026-12-02, restated
 /// 2026-12-03). `None` where the pair is not one in a bounded class or the closure is unknown.
 ///
-/// No class whose members' values rest on kk:t491-anywhere-production-value's `is-value` is
-/// taken apart from an injection here ([`ArgumentRoots::may_meet`]'s `production_value`): the
-/// forms are a superset of those that reading would leave, so a `requires` that excludes them
-/// all excludes those too, and the exclusion rests on no reading of kk:t491. Where only the
-/// reading's narrower forms would be excluded, the rule is left undecided (a precision gap, not
-/// a silent pick).
+/// No class whose members' values rest on readings (kk:t491-anywhere-production-value's
+/// `is-value`, kk:t397-functional-attribute-alone's `functional-axiom`) is taken apart from an
+/// injection here ([`ArgumentRoots::may_meet`]'s `readings`): the forms are a superset of those
+/// the readings would leave, so a `requires` that excludes them all excludes those too, and the
+/// exclusion rests on neither reading. Where only the readings' narrower forms would be
+/// excluded, the rule is left undecided (a precision gap, not a silent pick).
 pub(crate) fn anywhere_related_forms(
     pattern: &Term,
     subject: &Term,
@@ -2056,7 +2069,7 @@ pub(crate) fn anywhere_related_forms(
         &subject.name,
         arguments.iter().map(ArgumentRoots::of_term).collect(),
         sorts,
-        false,
+        None,
     )?;
     Some(
         forms
@@ -2067,7 +2080,7 @@ pub(crate) fn anywhere_related_forms(
                     && roots
                         .iter()
                         .zip(&own)
-                        .all(|(roots, own)| roots.may_meet(own, sorts, false))
+                        .all(|(roots, own)| roots.may_meet(own, sorts, None))
             })
             .map(|(_, roots)| roots)
             .collect(),

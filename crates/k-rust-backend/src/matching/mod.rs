@@ -2138,9 +2138,9 @@ struct Matcher<'a> {
     /// form of a production kk:t818-kore-anywhere-apart speaks of
     /// ([`crate::term::head::anywhere_production_clash`]). It refutes the problem only under
     /// the row's `congruence-apart`, asked when the match concludes; matching goes on past it,
-    /// as past `attribute_clash`. With it, whether the refutation rests also on
-    /// kk:t491-anywhere-production-value's `is-value` (`head::anywhere_forms_apart`).
-    anywhere_clash: Option<(FailReason, bool)>,
+    /// as past `attribute_clash`. With it, the value readings the refutation rests on beside
+    /// (`term::ValueReadings`, `head::anywhere_forms_apart`).
+    anywhere_clash: Option<(FailReason, crate::term::ValueReadings)>,
     /// The weakest ground of the free-constructor decompositions the match has made
     /// ([`ConstructorGround::of_decomposition`]). A refutation below a decomposition rests on that
     /// constructor's injectivity; the matcher keeps no path per pair, so every refutation after a
@@ -2598,18 +2598,19 @@ impl<'a> Matcher<'a> {
         // `written-only` the two may share an element. The refutation rests also on every
         // free-constructor decomposition above the pair.
         // Where the clash is an injection's against a class whose members' values rest on
-        // kk:t491-anywhere-production-value's `is-value`, the refutation rests on it too
-        // (`term::ClassApartness`), and a strict stop names the point of the reading not taken.
-        if let Some((reason, production_value)) = self.anywhere_clash.take() {
+        // readings (kk:t491-anywhere-production-value's `is-value`,
+        // kk:t397-functional-attribute-alone's `functional-axiom`), the refutation rests on them
+        // too (`term::ClassApartness`), and a strict stop names the point of a reading not taken.
+        if let Some((reason, values)) = self.anywhere_clash.take() {
             if self.tentative_arguments {
                 return tentative();
             }
-            return if crate::open_point::rests_on_anywhere_apart(production_value) {
+            return if crate::open_point::rests_on_anywhere_apart(values) {
                 self.refuted_below_decompositions(reason, &[])
             } else {
                 (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(
-                        crate::open_point::anywhere_apart_halt_point(production_value),
+                        crate::open_point::anywhere_apart_halt_point(values),
                     )),
                     Bindings::Forced,
                 )
@@ -2745,16 +2746,15 @@ impl<'a> Matcher<'a> {
                     FailReason::DifferentSymbols(clash) if !overload_row => {
                         if crate::term::head::anywhere_production_clash(clash.left(), clash.right())
                         {
-                            Some(false)
+                            Some(crate::term::ValueReadings::default())
                         } else {
                             self.anywhere_forms_apart(clash.left(), clash.right())
                         }
                     }
                     _ => None,
                 };
-                if let Some(production_value) = anywhere_production {
-                    self.anywhere_clash
-                        .get_or_insert((reason, production_value));
+                if let Some(values) = anywhere_production {
+                    self.anywhere_clash.get_or_insert((reason, values));
                 } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
                     if let FailReason::DifferentSymbols(clash) = &reason {
@@ -2793,7 +2793,8 @@ impl<'a> Matcher<'a> {
             // Only a root clash gives kk:t818's ground, and a clash of a production it speaks
             // of is held back by the run before it is grounded.
             Some(ConstructorGround::AnywhereCongruence) => {
-                self.anywhere_clash.get_or_insert((reason, false));
+                self.anywhere_clash
+                    .get_or_insert((reason, crate::term::ValueReadings::default()));
             }
             Some(ConstructorGround::Unstated) => self.unstated_clash = true,
             None | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
@@ -2867,30 +2868,52 @@ impl<'a> Matcher<'a> {
         ConstructorGround::weakest(leaf, self.constructor_decomposed)
     }
 
+    /// Whether `subject`, an application whose root is not fixed, has a value that a written
+    /// sentence states (it owes no definedness: no reading) or that a reading the decision then
+    /// records gives: kk:t397-functional-attribute-alone's `functional-axiom` (a head whose one
+    /// value rests on `functional{}()` alone, k-rust-a8's ruling Q2 of 2026-12-03), or else
+    /// kk:t491-anywhere-production-value's `is-value` (a `value-production` head), so that the
+    /// matcher asks its root forms against a free constructor's
+    /// (`head::HeadClash::anywhere_forms`); `Some` of the readings it rests on. A plain anywhere
+    /// head states no value (kk:t490, e1's application of a8's Q3 of 2026-12-03) and is
+    /// deferred as before (`None`): whether the forms' apartness reaches a term that may denote
+    /// nothing is asked of a8, not decided here (a precision gap, not a silent pick).
+    fn open_production_valued(&self, subject: &Term) -> Option<crate::term::ValueReadings> {
+        let TermKind::Application { symbol, .. } = subject.kind() else {
+            return None;
+        };
+        let definition = self.definition?;
+        let attributes = &symbol.attributes;
+        if !attributes.owes_definedness() {
+            Some(crate::term::ValueReadings::default())
+        } else if attributes.one_value_rests_on_functional_axiom() {
+            Some(crate::term::ValueReadings {
+                functional_axiom: true,
+                ..crate::term::ValueReadings::default()
+            })
+        } else if definition.is_value_production(&symbol.name) {
+            Some(crate::term::ValueReadings {
+                production_value: true,
+                ..crate::term::ValueReadings::default()
+            })
+        } else {
+            None
+        }
+    }
+
     /// Whether the clash of `left` and `right` is a free constructor's application against an
     /// anywhere production's in the constructor's own class of side roots whose root forms are
     /// apart (`head::anywhere_forms_apart`; k-rust-a8's ruling of 2026-12-03 on
     /// kk:t818-kore-anywhere-apart (7), congruence-apart-one-level): the pair rests on the row's
     /// `congruence-apart` as one whose classes are disjoint does, and is held as that clash is.
-    /// Read only with the definition, whose anywhere equations give the steps. `Some(true)`
-    /// where the apartness rests also on kk:t491-anywhere-production-value's `is-value`.
-    /// Whether `subject`, an application whose root is not fixed, has a value that a written
-    /// sentence states (it owes no definedness) or that kk:t491-anywhere-production-value's
-    /// `is-value` gives (a `value-production` head), so that the matcher asks its root forms
-    /// against a free constructor's (`head::HeadClash::anywhere_forms`). A plain anywhere head
-    /// states no value (kk:t490, e1's application of a8's Q3 of 2026-12-03) and is deferred as
-    /// before: whether the forms' apartness reaches a term that may denote nothing is asked of
-    /// a8, not decided here (a precision gap, not a silent pick).
-    fn open_production_valued(&self, subject: &Term) -> bool {
-        let TermKind::Application { symbol, .. } = subject.kind() else {
-            return false;
-        };
-        self.definition.is_some_and(|definition| {
-            !symbol.attributes.owes_definedness() || definition.is_value_production(&symbol.name)
-        })
-    }
-
-    fn anywhere_forms_apart(&self, left: &Term, right: &Term) -> Option<bool> {
+    /// Read only with the definition, whose anywhere equations give the steps. `Some(readings)`
+    /// where they are apart, `readings` being the value readings the apartness rests on beside
+    /// `congruence-apart` (`term::ValueReadings`).
+    fn anywhere_forms_apart(
+        &self,
+        left: &Term,
+        right: &Term,
+    ) -> Option<crate::term::ValueReadings> {
         self.definition.and_then(|definition| {
             crate::term::head::anywhere_forms_apart(
                 left,
@@ -3152,16 +3175,17 @@ impl<'a> Matcher<'a> {
             // (`head::HeadClash::anywhere_forms`), so where they are apart the pair is held as
             // a clash of fixed roots in that class is, deciding nothing until the match asks
             // `congruence-apart`. Only where the production's value is stated or given by a
-            // reading the decision records ([`Matcher::open_production_valued`]).
+            // reading the decision records ([`Matcher::open_production_valued`]), beside the
+            // readings the forms' apartness rests on.
             if matches!(subject_head, Head::Open(Open::EquationHead))
-                && self.open_production_valued(&subject)
-                && let Some(production_value) = self.anywhere_forms_apart(&pattern, &subject)
+                && let Some(own) = self.open_production_valued(&subject)
+                && let Some(forms) = self.anywhere_forms_apart(&pattern, &subject)
             {
                 self.anywhere_clash.get_or_insert((
                     FailReason::DifferentSymbols(crate::term::head::HeadClash::anywhere_forms(
                         pattern, subject,
                     )),
-                    production_value,
+                    own.union(forms),
                 ));
                 return Ok(());
             }

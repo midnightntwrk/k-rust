@@ -1861,11 +1861,13 @@ fn anywhere_root_classes(
 /// no definedness), the decision rests on nothing more. Where the member is a
 /// `value-production` head whose value no written sentence states, its value is
 /// kk:t491-anywhere-production-value's `is-value` and nothing else, so the class's apartness
-/// rests on that reading too ([`crate::term::ClassApartness`]). A plain anywhere head (no
-/// `function{}()`, `functional{}()` or `value-production{}()`) states no value (kk:t490), and
-/// t491 does not reach it (e1's application of a8's Q3, 2026-12-03). A member whose one value
-/// rests on `functional{}()` alone (kk:t397's reading, not t491's), or one whose value nothing
-/// states, gives the class no source: the argument does not go through for it.
+/// rests on that reading too ([`crate::term::ClassApartness`]). Where the member's one value
+/// rests on `functional{}()` alone, its value is kk:t397-functional-attribute-alone's
+/// `functional-axiom` (the reading the end-count pair records with kk:t400), and the class's
+/// apartness rests on that reading (k-rust-a8's ruling Q2 of 2026-12-03). A plain anywhere head
+/// (no `function{}()`, `functional{}()` or `value-production{}()`) states no value (kk:t490),
+/// and t491 does not reach it (e1's application of a8's Q3, 2026-12-03): a member whose value
+/// nothing states gives the class no source, the argument not going through for it.
 fn anywhere_class_sources(
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     scope: &BTreeMap<Name, BTreeSet<Sort>>,
@@ -1877,13 +1879,18 @@ fn anywhere_class_sources(
         let AnywhereRoots::Class { class, .. } = attributes.anywhere_roots else {
             continue;
         };
-        let production_value = attributes.owes_definedness()
-            && !attributes.one_value_rests_on_functional_axiom()
-            && value_productions.contains(name);
+        let functional_axiom =
+            attributes.owes_definedness() && attributes.one_value_rests_on_functional_axiom();
+        let readings = crate::term::ValueReadings {
+            production_value: attributes.owes_definedness()
+                && !functional_axiom
+                && value_productions.contains(name),
+            functional_axiom,
+        };
         // A function's terms may be those of any root, so t401 excludes it; the member is a
         // function where kk:t818's scope reads one (`SymbolAttributes::written_function`).
-        let valued =
-            !attributes.written_function && (!attributes.owes_definedness() || production_value);
+        let valued = !attributes.written_function
+            && (!attributes.owes_definedness() || !readings.is_empty());
         let own = if valued {
             scope.get(name).cloned().unwrap_or_default()
         } else {
@@ -1893,13 +1900,13 @@ fn anywhere_class_sources(
             std::collections::btree_map::Entry::Vacant(entry) => {
                 entry.insert(crate::term::ClassApartness {
                     sources: own,
-                    rests_on_production_value: production_value,
+                    readings,
                 });
             }
             std::collections::btree_map::Entry::Occupied(mut entry) => {
                 let entry = entry.get_mut();
                 entry.sources.retain(|sort| own.contains(sort));
-                entry.rests_on_production_value |= production_value;
+                entry.readings = entry.readings.union(readings);
             }
         }
     }

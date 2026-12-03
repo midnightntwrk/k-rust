@@ -901,12 +901,40 @@ pub(crate) struct ClassApartness {
     /// The sources at which kk:t401-inj-ctor-distinct's argument holds of every member, the
     /// member's `anywhere{}()` set aside.
     pub(crate) sources: BTreeSet<Sort>,
-    /// t401's reason (2) asks that a member's term at arguments that have values have one.
-    /// Where some member is a `value-production` head whose value no written sentence states
-    /// (no functional axiom, kk:t818 (4); no constructor), that value is
-    /// kk:t491-anywhere-production-value's `is-value` and nothing else (k-rust-a8's ruling of
-    /// 2026-12-03), so the apartness rests on that reading beside `congruence-apart`.
-    pub(crate) rests_on_production_value: bool,
+    /// t401's reason (2) asks that a member's term at arguments that have values have one. The
+    /// readings that give some member that value where no written sentence states it
+    /// ([`ValueReadings`]); the apartness rests on them beside `congruence-apart`.
+    pub(crate) readings: ValueReadings,
+}
+
+/// The readings a value of an anywhere class member rests on where no written sentence states
+/// it (no functional axiom, kk:t818 (4); no constructor; no total function), for t401's reason
+/// (2) in [`ClassApartness`] (k-rust-a8's rulings of 2026-12-03, Q3 and Q2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ValueReadings {
+    /// A `value-production` head: kk:t491-anywhere-production-value's `is-value` gives the value.
+    pub(crate) production_value: bool,
+    /// A head whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
+    /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
+    pub(crate) functional_axiom: bool,
+}
+
+impl ValueReadings {
+    /// No reading: every member's value is stated by a written sentence.
+    #[must_use]
+    pub(crate) fn is_empty(self) -> bool {
+        !self.production_value && !self.functional_axiom
+    }
+
+    /// The readings either rests on.
+    #[must_use]
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            production_value: self.production_value || other.production_value,
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+        }
+    }
 }
 
 /// Where a symbol stands among the roots of the sides of the definition's equations that carry
