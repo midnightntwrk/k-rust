@@ -7736,7 +7736,7 @@ misunderstanding = "kk:t809-float-rem-special-operands's reading zero-divisor-no
 
 [[mutation]]
 id = "t809-infinite-dividend-infinite-dividend-no-value-taken"
-misunderstanding = "kk:t809-float-rem-special-operands's reading infinite-dividend-no-value is taken at its point infinite-dividend: under t144's ends no sentence states a quotient of an end of the order, so %Float at an infinite dividend has no value, against the registry's decided default infinite-dividend-nan (parameter float-rem-infinite-dividend): a NaN of the operands' format, which datum not named. The edit is at rule t809-infinite-dividend-nan (kore.k, fGap). native/controls/c4522-floatsup4-t809-rem-infinite-dividend kills it by value: under the default the unnamed NaN {c(rm(Infinityp53x11, 3.0p53x11))}; taken, {} (t03's decided applied-blocks) (measurement pending: FLOATSUP4)"
+misunderstanding = "kk:t809-float-rem-special-operands's reading infinite-dividend-no-value is taken at its point infinite-dividend: under t144's ends no sentence states a quotient of an end of the order, so %Float at an infinite dividend has no value, against the registry's decided default infinite-dividend-nan (parameter float-rem-infinite-dividend): a NaN of the operands' format, which datum not named. The edit is at rule t809-infinite-dividend-nan (kore.k, fGap). native/controls/c4522-floatsup4-t809-rem-infinite-dividend kills it by value: under the default the unnamed NaN {c(rm(Infinity, 3.0p53x11))}; taken, {} (t03's decided applied-blocks) (measurement pending: FLOATSUP4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNaNAny(P, E) requires fRemFmt(B, P, E)'''

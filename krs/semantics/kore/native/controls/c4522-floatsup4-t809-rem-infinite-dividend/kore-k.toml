@@ -11,7 +11,8 @@
 #   makes Infinity - 3n a number: kk:t809-float-rem-special-operands's point infinite-dividend (its (5)),
 #   readings infinite-dividend-no-value and infinite-dividend-nan, decided infinite-dividend-nan
 #   (registry parameter float-rem-infinite-dividend): a NaN of binary64 whose datum no sentence names,
-#   written as the unnamed application rm(Infinity, 3.0), as c3934 writes its NaN. Under
+#   written as the unnamed application rm(Infinity, 3.0), as c3934 writes its NaN (the token argument
+#   in its one spelling as the text writes it, the number in its datum's exact expansion). Under
 #   infinite-dividend-no-value go's step has no successor under t03's decided applied-blocks, {}. Under
 #   t144's rest the point does not arise as stated. The strict end is open on t809, t144 and t03.
 #   What kore.k answers: rule t809-infinite-dividend-nan (FLOATSUP4), the unnamed NaN.
@@ -25,4 +26,4 @@ MODULE = "C4522-FLOATSUP4-T809-REM-INFINITE-DIVIDEND"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
