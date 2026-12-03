@@ -1029,7 +1029,8 @@ module KORE-NATIVE
   // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
   // 2026-12-04): a SortOf carries a ticket (partial), so the broken invariant is named, not read as
   // an undeclared symbol; the arguments are still checked, as at an absent key and at paramCount.
-  // No text reaches it: the symbol map's writer invariant beside readSentence.
+  // &&C lets a no-model of checkAll (ill, undeclared) outrank the ticket in either order.
+  // No text reaches it: the symbol map's writer invariant beside readSentence; so it gets no mutant.
   rule declSort(Ns, _, _, Ps) => unsorted(partial(ticketOffSort()) &&C checkAll(Ns, Ps)) [owise]
   rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))              // 1a
   rule instSort(Ns, theta(Th), As:KoreSorts, R:KoreSort, Ps)
@@ -5074,8 +5075,9 @@ module KORE-NATIVE
   rule arityOfSym(sym(_, As:KoreSorts, _, _)) => sortCount(As)
   rule arityOfSym(ali(_, As:KoreSorts, _)) => sortCount(As)
   // An entry that is no SymDecl answers 0, symArity's answer at an absent key (CASTS3, k-rust-a8's
-  // ruling 1 of 2026-12-04; an Int carries no ticket). No text reaches it: the symbol map's writer
-  // invariant beside readSentence.
+  // ruling 1 of 2026-12-04; an Int carries no ticket). 0 is not invented: it is the head's existing
+  // absent-key answer. No text reaches it: the symbol map's writer invariant beside readSentence;
+  // so it gets no mutant.
   rule arityOfSym(_) => 0 [owise]
 
   // ---------------------------------------------------------------- 4. matching
@@ -17447,7 +17449,7 @@ module KORE-NATIVE
   // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
   // 2026-12-04): a Gate carries a ticket (notRead), so the broken invariant is named, whatever F's
   // attributes (declGate's first rule would answer H without reading the entry). No text reaches
-  // it: the symbol map's writer invariant beside readSentence.
+  // it: the symbol map's writer invariant beside readSentence; so it gets no mutant.
   rule symGateDecl(_, _, _, _, _) => notRead(ticketOffSort()) [owise]
   rule declGate(true, _, _, H, _) => notRead(H)
   rule declGate(false, _, sym(_, _, _, true), H, _) => notRead(H)
@@ -30687,7 +30689,7 @@ module KORE-NATIVE
   // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
   // 2026-12-04): an HArgs carries a ticket (hargsStop), as at declHArgs, so the broken invariant is
   // named (tokTrip's rule would answer hargsTokUnn without reading the entry). No text reaches it:
-  // the symbol map's writer invariant beside readSentence.
+  // the symbol map's writer invariant beside readSentence; so it gets no mutant.
   rule tokTripDecl(_, _) => hargsStop(unsupported(ticketOffSort())) [owise]
   rule [t766-inhabited-includes-dvs]: tokTrip(_, _) => hargsTokUnn
   rule tokArgIs(sym(_, `kore'Sorts`(S:KoreSort, .KoreSorts), _, _), R:KoreSort) => S ==K R
