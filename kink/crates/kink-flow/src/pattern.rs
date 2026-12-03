@@ -5415,6 +5415,18 @@ mod tests {
         }
     }
 
+    /// [`PLAIN`] has no sentence at a hooked symbol, no algebraic sentence and no no-junk
+    /// sentence, so k-rust's whole-text answer about it, read from the text its backend loaded,
+    /// is `"none"` (`crate::whole_text`): no row is marked and no line printed.
+    #[test]
+    fn a_text_with_no_sentence_the_check_reads_answers_none() {
+        let backend = Backend::new(PLAIN, "MAIN", Budget::default().backend_options())
+            .expect("the backend loads");
+        let answer = crate::whole_text::WholeText::of(&backend);
+        assert_eq!(answer.value(), "none", "{answer:?}");
+        assert!(!answer.no_model());
+    }
+
     /// A plain application left in an answer makes the answer unevaluated: a plain symbol's
     /// application is a value only where a written sentence says so, which no answer reads, so
     /// the answer is not compared by its spelling, even against itself. The contrast is a

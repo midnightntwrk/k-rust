@@ -760,6 +760,14 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              --programs-from: no selected program has a comparable result, so the mutants ran on \
              none (detail)"
         }
+        crate::search::NOT_KILLED_ON_SELECTION
+            if reason == Some(crate::search::NO_SELECTED_COUNTING_PROGRAM) =>
+        {
+            "nothing to do for the selection: it holds no counting program, and no selected waived \
+             program kills the mutant (waiver_fixes and waiver_undecided name those that are a \
+             candidate fix or undecided); the run asked nothing of the corpus, so select a \
+             counting program, or run without --program and --programs-from, for its verdict"
+        }
         crate::search::NOT_KILLED_ON_SELECTION => {
             "nothing to do for the selection: every selected program agreed, and the run asked \
              nothing of the corpus (a program left out may kill it); run without --program and \

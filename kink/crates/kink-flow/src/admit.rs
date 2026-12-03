@@ -672,6 +672,14 @@ impl ProgramInputs {
         decoder_defaults(&self.decoder, bound)
     }
 
+    /// k-rust's whole-text answer about the definition the input backend loaded (the compiled
+    /// KORE text, `Backend::from_definition`, for the main module): a report only, which reads
+    /// the whole theory once, so a command asks it once per loaded definition, before any
+    /// program runs ([`crate::whole_text`]).
+    pub fn whole_text(&self) -> crate::whole_text::WholeText {
+        crate::whole_text::WholeText::of(&self.backend)
+    }
+
     /// A session that admits programs of `spec`, which must be the specification these inputs
     /// were admitted with (the other half of the pair `admit_spec` returned, or a clone of
     /// it): the input grammar is a function of the specification, and these inputs keep the

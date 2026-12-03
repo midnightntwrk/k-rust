@@ -28,7 +28,8 @@
 //!   way: no load refusal and never decided false, yet the equation is not shown to hold, so it
 //!   bears on every answer that presumes a model as the others do (k-rust-a8's rulings of
 //!   2026-12-03). A simplification or ceil equation at a hooked symbol is paired by no check
-//!   ([`UndecidedForm::HookNeverPaired`]).
+//!   ([`UndecidedForm::HookNeverPaired`]); a simplification equation is decided where the hooks'
+//!   values alone show it true or false (`never_paired`).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
 //!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
@@ -101,6 +102,8 @@ use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 
+mod never_paired;
+
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
 /// values at some argument leaves the text no model by (settled, form no-model).
 const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
@@ -152,7 +155,9 @@ pub enum UndecidedForm {
     HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
-    /// A simplification or ceil equation at a hooked symbol: paired by no check.
+    /// A simplification or ceil equation at a hooked symbol: paired by no check. A
+    /// simplification equation the hooks' values show true is not found; one they show false
+    /// leaves the text no model (`never_paired`).
     HookNeverPaired,
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
@@ -604,6 +609,17 @@ fn hook_sentences(
             verdict,
         ));
     }
+    // The ids of the claims among the loaded axioms, which an evaluation read as every model's
+    // value must not apply (kk:t217-simp-ens).
+    let claims: BTreeSet<&str> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect();
     for axiom in loaded.classified_axioms() {
         let (lhs, attributes, kind) = match axiom {
             ClassifiedAxiom::Simplification {
@@ -618,6 +634,20 @@ fn hook_sentences(
             continue;
         };
         if let Some(declared) = declarations.get(symbol).filter(|declared| declared.hooked) {
+            // A simplification equation decided by the hooks' values (`never_paired`): true, it
+            // adds nothing; false, the text has no model. A ceil equation is not decided.
+            let verdict = match axiom {
+                ClassifiedAxiom::Simplification { requires, rhs, .. } => {
+                    match never_paired::decide(loaded, &claims, requires, lhs, rhs, attributes) {
+                        never_paired::NeverPaired::Holds => continue,
+                        never_paired::NeverPaired::False(witness) => {
+                            Some((HOOK_SENTENCE_ENTRY, witness))
+                        }
+                        never_paired::NeverPaired::Open => None,
+                    }
+                }
+                _ => None,
+            };
             // The head and its hook, so that a report counts these sentences by head.
             let hook = attribute_string(declared.attributes, "hook")
                 .map(|hook| format!(", hooked {hook}"))
@@ -630,7 +660,7 @@ fn hook_sentences(
                         axiom_name(attributes)
                     ),
                 },
-                None,
+                verdict,
             ));
         }
     }

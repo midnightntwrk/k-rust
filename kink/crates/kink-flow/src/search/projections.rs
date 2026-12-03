@@ -618,11 +618,18 @@ impl Search<'_, '_> {
                 MutantScopeFailure::Infrastructure | MutantScopeFailure::LoweringTimeLimit
             )
         };
+        // The waived phase's cells are programs that ran too: an empty O's row the phase alone
+        // decides ([`Search::waived_alone`]) is judged per projection, its O part empty and its
+        // waived programs read after it ([`Self::waived_under`]), as any row's.
+        let ran = !input.executed.is_empty()
+            || input
+                .waived
+                .is_some_and(|phase| !phase.cached.is_empty() || phase.call.is_some());
         let mutation_level = !cases_decided
             && (!matches!(
                 row["status"].as_str(),
                 Some("killed" | "survived" | "unknown" | "timeout" | "error")
-            ) || input.executed.is_empty()
+            ) || !ran
                 || input.scope_failure.is_some());
         if let Some(grammar) = self.grammar.as_mut() {
             grammar.mutation_level = mutation_level;
