@@ -1558,14 +1558,21 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection ov
 # NJNEST (2026-12-04; measured at kdnjnest 96241d1858, krust 75ce2b3a34 krun at nice 19 on the
 # desktop, answer.ts --expect). The no-junk family's base is joint (rule njnest-family-joint-base):
 # c4881, kompile's nested configuration no-junk sentences without the initializers, answers its value
-# end. These two still answer the ticket, each for a traced cause the control's argument states.
+# end. c4882 still answers the ticket, for a traced cause its argument states. (c4880, the full shape
+# with kompile's initializers, answers its end since NJINIT, rule njinit-initializer-kept; its waiver
+# is dropped.)
+
+# NJINIT (2026-12-04; measured at kdnjinit 0f247e3fcf, krust 75ce2b3a34 krun at nice 19 on the
+# desktop, answer.ts --expect). An initializer is kept only where its covering equation's value is
+# generator-built (rule njinit-value-generated); this negative, whose initializers are each other's
+# value, keeps the count's ticket. It kills njinit-value-any-at-s once measured.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4880-njnest-kundecl-full-nojunk/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: kompile's initializers stop the family (NJNEST trace, 2026-12-04): initKCell and initGeneratedCounterCell, of result KCell and GeneratedCounterCell, are applied inside initGeneratedTopCell's equation, none of their own forms, so wtOnto does not take them (KK-WHOLETEXT-NOJUNK-COUNT at those two sentences, measured alone), and the family's strict count (wtCountStrict) takes no non-generator of a member's sort, so KCell's, GeneratedCounterCell's and GeneratedTopCell's sentences are no members and S's, KItem's and K's, under them, are ALONE (measured at kdnjnest's def: without initGeneratedTopCell's equation COUNT goes and ALONE stays; with the three declarations and no equation, ALONE stays); the same text without the initializers (c4881) answers its end; value end held at the ticket"
+program = "native/controls/c4883-njinit-unknown-value-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"
@@ -1874,6 +1881,26 @@ reason = "KK-WHOLETEXT-NOJUNK-READS: listed subsort: inj{E, D} injects E into D 
 # likely cause, not traced here. The four ite programs above moved from COUNT to READS and are
 # re-ticketed. The other 47 still answer their FIXFWD2 ticket, c1065, c1810, c1811 and c1812 under
 # main's waivers (OVLINJ, measured at kdovlinj), which the merge kept in place of FIXFWD2's.
+
+# COVCTRL (a8, 2026-12-04): two controls written to reach kore.k rules no program reached, each
+# pinning the ticket kore.k answers there (krust 75ce2b3a34 krun of main a3cf877edf's kcompile at
+# nice 19 on the desktop). Each end is stated by meaning in its end.toml; the ticket is a less precise
+# answer than that end, never another value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4900-covctrl-bytesowise-get-enum-index/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBUILT\\\"\",\"String\"))" } }] }
+cites = "kk:t790-hook-constant-recognition"
+ticket = "KK-WAVE0-S2-UNBUILT"
+reason = "KK-WAVE0-S2-UNBUILT (BYTESOWISE's [owise] of bGetDom): go => c(get(emp, n)), n a constant of a sort hooked INT.Int whose id is LblbigEndianBytes; its end by meaning is the empty finals list under t03's applied-blocks (get at the empty Bytes has no value at any integer, t177). argOf's constant rule (t790's by-id, enumArg) reads n as the Endianness constant at any sort, so bGetDom sees (hBytes, hEnum), a shape its two rules do not take, and its owise answers h2Open(ticketUnbuilt()); closed forward by a reading of such a constant at a position whose declared sort is no Endianness or Signedness place (as the integer it is), after which t177's rows give no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies and the default end (overload-equal-covered-only, the family not meet-closed) is {c}; closed forward by a reading of two unlinked members' meet through the general member's overload axioms"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

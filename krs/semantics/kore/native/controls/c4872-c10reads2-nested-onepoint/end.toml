@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c4872-c10reads2-nested-onepoint (README.md,
+# "Controls"; C10READS2): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. native/controls/c10-t211-owise-premise with the owise
+# premise's one-point \exists in kompile's nesting, the \in conjunct inside an \and tree.
+module = "C4872-C10READS2-NESTED-ONEPOINT"
+argument = '''
+The text. Two sorts: SortS{} of the constants a and g, SortT{} of the constants b, c and d, each
+constant with its one-value axiom, no two constants of a sort sharing an element (the
+\not(\and(..)) axioms), and each sort's no-junk sentence, \or{S}(a, g) and \or{T}(b, c, d), the
+shape kompile writes. f : S -> T a function symbol. e, f(X0) = b where X0 is a, with
+priority{}("250"); e', f(X0) = c with owise{}(), whose premise is c10's,
+\not(\or(\exists Y:S. B, \bottom)) beside X0 in Z, but with B in kompile's nesting of an owise
+premise's conjuncts (kk:t12-eq-priority-owise [ruling.kore], its kore.txt:103-152, the \in conjunct
+under \and(\top, \and(.., \top))): B = \and(\top, \and(X0 in Y, \and(Y in a, \top))); the rewrite
+axiom d => f(a) at T. The start is d.
+The premise. \and is intersection and \top the whole carrier
+(kk:t745-propositional-connectives-quantifiers), so B denotes what \and(X0 in Y, Y in a) denotes:
+c10's body, whatever the nesting. X0 and Y are element variables (kk:t750-element-variable), so
+X0 in Y is the whole carrier where they are one element and empty elsewhere, as is Y in a
+(kk:t746-definedness-equality-membership). So \exists Y. B holds exactly where X0 is a's element,
+and e''s premise holds exactly where X0 is not a's element.
+The numbers, as at c10. e' has 200 and e 250 (kk:t12-eq-priority-owise [ruling.kore]: owise 200,
+priority N); e' has no sibling of a smaller number and enters as written, and the written premise is
+kept (kk:t426-eq-owise-beside-numbered-sibling (6)).
+At a. e''s premise holds nowhere at X0 = a, so e' states nothing of f(a), and e states f(a) = b. As
+kk:t211-eq-owise-prio250 [ruling.kore] rules of this shape beside a sibling above 200, the theory
+gives the sibling's value. The theory has a model: S = {a, g}, T = {b, c, d}, f(a) = b, f(g) = c; it
+satisfies both no-junk sentences, both equations and the one-value and apart axioms.
+The end. d steps to the element f(a) denotes (kk:t02-step-successors [ruling.kore]), b, which no
+left side holds: the end is {Lblb{}()}.
+Why it is a C10READS2 control. f's result is T, not S, so the no-junk check's count at S asks
+nothing of f's premise, and at T the \exists binds no restricted sort; the one site that reads the
+\exists over the no-junk sort S is the read sentences' classifier at S (kore.k section 5b, wtCl,
+wtOnePoint). Rule c10reads-nojunk-onepoint takes the \in conjunct anywhere in the \and tree; a
+reading that looks at the top \and's operands only does not find it and answers the ticket
+KK-WHOLETEXT-NOJUNK-READS, no value.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

@@ -2312,27 +2312,20 @@ fn definedness(
             }],
         }));
     }
-    // The opaque `\ceil` of a subterm of the subject whose set's value rests on `hook-carries`
-    // (left so where that reading was withheld) is a condition the step carries already: the
-    // subject's definedness implies it (`definedness::element_value_implied`). Stated again, it
-    // would leave the attempt to the solver, which cannot read it, though it holds on every
-    // instance the step rewrites.
-    let implied = |condition: &Predicate| match condition {
-        Predicate::Ceil(term) | Predicate::Defined(term) => {
-            term.attributes().rests_on_element_value_reading()
-                && (crate::definedness::element_value_implied(
-                    term,
-                    &context.pattern.term,
-                    path_knowledge,
-                ) || crate::definedness::element_value_implied(term, &subject, path_knowledge))
-        }
-        _ => false,
-    };
+    // An undecided `\ceil` of a term the subject or a carried `\ceil` reaches along application
+    // arguments (one whose set's value rests on a withheld `hook-carries` among them) is a
+    // condition the step carries already: the subject's definedness implies it
+    // (`definedness::ceil_implied`, a8 Q69). Stated again, it would leave the attempt to the
+    // solver, which cannot read it, though it holds on every instance the step rewrites.
+    let definedness_conditions = crate::definedness::without_implied_ceils(
+        definedness_conditions,
+        &[&context.pattern.term, &subject],
+        path_knowledge,
+    );
     extend_unique(
         match_conditions,
         definedness_conditions.into_iter().filter(|condition| {
             predicates_truth(std::slice::from_ref(condition)) == Truth::Unknown
-                && !implied(condition)
         }),
     );
     Ok(())
@@ -3394,14 +3387,27 @@ fn apply_rhs_alternative(
         let reported_obligation = undefined_term
             .map(Predicate::Ceil)
             .unwrap_or_else(|| conjunction(obligations.as_slice()));
+        // An undecided `\ceil` of a term the subject, its constraints or the match's conditions
+        // reach along application arguments is carried already (`definedness::ceil_implied`, a8
+        // Q69): the right-hand side owes it on no instance the step rewrites. The right-hand
+        // side's own simplification conditions are not read so, since one may be an assumption.
+        let carried = pattern
+            .constraints
+            .iter()
+            .chain(match_conditions)
+            .cloned()
+            .collect::<Vec<_>>();
         let obligations = match obligations.simplify(|obligations| {
-            simplify_predicates_with_solver(
+            Ok(simplify_predicates_with_solver(
                 definition,
                 obligations,
                 &condition_knowledge,
                 simplification_options,
                 solver,
-            )
+            )?
+            .map(|simplified| {
+                crate::definedness::without_implied_ceils(simplified, &[&pattern.term], &carried)
+            }))
         })? {
             Ok(obligations) => obligations,
             Err(error) => {

@@ -3546,29 +3546,18 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             matches!(result, MatchResult::Failed(_)),
             "{match_mode:?}: {result:?}"
         );
-        // Rewrite mode takes the pattern's `q`, an `anywhere` head in both texts, as a rigid
-        // normal form, which rests on `functional{}()` (kk:t397's `functional-axiom`): the
-        // default records it before the overload row (Q52: a point the refutation now does
-        // depend on). The refutation is one step that needs both that rigidity and the
-        // separation at the uncovered arguments (kk:t407-overload-uncovered), so a strict match
-        // stops once at the joint set of both points (k-rust-a8's rulings Q67 and Q73 of
-        // 2026-12-04): not at the first met alone, and not at alternatives, since a reading of
-        // one leaves the step open. Contrast: Evaluate mode asks no rigidity, and its strict stop
-        // names the overload point alone.
-        let (rigid, strict_points) = match match_mode {
-            MatchMode::Rewrite => (
-                vec![FUNCTIONAL_AXIOM],
-                OpenPoints::joint([OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, point]).unwrap(),
-            ),
-            _ => (Vec::new(), point.into()),
-        };
-        if match_mode == MatchMode::Rewrite {
-            assert!(strict_points.is_joint());
-            assert_ne!(
-                Some(strict_points),
-                OpenPoints::of([OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, point])
-            );
-        }
+        // Rewrite mode may take the pattern's `q`, an `anywhere` head in both texts, as a rigid
+        // normal form, which rests on `functional{}()` (kk:t397's `functional-axiom`). The
+        // refutation does not use it: `q` read without it is an overloaded root against the
+        // rigid `c()`, refuted all the same, by `overload-equal`'s distinctness at the uncovered
+        // arguments alone (kk:t407-overload-uncovered). So the default records overload-equal
+        // alone and a strict match stops at overload-uncovered-arguments alone, in both modes
+        // (k-rust-a8's ruling (1) of 2026-12-04 on OVERREC-6, re-judging the joint stop Q67
+        // gave this pair: an eager classification the answer does not use is over-recording).
+        // Where the rigidity enters the refutation (the root read without it is not refuted),
+        // the step stays joint (`open_point`'s `stop_jointly` unit tests).
+        let (rigid, strict_points): (Vec<ParameterReading>, OpenPoints) =
+            (Vec::new(), point.into());
         let mut expected = rigid.clone();
         expected.push(OVERLOAD_EQUAL);
         assert_eq!((readings, opened), (expected, None), "{match_mode:?}");

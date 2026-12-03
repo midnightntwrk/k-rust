@@ -1,0 +1,57 @@
+# The end the native kore.k must give the control c4901-covctrl-t407-family-apart-uncovered (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane COVCTRL, a8 2026-12-04: no program applied kore.k's rule
+# [t407-family-apart-uncovered]); c640-ovl-not-meet-closed's family, with a start of another member.
+# It has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED"
+argument = '''
+The text: at SortE{} with SortV{} below it (inj{SortV{}, SortE{}}, the subsort axiom: inj of each
+element of SortV is one element), an overload family of three members (kk:t407-overload-uncovered
+[ruling.kore] (2)): Q at (SortE, SortE), kompile's spelling of a general production (anywhere,
+functional, injective, no constructor{}()), L at (SortV, SortE) and R at (SortE, SortV), each a
+constructor; the overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1), each with
+its symbol-overload{}() attribute; no overload axiom links L and R. The constant v of SortV and the
+constant c of SortE, each one element; one value of Q, L and R at every argument. No member stands at
+(SortV, SortV), and no sentence states distinctness among Q, L and R, nor writes the members'
+no-confusion, so the uncovered-arguments point bears (t407 [ruling] (7)). One rewrite axiom
+r = L(X, Y) => c. The start is R(inj(v), v).
+The start is an L-term, by the written sentences alone. inj(v) is one element of SortE (the subsort
+axiom at From = v, v one element), and v is one element of SortV. The second overload axiom at
+K0 = inj(v), K1 = v: R(inj(v), v) = Q(inj(v), inj(v)). The first at K0 = v, K1 = inj(v):
+Q(inj(v), inj(v)) = L(v, inj(v)). Each axiom holds at every valuation of its element variables, and
+the patterns put for them each denote one element, so in every model R(inj(v), v) = L(v, inj(v)), one
+element (R's one-value sentence): the two members' terms meet at Q's, the third member. So r applies
+to the start, at X = v and Y = inj(v), and the start steps to c's element (r's right side holds no
+variable; c is one element); r is the one rewrite axiom, so c is the one successor.
+c is final. c is apart from every L-term as kore.k reads it (two constructors, L heading no
+equation's left side, under kk:t396-ctor-attribute-alone's default constructors-unless-equated), as in
+c640-ovl-not-meet-closed's argument, so r does not apply to c and no other rule exists
+(kk:t06-final-configuration). The end is {c}.
+The readings of kk:t407-overload-uncovered. The start is L(v, inj(v)) and R(inj(v), v), each at
+arguments no overload more specific than L or R covers (none is). Under overload-equal, L's and R's
+terms there share no element, against the written equalities above: the text has no model. Under
+distinct, the members' terms share no element at any argument: no model either. Under
+overload-equal-covered-only nothing is stated of them beyond the written sentences, and the end is
+{c}. The readings part the end, so the strict end is open on t407. The family is not closed under
+meets (the argument sorts of L and R have the lower bound (SortV, SortV) and no member stands there),
+so the registry's policy meet-closed-family (row overload-uncovered-arguments) picks
+overload-equal-covered-only, and the default end is {c}.
+What kore.k computes, and why this control. kore.k matches r's left side L(X, Y) against the start's
+head R. L and R are two members no overload axiom links directly (neither ovlPair(L, R) nor
+ovlPair(R, L)), so section 4's match rule for heads apart asks apartAt, which (neither head an
+injection) asks apartWhy, and at two members of overload families that is rule
+[t407-family-apart-uncovered] (kore.k section 3b): no fact states them apart, and their terms may meet
+at a third member's, which no rule reads; the verdict is unsupported("KK-OVL-UNCOVERED"). That ticket
+is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the end below,
+never another value. Here the terms do meet: reading the meet through Q's two overload axioms would
+give the end {c}. MUTATIONS.toml writes no mutant of that rule (COVCTRL, 2026-12-04); one that read
+the two members apart (the rule's right side no reason) would, by this argument, find r not applying
+and end {R(inj(v), v)}, another value than the end, which would be a kill by value (not measured).
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['Lblc{}()']
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }

@@ -1781,7 +1781,7 @@ mod kink_tier {
                 .iter()
                 .map(|entry| entry["program"].clone())
                 .collect::<Vec<_>>();
-            assert_eq!(executed, [sum.clone()], "{pass}: {row:#}");
+            assert_eq!(executed, std::slice::from_ref(&sum), "{pass}: {row:#}");
             let called = row["calls"]
                 .as_array()
                 .is_some_and(|calls| !calls.is_empty());
