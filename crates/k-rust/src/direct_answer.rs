@@ -2152,7 +2152,11 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
         DirectAnswer::Refused { entry, cause } => (format!("refused ({entry})"), cause),
         DirectAnswer::Unsupported { ticket, cause } => (format!("unsupported ({ticket})"), cause),
         DirectAnswer::CouldNotApply { cause, .. } => ("could not apply".to_owned(), cause),
-        _ => return None,
+        DirectAnswer::Finals(_)
+        | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::NoModel { .. }
+        | DirectAnswer::Unwritable { .. }
+        | DirectAnswer::Undetermined { .. } => return None,
     };
     Some(format!(
         "the request's own refusal, which the text's answer stands over: {kind}: {cause}"
