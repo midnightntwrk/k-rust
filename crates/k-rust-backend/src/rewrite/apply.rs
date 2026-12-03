@@ -2559,8 +2559,43 @@ fn validity_and_applicability(
     Ok((unclear_requires, applicability))
 }
 
+/// The pairs of a match left undecided among `conditions` that hold one of `unbound`: each
+/// equality or membership with a side holding one, as the pair (that side, the other side). On a
+/// one-state subject the subject's side holds no variable, so the first is the rule's part and
+/// the second the subject it was not decided against. Conditions of any other shape name no pair.
+fn undecided_pairs_holding<'a>(
+    unbound: &BTreeSet<Variable>,
+    conditions: impl IntoIterator<Item = &'a Predicate>,
+) -> Vec<(Term, Term)> {
+    let holds = |term: &Term| {
+        term.attributes()
+            .variables
+            .iter()
+            .any(|variable| unbound.contains(variable))
+    };
+    let mut pairs = Vec::new();
+    for condition in conditions {
+        let (Predicate::Equals(left, right) | Predicate::In(left, right)) = condition else {
+            continue;
+        };
+        let pair = if holds(left) {
+            (left.clone(), right.clone())
+        } else if holds(right) {
+            (right.clone(), left.clone())
+        } else {
+            continue;
+        };
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
+        }
+    }
+    pairs
+}
+
 /// P13: a one-state subject ([`RuleContext::one_state`]) with an unbound `lhs` variable is
-/// `Indeterminate` (`Instantiation`); the existentials are freshened; every right-hand-side alternative goes
+/// `Indeterminate`: an undecided match (`Match`) naming the pairs of the match left undecided
+/// that hold the unbound variables ([`undecided_pairs_holding`]), or `Instantiation` where no
+/// such pair is left; the existentials are freshened; every right-hand-side alternative goes
 /// through `apply_rhs_alternative`, and the attempt is `Unified` with the applications and
 /// trivial results collected (an `Indeterminate` alternative ends it).
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -2585,10 +2620,27 @@ fn instantiate(
             .cloned()
             .collect::<BTreeSet<_>>();
         if !missing_variables.is_empty() {
+            // The configuration is one state, so wherever the rule applies that state fixes
+            // every left-hand-side variable. One the match left unbound sits under a part of
+            // the left side whose subject the matcher did not decide (an application no
+            // equation evaluates, say), which the recovery kept as a condition for a `requires`
+            // to complete. None did: whether the rule applies is undecided at those pairs, and
+            // the attempt says so by naming them, as any other undecided match does. Only the
+            // match's own conditions name pairs: an equality of the `requires` holding such a
+            // variable is no part of the subject, and leaves the outcome `Instantiation`.
+            let remainder = undecided_pairs_holding(&missing_variables, &match_conditions);
             return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-                IndeterminateReason::Instantiation {
-                    rule_id: rule.attributes.unique_id.clone(),
-                    missing_variables,
+                if remainder.is_empty() {
+                    IndeterminateReason::Instantiation {
+                        rule_id: rule.attributes.unique_id.clone(),
+                        missing_variables,
+                    }
+                } else {
+                    IndeterminateReason::Match {
+                        rule_id: rule.attributes.unique_id.clone(),
+                        substitution,
+                        remainder,
+                    }
                 },
             )));
         }
