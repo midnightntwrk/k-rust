@@ -1694,10 +1694,10 @@ fn measure_the_undecided_existence_equations() {
             let mut by_cause = std::collections::BTreeMap::<&str, usize>::new();
             for (sentence, cause) in &causes {
                 *by_cause.entry(cause.name()).or_default() += 1;
-                for line in cause_lines(cause) {
+                for line in cause_lines(&loaded, cause) {
                     obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
-                for line in obligation_lines(cause) {
+                for line in obligation_lines(&loaded, cause) {
                     obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
             }
@@ -1746,12 +1746,12 @@ fn measure_the_undecided_existence_equations() {
 /// obligation itself, printed as a KORE pattern by
 /// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
 /// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
-fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+fn obligation_lines(loaded: &BackendDefinition, cause: &ValueNotShown) -> Vec<String> {
     let ValueNotShown::Owed(owed) = cause else {
         return Vec::new();
     };
     let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
-    cause_lines(cause)
+    cause_lines(loaded, cause)
         .into_iter()
         .zip(owed.iter())
         .map(|(line, owed)| {
@@ -1801,8 +1801,16 @@ fn term_head(term: &k_rust::k_rust_backend::term::Term) -> String {
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
 /// hook, what the `requires` states): one per obligation left where obligations are left, else
-/// one naming the cause.
-fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
+/// one naming the cause; a cause naming an equation names its id, the theories of `loaded`
+/// holding it and its head ([`equation_place`]) in the last column.
+fn cause_lines(loaded: &BackendDefinition, cause: &ValueNotShown) -> Vec<String> {
+    if let Some(id) = cause.equation_id() {
+        return vec![format!(
+            "{}\t-\t-\t{id} {}",
+            cause.name(),
+            equation_place(loaded, id)
+        )];
+    }
     match cause {
         ValueNotShown::Owed(owed) => owed
             .iter()
@@ -1814,9 +1822,6 @@ fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
                 format!("owed\t{symbol}\t{hook}\t{}", owed.requires.name())
             })
             .collect(),
-        ValueNotShown::UnhookedCeilEquation(id) => {
-            vec![format!("{}\t-\t-\t{id}", cause.name())]
-        }
         ValueNotShown::AnsweredOpenPoint(readings) | ValueNotShown::RestedOnReading(readings) => {
             let readings: Vec<String> = readings
                 .iter()
@@ -1830,6 +1835,45 @@ fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
             vec![format!("{}\t-\t-\t{readings}", cause.name())]
         }
         other => vec![format!("{}\t-\t-\t-", other.name())],
+    }
+}
+
+/// The theories of `loaded` holding an equation by the id `id`, each with the head of its left
+/// side, comma-separated (`function:firstAt`), or `none`.
+fn equation_place(loaded: &BackendDefinition, id: &str) -> String {
+    use k_rust::k_rust_backend::term::TermKind;
+    let mut places = Vec::new();
+    for (theory, rules) in [
+        ("function", loaded.function_theory()),
+        ("simplification", loaded.simplification_theory()),
+        ("ceil", loaded.ceil_theory()),
+    ] {
+        for rule in rules
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+        {
+            let head = match rule.lhs.kind() {
+                TermKind::Application { symbol, .. } => symbol.name.to_string(),
+                _ => "-".to_owned(),
+            };
+            places.push(format!("{theory}:{head}"));
+        }
+    }
+    if loaded
+        .predicate_simplification_theory()
+        .values()
+        .flatten()
+        .any(|rule| rule.attributes.unique_id == id)
+    {
+        places.push("predicate-simplification".to_owned());
+    }
+    places.dedup();
+    if places.is_empty() {
+        "none".to_owned()
+    } else {
+        places.join(",")
     }
 }
 
