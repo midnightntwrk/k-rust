@@ -376,16 +376,23 @@ fn note_tie(
 /// notes those again ([`SiblingTrace`]) and drops what the check drops, and changes no value, no
 /// record and no reading.
 ///
-/// By default ([`SiblingReplay::Counters`]) an attempt whose answers at open points wrote a
-/// scope's record (took a reading, stopped, or noted an ask of provisional work;
-/// `open_point::AnswerMark`) is not kept. Under [`SiblingReplay::Exact`] one that recorded no
-/// stop is kept with the readings it inserted into the record of the scope it ran in and the
-/// asks it pushed there (`open_point::RecordCapture`), which serving it writes again: no answer
-/// reads that record's readings or asks, so at an equal key the attempt inserts and pushes the
-/// same ones whatever the record already holds, and writing them again leaves the record it
-/// would leave. Writes into scopes the attempt opened itself reach that record only through it
-/// (a scope's readings handed to its parent, the asks of provisional work put to the enclosing
-/// scope), and are captured there. One whose
+/// By default ([`SiblingReplay::Exact`]) an attempt whose answers at open points wrote into the
+/// record of the scope it ran in, and recorded no stop, is kept with the readings it inserted
+/// there and the asks of provisional work it pushed there (`open_point::RecordCapture`), which
+/// serving it writes again. That is sound because no answer reads that record's readings or
+/// asks: the record's readings are read only by the scope's owner, which is outside the attempt,
+/// and by scopes that read apart or for a prelude for themselves, and every writer of them only
+/// inserts; its asks are read only by the "push if absent" dedupe of each push. So at an equal
+/// key the attempt inserts and pushes the same ones whatever the record already holds, the
+/// capture (set the record's content aside, collect what is written, put it back with the
+/// union) collects exactly that set, and writing it again leaves the record the attempt would
+/// leave (POLLPERF-4/5's key argument, reviewed 2026-12-03). Writes into scopes the attempt
+/// opened itself reach that record only through it (a scope's readings handed to its parent,
+/// the asks of provisional work put to the enclosing scope), and are captured there. An attempt
+/// that recorded any stop, even one withdrawn after, or that left the record's stop other than
+/// it found it, is not kept (`RecordCapture::finish`). Under [`SiblingReplay::Counters`], an
+/// explicit opt-out, an attempt whose answers wrote a scope's record at all (took a reading,
+/// stopped, or noted an ask; `open_point::AnswerMark`) is not kept. One whose
 /// answers moved only counters of the thread (the count of answered points, the counts of
 /// answers resting on a reading of the definition's load, the unread value-count answers) is
 /// kept with what they added, which serving it adds again (`open_point::AnswerCounts`): at an
@@ -426,11 +433,12 @@ const SIBLING_MEMO_CAPACITY: usize = 1 << 14;
 /// process from the environment variable [`SIBLING_REPLAY_VARIABLE`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SiblingReplay {
-    /// Unset, empty or `counters` (the default): those whose answers wrote no scope's record.
+    /// `counters`, an explicit opt-out: those whose answers wrote no scope's record.
     Counters,
-    /// `exact`: also those whose answers took readings into the record of the scope the attempt
-    /// ran in, or noted asks there, and recorded no stop; serving one writes them again
-    /// (`open_point::RecordCapture`).
+    /// Unset, empty or `exact` (the default): also those whose answers took readings into the
+    /// record of the scope the attempt ran in, or noted asks there, and recorded no stop;
+    /// serving one writes them again (`open_point::RecordCapture`; why that is sound:
+    /// [`SiblingMemo`]).
     Exact,
     /// `verify`: keeps as `exact` does, but serves nothing: each attempt the memo would serve is
     /// made again, its effects stand, and its trace is compared to the kept one
@@ -456,17 +464,21 @@ fn sibling_replay() -> SiblingReplay {
     }
     static REPLAY: std::sync::OnceLock<SiblingReplay> = std::sync::OnceLock::new();
     *REPLAY.get_or_init(|| match std::env::var(SIBLING_REPLAY_VARIABLE) {
-        Err(std::env::VarError::NotPresent) => SiblingReplay::Counters,
-        Ok(value) => match value.as_str() {
-            "" | "counters" => SiblingReplay::Counters,
-            "exact" => SiblingReplay::Exact,
-            "verify" => SiblingReplay::Verify,
-            other => {
-                panic!("{SIBLING_REPLAY_VARIABLE}={other:?}: expected counters, exact or verify")
-            }
-        },
+        Err(std::env::VarError::NotPresent) => sibling_replay_named(None),
+        Ok(value) => sibling_replay_named(Some(&value)),
         Err(error) => panic!("{SIBLING_REPLAY_VARIABLE}: {error}"),
     })
+}
+
+/// The [`SiblingReplay`] that `value` of [`SIBLING_REPLAY_VARIABLE`] names (`None` where it is
+/// unset). A value it does not name stops the process.
+fn sibling_replay_named(value: Option<&str>) -> SiblingReplay {
+    match value.unwrap_or("") {
+        "counters" => SiblingReplay::Counters,
+        "" | "exact" => SiblingReplay::Exact,
+        "verify" => SiblingReplay::Verify,
+        other => panic!("{SIBLING_REPLAY_VARIABLE}={other:?}: expected counters, exact or verify"),
+    }
 }
 
 thread_local! {
@@ -2181,6 +2193,27 @@ endmodule []
                 .collect::<Vec<_>>()
         };
         assert_eq!(leaves(&verified), leaves(&exact));
+    }
+
+    /// The memo's replay is `exact` where `KRUST_SIBLING_REPLAY` is unset or empty, and each of
+    /// `counters`, `exact` and `verify` names its own. Contrast, differing in the cause: a value
+    /// none of them names stops the process rather than run under some replay.
+    #[test]
+    fn the_sibling_replay_is_exact_unless_another_is_named() {
+        use super::SiblingReplay::{Counters, Exact, Verify};
+        use super::sibling_replay_named as named;
+
+        assert_eq!(named(None), Exact);
+        assert_eq!(named(Some("")), Exact);
+        assert_eq!(named(Some("exact")), Exact);
+        assert_eq!(named(Some("counters")), Counters);
+        assert_eq!(named(Some("verify")), Verify);
+        let unknown = std::panic::catch_unwind(|| named(Some("Exact")));
+        let message = unknown.expect_err("an unknown value stops the process");
+        let message = message
+            .downcast_ref::<String>()
+            .expect("the panic names the value");
+        assert!(message.contains("\"Exact\""), "{message}");
     }
 
     /// A sibling's attempt during which a stop was minted, even one a site dismissed, is not
