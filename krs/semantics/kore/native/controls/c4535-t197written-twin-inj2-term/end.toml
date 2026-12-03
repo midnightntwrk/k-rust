@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c4535-t197written-twin-inj2-term (README.md,
+# "Controls"; T197WRITTEN2: c4135-keysorder6-inj2-term-inj-rule's twin without kore.txt:78's
+# no-confusion): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4535-T197WRITTEN-TWIN-INJ2-TERM"
+argument = '''
+The text (a bare :N is a line of c4535-t197written-twin-inj2-term.kore): c4135's, less the
+no-confusion of sumEE and sumEI (c4135's :27, kore.txt:78's form). inj2 (:6) before inj (:7), both
+with sortInjection{}(); sumEE at (SortE, SortE) and sumEI at (SortE, SortV); the subsort axiom written
+with inj; inj2's one-value sentence at (SortV, SortE), with no subsort attribute (:17); sumEI's
+one-value sentence (:23); sumEE and c apart (:26); the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1)
+written with inj (:29); r = sumEE(X, inj(Y)) => c (:31). No sentence relates inj2 to inj. The start is
+sumEE(a, inj2(v)).
+No written sentence states sumEE and sumEI apart, so kk:t197-overload-ctor's and
+kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
+of a written no-confusion is not met.
+The default end. As at c4135 (t841 [ruling] (2), (6), (8)): whether r's left side holds the start turns
+on whether inj2(v) shares an element with some inj(y), which no written sentence states either way, so
+the end is kk:t423-unstated-fact-conditional-end's: the start, final where it is no instance of
+\exists X Y. sumEE(X, inj(Y)), and c (apart from every sumEE term, :26), final where it is one. The
+match reads no overload (r's left side and the start share the head sumEE).
+The strict end. Under distinct or as-written the members share no element at covered arguments; :29
+holds as written (t197 [ruling] (4)) and with :23 makes sumEE(e, inj(i)) the non-empty set sumEI(e, i):
+no model. The readings that give no model are thus t197's distinct and as-written and t407's distinct
+and as-written: each adds a no-confusion of sumEE and sumEI beside the overload axiom (:29) and sumEI's
+one-value sentence (:23), and those have no model. Under overload-equal, the conditioned end above. So the strict end is open on both points,
+as c4135's was before T197WRITTEN, and the default end is the conditioned list under their decided
+readings (overload-equal; meet-closed-family's pick overload-equal).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \not{SortE{}}(\exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEE{}(X:SortE{}, inj{SortV{}, SortE{}}(Y:SortV{}))))))''',
+  '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEE{}(X:SortE{}, inj{SortV{}, SortE{}}(Y:SortV{})))))))''',
+]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

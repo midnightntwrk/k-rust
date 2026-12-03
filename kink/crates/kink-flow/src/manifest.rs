@@ -81,7 +81,8 @@ pub use check::{CheckRelation, CheckSection, CheckWaiver, SPECIFICATION};
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    DifferenceSection, Given, IdentityFiles, IdentitySection, ImplementationSection, ViewSection,
+    CallsSection, DifferenceSection, Given, IdentityFiles, IdentitySection, ImplementationSection,
+    ViewSection,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;

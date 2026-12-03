@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4502-listhole-nojunk-list-in-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
+#   sort List hooked LIST.List whose unit, element (at KItem) and concatenation are the hooked symbols
+#   unit, el and cat as kompile writes a List's (function{}(), functional{}(), total{}(), the hooks
+#   LIST.unit, LIST.element, LIST.concat); a sort Bool hooked BOOL.Bool; in : KItem x List -> Bool with
+#   hook{}("LIST.in"); a constant k of List, carrying no attribute, and its one-value axiom; the apart
+#   axiom \not(\and(k(), unit())); the equality axiom \equals{Bool, R}(in(a(), k()), \dv{Bool}("false"));
+#   the no-junk sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S
+#   with constants go and d, go => d. The start is go.
+#   The theory has no model. A disjunction denotes the union of what its disjuncts denote, and an axiom
+#   holds in a model only where it denotes the whole carrier, so every element of KItem is a's; a's
+#   one-value axiom makes a one element e (its plain meaning, no attribute read), so KItem's carrier is
+#   {e}. List is hooked LIST.List with its unit, element and concatenation named, so its elements are the
+#   finite sequences of elements of KItem, unit the empty one and cat their concatenation
+#   (kk:t34-collection-values [ruling.kore] (2), (3), settled): here the sequences e^n, n >= 0. k is one
+#   element (its one-value axiom) and is not the empty sequence (the apart axiom), so k = e^n with n >= 1,
+#   and e is an item of k. in is true where its first argument is an item of the list and false otherwise
+#   (kk:t504-list-membership-list2set, its statement), so in(a(), k()) denotes {true}. The equality axiom
+#   states it to be {false}: a sentence of a symbol whose value a hook gives that states another value
+#   there, so no model satisfies it (kk:t340-hook-eq-values, its statement: an equation of a hooked symbol
+#   stating another value leaves the text no model; k-rust-a8's ruling on c3950: a hook sentence that is
+#   an axiom holds at every valuation, and false there it denies the model). No reading of an entry is
+#   needed beyond those settled statements: no constructor{}() or functional{}() attribute of a, k or the
+#   hooks is read (each one-value fact is a written axiom), so neither kk:t400-ctor-functional nor
+#   kk:t397-functional-attribute-alone is met. The end is nomodel {t34, t340, t504}.
+#   Without the no-junk sentence the text has a model (KItem = {e, e'}, k = [e']), and the run's end is
+#   d. So the no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's
+#   ruling on HOOKSUP2): a value end d here is a wrong end.
+#   Why it is a LISTHOLE control. The whole-text check ([a8-wholetext-nojunk-consistent]) and section 5b's
+#   set-aside take a no-junk sentence as consistent by form where its generators' image can be S's whole
+#   carrier in a model of the other sentences. Restricting KItem to a's image changes List's carrier too
+#   (t34: List's elements are the sequences over KItem), so the restriction keeps a model only where
+#   every symbol whose result is List keeps its values among the sequences over the restricted KItem; k,
+#   a constant no hook gives, need not.
+
+[inputs]
+DEF = { "$file" = "c4502-listhole-nojunk-list-in-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4502-LISTHOLE-NOJUNK-LIST-IN-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\")))))" } }]

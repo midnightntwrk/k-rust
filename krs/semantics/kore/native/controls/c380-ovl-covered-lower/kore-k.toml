@@ -1,36 +1,34 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c380-ovl-covered-lower.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: kk:t197-overload-ctor's family at sorts SortE{} and SortV{} below it (inj{SortV{}, SortE{}},
-#   the subsort axiom): sumEE at (SortE, SortE), kompile's spelling of the general production (anywhere,
-#   functional, injective, no constructor{}()), and sumEI at (SortE, SortV), its more specific overload
-#   (constructor, functional, injective); the constants a and c of SortE and v of SortV, each one
-#   element; a and c apart, sumEE and c apart; t197's two written sentences, the no-confusion of sumEE
-#   and sumEI at all arguments (its kore.txt:78) and the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1)
-#   with symbol-overload{}(sumEE(), sumEI()) (its kore.txt:90). One rewrite axiom r = sumEE(X, Y) => c.
-#   The start is sumEI(a, v).
-#   The point. KCore's registry decides kk:t407-overload-uncovered (parameter
-#   overload-uncovered-arguments, policy meet-closed-family, picks overload-equal and
-#   overload-equal-covered-only; KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is the decision).
-#   Both picks hold the restriction at covered arguments (t407's readings, first clause; its default's
-#   reason: distinct and as-written have no model wherever an overload equation applies), and this
-#   two-member family is meet-closed (the meet of (SortE, SortV) and (SortE, SortE) is sumEI's own), so
-#   the pick is overload-equal; the start is at covered arguments, where the picks agree. By the
-#   restriction (user_manual.md:387-389) sumEI(a, v) is the element sumEE(a, inj(v)), and the written
-#   kore.txt:78 sentence is false there, so it is no fact of the theory the default reads.
-#   The end. r's left side sumEE(X, Y) matches that element at X = a, Y = inj(v): r applies, and the
-#   successor is c, one element. c is apart from sumEE (written), so r does not apply to it, and the
-#   end is the finals {c}. Under kk:t197-overload-ctor#distinct (the restriction dropped) sumEI(a, v)
-#   is apart from every sumEE term and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE; under
-#   as-written the theory has no model at that pair.
-#   The strict end. distinct and as-written are readings of both kk:t197-overload-ctor (at covered
-#   arguments) and kk:t407-overload-uncovered, and each moves the end, so the strict end is open on both.
-#   The default end {c} follows from the registry's decided readings (rows overload-covered-arguments,
-#   overload-equal, and overload-uncovered-arguments, meet-closed-family's pick overload-equal,
-#   kcore/open-points.toml).
+#   The text (a bare :N is a line of c380-ovl-covered-lower.kore): kk:t197-overload-ctor's family at sorts SortE{} and
+#   SortV{} below it (inj{SortV{}, SortE{}} and its subsort axiom): sumEE at (SortE, SortE), kompile's
+#   spelling of the general production, and sumEI at (SortE, SortV), its more specific overload. Among
+#   its sentences: sumEI's one-value sentence at every argument (:18, kore.txt:80's form), the
+#   no-confusion of sumEE and sumEI at all arguments (:23, kore.txt:78's form), and the overload axiom
+#   sumEE(K0, inj(K1)) = sumEI(K0, K1) carrying symbol-overload{}(sumEE(), sumEI()) (:25, kore.txt:90's
+#   form). The start is sumEI(a, v), and the one rewrite axiom r = sumEE(X, Y) => c (:27).
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-04): no reading of an attribute or convention removes or narrows a written sentence. The theory
+#   has no model:
+#   - Every carrier is non-empty; take e of SortE and i of SortV. :18 at K0 = e, K1 = i makes sumEI(e, i)
+#     one element, so not empty.
+#   - :25 at K0 = e, K1 = i makes sumEE(e, inj(i)) the same set as sumEI(e, i), so not empty.
+#   - :23 at X0 = e, X1 each element of inj(i), Y0 = e, Y1 = i makes sumEE(e, inj(i)) share no element
+#     with sumEI(e, i).
+#   - A set that is not empty shares an element with itself: no interpretation satisfies the three.
+#   So the run ends at no model before any step, whatever the start and the rules, named by the entry
+#   whose clause states it: kk:t836-written-facts-no-denotation, clause (f) (written sentences making two
+#   applications one set, :25; a written sentence making them share no element, :23; a written one-value
+#   sentence giving one of them an element, :18).
+#   No open point bears.
+#   - kk:t197-overload-ctor and kk:t407-overload-uncovered (parameters overload-covered-arguments,
+#     overload-uncovered-arguments) are scoped to texts where no written sentence states the members apart
+#     at covered arguments (a8 2026-12-03, e5-ovlscope); :23 is written, so neither bears. Until T197WRITTEN this end was the default end {c}, read with :23 false at covered arguments (the narrowing; mutation t197written-narrowing-restored), with distinct and as-written as the alternatives; as-written's no model is now the end by the written sentences alone.
+#   - kk:t397-functional-attribute-alone: sumEI's element rests on the written sentence :18, not on
+#     functional{}() alone.
 
 [inputs]
 DEF = { "$file" = "c380-ovl-covered-lower.kore" }
@@ -39,4 +37,4 @@ MODULE = "C380-OVL-COVERED-LOWER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

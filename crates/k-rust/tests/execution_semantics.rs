@@ -534,7 +534,7 @@ fn the_bn128_hooks_evaluate_on_the_pinned_plugin_point_productions() {
     }
 }
 
-/// An application of a `total` hook without an evaluator (`expFloat`) is left unevaluated with a
+/// An application of a `total` hook without an evaluator (`exponentFloat`) is left unevaluated with a
 /// diagnostic, so a run whose result does not depend on it ends with that result (in the operand
 /// a decided `#if` discards, `branch`, it is never evaluated, so there is no diagnostic); a run that
 /// decides a condition over it, or ends on a configuration holding it, halts on the
@@ -566,14 +566,15 @@ fn an_application_without_an_evaluator_halts_a_run_only_where_it_is_needed() {
         assert!(state.contains(&value), "{program}: {state}");
         let diagnostics = format!("{:?}", leaf.diagnostics);
         assert_eq!(
-            diagnostics.contains("UnsupportedHookUnevaluated") && diagnostics.contains("FLOAT.exp"),
+            diagnostics.contains("UnsupportedHookUnevaluated")
+                && diagnostics.contains("FLOAT.exponent"),
             program == "unused",
             "{program}: {diagnostics}"
         );
     }
     for (program, hook) in [
-        ("used", "FLOAT.exp"),
-        ("decide", "FLOAT.exp"),
+        ("used", "FLOAT.exponent"),
+        ("decide", "FLOAT.exponent"),
         ("partial", "FLOAT.log"),
     ] {
         let compiled = compile(NO_EVALUATOR, "NOEVAL", "NOEVAL", "Pgm", program);

@@ -213,7 +213,8 @@
 //
 // A run that gives no answer exits 1 with its reason on stderr: a codegen failure of no known
 // signature (a matching abort that matches no arm included), a run that exits nonzero (but as step 3 answers) or outlives LIFETIME_S, a kill at the
-// scope's MemoryMax, an end that is no KORE pattern, an end with no final, a final that does not
+// scope's MemoryMax, a build or run the host stopped by a signal (llvm-direct-run.mts byTheHost:
+// SIGKILL, SIGTERM, SIGHUP, SIGINT; such a call states no reply, so none is recorded), an end that is no KORE pattern, an end with no final, a final that does not
 // read. A malformed
 // request exits 2, and so does a tool that is not the pin's.
 //
@@ -225,9 +226,18 @@
 // K_LLVM_KOMPILE_MATCHING overriding; each must resolve (realpath) to the pinned store's executable
 // of its name, and llvm-backend-version must print the pin's `llvm_backend`. The binding is the
 // .node file LLVM_DIRECT_BINDING names: this leg's own variable, apart from L2's KORE_K_BINDING
-// and L3's KRUST_DIRECT_BINDING, so a binding rebuilt for this leg re-keys its answers alone.
-// None found, the pinned K absent, or LLVM_DIRECT_BINDING / KORE_K_KRUST_DEFINITION unset:
+// and L3's KRUST_DIRECT_BINDING. LLVM_DIRECT_BINDING or KORE_K_KRUST_DEFINITION unset:
 // {"end": "unavailable"}.
+//
+// Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the backend's two calls, `build` and
+// `run`, are one session started from the text built under this host's guard and stack limit
+// (MemoBackend: `{backend, definition_sha256, guard, stack}`), each recorded by kink under
+// that session, the earlier request and its own bytes, and the leg's `calls.identity`: the run
+// side (llvm-direct-run.mts: the tools and the live backend) and llvm-direct.pin. Everything else
+// (the binding's step 0 rewrites, the reading of the end, the answer) runs live on every compare,
+// so a rebuilt binding re-derives the answer from the same records and makes a call only where
+// its rewrites changed the text built or the start. The tools are found at the first call made
+// live; a tool or the pinned K absent there is no reply (`unavailable`), never recorded.
 //
 // Evidence: with LLVM_DIRECT_EVIDENCE=FILE one JSON line per run is appended: DEF's sha256, the run
 // text's sha256, the form reports (identities, domain values, sides, prelude sentences, the skipped axioms
@@ -239,22 +249,22 @@
 // every text and term. The one term built here is the attribute non-executable{}(), as KORE JSON.
 
 import { createRequire } from "node:module";
-import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
+import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
+import {
+  fail, Failure, guardUsed, HEURISTIC, limits, LiveBackend, RUN_STACK_KIB, scrubLog, SEARCH_DEPTH, THRESHOLD, tools, Unavailable,
+  type Backend, type BuildReply, type Limits, type RunReply, type Step, type Tools,
+} from "./llvm-direct-run.mts";
+
+export { fail, Failure, HEURISTIC, LiveBackend, RUN_STACK_KIB, scrubLog, SEARCH_DEPTH, THRESHOLD, tools, Unavailable };
+export type { Backend, BuildReply, Limits, RunReply, Step };
 
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
-const LIFETIME_S = 540; // each LLVM process's lifetime, under the row's time_ms; never an answer
-const SCOPE_MEMORY_MAX = "16G";
-const FALLBACK_VIRTUAL_KIB = 25165824;
-export const HEURISTIC = "qbaL";
-export const THRESHOLD = "0";
-export const SEARCH_DEPTH = "-1"; // no bound (step 3)
 export const SKIP_ATTRIBUTE = "non-executable";
 
 // The named hypothesis (header, "The hypothesis"): its catalogue reading ids, none yet.
@@ -278,7 +288,6 @@ export const CODEGEN_DEATHS: Record<number, { signal: string; reports: readonly 
 // a shell's report of a death by a signal (128 + the signal).
 export const ordinaryFailure = (exit: number) => exit > 0 && exit < 128;
 
-const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---------------------------------------------------------------------------------------------
 // The binding's surface.
@@ -532,28 +541,7 @@ function recordForm(a: Answer, form: Form | undefined): Answer {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The backend.
-
-// One process's outcome: its exit status and its log (stdout then stderr), scrubbed.
-export type Step = { exit: number; log: string };
-export type BuildReply = { matching: Step; codegen: Step; built: boolean };
-// `guard` and `stack`: the run's memory guard and the stack limit the interpreter had (step 3,
-// runSignalled); absent from transcripts recorded before they were kept.
-export type RunReply = { exit: number; output: string | null; log: string; guard?: "systemd-scope" | "rlimit-as"; stack?: string };
-
-export interface Backend {
-  build(): Promise<BuildReply>;
-  run(startKore: string): Promise<RunReply>;
-}
-
-export class Failure extends Error {
-  constructor(readonly code: number, message: string) {
-    super(message);
-  }
-}
-export function fail(code: number, msg: string): never {
-  throw new Failure(code, msg);
-}
+// The backend's replies (llvm-direct-run.mts) as the leg reads them.
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
@@ -657,8 +645,6 @@ export function runCrashed(r: RunReply): boolean {
 // A status alone under any other limits (the host's) is no fact of the text: that run gives no
 // answer (exit 1).
 export const RUN_SIGNALS: Record<number, string> = { 134: "SIGABRT", 139: "SIGSEGV" };
-// The interpreter's stack limit (step 3): 1 GiB, as `ulimit -s` sets and prints it, in KiB.
-export const RUN_STACK_KIB = "1048576";
 export function runSignalled(r: RunReply): boolean {
   return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === RUN_STACK_KIB && !r.log.includes("bad_alloc");
 }
@@ -966,97 +952,34 @@ async function runOnForm(r: Run): Promise<Answer> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The live backend: the pinned LLVM tools under the memory guard's limits.
+// The backend: the live one (llvm-direct-run.mts) builds and runs; a recorded one replays a
+// transcript; a memoized one states each call to kink, which answers it from its record or has it
+// made live.
 
-interface Tools {
-  kompile: string;
-  matching: string;
-}
-
-export class Unavailable extends Error {}
-
-export function tools(): Tools {
-  const pin = Bun.TOML.parse(fs.readFileSync(path.join(native, "llvm-direct.pin"), "utf8")) as Record<string, string>;
-  const kompile = process.env.K_KOMPILE || Bun.which("kompile");
-  if (!kompile || !fs.existsSync(kompile)) throw new Unavailable("no reference kompile: K_KOMPILE is unset and kompile is not on PATH");
-  const bin = path.dirname(kompile);
-  const pinned = path.join(pin.store, "bin");
-  if (!fs.existsSync(pinned)) throw new Unavailable(`the pinned K ${pin.store} is not on this host`);
-  const versionFile = path.join(pin.store, "lib", "kframework", "version");
-  if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
-  const found = {
-    kompile: process.env.K_LLVM_KOMPILE || path.join(bin, "llvm-kompile"),
-    matching: process.env.K_LLVM_KOMPILE_MATCHING || path.join(bin, "llvm-kompile-matching"),
-  };
-  for (const [tool, name, variable] of [[found.kompile, "llvm-kompile", "K_LLVM_KOMPILE"], [found.matching, "llvm-kompile-matching", "K_LLVM_KOMPILE_MATCHING"]] as const) {
-    if (!fs.existsSync(tool)) throw new Unavailable(`missing LLVM backend executable ${tool}`);
-    const own = path.join(pinned, name);
-    if (!fs.existsSync(own)) throw new Unavailable(`the pinned K ${pin.store} has no ${name}`);
-    if (fs.realpathSync(tool) !== fs.realpathSync(own)) fail(2, `${variable} ${tool} is not the pinned K's ${name} (${own})`);
+// Under kink's memoized calls (calls.mts): `build` and `run` are one session, started from DEF as
+// built (the sha256 of the text written for llvm-kompile, which stands for those bytes) under this
+// host's limits (llvm-direct-run.mts limits(): `guard`, the memory guard, and `stack`, the stack
+// limit the interpreter will have; runSignalled reads both from the run's reply, and both vary with
+// the host, so a record made under one guard or stack is never served under another; the build,
+// in the same session, is keyed by them too): the run uses what the build left in the scratch directory, so a run made live after a recorded build
+// first builds again (the session's replay), and kink checks the rebuilt reply against the
+// record. Its requests are `build` (the matching step and codegen, at the run side's heuristic and
+// threshold) and then `run`, with the start. The live backend is made at the first call kink has
+// made (`start`, which finds the tools then): a host with every call recorded needs no LLVM tool.
+export class MemoBackend implements Backend {
+  private live?: LiveBackend;
+  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private limits: Limits) {}
+  private backend(): LiveBackend {
+    return (this.live ??= this.start());
   }
-  const version = spawnSync(path.join(pinned, "llvm-backend-version"), [], { encoding: "utf8" });
-  if (version.status !== 0 || version.stdout.trim() !== pin.llvm_backend) fail(2, `the pinned K's llvm-backend-version is not ${pin.llvm_backend}`);
-  return found;
-}
-
-// A process's log made the same at every run and free of a host path: this run's scratch directory,
-// the pid llvm-kompile's wrapper prints beside a signal, and the name of the object file it makes
-// with mktemp (`tmp.XXXXXXXXXX.o`, which the linker names in its report) are replaced; the rest is kept.
-export function scrubLog(log: string, dir: string): string {
-  return log.split(dir).join("<workdir>").replace(/(utils\.sh: line \d+: )\d+ /g, "$1<pid> ").replace(/\btmp\.[A-Za-z0-9]{10}\.o\b/g, "tmp.<random>.o");
-}
-
-const body = (name: string) =>
-  'cg=$(sed -n "s/^0:://p" /proc/self/cgroup); ' +
-  `nice -n 19 "$@" > ${name}.stdout 2> ${name}.stderr & child=$!; wait $child; echo $? > ${name}.exit; ` +
-  `if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then cat "/sys/fs/cgroup$cg/memory.events" > ${name}.events; fi`;
-
-const SCOPE = ["--user", "--scope", "--quiet", "--collect", "-p", `MemoryMax=${SCOPE_MEMORY_MAX}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue"];
-
-let guardKind: "systemd-scope" | "rlimit-as" | undefined;
-function guard(): "systemd-scope" | "rlimit-as" {
-  guardKind ??= spawnSync("systemd-run", [...SCOPE, "--", "true"], { stdio: "ignore" }).status === 0 ? "systemd-scope" : "rlimit-as";
-  return guardKind;
-}
-
-const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
-
-// Runs argv in dir under the guard and `timeout`, and returns its exit and scrubbed log.
-async function guarded(dir: string, name: string, argv: string[]): Promise<Step> {
-  const full = ["timeout", "-k", "5", `${LIFETIME_S}s`, ...argv];
-  const p = guard() === "systemd-scope"
-    ? spawn("systemd-run", [...SCOPE, `--unit=llvm-direct-${name}-${process.pid}-${Date.now()}`, "--", "bash", "-c", body(name), "_", ...full], { cwd: dir, stdio: "ignore" })
-    : spawn("bash", ["-c", `ulimit -v ${FALLBACK_VIRTUAL_KIB} || exit 2; ${body(name)}`, "_", ...full], { cwd: dir, stdio: "ignore" });
-  await new Promise<void>((resolve) => (p.exitCode !== null || p.signalCode !== null ? resolve() : p.once("exit", () => resolve())));
-  const exit = readIn(dir, `${name}.exit`);
-  if (exit === null) fail(1, `${name}: the guard ended before its exit was recorded (${guard()})`);
-  for (const line of (readIn(dir, `${name}.events`) ?? "").split("\n")) {
-    const [key, value] = line.trim().split(/\s+/);
-    if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
+  private session(): string {
+    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
-  if (Number(exit.trim()) === 124) fail(1, `${name} outlived its lifetime of ${LIFETIME_S} s`);
-  return { exit: Number(exit.trim()), log: scrubLog(`${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`, dir) };
-}
-
-export class LiveBackend implements Backend {
-  constructor(private tools: Tools, private dir: string) {}
-
-  async build(): Promise<BuildReply> {
-    fs.mkdirSync(path.join(this.dir, "dt"), { recursive: true });
-    const matching = await guarded(this.dir, "matching", [this.tools.matching, "definition.kore", HEURISTIC, "dt", THRESHOLD]);
-    const codegen = await guarded(this.dir, "codegen", [this.tools.kompile, "definition.kore", "dt", "search", "-o", "search", "--"]);
-    return { matching, codegen, built: codegen.exit === 0 && fs.existsSync(path.join(this.dir, "search")) };
+  build() {
+    return this.calls.call(this.session(), JSON.stringify({ call: "build" }), () => this.backend().build());
   }
-
-  async run(startKore: string): Promise<RunReply> {
-    fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
-    // The stack limit set to RUN_STACK_KIB (where the hard limit allows) and the limit then in force
-    // recorded, inside the guard, just before the interpreter replaces the shell (runSignalled).
-    const step = await guarded(this.dir, "run", [
-      "bash", "-c", `ulimit -s ${RUN_STACK_KIB} 2>/dev/null; ulimit -c 0; ulimit -s > run.stack; exec "$@"`, "_",
-      path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore",
-    ]);
-    return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log, guard: guard(), stack: readIn(this.dir, "run.stack")?.trim() };
+  run(startKore: string) {
+    return this.calls.call(this.session(), JSON.stringify({ call: "run", start: startKore }), () => this.backend().run(startKore));
   }
 }
 
@@ -1097,12 +1020,19 @@ export class ReplayBackend implements Backend {
 // ---------------------------------------------------------------------------------------------
 // The request.
 
-function readRequest(stdin: string): Map<string, string> {
-  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }> };
+// The request's inputs, and its `calls` where the leg's are memoized (calls.mts).
+function readRequest(stdin: string): { inputs: Map<string, string>; calls: { misses: string } | null } {
+  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }>; calls?: { protocol?: unknown; misses?: unknown } };
   try {
     request = JSON.parse(stdin);
   } catch (e) {
     fail(2, `the request is no JSON: ${e}`);
+  }
+  let calls: { misses: string } | null;
+  try {
+    calls = callsOf(request);
+  } catch (e) {
+    fail(2, e instanceof Error ? e.message : String(e));
   }
   if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
   const inputs = new Map<string, string>();
@@ -1111,15 +1041,15 @@ function readRequest(stdin: string): Map<string, string> {
     if (typeof text !== "string") fail(2, `the request has no text input ${name}`);
     inputs.set(name, text);
   }
-  return inputs;
+  return { inputs, calls };
 }
 
-async function respond(stdin: string): Promise<Answer> {
-  const inputs = readRequest(stdin);
+async function respond(stdin: string, lines: Lines): Promise<Answer> {
+  const { inputs, calls } = readRequest(stdin);
   const defText = inputs.get("DEF")!;
   let object: ObjectDefinition;
   let binding: Binding & ShapeQueries;
-  let found: Tools;
+  let found: Tools | undefined;
   let form: Form;
   try {
     const bindingPath = process.env.LLVM_DIRECT_BINDING;
@@ -1142,15 +1072,18 @@ async function respond(stdin: string): Promise<Answer> {
     const rewritten = formRewrites(binding, defText, [pgm]);
     if ("end" in rewritten) return rewritten;
     form = rewritten;
-    found = tools();
+    // Under memoized calls the tools are found at the first call made live (MemoBackend).
+    if (!calls) found = tools();
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-"));
   fs.writeFileSync(path.join(dir, "definition.kore"), form.text);
-  const live = new LiveBackend(found, dir);
-  const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(live) : live;
+  const start = () => new LiveBackend(found ?? tools(), dir);
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), limits()) : start();
+  const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(used) : used;
+  let stopped = false;
   let answer: Answer | undefined;
   let floats: unknown = null;
   let spellingRefused: string | null = null;
@@ -1162,15 +1095,19 @@ async function respond(stdin: string): Promise<Answer> {
       floats: (f, refused, raw) => ((floats = f), (spellingRefused = refused), (rawEnd = raw)),
     });
     return answer;
+  } catch (e) {
+    stopped = e instanceof Stopped;
+    throw e;
   } finally {
     if (backend instanceof RecordingBackend) fs.writeFileSync(process.env.LLVM_DIRECT_RECORD!, JSON.stringify(backend.transcript, null, 1) + "\n");
     const evidence = process.env.LLVM_DIRECT_EVIDENCE;
-    if (evidence) {
+    // A run kink stopped (calls.mts) has no end to give evidence of.
+    if (evidence && !stopped) {
       const line = {
         definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
         form: { identities: form.identities, domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, aligned: form.aligned, skipped: form.skipped, unmarked: form.unmarked },
-        floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardKind, end: answer?.end ?? "failed",
+        floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardUsed(), end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }
@@ -1178,12 +1115,22 @@ async function respond(stdin: string): Promise<Answer> {
   }
 }
 
+// The request is read from stdin by one line reader for the whole run: under memoized calls kink
+// answers each call on the same stdin (calls.mts). Where kink stops the run (Stopped), the adapter
+// exits with no answer, which kink does not read.
 if (import.meta.main) {
+  const lines = new Lines();
   try {
-    process.stdout.write(JSON.stringify(await respond(fs.readFileSync(0, "utf8"))) + "\n");
+    process.stdout.write(JSON.stringify(await respond(await requestText(lines), lines)) + "\n");
   } catch (e) {
-    if (!(e instanceof Failure)) throw e;
-    process.stderr.write(`llvm-direct: ${e.message}\n`);
-    process.exitCode = e.code;
+    if (e instanceof Stopped) {
+      process.stderr.write(`llvm-direct: stopped: ${e.message}\n`);
+    } else {
+      if (!(e instanceof Failure)) throw e;
+      process.stderr.write(`llvm-direct: ${e.message}\n`);
+      process.exitCode = e.code;
+    }
+  } finally {
+    lines.close();
   }
 }
