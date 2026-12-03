@@ -27,9 +27,11 @@ GATEREAD2, superseding its GATEREAD2 ruling (2) that named t421): nomodel(kk:t83
 What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t421). The rule a => c() has the
 sentence's sides, but c() has no value, so the rule implies nothing (its restricted left side
 \and(a(), \ceil(c())) is empty) and kore.k does not read the sentence; c() being the rule's own right
-side, no head is apart, and the closure check decides nothing either: kore.k answers the gate's ticket.
-The mutation gateread2-next-q-unvalued reads the sentence without Q's value and answers a value
-against this no model.
+side, no head is apart, and the closure check decides nothing either. Since NEXTEMPTY kore.k reads
+(h) itself, a whole-text check (rule gateread2-next-into-empty: P's written element, Q's written
+\equals with \bottom, the written implication) that decides this no model before any step; the
+mutation gateread2-next-into-empty-unread, which removes it, answers the gate's ticket here, no
+value.
 '''
 
 [[end]]
