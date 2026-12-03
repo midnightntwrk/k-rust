@@ -1173,3 +1173,8 @@ t837-nan-no-value-taken-pow = ["defaults"]
 t824-unnamed-or-none-taken = ["defaults"]
 t825-field-taken = ["defaults"]
 t825-exponent-leading-bit-taken = ["defaults"]
+# LISTHOLE (kore.k section 5b, njCollClosed, njCollInj, njCollAt): a collection sort hooked over a
+# no-junk sentence's S follows S's carrier (kk:t34), so the restriction must keep it closed.
+listhole-nojunk-coll-closed-dropped = ["collections"]
+listhole-nojunk-coll-inj-dropped = ["collections"]
+listhole-nojunk-coll-alone-dropped = ["collections"]

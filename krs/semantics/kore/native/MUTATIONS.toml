@@ -7692,3 +7692,34 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading exponent-leading-
   file = "kore.k"
   find = '''rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())'''
   replace = '''rule fExpoAt(false, E, _) => hInt(E)'''
+
+# LISTHOLE (2026-12-03, from WJLIST2's finding; LISTHOLE2 and LISTHOLE3): section 5b's set-aside and
+# the whole-text check's no-over-count test ask that every collection sort hooked over S stay closed
+# at the restriction (rule listhole-nojunk-coll-closed), that no read sentence inject into one (rule
+# listhole-nojunk-coll-inj), and that an unread sentence at one count as at S (rule
+# listhole-nojunk-coll-alone). Three soundness mutants, each with its own killer control, end nomodel.
+[[mutation]]
+id = "listhole-nojunk-coll-closed-dropped"
+misunderstanding = "Restricting a no-junk sentence's sort S to its generators' image is taken to keep every sentence not at S even where a collection sort is hooked over S, as kore.k did before LISTHOLE. Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): such a sort's elements are exactly the finite collections of its element's argument sorts' elements, so its carrier follows S's, and the restricted structure is a model only where every symbol whose result is that sort keeps the restricted collections (the collection's own unit, element and concatenation do; a constant no hook gives need not). The edit makes the labelled rule's per-symbol test true. Killer: native/controls/c4503-listhole-nojunk-list-commute-nomodel (KItem's no-junk sentence of one generator, lists over it commuting, p(k1 k2) = b and p(k2 k1) = c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit a0a4a349c7 over c1bb8f503a, desktop krust 48414cea98) answers c4503 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))'''
+  replace = '''    => (true orBool notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))'''
+
+[[mutation]]
+id = "listhole-nojunk-coll-inj-dropped"
+misunderstanding = "A read sentence applying inj{X, L}, with L a collection sort hooked over S, is taken to leave the no-junk set-aside's restricted structure a model, as if njCollClosed's count of the symbols whose declared result is L covered it (inj's declared result is the parameter To, so the count passes it over). Against kk:t34-collection-values [ruling.kore] (2), (3) (settled: L's carrier follows S's) and kk:t399-inj-coherence-convention [ruling.kore] (4), (5) (the written subsort pairs are only what the attributes write, and a symbol applied to the empty set denotes the empty set, so a read g(inj{E, L}(Y)) = Y makes inj{E, L}(x) a nonempty set of L's elements at every x, which nothing keeps among the restricted collections; a8's ruling of 2026-12-03 on LISTHOLE's open item (1)). The edit makes rule listhole-nojunk-coll-inj false at every application. Killer: native/controls/c4504-listhole2-nojunk-list-inj-nomodel (KItem's no-junk sentence of one generator, g(inj{E, List}(Y)) = Y read, p's equations at cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) of apart values): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit 39b3b3997d over c1bb8f503a, desktop krust 48414cea98) answers c4504 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-READS there (answer.ts --expect) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
+       orBool njCollInjAll(At, Sy, S, patList(Ps))'''
+  replace = '''    => false andBool ((finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
+       orBool njCollInjAll(At, Sy, S, patList(Ps)))'''
+
+[[mutation]]
+id = "listhole-nojunk-coll-alone-dropped"
+misunderstanding = "An unread sentence at a collection sort L hooked over S, naming no element of S, is taken to survive the whole-text check's restriction of S to the generators' image, as if only sentences at S could fail there (wtNjAlone asked only of S, as at 94fa53bb8b). Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): L's carrier follows S's, so restricting S removes the collections holding an element outside the image, and an unread sentence quantifying existentially over L may hold in a model of the other sentences only at such a collection (a8's ruling of 2026-12-03 on LISTHOLE's open item (2)). The edit makes rule listhole-nojunk-coll-alone false at every sentence. Killer: native/controls/c4505-listhole2-nojunk-list-exists-nomodel (KItem's no-junk sentence of one generator, q(unit) = b and q(cat(el(a), Y)) = b read, the unread \\exists X:List. q(X) = c, b and c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit f8b41d4096 over c1bb8f503a, desktop krust 48414cea98) answers c4505 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => njCollIn(At, Sy, S, sortsHere(P) njAppSorts(Sy, P)) orBool njCollAtAll(At, Sy, S, subPatterns(P))'''
+  replace = '''    => false andBool (njCollIn(At, Sy, S, sortsHere(P) njAppSorts(Sy, P)) orBool njCollAtAll(At, Sy, S, subPatterns(P)))'''
