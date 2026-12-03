@@ -2258,6 +2258,20 @@ pub(crate) enum LeafEnd {
 impl LeafEnd {
     fn of(halt: &HaltReason) -> Self {
         match halt {
+            // T400-END (C) (INTEG9): a terminal or cut-point leaf whose state's claim a strict
+            // run stopped at an open point (the count its path owes) keeps the user's halt, but
+            // its state is not shown to be the configurations its term writes: its end is not
+            // decided, as kink-native's `AdaptedLeaf::open_point` reads the same leaf. A branch
+            // or probe leaf with one is undecided below whatever it carries, and a depth bound
+            // is cut either way.
+            HaltReason::CutPointRule { open: Some(_), .. }
+            | HaltReason::TerminalRule { open: Some(_), .. } => Self::Open(Opened::new(
+                Opening::UndecidedPath,
+                format!(
+                    "the path's end is open at the count its path owes ({})",
+                    halt_name(halt)
+                ),
+            )),
             // An undefined step's pre-step configuration is final, as a stuck one is (t02
             // [ruling.kore] (3)).
             HaltReason::Stuck
@@ -5665,15 +5679,25 @@ mod tests {
         }
         // e1's T400-END: a depth-bound leaf whose halt carries an open point is not real, even
         // shown feasible and vouched for: its state is not shown to be what the path reached.
-        let mut bound = leaf(HaltClass::DepthBound, &residue);
-        bound.feasibility = LeafFeasibility::Syntactic;
-        assert!(LeafFacts::of(&bound, true, true).real);
-        bound.cause = Some(k_rust::backend::SearchFailureOutput::OpenPoint {
-            parameter: "constructor-term-value-count".to_owned(),
-            rule: None,
-            term: None,
-        });
-        assert!(!LeafFacts::of(&bound, true, true).real);
+        // T400-END-6: a terminal or cut-point leaf with its end's open point (`at: end`) is not
+        // real either.
+        for halt in [
+            HaltClass::DepthBound,
+            HaltClass::TerminalRule,
+            HaltClass::CutPoint,
+        ] {
+            let mut bound = leaf(halt, &residue);
+            bound.feasibility = LeafFeasibility::Syntactic;
+            assert!(LeafFacts::of(&bound, true, true).real, "{halt:?}");
+            bound.cause = Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter: Some("constructor-term-value-count".to_owned()),
+                parameters: None,
+                rule: None,
+                term: None,
+                at: Some(k_rust::backend::OpenPointAtOutput::End),
+            });
+            assert!(!LeafFacts::of(&bound, true, true).real, "{halt:?}");
+        }
         let mut vacuous = leaf(HaltClass::Vacuous, &residue);
         assert!(!LeafFacts::of(&vacuous, true, true).real);
         vacuous.feasibility = LeafFeasibility::Syntactic;

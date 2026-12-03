@@ -2973,18 +2973,36 @@ mod tests {
     /// point keeps its halt and carries the point (`AdaptedLeaf::open_point`); its state is not
     /// shown to be what the path reached, so the path is a `BackendLimit`, vouching for no real
     /// prefix and giving no slot its term, where without the point it is a `DepthLimit`.
+    ///
+    /// T400-END-6 (INTEG9, T400-END (C)): every end site carries the point the same way, at the
+    /// wire's `at: end` (a terminal and a cut-point leaf here), and is a `BackendLimit` with it.
+    /// The stop is open at t400 and t397 together, as a strict end at a selected constructor
+    /// declared `functional{}()` is.
     #[test]
     fn a_depth_bound_leaf_open_at_a_point_is_a_backend_limit() {
         let sorts = sorts();
         let open = SearchFailureOutput::OpenPoint {
-            parameter: "constructor-term-value-count".to_owned(),
+            parameter: None,
+            parameters: Some(vec![
+                "constructor-term-value-count".to_owned(),
+                "functional-axiom".to_owned(),
+            ]),
             rule: Some("r".to_owned()),
             term: None,
+            at: Some(k_rust::backend::OpenPointAtOutput::End),
         };
-        for (cause, stop) in [(None, P::DepthLimit), (Some(open.clone()), P::BackendLimit)] {
-            let mut bound = leaf(H::DepthBound, GROUND, U, 1);
+        let open_ends = [H::TerminalRule, H::CutPoint].map(|halt| (halt, Some(open.clone())));
+        for (halt, cause, stop) in [
+            (H::DepthBound, None, Some(P::DepthLimit)),
+            (H::DepthBound, Some(open.clone()), Some(P::BackendLimit)),
+        ]
+        .into_iter()
+        .chain(open_ends.map(|(halt, cause)| (halt, cause, Some(P::BackendLimit))))
+        {
+            let mut bound = leaf(halt, GROUND, U, 1);
             bound.cause = cause.clone();
             assert_eq!(bound.open_point(), cause.as_ref());
+            let stop = stop.unwrap();
             let execution = AdaptedExecution {
                 leaves: vec![bound],
                 effects: Vec::new(),

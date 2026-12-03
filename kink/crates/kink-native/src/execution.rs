@@ -223,10 +223,24 @@ impl HaltClass {
     /// `cause` ([`AdaptedLeaf::open_point`]): the point at which a strict run stopped the claim
     /// that the leaf's state is the configurations its term writes, the leaf keeping the user's
     /// halt (e1's T400-END, ruling a8: that claim rests on the count of kk:t400-ctor-functional
-    /// the leaf's path owes). k-rust gives a depth-bound leaf one.
+    /// the leaf's path owes). Since INTEG9 (T400-END (C), `at: end` on the wire) every end site
+    /// does: a depth-bound, terminal, cut-point or branch leaf and a probe's difference or done
+    /// leaf, whose wire cause names the point (k-rust `wire.rs`, a leaf's `cause`). A probe's
+    /// mark is one as well (a8 2026-12-03: a latch stands for the `Differs` leaf, e1's LATCHEND);
+    /// until k-rust gives it a cause it carries none. Every other halt with a cause, an
+    /// `Indeterminate` step or a failed simplification, is no end and is read by its halt.
     #[must_use]
     pub const fn carries_open_point(self) -> bool {
-        matches!(self, Self::DepthBound)
+        matches!(
+            self,
+            Self::DepthBound
+                | Self::TerminalRule
+                | Self::CutPoint
+                | Self::Branch
+                | Self::ProbeDifference
+                | Self::ProbeDone
+                | Self::ProbeMark
+        )
     }
 
     /// Convert the public backend enum exhaustively.
@@ -964,14 +978,21 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
-/// An open point in plain words: the registry parameter a run took no reading of, or, for any
-/// other cause, that k-rust could not decide there.
+/// An open point in plain words: the registry parameters a run took no reading of (every one of
+/// a stop open at several together, in the registry's row order), or, for any other cause, that
+/// k-rust could not decide there.
 #[must_use]
 pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
     match cause {
-        SearchFailureOutput::OpenPoint { parameter, .. } => {
-            format!("{parameter}, taking no reading of it (open-point)")
-        }
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => format!(
+            "{}, taking no reading of it (open-point)",
+            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .join(", ")
+        ),
         _ => "a point k-rust could not decide (indeterminate)".to_owned(),
     }
 }

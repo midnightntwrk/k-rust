@@ -4667,9 +4667,11 @@ mod tests {
     #[test]
     fn a_bound_state_open_at_a_point_names_it_and_decides_nothing() {
         let open = || SearchFailureOutput::OpenPoint {
-            parameter: "constructor-term-value-count".into(),
+            parameter: Some("constructor-term-value-count".into()),
+            parameters: None,
             rule: Some("rule-id".into()),
             term: None,
+            at: Some(k_rust::backend::OpenPointAtOutput::End),
         };
         const NAMED: &str = "constructor-term-value-count, taking no reading of it (open-point)";
         let end_run = |matches, entries| {
