@@ -19,12 +19,16 @@ mod nomodel_term;
 pub mod pattern_reading;
 mod ruling_status;
 mod stated_facts;
+mod text_answer;
 
 use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
+
+use k_rust::backend::execution::TextAnswer;
+use k_rust::k_rust_backend::definition::BackendDefinition;
 
 use k_rust::canonical_term::TermCanonicalizer;
 use k_rust::definition::ResolvedDefinition;
@@ -164,6 +168,11 @@ pub struct NativeCreateBackendOptions {
 #[napi]
 pub struct NativeBackend {
     inner: Mutex<Backend>,
+    /// The whole text's answer of each module definition `textAnswer` was asked of
+    /// ([`text_answer::document`]), read the first time and kept for the session: the read
+    /// covers the whole theory. The definition is held with it, so an entry is never matched
+    /// by a later definition at its address.
+    text_answers: Mutex<Vec<(Arc<BackendDefinition>, String)>>,
 }
 
 #[napi]
@@ -281,6 +290,37 @@ impl NativeBackend {
         self.lock()?.prove_json(request).map_err(napi_error)
     }
 
+    /// The whole text's answer of `module_name` (the backend's main module when absent) to a
+    /// request whose answer presumes a model, as `krun`, `kprove` and the RPC server apply it
+    /// (`k_rust::backend::execution::TextAnswer`, [`text_answer::document`]), as JSON. Throws
+    /// where the module cannot be selected and where the backend holds no text of it: its
+    /// sentences are not read, which is not that none stands.
+    #[napi(js_name = "textAnswer")]
+    pub fn text_answer(&self, module_name: Option<String>) -> Result<String> {
+        let mut backend = self.lock()?;
+        let definition = backend
+            .select_definition(module_name.as_deref())
+            .map_err(napi_error)?;
+        let mut answers = self
+            .text_answers
+            .lock()
+            .map_err(|_| Error::from_reason("text answer cache lock was poisoned"))?;
+        if let Some((_, found)) = answers
+            .iter()
+            .find(|(held, _)| Arc::ptr_eq(held, &definition))
+        {
+            return Ok(found.clone());
+        }
+        let answer = TextAnswer::of(
+            backend
+                .text_sentences(module_name.as_deref())
+                .map_err(napi_error)?,
+        );
+        let found = serialize_native(&text_answer::document(&answer))?;
+        answers.push((definition, found.clone()));
+        Ok(found)
+    }
+
     #[napi(js_name = "addModule")]
     pub fn add_module(&self, module: String, name_as_id: Option<bool>) -> Result<String> {
         self.lock()?
@@ -314,6 +354,7 @@ pub fn create_backend_native(options: NativeCreateBackendOptions) -> Result<Nati
         Backend::new(&options.definition_kore, options.module_name, solver).map_err(napi_error)?;
     Ok(NativeBackend {
         inner: Mutex::new(backend),
+        text_answers: Mutex::new(Vec::new()),
     })
 }
 

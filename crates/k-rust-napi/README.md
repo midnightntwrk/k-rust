@@ -126,6 +126,13 @@ A written sentence's kind is found by matching its source and location against t
 Equal written rules have one catalog entry with multiple origins.
 `sharedIdentity` marks an id also carried by another compiled entry; the observation filter refuses that id as ambiguous.
 Backend methods accept typed KORE JSON from `parseKore` and include `execute`, `simplify`, `implies`, `getModel`, `prove`, `addModule`, and four reachability methods: `search`, `searchPaths`, `searchPattern`, and `searchPatternPaths`.
+`backend.textAnswer(moduleName?)` gives the whole text's answer of the module to a request whose answer presumes a model (a final state, a countermodel, a `sat` model), the answer `krun`, `kprove` and the RPC server apply before reporting one, read once per module definition (`TextAnswer`).
+It is `{kind: 'noModel', ticket, exit, message, sentences}` where a sentence of the text's own is decided false of every model (each sentence `{form, entry, sentence, witness}`, `entry` the catalogue entry whose ruling leaves the text no model by it): the text has no model under every reading, and no such answer stands.
+Otherwise it is `{kind: 'refused', ticket, exit, message, sentence}` where a sentence krust does not decide, of a form that refuses, may deny every model (`sentence` `{form, sentence}`, the first in form order): every such answer is refused, unless the run itself decides that the text has no model (a ground `total` or equation-tie record among its `contradictedClaims`), which stands before the refusal.
+Otherwise it is `{kind: 'none'}`.
+`message` is the error `krun` prints after `error: `, and `exit` its status (3, 6); the rendered `sentence` and `witness` are for display.
+An answer that holds in every model (a valid implication, a proved claim, a simplification) holds vacuously where there is none and is not withheld.
+`execute` and the searches report their states and leave this answer to the host, as they leave a contradicted claim's; it throws where the module cannot be selected or the backend holds no text of it, whose sentences are then not read, which is not that none stands.
 The method name declares state-set versus path-set modality; no request flag changes a result's meaning.
 Each search response carries `schemaVersion`, a literal `modality`, accumulated effects, and a closed `incomplete` union that reports every bound or backend uncertainty structurally.
 A response whose every initial state had no instance before any step (its constraints, or its term's definedness, refuted) also carries `initialBottom: true`, so a search from no configuration is told apart from one that reached no result.
