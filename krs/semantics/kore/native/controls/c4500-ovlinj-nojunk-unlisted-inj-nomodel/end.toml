@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c4500-ovlinj-nojunk-unlisted-inj-nomodel
+# (README.md, "Controls"; OVLINJ, k-rust-a8's ruling of 2026-12-03 20:10: a listed injection is a
+# generator, an unlisted pair keeps the guard): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4500-OVLINJ-NOJUNK-UNLISTED-INJ-NOMODEL"
+argument = '''
+The text. Sorts S, E and F; constants a of S, e of E, and b, c and d of F, each with constructor{}()
+and functional{}(); the written subsort pairs E < S and F < S (their axioms \exists Val. Val =
+inj{E, S}(From) and \exists Val. Val = inj{F, S}(From), inj the symbol declared with
+sortInjection{}()); the one-value axioms of a, e, b, c and d; the apart axioms \not(\and(b, c)),
+\not(\and(b, d)) and \not(\and(c, d)); S's no-junk sentence \or{S}(a, \exists V:E. inj{E, S}(V),
+\bottom{S}()), which lists inj{E, S} and not inj{F, S}; and E's, \or{E}(e, \bottom{E}()). No rewrite
+axiom is written. The start is a.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+holds in a model only where it denotes the whole carrier. So every element of E is e's, one element
+(its one-value axiom), and every element of S is a's, one element, or inj{E, S}'s value at e's: S has
+at most two elements. b, c and d are three elements of F, pairwise distinct (their one-value axioms
+and the apart axioms). The written pair F < S puts the injectivity of inj{F, S} in the text's theory
+(kk:t399-inj-coherence-convention [ruling.kore] (3): the convention adds, along the written subsort
+relation, the injectivity of each injection), and the subsort axiom gives inj{F, S} one element at
+each element of F ([ruling.kore] (2)): inj{F, S} at b's, c's and d's elements gives three distinct
+elements of S, which has at most two. So no model satisfies the text, by its written sentences and
+t399's convention, which is settled and has no reading to choose: the end is nomodel. Without the
+pair F < S (or with inj{F, S} listed) the text has a model: S = {a, inj(e)} (or S = {a, inj(e),
+inj(b), inj(c), inj(d)}), the other carriers their generators' elements.
+How kore.k reads it (OVLINJ). S's no-junk sentence is a sentence no reader takes, so the whole-text
+check decides it or answers its ticket. A written pair is below S, so the over-count test admits the
+listed injections only where every written pair into S is covered by one (rule
+[ovlinj-listed-injection], wtCovered): E < S is (inj{E, S} listed), F < S is not (inj{F, S} unlisted,
+and F lies below no listed sort). So nothing is admitted, the guard holds, and kore.k answers the
+ticket KK-WHOLETEXT-NOJUNK-COUNT, which is not this end (FLOW.toml's waiver): kore.k does not count
+S's elements against F's.
+What this control kills. The mutation ovlinj-unlisted-admitted (MUTATIONS.toml) counts every injection
+into S as listed: then F < S counts as covered, inj{F, S}'s subsort axiom counts as a generator's
+one-value sentence, the no-junk sentence is consistent by form, and kore.k gives the bare value {a}, a
+value where the text has no model.
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor", "kk:t399-inj-coherence-convention"]
