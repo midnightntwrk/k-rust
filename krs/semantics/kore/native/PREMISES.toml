@@ -921,6 +921,8 @@ t34-set-values-order-taken = ["hooks"]
 # kk:t30-hooks-strict, kk:t340-hook-eq-values).
 t336-ite-sentence-unchecked-taken = ["hooks"]
 t336-ite-untaken-branch-unguarded = ["hooks"]
+# T30: an absence carried through any application names kk:t30-hooks-strict beside its source's entry.
+t30-strict-carry-unnamed = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
