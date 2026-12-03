@@ -286,7 +286,8 @@ t400-at-least-one-taken = ["defaults"]
 # (its reason (4) and (5); re-read at a8's request, 2026-11-30): its two evidence mutants (its
 # reason (6)'s probes, no readings) break a STRING hook's settled value, as t184's mutants do, so
 # `hooks`.
-t174-some-value-evidence = ["hooks"]
+t174-some-value-chr-evidence = ["hooks"]
+t174-some-value-ord-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
 # CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
 # sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
