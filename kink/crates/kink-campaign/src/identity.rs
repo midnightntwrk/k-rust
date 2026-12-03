@@ -221,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 40] = [
+pub const OUTSIDE_IDENTITY: [Outside; 42] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -484,6 +484,27 @@ pub const OUTSIDE_IDENTITY: [Outside; 40] = [
                  digest; the record holds the implementation's stdout, which every build reads \
                  again by the protocol and compares again with the definition's ends, so it holds \
                  nothing kink's build decides",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "IMPLEMENTATION_CALL_VERSION",
+        reason: "the format of a staged implementation's call record (compare/staged.rs \
+                 CallKey::call, answer_records.rs): the record is named by the digest of its key, \
+                 which holds this version, the calls protocol, the calls identity's digest, the \
+                 session's, each earlier request's and the request's own, so a record of another \
+                 format is never read; its payload is the backend's reply to that call, which every \
+                 build reads again by the protocol and compares again with the definition's ends, \
+                 so it holds nothing kink's build decides",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "IMPLEMENTATION_CALLS_ANSWER_VERSION",
+        reason: "the format of a staged implementation's answer note (compare/staged.rs \
+                 CallKey::answer, settle): the note is named by the digest of its key, which holds \
+                 this version, the protocol, the calls identity's digest, the request's and its \
+                 call records' names; its answer is never a row's answer (every build reads the \
+                 answer again from the call records) and is only compared with today's, a \
+                 difference listed as moved, so it holds nothing kink's build decides",
     },
     Outside {
         krate: "kink-flow",

@@ -2270,6 +2270,23 @@ impl<'v> BaselineSession<'v> {
         }
     }
 
+    /// Takes the counts of live and reused runs of another session ([`Self::live_runs`],
+    /// [`Self::reused_runs`]) as [`Self::adopt`] takes them, and none of its stored runs: for a
+    /// caller none of whose later calls asks for a run that session made (kink-flow
+    /// `run --baselines-only`, whose worker sessions each ran one program the command runs once).
+    pub const fn adopt_counts(&mut self, live: usize, reused: usize) {
+        self.live += live;
+        self.reused += reused;
+    }
+
+    /// Drops every stored live baseline run, keeping the counts of live and reused runs: for a
+    /// caller none of whose later calls asks for a run already made (kink-flow
+    /// `run --baselines-only`, past each program's row). A later request for one of them would
+    /// run it live again.
+    pub fn forget_runs(&mut self) {
+        self.runs = Vec::new();
+    }
+
     /// The session's validator's compiled baseline (`kore_sha256`) and compile options; `None`
     /// when its baseline does not compile.
     pub fn compiled_baseline(&self) -> Option<(Sha256Digest, &k_rust::kompile::CompileOptions)> {

@@ -623,8 +623,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
 # WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
 "wholeinj-check-dropped" = ["ml-meaning"]
-# WHOLEINJ3: apart arguments separate a head's values only where its one-value sentence is written.
-"wholeinj-separated-one-value-dropped" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1201,6 +1199,10 @@ iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
 # the decided operand-sign.
 t819-exact-value-sign-taken = ["defaults"]
+# GATEREAD (kore.k section 6, dvNamedEq): the \dv equation naming a constant unread (support removal,
+# retired-by-construction; c3634's ticket).
+gateread-dv-ctor-unread = ["equations"]
+
 # FLOATSUP4 (kore.k section 15, fGap and fAboveRange): t809's four points past nan-operand and t537's
 # above-range, each mutant the other reading of its point against the decided default.
 t809-zero-result-sign-positive-zero-taken = ["defaults"]
@@ -1211,3 +1213,12 @@ t537-above-range-nearest-finite-taken = ["defaults"]
 # HOOKKEPT: the library's lemmas over its hooks decided true by the table; \in over a conjunction read.
 hookkept-library-lemma-kept = ["hooks"]
 hookkept-in-and-unread = ["hooks", "ml-meaning"]
+# HOOKKEPT2: a false form in the table (BOOL.ne as eq) drops a false lemma (c4604's kill by value).
+hookkept-table-false-form = ["hooks"]
+# GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
+# (support removal, retired-by-construction; c4565's ticket).
+gateread2-next-no-step-unread = ["conventions"]
+# GATEREAD2 (kore.k section 6, gr2Keep): t413's injection equation and t421's \next sentence read
+# without their remainder (c4561's and c4564's kills by value, waived-kill rule; GATEREAD4).
+gateread2-inj-basis-dropped = ["t413"]
+gateread2-next-q-unvalued = ["conventions"]

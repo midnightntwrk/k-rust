@@ -4495,26 +4495,48 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
 
 /// `minValueFloat(1, 1)`, the smallest positive finite value of `p1x1`, whose finite data are
 /// its two zeros (kk:t525-float-bounds-no-positive-datum): the open point
-/// float-min-value-off-domain, whose default `no-value` a default-mode run takes and records,
-/// leaving the application no value; a strict run stops there.
+/// float-min-value-off-domain, whose readings t525 (4) says under (3)'s `ieee-encoding` of row
+/// float-thin-format-finite-data (a8's ruling, 2026-12-03): a default-mode run takes and
+/// records both defaults, leaving the application no value; a strict run stops at the thin row
+/// first. Re-pinned (cause: that ruling): float-min-value-off-domain alone was read.
 #[test]
 fn min_value_float_at_p1x1_is_the_point_float_min_value_off_domain() {
-    assert_reads_beside(
+    assert_reads_with_beside(
         SCALARS,
         "doneF",
         &format!("minValueFloat{{}}({}, {})", int(1), int(1)),
-        OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
-        "no-value",
+        OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
+        vec![
+            ("float-thin-format-finite-data", "ieee-encoding"),
+            ("float-min-value-off-domain", "no-value"),
+        ],
         Pick::NoValue,
+    );
+}
+
+/// `maxValueFloat(1, 1)` is a zero of `p1x1`, the value 0, the datum unnamed
+/// (kk:t525-float-bounds-no-positive-datum (5)), under (3)'s reading `ieee-encoding` of row
+/// float-thin-format-finite-data, under whose `rest` the value is unstated ((7)): a default-mode
+/// run records the row, takes the step and leaves the application as the end's datum; a strict
+/// run stops at the row. Re-pinned (cause: (5) holds only under that reading): it took the step
+/// in both modes, reading nothing.
+#[test]
+fn max_value_float_at_p1x1_reads_float_thin_format_finite_data() {
+    let application = format!("maxValueFloat{{}}({}, {})", int(1), int(1));
+    assert_reads_beside(
+        SCALARS,
+        "doneF",
+        &application,
+        OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
+        "ieee-encoding",
+        Pick::Value(application.clone()),
     );
 }
 
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does
-/// not compute, is the refusal naming no row. `maxValueFloat(1, 1)` is a zero of `p1x1`, the
-/// value 0, the datum unnamed (kk:t525-float-bounds-no-positive-datum (5)): no open point and no
-/// refusal, the step taken and the application left as the end's datum.
+/// not compute, is the refusal naming no row.
 #[test]
 fn float_bounds_off_the_point_name_no_row() {
     let refusal = |symbol: &str, precision: i64, exponent_bits: i64| {
@@ -4568,10 +4590,6 @@ fn float_bounds_off_the_point_name_no_row() {
                 assert_eq!(outcome, (1, None), "{symbol}({precision}, {exponent_bits})");
             }
         }
-    }
-    // maxValueFloat(1, 1): one datum stated, none named; the end holds the application itself.
-    for outcome in refusal("maxValueFloat", 1, 1) {
-        assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
     }
     // A format with a field of 1 other than p1x1 is refused, naming no row.
     for (symbol, precision, exponent_bits, format) in [("minValueFloat", 24, 1, "p24x1")] {

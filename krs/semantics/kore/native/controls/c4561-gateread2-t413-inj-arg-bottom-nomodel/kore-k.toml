@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: inj declared with sortInjection{}() alone; a of SortA declared with function{}(), b of SortB
+#   with no attribute; no subsort attribute anywhere; b's one-value sentence (b() denotes exactly one
+#   element), the sentence a() = \bottom{SortA}() and the sentence inj{A, B}(a()) = b(). No rewrite axiom
+#   stands. The start is a().
+#   No model. An equality holds exactly where its two sides denote one set (introduction-to-matching-
+#   logic.tex:880-885). a() = \bottom makes a() the empty set in every model. An application one of whose
+#   arguments denotes the empty set denotes the empty set, whatever the symbol's interpretation (the
+#   pointwise extension of a symbol's interpretation to sets), so inj{A, B}(a()) is empty, whatever
+#   inj{A, B} is (a relation, kk:t413-inj-no-subsort-pair [ruling] (2): no written pair, no convention).
+#   The third sentence then makes b() empty, against b's one-value sentence. Every sentence is written;
+#   no reading enters. The text has no model: nomodel(kk:t413-inj-no-subsort-pair), the entry that reads
+#   an injection at an unwritten pair as a relation constrained by its written sentences alone.
+#   What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413). The remainder of
+#   inj{A, B}(a()) = b(), "b() non-empty implies a() non-empty", bears here: a has no existence basis
+#   (function{}() gives at most one value), so kore.k leaves the sentence unread and answers the gate's
+#   ticket. The mutation gateread2-inj-basis-dropped reads it without the basis, evaluates a() to the
+#   empty set by its written equation, and answers a value against this no model.
+
+[inputs]
+DEF = { "$file" = "c4561-gateread2-t413-inj-arg-bottom-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4561-GATEREAD2-T413-INJ-ARG-BOTTOM-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t413-inj-no-subsort-pair\\\"\",\"String\")))" } }]
