@@ -1599,13 +1599,12 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c95-alias-validity-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# c95-alias-validity-undecided had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (RESTACK7/9 above). COUNT4
+# (kdcount2 merged with main 95d9342db7, mac-worker kcompile of 831951b0d8, krust 48414cea98,
+# answer.ts --expect): it reaches its end {b}, the over-count excluded since COUNT2 (its alias, which
+# no sentence applies, is no over-count: rule wt-nojunk-count-alias; its text has no FFI.free or
+# KEQUAL.ite symbol, so it is the one COUNT2 rule c95 meets; count2-alias-dropped not built), so the
+# waiver is removed.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
