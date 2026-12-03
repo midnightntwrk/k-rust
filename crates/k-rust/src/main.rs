@@ -3400,16 +3400,17 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     {
         // Assembly has erased individual binding origins; this boundary identifies the
         // initial configuration as a whole. Keep the debug checker outside phase timings.
+        let kore_main_module = definition.kore_main_module();
         k_rust::kompile::assert_frontend_pattern(
             &syntax,
-            &compiled.main_module,
+            &kore_main_module,
             &initial.pattern,
             "krun initial configuration ($PGM and configuration bindings)",
         );
         if let Some(MatchTargetSource::Surface(surface)) = &match_target_source {
             k_rust::kompile::assert_frontend_pattern(
                 &syntax,
-                &compiled.main_module,
+                &kore_main_module,
                 &surface.pattern,
                 "krun surface pattern",
             );

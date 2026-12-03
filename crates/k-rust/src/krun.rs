@@ -56,6 +56,7 @@ use crate::{
     kast::Sort as KastSort,
     kompile::{
         ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart, ProgramGrammar,
+        kore_module_name,
     },
     kore::{
         ast::{Definition as KoreDefinition, Pattern},
@@ -71,7 +72,8 @@ use crate::{
 /// same parts.
 #[derive(Clone, Copy, Debug)]
 pub struct KrunDefinition<'a> {
-    /// The module whose configuration is built and executed.
+    /// The module whose configuration is built and executed, by its K name
+    /// ([`Self::kore_main_module`] is its name in [`Self::definition_kore`]).
     pub main_module: &'a str,
     /// The module whose grammar parses the program.
     pub syntax_module: &'a str,
@@ -158,9 +160,15 @@ impl<'a> KrunDefinition<'a> {
     pub fn internalize(&self, syntax: &KoreDefinition) -> Result<BackendDefinition, BackendError> {
         Backend::internalize_source_definition(
             syntax,
-            self.main_module,
+            &self.kore_main_module(),
             self.execution_rewrite_order,
         )
+    }
+
+    /// The name [`Self::definition_kore`] declares [`Self::main_module`] with.
+    #[must_use]
+    pub fn kore_main_module(&self) -> String {
+        kore_module_name(self.main_module)
     }
 
     /// [`Self::internalize`], evaluated with `hooks` in place of the default hook table: the
@@ -176,7 +184,7 @@ impl<'a> KrunDefinition<'a> {
     ) -> Result<BackendDefinition, BackendError> {
         Backend::internalize_source_definition_with_hook_table(
             syntax,
-            self.main_module,
+            &self.kore_main_module(),
             self.execution_rewrite_order,
             hooks,
         )

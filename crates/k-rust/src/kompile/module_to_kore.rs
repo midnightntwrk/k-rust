@@ -774,7 +774,7 @@ fn declarations_with_roles(
         });
     }
 
-    let module_name = identifier::encode(module);
+    let module_name = kore_module_name(module);
     let module_attributes = emit_attributes(
         definition.module(module_id).attributes.semantic_entries(),
         &valued_attributes,
@@ -2239,6 +2239,17 @@ fn encode_kore_label_with_formals(label: &Label, formals: &[Sort]) -> Symbol {
             .map(|sort| encode_kore_sort_with_formals(sort, formals))
             .collect(),
     }
+}
+
+/// The name a K module's KORE module is declared with: the K name in KORE's identifier
+/// encoding, which spells characters KORE identifiers lack (`_` as `'Unds'`, for example).
+///
+/// Every place that names an emitted module (the module declaration, a runnable artifact's
+/// manifest, krun's backend load) uses this one function, so the name a reader is given is the
+/// name the text declares.
+#[must_use]
+pub fn kore_module_name(module: &str) -> String {
+    identifier::encode(module)
 }
 
 /// Encode a K sort as a concrete KORE sort application.
