@@ -12569,8 +12569,10 @@ module KORE-NATIVE
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq) |Set gr2Sens(gr2Of(At), Fa))
+  // A KEQUAL hook's own ground sentences are decided last, once the facts are complete (keqKeep,
+  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts.
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -16066,6 +16068,74 @@ module KORE-NATIVE
   rule iteValOf(_) => hNone [owise]
   rule iteAbsBy(hBool(true), hAbs(S:Set), V:HVal) => S requires hbHasVal(V)
   rule iteAbsBy(_, _, _) => .Set [owise]
+
+  // ---------------------------------------------------------------- KEQUAL's own ground sentences (KEQREAD)
+  //
+  // A sentence of F, F declared with hook{}("KEQUAL.eq") or hook{}("KEQUAL.ne") at the hook's
+  // signature (h1Sym: hookSig's (K, K) : B, SortK{} by its whole name, B hooked BOOL.Bool;
+  // kk:t405-hook-attribute [ruling.kore] (2)), is a sentence beside the value the hook gives F
+  // (kk:t405-hook-attribute A): true or false of that value, its one possible effect a no model where
+  // false (kk:t340-hook-eq-values), as a BOOL hook's own sentence is (hbKeep, above). Before KEQREAD no
+  // reader took one: a symbol's kept sentence made its applications answer KK-WAVE0-S2-HOOK-EQ and the
+  // whole text KK-WHOLETEXT-HOOK-UNREAD.
+  // The hook's value at two arguments A and B that each denote one element is true where they denote
+  // the same element and false where they denote different ones, and =/=K's is its negation
+  // (kk:t32-keq-ite). Which elements two ground terms of K denote is read only from the text's facts,
+  // never from their spelling: two constructor terms that agree denote one element where each denotes
+  // one (the one-value facts), and two built from heads the facts state apart, through heads the facts
+  // state one way, denote two. That is exactly the judgement the run already makes at an application
+  // of either hook (keqArgs, section 11, H3: valuesIn, then condMatch, the matcher's facts), so the
+  // sentence is read by that judgement, never by a second one: F(A, B)'s value is hookValue's at
+  // keqArgs' verdict (keqVal) where keqArgs gives one, and none read (hNone) where it leaves the verdict
+  // to a ticket, an asked fact or an unnamed value. The right side and the premise are read as hbKeep
+  // reads them (hbTerm, hbPred), each at the empty valuation, and the two values compared as hbKeep
+  // compares them (hbAtBy), under the sentence's number (hbRanked, KDRANKBOOL).
+  // Only a ground sentence is read (keqEqn): no variable anywhere (hbVarsIn), and each argument a term
+  // ctorTerms reads with no variable (constructor-like heads, injections, \dv of a domain the hooks
+  // read), the terms keqArgs meets at a run, where the arguments are values. A variable of K ranges over
+  // an infinite carrier, and one of Bool's or Int's sort inside an argument is bound by the matcher on
+  // its pattern side, not read as an element, so neither is admitted; a function's or a hook's
+  // application in an argument is no value and is not admitted either. So:
+  //   - true (rule keqread-ground-value, hbHolds): the sentence states nothing the hook does not, and is
+  //     dropped from F's list (kk:t193-hook-eq-user (3)); where every one is, hookApp gives F's value;
+  //   - false (hbFails): F's list gains hookEqFalse beside the sentences kept (hbSet), and the text has
+  //     no model, nomodel(kk:t340-hook-eq-values) before the start is read (hbFalseText);
+  //   - otherwise (a variable, a non-ground argument, a verdict keqArgs leaves open): kept, as before.
+  // The judgement needs the facts, which are built from the equation axioms hbKeep keeps (ctxWith's
+  // fnBoundOf), so this reader runs after them, over the lists the context holds (ctxSens), with the
+  // facts the run reads. Dropping a KEQUAL sentence there changes no fact: fnBoundOf reads only symbols
+  // with no hook (fnSym).
+  // Alternative (MUTATIONS.toml keqread-ground-value-unread): no ground sentence read, so each stays kept.
+  syntax Map ::= keqKeep(Map, Facts, Map, Map, Map)                       [function, total, symbol(keqKeep)]       // f |-> its eqn List, the facts, the equation axioms as written, attributes, symbols
+               | keqKeepKeys(Map, Facts, Map, Map, Map, List)             [function, total, symbol(keqKeepKeys)]
+               | keqKeepAt(Bool, Map, Facts, Map, Map, Map, KoreSymbolId) [function, total, symbol(keqKeepAt)]
+  syntax HbSift ::= keqSiftOf(Facts, Map, Map, Map, List, List, Bool)         [function, total, symbol(keqSiftOf)]   // the facts, Ex, attributes, symbols, to read, kept, one false
+                  | keqSiftBy(HbEq, EqAx, Facts, Map, Map, Map, List, List, Bool) [function, total, symbol(keqSiftBy)]
+  syntax HbEq ::= keqEqn(Facts, Map, Map, HbRk, EqAx)                                               [function, total, symbol(keqEqn)]
+                | keqEqnBy(Bool, Facts, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern) [function, total, symbol(keqEqnBy)]   // ground, ..
+  syntax HVal ::= keqVal(String, HArgs) [function, total, symbol(keqVal)]   // the hook, keqArgs' verdict
+  syntax Bool ::= keqHookSym(Map, Map, KoreSymbolId) [function, total, symbol(keqHookSym)]   // symbols, attributes
+  rule keqHookSym(Sy, At, F:KoreSymbolId) => isKequal(hookOf(At, F)) andBool h1Sym(Sy, At, F)
+  rule keqKeep(E, Fa, Ex, At, Sy) => keqKeepKeys(E, Fa, Ex, At, Sy, keysAmong(symIds(At), E))
+  rule keqKeepKeys(E, _, _, _, _, .List) => E
+  rule keqKeepKeys(E, Fa, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => keqKeepKeys(keqKeepAt(keqHookSym(Sy, At, F), E, Fa, Ex, At, Sy, F), Fa, Ex, At, Sy, Ks)
+  rule keqKeepKeys(E, Fa, Ex, At, Sy, ListItem(_) Ks) => keqKeepKeys(E, Fa, Ex, At, Sy, Ks) [owise]
+  rule keqKeepAt(false, E, _, _, _, _, _) => E
+  rule keqKeepAt(true, E, Fa, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, keqSiftOf(Fa, Ex, At, Sy, eqsAt(E, F), .List, false))
+  rule keqSiftOf(_, _, _, _, .List, K, B) => hbSifted(K, B)
+  rule keqSiftOf(Fa, Ex, At, Sy, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
+    => keqSiftBy(keqEqn(Fa, At, Sy, hbRankOf(At, Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), Fa, Ex, At, Sy, L, K, B)
+  rule keqSiftOf(Fa, Ex, At, Sy, ListItem(X) L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K ListItem(X), B) [owise]
+  rule keqSiftBy(hbHolds, _, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K, B)
+  rule keqSiftBy(hbFails, _, Fa, Ex, At, Sy, L, K, _) => keqSiftOf(Fa, Ex, At, Sy, L, K, true)
+  rule keqSiftBy(_, Q:EqAx, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K ListItem(Q), B) [owise]
+  rule keqEqn(Fa, At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => keqEqnBy(hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List) ==K .List andBool ctorTerms(Sy, At, Ts, false), Fa, At, Sy, Rk, F, Ts, P, Q)
+  rule keqEqn(_, _, _, _, _) => hbOpen [owise]
+  rule keqEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
+  rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)
+  rule keqVal(H, hargs(ListItem(hEqK(B:Bool)))) => hookValue(H, ListItem(hEqK(B)))
+  rule keqVal(_, _) => hNone [owise]
 
   // ---------------------------------------------------------------- the library's own lemmas over its hooks (HOOKKEPT)
   //

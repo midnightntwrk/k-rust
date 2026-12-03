@@ -912,6 +912,8 @@ t31-hook-eq-int-division-unread = ["hooks"]
 t201-hook-eq-int-bitrange-unread = ["hooks"]
 # HOOKREADB2: t201's stated absence read as one inside a hook's own sentence (k-rust-a8, 2026-12-04, item 1).
 t201-hook-eq-int-bitrange-none-unread = ["hooks"]
+# KEQREAD: a KEQUAL hook's own ground sentences read by the run's judgement of the hook (kk:t32-keq-ite).
+keqread-ground-value-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
 t340-hook-eq-int-degree-bound-short = ["hooks"]
 # HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
