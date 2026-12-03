@@ -1268,3 +1268,8 @@ multisort-h2-related = ["hooks"]
 # TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
 # no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
 t35-njdisj-rebound-concat = ["collections"]
+# TOTALFIX6 (kore.k, fUlpOf, fExpoBy, fFmtHexBy): a Float's fields taken to be >= 1 as a fact, against
+# t442 (5) and t90's productions; equivalent on every text (no literal gives fVal a field below 2).
+totalfix6-ulp-field-unguarded = ["readings"]
+totalfix6-exponent-field-ticket-dropped = ["readings"]
+totalfix6-floatformat-field-ticket-dropped = ["readings"]

@@ -8254,3 +8254,36 @@ misunderstanding = "A no-junk disjunct that binds one variable twice, \\exists x
   file = "kore.k"
   find = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B |Set SetItem(`kore'ElemVar`(V, T)))'''
   replace = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B SetItem(`kore'ElemVar`(V, T)))'''
+
+# TOTALFIX6 (2026-12-04): the three float heads whose existence equations owed a format field >= 1 (kore.k section 15: fUlpOf, fExpoBy, fFmtHexBy).
+[[mutation]]
+id = "totalfix6-ulp-field-unguarded"
+expect = "survive"
+misunderstanding = "A Float's precision and exponent fields are taken to be at least 1 as a fact, so fUlpOf's formula (2^(M-1), fMinE, fE2's fPow2) is applied at every Float with no guard. Against kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms, whose productions reading admits a field of 0 as a format: under that reading the equation's right side has no value at such a Float, and fUlpOf, declared total, would then have an equation that denotes nothing, leaving kore.k no model. The edit drops TOTALFIX6's requires. Equivalent on every text, argued, not measured: a Float reaches fUlpOf only as fVal's datum, which the literal reader builds after fFmtTk sends every field below 2 to a ticket (fMaybe, fSome), and a hook's Float result is a datum of its operands' format; so no text gives fUlpOf a Float of a field below 1, and no KORE literal can reach the guard. The difference is in the theory alone (a model's existence at such a Float), which no run's end shows."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
+                               precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
+                           fMinE(precisionFloat(F), exponentBitsFloat(F)))
+    requires precisionFloat(F) >=Int 1 andBool exponentBitsFloat(F) >=Int 1'''
+  replace = '''rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
+                               precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
+                           fMinE(precisionFloat(F), exponentBitsFloat(F)))'''
+
+[[mutation]]
+id = "totalfix6-exponent-field-ticket-dropped"
+expect = "survive"
+misunderstanding = "exponentFloat at a nonzero datum of a format with a field of 0 or less is left with no equation, as if no such datum could exist. Against kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms's productions reading, under which a field of 0 names a format whose data no sentence states: kore.k must answer there, and the answer is the format's own ticket, KK-WAVE0-S2-FLOAT-FORM (fFmtTk's), not a value. The edit deletes TOTALFIX6's ticket rule of fExpoBy. Equivalent on every text, argued, not measured: fExpoBy is reached from fExpo(fVal(F)) alone, and no text gives fVal a Float of a field below 1 (fFmtTk tickets a literal of a field below 2; a hook's Float result keeps its operands' format), so no KORE literal reaches the rule; and where it could, the mutant leaves fExpoBy unapplied against kore.k's ticket, a ticket against no value, which is no kill."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fExpoBy(false, F) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1'''
+  replace = ""
+
+[[mutation]]
+id = "totalfix6-floatformat-field-ticket-dropped"
+expect = "survive"
+misunderstanding = "Float2String at a datum of a format with a field of 0 or less is left with no equation of fFmtHexBy, as if no such datum could exist. Against kk:t442-float-nonpositive-format-field (5) and kk:t90-float-literal-forms's productions reading, under which a field of 0 names a format whose data no sentence states: the digits of a, A, e and E are written from the format's precision and exponent range (t472's own-precision), which no reading states there, so kore.k must answer the format's ticket, KK-WAVE0-S2-FLOAT-FORM. The edit deletes TOTALFIX6's ticket rule of fFmtHexBy. Equivalent on every text, argued, not measured: fFmtHexBy is reached from fFmtStr(fVal(F), S) alone, no text gives fVal a Float of a field below 1 (fFmtTk tickets a literal of a field below 2), so no KORE literal reaches the rule; and where it could, the mutant leaves fFmtHexBy unapplied against kore.k's ticket, which is no kill."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fFmtHexBy(_, F, _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1'''
+  replace = ""
