@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4913-fnmeet2-kseq-append-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4913-fnmeet2-kseq-append-value.kore): the sorts KItem and K and the
+#   five sentences of K's prelude module KSEQ, each exactly as kompile 7.1.337 writes it in every kompiled
+#   text (here taken from cases/c01-fn-prio/definition.kompile-7.1.337-haskell.kore, modules BASIC-K and
+#   KSEQ) (:4-10): append at (K, K) : K with function{}() and functional{}() (:8); dotk at () : K and kseq
+#   at (KItem, K) : K, each with constructor{}(), functional{}() and injective{}() (:9-10); append's two
+#   equation axioms, neither with a priority or owise mark, so of one number (50): e1, append(X0, X1) =
+#   kseq(K, append(KS, TAIL)) where X0 is in kseq(K, KS) and X1 in TAIL (:6); e2, append(X0, X1) = TAIL
+#   where X0 is in dotk and X1 in TAIL (:7). kompile writes no other sentence of dotk, kseq or append: no
+#   functional, no-confusion or no-junk axiom, and no equation headed by dotk or kseq (they occur only as
+#   arguments). Constants s, a and b at KItem with no attribute (:12-14) and their one-value sentences
+#   (:15-17). One rewrite axiom r, kseq(s, dotk) => append(kseq(a, dotk), kseq(b, dotk)) (:18). The start
+#   is kseq(s, dotk).
+#   The meet. e1 and e2 are of one symbol and one number, and their right sides kseq(K, append(KS, TAIL))
+#   and TAIL are not ground constructor terms, so FNMEET2's whole-text read takes the pair. Their left
+#   sides share an instance only where an element is both in kseq(K, KS) and in dotk. dotk and kseq carry
+#   constructor{}(), they are no members of an overload family (the text declares no overload), and no
+#   sentence of the theory equates their terms or heads an equation with either; so by
+#   kk:t396-ctor-attribute-alone [ruling.kore] (1), under every reading of the attribute, no element is both
+#   a kseq(x, k) and a dotk, and each denotes at least one element. The two left sides are apart at
+#   append's first argument: the pair's overlap is empty, it denies no model and gives nothing.
+#   The run. r applies at the start, the term being its left side. Its right side's append(kseq(a, dotk),
+#   kseq(b, dotk)) is evaluated by the equations: at X0 = kseq(a, dotk) e2 does not apply (dotk and kseq
+#   apart, as above) and e1 applies with K = a, KS = dotk, giving kseq(a, append(dotk, kseq(b, dotk))); at
+#   X0 = dotk e1 does not apply and e2 gives kseq(b, dotk). So r's result is kseq(a, kseq(b, dotk)). r's
+#   left side kseq(s, dotk) and that term are apart at kseq's second argument, dotk against kseq(b, dotk)
+#   (t396 again), so no rule applies and the one final is kseq(a, kseq(b, dotk)). Whether a kseq-term
+#   denotes exactly one element (kk:t400-ctor-functional's point) changes neither the equation chosen nor
+#   whether r applies, since both turn on the apartness above, which every reading states.
+#   A model: K the finite sequences of KItem's elements with dotk the empty one and kseq prepending, KItem
+#   three elements s, a and b, append the concatenation; every written sentence holds.
+#   What this control shows. Every kompiled K text carries this pair, so FNMEET2 must decide it from the
+#   left-side clash dotk against kseq. Answered with KK-WHOLETEXT-FN-MEET-UNDECIDED, every kompiled value
+#   text would answer that ticket.
+
+[inputs]
+DEF = { "$file" = "c4913-fnmeet2-kseq-append-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4913-FNMEET2-KSEQ-APPEND-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

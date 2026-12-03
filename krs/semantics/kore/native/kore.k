@@ -6800,18 +6800,79 @@ module KORE-NATIVE
   //     KK-WHOLETEXT-FN-MEET-UNDECIDED (fnMeetOpen at rule [nomodelset-whole-model]; rule
   //     a8-wholetext-ticket: a value end becomes the ticket). A premise about a hook's value is judged
   //     only by the walk at a point, as a reached run judges it; this check adds no premise of its own.
-  // Not read (left as before): right sides that are not ground constructor terms (a variable, a \dv,
-  // a function symbol's application: f(X) = Q(X) beside f(a) = Q(b)), whose apartness the head test
-  // cannot see; ticketing every such pair would answer the ticket at each pair of one number with
-  // complementary requires, which is a8's call. Such a pair can deny every model (f(X) = X beside
-  // f(X) = s(X) at one number, under no-confusion and t710), so its not being read is a gap, not a
-  // decision; a pair whose overlap is decided empty (complementary requires) needs no ticket. The
-  // class is being counted (FNMEET-COUNT, k-rust-a8 2026-12-04) before a ticket, an overlap reader
-  // or a narrower read is chosen. Two bare equalities with no equation axiom at a point
-  // are read, but there the walk's own answer is the bare evNoModel (rule agreed(jFails, _, false), no
-  // named entry), which WHOLE836's mapping leaves undecided, so they answer the ticket.
-  // The alternative (MUTATIONS.toml): fnmeet-check-dropped (the List item removed: kore.k before
-  // FNMEET; c4850 answers the value d).
+  // Two bare equalities with no equation axiom at a point are read, but there the walk's own answer
+  // is the bare evNoModel (rule agreed(jFails, _, false), no named entry), which WHOLE836's mapping
+  // leaves undecided, so they answer the ticket.
+  // The other right sides (FNMEET2; k-rust-a8's ruling of 2026-12-04). A pair that passes the
+  // numbers and owise (fmNum) and is not one sentence twice (one place, one tag: an equality listed
+  // under f once per side that applies f states nothing beside itself), at least one of whose right
+  // sides is not a ground constructor term (a variable, a \dv, a function symbol's application:
+  // f(X) = X beside f(X) = s(X)), is read by fmGap. Such a pair can deny every model: at a point both
+  // apply, the two sentences state one application equal to both right sides, so to each other, and
+  // at X = z, z a constant with a written one-value sentence written apart from s, f(X) = X beside
+  // f(X) = s(X) states z = s(z), which no model satisfies (kk:t836-written-facts-no-denotation).
+  // The whole-text rule's "no silence" (rule a8-wholetext-ticket): a pair that may deny every model and
+  // is not decided gives a ticket, never silence. Each such pair gives nothing where one of these is
+  // shown, and else the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED (rule [fnmeet-gap-undecided], w836Und):
+  //   (i) the two left sides meet nowhere, in every model of the text (fmArgsApart). Each argument
+  //       is read with its \in conjuncts substituted (fmIns: \in(X, T) in the premise holds where X's
+  //       value is in T's set, so the sentence applies only at arguments in T's sets). The left sides
+  //       meet nowhere where at one argument position the two patterns share no element (fmApart):
+  //       two heads F and G whose apartness the run's matcher reads (apartWhy at noWhy: written, or
+  //       kk:t396-ctor-attribute-alone's decided default constructors-unless-equated, the fact the
+  //       run's own step rests on where a left side does not match at a head; dotk and kseq carry
+  //       constructor{}() and no written apart sentence); one head F with its one-way fact (oneWayWhy
+  //       at noWhy: F(u..) and F(w..) meet only in F applied to their arguments' meets) and arguments
+  //       apart at some position; two literals of a sort hooked INT.Int or BOOL.Bool that are two
+  //       values (kk:t405-hook-attribute (D): distinct integers' literals, and true and false, are
+  //       distinct elements); or MAP's unit beside a non-empty map pattern (fmMapApart, below). Any
+  //       other pair of patterns (a variable, an injection or other parametric application, an
+  //       application whose apartness is not read) is not shown apart.
+  //   (ii) the two premises hold together nowhere, by INT's comparisons (fmReqApart, below).
+  //   (iii) the two right sides agree (fmAgree): one pattern as written, each of whose free variables
+  //       stands as the whole argument at one position on both sides (fmShared). There each such
+  //       variable denotes that argument's value in both sentences, so the two right sides denote one
+  //       set at every common argument and the pair states nothing beside each sentence alone.
+  // Otherwise undecided, the ticket: this read does not unify or evaluate, and a pair whose left
+  // sides may meet and whose right sides are not shown to agree may deny every model (as above).
+  // A pair whose right sides are both ground constructor terms keeps (b)'s read (decided at a point;
+  // fmBear), and one whose terms bear on no written no-confusion is not read (c4851): FNMEET's apart
+  // test is unchanged.
+  // INT's comparisons (fmReqApart; a8 Q66: a whole-text step may rest on a hook's value where K's
+  // text states it, cited at the step). A premise conjunct \equals(C(V, N), \dv{B}(b)) or
+  // \equals(\dv{B}(b), C(V, N)), or with N and V swapped: C a symbol whose hook is INT.lt, INT.le,
+  // INT.gt, INT.ge or INT.eq at its library signature (hbHookSym), V an element variable of a sort
+  // hooked INT.Int, N a \dv whose literal is an integer n (litOf), b the Bool literal true or false
+  // (litOf). By kk:t405-hook-attribute (A) and its (2) (the hook attribute is the hooked operation as
+  // K's text states it, and KORE's text leaves an attribute's meaning to K), C(v, n) is true exactly
+  // where the integers compare: "whether two integers are less than or equal to, less than, greater
+  // than or equal to, greater than, equal" (domains.md:1322-1333, K 7.1.337). By (D) V's sort is the
+  // integers and Bool's two values are distinct, so the conjunct holds exactly where V's value is
+  // in the interval it names (b false names the complement relation; =/=Int, and ==Int under false,
+  // name no interval and are not read). For each argument position whose pattern on a side is such
+  // a V, that side's conjuncts on V bound the argument's value there; the two sides' bounds at one
+  // position bound one value, as integers inclusive (< n is <= n - 1, > n is >= n + 1). Where at
+  // some position the lower bound exceeds the upper, no argument tuple satisfies both premises in any
+  // model, so the two sentences never apply together. A conjunct of any other form is not read: it
+  // can only narrow where a premise holds, so the reading stays sound
+  // (native/controls/c4910-fnmeet2-int-requires-apart-value; c1341's Int2BytesNoLen, I ==Int 0 beside
+  // I >Int 0, I <Int -1 and I ==Int -1).
+  // MAP's unit beside a non-empty map (fmMapApart). A symbol hooked MAP.unit, MAP.element or
+  // MAP.concat at t405 [ruling.kore] (2)'s signature or at a Map cell collection's (c1Sym) is the
+  // operation K's text states (t405 (A)): .Map "the map with zero elements" (domains.md:244-248),
+  // K |-> V the map binding K to V (250-257), and M1 M2 the map of the bindings of both, no value
+  // where they share a key (225-240; a cell collection's, t405 (A)). A pattern is non-empty
+  // (fmNonEmpty) where it is an element application, or a concatenation one of whose two operands is
+  // non-empty: each element of its set is a map with a binding (a concatenation's value holds its
+  // operands' bindings, and where it has none the set is empty). The unit's set is the empty map
+  // alone, so the two share no element in any model (c24-map-fn-pattern's total(.Map) beside
+  // total(K |-> V M); native/controls/c4911-fnmeet2-map-unit-apart-value). A variable of Map's sort,
+  // a unit or any other operand is not non-empty.
+  // The alternatives (MUTATIONS.toml): fnmeet-check-dropped (the List item removed: kore.k before
+  // FNMEET; c4850 answers the value d); fnmeet2-gap-undecided-silent (an undecided pair gives
+  // nothing: native/controls/c4912-fnmeet2-gap-x-sx-nomodel answers the value d against its no
+  // model); fnmeet2-int-requires-unread and fnmeet2-map-unit-unread (each reader removed: the pair
+  // is undecided and answers the ticket, never a wrong value).
   syntax FmS ::= fmS(Bool, EqAx)                                   [symbol(fmS)]   // an equation axiom (true) or an equality, the sentence
   syntax W836R ::= fmOf(Ctx)                                       [function, total, symbol(fmOf)]
                  | fmIn(Ctx, List, W836R)                          [function, total, symbol(fmIn)]   // .., the symbols to visit, ..
@@ -6858,7 +6919,7 @@ module KORE-NATIVE
   rule fmBear(_, _, _) => false [owise]
   rule fmNum(false, _, _) => true
   rule fmNum(true, E1:EqAx, E2:EqAx) => eqNumber(E1, .Map) ==Int eqNumber(E2, .Map) andBool notBool (owiseOnly(E1) andBool owiseOnly(E2))
-  rule fmPair(false, _, _, _, _, R) => R
+  rule fmPair(false, Cx, _, S1:FmS, S2:FmS, R) => fmGap(fmGapRead(S1, S2, cxAt(Cx), cxSy(Cx)), Cx, S1, S2, R)
   rule [fnmeet-pair-at-point]: fmPair(true, Cx, F:KoreSymbolId, fmS(_, eqn(_, _, Ts1:KorePatterns, P1:KorePattern, _, _)), fmS(_, eqn(_, _, Ts2:KorePatterns, P2:KorePattern, _, _)), R)
     => fmPts(Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
   rule fmPair(true, _, _, _, _, R) => R [owise]   // not reached: fmRead holds of eqn items only
@@ -6870,6 +6931,124 @@ module KORE-NATIVE
   rule fmPts(Cx, F:KoreSymbolId, w836NoPt, w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V2), R)
   rule [fnmeet-no-point]: fmPts(_, _, w836NoPt, w836NoPt, R) => w836Und(R)
   rule fmPts(_, _, _, _, R) => R [owise]   // not reached: w836Point ends at w836Pt or w836NoPt
+  // FNMEET2: the pairs whose right sides are not both ground constructor terms (the comment above).
+  syntax FmIv ::= fmIv(Bool, Int, Bool, Int)                       [symbol(fmIv)]   // has a lower bound, it, has an upper bound, it (inclusive)
+                | fmBounds(Map, Map, List, KorePattern, FmIv)      [function, total, symbol(fmBounds)]   // attributes, symbols, a side's conjuncts, the argument, ..
+                | fmCmp(Map, Map, KorePattern, KorePattern, FmIv)  [function, total, symbol(fmCmp)]      // .., a conjunct, the argument, ..
+                | fmCmpBy(Bool, String, DvLit, KorePattern, KorePattern, Map, KorePattern, FmIv) [function, total, symbol(fmCmpBy)]   // read, the hook, the Bool literal, C's operands, attributes, the argument, ..
+                | fmTight(FmIv, String, DvLit)                     [function, total, symbol(fmTight)]
+                | fmLo(FmIv, Int)                                  [function, total, symbol(fmLo)]
+                | fmHi(FmIv, Int)                                  [function, total, symbol(fmHi)]
+  syntax W836R ::= fmGap(Bool, Ctx, FmS, FmS, W836R)               [function, total, symbol(fmGap)]   // read, ..
+                 | fmGapAt(Facts, Map, Map, KorePatterns, KorePatterns, List, List, KorePattern, KorePattern, W836R) [function, total, symbol(fmGapAt)]   // facts, attributes, symbols, each side's arguments (\in substituted), conjuncts, right side, ..
+                 | fmGapBy(Bool, W836R)                            [function, total, symbol(fmGapBy)]   // decided, ..
+  syntax Bool ::= fmGapRead(FmS, FmS, Map, Map)                    [function, total, symbol(fmGapRead)]
+                | fmArgsApart(Facts, Map, Map, KorePatterns, KorePatterns) [function, total, symbol(fmArgsApart)]
+                | fmApart(Facts, Map, Map, KorePattern, KorePattern) [function, total, symbol(fmApart)]
+                | fmLitApart(DvLit, DvLit)                         [function, total, symbol(fmLitApart)]
+                | fmMapApart(Map, Map, KorePattern, KorePattern)   [function, total, symbol(fmMapApart)]
+                | fmUnit(Map, Map, KorePattern)                    [function, total, symbol(fmUnit)]
+                | fmNonEmpty(Map, Map, KorePattern)                [function, total, symbol(fmNonEmpty)]
+                | fmReqApart(Map, Map, List, List, KorePatterns, KorePatterns) [function, total, symbol(fmReqApart)]
+                | fmIvEmpty(FmIv)                                  [function, total, symbol(fmIvEmpty)]
+                | fmIntVar(Map, KorePattern)                       [function, total, symbol(fmIntVar)]
+                | fmAgree(Set, KorePattern, KorePattern)           [function, total, symbol(fmAgree)]
+  syntax Set ::= fmShared(KorePatterns, KorePatterns)              [function, total, symbol(fmShared)]
+  syntax Map ::= fmIns(List, Map)                                  [function, total, symbol(fmIns)]
+  syntax String ::= fmFlipH(String)                                [function, total, symbol(fmFlipH)]
+                  | fmNegH(Bool, String)                           [function, total, symbol(fmNegH)]
+  // the class: the numbers first (most pairs end there), then one sentence twice, then the right sides
+  rule fmGapRead(fmS(B1:Bool, eqn(I1:Int, G1:KoreSymbolId, Ts1:KorePatterns, P1:KorePattern, Q1:KorePattern, As1:List)),
+                 fmS(B2:Bool, eqn(I2:Int, G2:KoreSymbolId, Ts2:KorePatterns, P2:KorePattern, Q2:KorePattern, As2:List)), At, Sy)
+    => fmNum(B1 andBool B2, eqn(I1, G1, Ts1, P1, Q1, As1), eqn(I2, G2, Ts2, P2, Q2, As2))
+       andThenBool notBool (I1 ==Int I2 andBool B1 ==Bool B2)
+       andThenBool notBool (wieGround(Sy, At, andTop(Q1)) andBool wieGround(Sy, At, andTop(Q2)))
+  rule fmGapRead(_, _, _, _) => false [owise]
+  rule fmGap(false, _, _, _, R) => R
+  rule fmGap(true, Cx, fmS(_, eqn(_, _, Ts1:KorePatterns, P1:KorePattern, Q1:KorePattern, _)), fmS(_, eqn(_, _, Ts2:KorePatterns, P2:KorePattern, Q2:KorePattern, _)), R)
+    => fmGapAt(cxFa(Cx), cxAt(Cx), cxSy(Cx), substAll(fmIns(conjOf(P1), .Map), Ts1), substAll(fmIns(conjOf(P2), .Map), Ts2),
+               conjOf(P1), conjOf(P2), andTop(Q1), andTop(Q2), R)
+  rule fmGap(true, _, _, _, R) => w836Und(R) [owise]   // not reached: fmGapRead holds of eqn items only
+  rule fmGapAt(Fa, At, Sy, A1:KorePatterns, A2:KorePatterns, C1:List, C2:List, Q1:KorePattern, Q2:KorePattern, R)
+    => fmGapBy(fmArgsApart(Fa, At, Sy, A1, A2) orElseBool fmReqApart(At, Sy, C1, C2, A1, A2) orElseBool fmAgree(fmShared(A1, A2), Q1, Q2), R)
+  rule fmGapBy(true, R) => R
+  rule [fnmeet-gap-undecided]: fmGapBy(false, R) => w836Und(R)
+  rule fmIns(.List, M) => M
+  rule fmIns(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) L, M)
+    => fmIns(L, M [ `kore'ElemVar`(X, S) <- T ])
+  rule fmIns(ListItem(_) L, M) => fmIns(L, M) [owise]
+  // (i): some position apart
+  rule fmArgsApart(Fa, At, Sy, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => fmApart(Fa, At, Sy, A, B) orElseBool fmArgsApart(Fa, At, Sy, As, Bs)
+  rule fmArgsApart(_, _, _, _, _) => false [owise]
+  rule fmApart(Fa, At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Bs:KorePatterns))
+    => #if F ==K G #then (oneWayWhy(Fa, F) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
+       #else (apartWhy(Fa, F, G) ==K noWhy
+              orElseBool fmMapApart(At, Sy, `kore'App`(F, .KoreSorts, As), `kore'App`(G, .KoreSorts, Bs))) #fi
+  rule fmApart(_, At, _, \dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
+    => S ==K S2 andBool fmLitApart(litOf(At, S, L1), litOf(At, S2, L2))
+  rule fmApart(_, _, _, _, _) => false [owise]
+  rule fmLitApart(dvLitInt(I:Int), dvLitInt(J:Int)) => I =/=Int J
+  rule fmLitApart(dvLitBool(B1:Bool), dvLitBool(B2:Bool)) => B1 =/=Bool B2
+  rule fmLitApart(_, _) => false [owise]
+  rule fmMapApart(At, Sy, P1:KorePattern, P2:KorePattern)
+    => (fmUnit(At, Sy, P1) andThenBool fmNonEmpty(At, Sy, P2)) orElseBool (fmUnit(At, Sy, P2) andThenBool fmNonEmpty(At, Sy, P1))
+  rule fmUnit(At, Sy, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns)) => hookOf(At, U) ==String "MAP.unit" andThenBool c1Sym(Sy, At, U)
+  rule fmUnit(_, _, _) => false [owise]
+  rule fmNonEmpty(At, Sy, `kore'App`(E:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))))
+    => c1Sym(Sy, At, E)
+       andThenBool (hookOf(At, E) ==String "MAP.element"
+                    orElseBool (hookOf(At, E) ==String "MAP.concat" andThenBool (fmNonEmpty(At, Sy, X) orElseBool fmNonEmpty(At, Sy, Y))))
+  rule fmNonEmpty(_, _, _) => false [owise]
+  // (ii): at some position the two sides' bounds on the argument leave no integer
+  rule fmReqApart(At, Sy, C1, C2, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => fmIvEmpty(fmBounds(At, Sy, C2, B, fmBounds(At, Sy, C1, A, fmIv(false, 0, false, 0)))) orElseBool fmReqApart(At, Sy, C1, C2, As, Bs)
+  rule fmReqApart(_, _, _, _, _, _) => false [owise]
+  rule fmIvEmpty(fmIv(true, L:Int, true, H:Int)) => L >Int H
+  rule fmIvEmpty(_) => false [owise]
+  rule fmBounds(_, _, .List, _, I) => I
+  rule fmBounds(At, Sy, ListItem(C:KorePattern) Cs, V:KorePattern, I) => fmBounds(At, Sy, Cs, V, fmCmp(At, Sy, C, V, I))
+  rule fmBounds(At, Sy, ListItem(_) Cs, V:KorePattern, I) => fmBounds(At, Sy, Cs, V, I) [owise]
+  rule fmCmp(At, Sy, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))) , \dv { Sb:KoreSort } ( L:KoreString ) ), V:KorePattern, I)
+    => fmCmpBy(fmIntVar(At, V) andThenBool hbHookSym(Sy, At, G), hookOf(At, G), litOf(At, Sb, L), X, Y, At, V, I)
+  rule fmCmp(At, Sy, \equals { _:KoreSort , _:KoreSort } ( \dv { Sb:KoreSort } ( L:KoreString ) , `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))) ), V:KorePattern, I)
+    => fmCmpBy(fmIntVar(At, V) andThenBool hbHookSym(Sy, At, G), hookOf(At, G), litOf(At, Sb, L), X, Y, At, V, I)
+  rule fmCmp(_, _, _, _, I) => I [owise]
+  rule fmCmpBy(true, H, dvLitBool(B:Bool), `kore'ElemVar`(X:KoreId, Sv:KoreSort), \dv { S:KoreSort } ( L:KoreString ), At, `kore'ElemVar`(X, Sv), I)
+    => fmTight(I, fmNegH(B, H), litOf(At, S, L))
+  rule fmCmpBy(true, H, dvLitBool(B:Bool), \dv { S:KoreSort } ( L:KoreString ), `kore'ElemVar`(X:KoreId, Sv:KoreSort), At, `kore'ElemVar`(X, Sv), I)
+    => fmTight(I, fmNegH(B, fmFlipH(H)), litOf(At, S, L))
+  rule fmCmpBy(_, _, _, _, _, _, _, I) => I [owise]
+  rule fmIntVar(At, `kore'ElemVar`(_:KoreId, S:KoreSort)) => domainSort(At, S, "INT.Int")
+  rule fmIntVar(_, _) => false [owise]
+  rule fmFlipH("INT.lt") => "INT.gt"
+  rule fmFlipH("INT.gt") => "INT.lt"
+  rule fmFlipH("INT.le") => "INT.ge"
+  rule fmFlipH("INT.ge") => "INT.le"
+  rule fmFlipH(H) => H [owise]   // INT.eq and INT.ne are symmetric; any other hook is not read (fmTight)
+  rule fmNegH(true, H) => H
+  rule fmNegH(false, "INT.lt") => "INT.ge"
+  rule fmNegH(false, "INT.ge") => "INT.lt"
+  rule fmNegH(false, "INT.le") => "INT.gt"
+  rule fmNegH(false, "INT.gt") => "INT.le"
+  rule fmNegH(false, _) => "" [owise]   // ==Int false and =/=Int name no interval
+  rule fmTight(I, "INT.lt", dvLitInt(N:Int)) => fmHi(I, N -Int 1)
+  rule fmTight(I, "INT.le", dvLitInt(N:Int)) => fmHi(I, N)
+  rule fmTight(I, "INT.gt", dvLitInt(N:Int)) => fmLo(I, N +Int 1)
+  rule fmTight(I, "INT.ge", dvLitInt(N:Int)) => fmLo(I, N)
+  rule fmTight(I, "INT.eq", dvLitInt(N:Int)) => fmLo(fmHi(I, N), N)
+  rule fmTight(I, _, _) => I [owise]
+  rule fmLo(fmIv(HL:Bool, L:Int, HH:Bool, H:Int), N:Int) => fmIv(true, #if HL #then maxInt(L, N) #else N #fi, HH, H)
+  rule fmLo(I, _) => I [owise]
+  rule fmHi(fmIv(HL:Bool, L:Int, HH:Bool, H:Int), N:Int) => fmIv(HL, L, true, #if HH #then minInt(H, N) #else N #fi)
+  rule fmHi(I, _) => I [owise]
+  // (iii): a variable is shared where it is the whole argument at one position on both sides
+  rule fmShared(`kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), As:KorePatterns), `kore'Patterns`(`kore'ElemVar`(X, S), Bs:KorePatterns))
+    => SetItem(`kore'ElemVar`(X, S)) |Set fmShared(As, Bs)
+  rule fmShared(`kore'Patterns`(_, As:KorePatterns), `kore'Patterns`(_, Bs:KorePatterns)) => fmShared(As, Bs) [owise]
+  rule fmShared(.KorePatterns, _) => .Set
+  rule fmShared(`kore'Patterns`(_, _), .KorePatterns) => .Set
+  rule fmAgree(Sh, Q1:KorePattern, Q2:KorePattern) => Q1 ==K Q2 andThenBool ((freeVars(Q1, .Set) -Set Sh) ==K .Set)
   // A written no-confusion sentence beside written equations, decided at the whole text (WHOLEINJ;
   // k-rust-a8's ruling 2 of 2026-12-04, binding: a whole-text check, not an accepted limit). In a
   // KORE text every written axiom holds at every valuation, and no reading of an attribute or a

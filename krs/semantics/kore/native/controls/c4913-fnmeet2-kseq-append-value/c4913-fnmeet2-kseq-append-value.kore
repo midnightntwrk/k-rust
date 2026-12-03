@@ -1,0 +1,19 @@
+[]
+module C4913-FNMEET2-KSEQ-APPEND-VALUE
+  // BASIC-K's two sorts and KSEQ's five sentences exactly as kompile 7.1.337 writes them (cases/c01-fn-prio/definition.kompile-7.1.337-haskell.kore, modules BASIC-K and KSEQ)
+  sort SortKItem{} []
+  sort SortK{} []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, kseq{}(K:SortKItem{}, KS:SortK{})), \and{R}(\in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}), \top{R}()))), \equals{SortK{}, R}(append{}(X0:SortK{}, X1:SortK{}), \and{SortK{}}(kseq{}(K:SortKItem{}, append{}(KS:SortK{}, TAIL:SortK{})), \top{SortK{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, dotk{}()), \and{R}(\in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}), \top{R}()))), \equals{SortK{}, R}(append{}(X0:SortK{}, X1:SortK{}), \and{SortK{}}(TAIL:SortK{}, \top{SortK{}}()))) []
+  symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // FNMEET2 (a8 2026-12-04): s, a and b at KItem, one value each; r: kseq(s, dotk) => append(kseq(a, dotk), kseq(b, dotk))
+  symbol Lbls{}() : SortKItem{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{} \rewrites{SortK{}} (kseq{}(Lbls{}(), dotk{}()), append{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}()))) []
+endmodule []
