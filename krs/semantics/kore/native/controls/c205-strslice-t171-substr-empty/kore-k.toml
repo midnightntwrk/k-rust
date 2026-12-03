@@ -24,8 +24,8 @@
 #   So sub("abc", 1, 1) is "", go's rule applies at go (no requires) and gives c(""), a c-term no rule
 #   rewrites: the end is {c("")} (kk:t06-final-configuration).
 #   What this control tells. t171-prose-holds-taken gives sub("abc", 1, 1) no value, so go's rule
-#   gives no successor under t03's decided default applied-blocks, {}; t171-rest-taken answers
-#   KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value no sentence names. Neither is {c("")}.
+#   gives no successor under t03's decided default applied-blocks, {}; t171-rest-taken leaves
+#   sub("abc", 1, 1) a residual (h2Rest), {c(sub("abc", 1, 1))}. Neither is {c("")}.
 #   The strict end. Since prose-holds and rest move the end, the strict end is open on
 #   kk:t171-substr-empty-range, and the default end {c("")} follows from the registry's decided reading
 #   (row substr-empty-range-inside, empty-range, kcore/open-points.toml).

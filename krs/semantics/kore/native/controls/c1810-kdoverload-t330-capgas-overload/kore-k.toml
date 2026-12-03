@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1810-kdoverload-t330-capgas-overload.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: kk:t330-ovl-fun-ctor's kompiled text (its kore.txt), the sentences of the cap pair as
@@ -11,27 +10,49 @@
 #   the functional axioms of capGas, capN, inf and z (:88, :94, :98, :118); capGas's written no
 #   confusion with itself (:90) and with inf (:92); the no-junk axioms of Gas and N (:124, :128); the
 #   overload axiom capGas(inj(K0)) = capN(K0) (:132); and capN's equation capN(z) = inf (:134-150). The
-#   plus pair is left out (c1616 holds it): its sentences are of other symbols and sorts, and under each
-#   reading of t330 they have a model (t330 reason (4)), so they take no model away and state nothing of
-#   the start. No rewrite axiom stands. The start is capGas(inj(z)).
-#   The end is the start's state, no rule applying anywhere (kk:t06-final-configuration). Which element
-#   it is, is t330's point (parameter constructor-overloading-function):
-#   - Under overload-equal (the registry's default) the overload axiom holds at the injected argument:
-#     capGas(inj(z)) is capN(z), which capN's equation makes inf (t330 reason (1): "capGas(inj(z)) is
-#     capN(z), which the equation cap(z) => inf makes inf"; kk:t11-eq-applies, z in z). capGas's
-#     constructor sentences, :92 among them, hold at the arguments the overload does not cover (the
-#     reading's statement), and :92 as written is "a sentence against the reading" (t330 reason (4)):
-#     the theory has a model, and the end is the finals inf.
-#   - Under distinct the constructor sentences hold at every argument and the overload axiom does not:
-#     capGas(inj(z)) is one element (:88) that is not inf (:92; the reading's answer, "capGas(inj(z)) is
-#     not inf"). The end is the finals capGas(inj(z)).
-#   So t330's point bears.
-#   kk:t493-injective-attribute-alone: capGas carries injective{}() and not function{}(), as plusExp
-#   does in c1616, and its argument holds here word for word: :90 states capGas's injectivity, and
-#   under injectivity-unless-equated (the registry's default) the overload axiom :132, a no-claim
-#   sentence whose left side capGas heads, equates capGas's terms, so the attribute states nothing
-#   beyond the sentences. t493 does not bear.
-#   The strict end is open on t330; in default mode the end is the finals inf, the [default_end] below.
+#   plus pair is left out (c1616 holds it): its sentences are of other symbols and sorts. No rewrite
+#   axiom stands. The start is capGas(inj(z)).
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+#   2026-12-03): no reading of an attribute removes or narrows a written sentence. Three sentences the
+#   argument uses are written, none only implied by an attribute:
+#   - the overload equality capGas(inj(K0)) = capN(K0) (:132), a bare \equals axiom with no premise.
+#     Its attribute names the overload pair, and no entry of the attribute symbol-overload makes it a
+#     claim, as kk:t217-simp-ens makes a simplification axiom one. It is no equation axiom by
+#     kk:t12-eq-priority-owise [ruling.kore]'s classification (no \implies), so it is a sentence of the
+#     theory as written, at every element K0 of N;
+#   - capN's equation capN(X0) = \and(inf, \top) where X0 is in z (:134-150), an equation axiom of capN,
+#     alone at capN and with no priority mark, so t12's restriction leaves it whole; and
+#   - capGas's no confusion with inf, \not(\and(capGas(X0), inf)) (:92), at every element X0 of Gas.
+#   The theory has no model (kk:t836-written-facts-no-denotation's construct, its clause (e): an
+#   equation that applies states capN(z)'s set, and a written sentence that is no equation axiom, :132
+#   in its mirror form, states it to be capGas(inj(z))'s, which the written :92 makes apart from it):
+#   - z has an element x (:118, its at-least part). At X0 = x the premise of :134-150 holds, so capN(x)
+#     is inf's set (kk:t11-eq-applies; \and with \top is its operand), which has an element i (:98, its
+#     at-least part).
+#   - :132 at K0 = x makes capGas(inj(x)) that set, so i is in capGas(inj(x)). An application is its
+#     symbol's interpretation extended to sets pointwise, so i is in capGas(y) for some element y of
+#     inj(x) (and inj(x) is not empty).
+#   - :92 at X0 = y states that capGas(y) and inf's set share no element, and i is in both.
+#   No interpretation satisfies :92, :98, :118, :132 and :134-150. So the run ends at no model before any
+#   step, named by the entry the argument uses: nomodel(kk:t836-written-facts-no-denotation).
+#   No open point bears.
+#   - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
+#     source's convention for an overload: overload-equal, that the constructor sentences hold at the
+#     arguments the overload does not cover, and distinct, that the overload axiom does not hold. Neither
+#     can remove or narrow a written KORE sentence, and here the equality (:132), capN's equation
+#     (:134-150) and the apartness (:92) are all written: every reading leaves them, and so no model. An
+#     earlier argument here read :92 at the uncovered arguments only under overload-equal ("a sentence
+#     against the reading") and recorded the default end inf, the strict end open on t330; that narrows a
+#     written sentence, so it was a wrong end (k-rust-a8, 2026-12-03).
+#   - kk:t400-ctor-functional. The argument uses only the at-least parts of z's and inf's one-value
+#     sentences (:118, :98), which stand under both its readings.
+#   - kk:t493-injective-attribute-alone, kk:t396-ctor-attribute-alone and
+#     kk:t397-functional-attribute-alone. capGas carries injective{}() and functional{}(), inf and z
+#     constructor{}(); a reading of these entries adds a sentence or nothing, and a sentence added cannot
+#     give a model to sentences that have none. The argument uses none of capGas's injectivity (:90), its
+#     one value (:88) or a constructor's apartness by its attribute.
+#   - The derivation uses no other unsettled entry: its steps are written sentences, KORE's meaning, and
+#     the settled entries named.
 
 [inputs]
 DEF = { "$file" = "c1810-kdoverload-t330-capgas-overload.kore" }
@@ -40,4 +61,4 @@ MODULE = "C1810-KDOVERLOAD-T330-CAPGAS-OVERLOAD"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblinf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

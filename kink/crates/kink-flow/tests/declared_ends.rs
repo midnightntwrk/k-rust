@@ -1041,6 +1041,22 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     );
     let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
+    // A compare document names the baselines it judged against as a run document does: the
+    // specification digest and the execution digest of the same flow are a baselines-only run's
+    // (a8, 2026-12-03: each base pairs `run --baselines-only` with a compare over one cache).
+    let (run, _) = command(&dir, "run", CommandFiles::default(), &["--baselines-only"]);
+    assert!(
+        document["spec"]["execution_digest"].is_object(),
+        "{document:#}"
+    );
+    assert_eq!(
+        (
+            &document["spec"]["digest"],
+            &document["spec"]["execution_digest"]
+        ),
+        (&run["spec"]["digest"], &run["spec"]["execution_digest"]),
+        "{run:#}"
+    );
     let view = |implementation: &str, program: &str| {
         let row = compare_row(&document, implementation, program);
         json!([

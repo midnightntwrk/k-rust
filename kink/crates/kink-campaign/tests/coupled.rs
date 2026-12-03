@@ -10030,7 +10030,9 @@ mod kink_tier {
     /// FLOATMIXED's incomplete paths stop at a state a rule's step wrote too, and a leaf reports
     /// that state as reached, so each records the same two readings beside t145's and t804's (in
     /// the order the path lists them, measured); they stay incomplete and unmarked, and the
-    /// refusal is unchanged.
+    /// refusal is unchanged. That is the Z3 profile's two leaves, past the split. Without Z3 the
+    /// one leaf stops at the SMT query before the split (PORTRED above) and records t145's and
+    /// t804's readings alone (measured at main 20b1353092).
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
@@ -10131,15 +10133,20 @@ mod kink_tier {
             for (complete, stop, readings, marked) in &mixed_paths {
                 assert!(!complete && !marked, "{mixed_paths:?}");
                 assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown);
-                assert_eq!(
-                    readings,
+                let expected: &[&str] = if cfg!(feature = "z3") {
                     &[
                         "kk:t400-ctor-functional#one-value",
                         "kk:t145-float-arith-two-formats#some-value",
                         "kk:t804-float-inexact-arithmetic#nearest-even",
-                        "kk:t397-functional-attribute-alone#functional-axiom"
+                        "kk:t397-functional-attribute-alone#functional-axiom",
                     ]
-                );
+                } else {
+                    &[
+                        "kk:t145-float-arith-two-formats#some-value",
+                        "kk:t804-float-inexact-arithmetic#nearest-even",
+                    ]
+                };
+                assert_eq!(readings, expected);
             }
             for (module, to, expected, mode, census, result, exclusion) in rows {
                 let context = format!("{module} -> {to} {mode:?}");
