@@ -1798,8 +1798,12 @@ fn trace_what_existence_decisions_rest_on() {
                 out.push(format!("    cause names {id}"));
             }
             for id in &applied {
+                // A hooked ceil claim a row decides: the decision rests on the row.
+                let row = loaded.ceil_claim_row(id).map_or_else(String::new, |row| {
+                    format!(" rests on row {} ({})", row.hook, row.entry)
+                });
                 out.push(format!(
-                    "    applied {id} theory [{}]{}",
+                    "    applied {id} theory [{}]{}{row}",
                     held_in(&loaded, id).join(", "),
                     if axioms.contains(id) {
                         " TRACE_AXIOM"
@@ -1943,8 +1947,25 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
         String,
         Vec<std::sync::Arc<k_rust::k_rust_backend::rule::RewriteRule>>,
     >; 2] = [BTreeMap::new(), BTreeMap::new()];
+    // The decisions withheld as a claim: equation, head, the claim's id, and the row that
+    // decides it ("-" for none; a withheld hooked ceil claim has none).
+    let mut withheld = vec!["equation\thead\tclaim_id\trow".to_owned()];
+    let row_named = |id: &str| {
+        loaded.ceil_claim_row(id).map_or_else(
+            || "-".to_owned(),
+            |row| format!("{} ({})", row.hook, row.entry),
+        )
+    };
     for rule in &equations {
         let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+        if let Some(ValueNotShown::SimplificationClaim(id)) = &cause {
+            withheld.push(format!(
+                "{}\t{}\t{id}\t{}",
+                rule.attributes.unique_id,
+                term_head(&rule.lhs),
+                row_named(id)
+            ));
+        }
         if cause.is_some() {
             continue;
         }
@@ -1966,10 +1987,16 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
             for (ceil, head, hook) in hooked {
                 let claim = usize::from(ceil.attributes.simplification);
                 on[claim] = true;
+                // What the decision rests on: for a claim, the row that decides it.
                 rows[claim].push(format!(
-                    "{}\t{}\t{id}\t{head}\t{hook}",
+                    "{}\t{}\t{id}\t{head}\t{hook}\t{}",
                     rule.attributes.unique_id,
-                    term_head(&rule.lhs)
+                    term_head(&rule.lhs),
+                    if claim == 1 {
+                        row_named(id)
+                    } else {
+                        "the ceil axiom".to_owned()
+                    }
                 ));
                 distinct[claim]
                     .entry(id.clone())
@@ -2035,11 +2062,14 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
         fs::write(out.join(file), lines.join("\n")).unwrap();
     }
     for (claim, file) in [(1, "rows.tsv"), (0, "plain-rows.tsv")] {
-        let mut lines = vec!["equation\thead\tceil_id\tceil_head\tceil_hook".to_owned()];
+        let mut lines = vec!["equation\thead\tceil_id\tceil_head\tceil_hook\trests_on".to_owned()];
         lines.extend(rows[claim].iter().cloned());
         lines.push(String::new());
         fs::write(out.join(file), lines.join("\n")).unwrap();
     }
+    let withheld_count = withheld.len() - 1;
+    withheld.push(String::new());
+    fs::write(out.join("simplification-claims.tsv"), withheld.join("\n")).unwrap();
     described.push(String::new());
     fs::write(out.join("ceil-equations.txt"), described.join("\n")).unwrap();
     let summary = format!(
@@ -2047,14 +2077,16 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
          decided resting on a hooked ceil equation carrying simplification {}\n\
          decided resting on a hooked ceil equation without simplification {}\n\
          applications: simplification {}, plain {}\n\
-         distinct hooked ceil equations: simplification {}, plain {}\n",
+         distinct hooked ceil equations: simplification {}, plain {}\n\
+         undecided {}, of which withheld as a simplification claim {withheld_count}\n",
         equations.len(),
         decided_on[1],
         decided_on[0],
         rows[1].len(),
         rows[0].len(),
         distinct[1].len(),
-        distinct[0].len()
+        distinct[0].len(),
+        equations.len() - decided
     );
     print!("{summary}");
     fs::write(out.join("summary.txt"), summary).unwrap();

@@ -563,12 +563,15 @@ impl BackendDefinition {
     /// `ensures` holds where each of its atoms is one of the `requires`' atoms; any other
     /// `ensures` is not decided.
     ///
-    /// A decision that rests on a ceil equation the text states at a hooked symbol is
-    /// conditional on that equation: it holds of the models of the text's own sentences, and
-    /// whether the sentence agrees with the hook's meaning is the hook-never-paired form's
-    /// question (`k_rust::whole_text`), which this does not answer. A text is not consistent on
-    /// this decision alone. The disjoint concatenation rests on the hooks' values as K's text
-    /// states them in those two entries, likewise.
+    /// A decision that rests on a ceil equation the text states at a hooked symbol, as an axiom
+    /// (no `simplification`), is conditional on that equation: it holds of the models of the
+    /// text's own sentences, and whether the sentence agrees with the hook's meaning is the
+    /// hook-never-paired form's question (`k_rust::whole_text`), which this does not answer. A
+    /// text is not consistent on this decision alone. A ceil equation at a hooked symbol that
+    /// carries `simplification` is a claim (kk:t217), and a decision never rests on it: it is
+    /// shown only where a row of `builtin::HOST_HOOK_DOMAINS` gives the claim's condition
+    /// ([`Self::ceil_claim_row`]), and then rests on that row. The disjoint concatenation rests
+    /// on the hooks' values as K's text states them in those two entries, likewise.
     ///
     /// The walk runs as the load's discharge does (detached, under the check's budget), and in
     /// `Proof` mode with no reading. It shows nothing where any step answered an open point, or
@@ -729,8 +732,13 @@ impl BackendDefinition {
     /// Why the equations the walk of `rule` applied (`applied`, their ids) leave its decision
     /// resting on more than the text's sentences, or `None` where each is one of these:
     ///
-    /// - a ceil equation at an application of a hooked symbol, on which the decision is
-    ///   conditional as [`Self::equation_gives_a_value`] says;
+    /// - a ceil equation at an application of a hooked symbol that is no claim, on which the
+    ///   decision is conditional as [`Self::equation_gives_a_value`] says;
+    /// - a ceil equation at an application of a hooked symbol carrying `simplification`, a claim
+    ///   (kk:t217), where a row of `builtin::HOST_HOOK_DOMAINS` decides it true
+    ///   ([`Self::ceil_claim_row`]): the row states the hook's whole domain at the symbol's
+    ///   signature, from the catalogue entry it cites, and the claim's condition is the row's, so
+    ///   the decision rests on the row and not on the claim;
     /// - a function equation of the text, with no `ensures`. It is an axiom: where it applies,
     ///   its left side equals its right side in every model, so a definedness read off the right
     ///   side rests on nothing beyond the text. It applies where the walk applied it: the
@@ -751,7 +759,8 @@ impl BackendDefinition {
     /// Withheld otherwise: a ceil equation at a symbol that is not hooked (it states the
     /// existence fact itself, a lemma about the equations' models, true in some and false in
     /// others); a simplification equation (a claim, not a sentence of the theory, kk:t217: a
-    /// definedness resting on it rests on the claim); a function equation with an `ensures`
+    /// definedness resting on it rests on the claim), a ceil claim at a hooked symbol whose
+    /// condition no row gives among them; a function equation with an `ensures`
     /// (the walk takes its `ensures` as an assumption of the result); and an id this definition
     /// names in no theory, or in two, since nothing says what it rests on.
     fn applied_beyond_axioms(
@@ -797,6 +806,11 @@ impl BackendDefinition {
                 if !hooked {
                     return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
                 }
+                if ceil.iter().any(|rule| rule.attributes.simplification)
+                    && self.ceil_claim_row(id).is_none()
+                {
+                    return Some(ValueNotShown::SimplificationClaim(id.clone()));
+                }
                 continue;
             }
             if function.iter().any(|rule| {
@@ -809,6 +823,31 @@ impl BackendDefinition {
             unfolded.extend(function);
         }
         unfolding_loop(rule, &unfolded).map(ValueNotShown::UnfoldingLoop)
+    }
+
+    /// The row of `builtin::HOST_HOOK_DOMAINS` that decides true the ceil equations by the id
+    /// `id` that carry `simplification`, claims at hooked symbols (kk:t217): `None` where the
+    /// ceil theory holds no such equation by `id`, or where the row of one of them does not give
+    /// its condition ([`ceil_equation_row`]), or where two of them are decided by two rows. A
+    /// decision of [`Self::equation_gives_a_value`] whose walk applied such a claim rests on this
+    /// row, which is what a report of it names.
+    #[must_use]
+    pub fn ceil_claim_row(&self, id: &str) -> Option<&'static crate::builtin::HookDomainRow> {
+        let mut found: Option<&'static crate::builtin::HookDomainRow> = None;
+        for rule in self
+            .ceil_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id && rule.attributes.simplification)
+        {
+            let row = ceil_equation_row(self, rule)?;
+            if found.is_some_and(|found| found.hook != row.hook) {
+                return None;
+            }
+            found = Some(row);
+        }
+        found
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -2570,6 +2609,71 @@ fn implied_by_hook_domain(
         known,
         &Predicate::And(condition.into()),
     )
+}
+
+/// The row of `builtin::HOST_HOOK_DOMAINS` that decides the ceil equation `rule`,
+/// `\ceil(l) = C requires R`, true: `l` is an application of a backend hook at a symbol declared
+/// at the row's signature, the row states the hook's whole domain there
+/// ([`crate::builtin::TableDomain::Exactly`], its condition `D` over `l`'s arguments), and under
+/// `R` and the arguments' definedness `C` holds exactly where `D` does. The row says that at
+/// defined arguments `l` has a value exactly where `D` holds, so `\ceil(l)` is `D` with the
+/// arguments' `\ceil`s, and the equation states that same predicate: it is true of the hook's
+/// values, from the entry the row cites. A condition stronger than `D` (it fails at some
+/// argument where `l` has a value) or weaker (it holds at some argument where `l` has none) is
+/// false there, and no row decides it; nor does a row that states only part of the domain
+/// ([`crate::builtin::TableDomain::Includes`]).
+///
+/// The two conditions are compared by the integer readers alone, each implied by the other
+/// (`confluence::conditions::implied_by_integers`, which asks nothing), as written: never through
+/// the predicate simplifier, whose equations may be claims themselves. A conjunct of `C` that is
+/// the `\ceil` of an argument of `l` is the arguments' definedness, which the row leaves to its
+/// caller, and is stated beside both sides.
+fn ceil_equation_row(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+) -> Option<&'static crate::builtin::HookDomainRow> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = rule.lhs.kind()
+    else {
+        return None;
+    };
+    let row = crate::builtin::host_hook_row(definition, symbol)?;
+    let Some(crate::builtin::TableDomain::Exactly(domain)) =
+        crate::builtin::host_hook_domain(definition, &rule.lhs)
+    else {
+        return None;
+    };
+    let RuleRhs::Predicates(stated) = &rule.rhs else {
+        return None;
+    };
+    let defined_arguments: Vec<Predicate> = arguments
+        .iter()
+        .map(|argument| Predicate::Ceil(argument.clone()))
+        .collect();
+    let mut atoms = Vec::new();
+    for predicate in stated {
+        conjuncts(predicate, &mut atoms);
+    }
+    let claimed: Vec<Predicate> = atoms
+        .into_iter()
+        .filter(|atom| **atom != Predicate::True && !defined_arguments.contains(atom))
+        .cloned()
+        .collect();
+    let known = |side: &[Predicate]| -> Vec<Predicate> {
+        rule.requires
+            .iter()
+            .chain(&defined_arguments)
+            .chain(side)
+            .cloned()
+            .collect()
+    };
+    let implied = |known: &[Predicate], wanted: &[Predicate]| {
+        wanted
+            .iter()
+            .all(|atom| crate::confluence::conditions::implied_by_integers(definition, known, atom))
+    };
+    (implied(&known(&domain), &claimed) && implied(&known(&claimed), &domain)).then_some(row)
 }
 
 /// The definedness of a symbolic application at an open point, as a symbolic decider states it
@@ -5926,6 +6030,130 @@ mod tests {
             definition.applied_beyond_axioms(&rb, &applied("onef-eq")),
             None
         );
+    }
+
+    /// A ceil equation `\ceil(head(@I1, @I2)) = C ∧ \ceil(@I1) ∧ \ceil(@I2)` at a hooked
+    /// `head` of `sort`, with the id `id` and `attributes` beside it, written as kompile writes
+    /// a `#Ceil` rule over set variables.
+    fn hooked_ceil_equation(
+        head: &str,
+        sort: &str,
+        condition: &str,
+        id: &str,
+        attributes: &str,
+    ) -> String {
+        format!(
+            r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
+                    \ceil{{{sort}{{}}, Q0}}({head}{{}}(@VarI1:{sort}{{}}, @VarI2:{sort}{{}})),
+                    \and{{Q0}}(\and{{Q0}}(\and{{Q0}}({condition},
+                        \ceil{{{sort}{{}}, Q0}}(@VarI1:{sort}{{}})),
+                        \ceil{{{sort}{{}}, Q0}}(@VarI2:{sort}{{}})), \top{{Q0}}())))
+                [UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+        )
+    }
+
+    /// A ceil equation at a hooked symbol that carries `simplification` is a claim (kk:t217): a
+    /// definedness rests on it only where a row of `builtin::HOST_HOOK_DOMAINS` decides it true,
+    /// and then rests on the row. kore.k's shape `\ceil(@I1 /Int @I2) = {@I2 =/=Int 0 #Equals
+    /// true} ∧ \ceil(@I1) ∧ \ceil(@I2)` states INT.tdiv's row (kk:t31-int-division), so `X /Int
+    /// Y` under `requires Y >Int 0` decides, through the claim, and the decision names the row. The
+    /// same text whose claim says `@I2 >Int 0` instead, stronger than the row (false at a negative
+    /// divisor, where the quotient has a value), is withheld as that claim, though the `requires`
+    /// discharges it. At `FLOAT.min`, which has no row, the claim `\ceil(minFloat(@I1, @I2)) =
+    /// \ceil(@I1) ∧ \ceil(@I2)` is withheld; the same sentence without `simplification`, an axiom
+    /// of the text, passes as before.
+    #[test]
+    fn a_hooked_ceil_claim_is_decided_only_by_a_host_domain_row() {
+        let holds = |term: &str, sort: &str| {
+            format!(r#"\equals{{SortBool{{}}, {sort}}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let positive = holds(&format!("gtInt{{}}(Y:SortInt{{}}, {zero})"), "R");
+        let quotient = sorted_equation(
+            "ra",
+            "SortInt",
+            "SortInt",
+            &positive,
+            "divInt{}(X:SortInt{}, Y:SortInt{})",
+        );
+        let minimum = sorted_equation(
+            "rm",
+            "SortFloat",
+            "SortFloat",
+            r"\top{R}()",
+            "minFloat{}(X:SortFloat{}, Y:SortFloat{})",
+        );
+        let claim = ", simplification{}()";
+        let load = |extra: &[String]| {
+            let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+            let syntax = parse_definition(&source).expect("the claims' text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads")
+        };
+        let equation = |definition: &BackendDefinition, head: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"))
+                .clone()
+        };
+        let nonzero = holds(&format!("neInt{{}}(@VarI2:SortInt{{}}, {zero})"), "Q0");
+        let row_claim = hooked_ceil_equation("divInt", "SortInt", &nonzero, "tdiv-claim", claim);
+        let definition = load(&[quotient.clone(), row_claim]);
+        let ra = equation(&definition, "ra");
+        let (cause, applied) = definition.equation_value_not_shown_with_applied(&ra);
+        assert_eq!(cause, None);
+        assert!(applied.contains("tdiv-claim"), "{applied:?}");
+        let row = definition
+            .ceil_claim_row("tdiv-claim")
+            .expect("INT.tdiv's row decides the claim");
+        assert_eq!(row.hook, "INT.tdiv");
+        assert!(
+            row.entry.starts_with("kk:t31-int-division"),
+            "{}",
+            row.entry
+        );
+
+        let stronger = holds(&format!("gtInt{{}}(@VarI2:SortInt{{}}, {zero})"), "Q0");
+        let stronger_claim =
+            hooked_ceil_equation("divInt", "SortInt", &stronger, "tdiv-stronger", claim);
+        let definition = load(&[quotient, stronger_claim]);
+        let ra = equation(&definition, "ra");
+        let (cause, applied) = definition.equation_value_not_shown_with_applied(&ra);
+        assert!(applied.contains("tdiv-stronger"), "{applied:?}");
+        assert_eq!(
+            cause,
+            Some(ValueNotShown::SimplificationClaim(
+                "tdiv-stronger".to_owned()
+            ))
+        );
+        assert_eq!(definition.ceil_claim_row("tdiv-stronger"), None);
+
+        for (attributes, expected) in [
+            (
+                claim,
+                Some(ValueNotShown::SimplificationClaim("min-ceil".to_owned())),
+            ),
+            ("", None),
+        ] {
+            let ceil = hooked_ceil_equation(
+                "minFloat",
+                "SortFloat",
+                r"\top{Q0}()",
+                "min-ceil",
+                attributes,
+            );
+            let definition = load(&[minimum.clone(), ceil]);
+            let rm = equation(&definition, "rm");
+            let (cause, applied) = definition.equation_value_not_shown_with_applied(&rm);
+            assert!(applied.contains("min-ceil"), "{attributes}: {applied:?}");
+            assert_eq!(cause, expected, "{attributes}");
+            assert_eq!(definition.ceil_claim_row("min-ceil"), None);
+        }
     }
 
     /// The unfolding of the applied function equations must be well founded
