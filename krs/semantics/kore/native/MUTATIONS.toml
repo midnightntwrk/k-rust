@@ -2638,11 +2638,11 @@ misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the
 
 [[mutation]]
 id = "t182-rest-taken"
-misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it by value: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, the residuals, done({c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t182 ec8457a15c over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(suffixFrom(S, B))'''
-  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest'''
 
 [[mutation]]
 id = "t183-rest-taken"
