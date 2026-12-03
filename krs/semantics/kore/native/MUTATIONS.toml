@@ -2551,11 +2551,11 @@ misunderstanding = "atan2Float at an irrational angle of the operands t532 rules
 
 [[mutation]]
 id = "t175-some-value-taken"
-misunderstanding = "kk:t175-replace-negative-count's reading some-value is taken: replace has some value at a negative count, not named; kore.k carries no value no sentence names, so it answers KK-WAVE0-S2-STR-UNNAMED there (against the registry's decided default, parameter replace-negative-count, default no-value: replace has no value at a negative count). native/controls/c203-strslice-t175-replace-no-value kills it: under the default rep(\"aaa\", \"a\", \"b\", -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-STR-UNNAMED"
+misunderstanding = "kk:t175-replace-negative-count's reading some-value is taken: replace has exactly one value at a negative count, and no sentence names which, so the application is the unnamed application (h2Unnamed, read as hUnnamed, as t442-some-value-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter replace-negative-count, default no-value: replace has no value at a negative count). native/controls/c203-strslice-t175-replace-no-value kills it by value: under the default rep(\"aaa\", \"a\", \"b\", -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the unnamed application, done({c(rep(\"aaa\", \"a\", \"b\", -1))}). Measured by STRMINT (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on mac-worker, branch m-strmint-t175 e598ad937b over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneDecided'''
-  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketStrUnnamed())'''
+  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Unnamed'''
 
 [[mutation]]
 id = "t175-rest-taken"
