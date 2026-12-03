@@ -805,6 +805,7 @@ fn clean(diagnostics: &PathDiagnostics) -> bool {
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }
                 | BackendDiagnostic::UndefinedInitialInstances { .. }
+                | BackendDiagnostic::WithdrawnStartStop { .. }
         ),
     })
 }
