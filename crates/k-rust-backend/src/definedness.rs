@@ -369,7 +369,7 @@ impl BackendDefinition {
     /// states by a ceil equation at the hooked symbol owes that equation's condition, which the
     /// `requires` may state (`X /Int Y` under `requires Y =/=Int 0`). A concatenation of the
     /// library's Set of a set `X` and of `Y -Set X`, in either order, owes nothing of its own
-    /// ([`disjoint_set_concatenation`]: the difference shares no item with `X`,
+    /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
     /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
     /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
     /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. The
