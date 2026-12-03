@@ -55,6 +55,7 @@ use crate::{
     },
     smt::{NoSolver, SmtSolver},
     stop::Stoppable,
+    substitution::substitute,
     term::{
         InjectionComparison, Term, TermKind, Variable, VariableKind,
         head::{Apart, ConstructorGround, certified_ground_normal_form},
@@ -703,7 +704,15 @@ impl BackendDefinition {
                     crate::open_point::reading_free(|| {
                         crate::evaluation::with_evaluation(
                             crate::evaluation::EvaluationMode::Proof,
-                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                            || {
+                                right_side_left_owing(self, rule, rhs, Requires::Holds).map(
+                                    |left| {
+                                        left.into_iter()
+                                            .filter(|owed| !self.split_discharges(rule, owed))
+                                            .collect::<Vec<_>>()
+                                    },
+                                )
+                            },
                         )
                     })
                 })
@@ -853,6 +862,312 @@ impl BackendDefinition {
             unfolded.extend(function);
         }
         unfolding_loop(rule, &unfolded).map(ValueNotShown::UnfoldingLoop)
+    }
+
+    /// Whether the obligation `owed`, left by the existence walk of `rule`, is shown by a case
+    /// split over the function equations of the application it is the definedness of.
+    ///
+    /// `owed` is `\ceil(f(..))` at a function `f` the text defines by equations. Where an argument
+    /// of `f` holds an application `g(..)` of another such function (innermost first), the split
+    /// is over `g`'s equations ([`Self::equation_cases`]): in each case `g`'s left side is unified
+    /// with the application, its `requires` holds, and `g(..)` is replaced by its right side.
+    /// Once no argument holds one, the split is over `f`'s own equations, and in each case the
+    /// obligation is the definedness of `f`'s right side, which the walk decides under the
+    /// instance's facts (the rule's `requires` and each case's), a further split included. The
+    /// obligation holds where every case does.
+    ///
+    /// Each case is an instance of an equation of the text, an axiom: where its left side matches
+    /// and its `requires` holds, its two sides are equal. The cases cover every instance: the
+    /// split is taken only over a function with an equation that applies wherever every
+    /// equation of a higher priority group does not (no `requires`, distinct variables as its
+    /// arguments: a written `owise` equation, as the load keeps it), and an instance where
+    /// several equations apply lies in each of their cases, so the equation that gives the
+    /// application's value at it has its case. That catch-all equation's case has, besides, the
+    /// facts that no equation of a higher group applies, read once the instance is fixed: the
+    /// negation of the `requires` of each one whose left side matches the instance by one
+    /// matching (an equation whose matching is not decided gives no fact, which states less).
+    /// The cases cover every instance too where one equation's left side matches the
+    /// application (its unifier binds none of the case's variables) and the case's facts imply
+    /// its `requires`: that equation applies at each instance (the outer function's unfolding at
+    /// a value an inner case gave). A function with neither is not split (guards that cover only
+    /// together are not read), nor
+    /// one whose equations' order rests on a reading, whose equation has an `ensures`, a result
+    /// variable its left side does not bind, an open literal or a withheld reading, or whose
+    /// unification with the application is not decided: the obligation stays owed. A case whose
+    /// right side has no value is not discharged: its obligation stays, and with it `owed`.
+    ///
+    /// The equations the split used are noted applied (`crate::coverage::note_applied`), so the
+    /// decision rests on them as on any equation the walk applied (`applied_beyond_axioms`:
+    /// function equations without `ensures`, unfolded in a well-founded way).
+    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> bool {
+        let Predicate::Ceil(subject) = owed else {
+            return false;
+        };
+        let start = SplitCase {
+            lhs: rule.lhs.clone(),
+            subject: subject.clone(),
+            facts: rule.requires.iter().cloned().collect(),
+            passed_over: Vec::new(),
+        };
+        let mut used = std::collections::BTreeSet::new();
+        if !self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used) {
+            return false;
+        }
+        for id in &used {
+            crate::coverage::note_applied(id);
+        }
+        true
+    }
+
+    /// [`Self::split_discharges`] at one case: whether `case.subject` is defined at every instance
+    /// of the case, collecting the ids of the equations the split used in `used`.
+    fn split_case_defined(
+        &self,
+        rule: &RewriteRule,
+        case: SplitCase,
+        depth: usize,
+        used: &mut std::collections::BTreeSet<String>,
+    ) -> bool {
+        if depth == 0 {
+            return false;
+        }
+        let TermKind::Application { arguments, .. } = case.subject.kind() else {
+            return false;
+        };
+        let inner = arguments.iter().find_map(innermost_equation_application);
+        let split = inner.as_ref().unwrap_or(&case.subject);
+        let Some(cases) = self.equation_cases(split, &case.scope(), &case.facts) else {
+            return false;
+        };
+        cases.into_iter().all(|equation| {
+            used.insert(equation.id.clone());
+            let subject = match &inner {
+                Some(inner) => substitute(
+                    &replace_subterm(&case.subject, inner, &equation.value),
+                    &equation.substitution,
+                ),
+                None => equation.value.clone(),
+            };
+            let next = case.refined(split, subject, &equation);
+            if inner.is_some() {
+                self.split_case_defined(rule, next, depth - 1, used)
+            } else {
+                self.split_leaf_defined(rule, &next, depth - 1, used)
+            }
+        })
+    }
+
+    /// Whether the right side `case.subject` of an equation of the outer function denotes at
+    /// every instance of `case`: the existence walk of a rule standing for the case (its left
+    /// side `rule`'s at the instance, its `requires` the case's facts and the catch-all
+    /// equations' passed-over facts, its right side the subject) leaves nothing, or leaves only
+    /// obligations a further split shows.
+    fn split_leaf_defined(
+        &self,
+        rule: &RewriteRule,
+        case: &SplitCase,
+        depth: usize,
+        used: &mut std::collections::BTreeSet<String>,
+    ) -> bool {
+        let mut facts = case.facts.clone();
+        for (application, higher) in &case.passed_over {
+            facts.extend(self.passed_over_facts(application, higher));
+        }
+        let leaf = RewriteRule {
+            lhs: case.lhs.clone(),
+            rhs: RuleRhs::Term(case.subject.clone()),
+            requires: crate::condition::Condition::new(facts.clone()),
+            ensures: crate::condition::Condition::default(),
+            ..rule.clone()
+        };
+        let Ok(left) = right_side_left_owing(self, &leaf, &case.subject, Requires::Holds) else {
+            return false;
+        };
+        left.into_iter().all(|owed| {
+            let Predicate::Ceil(subject) = owed else {
+                return false;
+            };
+            let nested = SplitCase {
+                lhs: case.lhs.clone(),
+                subject,
+                facts: facts.clone(),
+                passed_over: Vec::new(),
+            };
+            self.split_case_defined(rule, nested, depth, used)
+        })
+    }
+
+    /// The facts that no equation of `higher` (the equations of the groups above a catch-all
+    /// equation of `application`'s function) applies at `application`: for each one whose left
+    /// side matches `application` by one usable matching, its instantiated `requires` does not
+    /// hold. A `requires` of one Boolean conjunct `c = true` whose `c` owes nothing is stated as
+    /// `c = false` (the form the integer readers read); any other as its negation. An equation
+    /// whose matching is not decided gives no fact.
+    fn passed_over_facts(&self, application: &Term, higher: &[Arc<RewriteRule>]) -> Vec<Predicate> {
+        let mut facts = Vec::new();
+        for equation in higher {
+            let (renamed, instances) = equation_instances(self, equation, application, &[]);
+            let EquationInstances::Matched(mut instances) = instances else {
+                continue;
+            };
+            if instances.len() != 1 {
+                continue;
+            }
+            let Some(Instance::Usable(substitution)) = instances.pop() else {
+                continue;
+            };
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "a passed-over equation's requires, negated as a fact of the catch-all case; the definedness of its terms is checked before it is stated as a literal"
+            )]
+            let requires = substitute_predicates(
+                &renamed.requires.iter().cloned().collect::<Vec<_>>(),
+                &substitution,
+            );
+            let negated = match requires.as_slice() {
+                [] => Predicate::False,
+                [Predicate::Equals(condition, truth)]
+                    if condition.attributes().ceil_free()
+                        && self.domain_value(condition.sort(), "true").ok().as_ref()
+                            == Some(truth) =>
+                {
+                    match self.domain_value(condition.sort(), "false") {
+                        Ok(falsity) => Predicate::Equals(condition.clone(), falsity),
+                        Err(_) => continue,
+                    }
+                }
+                [single] => Predicate::Not(Arc::new(single.clone())),
+                _ => Predicate::Not(Arc::new(Predicate::And(requires.clone().into()))),
+            };
+            facts.push(negated);
+        }
+        facts
+    }
+
+    /// The cases of the function equations of `application`'s head ([`Self::split_discharges`]),
+    /// each its left side unified with `application` (the equation renamed apart from `scope`),
+    /// or `None` where the split is not taken: the head is no function of the text defined by
+    /// equations, its order rests on a reading, an equation is one the split does not take, a
+    /// unification is not decided, or the cases are not shown to cover every instance (no
+    /// catch-all equation, and no equation that matches `application` with a `requires` that
+    /// `facts` imply).
+    fn equation_cases(
+        &self,
+        application: &Term,
+        scope: &crate::term::Variables,
+        facts: &[Predicate],
+    ) -> Option<Vec<EquationCase>> {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = application.kind()
+        else {
+            return None;
+        };
+        if !symbol.attributes.is_computed()
+            || symbol.attributes.hook.is_some()
+            || self.has_equation_order_point(&symbol.name)
+        {
+            return None;
+        }
+        let groups = applicable_groups(self.function_theory(), &term_index(application));
+        // Every equation at the head is a case of the split, whether or not the split is taken:
+        // each is offered (`crate::coverage::offer_all`); those a taken split uses are noted
+        // applied by `split_discharges`.
+        crate::coverage::offer_all(
+            crate::coverage::by_priority(&groups),
+            crate::coverage::every,
+            crate::simplify::scan::equation_probe(self, application),
+        );
+        let mut cases = Vec::new();
+        let mut higher: Vec<Arc<RewriteRule>> = Vec::new();
+        let mut covered = false;
+        for rules in groups.values() {
+            let rules: Vec<Arc<RewriteRule>> = rules
+                .iter()
+                .filter(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol: head, .. } if head.name == symbol.name)
+                })
+                .cloned()
+                .collect();
+            for rule in &rules {
+                if rule
+                    .ensures
+                    .iter()
+                    .any(|ensured| *ensured != Predicate::True)
+                    || !rule.computed_attributes.unbound_result_variables.is_empty()
+                    || !rule.computed_attributes.open_literals.is_empty()
+                    || rule.attributes.readings_withheld()
+                {
+                    return None;
+                }
+                let renamed = crate::rule::rename_apart(rule, scope, &[])
+                    .map_or_else(|| rule.as_ref().clone(), |(renamed, _)| renamed);
+                let TermKind::Application {
+                    arguments: patterns,
+                    ..
+                } = renamed.lhs.kind()
+                else {
+                    return None;
+                };
+                let RuleRhs::Term(rhs) = &renamed.rhs else {
+                    return None;
+                };
+                let catch_all = renamed.requires.is_empty() && distinct_element_variables(patterns);
+                // A catch-all `owise` equation beside a non-executable sibling its premise does
+                // not exclude: whether it states its value here rests on
+                // equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise).
+                if catch_all
+                    && rule
+                        .computed_attributes
+                        .nonexecutable_siblings
+                        .as_ref()
+                        .is_some_and(|siblings| siblings.may_match(self, application))
+                {
+                    return None;
+                }
+                let pairs = arguments.iter().cloned().zip(patterns.iter().cloned());
+                match crate::unification::unify_term_pairs(self, Default::default(), pairs) {
+                    crate::unification::UnificationResult::Unified(unified)
+                        if unified.constraints.is_empty() =>
+                    {
+                        #[expect(
+                            clippy::disallowed_methods,
+                            reason = "an equation's requires at the case's unifier, a fact of the case: where it holds the equation applies"
+                        )]
+                        let requires = substitute_predicates(
+                            &renamed.requires.iter().cloned().collect::<Vec<_>>(),
+                            &unified.substitution,
+                        );
+                        // An equation whose left side matches the application (its unifier binds
+                        // none of the case's variables) and whose `requires` the case's facts
+                        // imply applies at every instance of the case: its case is every one.
+                        let matches = unified
+                            .substitution
+                            .keys()
+                            .all(|variable| !scope.contains(variable));
+                        let implied = requires.iter().all(|required| {
+                            *required == Predicate::True
+                                || facts.contains(required)
+                                || crate::confluence::conditions::implied_by_integers(
+                                    self, facts, required,
+                                )
+                        });
+                        covered |= catch_all || (matches && implied);
+                        cases.push(EquationCase {
+                            value: substitute(rhs, &unified.substitution),
+                            requires,
+                            passed_over: catch_all.then(|| higher.clone()),
+                            id: rule.attributes.unique_id.clone(),
+                            substitution: unified.substitution,
+                        });
+                    }
+                    crate::unification::UnificationResult::Bottom(_) => {}
+                    _ => return None,
+                }
+            }
+            higher.extend(rules);
+        }
+        covered.then_some(cases)
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -1026,6 +1341,127 @@ impl ValueNotShown {
             _ => None,
         }
     }
+}
+
+/// The bound on the nested splits of [`BackendDefinition::split_discharges`]: each replaces one
+/// application by an equation's right side, so the bound keeps a recursive function's split from
+/// going on.
+const SPLIT_DEPTH: usize = 6;
+
+/// One case of [`BackendDefinition::split_discharges`]: the instance of the rule's left side,
+/// the application whose definedness is owed there, the facts the case has (the rule's
+/// `requires` and each equation case's, instantiated), and for each catch-all equation taken,
+/// its application and the equations of the groups above it, whose not applying is read once
+/// the instance is fixed.
+struct SplitCase {
+    lhs: Term,
+    subject: Term,
+    facts: Vec<Predicate>,
+    passed_over: Vec<(Term, Vec<Arc<RewriteRule>>)>,
+}
+
+impl SplitCase {
+    /// The variables of the case: an equation is renamed apart from them.
+    fn scope(&self) -> crate::term::Variables {
+        let mut variables: std::collections::BTreeSet<Variable> = std::collections::BTreeSet::new();
+        let mut terms = vec![&self.lhs, &self.subject];
+        terms.extend(self.passed_over.iter().map(|(application, _)| application));
+        for term in terms {
+            variables.extend(term.attributes().variables.iter().cloned());
+        }
+        for fact in &self.facts {
+            variables.extend(fact.free_variables());
+        }
+        variables.into_iter().collect()
+    }
+
+    /// The case refined by `equation`, a case of the equations of `split` (an application of
+    /// the case), with `subject` the owed application there.
+    fn refined(&self, split: &Term, subject: Term, equation: &EquationCase) -> Self {
+        let at = |term: &Term| substitute(term, &equation.substitution);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the case's facts at a narrower instance, where they hold as they did"
+        )]
+        let mut facts = substitute_predicates(&self.facts, &equation.substitution);
+        facts.extend(equation.requires.iter().cloned());
+        let mut passed_over: Vec<(Term, Vec<Arc<RewriteRule>>)> = self
+            .passed_over
+            .iter()
+            .map(|(application, higher)| (at(application), higher.clone()))
+            .collect();
+        if let Some(higher) = &equation.passed_over {
+            passed_over.push((at(split), higher.clone()));
+        }
+        Self {
+            lhs: at(&self.lhs),
+            subject,
+            facts,
+            passed_over,
+        }
+    }
+}
+
+/// One equation's case ([`BackendDefinition::equation_cases`]): its unifier with the
+/// application, its right side and `requires` under it, and, for a catch-all equation, the
+/// equations of the groups above it.
+struct EquationCase {
+    substitution: crate::substitution::Substitution,
+    value: Term,
+    requires: Vec<Predicate>,
+    passed_over: Option<Vec<Arc<RewriteRule>>>,
+    id: String,
+}
+
+/// `term[from := to]` at every occurrence of `from` reached through application arguments.
+fn replace_subterm(term: &Term, from: &Term, to: &Term) -> Term {
+    if term == from {
+        return to.clone();
+    }
+    match term.kind() {
+        TermKind::Application {
+            symbol,
+            sort_arguments,
+            arguments,
+        } => Term::application(
+            symbol.clone(),
+            *sort_arguments,
+            arguments
+                .iter()
+                .map(|argument| replace_subterm(argument, from, to))
+                .collect(),
+        ),
+        _ => term.clone(),
+    }
+}
+
+/// The innermost application of a function the text defines by equations (computed, not hooked)
+/// in `term`, reached through application arguments, leftmost first; `term` itself where it is
+/// one and none of its arguments holds one.
+fn innermost_equation_application(term: &Term) -> Option<Term> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return None;
+    };
+    arguments
+        .iter()
+        .find_map(innermost_equation_application)
+        .or_else(|| {
+            (symbol.attributes.is_computed() && symbol.attributes.hook.is_none())
+                .then(|| term.clone())
+        })
+}
+
+/// Whether `patterns` are distinct element variables: a left side of them matches every
+/// application of its head.
+fn distinct_element_variables(patterns: &[Term]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    patterns.iter().all(|pattern| {
+        matches!(pattern.kind(), TermKind::Variable(variable)
+            if variable.kind == VariableKind::Element && seen.insert(variable.clone()))
+    })
 }
 
 /// The id of a function equation among `unfolded` (the function equations the walk of `rule`
@@ -6088,6 +6524,131 @@ mod tests {
         assert_eq!(loop_at(&["h-eq", "p-eq", "q-eq"]), Some("p-eq".to_owned()));
         assert_eq!(loop_at(&["h-eq"]), None);
         assert_eq!(loop_at(&["h-eq", "p-eq"]), None);
+    }
+
+    /// An equation `head(X0) = rhs` over `SortInt` whose argument is `pattern`, under
+    /// `requires`, with the id `id` and `attributes` beside it (`, owise{}()`, or nothing).
+    fn int_case(
+        head: &str,
+        pattern: &str,
+        requires: &str,
+        rhs: &str,
+        id: &str,
+        attributes: &str,
+    ) -> String {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, {pattern}), \top{{R}}())),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+        )
+    }
+
+    /// An obligation over a function application splits over the equations of the function its
+    /// argument applies (a8's ruling, 2026-12-04). `f(D, X)`, partial, is `0` at `D = 1` and at
+    /// `D = 2` and `10 /Int X` at `D = 3`. `g1(X)` is `1` below 0, `2` at 0 and `3` otherwise
+    /// (`owise`): in each case `f` gives a value, the division's in the `owise` case, where `X`
+    /// is neither below nor at 0 (no equation above it applies), so `h1(X) = f(g1(X), X)` gives
+    /// a value. `g2` lacks the `owise` equation: its guards do not cover `X > 0`, the split is not
+    /// taken, and `h2`'s obligation stays owed. `g3` lacks the case at 0: its `owise` case has
+    /// `X >= 0` only, the division may have no value, and `h3`'s obligation stays owed. `g4`'s
+    /// `owise` case is `4`, where no equation of `f` gives a value: `h4`'s stays owed.
+    #[test]
+    fn an_obligation_splits_over_the_equations_of_its_argument_function() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let x = "X:SortInt{}";
+        let below = holds(&format!("ltInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let at = holds(&format!("eqInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let mut extra = vec![
+            r#"hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                symbol f{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]"#
+                .to_owned(),
+        ];
+        for (d, rhs) in [
+            ("1", int("0")),
+            ("2", int("0")),
+            ("3", format!("divInt{{}}({}, X1:SortInt{{}})", int("10"))),
+        ] {
+            extra.push(format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(D0:SortInt{{}}, {}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        f{{}}(D0:SortInt{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("f-{d}")]"#,
+                int(d)
+            ));
+        }
+        let variants: [(&str, &[(&str, &str)]); 4] = [
+            ("1", &[("below", "1"), ("at", "2"), ("owise", "3")]),
+            ("2", &[("below", "1"), ("at", "2")]),
+            ("3", &[("below", "1"), ("owise", "3")]),
+            ("4", &[("below", "1"), ("at", "2"), ("owise", "4")]),
+        ];
+        for (n, cases) in variants {
+            extra.push(format!(
+                "symbol g{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+                symbol h{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]"
+            ));
+            for (case, value) in cases {
+                let (requires, attributes) = match *case {
+                    "below" => (below.clone(), ""),
+                    "at" => (at.clone(), ""),
+                    _ => (r"\top{R}()".to_owned(), ", owise{}()"),
+                };
+                extra.push(int_case(
+                    &format!("g{n}"),
+                    x,
+                    &requires,
+                    &int(value),
+                    &format!("g{n}-{case}"),
+                    attributes,
+                ));
+            }
+            extra.push(int_case(
+                &format!("h{n}"),
+                x,
+                r"\top{R}()",
+                &format!("f{{}}(g{n}{{}}(X0:SortInt{{}}), X0:SortInt{{}})"),
+                &format!("h{n}-eq"),
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h1 = row("h1-eq");
+        assert_eq!(definition.equation_value_not_shown(&h1), None);
+        assert!(definition.equation_gives_a_value(&h1));
+        for id in ["h2-eq", "h3-eq", "h4-eq"] {
+            let owed = definition.equation_value_not_shown(&row(id));
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{id}: {owed:?}"
+            );
+        }
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
