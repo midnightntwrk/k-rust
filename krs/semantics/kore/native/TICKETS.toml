@@ -408,6 +408,15 @@ construct = "no construct: a total function's case no rule builds"
 function = "ticketEndsUndecided"
 prose = "A guard, reached by no decided input. It was the ticket of a fork's readings whose ends kore.k could not compare (a missing apart fact, an unsupported end, two open ends); since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow) and no ends are compared, so no run answers it. It stands where a total function has no case otherwise: endsOf's [owise] (kore.k section 8: its one caller passes one RunEnd and the Pm of an evNeeds, made only as pResid or pNarrow, which its two rules cover; the argument is the comment beside the rule), classesAt at no class (numReadings gives 0 always), needsOf where anyNeeds held, and evOfEnd beside keptEnd of no-model ends (always one). c20-ends-undecided, which answered it before KDEFAULTS, no longer forks."
 
+# An invariant guard (CASTS1, k-rust-a8's ruling 1 of 2026-12-04): no text answers it.
+
+[[ticket]]
+ticket = "KK-INVARIANT-OFF-SORT"
+family = "KK-INVARIANT"
+construct = "no construct: an entry of kore.k's symbol map that is no SymDecl"
+function = "ticketOffSort"
+prose = "A guard on kore.k's own state, reached by no text. The symbol map (<symbols>, built by readSentences) holds every entry as a SymDecl: its only writers are readSentence's symbol, hooked-symbol and alias rules, each writing sym(..) or ali(..); it starts as .Map and reaches <symbols>, facts(.., Sy), names(_, Sy) and cxSy(Cx) unchanged (kore.k, the argument beside readSentence). A reader takes an entry as a KItem (Sy[F] orDefault F) and dispatches on it by a typed match; where its result can carry a ticket (declEv at mintParamAt, listMIntParamAt and noWidthAt; declHArgs at hookArgsOf), an entry of another sort answers this ticket, naming the broken invariant, never a value. Before CASTS1 those readers cast the entry ({Sy[F]}:>SymDecl), which has no value there, so their total heads had no equation at such an entry. Where the result carries no ticket (Bool, sorts, lists), the reader's answer where no declaration fits stands instead."
+
 # The equation slice's constructs (KDEQS1, 2026-11-30): built, kore.k answers it; a row so that it is
 # counted. The constructs and their producers are as read at main 1f455c8729.
 
