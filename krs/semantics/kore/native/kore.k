@@ -10770,7 +10770,8 @@ module KORE-NATIVE
   // operand is 1 or 2; \or the least of its operands; \not, \implies, \iff 1 of 1s (intersecting with
   // the carrier commutes with union, intersection and complement within it); \exists and \forall keep
   // their body's class where the bound variable's sort is restricted at no instance, else 0 (the union
-  // or intersection is over fewer elements); \equals, \in and \ceil are 1 of 2s (a set's equality,
+  // or intersection is over fewer elements), but for a one-point \exists, which keeps its body's class
+  // at any sort (wtOnePoint, rule [c10reads-nojunk-onepoint] below); \equals, \in and \ceil are 1 of 2s (a set's equality,
   // meeting or non-emptiness is kept where the sets are), \floor too where its operand's sort is no
   // restricted sort (a set that is not the whole of M's carrier may be the whole of C); \mu and \nu
   // are 0 at a restricted set variable. At an unrestricted sort M''s carrier is M's, so 1 is 2 there.
@@ -10842,7 +10843,7 @@ module KORE-NATIVE
   rule wtCl(At, Sy, Rs, \not { T:KoreSort } ( A:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(wtCl(At, Sy, Rs, A)))
   rule wtCl(At, Sy, Rs, \implies { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
   rule wtCl(At, Sy, Rs, \iff { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
-  rule wtCl(At, Sy, Rs, \exists { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
+  rule wtCl(At, Sy, Rs, \exists { T:KoreSort } ( `kore'ElemVar`(Y:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) andBool notBool wtOnePoint(Y, V, A), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
   rule wtCl(At, Sy, Rs, \forall { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
   rule wtCl(At, Sy, Rs, \equals { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
   rule wtCl(At, Sy, Rs, \in { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
@@ -10851,6 +10852,36 @@ module KORE-NATIVE
   rule wtCl(At, Sy, Rs, \mu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
   rule wtCl(At, Sy, Rs, \nu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
   rule wtCl(_, _, _, _) => 0 [owise]
+  // A one-point \exists (C10READS, the read of KK-WHOLETEXT-NOJUNK-READS at
+  // native/controls/c10-t211-owise-premise): \exists{T}(Y:V, \and{T}(\in{V, T}(X:V, Y:V), Q)), X an
+  // element variable other than Y, in the two-operand shape of an owise premise's sibling argument
+  // (the COUNT check's wtPremOwise reads the same shape). By meaning: an element variable denotes one
+  // element at a valuation, and \in(X, Y) is \ceil(X \and Y) (introduction-to-matching-logic.tex's
+  // definedness, kk:t746-definedness-equality-membership), so it denotes T's whole carrier where X and
+  // Y are one element and the empty set elsewhere. So at a valuation r the \and is empty at every
+  // value of Y but r(X), and the union \exists takes over Y's carrier is the \and at the one valuation
+  // r[r(X)/Y] (kk:t745-propositional-connectives-quantifiers). At a valuation r into the cut model M'
+  // ([singlewit-nojunk-read-witnessed] above), r(X) lies in M''s carrier of V whether V is restricted
+  // or not, so r[r(X)/Y] is a valuation into M' too, and the union over M's carrier and the union over
+  // M''s carrier are both the \and at that valuation: the binder is witnessed by the variable X, as the
+  // one-value sentence's binder is by its term, and the \exists keeps its body's class as at an
+  // unrestricted binder (wtClBind's false flag). Q's own class still decides: a binder inside Q that no
+  // term witnesses gives 0 as before. Where it bears: c10's owise premise
+  // \not(\or(\exists Y:S. \and(X0 \in Y, Y \in a), \bottom)), beside X0 \in Z, puts an \exists over the
+  // no-junk sort S under a \not; its truth at X0 is "X0 is not a's element", the same at each X0 of
+  // the generators' carrier in M and in M', so the owise equation holds at that carrier, the read
+  // forms are covered, and c10's end {b} is answered with no ticket. X =/=K Y: where X is Y the
+  // conjunct is \in(Y, Y), the whole carrier at every Y, and the \exists is \exists Y. Q, a union over
+  // fewer elements at M' (native/controls/c4871-c10reads-self-in-exists-nomodel, the near-miss of
+  // c4660; alternative MUTATIONS.toml c10reads-nojunk-onepoint-self). Only this shape is taken:
+  // kompile's t211 nesting \and(\top, \and(\in(X0, Y), \top)) is not. The rule has no removal mutant:
+  // removing it turns njWit false only, so c10's end goes back to the ticket
+  // KK-WHOLETEXT-NOJUNK-READS, no other value or nomodel set (a ticket is no kill).
+  syntax Bool ::= wtOnePoint(KoreId, KoreSort, KorePattern) [function, total, symbol(wtOnePoint)]   // the bound variable, its sort, the body
+  rule [c10reads-nojunk-onepoint]: wtOnePoint(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ),
+                  `kore'Patterns`(_:KorePattern, .KorePatterns)) ))
+    => X =/=K Y
+  rule wtOnePoint(_, _, _) => false [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
   // variables, where D is hooked KEQUAL.ite and its declaration passes wtIteDecl at S: one sort

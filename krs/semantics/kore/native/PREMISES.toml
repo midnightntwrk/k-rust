@@ -1296,3 +1296,5 @@ multisort-h2-related = ["hooks"]
 # TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
 # no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
 t35-njdisj-rebound-concat = ["collections"]
+# C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
+c10reads-nojunk-onepoint-self = ["ml-meaning"]
