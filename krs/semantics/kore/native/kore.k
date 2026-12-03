@@ -11301,16 +11301,26 @@ module KORE-NATIVE
   rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires ticketBefore(T1, T2)
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires notBool ticketBefore(T1, T2)
+  // The open rule and the two unwritable rules below each require evRank(E1) ==Int evRank(E2), the
+  // rank rules' complement written in the rule itself, as the no-model rules below do (EVGUARD).
+  // The guard is true wherever these rules match: their left sides fix both operands to one
+  // constructor, and evRank(evStop(A)) reads only A's constructor (isUnsupported is false at
+  // openAt(_) and unwritable(_, _) by its owise rule; whyRank is 1 at why(openAt(_)) and 0 at
+  // why(unwritable(_, _)) by its owise rule), so both operands rank 2 (two opens) or 1 (two
+  // unwritables). It changes no result; it states the disjointness from the rank rules in the text.
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
+    requires evRank(evStop(openAt(S1))) ==Int evRank(evStop(openAt(S2)))
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
   // the result is one whatever the order of the operands. The second operand is the lesser exactly
   // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
   // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
   // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
-    requires notBool unwritableBefore(S2, E2, S1, E1)
+    requires evRank(evStop(unwritable(S1, E1))) ==Int evRank(evStop(unwritable(S2, E2)))
+     andBool notBool unwritableBefore(S2, E2, S1, E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires unwritableBefore(S2, E2, S1, E1)
+    requires evRank(evStop(unwritable(S1, E1))) ==Int evRank(evStop(unwritable(S2, E2)))
+     andBool unwritableBefore(S2, E2, S1, E1)
   // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
   syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
   rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)

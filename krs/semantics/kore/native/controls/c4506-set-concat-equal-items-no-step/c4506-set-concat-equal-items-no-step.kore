@@ -1,0 +1,29 @@
+[]
+module C4506-SET-CONCAT-EQUAL-ITEMS-NO-STEP
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements: a plain
+  // sort whose one generator is d
+  sort SortKItem{} []
+  // T is Set's domain by its sort hook, its element symbol declared at (KItem)
+  hooked-sort SortT{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("SET.Set"), unit{}(Lblunit{}())]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortKItem{} [constructor{}(), functional{}()]
+  // f, a function of result KItem with one value and no other sentence: no generator, no hook
+  symbol Lblf{}() : SortKItem{} [function{}()]
+  hooked-symbol Lblunit{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  // a, every b-term, d and f denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblf{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  // a and the b-terms are apart; every element of KItem is d's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}} (Lbld{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // a steps to b(SetItem(f) SetItem(d))
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}(Lblconcat{}(Lblelem{}(Lblf{}()), Lblelem{}(Lbld{}())))) []
+endmodule []
