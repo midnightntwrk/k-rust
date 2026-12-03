@@ -10009,6 +10009,15 @@ mod kink_tier {
     /// incomplete `SolverUnknown` path recording the same reading, unmarked. Both say what the
     /// meaning says, that the end is undecided; they differ only in how far the run goes before
     /// saying it. Every other assertion, and the refusal with no exclusion, holds in both.
+    ///
+    /// Re-pin FLOATMERGE (k-rust FLOATMERGE-4/5, main 5d3dc0ab8f; a8 2026-12-02): `+Float` at two
+    /// formats reads `float-inexact-arithmetic-rounding` (`kk:t804-float-inexact-arithmetic`,
+    /// `nearest-even`) beside `float-arith-mixed-formats` unless the exact result is a datum of
+    /// every format holding both operands. The exact sum of the binary32 element `0.1f` names and
+    /// the binary64 element `0.2` names is no binary64 datum, so each leaf now records both
+    /// readings, t145's `some-value` and t804's `nearest-even`. Both are decided and recorded, no
+    /// leaf is marked, and the format of the sum is still unnamed, so the paths stay incomplete and
+    /// the refusal (`BaselineOracleFailed`, no exclusion) is unchanged. Before: t145's reading alone.
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
@@ -10105,7 +10114,13 @@ mod kink_tier {
             for (complete, stop, readings, marked) in &mixed_paths {
                 assert!(!complete && !marked, "{mixed_paths:?}");
                 assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown);
-                assert_eq!(readings, &["kk:t145-float-arith-two-formats#some-value"]);
+                assert_eq!(
+                    readings,
+                    &[
+                        "kk:t145-float-arith-two-formats#some-value",
+                        "kk:t804-float-inexact-arithmetic#nearest-even"
+                    ]
+                );
             }
             for (module, to, expected, mode, census, result, exclusion) in rows {
                 let context = format!("{module} -> {to} {mode:?}");
