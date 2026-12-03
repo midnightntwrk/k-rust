@@ -7439,7 +7439,18 @@ module KORE-NATIVE
   rule msAdmAt(Fa:Facts, ListItem(msNj(_, Pf:KorePattern, _))) => wtAdm(Fa, Pf)
   rule msAdmAt(_, _) => .Set [owise]
   // no other unread sentence at a sort of R or at a collection over one, but U's at a sort of R and a read
-  // constructor equation of a covered form (wtNjAlone's test, at each sort of R)
+  // constructor equation of a covered form (wtNjAlone's test, at each sort of R), witnessed (njWit, rule
+  // [singlewit-nojunk-read-witnessed]; msReads' njReadForms asks it of the read sentences). The cut
+  // restricts every sort of R at once while njWit and njReadForms class at one sort T of R at a time;
+  // that finds every class-0 sentence the joint classing would: a 0 rises to the top through every
+  // connective, and each place a 0 starts under the joint classing starts one at a single T of R: a
+  // binder (\exists, \forall, \floor's operand sort, \mu, \nu) over T; a node taking an operand of
+  // class 1 (an application's argument, a predicate's operand), that operand's own sort then a T of R
+  // (at an unrestricted sort 1 is 2) and its class at T alone at most 1 too (a node at a restricted sort
+  // is 2 only by a variable, \dv, \bottom, an application of 2s, or an \and, \or or binder of its own
+  // sort's 2s); or a construct the classifier does not know, 0 at every sort. The sentence is at that T
+  // (njAtS takes every sort written in it), so njWit classes it there; a one-value witness that is not
+  // 2 jointly is so at the T of its own sort.
   rule msAlone(_, _, _, .List) => true
   rule [multisort-alone]: msAlone(Fa:Facts, W:Set, Rl:List, ListItem(stated(_, Q:KorePattern, As:List)) L)
     => (Q in W orBool notBool msBears(Fa, Rl, Q, As)) andBool msAlone(Fa, W, Rl, L)
@@ -7447,7 +7458,7 @@ module KORE-NATIVE
   rule msBears(_, .List, _, _) => false
   rule msBears(facts(Fu, Di, In, At, Sy), ListItem(T:KoreSort) L, Q:KorePattern, As:List)
     => ((njAtS(Sy, T, Q) orBool njCollAt(At, Sy, T, Q))
-        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q)))
+        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q) andBool njWit(At, Sy, T, Q)))
        orBool msBears(facts(Fu, Di, In, At, Sy), L, Q, As)
   rule msBears(_, _, _, _) => false [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
@@ -9590,11 +9601,12 @@ module KORE-NATIVE
   // carrier, M''s whole carrier: it holds. At the top (njWitTop): a \forall prefix is stripped (the
   // sentence holds at fewer valuations); a one-value sentence holds where its witness is 2 (one
   // element of M, kept: the existential is witnessed by a term, as the one-value forms njFormOk,
-  // njOneValInst, njOneValAdm and njIteOne take it); a rewrite sentence \rewrites{T}(A, B) at a sort T
-  // restricted at no instance, A and B of class 2, holds: it states A within .B (one step), A's and
-  // B's values are M's, and T's carrier and its one-step relation are M's, so .B is M's and A lies in
-  // it as at M. Anything else is 0, an existential over a restricted sort in particular, and the
-  // sentence is not covered (READS; ALONE at an unread constructor equation). This is narrower than
+  // njOneValInst, njOneValAdm and njIteOne take it). Anything else is 0, an existential over a
+  // restricted sort in particular, and the sentence is not covered (READS; ALONE at an unread
+  // constructor equation). Rewrite axioms are no read sentence (readAxiom takes none), and the
+  // sentences are read through their aliases (axiomsRead), so an application here is a symbol's.
+  // Where wtCountOk or msCount let a re-valued symbol into S (wtOnto, the H1/H2 hooks) "every term
+  // keeps its value" is those paths' own argument; this test only removes acceptances. This is narrower than
   // preservation by polarity (an existential in negative position and a \forall in positive position
   // are kept by a substructure, as a universal sentence is); widening to it is its own change. The
   // classifier is NJALONE2's (kdnjalone, rule wtfam-nojunk-read-witnessed), copied with its names and
@@ -9619,8 +9631,6 @@ module KORE-NATIVE
     => wtCl(At, Sy, Rs, W) ==Int 2
   rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( W:KorePattern , `kore'ElemVar`(V, T) ) ))
     => wtCl(At, Sy, Rs, W) ==Int 2
-  rule njWitTop(At, Sy, Rs, \rewrites { T:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => notBool wtResT(At, Sy, Rs, T) andBool wtCl(At, Sy, Rs, A) ==Int 2 andBool wtCl(At, Sy, Rs, B) ==Int 2
   rule njWitTop(At, Sy, Rs, P:KorePattern) => wtCl(At, Sy, Rs, P) >=Int 1 [owise]
   // a restricted sort: S, a collection over S, or one written with a variable that may be S
   rule wtResT(_, _, .List, _) => false
