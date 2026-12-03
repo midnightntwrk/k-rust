@@ -1,0 +1,21 @@
+[]
+module C4545-WHOLEINJ-POINT-UNREACHED-NOMODEL
+  sort SortS{} []
+  // c23-bare-equals-value's shape with e applying at a and the rewrite d => c, which applies no f
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  // e: f(X0) = b where X0 is a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // q: the mirrored bare equality c = f(a), no equation axiom
+  axiom{R} \equals{SortS{}, R} (Lblc{}(), Lblf{}(Lbla{}())) []
+  // r: d => c
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblc{}()) []
+endmodule []

@@ -831,6 +831,44 @@ mod tests {
         assert!(self::definition(&extra).map_operations(&sort).is_none());
     }
 
+    /// A ceil row at the map's concatenation that carries `simplification` is a claim (kk:t217)
+    /// at a hooked head, and no row of `builtin::HOST_HOOK_DOMAINS` decides it: the `MAP.concat`
+    /// row (kk:t36-map-concat) is shown only of two operands that list their keys, never of an
+    /// opaque rest. So it is withheld at every site alike (`definedness::ceil_claim_gate`), the
+    /// view included: the view neither reads it as its source nor declines for it, canonical or
+    /// altered. The same altered row without `simplification`, a sentence of the text, declines
+    /// the view; the claim is withheld whatever it states.
+    #[test]
+    fn a_map_view_does_not_read_a_withheld_concatenation_claim() {
+        let row = r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(
+          \ceil{SortMap{},R}(concat{}(item{}(@K:SortInt{},@V:SortInt{}),@M:SortMap{})),
+          \and{R}(\equals{SortBool{},R}(member{}(@K:SortInt{},@M:SortMap{}),\dv{SortBool{}}("false")),\ceil{SortInt{},R}(@V:SortInt{})))) [ATTRIBUTES]
+          endmodule"#;
+        let sort = crate::term::Sort::simple("SortMap");
+        let altered = |attributes: &str| {
+            source()
+                .replace("endmodule", &row.replace("ATTRIBUTES", attributes))
+                .replace(r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#)
+        };
+        let claim = definition(&altered("simplification{}()"));
+        let concatenation_claims = claim
+            .ceil_theory()
+            .get(&crate::rule::TermIndex::Map)
+            .into_iter()
+            .flat_map(|groups| groups.values().flatten())
+            .collect::<Vec<_>>();
+        assert_eq!(concatenation_claims.len(), 1);
+        assert!(claim.ceil_claim_withheld(concatenation_claims[0]));
+        assert!(claim.map_operations(&sort).is_some());
+        let sentence = definition(&altered(""));
+        assert!(sentence.map_operations(&sort).is_none());
+        let canonical = source().replace(
+            "endmodule",
+            &row.replace("ATTRIBUTES", "simplification{}()"),
+        );
+        assert!(definition(&canonical).map_operations(&sort).is_some());
+    }
+
     /// Every map sort's ceil rows sit at one shared index; another map sort's rows, however
     /// many and whatever they offer, do not bear on this sort's view. A non-canonical ceil row
     /// of this sort declines it.

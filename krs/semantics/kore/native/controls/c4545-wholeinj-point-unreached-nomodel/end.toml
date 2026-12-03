@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c4545-wholeinj-point-unreached-nomodel (README.md,
+# "Controls"; WHOLEINJ-PREC, k-rust-a8's ruling of 2026-12-04 on NONHOLD6: the negative control of the
+# point check): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4545-WHOLEINJ-POINT-UNREACHED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4545-wholeinj-point-unreached-nomodel.kore): one sort S; constants a,
+b, c, d (:5-8) and f a function symbol (:9), no constructor carrying an attribute, no overload axiom
+and no no-junk sentence. One-value sentences of a, b, c and d (:10-13); b and c written apart (:14);
+e, the equation axiom f(X0) = b where X0 is a, in kompile's form (:16); q, the mirrored bare equality
+\equals(c, f(a)) (:18), no equation axiom (kk:t12-eq-priority-owise [ruling.kore], 2nd bullet); one
+rewrite axiom r, d => c (:20). The start is d. No run applies f: r's right side is c, and no rule's
+left side is c.
+Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+2026-12-03 and ruling 2 of 2026-12-04), reached or not. The theory has no model:
+- a has one element (:10); e's premise holds at X0 = that element, so f(a) is b's set, b's one element
+  y (:11).
+- q makes c's set f(a)'s (introduction-to-matching-logic.tex:880-885), so y is in c's set.
+- b and c are written apart (:14): no element is in both. A contradiction.
+That is kk:t836-written-facts-no-denotation's clause (e): an equation axiom that applies (e at a)
+against a written sentence that is no equation axiom (q), their values written apart. No reading adds
+a model to a set of written sentences that has none, so the end is no model whatever the start and the
+route (kk:t340-hook-eq-values [ruling] (6)), the rewrite axiom r included (kk:t02-step-successors
+[ruling.kore] (3)): nomodel(kk:t836-written-facts-no-denotation).
+No open point bears: the apartness and the one-value sentences are written, not read of attributes
+(kk:t493-injective-attribute-alone and kk:t397-functional-attribute-alone are not reached).
+What this control kills. Before WHOLEINJ-PREC, q, a bare equality one side of which (c) a written
+no-confusion names, was open at the whole text (WHOLEINJ's (iv)), so the value end {c} became
+KK-WHOLETEXT-INJ-EQ-UNDECIDED. The point check (kore.k section 5, wiePtNoModel and wiePtOpen) reads q
+at the point a, where the run's evaluator finds e's value b against q's c: the no model. Taking every
+point as agreeing (mutation wholeinj-point-agrees-always), the run answers the value c against this no
+model.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

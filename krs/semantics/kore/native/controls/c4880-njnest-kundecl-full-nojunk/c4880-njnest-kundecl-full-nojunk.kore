@@ -1,0 +1,315 @@
+[topCellInitializer{}(LblinitGeneratedTopCell{}())]
+module C4880-NJNEST-KUNDECL-FULL-NOJUNK
+  sort SortK{} []
+  sort SortKItem{} []
+  sort SortS{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortMap{} [hook{}("MAP.Map")]
+  sort SortKCell{} []
+  sort SortKCellOpt{} []
+  sort SortGeneratedCounterCell{} []
+  sort SortGeneratedCounterCellOpt{} []
+  sort SortGeneratedTopCell{} []
+  sort SortGeneratedTopCellFragment{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'k'-GT-'{}(SortK{}) : SortKCell{}
+  [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'generatedCounter'-GT-'{}(SortInt{}) : SortGeneratedCounterCell{}
+  [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'generatedTop'-GT-'{}(SortKCell{}, SortGeneratedCounterCell{}) : SortGeneratedTopCell{}
+  [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'generatedTop'-GT-'-fragment{}(SortKCellOpt{}, SortGeneratedCounterCellOpt{}) : SortGeneratedTopCellFragment{}
+  [constructor{}(), functional{}(), injective{}()]
+  symbol LblnoKCell{}() : SortKCellOpt{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblnoGeneratedCounterCell{}() : SortGeneratedCounterCellOpt{}
+  [constructor{}(), functional{}(), injective{}()]
+  symbol LblinitGeneratedTopCell{}(SortMap{}) : SortGeneratedTopCell{} [function{}()]
+  symbol LblinitKCell{}(SortMap{}) : SortKCell{} [function{}()]
+  symbol LblinitGeneratedCounterCell{}() : SortGeneratedCounterCell{}
+  [function{}(), functional{}(), total{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortS{}, SortKItem{}}(From:SortS{}))
+    )
+    [subsort{SortS{}, SortKItem{}}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortKCellOpt{},
+      \equals{SortKCellOpt{}, R}(
+        Val:SortKCellOpt{},
+        inj{SortKCell{}, SortKCellOpt{}}(From:SortKCell{})
+      )
+    )
+    [subsort{SortKCell{}, SortKCellOpt{}}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedCounterCellOpt{},
+      \equals{SortGeneratedCounterCellOpt{}, R}(
+        Val:SortGeneratedCounterCellOpt{},
+        inj{SortGeneratedCounterCell{}, SortGeneratedCounterCellOpt{}}(
+          From:SortGeneratedCounterCell{}
+        )
+      )
+    )
+    [subsort{SortGeneratedCounterCell{}, SortGeneratedCounterCellOpt{}}()]
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+      \equals{SortGeneratedTopCell{}, R}(
+        LblinitGeneratedTopCell{}(X0:SortMap{}),
+        \and{SortGeneratedTopCell{}}(
+          Lbl'-LT-'generatedTop'-GT-'{}(
+            LblinitKCell{}(VarInit:SortMap{}),
+            LblinitGeneratedCounterCell{}()
+          ),
+          \top{SortGeneratedTopCell{}}()
+        )
+      )
+    )
+    []
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+      \equals{SortKCell{}, R}(
+        LblinitKCell{}(X0:SortMap{}),
+        \and{SortKCell{}}(
+          Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblgo{}()), dotk{}())),
+          \top{SortKCell{}}()
+        )
+      )
+    )
+    []
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortGeneratedCounterCell{}, R}(
+        LblinitGeneratedCounterCell{}(),
+        \and{SortGeneratedCounterCell{}}(
+          Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")),
+          \top{SortGeneratedCounterCell{}}()
+        )
+      )
+    )
+    []
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedCounterCell{},
+      \equals{SortGeneratedCounterCell{}, R}(
+        Val:SortGeneratedCounterCell{},
+        LblinitGeneratedCounterCell{}()
+      )
+    )
+    [functional{}()]
+  axiom{}
+    \rewrites{SortGeneratedTopCell{}}(
+      \and{SortGeneratedTopCell{}}(
+        Lbl'-LT-'generatedTop'-GT-'{}(
+          Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblgo{}()), Var'Unds'DotVar1:SortK{})),
+          Var'Unds'DotVar0:SortGeneratedCounterCell{}
+        ),
+        \top{SortGeneratedTopCell{}}()
+      ),
+      \and{SortGeneratedTopCell{}}(
+        Lbl'-LT-'generatedTop'-GT-'{}(
+          Lbl'-LT-'k'-GT-'{}(
+            kseq{}(inj{SortS{}, SortKItem{}}(Lbldone{}()), Var'Unds'DotVar1:SortK{})
+          ),
+          Var'Unds'DotVar0:SortGeneratedCounterCell{}
+        ),
+        \top{SortGeneratedTopCell{}}()
+      )
+    )
+    []
+  axiom{R}
+    \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{})))
+    [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortKCell{},
+      \equals{SortKCell{}, R}(Val:SortKCell{}, Lbl'-LT-'k'-GT-'{}(K0:SortK{}))
+    )
+    [functional{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedCounterCell{},
+      \equals{SortGeneratedCounterCell{}, R}(
+        Val:SortGeneratedCounterCell{},
+        Lbl'-LT-'generatedCounter'-GT-'{}(K0:SortInt{})
+      )
+    )
+    [functional{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedTopCell{},
+      \equals{SortGeneratedTopCell{}, R}(
+        Val:SortGeneratedTopCell{},
+        Lbl'-LT-'generatedTop'-GT-'{}(K0:SortKCell{}, K1:SortGeneratedCounterCell{})
+      )
+    )
+    [functional{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedTopCellFragment{},
+      \equals{SortGeneratedTopCellFragment{}, R}(
+        Val:SortGeneratedTopCellFragment{},
+        Lbl'-LT-'generatedTop'-GT-'-fragment{}(K0:SortKCellOpt{}, K1:SortGeneratedCounterCellOpt{})
+      )
+    )
+    [functional{}()]
+  axiom{R}
+    \exists{R}(Val:SortKCellOpt{}, \equals{SortKCellOpt{}, R}(Val:SortKCellOpt{}, LblnoKCell{}()))
+    [functional{}()]
+  axiom{R}
+    \exists{R}(
+      Val:SortGeneratedCounterCellOpt{},
+      \equals{SortGeneratedCounterCellOpt{}, R}(
+        Val:SortGeneratedCounterCellOpt{},
+        LblnoGeneratedCounterCell{}()
+      )
+    )
+    [functional{}()]
+  axiom{}
+    \implies{SortK{}}(
+      \and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})),
+      kseq{}(
+        \and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}),
+        \and{SortK{}}(X1:SortK{}, Y1:SortK{})
+      )
+    )
+    [constructor{}()]
+  axiom{}
+    \not{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), dotk{}()))
+    [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{}
+    \implies{SortKCell{}}(
+      \and{SortKCell{}}(Lbl'-LT-'k'-GT-'{}(X0:SortK{}), Lbl'-LT-'k'-GT-'{}(Y0:SortK{})),
+      Lbl'-LT-'k'-GT-'{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))
+    )
+    [constructor{}()]
+  axiom{}
+    \implies{SortGeneratedCounterCell{}}(
+      \and{SortGeneratedCounterCell{}}(
+        Lbl'-LT-'generatedCounter'-GT-'{}(X0:SortInt{}),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Y0:SortInt{})
+      ),
+      Lbl'-LT-'generatedCounter'-GT-'{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))
+    )
+    [constructor{}()]
+  axiom{}
+    \implies{SortGeneratedTopCell{}}(
+      \and{SortGeneratedTopCell{}}(
+        Lbl'-LT-'generatedTop'-GT-'{}(X0:SortKCell{}, X1:SortGeneratedCounterCell{}),
+        Lbl'-LT-'generatedTop'-GT-'{}(Y0:SortKCell{}, Y1:SortGeneratedCounterCell{})
+      ),
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        \and{SortKCell{}}(X0:SortKCell{}, Y0:SortKCell{}),
+        \and{SortGeneratedCounterCell{}}(
+          X1:SortGeneratedCounterCell{},
+          Y1:SortGeneratedCounterCell{}
+        )
+      )
+    )
+    [constructor{}()]
+  axiom{}
+    \implies{SortGeneratedTopCellFragment{}}(
+      \and{SortGeneratedTopCellFragment{}}(
+        Lbl'-LT-'generatedTop'-GT-'-fragment{}(X0:SortKCellOpt{}, X1:SortGeneratedCounterCellOpt{}),
+        Lbl'-LT-'generatedTop'-GT-'-fragment{}(Y0:SortKCellOpt{}, Y1:SortGeneratedCounterCellOpt{})
+      ),
+      Lbl'-LT-'generatedTop'-GT-'-fragment{}(
+        \and{SortKCellOpt{}}(X0:SortKCellOpt{}, Y0:SortKCellOpt{}),
+        \and{SortGeneratedCounterCellOpt{}}(
+          X1:SortGeneratedCounterCellOpt{},
+          Y1:SortGeneratedCounterCellOpt{}
+        )
+      )
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortK{}}(
+      dotk{}(),
+      \exists{SortK{}}(
+        X0:SortKItem{},
+        \exists{SortK{}}(X1:SortK{}, kseq{}(X0:SortKItem{}, X1:SortK{}))
+      ),
+      \bottom{SortK{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortKItem{}}(
+      \exists{SortKItem{}}(Val:SortS{}, inj{SortS{}, SortKItem{}}(Val:SortS{})),
+      \bottom{SortKItem{}}()
+    )
+    [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbldone{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{}
+    \or{SortKCell{}}(
+      \exists{SortKCell{}}(X0:SortK{}, Lbl'-LT-'k'-GT-'{}(X0:SortK{})),
+      \bottom{SortKCell{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortGeneratedCounterCell{}}(
+      \exists{SortGeneratedCounterCell{}}(
+        X0:SortInt{},
+        Lbl'-LT-'generatedCounter'-GT-'{}(X0:SortInt{})
+      ),
+      \bottom{SortGeneratedCounterCell{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortGeneratedTopCell{}}(
+      \exists{SortGeneratedTopCell{}}(
+        X0:SortKCell{},
+        \exists{SortGeneratedTopCell{}}(
+          X1:SortGeneratedCounterCell{},
+          Lbl'-LT-'generatedTop'-GT-'{}(X0:SortKCell{}, X1:SortGeneratedCounterCell{})
+        )
+      ),
+      \bottom{SortGeneratedTopCell{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortGeneratedTopCellFragment{}}(
+      \exists{SortGeneratedTopCellFragment{}}(
+        X0:SortKCellOpt{},
+        \exists{SortGeneratedTopCellFragment{}}(
+          X1:SortGeneratedCounterCellOpt{},
+          Lbl'-LT-'generatedTop'-GT-'-fragment{}(
+            X0:SortKCellOpt{},
+            X1:SortGeneratedCounterCellOpt{}
+          )
+        )
+      ),
+      \bottom{SortGeneratedTopCellFragment{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortKCellOpt{}}(
+      LblnoKCell{}(),
+      \exists{SortKCellOpt{}}(Val:SortKCell{}, inj{SortKCell{}, SortKCellOpt{}}(Val:SortKCell{})),
+      \bottom{SortKCellOpt{}}()
+    )
+    [constructor{}()]
+  axiom{}
+    \or{SortGeneratedCounterCellOpt{}}(
+      LblnoGeneratedCounterCell{}(),
+      \exists{SortGeneratedCounterCellOpt{}}(
+        Val:SortGeneratedCounterCell{},
+        inj{SortGeneratedCounterCell{}, SortGeneratedCounterCellOpt{}}(
+          Val:SortGeneratedCounterCell{}
+        )
+      ),
+      \bottom{SortGeneratedCounterCellOpt{}}()
+    )
+    [constructor{}()]
+endmodule []

@@ -729,12 +729,23 @@ fn refuse_carried_uncomputed_applications(
 /// The solver's outcome is true as well, so it is kept beside the refusal, as the
 /// `UndecidedPredicate` diagnostic of the conditions, where it is one a
 /// [`ConditionIndeterminacy`] names ([`solver_outcome`]).
+///
+/// A condition that is the opaque `\ceil` of a set whose value rests on the reading
+/// `hook-carries` of hook-at-declared-sort, left so where that reading was withheld, makes the
+/// step depend on the point: it is asked there
+/// ([`crate::definedness::ask_element_value_at_step`]), so that a strict run stops at the step
+/// naming the point and the rule instead of ending undecided.
 #[cold]
 fn undecided_conditions(
     context: RuleContext<'_>,
     conditions: &[Predicate],
     undecided: IndeterminateReason,
 ) -> PhaseExit {
+    crate::definedness::ask_element_value_at_step(
+        conditions,
+        &context.pattern.term,
+        &context.pattern.constraints,
+    );
     match refuse_uncomputed_applications(context.definition, None, conditions) {
         Err(stop) => PhaseExit::Stop(stop),
         Ok(Err(error)) => {
@@ -804,7 +815,7 @@ struct RuleContext<'a> {
     /// reads, whether every family so decomposed is closed under meets
     /// (`matching::OverloadedDecomposition::read_family`); `None` where none did. The attempt
     /// asks the row once it is decided ([`by_overloaded`]).
-    overloaded: &'a Cell<Option<bool>>,
+    overloaded: &'a Cell<Option<crate::open_point::OverloadSteps>>,
 }
 
 impl RuleContext<'_> {
@@ -848,7 +859,7 @@ impl RuleContext<'_> {
     /// Record that this level's match decomposed through an overloaded production whose open
     /// variables the rule reads (`read`, the families' meet-closure; [`RuleContext::overloaded`]),
     /// merged as the decompositions are: closed under meets only where every family is.
-    fn note_overloaded(&self, read: Option<bool>) {
+    fn note_overloaded(&self, read: Option<crate::open_point::OverloadSteps>) {
         let mut taken = self.overloaded.get();
         crate::matching::OverloadedDecomposition::merge_read(&mut taken, read);
         self.overloaded.set(taken);
@@ -1554,7 +1565,7 @@ fn excluded_by_requires(
 /// (`rewrite::refutation_memo`), whose replay would take the reading without recording it,
 /// records nothing. An attempt that is already undecided claims neither, and asks nothing.
 fn by_overloaded(context: RuleContext<'_>, attempt: RuleAttempt) -> RuleAttempt {
-    let Some(meet_closed) = context.overloaded.get() else {
+    let Some(steps) = context.overloaded.get() else {
         return attempt;
     };
     match attempt {
@@ -1562,7 +1573,7 @@ fn by_overloaded(context: RuleContext<'_>, attempt: RuleAttempt) -> RuleAttempt 
             if matches!(attempt, RuleAttempt::NotApplicable) {
                 context.reached(RefutationSite::Other);
             }
-            overloaded_answer(context, Some(meet_closed)).unwrap_or(attempt)
+            overloaded_answer(context, Some(steps)).unwrap_or(attempt)
         }
         attempt @ (RuleAttempt::Indeterminate(_) | RuleAttempt::Simplification(_)) => attempt,
     }
@@ -1624,9 +1635,12 @@ fn by_instance(
 /// records the reading; elsewhere (a family not closed under meets, a strict run, work that
 /// takes no reading) the attempt ends undecided at the point, claiming no refutation and no
 /// completeness, and a run stops there (`open(overload-uncovered-arguments)`).
-fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Option<RuleAttempt> {
-    let meet_closed = overloaded?;
-    if context.instance_taken() || crate::open_point::separates_overload_family(meet_closed) {
+fn overloaded_answer(
+    context: RuleContext<'_>,
+    overloaded: Option<crate::open_point::OverloadSteps>,
+) -> Option<RuleAttempt> {
+    let steps = overloaded?;
+    if context.instance_taken() || crate::open_point::separates_overload_family(steps) {
         return None;
     }
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
@@ -2298,10 +2312,27 @@ fn definedness(
             }],
         }));
     }
+    // The opaque `\ceil` of a subterm of the subject whose set's value rests on `hook-carries`
+    // (left so where that reading was withheld) is a condition the step carries already: the
+    // subject's definedness implies it (`definedness::element_value_implied`). Stated again, it
+    // would leave the attempt to the solver, which cannot read it, though it holds on every
+    // instance the step rewrites.
+    let implied = |condition: &Predicate| match condition {
+        Predicate::Ceil(term) | Predicate::Defined(term) => {
+            term.attributes().rests_on_element_value_reading()
+                && (crate::definedness::element_value_implied(
+                    term,
+                    &context.pattern.term,
+                    path_knowledge,
+                ) || crate::definedness::element_value_implied(term, &subject, path_knowledge))
+        }
+        _ => false,
+    };
     extend_unique(
         match_conditions,
         definedness_conditions.into_iter().filter(|condition| {
             predicates_truth(std::slice::from_ref(condition)) == Truth::Unknown
+                && !implied(condition)
         }),
     );
     Ok(())
