@@ -40,11 +40,13 @@
 // parenthesised, since the four operators share one priority level.
 // Totality is not enough (ANDSC3, a8's ruling of 2026-12-03 on short-circuit readings): an operand
 // andThenBool or orElseBool skips is not simplified at all, so where one of its arguments is a Set
-// value (the facts, a set of generators, an attribute set) or an application holding one, the run
-// keeps that operand's definedness as an open condition and records a short-circuit reading. Such
-// a site is written with andBool or orBool, or reaches the costly test by one rule per value of the
-// cheap one (a rule not taken discards no operand); the sites here are those the measured controls
-// skip with no reading.
+// or Map value (the facts, a set of generators, an attribute set, the symbol or attribute map) or an
+// application holding one, the run keeps that operand's definedness as an open condition, which
+// the value carries on to the next conjunction or disjunction that reads it, and records a
+// short-circuit reading. Such a site is written with andBool or orBool, or reaches the costly test
+// by one rule per value of the cheap one (a rule not taken discards no operand); the sites here are
+// those the measured controls skip with no reading, and section 11's JSON walks (ANDSC4) all take
+// the second form, whatever a control meets.
 
 requires "kore-syntax.k"
 
@@ -16773,13 +16775,24 @@ module KORE-NATIVE
                 | jsonSubAtBy(Bool, Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAtBy)]   // JSONs's or JSONKey's test, below JSON, ..
                 | jsonSubBadBy(Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubBadBy)]        // a domain's sort, ..
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
-  // The walks below are orElseBool folds (ANDTHEN, the file's header), so they visit
-  // the names in the text's order (symIds and attrIds, section 2), never the open order of a map's
-  // keys_list, and stop at the first name that decides.
-  rule jsonExtended(facts(Fu:Set, _, _, At:Map, Sy:Map)) => jsonExtSyms(Sy, At, symIds(At)) orElseBool jsonExtSubs(Sy, At, Fu, attrIds(At))
+                | jsonExtendedBy(Bool, Map, Map, Set)   [function, total, symbol(jsonExtendedBy)]   // the symbols' test, ..
+                | jsonExtSymsBy(Bool, Map, Map, List)   [function, total, symbol(jsonExtSymsBy)]    // the head's test, ..
+                | jsonExtSubsBy(Bool, Map, Map, Set, List) [function, total, symbol(jsonExtSubsBy)] // the head's test, ..
+  // The walks below are disjunctive folds: they visit the names in the text's order (symIds and
+  // attrIds, section 2), never the open order of a map's keys_list, and stop at the first name that
+  // decides. Each reaches the rest of the walk by one rule per value of the head's test (the By
+  // functions), never as the skipped operand of an orElseBool, whose arguments (the symbol and
+  // attribute maps, the facts) would leave its definedness an open condition of the run, a
+  // short-circuit reading (ANDSC4, the file's header). A rule not taken discards nothing, and each
+  // walk is total, so the value is the head's test orBool the rest's, as an orBool fold gives.
+  rule jsonExtended(facts(Fu:Set, _, _, At:Map, Sy:Map)) => jsonExtendedBy(jsonExtSyms(Sy, At, symIds(At)), Sy, At, Fu)
+  rule jsonExtendedBy(true, _, _, _) => true
+  rule jsonExtendedBy(false, Sy:Map, At:Map, Fu:Set) => jsonExtSubs(Sy, At, Fu, attrIds(At))
   rule jsonExtSyms(_, _, .List) => false
-  rule jsonExtSyms(Sy:Map, At:Map, ListItem(F:KoreSymbolId) L:List) => jsonExtSym(Sy, At, F) orElseBool jsonExtSyms(Sy, At, L)
+  rule jsonExtSyms(Sy:Map, At:Map, ListItem(F:KoreSymbolId) L:List) => jsonExtSymsBy(jsonExtSym(Sy, At, F), Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
+  rule jsonExtSymsBy(true, _, _, _) => true
+  rule jsonExtSymsBy(false, Sy:Map, At:Map, L:List) => jsonExtSyms(Sy, At, L)
   rule jsonExtSym(Sy, At, F:KoreSymbolId)
     => jsonAtSort({Sy:Map [ F ]}:>SymDecl) andBool notBool ctorExcluded(At, F) andBool jsonCtor(Sy, At, F) ==K jcNone
     requires F in_keys(Sy)
@@ -16793,12 +16806,14 @@ module KORE-NATIVE
   // facts (jsonOwnSort), and a discarded operand holding them leaves their definedness an open
   // condition of the run, which a backend that skips that operand never reads.
   rule jsonExtSubs(_, _, _, .List) => false
-  rule jsonExtSubs(Sy:Map, At:Map, Fu:Set, ListItem(N:KoreId) L:List) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orElseBool jsonExtSubs(Sy, At, Fu, L)
+  rule jsonExtSubs(Sy:Map, At:Map, Fu:Set, ListItem(N:KoreId) L:List) => jsonExtSubsBy(jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)), Sy, At, Fu, L)
   rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
+  rule jsonExtSubsBy(true, _, _, _, _) => true
+  rule jsonExtSubsBy(false, Sy:Map, At:Map, Fu:Set, L:List) => jsonExtSubs(Sy, At, Fu, L)
   // JSON's test, the costly one (jsonOwnSort walks the symbols), is reached by one rule per value of
   // the cheaper tests (jsonSubAtBy, jsonSubBadBy), never as the operand of an andThenBool or
   // orElseBool: an operand they skip holding the facts (Fu, a Set) leaves its definedness an open
-  // condition of the run, a short-circuit reading (ANDSC3, the file's header). A rule not taken
+  // condition of the run, a short-circuit reading (ANDSC3, ANDSC4, the file's header). A rule not taken
   // discards nothing, so the value is (J andBool bad_J) orBool (Jk andBool bad_Jk) orBool Js as
   // before, and the walk is made only where it decides.
   rule jsonSubAt(Sy:Map, At:Map, Fu:Set, A:KoreSort)
@@ -16823,22 +16838,32 @@ module KORE-NATIVE
                 | jsonResIs(SymDecl, KoreSort)           [function, total, symbol(jsonResIs)]
                 | jsonSubOwn(Facts)                      [function, total, symbol(jsonSubOwn)]
                 | jsonOwnSubs(Map, Map, Set, List)       [function, total, symbol(jsonOwnSubs)]
+                | jsonOwnSortBy(Bool, Map, Map, KoreSort)       [function, total, symbol(jsonOwnSortBy)]    // A not above JSON, ..
+                | jsonOwnCtorsBy(Bool, Map, Map, KoreSort, List) [function, total, symbol(jsonOwnCtorsBy)]  // the head's test, ..
+                | jsonOwnSubsBy(Bool, Map, Map, Set, KoreSort, List) [function, total, symbol(jsonOwnSubsBy)]  // below JSON and no domain's sort, ..
+  // As the walks above (ANDSC4), each costly test is reached by one rule per value of the cheap one,
+  // never as an operand an andThenBool or orElseBool skips.
   rule jsonOwnSort(Sy:Map, At:Map, Fu:Set, A:KoreSort)
-    => notBool subBelow(jsonSort(jsJ), A) in Fu andThenBool jsonOwnCtors(Sy, At, A, symIds(At))
+    => jsonOwnSortBy(notBool subBelow(jsonSort(jsJ), A) in Fu, Sy, At, A)
+  rule jsonOwnSortBy(false, _, _, _) => false
+  rule jsonOwnSortBy(true, Sy:Map, At:Map, A:KoreSort) => jsonOwnCtors(Sy, At, A, symIds(At))
   rule jsonOwnCtors(_, _, _, .List) => false
   rule jsonOwnCtors(Sy:Map, At:Map, A:KoreSort, ListItem(F:KoreSymbolId) L:List)
-    => (ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A)) orElseBool jsonOwnCtors(Sy, At, A, L)
+    => jsonOwnCtorsBy(ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A), Sy, At, A, L)
     requires F in_keys(Sy)
   rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(_) L) => jsonOwnCtors(Sy, At, A, L) [owise]
+  rule jsonOwnCtorsBy(true, _, _, _, _) => true
+  rule jsonOwnCtorsBy(false, Sy:Map, At:Map, A:KoreSort, L:List) => jsonOwnCtors(Sy, At, A, L)
   rule jsonResIs(sym(_, _, R:KoreSort, _), A:KoreSort) => R ==K A
   rule jsonResIs(_, _) => false [owise]
   rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, attrIds(At))
   rule jsonOwnSubs(_, _, _, .List) => false
   rule jsonOwnSubs(Sy:Map, At:Map, Fu:Set, ListItem(N:KoreId) L:List)
-    => ((subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts)))
-        andThenBool jsonOwnSort(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)))
-       orElseBool jsonOwnSubs(Sy, At, Fu, L)
+    => jsonOwnSubsBy(subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts)),
+                     Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts), L)
   rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
+  rule jsonOwnSubsBy(false, Sy:Map, At:Map, Fu:Set, _, L:List) => jsonOwnSubs(Sy, At, Fu, L)
+  rule jsonOwnSubsBy(true, Sy:Map, At:Map, Fu:Set, A:KoreSort, L:List) => jsonOwnSort(Sy, At, Fu, A) orBool jsonOwnSubs(Sy, At, Fu, L)
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
   // not ruled; jObjNon, t834's class. jsonJoin is commutative: jOut over jNoVal over jNon over jObjNon
   // over jIn (jNon and jObjNon each give the unnamed application under their decided readings, so which
@@ -16881,9 +16906,9 @@ module KORE-NATIVE
   // Float (the comment above, t803 (5)). A text holding such a sort is unextended only by t803's
   // decided own-sort-productions (jsonSubOwn, jsonSubRead), else jsonArgsBy answers the ticket.
   rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNon
-    requires (injSym(Sy, At, G) andBool B ==K jsonSort(jsJ) andBool subBelow(A, B) in Fu andBool notBool jsonDomain(At, A)
-              andBool jsonOwnCtors(Sy, At, A, ListItem(F)))
-     andThenBool jsonOwnSort(Sy, At, Fu, A)
+    requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJ) andBool subBelow(A, B) in Fu andBool notBool jsonDomain(At, A)
+     andBool jsonOwnCtors(Sy, At, A, ListItem(F))
+     andBool jsonOwnSort(Sy, At, Fu, A)   // andBool, not andThenBool: the skipped operand would hold the facts (ANDSC4, the file's header)
   rule jsonVal(_, _) => jOut [owise]
   rule jsonValAt(_, jcNull, .KorePatterns) => jIn
   rule jsonValAt(Fa, jcObject, `kore'Patterns`(M:KorePattern, .KorePatterns)) => jsonItems(Fa, M, true)
