@@ -7132,6 +7132,9 @@ fn an_unknown_answer_leaves_the_open_region_feasible() {
 /// default mode: a strict run leaves the definedness opaque, and under its negation, which
 /// nothing refutes, the rule applies with a right-hand side that has no value, so it stops
 /// before the step at rule-blocks-with-undefined-result (moved: it split on the definedness).
+/// The definition's own equation is an axiom only without `simplification`: carrying it, it is
+/// a claim (kk:t217) at a hooked head that no row of `HOST_HOOK_DOMAINS` decides (`INT.pow` has
+/// none), withheld at every site (a8 Q51), so a strict run stops as with no equation read.
 #[test]
 fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
     let rule = go(
@@ -7147,9 +7150,10 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
             &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(7))
         )
     );
+    let claim = ceil_equation_of_pow(&condition, r#"label{}("user-pow")"#);
     let own = definition(&format!(
         "{}\n{rule}",
-        ceil_equation_of_pow(&condition, r#"label{}("user-pow")"#)
+        claim.replace("simplification{}(), ", "")
     ));
     // No reading of int-pow-negative; the end `go` wrote asks only its count (re-pinned, ruling
     // a8), while the built-in equation still stops the strict step before it, at the start.
@@ -7165,6 +7169,8 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
         ceil_equation_of_pow(&condition, &embedded_domains(3082))
     ));
     assert_stops_at_blocking(&builtin, "goI{}(V:SortInt{})");
+    let own_claim = definition(&format!("{claim}\n{rule}"));
+    assert_stops_at_blocking(&own_claim, "goI{}(V:SortInt{})");
 }
 
 /// kk:t208-int-powmod-negative: `^%Int`'s point is answered by int-pow-negative's policy at the
