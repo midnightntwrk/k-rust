@@ -1607,10 +1607,13 @@ pub struct ChainCompletion {
     pub steps: Vec<ChainStepMatch>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
     /// The readings of KCore's open parameters the path's steps took up to the last step's
-    /// state, as k-rust lists them (sorted, each once; a chain's match takes none): the
-    /// completion exists under those readings, so a hit read from it holds only where each is
-    /// decided ([`reading_decided`]). A run from an admitted start does not list the start's
-    /// readings here ([`admitted_start`]); its leaves list them.
+    /// state, and those counting the last step's state as one reached state took, as k-rust
+    /// lists them (sorted, each once; the chain's parts, each step's and `unless`'s match, take
+    /// none): the completion exists under those readings, so a hit read from it holds only where
+    /// each is decided ([`reading_decided`]). A strict run takes no count reading, and leaves a
+    /// completion whose count rests on one undecided instead of listing it. A run from an
+    /// admitted start does not list the start's readings here ([`admitted_start`]); its leaves
+    /// list them.
     pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
 }

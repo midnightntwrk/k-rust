@@ -557,13 +557,26 @@ fn compared_selected(
             Ok(None) => {}
             Err(detail) => return refused(manifest, "identity", detail),
         }
+        match calls_identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["calls"]["identity"]["sha256"] = json!(sha256),
+            Ok(None) => {}
+            Err(detail) => return refused(manifest, "identity", detail),
+        }
         declared.push(value);
     }
     // The committed answer records of the implementations that declare `answers`, read before
-    // the cache (`crate::answer_records`); a candidate's are none.
+    // the cache (`crate::answer_records`); a candidate's are none, but for an implementation
+    // whose backend calls are memoized (`super::staged`): a call record is keyed by the call's
+    // bytes, the program's none, so it serves a candidate's same call. Candidates only read them:
+    // a call with no record is made, and nothing is written.
     let (record_mode, corpus) = match subjects {
         Subjects::Corpus(mode) => (mode, true),
         Subjects::Candidates { .. } => (RecordMode::Read, false),
+    };
+    let miss = if corpus {
+        super::staged::Miss::Stop
+    } else {
+        super::staged::Miss::Live
     };
     let mut records = Records::new(
         record_mode,
@@ -576,9 +589,14 @@ fn compared_selected(
         selected
             .iter()
             .zip(&declared)
-            .filter(|_| corpus)
+            .filter(|(_, value)| corpus || value["calls"]["identity"]["sha256"].is_string())
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
     );
+    for (implementation, value) in selected.iter().zip(&declared) {
+        if let Some(identity) = value["calls"]["identity"]["sha256"].as_str() {
+            records.staged(&implementation.name, identity);
+        }
+    }
     let (mut record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
@@ -944,10 +962,35 @@ fn compared_selected(
                 // Where the implementation names its build, the answer of an earlier run of the same
                 // build on the same request (module documentation); never for an implementation
                 // measured under a host-dependent metric, whose value is each run's alone.
+                // An implementation whose backend calls are memoized (`super::staged`): its answer
+                // is derived on every compare from its recorded calls, never cached, and no
+                // reference runs under a compare of the corpus (a candidate's call with no record
+                // is made, admitted as a run made now is, and kept nowhere).
+                let staged = declaration["calls"]["identity"]["sha256"].as_str();
                 let key = declaration["identity"]["sha256"]
                     .as_str()
+                    .filter(|_| staged.is_none())
                     .filter(|_| !measures_host(manifest, declared_implementation))
                     .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
+                let mut staged_note = None;
+                let staged_answer = staged.filter(|_| pass == Pass::Judge).map(|identity| {
+                    let (source, stdout, note) = super::staged::answer(
+                        &super::staged::Stage {
+                            implementation,
+                            identity,
+                            root: &root,
+                            limit,
+                            miss,
+                        },
+                        &mut records,
+                        &runs,
+                        &program.id,
+                        &request,
+                        &request_sha256,
+                    );
+                    staged_note = note;
+                    (source, stdout)
+                });
                 // Its committed record first, then the cache, then a run.
                 let stored = key.as_ref().and_then(|key| {
                     records
@@ -958,15 +1001,20 @@ fn compared_selected(
                                 .map(|stdout| (AnswerSource::Cache, stdout))
                         })
                 });
-                let source = stored
-                    .as_ref()
-                    .map_or(AnswerSource::Run, |(source, _)| *source);
+                let source = staged_answer.as_ref().map_or_else(
+                    || {
+                        stored
+                            .as_ref()
+                            .map_or(AnswerSource::Run, |(source, _)| *source)
+                    },
+                    |(source, _)| *source,
+                );
                 out["answer_source"] = json!(source.as_str());
-                out["cached"] = json!(source != AnswerSource::Run);
+                out["cached"] = json!(matches!(source, AnswerSource::Record | AnswerSource::Cache));
                 if pass == Pass::Queue {
                     // The first pass asks for the run and judges nothing: the row is the judging
                     // pass's.
-                    if stored.is_none() {
+                    if stored.is_none() && staged.is_none() {
                         runs.queue(
                             (index, position),
                             &request_sha256,
@@ -981,9 +1029,10 @@ fn compared_selected(
                     rows.push(out);
                     continue;
                 }
-                let stdout = match stored {
-                    Some((_, stdout)) => Ok(stdout),
-                    None => runs
+                let stdout = match (staged_answer, stored) {
+                    (Some((_, stdout)), _) => stdout,
+                    (None, Some((_, stdout))) => Ok(stdout),
+                    (None, None) => runs
                         .run(
                             (index, position),
                             &request_sha256,
@@ -1274,6 +1323,16 @@ fn compared_selected(
                 // Its record, once the row has read the whole answer: a failure is never written.
                 if let (Some(key), Some(stdout)) = (&key, &readable) {
                     records.settle(&implementation.name, &program.id, key, source, stdout, &out);
+                }
+                if let Some(note) = staged_note {
+                    super::staged::settle(
+                        &mut records,
+                        &implementation.name,
+                        &program.id,
+                        note,
+                        readable.as_deref(),
+                        false,
+                    );
                 }
                 rows.push(out);
             }

@@ -625,6 +625,34 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// puts it again through `answer_either_decided` there. So a reading taken is still a reading
 /// recorded, now through either funnel, and kink's leaf check is unchanged. It is pinned beside
 /// `answer_decided`, and `record` grows to its whole (52 lines).
+///
+/// The re-pin for POLLPERF and T396UNIFY (main a9235d61b1; `answer_decided` 9c7a2440, 33 -> 34
+/// lines, `answer_in` 161a39f6, 23 -> 24, `answer_either_decided` 98047842, 37 -> 39, and
+/// `builtin::asked_once_settled` aacd4e70, 21 -> 33, each still the whole function). The three
+/// funnels each gained a call of `record_written()` at every write of a scope's record (a reading
+/// added to `used`, a provisional ask noted), and `stop` calls it with `stop_recorded()`: thread
+/// counters (POLLPERF part 2 and 3, k-rust `688a282f5f`, `66b6912cce`) that no answer reads.
+/// What each funnel takes, stops at or withholds, what it adds to `used` and what it notes on the
+/// path are unchanged, line for line. `asked_once_settled` (T396UNIFY-8, `5860390b9c`) splits its
+/// one early return into three and calls `open_point::forget_default_silent_since` where the
+/// provisional asks are dropped (no answer) or asked again (the enclosing scope would not take
+/// them): a counter of answers of `constructors-unless-equated` where it states nothing, which a
+/// hook reads to tell a value left open from one not computed. Its branches are as before: the
+/// value where nothing was met, where it gives no answer, or where `PendingReads::record` took
+/// every ask; otherwise `compute` again in the enclosing scope.
+///
+/// The counters' reader is a new route by which an attempt's trace reaches a record outside the
+/// funnels: `simplify::scan`'s sibling memo serves a kept attempt by replaying it
+/// (`SiblingTraceKept::replay`). By default (`KRUST_SIBLING_REPLAY` unset or `counters`) an
+/// attempt is kept only where its answers wrote no record (`AnswerMark::counts_since`), so a
+/// served attempt took no reading and stopped nowhere, and replaying its counters records
+/// nothing a run's result rests on. Under the opt-in `exact` the memo also keeps attempts that
+/// took readings, and serves them by inserting those readings into `used` again
+/// (`RecordWrites::replay`) and noting the path facts they noted (`path_facts::replay`), so a
+/// reading taken would still be a reading recorded; nothing in kink sets the variable. Re-derived:
+/// a reading a run's result rests on is a reading the run records, and kink's leaf check is
+/// unchanged. The memo is not pinned here (its default keeps no attempt that read), which is a
+/// choice to revisit should `exact` become k-rust's default.
 const RECORDING_PATH_PASSAGES: [passage::Passage; 9] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -637,22 +665,22 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 9] = [
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_decided(",
         opening: "fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {",
-        lines: 33,
-        digest: "5199338c3f4ba1975241e4fe769faf6ed42b2039d4c4348af632b1c18fef2989",
+        lines: 34,
+        digest: "9c7a24406f518a397c0a515bf5c5b6db31389f2af534cc4b7e41c5f926d7e89b",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
-        lines: 23,
-        digest: "072bf3b677cc6e4ab3804d8774ecbf9d6c0da47d06b361729a40a581e2ec0c34",
+        lines: 24,
+        digest: "161a39f6fed4cdd8dcecae73bfd9af0c35eded447cd49daa22c4814502cb3f6b",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_either_decided(",
         opening: "fn answer_either_decided(alternatives: &[Alternative]) -> Answer {",
-        lines: 37,
-        digest: "bee0832d79305d7abf50928d3d9f2df7930789078a848fd4fec31afb4605a70b",
+        lines: 39,
+        digest: "98047842d13493c38d601f2337782eb84693bb05c6eccd2d435a972b9880f11d",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -679,8 +707,8 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 9] = [
         file: "crates/k-rust-backend/src/builtin.rs",
         anchor: "pub(crate) fn asked_once_settled<T>(",
         opening: "/// What `compute` gives, asking the readings it rests on only where it answers (`answers`).",
-        lines: 21,
-        digest: "65020e1d408f69e07b8ff93ab35f1260021e25c2c9f15b57472102792ff747c0",
+        lines: 33,
+        digest: "aacd4e702a95db4ce571890b7793981846802738374d1effbf98888c30d4ac26",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",

@@ -2674,9 +2674,9 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `ceilFloat` (`go`) or `expFloat` (`ex`) of its argument
-/// into a cell no later rule reads, and whose second step ends the program: the application
-/// stays in the final configuration.
+/// A definition whose first step writes `precisionFloat` (`go`) or `exponentFloat` (`ex`) of its
+/// argument into a cell no later rule reads, and whose second step ends the program: the
+/// application stays in the final configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
 module WIDEEND-SYNTAX
   imports FLOAT-SYNTAX
@@ -2686,9 +2686,9 @@ module WIDEEND
   imports WIDEEND-SYNTAX
   imports DOMAINS
   imports FLOAT
-  configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => ceilFloat(X) </out>
-  rule <k> ex(X) => next() ... </k> <out> _ => expFloat(X) </out>
+  configuration <k> $PGM:Pgm </k> <out> 0 </out>
+  rule <k> go(X) => next() ... </k> <out> _ => precisionFloat(X) </out>
+  rule <k> ex(X) => next() ... </k> <out> _ => exponentFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
@@ -2752,13 +2752,15 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
     }
 }
 
-/// A `total` application the backend does not compute (`expFloat`, which has no evaluator at any
-/// format) is a defined value, so the step that writes it into `<out>` neither reads nor waits on
-/// it, and the run goes on: `next()` steps to `done()`. A final configuration holding it would
-/// read as the semantics' answer, so the run is refused at its end, after that second step,
-/// naming the hook. The control differs only in the hook: `ceilFloat(3.5p11x2)` is computed
-/// (its integer 4 lies past `p11x2`'s range, and the default `overflow-to-infinity` of
-/// rat2float-above-range gives `Infinityp11x2`), and the same two steps end with it in `<out>`.
+/// A `total` application the backend does not compute (`exponentFloat`, `FLOAT.exponent`, which
+/// takes no step at any format) is a defined value, so the step that writes it into `<out>`
+/// neither reads nor waits on it, and the run goes on: `next()` steps to `done()`. A final
+/// configuration holding it would read as the semantics' answer, so the run is refused at its
+/// end, after that second step, naming the hook. The control differs only in the hook:
+/// `precisionFloat(3.5p11x2)` is computed, `p11x2`'s precision 11, and the same two steps end
+/// with it in `<out>`. Moved: the vehicle was `expFloat`, which now gives the correctly rounded
+/// datum (a8's ruling 2026-12-02 on float-exp-sin-cos-atan-rounding's `nearest-even`), so the run
+/// ended with `Infinityp11x2` in `<out>`; the control was `ceilFloat`, at a Float cell.
 #[test]
 fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
@@ -2768,13 +2770,21 @@ fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortFloat{}}("Infinityp11x2"))"#;
+    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortInt{}}("11"))"#;
     let done = r#"inj{SortPgm{}, SortKItem{}}(Lbldone'LParRParUnds'WIDEEND-SYNTAX'Unds'Pgm{}())"#;
     assert!(stdout.contains(out) && stdout.contains(done), "{stdout}");
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "ex(3.5p11x2)");
-    assert!(!output.status.success());
+    assert!(
+        !output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("unsupported hook 'FLOAT.exp'"), "{stderr}");
+    assert!(
+        stderr.contains("unsupported hook 'FLOAT.exponent'"),
+        "{stderr}"
+    );
     assert!(
         stderr.contains("halted at depth 2"),
         "the run is refused at its end, after next() steps to done(): {stderr}"
@@ -9968,10 +9978,18 @@ endmodule
 /// equation runs and the native stack is never at risk. Moved: the run recorded the rows'
 /// `rest`, left the count unevaluated and gave `replaceAll` its equation's
 /// `replace(S, "", R, countAllOccurrences(S, ""))` (cause: the owner's ruling, relayed by a8
-/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). A value the
-/// definition gives by its own equation is that value (`given`: `substrString` with reversed
-/// indices, which the hook's documentation leaves open). A non-empty needle is counted and
-/// replaced. `s` and `i` hide the constants from the constant folder.
+/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). `substrString`
+/// with reversed indices (`given`) is `""`, the value the registry row substr-start-after-end
+/// decides. A non-empty needle is counted and replaced. `s` and `i` hide the constants from the
+/// constant folder.
+///
+/// Moved: `given` was a value the definition gives by its own equation, `substrString(_, I, J)
+/// => "" requires J <Int I`, written in the same text. That equation is at a symbol hooked to
+/// `STRING.substr`, which the critical-pair check has no written meaning for, so it is a sentence
+/// of the text that could leave it no model and that krust does not decide, and every run over
+/// the text is refused, exit 6 (cause: NMREFUSE-KRUN, a8's rule of 2026-12-02, kk:t340-hook-eq-values
+/// ruling (6): a theory with no model has no final configuration). The text with the equation is
+/// now pinned refused, beside this text, which differs only in the equation and runs.
 #[test]
 fn krun_takes_krusts_picks_at_an_empty_needle() {
     const SOURCE: &str = r#"
@@ -9985,7 +10003,6 @@ module NEEDLE
   rule s(S) => S
   syntax Int ::= i(Int) [function, total]
   rule i(I) => I
-  rule substrString(_, I, J) => "" requires J <Int I
   rule <k> count => r(countAllOccurrences(s("ab"), s(""))) </k>
   rule <k> replace => r(replaceAll(s("ab"), s(""), s("x"))) </k>
   rule <k> given => r(substrString(s("abc"), i(2), i(1))) </k>
@@ -10074,6 +10091,47 @@ endmodule
         stdout.contains(r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("6"))"#),
         "nonempty: {stdout}"
     );
+    // The same text with the definition's own equation at `substrString`: no run over it
+    // reports a final state, whatever its program, `given` included, which the text without the
+    // equation answered above.
+    fs::write(
+        &definition,
+        SOURCE.replace(
+            "  rule <k> count =>",
+            "  rule substrString(_, I, J) => \"\" requires J <Int I\n  rule <k> count =>",
+        ),
+    )
+    .unwrap();
+    for program in ["given", "nonempty"] {
+        let input = root.join(format!("{program}.needle"));
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                "--main-module",
+                "NEEDLE",
+                "--syntax-module",
+                "NEEDLE",
+                "--sort",
+                "Pgm",
+                input.to_str().unwrap(),
+                "--depth",
+                "10",
+            ])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(6), "{program}: {stdout}{stderr}");
+        assert!(stdout.trim().is_empty(), "{program}: {stdout}");
+        assert!(
+            stderr.contains("error: undecided text:")
+                && stderr.contains("(KK-KRUST-L3-HOOK-SENTENCE)")
+                && stderr.contains("hooked STRING.substr (hook-unmodelled)"),
+            "{program}: {stderr}"
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -10394,7 +10452,8 @@ fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_mov
 }
 
 /// An application on constructor-like arguments of a `total` hook this backend has no evaluator
-/// for (`expFloat`) has a value the backend does not compute. Term simplification leaves it
+/// for (`exponentFloat`; moved from `expFloat`, which now has one, see [`NO_EVALUATOR`]) has a
+/// value the backend does not compute. Term simplification leaves it
 /// unevaluated with a warning, so a run whose result does not depend on it ends with that result
 /// (`false andBool B` is `false`, a discarded `#if` branch is discarded), while a run that would
 /// decide a condition over it, or end on a configuration holding it, halts with the
@@ -10448,14 +10507,14 @@ fn krun_refuses_an_application_without_an_evaluator_only_where_a_run_needs_it() 
         assert!(stdout.contains(value), "{program}: {stdout}");
         // The operand a decided `#if` discards (`branch`) is never evaluated.
         assert_eq!(
-            stderr.contains("hook FLOAT.exp was left unevaluated"),
+            stderr.contains("hook FLOAT.exponent was left unevaluated"),
             program == "unused",
             "{program}: {stderr}"
         );
     }
     for (program, hook) in [
-        ("used", "FLOAT.exp"),
-        ("decide", "FLOAT.exp"),
+        ("used", "FLOAT.exponent"),
+        ("decide", "FLOAT.exponent"),
         ("partial", "FLOAT.log"),
     ] {
         let (success, stdout, stderr) = run(program);
@@ -18583,8 +18642,7 @@ endmodule
 /// configure step's `readings` passed along unchanged: a default-mode run records them on its
 /// result, a strict one stops at the start at open(start-counter), the same start without them
 /// runs as written and records none of them (a default run records the pair of the count of the
-/// end its rule wrote, and a strict one aborts there, at constructor-term-value-count,
-/// [`END_COUNT_HALT`]), and a pair naming no registry parameter is refused as invalid params
+/// end its rule wrote, and a strict one aborts there, open at the pair, [`END_COUNT_HALT`]), and a pair naming no registry parameter is refused as invalid params
 /// before the run, naming it.
 #[test]
 fn kore_rpc_executes_a_configured_start_under_the_readings_it_rests_on() {
@@ -18693,8 +18751,16 @@ endmodule
     );
     let response = execute(4, serde_json::json!({ "reading-mode": "strict" }));
     assert_eq!(response["result"]["reason"], "aborted", "{response:#}");
+    assert!(
+        response["result"].get("open-point").is_none(),
+        "{response:#}"
+    );
     assert_eq!(
-        response["result"]["open-point"], "constructor-term-value-count",
+        response["result"]["open-points"],
+        serde_json::json!([
+            "functional-attribute-meaning",
+            "constructor-term-value-count"
+        ]),
         "{response:#}"
     );
     assert!(response["result"].get("readings").is_none(), "{response:#}");
@@ -20856,7 +20922,14 @@ fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> b
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
 /// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
-/// the reading `is-value` of `anywhere-production-value`, the one reading, which warns nothing.
+/// the reading `is-value` of `anywhere-production-value`; that no step applies at it, its first
+/// argument `b` a constructor where the rule's left side has a `seq` term, rests on the reading
+/// `congruence-apart` of kk:t818-kore-anywhere-apart (its scope (7): the anywhere symbol `seq`
+/// and the sort's constructors, under an anywhere equation with no requires built from them and
+/// variables). Both are their parameters' defaults, decided readings, which warn nothing. Moved:
+/// the run took `is-value` alone, while the frontend's `function{}()` beside
+/// `value-production{}()` put `seq` out of t818's scope as a function (cause: T396FIX, a8
+/// decision A, 2026-12-03: such a symbol is no function in t818's scope).
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -20874,8 +20947,17 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
             "{expression}: {stderr}"
         );
         assert!(
-            takes_only_the_anywhere_value_reading(&stderr, &readings),
-            "{expression}: {stderr} {readings:?}"
+            !stderr.lines().any(|line| line.starts_with("warning:")),
+            "{expression}: {stderr}"
+        );
+        assert_eq!(
+            readings,
+            [
+                ANYWHERE_VALUE_READING,
+                "kore-anywhere-apart=congruence-apart",
+                START_COUNTER_READING
+            ],
+            "{expression}: {stderr}"
         );
     }
 }
@@ -27488,9 +27570,15 @@ const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-
 /// selects: the step is taken and the state kept, but the claim that it is reached rests on the
 /// term's count, which a strict run takes no reading of (ruling a8, 2026-12-02 ~09:20: the
 /// catalogue ends change, the answer form stays; the strict end at a rule-written, t400-selected
-/// constructor is the stop at constructor-term-value-count, end site C1).
-const END_COUNT_HALT: &str = "is claimed reached only by reading constructor-term-value-count, \
-                              taking no reading of it";
+/// constructor is the stop at constructor-term-value-count, end site C1). A kompiled constructor
+/// is written `functional{}()` too, so its at most one value holds under either of t400's
+/// `one-value` and t397's `functional-axiom` ([`FUNCTIONAL_AXIOM_READING`]): the strict stop is
+/// open at the pair together, and a grant of either reading claims the end (ruling a8,
+/// 2026-12-02: strict open {t397, t400} at a functional selected constructor, the pair at every
+/// site).
+const END_COUNT_HALT: &str = "is claimed reached only by reading each of \
+                              functional-attribute-meaning, constructor-term-value-count \
+                              together";
 
 /// krun's grant of t400's `one-value`: a strict run so granted reads it at an end its rule
 /// wrote, and claims the end, as a default run does.

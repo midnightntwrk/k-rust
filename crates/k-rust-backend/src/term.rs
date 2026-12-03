@@ -883,6 +883,58 @@ pub struct SymbolAttributes {
     /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
     /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
     pub(crate) anywhere_roots: AnywhereRoots,
+    /// Where [`Self::anywhere_roots`] is a bounded class, the source sorts `S'` at which an
+    /// injection `inj{S', S}(x)` is apart from every term of the class under
+    /// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7), k-rust-a8's ruling of
+    /// 2026-12-03, Q3): those at which kk:t401-inj-ctor-distinct's argument holds of every member
+    /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
+    /// Empty for every other symbol, and until the definition's axioms are read.
+    pub(crate) class_apart_from_injections: Arc<ClassApartness>,
+}
+
+/// The source sorts at which an injection is apart from every term of a bounded class of
+/// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
+/// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
+/// and what the members' values rest on.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ClassApartness {
+    /// The sources at which kk:t401-inj-ctor-distinct's argument holds of every member, the
+    /// member's `anywhere{}()` set aside.
+    pub(crate) sources: BTreeSet<Sort>,
+    /// t401's reason (2) asks that a member's term at arguments that have values have one. The
+    /// readings that give some member that value where no written sentence states it
+    /// ([`ValueReadings`]); the apartness rests on them beside `congruence-apart`.
+    pub(crate) readings: ValueReadings,
+}
+
+/// The readings a value of an anywhere class member rests on where no written sentence states
+/// it (no functional axiom, kk:t818 (4); no constructor; no total function), for t401's reason
+/// (2) in [`ClassApartness`] (k-rust-a8's rulings of 2026-12-03, Q3 and Q2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ValueReadings {
+    /// A `value-production` head: kk:t491-anywhere-production-value's `is-value` gives the value.
+    pub(crate) production_value: bool,
+    /// A head whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
+    /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
+    pub(crate) functional_axiom: bool,
+}
+
+impl ValueReadings {
+    /// No reading: every member's value is stated by a written sentence.
+    #[must_use]
+    pub(crate) fn is_empty(self) -> bool {
+        !self.production_value && !self.functional_axiom
+    }
+
+    /// The readings either rests on.
+    #[must_use]
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            production_value: self.production_value || other.production_value,
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+        }
+    }
 }
 
 /// Where a symbol stands among the roots of the sides of the definition's equations that carry
@@ -1002,6 +1054,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             anywhere_equated: false,
             written_function: declared_function,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 }
@@ -1045,6 +1098,7 @@ impl SymbolAttributes {
             anywhere_equated: false,
             written_function: false,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 
@@ -1842,6 +1896,8 @@ impl SymbolAttributes {
             written_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_roots: _,
+            // Read with `anywhere_roots` and kk:t401's scope test, not declared by this symbol.
+            class_apart_from_injections: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -8205,7 +8261,10 @@ mod tests {
             // run stops at the pair's.
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!crate::definedness::terms_apart_read(None, &left, &right));
-            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into())
+            );
         }
     }
 

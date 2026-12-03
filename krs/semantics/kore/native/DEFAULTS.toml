@@ -721,6 +721,19 @@ parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
 
+# FLOATSUP (kore.k, FLOATREST, fExpoAt): exponentFloat at a subnormal datum, nonzero and finite with
+# its leading bit below emin, is the exponent the representation 0.f x 2^emin records, emin =
+# 2 - 2^(M-1) (-1022 at binary64, -126 at binary32), at every format (rule
+# t825-exponent-subnormal-emin). Alternatives: field, t825-field-taken (0, the all-zeros code), and
+# exponent-leading-bit, t825-exponent-leading-bit-taken (floor(log2 |F|)), each a one-site flip of
+# that rule, both killed by value by native/controls/c4432-floatsup-t825-exponent-subnormal ({c(0)}
+# and {c(-1074)} against {c(-1022)}).
+[[default]]
+entry = "kk:t825-float-exponent-subnormal"
+parameter = "float-exponent-subnormal"
+reading = "kk:t825-float-exponent-subnormal#exponent-emin"
+labels = ["KORE-NATIVE.t825-exponent-subnormal-emin"]
+
 # T797REST (kore.k, FLOATREST, fFmtHexAt): Float2String at "%Ra" and "%RA" of a nonzero number (a
 # power of two at T797REST, every nonzero number since KDFLOATFMT, under t472's decided
 # own-precision; c2076 at 1.5 and -0.75) is one string, its leading hexadecimal digit each
@@ -881,15 +894,77 @@ labels = ["KORE-NATIVE.t837-arith-nan-propagates", "KORE-NATIVE.t837-pow-nan-pro
 # DEFCITE (kore.k, FLOATNAN3, fGapNan): %Float at a NaN literal beside a datum of its format is a NaN
 # of the operands' format whose datum no sentence names (hNaNAny; rule t809-nan-operand-nan). Two
 # formats are t145's. Alternative: nan-operand-no-value, t809-nan-operand-nan-operand-no-value-taken,
-# killed by native/controls/c3934-floatnan3-rem-nan-operand. t809's other four points
-# (zero-result-sign, zero-divisor, infinite-dividend, infinite-divisor) have no rule yet: kore.k
-# answers a ticket there (fGapBy), so no row cites them.
+# killed by native/controls/c3934-floatnan3-rem-nan-operand. t809's other four points: the rows
+# below (FLOATSUP4).
 [[default]]
 entry = "kk:t809-float-rem-special-operands"
 parameter = "float-rem-nan-operand"
 point = "nan-operand"
 reading = "kk:t809-float-rem-special-operands/nan-operand#nan-operand-nan"
 labels = ["KORE-NATIVE.t809-nan-operand-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap and fRemZero): %Float at two finite data of one format, the
+# divisor nonzero, whose quotient is an integer (decided in K, fRemExact) is the zero of the
+# dividend's sign, with no host call (rule t809-zero-result-dividend-sign). Alternative:
+# positive-zero, t809-zero-result-sign-positive-zero-taken, killer
+# native/controls/c4550-floatsup4-t809-rem-zero-result-negative ({c(0.0p53x11)} against {c(-0.0p53x11)}).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-zero-result-sign"
+point = "zero-result-sign"
+reading = "kk:t809-float-rem-special-operands/zero-result-sign#dividend-sign"
+labels = ["KORE-NATIVE.t809-zero-result-dividend-sign"]
+
+# FLOATSUP4 (kore.k, section 15, fRemZd): %Float at a finite dividend and a zero divisor of one
+# format, 0.0 %Float 0.0 included, is a NaN of the format whose datum no sentence names (hNaNAny;
+# rule t809-zero-divisor-nan). Alternative: zero-divisor-no-value, t809-zero-divisor-zero-divisor-no-value-taken,
+# killers native/controls/c4521-floatsup4-t809-rem-zero-by-zero and c1566-float-rem-zero-divisor ({}
+# against the unnamed NaN).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-zero-divisor"
+point = "zero-divisor"
+reading = "kk:t809-float-rem-special-operands/zero-divisor#zero-divisor-nan"
+labels = ["KORE-NATIVE.t809-zero-divisor-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap): under t144's decided ends, %Float at a token Infinity as the
+# dividend beside a number or a token of its format is a NaN of the format whose datum no sentence
+# names (hNaNAny; rule t809-infinite-dividend-nan). Alternative: infinite-dividend-no-value,
+# t809-infinite-dividend-infinite-dividend-no-value-taken, killer
+# native/controls/c4522-floatsup4-t809-rem-infinite-dividend ({} against the unnamed NaN).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-infinite-dividend"
+point = "infinite-dividend"
+reading = "kk:t809-float-rem-special-operands/infinite-dividend#infinite-dividend-nan"
+labels = ["KORE-NATIVE.t809-infinite-dividend-nan"]
+
+# FLOATSUP4 (kore.k, section 15, fGap): under t144's decided ends, %Float at a finite dividend and a
+# token Infinity of its format as the divisor is the dividend itself (rule
+# t809-infinite-divisor-dividend). Alternative: infinite-divisor-no-value,
+# t809-infinite-divisor-infinite-divisor-no-value-taken, killer
+# native/controls/c4523-floatsup4-t809-rem-infinite-divisor ({} against {c(-5.0p53x11)}).
+[[default]]
+entry = "kk:t809-float-rem-special-operands"
+parameter = "float-rem-infinite-divisor"
+point = "infinite-divisor"
+reading = "kk:t809-float-rem-special-operands/infinite-divisor#infinite-divisor-dividend"
+labels = ["KORE-NATIVE.t809-infinite-divisor-dividend"]
+
+# FLOATSUP4 (kore.k, section 15, fAboveRange): #Rat2Float at a format the host computes and a
+# rational at or above the overflow threshold in magnitude (fR2fAt, fOverQ), and ceilFloat at a
+# positive or floorFloat at a negative float whose integer lies past MAX (fRndOvf; formats whose MAX
+# is no integer, as p11x2), are the infinity of the value's sign, written in K with no host call
+# (rule t537-above-range-overflow-to-infinity). Alternative: nearest-finite,
+# t537-above-range-nearest-finite-taken (MAX of the sign), killers
+# native/controls/c4524-floatsup4-t537-rat2float-above-range and
+# c4525-floatsup4-t537-integral-above-range.
+[[default]]
+entry = "kk:t537-rat2float-nearest"
+parameter = "rat2float-above-range"
+point = "above-range"
+reading = "kk:t537-rat2float-nearest/above-range#overflow-to-infinity"
+labels = ["KORE-NATIVE.t537-above-range-overflow-to-infinity"]
 
 # KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
 # an exact zero sum or difference is the negative zero where both addends are negative zeros
@@ -1307,7 +1382,17 @@ labels = ["KORE-NATIVE.t186-replace-empty-description"]
 # t197-distinct-taken (c380-ovl-covered-lower); as-written, t197-as-written-taken (c380). The row
 # overload-covered-arguments is KCore's registry row (kcore/open-points.toml, decided, default
 # overload-equal, no point), which this row states as it is.
-# kk:t407-overload-uncovered's policy row follows: both its picks hold this restriction.
+# Scope (T197WRITTEN, k-rust-a8's ruling 3 of 2026-12-04; KCore's q-ovlscope rescope of the row):
+# the reading bears only on texts where no written sentence states the members apart at covered
+# arguments (the no-confusion attribute-implied, the K source's convention). Where kore.txt:78's
+# no-confusion is written beside the overload axiom, the two labels' rules are never reached: the
+# whole text is decided first (kore.k section 3b, rule [t197-written-no-confusion-holds], nomodel
+# under kk:t836-written-facts-no-denotation (f) where P's one-value sentence is written, else the
+# ticket KK-WHOLETEXT-OVL-NOCONF), killer of the narrowing c4514-t330fix2-t197-written-noconf-nomodel
+# (mutation t197written-narrowing-restored). c380 writes :78, so it no longer kills the two
+# alternatives above; its twin without :78, c4531-t197written-twin-covered-lower (T197WRITTEN2), reaches
+# them again (c641's, c4532-t197written-twin-covered-down, the down rule), the recorded kills standing.
+# kk:t407-overload-uncovered's policy row follows: both its picks hold this restriction, in the same scope.
 [[default]]
 entry = "kk:t197-overload-ctor"
 parameter = "overload-covered-arguments"
@@ -1326,8 +1411,11 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # not meet-closed, t407-overload-equal-taken-unclosed (c640-ovl-not-meet-closed);
 # as-written, t407-as-written-taken (c381); distinct, t407-distinct-taken (c380-ovl-covered-lower,
 # c641-ovl-covered-down); the test dropped, t407-meet-test-dropped (c640).
+# Scope (T197WRITTEN): as the row above, only where the members' no-confusion is not written; c381,
+# c380 and c641 write it and end nomodel since T197WRITTEN, so overload-equal's control below is
+# c381's twin without kore.txt:78, c4533-t197written-twin-uncovered (T197WRITTEN2).
 # Controls, by each family's meets (read in each control's end argument):
-#   c381: {sumEE, sumEI}, two members, the meet sumEI's own, meet-closed;
+#   c4533: {sumEE, sumEI}, two members, the meet sumEI's own, meet-closed;
 #   c640, c113: Q, L and R with no member at the meet of L's and R's argument sorts.
 [[default]]
 entry = "kk:t407-overload-uncovered"
@@ -1336,7 +1424,7 @@ policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
 labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered"]
 [default.controls]
-overload-equal = ["c381-ovl-uncovered-ticket"]
+overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
 
 # KDOVERLOAD (kore.k section 3b, ovlFnAxiom and rule [t330-overload-equal]; section 6, rule

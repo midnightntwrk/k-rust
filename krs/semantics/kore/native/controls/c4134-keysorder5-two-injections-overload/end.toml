@@ -5,47 +5,33 @@
 # kore-k.toml beside it from this file.
 module = "C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD"
 argument = '''
-The text: c380-ovl-covered-lower's, with a second symbol inj2{From, To}(From) : To declared with
-sortInjection{}() before inj, and the rewrite axiom's left side writing the injection: r =
-sumEE(X, inj(Y)) => c. kk:t197-overload-ctor's family at sorts SortE{} and SortV{} below it
-(inj{SortV{}, SortE{}}, the subsort axiom): sumEE at (SortE, SortE), kompile's spelling of the
-general production (anywhere, functional, injective, no constructor{}()), and sumEI at (SortE,
-SortV), its more specific overload (constructor, functional, injective); the constants a and c of
-SortE and v of SortV, each one element; a and c apart, sumEE and c apart; t197's two written
-sentences, the no-confusion of sumEE and sumEI at all arguments (its kore.txt:78) and the overload
-axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) with symbol-overload{}(sumEE(), sumEI()) (its kore.txt:90).
-inj2 occurs in no sentence. The start is sumEI(a, v).
-The point. As at c380: KCore's registry decides kk:t407-overload-uncovered (policy
-meet-closed-family) and kk:t197-overload-ctor (overload-equal at covered arguments); this two-member
-family is meet-closed, the start is at covered arguments, and the pick is overload-equal. By the
-overload axiom as written, sumEI(a, v) is the element sumEE(a, inj(v)), with inj, the symbol the
-axiom itself writes; the written kore.txt:78 sentence is false there under the restriction. inj2 is
-a declared symbol of no sentence: nothing equates its terms with inj's, and nothing read here needs
-it.
-The end. r's left side sumEE(X, inj(Y)) holds that element at X = a, Y = v: r applies, and the
-successor is c, one element. c is apart from sumEE (written), so r does not apply to it, and the end
-is the finals {c}. Under kk:t197-overload-ctor#distinct sumEI(a, v) is apart from every sumEE term
-and the end is {sumEI(a, v)}; under as-written the theory has no model at that pair. So the strict
-end is open on both entries, and the default end {c} follows from the registry's decided readings,
-as at c380.
-kk:t841-several-sort-injections (e5, 2026-12-01) is this text, and its [ruling] (7) states this end:
-the run reads only written sentences of inj, and neither of t841's unstated points (3) and (4) bears
-on it; the strict end is open on kk:t197-overload-ctor and kk:t407-overload-uncovered, as at c380,
-and the default end {c}.
-What kore.k reaches. Since KEYSORDER6 kore.k reads the overload pair through the injection its
-overload axiom writes (t841 [ruling] (2); section 3b, ovlInjOf, rule
-[t841-overload-axiom-injection]): ovlUp writes the start as sumEE(a, inj(v)), r's left side matches it,
-and the end is {c}, with no expectation waiver. Under KEYSORDER5 kore.k read an injection symbol only
-where the text declares exactly one and answered KK-WAVE0-S2-SEVERAL-INJECTIONS here (mutation
-t841-several-injections-ticket-taken; a ticket, no kill). Before KEYSORDER5 it took the injection
-keys_list(At) met first, an order no entry fixes: with inj it answered {c} (kore.k at a0f0827c7a,
-krust 48414cea98, measured); with inj2 it would write sumEE(a, inj2(v)), which r's inj(Y) does not
-match by any fact kore.k reads.
+The text (a bare :N is a line of c4134-keysorder5-two-injections-overload.kore): kk:t197-overload-ctor's family at sorts SortE{} and
+SortV{} below it (inj{SortV{}, SortE{}} and its subsort axiom): sumEE at (SortE, SortE), kompile's
+spelling of the general production, and sumEI at (SortE, SortV), its more specific overload. Among
+its sentences: sumEI's one-value sentence at every argument (:20, kore.txt:80's form), the
+no-confusion of sumEE and sumEI at all arguments (:25, kore.txt:78's form), and the overload axiom
+sumEE(K0, inj(K1)) = sumEI(K0, K1) carrying symbol-overload{}(sumEE(), sumEI()) (:27, kore.txt:90's
+form). Two symbols carry sortInjection{}(), inj2 before inj, and the overload axiom writes inj; the start is sumEI(a, v), and the one rewrite axiom r = sumEE(X, inj(Y)) => c (:29).
+Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-04): no reading of an attribute or convention removes or narrows a written sentence. The theory
+has no model:
+- Every carrier is non-empty; take e of SortE and i of SortV. :20 at K0 = e, K1 = i makes sumEI(e, i)
+  one element, so not empty.
+- :27 at K0 = e, K1 = i makes sumEE(e, inj(i)) the same set as sumEI(e, i), so not empty.
+- :25 at X0 = e, X1 each element of inj(i), Y0 = e, Y1 = i makes sumEE(e, inj(i)) share no element
+  with sumEI(e, i).
+- A set that is not empty shares an element with itself: no interpretation satisfies the three.
+So the run ends at no model before any step, whatever the start and the rules, named by the entry
+whose clause states it: kk:t836-written-facts-no-denotation, clause (f) (written sentences making two
+applications one set, :27; a written sentence making them share no element, :25; a written one-value
+sentence giving one of them an element, :20).
+No open point bears.
+- kk:t197-overload-ctor and kk:t407-overload-uncovered (parameters overload-covered-arguments,
+  overload-uncovered-arguments) are scoped to texts where no written sentence states the members apart
+  at covered arguments (a8 2026-12-03, e5-ovlscope); :25 is written, so neither bears. Until T197WRITTEN this end was the default end {c} under the narrowing.
+- kk:t397-functional-attribute-alone: sumEI's element rests on the written sentence :20, not on
+  functional{}() alone. kk:t841-several-sort-injections: the argument uses only the injection the overload axiom writes, at its own elements; inj2 does not enter it.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
-
-[default_end]
-finals = ["Lblc{}()"]
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
+nomodel = ["kk:t836-written-facts-no-denotation"]

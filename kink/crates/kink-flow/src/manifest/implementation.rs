@@ -62,6 +62,14 @@ pub struct ImplementationSection {
     /// `compare` for every answer that has none; `None`: no record is read or written. Decoding
     /// requires `identity`, since a record is keyed by the build's digest.
     pub answers: Option<String>,
+    /// `calls = { identity = { .. } }`: the implementation's backend calls are memoized
+    /// (`crate::compare::staged`): its command states each call it would make, and kink serves it
+    /// from its record, keyed by the call's bytes, its session's bytes, the session's earlier
+    /// requests and this identity (the run-side code and the toolchain's pin), or has it made
+    /// under `compare --fill` (or, kept nowhere, for a candidate). `None`: the
+    /// command answers by itself, as it always did. Decoding requires `answers`, where the call
+    /// records are kept.
+    pub calls: Option<CallsSection>,
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
     pub time_ms: Option<u64>,
@@ -109,6 +117,21 @@ impl DifferenceSection {
             "reason": self.reason,
             "ticket": self.ticket,
         })
+    }
+}
+
+/// `calls` ([`ImplementationSection::calls`]): the identity of what shapes each backend call
+/// besides its own bytes and its session's (the run-side code and the reference toolchain's pin).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CallsSection {
+    pub identity: IdentitySection,
+}
+
+impl CallsSection {
+    /// The section as documents name it: `{identity}`.
+    #[must_use]
+    pub fn value(&self) -> serde_json::Value {
+        serde_json::json!({"identity": self.identity.value()})
     }
 }
 
@@ -228,6 +251,10 @@ impl ImplementationSection {
         // Absent where undeclared, so a declaration without it has the value it had.
         if let Some(memory_mb) = self.memory_mb {
             value["memory_mb"] = serde_json::json!(memory_mb);
+        }
+        // Absent where undeclared, so an implementation without stages has the value it had.
+        if let Some(calls) = &self.calls {
+            value["calls"] = calls.value();
         }
         if !self.differences.is_empty() {
             value["waivers"] = self
@@ -408,6 +435,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             "time_ms",
             "memory_mb",
             "views",
+            "calls",
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
@@ -423,25 +451,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
     if !entry.contains_key("command") {
         return Err(missing(&command_key));
     }
-    let command = match entry.get("command") {
-        Some(Value::Array(words)) if !words.is_empty() => words
-            .iter()
-            .enumerate()
-            .map(|(index, word)| match word {
-                Value::String(word) if !word.is_empty() => Ok(word.clone()),
-                _ => Err(ManifestError::new(
-                    format!("{command_key}[{index}]"),
-                    "expected a nonempty string, one word of the command",
-                )),
-            })
-            .collect::<Result<Vec<_>, _>>()?,
-        _ => {
-            return Err(ManifestError::new(
-                command_key,
-                "expected a nonempty array of strings: the executable, then its arguments",
-            ));
-        }
-    };
+    let command = command_words(entry.get("command"), &command_key)?;
     let given = match required_string(entry, prefix, "given")?.as_str() {
         "start" => Given::Start,
         "inputs" => Given::Inputs,
@@ -458,31 +468,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
     let omits = names(entry, prefix, "omits", "cell names")?;
     let identity = match entry.get("identity") {
         None => None,
-        Some(value) => {
-            let key = join(prefix, "identity");
-            let identity = table(value, &key)?;
-            known_keys(identity, &key, &["file", "files", "env"])?;
-            let env = identity_env(identity, &key)?;
-            let files = if identity.contains_key("files") {
-                if identity.contains_key("file") {
-                    return Err(ManifestError::new(
-                        key,
-                        "names the build by `file` or by `files`, not both",
-                    ));
-                }
-                let files = names(identity, &key, "files", "files")?;
-                if files.is_empty() {
-                    return Err(ManifestError::new(
-                        join(&key, "files"),
-                        "names no file: the build is named by the files listed",
-                    ));
-                }
-                IdentityFiles::Files(files)
-            } else {
-                IdentityFiles::File(required_string(identity, &key, "file")?)
-            };
-            Some(IdentitySection { files, env })
-        }
+        Some(value) => Some(identity_section(value, &join(prefix, "identity"))?),
     };
     let answers = optional_string(entry, prefix, "answers")?;
     if let Some(answers) = &answers {
@@ -568,6 +554,16 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         }
         views.push(view);
     }
+    let calls = match entry.get("calls") {
+        None => None,
+        Some(value) => Some(calls_section(value, &join(prefix, "calls"))?),
+    };
+    if calls.is_some() && answers.is_none() {
+        return Err(ManifestError::new(
+            join(prefix, "calls"),
+            "memoized calls are kept as records: declare `answers` beside `calls`",
+        ));
+    }
     Ok(ImplementationSection {
         name,
         command,
@@ -575,11 +571,73 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         omits,
         identity,
         answers,
+        calls,
         time_ms,
         memory_mb,
         views,
         differences: Vec::new(),
     })
+}
+
+/// An `identity` table ([`IdentitySection`]) at `key`.
+fn identity_section(value: &Value, key: &str) -> Result<IdentitySection, ManifestError> {
+    let key = key.to_owned();
+    let identity = table(value, &key)?;
+    known_keys(identity, &key, &["file", "files", "env"])?;
+    let env = identity_env(identity, &key)?;
+    let files = if identity.contains_key("files") {
+        if identity.contains_key("file") {
+            return Err(ManifestError::new(
+                key,
+                "names the build by `file` or by `files`, not both",
+            ));
+        }
+        let files = names(identity, &key, "files", "files")?;
+        if files.is_empty() {
+            return Err(ManifestError::new(
+                join(&key, "files"),
+                "names no file: the build is named by the files listed",
+            ));
+        }
+        IdentityFiles::Files(files)
+    } else {
+        IdentityFiles::File(required_string(identity, &key, "file")?)
+    };
+    Ok(IdentitySection { files, env })
+}
+
+/// A command's argv at `key`: a nonempty array of nonempty strings.
+fn command_words(words: Option<&Value>, key: &str) -> Result<Vec<String>, ManifestError> {
+    Ok(match words {
+        Some(Value::Array(words)) if !words.is_empty() => words
+            .iter()
+            .enumerate()
+            .map(|(index, word)| match word {
+                Value::String(word) if !word.is_empty() => Ok(word.clone()),
+                _ => Err(ManifestError::new(
+                    format!("{key}[{index}]"),
+                    "expected a nonempty string, one word of the command",
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => {
+            return Err(ManifestError::new(
+                key,
+                "expected a nonempty array of strings: the executable, then its arguments",
+            ));
+        }
+    })
+}
+
+/// `calls` at `key` ([`CallsSection`]): its `identity`, required.
+fn calls_section(value: &Value, key: &str) -> Result<CallsSection, ManifestError> {
+    let section = table(value, key)?;
+    known_keys(section, key, &["identity"])?;
+    let identity = match section.get("identity") {
+        None => return Err(missing(&join(key, "identity"))),
+        Some(value) => identity_section(value, &join(key, "identity"))?,
+    };
+    Ok(CallsSection { identity })
 }
 
 /// `identity.env`: the variables, as [`IdentitySection::env`] reads them; empty when absent. A

@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4524-floatsup4-t537-rat2float-above-range (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4524-FLOATSUP4-T537-RAT2FLOAT-ABOVE-RANGE"
+argument = '''
+The text, as c1311-float-rat2float-overflow's with c of two arguments: go => c(r2f(2^128, 1, 24, 8),
+r2f(2^128, -1, 24, 8)), the integers \dv's of N, 2^128 written in full. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. Rat2Float's equations give the hook its value at the rational's numerator, denominator and
+the format's fields (rat.md:227-228), and kk:t827-rat2float-nonpositive-denominator (settled) reads a
+pair at every nonzero denominator as their quotient, so the rationals are 2^128 and -2^128 at binary32
+(24, 8). Their magnitude is past binary32's threshold, MAX plus half a unit in its last place,
+2^128 - 2^103: kk:t537-rat2float-nearest's point above-range, readings overflow-to-infinity (the
+infinity of the rational's sign) and nearest-finite (MAX of its sign), decided overflow-to-infinity
+(registry parameter rat2float-above-range). c is a constructor, go's rule has no requires and c-terms
+are no left side, so the one successor is final (kk:t06-final-configuration).
+The end per reading: under overflow-to-infinity {c(Infinityp24x8, -Infinityp24x8)}; under
+nearest-finite {c(340282346638528859811704183484516925440.0p24x8,
+-340282346638528859811704183484516925440.0p24x8)}. The strict end is open on t537.
+What kore.k answers: rule t537-above-range-overflow-to-infinity (FLOATSUP4), with no host call.
+What this control tells. Under t537-above-range-nearest-finite-taken kore.k gives MAX and -MAX,
+other values, so the control kills it by value; the second argument tells a reader that takes the
+sign from the numerator alone.
+'''
+
+[[end]]
+open = "kk:t537-rat2float-nearest"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"), \dv{SortF{}}("-Infinityp24x8"))']
+defaults = { rat2float-above-range = "overflow-to-infinity" }
