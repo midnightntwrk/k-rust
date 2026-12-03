@@ -46,7 +46,10 @@
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
-//! so under every reading: the answer is then `nomodel` naming the entry, in both modes.
+//! so under every reading: the answer is then `nomodel` naming the entry, in both modes. The
+//! routes whose answer presumes a model (a run's or a search's finals, an implication's
+//! countermodel, a predicate's model, a claim's counterexample) answer "no model" by such a
+//! sentence before they refuse at one not decided (`backend::execution::TextAnswer`).
 //!
 //! - A hook's own equation whose pair with the hook's written meaning reaches two values the
 //!   backend proves different at an instance where both equations surely apply (entry
@@ -233,8 +236,9 @@ impl TextSentences {
 
 /// Every sentence of the theory of `module` in `definition`, as `loaded` reads it, that could
 /// leave the text no model and that krust does not show true (module documentation), in form
-/// order: the detector. A sentence found here may still be one [`read_sentences`] decides false;
-/// a route that answers no `nomodel` refuses on every sentence found.
+/// order: the detector. A sentence found here may still be one [`read_sentences`] decides false,
+/// which the routes that answer read apart (`backend::execution::TextAnswer`); this list measures
+/// the forms found.
 #[must_use]
 pub fn undecided_sentences(
     definition: &Definition,
