@@ -710,11 +710,13 @@ mod jobs {
 
     /// `run --baselines-only` keeps no live baseline run past its row (`results::StoredRuns`):
     /// serial and with `--jobs 4`, the command's runner stores none once the last row is judged,
-    /// and the two give the same document but its wall-clock members (its `baseline_runs` counts
-    /// included) and the same records; a run of the list keeps them for its kill search.
+    /// no row holds a record, inputs or a test then, and no worker answer a row takes holds its
+    /// coverage; and the two give the same document but its wall-clock members (its
+    /// `baseline_runs` counts included) and the same records. A run of the list keeps the runs,
+    /// the rows' records and the answers' coverage for its kill search.
     #[test]
     fn baselines_only_keeps_no_live_run_past_its_row() {
-        use crate::results::STORED_AFTER_ROWS;
+        use crate::results::{HELD_BY_ROWS, STORED_AFTER_ROWS, TAKEN_ANSWERS};
         TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
         let manifest = calc("baselines-only");
         let directory = manifest.parent().unwrap();
@@ -728,6 +730,8 @@ mod jobs {
         let baselines = |jobs: usize| {
             let _ = fs::remove_dir_all(&cache);
             STORED_AFTER_ROWS.with(|stored| stored.set(None));
+            HELD_BY_ROWS.with(|held| held.set(None));
+            TAKEN_ANSWERS.with(|taken| taken.set((0, 0)));
             let (mut document, ok) = run_with(&flow, &list, &options(jobs), RunMode::BaselinesOnly);
             assert!(ok, "{document:#}");
             assert_eq!(
@@ -735,6 +739,11 @@ mod jobs {
                 Some(0),
                 "--jobs {jobs}"
             );
+            assert_eq!(HELD_BY_ROWS.with(std::cell::Cell::get), Some(0), "--jobs {jobs}");
+            // Every answer a row took (none serially) had dropped its coverage.
+            let (taken, with_coverage) = TAKEN_ANSWERS.with(std::cell::Cell::get);
+            assert_eq!(taken > 0, jobs > 1, "--jobs {jobs}");
+            assert_eq!(with_coverage, 0, "--jobs {jobs}");
             document
                 .as_object_mut()
                 .unwrap()
@@ -757,9 +766,13 @@ mod jobs {
         assert_eq!(parallel, serial);
         let _ = fs::remove_dir_all(&cache);
         STORED_AFTER_ROWS.with(|stored| stored.set(None));
+        HELD_BY_ROWS.with(|held| held.set(None));
+        TAKEN_ANSWERS.with(|taken| taken.set((0, 0)));
         let (document, ok) = run(&flow, &list, &options(4));
         assert!(ok, "{document:#}");
         assert!(STORED_AFTER_ROWS.with(std::cell::Cell::get) > Some(0));
+        assert!(HELD_BY_ROWS.with(std::cell::Cell::get) > Some(0));
+        assert!(TAKEN_ANSWERS.with(std::cell::Cell::get).1 > 0);
         let _ = fs::remove_dir_all(directory);
     }
 

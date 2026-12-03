@@ -2785,7 +2785,8 @@ fn verify_record(record: &Value, result: &ProgramResult) -> Vec<String> {
 }
 
 /// One program's row of a document that lists the programs' baseline runs (`coverage`, `run`,
-/// `query`), with its record when it has one.
+/// `query`), with its record when it has one. A row of `run --baselines-only` holds no record,
+/// live record, inputs or test once judged ([`ProgramRow::keep_judged_only`]).
 pub struct ProgramRow {
     /// The program's row.
     pub row: Value,
@@ -2816,6 +2817,18 @@ pub struct ProgramRow {
 }
 
 impl ProgramRow {
+    /// Drops what no reader of a `run --baselines-only` document reads of the row, once it is
+    /// judged ([`StoredRuns::Dropped`]): its record, its live record, its inputs and its test.
+    /// The row's `row`, `failed`, `digest` and `clock_stopped` stay. A record as a row holds it
+    /// is mostly its coverage, a JSON value several times its stored size, which only coverage
+    /// documents and the kill search read.
+    fn keep_judged_only(&mut self) {
+        self.record = None;
+        self.live = None;
+        self.inputs = None;
+        self.test = None;
+    }
+
     /// The record's class, when the program has a record.
     pub fn class(&self) -> Option<&str> {
         self.record
@@ -2980,9 +2993,12 @@ pub fn update_results(
 ///
 /// `stored_runs` says whether the command's runner keeps the live runs past their rows
 /// ([`StoredRuns`]). Under [`StoredRuns::Dropped`] a job keeps of its runner only its counts
-/// ([`RunCounts`]), dropping the runner and its live run as the job ends, and the command's runner
-/// drops every live run it stores once each row is judged; so what the command holds of a
-/// program past its job is the job's answer (its test and result) until its row, then its row.
+/// ([`RunCounts`]), dropping the runner and its live run as the job ends, and with them its
+/// result's coverage where it wrote the record ([`BaselineAnswer::without_coverage`]); the
+/// command's runner drops every live run it stores once each row is judged, and each row keeps
+/// only what the document reads ([`ProgramRow::keep_judged_only`]). So what the command holds of
+/// a program past its job is the job's answer (its test and result, without coverage) until its
+/// row, then its row's `row`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r>(
     spec: &AdmittedSpec,
@@ -3062,6 +3078,17 @@ pub(crate) fn update_results_with<'r>(
                                 .ok()
                                 .map(|()| path)
                         });
+                    // A record's coverage is read only to write the record: once the job wrote it,
+                    // no row reads the coverage again where nothing after the rows reads a row's
+                    // record (`StoredRuns::Dropped`), so it goes now, as the job ends. A row that
+                    // would write this record itself does not take such an answer
+                    // ([`BaselineAnswer::without_coverage`]).
+                    let without_coverage =
+                        stored_runs == StoredRuns::Dropped && written.is_some();
+                    let mut result = result;
+                    if without_coverage {
+                        result.coverage = None;
+                    }
                     // The worker's runner, its live run with it, is dropped here, as the job ends,
                     // where no later call reads that run: its counts alone are kept.
                     let runner = match stored_runs {
@@ -3074,6 +3101,7 @@ pub(crate) fn update_results_with<'r>(
                         unjudged,
                         runner,
                         written,
+                        without_coverage,
                     }
                 });
             if answer
@@ -3118,7 +3146,7 @@ pub(crate) fn update_results_with<'r>(
         .iter()
         .enumerate()
         .map(|(position, program)| {
-            let row = program_row(
+            let mut row = program_row(
                 spec,
                 manifest,
                 inputs,
@@ -3143,9 +3171,28 @@ pub(crate) fn update_results_with<'r>(
                     stored: row.row["cached"] == true,
                 },
             );
+            // Nothing after the rows reads a row's record, inputs or test (`run
+            // --baselines-only`'s document reads each row's `row` and `failed`): they go now, so
+            // the command holds of a program past its row only what its document reads.
+            if stored_runs == StoredRuns::Dropped {
+                row.keep_judged_only();
+            }
             row
         })
         .collect::<Vec<_>>();
+    #[cfg(test)]
+    HELD_BY_ROWS.with(|held| {
+        held.set(Some(
+            rows.iter()
+                .filter(|row| {
+                    row.record.is_some()
+                        || row.live.is_some()
+                        || row.inputs.is_some()
+                        || row.test.is_some()
+                })
+                .count(),
+        ));
+    });
     #[cfg(test)]
     STORED_AFTER_ROWS.with(|stored| stored.set(Some(runner.stored_runs())));
     // The workers' runners were freed here, each after its row adopted its live run (under
@@ -3224,7 +3271,10 @@ pub(crate) enum StoredRuns {
     /// (`run --baselines-only`, whose document follows the rows). A row's run is the only request
     /// of its program's key, since a key holds its program's id and no two programs share one, so
     /// no later row's request could have been answered by it; and the counts of live and reused
-    /// runs are kept, so `baseline_runs` is the same.
+    /// runs are kept, so `baseline_runs` is the same. Nothing after the rows reads a row's record,
+    /// inputs or test either (the document reads each row's `row` and `failed`), so each row
+    /// drops them once judged ([`ProgramRow::keep_judged_only`]), and a job drops its result's
+    /// coverage once it wrote its record ([`BaselineAnswer::without_coverage`]).
     Dropped,
 }
 
@@ -3255,6 +3305,10 @@ pub(crate) struct BaselineAnswer<'r> {
     /// The path of the record of `result` the job wrote as it ended ([`Queued::record`]);
     /// `None` where it wrote none.
     written: Option<PathBuf>,
+    /// The job dropped `result`'s coverage once it wrote that record ([`StoredRuns::Dropped`]):
+    /// the result can no longer give its record, so only a row that takes the record as written
+    /// (its record path is `written`) takes this answer; any other row runs its program again.
+    without_coverage: bool,
 }
 
 /// A program's test queued to run on a job thread ([`queued_test`]), and its record's key and
@@ -3280,6 +3334,14 @@ thread_local! {
     /// ([`update_results_with`]).
     pub(crate) static STORED_AFTER_ROWS: std::cell::Cell<Option<usize>> =
         const { std::cell::Cell::new(None) };
+    /// How many rows held a record, a live record, inputs or a test once the last baseline row
+    /// was judged ([`update_results_with`], [`ProgramRow::keep_judged_only`]).
+    pub(crate) static HELD_BY_ROWS: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+    /// How many worker answers rows took, and how many of those still held their coverage
+    /// ([`BaselineAnswer::without_coverage`]), since the test last reset it.
+    pub(crate) static TAKEN_ANSWERS: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
     /// The programs (by id) whose baseline the calling thread ran again after the pool, in the
     /// order it ran them.
     pub(crate) static RUN_AGAIN: std::cell::RefCell<Vec<String>> =
@@ -3442,6 +3504,11 @@ impl<'r> BaselineAnswer<'r> {
             WorkerRuns::Runner(worker) => runner.adopt(*worker),
             WorkerRuns::Counts(counts) => runner.adopt_counts(counts),
         }
+        #[cfg(test)]
+        TAKEN_ANSWERS.with(|taken| {
+            let (all, with_coverage) = taken.get();
+            taken.set((all + 1, with_coverage + usize::from(self.result.coverage.is_some())));
+        });
         Some(self.result)
     }
 }
@@ -3718,7 +3785,11 @@ fn program_row<'r>(
         Err(refusal) => return refused(Some(digest), refusal),
     };
     // A worker's answer of this very test, inside the promise (`run --jobs`), else the run here.
-    let taken = answer.and_then(|answer| answer.take(&test, runner));
+    // An answer whose job dropped its coverage cannot give the record, so a row that would write
+    // its record from it runs its program instead ([`BaselineAnswer::without_coverage`]).
+    let taken = answer
+        .filter(|answer| written_ahead || !answer.without_coverage)
+        .and_then(|answer| answer.take(&test, runner));
     // Its record is already written where its job wrote it and the row takes its answer.
     let written_ahead = written_ahead && taken.is_some();
     let result = taken.unwrap_or_else(|| runner.run(test.clone()));

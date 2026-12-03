@@ -392,7 +392,6 @@ pub(crate) fn run_session(
         Err(reason) => (None, Some(reason)),
     };
     let ends = ends_store(manifest, &spec, &cache, tier1.as_ref());
-    let candidates = candidates(manifest, &update.rows);
     let program_rows = crate::results::data_marked(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
@@ -436,6 +435,7 @@ pub(crate) fn run_session(
         let ok = ok && census_mismatch.is_empty();
         return (annotated(document), ok);
     }
+    let candidates = candidates(manifest, &update.rows);
     // The floor of polls is the counting programs' alone, as before a waived program could kill;
     // the programs whose expectation waiver's deviation holds follow the counting ones, outside O,
     // and only the first-kill search's waived phase runs them ([`Search::waived_kill`]).
