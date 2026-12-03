@@ -667,34 +667,9 @@ fn contradictory_without_cases(
             admit,
         )
     };
-    // The lone witness of each integer reader, read as one valuation asking nothing. Only the
-    // refutations take it, never the equalities the join applies ([`equalities_with_bounds`]).
-    let lone_key = lone_witness_terms(
-        definition,
-        conjuncts,
-        &|conjunct| integer_constraint(definition, conjunct).map(|(key, ..)| vec![key]),
-        false,
-    );
-    let lone_atoms = lone_witness_terms(
-        definition,
-        conjuncts,
-        &|conjunct| {
-            linear_constraint(definition, conjunct)
-                .map(|(form, ..)| form.mentioned.into_iter().collect())
-        },
-        true,
-    );
-    let bounds = |admit: Admit<'_>| {
-        integer_bounds_empty(definition, conjuncts, &|key: &Term| {
-            lone_key.contains(key) || admit(key)
-        })
-    };
-    let differences = |admit: Admit<'_>| {
-        Differences::of(definition, conjuncts, &|atom: &Term| {
-            lone_atoms.contains(atom) || admit(atom)
-        })
-        .is_none()
-    };
+    let integers = IntegerReaders::of(definition, conjuncts);
+    let bounds = |admit: Admit<'_>| integers.bounds(admit);
+    let differences = |admit: Admit<'_>| integers.differences(admit);
     // Every reader asking nothing first (a8 2026-12-03, Q9): a refutation one reader makes
     // asking nothing rests on no reading, though another reader, tried first, would make it
     // resting on one (the complementary literals over `fa(X)`, defined only under
@@ -717,6 +692,147 @@ fn contradictory_without_cases(
         || refuted_asking_last(&bounds)
         || refuted_asking_last(&differences)
         || refuted_reading_last(&members)
+}
+
+/// The two integer readers over one conjunction, the integer bounds and the linear integer
+/// arithmetic (module documentation), each with the terms of its lone witness, which it reads as
+/// one valuation asking nothing ([`lone_witness_terms`]). Only the refutations take the lone
+/// witness, never the equalities the join applies ([`equalities_with_bounds`]).
+struct IntegerReaders<'a> {
+    definition: &'a BackendDefinition,
+    conjuncts: &'a [Predicate],
+    lone_key: BTreeSet<Term>,
+    lone_atoms: BTreeSet<Term>,
+}
+
+impl<'a> IntegerReaders<'a> {
+    fn of(definition: &'a BackendDefinition, conjuncts: &'a [Predicate]) -> Self {
+        let lone_key = lone_witness_terms(
+            definition,
+            conjuncts,
+            &|conjunct| integer_constraint(definition, conjunct).map(|(key, ..)| vec![key]),
+            false,
+        );
+        let lone_atoms = lone_witness_terms(
+            definition,
+            conjuncts,
+            &|conjunct| {
+                linear_constraint(definition, conjunct)
+                    .map(|(form, ..)| form.mentioned.into_iter().collect())
+            },
+            true,
+        );
+        Self {
+            definition,
+            conjuncts,
+            lone_key,
+            lone_atoms,
+        }
+    }
+
+    /// Whether the integer bounds leave some key no integer, reading a `\not` constraint where
+    /// `admit` holds of its key or it is a lone witness's.
+    fn bounds(&self, admit: Admit<'_>) -> bool {
+        integer_bounds_empty(self.definition, self.conjuncts, &|key: &Term| {
+            self.lone_key.contains(key) || admit(key)
+        })
+    }
+
+    /// Whether the linear integer arithmetic leaves the conjunction no valuation, reading a
+    /// `\not` constraint where `admit` holds of each atom it mentions or they are a lone
+    /// witness's.
+    fn differences(&self, admit: Admit<'_>) -> bool {
+        Differences::of(self.definition, self.conjuncts, &|atom: &Term| {
+            self.lone_atoms.contains(atom) || admit(atom)
+        })
+        .is_none()
+    }
+}
+
+/// Whether `known`, predicates that hold on every instance considered, imply `obligation` there,
+/// by the integer readers alone: the integer bounds or the linear integer arithmetic refute
+/// `known` beside the obligation's negation, asking nothing (a `\not` read as one valuation only
+/// of terms that denote one element asking nothing, [`one_element_asking_nothing`], or of a lone
+/// witness, [`lone_witness_terms`]). An instance where `known` holds and `obligation` does not
+/// would satisfy that conjunction, and the readers show none does. An `\or` obligation is
+/// implied where one of its disjuncts is, an `\and` where each conjunct is
+/// ([`implied_by_integers_flat`]): the domain an open power states, `E >=Int 0` or the deferred
+/// definedness of the application (`definedness::power_domain_in_every_reading`), is implied
+/// where its stated region is.
+///
+/// The negation is `\not(obligation)`, which holds also where the obligation's terms are
+/// undefined, so the readers read it only where they show its terms defined, as every `\not`
+/// (module documentation, "literals under `\not`"). Where the obligation is a Boolean literal
+/// (its term `t` required `b`, [`literal`]) whose term is `ceil_free` and denotes one element
+/// asking nothing, `t` has exactly one value at every valuation, `true` or `false` (a Boolean
+/// sort has those two), so the obligation fails exactly where `t` is `not b`: the negation is
+/// that literal, read as it is, and with the operands its conjunctions state (module
+/// documentation, "nested conjunctions"; `a orBool c` false states `a` false and `c` false).
+///
+/// Neither reader takes a reading or records one: the integer hooks they read are total and
+/// exact on the unbounded integers (`Int`), and asking nothing admits no term whose one element
+/// rests on kk:t400-ctor-functional or kk:t440-hookless-token-dv. So `0 <=Int E`,
+/// `notBool (E <Int 0)` and `E >=Int 0`, each required true, imply `\equals(E >=Int 0, true)`
+/// and `\equals(E >=Int 0 orBool B ==Int 1, true)`; `E >=Int -1` does not, nor does a bound on
+/// another variable.
+#[must_use]
+pub(crate) fn implied_by_integers(
+    definition: &BackendDefinition,
+    known: &[Predicate],
+    obligation: &Predicate,
+) -> bool {
+    let mut conjuncts = BTreeSet::new();
+    for predicate in known {
+        super::flatten(predicate.clone(), &mut conjuncts);
+    }
+    if conjuncts.contains(&Predicate::False) {
+        return true;
+    }
+    let known = conjuncts.into_iter().collect::<Vec<_>>();
+    implied_by_integers_flat(definition, &known, obligation)
+}
+
+/// [`implied_by_integers`] over `known` flattened. A disjunction is implied where one of its
+/// disjuncts is, a conjunction where each of its conjuncts is: each disjunct implies the
+/// disjunction, and a conjunction holds where all of its conjuncts do.
+fn implied_by_integers_flat(
+    definition: &BackendDefinition,
+    known: &[Predicate],
+    obligation: &Predicate,
+) -> bool {
+    match obligation {
+        Predicate::True => return true,
+        Predicate::Or(disjuncts) => {
+            return disjuncts
+                .iter()
+                .any(|disjunct| implied_by_integers_flat(definition, known, disjunct));
+        }
+        Predicate::And(conjuncts) => {
+            return conjuncts
+                .iter()
+                .all(|conjunct| implied_by_integers_flat(definition, known, conjunct));
+        }
+        _ => {}
+    }
+    let mut conjuncts = known.iter().cloned().collect::<BTreeSet<_>>();
+    let negation = literal(definition, obligation)
+        .filter(|(term, _)| term.attributes().ceil_free() && one_element_asking_nothing(term))
+        .and_then(|(term, polarity)| {
+            let value = if polarity { "false" } else { "true" };
+            let literal = definition.domain_value(term.sort(), value).ok()?;
+            Some(Predicate::Equals(term, literal))
+        })
+        .unwrap_or_else(|| Predicate::Not(Arc::new(obligation.clone())));
+    conjuncts.insert(negation);
+    let conjuncts = conjuncts.into_iter().collect::<Vec<_>>();
+    let refuted = |conjuncts: &[Predicate]| {
+        let integers = IntegerReaders::of(definition, conjuncts);
+        let nothing: Admit<'_> = &one_element_asking_nothing;
+        integers.bounds(nothing) || integers.differences(nothing)
+    };
+    refuted(&conjuncts)
+        || with_conjunction_operands(definition, &conjuncts)
+            .is_some_and(|expanded| refuted(&expanded))
 }
 
 /// Whether `refuted` refutes the conjuncts with both readings the definedness and the one
