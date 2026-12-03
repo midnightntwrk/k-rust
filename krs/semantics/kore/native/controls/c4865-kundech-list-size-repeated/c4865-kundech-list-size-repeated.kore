@@ -1,0 +1,27 @@
+[]
+module C4865-KUNDECH-LIST-SIZE-REPEATED
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element li at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lblli{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // lcat, li, lnil and sz are LIST.concat, LIST.element, LIST.unit and LIST.size by their hooks; their
+  // names say nothing
+  hooked-symbol Lbllcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblli{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblsz{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortN{}, X1:SortN{}), Lblr{}(Y0:SortN{}, Y1:SortN{})), Lblr{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lbllcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblli{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lbllnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblsz{}(K0:SortL{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, Lblr{}(X0:SortN{}, X1:SortN{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

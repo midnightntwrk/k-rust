@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4843-kundecl-t04-owise-after-default.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   KUNDEC-L: owise on a native control, kk:t04-rule-priority-owise's form at its smallest. Written by
+#   hand; its marks and the constructor axioms (one value, injectivity, no confusion, no junk) are
+#   kompile's.
+#   The text: at the one sort SortS{}, constants x, y, r1 and r2 and the constructor f(S). Two rewrite
+#   axioms in kompile's form, each side \and'ed with \top: f(x) => r1 with no attribute, and
+#   f(Y) => r2 with owise{}() alone, written as kompile writes an owise rule, with no premise of its own
+#   (t04 [ruling.kore]). The start is f(x), which both left sides hold.
+#   The numbers. By kk:t04-rule-priority-owise ([ruling], [ruling.kore]) the rule with no attribute has
+#   the number 50 and the owise rule 200, and a rule is tried only where every rule of a smaller number
+#   has been shown not to apply: the owise rule enters guarded by the negation of \exists of the first
+#   rule's left side, here f(x) (kk:t02-step-successors [ruling.kore] (1)-(3)).
+#   The run. At f(x), one element (stated), the rule of 50 applies: its left side is the start itself.
+#   So the owise rule's guard, the negation of f(x), holds no element of the start, and the owise rule
+#   applies nowhere at it, although its left side f(Y) alone would match at Y = x. f(x) steps to r1
+#   alone (result restriction; r1 is one element). The first rule's right side r1 denotes a value, so
+#   the guard does not depend on kk:t03-applied-rule-blocks's open point (t04 [ruling.kore], last
+#   paragraph). No left side holds r1 (r1 shares no element with any f-term, stated), so it is final
+#   (kk:t06-final-configuration). The end is that one final.
+#   What this control tells. Read without owise's number, both rules at 50, f(x) would have the two
+#   successors r1 and r2, and the end would be {r1, r2}: the end {r1} is owise's 200 at work, as t04's
+#   a(3) steps to c(3) alone and not to b(3).
+
+[inputs]
+DEF = { "$file" = "c4843-kundecl-t04-owise-after-default.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4843-KUNDECL-T04-OWISE-AFTER-DEFAULT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr1\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

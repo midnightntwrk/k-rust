@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c4860-kundech-map-inclusion-updateall (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4860-KUNDECH-MAP-INCLUSION-UPDATEALL"
+argument = '''
+Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+the hand-written declarations, which the shaped text keeps.
+Lane KUNDEC-H: MAP.inclusion and MAP.updateAll applied once each on one-pair maps, c290's text cut to
+the point where the two operations part from their near readings, so that the run is small.
+The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; M with MAP.Map's, its element
+bind at (SortKItem{}, SortKItem{}), so merge, bind and empty (MAP.concat, MAP.element, MAP.unit), incl
+at (M, M) : B (MAP.inclusion) and upd at (M, M) : M (MAP.updateAll) pass kk:t405-hook-attribute
+[ruling.kore] (2)'s test; r and k are constructors, so k(1), k(2) and k(5) are three elements,
+pairwise apart. Write a|->b for bind(k(a), k(b)), a map of one pair (kk:t34-collection-values (1)).
+No concatenation is written.
+The start is r(incl(1|->2, 1|->5), upd(1|->2, 1|->5)).
+The values. M1 <=Map M2 is true where every pair of M1 is a pair of M2, a key M2 binds to another value
+counting as absent (kk:t455-map-inclusion, point 2, whose own instance (1 |-> 2) <=Map (1 |-> 5) it
+states false): 1|->2 is no pair of 1|->5, the key 1 being bound to 5 there, so false. updateMap(M1, M2)
+holds every pair of M2 and every pair of M1 whose key M2 does not bind, the value from the second map
+overwriting the first at a shared key (kk:t502-map-update-all, point 2): 1 is bound by both, so the
+value is 1|->5. Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and r
+of values is one element, a constructor at the values.
+The end. One final: r(false, 1|->5), the Map value one binding, written as that binding alone (SCHEMA
+2.3's normal form), and no rewrite axiom, so the run ends there. The end is settled (both entries are).
+A reading of inclusion by keys alone would give true; one under which M1's value wins at a shared key
+would give 1|->2.
+As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+end the expectation judges.
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortB{}}("false"), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("5"))))''']
