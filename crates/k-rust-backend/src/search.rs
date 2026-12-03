@@ -7479,13 +7479,43 @@ mod tests {
         assert!(matches.iter().all(|found| found.constraints.is_empty()));
     }
 
-    /// `initial` is apart from `final1` and `final2` by `constructor{}()` alone (no sentence of
-    /// [`definition`] states it), so the alternatives are refuted in a default scope, which
-    /// records kk:t396's `constructors-unless-equated`.
+    /// `initial` is apart from `final1` and `final2` in every reading of
+    /// kk:t396-ctor-attribute-alone: no sentence of [`definition`] equates those constructors
+    /// (t396 (4)), so the alternatives are refuted reading nothing. The contrast is the cause:
+    /// against `cell(final2, final2)`, `cell` carrying `unit{}()`, the default
+    /// `constructors-unless-equated` states no no confusion (t396 (11), ruling a8), so the
+    /// alternative is left undecided after a default scope records that reading.
     #[test]
     fn disjunction_matching_returns_top_only_for_an_exact_alternative() {
+        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, ReadingMode, ReadingScope};
+        let unit_cell = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module SEARCH
+                    sort SortS{} []
+                    symbol initial{}() : SortS{} [constructor{}()]
+                    symbol final1{}() : SortS{} [constructor{}()]
+                    symbol final2{}() : SortS{} [constructor{}()]
+                    symbol cell{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(final1{}())]
+                endmodule []"#,
+            )
+            .expect("definition should parse"),
+            "SEARCH",
+        )
+        .expect("definition should internalize");
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let found = match_disjunction(
+                &unit_cell,
+                &initial(&unit_cell),
+                &[pattern(&unit_cell, "cell{}(final2{}(), final2{}())")],
+            )
+            .expect("no stop is armed");
+            assert!(found.is_err(), "{found:?}");
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
         let definition = definition();
-        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        let scope = ReadingScope::enter(ReadingMode::Default);
         let target = initial(&definition);
         let absent = [
             pattern(&definition, "final1{}()"),
@@ -7508,10 +7538,7 @@ mod tests {
                 constraints: Vec::new(),
             }]
         );
-        assert_eq!(
-            scope.readings(),
-            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]
-        );
+        assert!(scope.readings().is_empty(), "{:?}", scope.readings());
     }
 
     #[test]

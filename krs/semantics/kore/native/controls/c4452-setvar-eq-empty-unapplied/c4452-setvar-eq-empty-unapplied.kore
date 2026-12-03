@@ -1,0 +1,15 @@
+[]
+module C4452-SETVAR-EQ-EMPTY-UNAPPLIED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f is a function the run never applies
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  // f(@X) = b at every set @X, the empty set among them
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(@X:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}}()))) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

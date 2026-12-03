@@ -30,8 +30,12 @@ pair has defined results, so it stands under both readings of kk:t03-applied-rul
 bears at an empty inj(b)), and kk:t400-ctor-functional's at-least-one only widens the models (a and
 b are in its test, inj is not). So no reading's models fix one list, and by t423 (7) the text
 determines no finals list: the end is undetermined (../SCHEMA.md 2.3), the shape of
-c44-h1-bool-not-literal. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml
-expectation waiver.
+c44-h1-bool-not-literal. kore.k answers that end (rule t423-held-app-start-undetermined, section
+5a'': the start inj(a) and its one successor inj(b) both lack inj's one value, a and b are apart, no
+subsort sentence is written, so sortInjection{}() adds no convention (t399 [ruling] (3), t413
+[ruling] (2), (3)), and the pair is built from a model with inj(a) one new element and inj(b) two;
+UNSTATED3). (Before UNSTATED3 it answered the missing fact's ticket KK-WAVE0-L3-UNSTATED, under a
+FLOW.toml expectation waiver.)
 '''
 
 [[end]]

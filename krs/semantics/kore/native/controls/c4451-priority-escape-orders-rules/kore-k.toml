@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4451-priority-escape-orders-rules.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, constants a, b and c, each one element (the one-value axioms), no
+#   two sharing one (the apart axioms), the no-junk axiom of a, b and c, and two rewrite axioms: r1 = a => b
+#   carrying priority{}("\x35"), and r2 = a => c carrying priority{}("10"). The start is a.
+#   The numbers. A string literal's escape sequence \x35 writes the character 5 (kore-syntax.md:17-29,
+#   the escape sequences of <string-literal>), so r1's priority string is "5", a non-negative decimal
+#   numeral: r1's number is 5, and r2's is 10. No priority string here is of
+#   kk:t409-priority-not-numeral's form, so no reading of that entry bears.
+#   The step. kk:t02-step-successors [ruling.kore] (1): a rewrite axiom of a larger number applies only
+#   where no axiom of a smaller number at its sort applies. a's element is in r1's left side, so r2 is
+#   restricted there, and a steps to b's element alone ((2), (3); b exists, one element). b and c are in
+#   no left side (apart from a), so b is final (kk:t06-final-configuration). The end is {b}.
+#   What this control tells. Read with the escape undecoded, "\x35" states no numeral, r1's number is
+#   t409's open point, and under a reading where r1's number exceeds 10 (unread-is-50) a steps to c:
+#   the end differs. It is the killer of priority-escape-raw-taken (lane SINGLESA2), whose
+#   c3624 measured the reading at a symbol with one equation, where no number orders anything.
+
+[inputs]
+DEF = { "$file" = "c4451-priority-escape-orders-rules.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4451-PRIORITY-ESCAPE-ORDERS-RULES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
