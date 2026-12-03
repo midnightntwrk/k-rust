@@ -1290,10 +1290,14 @@ pub enum HostSort {
     /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
     Set,
     /// The library's Map sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its
-    /// element declared at `KItem, KItem`), as the symbol's collection names it: the sort
-    /// kk:t36-map-concat speaks of. A cell Map collection's sort, or a Map sort whose element
-    /// takes other sorts, is not it (kk:t207-hook-result-sort (5), (7)), and a row of this sort is
-    /// not read there.
+    /// element declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of, as the symbol's
+    /// collection names it ([`crate::term::CollectionSortKind::Library`], the kind every reader
+    /// of a map's sort takes). A row of this sort is not read at another Map sort, whose element
+    /// takes other sorts and at which K's text does not state the MAP hooks
+    /// (kk:t207-hook-result-sort (7)). At a cell Map collection's sort kk:t405-hook-attribute
+    /// [ruling.kore] (5) states kk:t36's sentences with the key cell's and the instance's sorts
+    /// in place of `KItem`; the row is not read there yet (the term builder and the walk decide
+    /// such maps).
     Map,
 }
 
@@ -1337,16 +1341,12 @@ impl HostSort {
                     if set.set_kind == crate::term::SetSortKind::Library
                         && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
             ),
-            Self::Map => {
-                let k_item = Sort::simple("SortKItem");
-                matches!(
-                    &symbol.attributes.collection,
-                    Some(crate::term::CollectionMetadata::Map(map))
-                        if map.key_sort == k_item
-                            && map.value_sort == k_item
-                            && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
-                )
-            }
+            Self::Map => matches!(
+                &symbol.attributes.collection,
+                Some(crate::term::CollectionMetadata::Map(map))
+                    if map.map_kind == crate::term::CollectionSortKind::Library
+                        && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
+            ),
             _ => self.declares(definition, sort),
         }
     }
@@ -6511,6 +6511,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let key_maps_again = key_maps.clone();
         let token =
@@ -7647,6 +7648,7 @@ mod tests {
             key_sort: Sort::simple("SortInt"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let list_definition = Arc::new(ListDefinition {
             symbols,

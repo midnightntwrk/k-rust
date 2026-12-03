@@ -1223,6 +1223,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortValue"),
             map_sort: name.into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         })
     }
 
