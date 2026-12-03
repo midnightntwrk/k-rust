@@ -7618,8 +7618,8 @@ id = "wtcount-onto-unread"
 misunderstanding = "A symbol D of result S that is no generator of S's no-junk sentence is taken to be an over-count in the whole-text check even where the text defines D onto the generators (D with no sort parameter and no hook, every sentence applying D its one-value sentence or an equation D(A..) = R whose sides and premise are unchanged by restricting S's carrier to the generators' image), as kore.k did before WTCOUNT. Against k-rust-a8's rulings of 2026-12-02 (05:45 and 06:25, WHOLETEXT's COUNT form): such a D adds no junk; from any model of the other sentences, giving D at each argument its value where that lies among the generators' elements, its part there, or one generators' element where it has a value elsewhere only, keeps every sentence that applies D and D's definedness, so the no-junk sentence is consistent by form (kore.k, the whole-text check, rule wt-nojunk-count-onto). The edit makes wtNoOther's disjunct false (false andBool it, every variable still used). Expected killer: native/controls/c10-t211-owise-premise (f(a) = b and f's owise equation f(X) = c, the no-junk sentence of a, b, c, d): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-COUNT. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
-  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
+  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All)'''
+  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All))'''
 
 # OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
 # generator, admitted only where every written subsort pair below S is covered by one.
@@ -7647,16 +7647,16 @@ id = "count2-ite-dropped"
 misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect): the read forms take ite's one-value sentence, so c620, c730 and c1283 reach their value ends c(1, 2); under this mutant the count fails at ite, so each would answer KK-WHOLETEXT-NOJUNK-COUNT, a ticket where kore.k gives a value, the support-removal shape (no kill under the OVERASK ruling); still not built, and c620 is not its killer. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
 
 [[mutation]]
 id = "count2-alias-dropped"
 misunderstanding = "An alias of result S that no sentence applies is taken as an over-count of S's no-junk sentence, though an alias is a notation the model does not interpret (kore.k rule wt-nojunk-count-alias). Survivor, needs killer (COUNT3, 2026-12-03): the expected killer c95 does not reach its end at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): its whole-text check is empty there, and it answers its waived KK-VALIDITY-UNDECIDED-4C (the fixpoint's sort, unread), so no control yet reaches this rule at a value end; the mutant was not built. COUNT4 (2026-12-03, kdcount2 merged with main 95d9342db7, whose kdbatch4 decides 4C; mac-worker kcompile of 831951b0d8, krust 48414cea98, answer.ts --expect): c95 reaches its end {b}, its unapplied alias fix the one COUNT2 form its text has, so c95 is this rule's control at a value end; under the mutant it would answer KK-WHOLETEXT-NOJUNK-COUNT, the support-removal shape (a ticket, no other value; no kill under the OVERASK ruling); still not built. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
 
 # ITEREAD (2026-12-03): section 5b's read form for ite's one-value sentence (kore.k rule
 # iteread-nojunk-onevalue; k-rust-a8's ITEREAD ruling of 2026-12-03). A support removal.

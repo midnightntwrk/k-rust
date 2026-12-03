@@ -6809,9 +6809,12 @@ module KORE-NATIVE
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtNoOther(Map, Map, KoreSort, Set, List, List)             [function, total, symbol(wtNoOther)]       // attributes, symbols, S, the generators, the keys, the List
+                | wtNoOtherBy(Bool, Map, Map, KoreSort, Set, KoreSymbolId, List) [function, total, symbol(wtNoOtherBy)] // D a generator or no symbol of result S, attributes, symbols, S, the generators, D, the List
                 | wtOnto(Map, Map, KoreSort, Set, KoreSymbolId, List)        [function, total, symbol(wtOnto)]
+                | wtOntoBy(Bool, Map, KoreSort, Set, KoreSymbolId, List)     [function, total, symbol(wtOntoBy)]        // D's declaration onto-shaped, symbols, S, the generators, D, the List
                 | wtPlainSym(SymDecl)                                        [function, total, symbol(wtPlainSym)]
                 | wtOntoAll(Map, KoreSort, Set, KoreSymbolId, List)          [function, total, symbol(wtOntoAll)]       // symbols, S, the generators, D, the List
+                | wtOntoOne(Bool, Map, KoreSort, Set, KoreSymbolId, KorePattern) [function, total, symbol(wtOntoOne)]   // the sentence applies D, symbols, S, the generators, D, the sentence
                 | wtOntoSen(Map, KoreSort, Set, KoreSymbolId, KorePattern)   [function, total, symbol(wtOntoSen)]
                 | wtVarArgs(KorePatterns)                                    [function, total, symbol(wtVarArgs)]
                 | wtRhs(Map, KoreSort, Set, KorePattern, KorePattern)        [function, total, symbol(wtRhs)]           // .., the left side, the right side
@@ -6831,27 +6834,39 @@ module KORE-NATIVE
        andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b)
   rule wtCountOk(_, _, _) => false [owise]
   rule wtNoOther(_, _, _, _, .List, _) => true
+  // Guard first (WTCOST, cost only): andBool, orBool and #if take both arguments evaluated, so each
+  // walk over the List below sits behind a helper whose first argument is the cheap guard, and runs
+  // only where that guard leaves the answer open. Same value: G orBool X is true at G true, and
+  // G andBool X false at G false, for any X; every walk is total.
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
-    => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
-        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
-        orBool wtOnto(At, Sy, S, Gs, D, All))
+    => wtNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
+                   At, Sy, S, Gs, D, All)
        andBool wtNoOther(At, Sy, S, Gs, L, All)
     requires D in_keys(Sy)
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L, All:List) => wtNoOther(At, Sy, S, Gs, L, All) [owise]
+  rule wtNoOtherBy(true, _, _, _, _, _, _) => true
+  rule wtNoOtherBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
+    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
+        orBool wtOnto(At, Sy, S, Gs, D, All)
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
-    => cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
-                                   orBool wtFreeOk(At, Sy, S, Gs, D))
-       andBool wtOntoAll(Sy, S, Gs, D, All)
+    => wtOntoBy(cycResIs(Sy, D, S) andBool ((wtPlainSym({Sy:Map [ D ]}:>SymDecl) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+                                   orBool wtFreeOk(At, Sy, S, Gs, D)),
+                Sy, S, Gs, D, All)
     requires D in_keys(Sy)
   rule wtOnto(_, _, _, _, _, _) => false [owise]
+  rule wtOntoBy(true, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List) => wtOntoAll(Sy, S, Gs, D, All)
+  rule wtOntoBy(false, _, _, _, _, _) => false
   rule wtPlainSym(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, false)) => true
   rule wtPlainSym(_) => false [owise]
   rule wtOntoAll(_, _, _, _, .List) => true
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
+    => wtOntoOne(D in symsIn(P), Sy, S, Gs, D, P) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L)
-    => (notBool D in symsIn(P) orBool wtOntoSen(Sy, S, Gs, D, P)) andBool wtOntoAll(Sy, S, Gs, D, L)
+    => wtOntoOne(D in symsIn(P), Sy, S, Gs, D, P) andBool wtOntoAll(Sy, S, Gs, D, L)
   rule wtOntoAll(Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, ListItem(_) L) => wtOntoAll(Sy, S, Gs, D, L) [owise]
+  // a sentence not applying D says nothing of D's values
+  rule wtOntoOne(true, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, P:KorePattern) => wtOntoSen(Sy, S, Gs, D, P)
+  rule wtOntoOne(false, _, _, _, _, _) => true
   // D's one-value sentence, either way round
   rule wtOntoSen(_, _, _, D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D, .KoreSorts, Xs:KorePatterns) ) )) => wtVarArgs(Xs)
@@ -7040,19 +7055,24 @@ module KORE-NATIVE
   syntax Bool ::= wtFreeOk(Map, Map, KoreSort, Set, KoreSymbolId)   [function, total, symbol(wtFreeOk)]   // attributes, symbols, S, the generators, D
                 | wtIteAt(Map, Map, KoreSort, KoreSymbolId, List)    [function, total, symbol(wtIteAt)]    // attributes, symbols, S, D, the List
                 | wtIteDecl(Map, SymDecl, KoreSort)                  [function, total, symbol(wtIteDecl)]
+                | wtIteBy(Bool, Map, KoreSort, KoreSymbolId, List)   [function, total, symbol(wtIteBy)]    // D an ite at S, symbols, S, D, the List
                 | wtIteAll(Map, KoreSort, KoreSymbolId, List)        [function, total, symbol(wtIteAll)]
                 | wtIteSen(Map, KoreSort, KoreSymbolId, KorePattern) [function, total, symbol(wtIteSen)]
+                | wtIteSenBy(Bool, Map, KoreSort, KoreSymbolId, KorePattern) [function, total, symbol(wtIteSenBy)]   // the sentence applies D, ..
                 | wtIteOne(KoreSymbolId, KorePattern)                [function, total, symbol(wtIteOne)]
                 | wtAliasOff(Map, KoreSymbolId, List)                [function, total, symbol(wtAliasOff)]
+                | wtAliasBy(Bool, KoreSymbolId, List)                [function, total, symbol(wtAliasBy)]  // D an alias, D, the List
                 | wtIsAlias(SymDecl)                                 [function, total, symbol(wtIsAlias)]
                 | wtUnapplied(KoreSymbolId, List)                    [function, total, symbol(wtUnapplied)]
   rule [wt-nojunk-count-free]: wtFreeOk(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
     => hookIs(At, D, "FFI.free") andBool worldSym(Sy, At, D)
        andBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) orBool (#token("dotk", "KoreId") in Gs andBool dotkDecl(Sy)))
   rule [wt-nojunk-count-ite]: wtIteAt(At, Sy, S:KoreSort, D:KoreSymbolId, All:List)
-    => hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S) andBool wtIteAll(Sy, S, D, All)
+    => wtIteBy(hookIs(At, D, "KEQUAL.ite") andBool wtIteDecl(At, {Sy:Map [ D ]}:>SymDecl, S), Sy, S, D, All)
     requires D in_keys(Sy)
   rule wtIteAt(_, _, _, _, _) => false [owise]
+  rule wtIteBy(true, Sy, S:KoreSort, D:KoreSymbolId, All:List) => wtIteAll(Sy, S, D, All)
+  rule wtIteBy(false, _, _, _, _) => false
   rule wtIteDecl(At, sym(`kore'SortVars`(V:KoreId, .KoreSortVars), As:KoreSorts, R:KoreSort, H:Bool), S:KoreSort)
     => R ==K V andBool iteSig(At, sym(`kore'SortVars`(V, .KoreSortVars), As, R, H), `kore'Sorts`(S, .KoreSorts))
   rule wtIteDecl(_, _, _) => false [owise]
@@ -7060,15 +7080,19 @@ module KORE-NATIVE
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => wtIteSen(Sy, S, D, P) andBool wtIteAll(Sy, S, D, L)
   rule wtIteAll(Sy, S:KoreSort, D:KoreSymbolId, ListItem(_) L) => wtIteAll(Sy, S, D, L) [owise]
-  rule wtIteSen(Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => notBool (D in symsIn(P) andBool njInjInto(Sy, S, P)) orBool wtIteOne(D, P)
+  rule wtIteSen(Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => wtIteSenBy(D in symsIn(P), Sy, S, D, P)
+  rule wtIteSenBy(false, _, _, _, _) => true
+  rule wtIteSenBy(true, Sy, S:KoreSort, D:KoreSymbolId, P:KorePattern) => notBool njInjInto(Sy, S, P) orBool wtIteOne(D, P)
   rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(D, _:KoreSorts, Xs:KorePatterns) ) )) => wtVarArgs(Xs)
   rule wtIteOne(D:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, _:KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, T) ) )) => wtVarArgs(Xs)
   rule wtIteOne(_, _) => false [owise]
-  rule [wt-nojunk-count-alias]: wtAliasOff(Sy, D:KoreSymbolId, All:List) => wtIsAlias({Sy:Map [ D ]}:>SymDecl) andBool wtUnapplied(D, All)
+  rule [wt-nojunk-count-alias]: wtAliasOff(Sy, D:KoreSymbolId, All:List) => wtAliasBy(wtIsAlias({Sy:Map [ D ]}:>SymDecl), D, All)
     requires D in_keys(Sy)
   rule wtAliasOff(_, _, _) => false [owise]
+  rule wtAliasBy(true, D:KoreSymbolId, All:List) => wtUnapplied(D, All)
+  rule wtAliasBy(false, _, _) => false
   rule wtIsAlias(ali(_, _, _)) => true
   rule wtIsAlias(_) => false [owise]
   rule wtUnapplied(_, .List) => true
