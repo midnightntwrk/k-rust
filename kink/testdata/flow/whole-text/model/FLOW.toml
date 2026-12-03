@@ -1,0 +1,8 @@
+# kink-flow corpus manifest for the whole-text report fixture (the contrast).
+[spec]
+entry = "spec.k"
+main_module = "MODEL"
+
+[[program]]
+id = "go"
+text = "go"

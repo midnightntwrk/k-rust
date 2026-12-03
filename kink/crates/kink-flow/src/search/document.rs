@@ -116,6 +116,10 @@ pub(super) fn document(
     if let Some(projections) = accounting.projections {
         document["projections"] = projections;
     }
+    // A report only, absent where no specification was admitted ([`crate::whole_text`]).
+    if let Some(whole_text) = accounting.whole_text {
+        whole_text.annotate(&mut document);
+    }
     if let Some(counts) = crate::report::projection_counts(
         document["mutations"]
             .as_array()

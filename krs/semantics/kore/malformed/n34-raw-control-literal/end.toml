@@ -1,0 +1,7 @@
+# The end the native kore.k must give the malformed program n34-raw-control-literal, from its row of ../../README.md,
+# "Malformed programs": the module whose theory is read, and the end. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "N34-RAW-CONTROL-LITERAL"
+
+[end]
+refused = "kk:t807-string-literal-control-character"
