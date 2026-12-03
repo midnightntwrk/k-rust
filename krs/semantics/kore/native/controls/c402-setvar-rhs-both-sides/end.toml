@@ -42,12 +42,18 @@ either reading of t400, for a successor: no model. So two assignments differing 
 different ends (undetermined against no model), t411's point bears and t400's does not (undetermined
 under both, and no model under both), and the strict end is open on t411. The [default_end] below is
 under the registry's decided model-condition (parameter rewrite-free-set-variable).
-What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
-variable only passes beside the left side; a set variable free in a right side is not read, and
-the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-native/TICKETS.toml), under a native/FLOW.toml expectation waiver. Until the end was stated by
-meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
-ticket. TICKETS.toml's KK-SETVAR-RHS prose foresaw a default-mode refused naming t411 where the
+The end-form order (k-rust-a8 on c51/c30/c32, confirmed): a held term or a conditioned list is a
+pattern without \next, \rewrites or \mu, so each denotes one set in both models above, which agree
+on every symbol; neither denotes {4} in the one and {4, 5} in the other, so the end is the third
+form, undetermined.
+What kore.k computes. Since SINGLESA4 kore.k section 2a reads this form where the text leaves the
+pair free (rule [t411-rhs-undetermined], svPair: r the one rewrite axiom, f(@X) => g(@X) with f and
+g distinct unary symbols of one unhooked sort with no attribute, every stated sentence a constant's
+one-value axiom, the start f(c) for such a constant c) and answers undetermined naming t423 (7).
+Before it the answer was the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt,
+setVarTicket; native/TICKETS.toml), under a native/FLOW.toml expectation waiver; until the end was
+stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected
+that ticket. TICKETS.toml's KK-SETVAR-RHS prose foresaw a default-mode refused naming t411 where the
 default's models give different ends; refused stands only where the default's interpretations give
 different ends and none is fixed by the text (../SCHEMA.md 2.3, refused), while here the models of
 the one default disagree on the finals, which is undetermined's row.

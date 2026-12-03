@@ -34,8 +34,8 @@
 #   kk:t400-ctor-functional does not part it: under at-least-one a and c may denote several elements,
 #   every element of c that is in inj{A,B}(a) steps only to elements of c and so is never final, and
 #   every other element of c is final at the start, so the finals are still exactly what the pattern
-#   denotes. The end is strict. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml
-#   expectation waiver.
+#   denotes. The end is strict. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4, under a
+#   FLOW.toml expectation waiver; since then it answers this end (rule t423-condnf-inj-head).
 
 [inputs]
 DEF = { "$file" = "c445-inj-ctor-cycle.kore" }

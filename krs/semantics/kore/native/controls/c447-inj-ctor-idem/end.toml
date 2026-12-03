@@ -39,8 +39,8 @@ interpretation in which c(d, d) holds an element of L and d = {1, 2}, that eleme
 alone in one and to 2 alone in the other. Both satisfy every kept sentence, 1 and 2 are apart from L,
 so the finals differ while every pattern without \next, \rewrites or \mu denotes one set in both:
 t423 (7)'s pair, no end of (5)'s kind. So the strict end is open on kk:t400-ctor-functional, and its
-default gives the [default_end] below. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a
-FLOW.toml expectation waiver.
+default gives the [default_end] below. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4,
+under a FLOW.toml expectation waiver; since then it answers this end (rule t423-condnf-inj-head).
 '''
 
 [[end]]

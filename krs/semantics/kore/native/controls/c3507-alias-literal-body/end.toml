@@ -20,9 +20,11 @@ The request. The alias sentence is in scope in the requested module, its one mod
 run from go in that module's theory, has no answer, and the answer names the entry:
 refused("kk:t751-string-literal-pattern") (t751 (7)), as where the literal stands alone as an axiom.
 What this control tells. Reading the theory without the alias sentence gives go => done its one step and
-the end {done}; giving the literal a sort to make the alias valid does too. kore.k answers the
-literal's ticket here, KK-WAVE0-S2-STRING, under FLOW.toml's waiver; the generic
-KK-VALIDITY-UNDECIDED-4C does not name this construct.
+the end {done}; giving the literal a sort to make the alias valid does too. Since SINGLESA2 kore.k
+gives the refusal ([t751-alias-literal-in-scope], [t751-alias-literal-refuses]); before, it answered
+the literal's ticket, KK-WAVE0-S2-STRING. Where the alias's module is not in the requested module's
+scope, 4c's unstated answer does part the end (invalid text, or the module's own theory), and the
+literal's ticket stands there.
 '''
 
 [[end]]

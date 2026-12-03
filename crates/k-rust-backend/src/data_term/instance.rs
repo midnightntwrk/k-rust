@@ -41,8 +41,9 @@
 //!   `owise` the lowest) matches the redex with its `requires` true or undecided;
 //! - each reduct evaluates, unconditionally and without a stop, to a ground term that is
 //!   *defined* or *undefined* (below);
-//! - the two values are both defined and differ (on k-rust's internal normal form, whose
-//!   injections compose), or exactly one of them is undefined;
+//! - the two values are both data and differ (on k-rust's internal normal form, whose
+//!   injections compose), or not both are undefined and they differ whatever each stuck
+//!   application in them denotes (`Search::apart_whatever_unnamed`);
 //! - no evaluation noted an implementation-chosen value or a contradicted claim.
 //!
 //! # Stuck applications
@@ -66,7 +67,12 @@
 //!   rest-free collections with distinct keys and elements, and stuck applications of declared
 //!   total functions without a hook or an algebraic axiom (`Class::Total` with
 //!   `HeadRole::Function { declared: true, .. }`). Such a stuck application is a normal form of
-//!   `M_NF` (`docs/compatibility.md`, "Anywhere rules"), distinct from every other normal form.
+//!   `M_NF` (`docs/compatibility.md`, "Anywhere rules"), but what the text gives it is
+//!   kk:t14-total-no-equation's: exactly one value of its sort, which no sentence names. It is
+//!   no constructor term, and kk:t396-ctor-attribute-alone states nothing between it and one.
+//!   So a value holding one differs from another value only at a position no such application
+//!   is under (`Search::apart_whatever_unnamed`; ruling a8, case (c)): `cap(one)` against `one`
+//!   is no instance, `bound(cap(one))` against `failed` is.
 //!   A symbol with `assoc`, `comm`, `unit` or `idem` is left out: its axioms are emitted and
 //!   never used by the backend, so `M_NF` fails them at every input, and two of its stuck
 //!   applications that the axioms equate would say nothing about the pair. Residuals,
@@ -79,7 +85,7 @@
 //!   the text gives the stuck application is kk:t13-fn-no-equation's (registry row
 //!   `function-application-without-equation`, default `rest`): no value or one value, which no
 //!   sentence names. So an undefined value against a defined one is an instance only where the
-//!   two differ whatever that application denotes (`Search::apart_whatever_unvalued`): at a
+//!   two differ whatever that application denotes (`Search::apart_whatever_unnamed`): at a
 //!   position no such application is under (ruling a8, case (c));
 //! - any other term, for instance a stuck partial application under a stuck total application
 //!   or under a hooked symbol, is neither, and gives no instance.
@@ -112,7 +118,10 @@ use crate::{
     simplify::{SimplificationOptions, simplify, simplify_predicate_with_solver},
     smt::NoSolver,
     substitution::{Substitution, substitute},
-    term::{CollectionMetadata, HeadRole, Sort, SortNode, Term, TermKind, Variable},
+    term::{
+        CollectionMetadata, HeadRole, Sort, SortNode, Term, TermKind, Variable,
+        head::ConstructorGround,
+    },
 };
 
 use crate::confluence::{UnjoinedPair, symbols::Class};
@@ -157,7 +166,9 @@ pub struct GroundInstance {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Stuck {
     /// A stuck application of a declared total function: the value is a normal form of `M_NF`
-    /// that no equation names.
+    /// that no equation names, one value of its sort the text does not name
+    /// (kk:t14-total-no-equation), so the instance's values differ at a position it is not
+    /// under.
     Total,
     /// A stuck application of a declared partial function: the value is `\bottom` in `M_NF`,
     /// while the evaluator returns the stuck term. The text gives it no value or one value
@@ -315,10 +326,8 @@ impl<'d> Search<'d> {
         let ((left, left_reading), (right, right_reading)) = values?;
         let apart = match (left_reading, right_reading) {
             (Reading::Undefined, Reading::Undefined) => false,
-            (Reading::Undefined, _) | (_, Reading::Undefined) => {
-                self.apart_whatever_unvalued(&left, &right)
-            }
-            _ => left != right,
+            (Reading::Data, Reading::Data) => left != right,
+            _ => self.apart_whatever_unnamed(&left, &right),
         };
         if !apart
             || diagnostics
@@ -515,17 +524,27 @@ impl<'d> Search<'d> {
         })
     }
 
-    /// Whether the ground values `left` and `right`, at least one of them holding a stuck partial
-    /// application ([`Reading::Undefined`]), differ whatever each such application denotes.
+    /// Whether the ground values `left` and `right`, at least one of them holding a stuck
+    /// application ([`Reading::Undefined`] or [`Reading::Total`]), differ whatever each such
+    /// application denotes, both not undefined.
+    ///
     /// kk:t13-fn-no-equation (registry row `function-application-without-equation`, default
     /// `rest`) governs a function not declared total where no equation applies: no value or one
     /// value, which no sentence names. With no value the side holding it is `\bottom` and the
-    /// other is not; with one value it may be any element of its sort, so the two differ only
-    /// at a position no such application is under: two free constructors of different symbols,
-    /// two rest-free lists of different lengths, or two values that hold no such application and
-    /// differ. Anything else may coincide (ruling a8, case (c)), so it is no instance.
-    fn apart_whatever_unvalued(&self, left: &Term, right: &Term) -> bool {
-        let unvalued = |term: &Term| self.reading(term) == Some(Reading::Undefined);
+    /// other is not. kk:t14-total-no-equation governs a declared total function there: exactly
+    /// one value of its sort, which no sentence names. A stuck application is no constructor
+    /// term, and kk:t396-ctor-attribute-alone states nothing between it and a constructor. With
+    /// one value it may be any element of its sort, so the two differ only at a position no
+    /// such application is under: two free constructors of different symbols, two rest-free
+    /// lists of different lengths, or two values that hold no such application and differ.
+    /// Anything else may coincide (ruling a8, case (c)), so it is no instance.
+    fn apart_whatever_unnamed(&self, left: &Term, right: &Term) -> bool {
+        let unvalued = |term: &Term| {
+            matches!(
+                self.reading(term),
+                Some(Reading::Undefined | Reading::Total)
+            )
+        };
         if !unvalued(left) && !unvalued(right) {
             return left != right;
         }
@@ -545,12 +564,25 @@ impl<'d> Search<'d> {
                     ..
                 },
             ) if free(left_symbol) && free(right_symbol) => {
-                left_symbol.name != right_symbol.name
-                    || left_arguments.len() != right_arguments.len()
-                    || left_arguments
-                        .iter()
-                        .zip(right_arguments)
-                        .any(|(left, right)| self.apart_whatever_unvalued(left, right))
+                // The search takes no reading: two constructors are apart, and one is
+                // injective, only where every reading of kk:t396 states it (a written sentence,
+                // or reason (4) where no sentence equates their terms), not at a constructor a
+                // sentence equates with a variable of its sort, nor at one carrying `unit{}()`.
+                let every_reading =
+                    |ground: ConstructorGround| ConstructorGround::every_reading(Some(ground));
+                if left_symbol.name != right_symbol.name {
+                    return ConstructorGround::of_differing_root_symbols(
+                        Some(left_symbol),
+                        Some(right_symbol),
+                    )
+                    .is_some_and(every_reading);
+                }
+                left_arguments.len() != right_arguments.len()
+                    || (every_reading(ConstructorGround::of_decomposition(left_symbol))
+                        && left_arguments
+                            .iter()
+                            .zip(right_arguments)
+                            .any(|(left, right)| self.apart_whatever_unnamed(left, right)))
             }
             (
                 TermKind::Injection {
@@ -563,7 +595,7 @@ impl<'d> Search<'d> {
                     term: right_term,
                     ..
                 },
-            ) if left_source == right_source => self.apart_whatever_unvalued(left_term, right_term),
+            ) if left_source == right_source => self.apart_whatever_unnamed(left_term, right_term),
             (
                 TermKind::List {
                     heads: left_heads,
@@ -580,7 +612,7 @@ impl<'d> Search<'d> {
                     || left_heads
                         .iter()
                         .zip(right_heads.iter())
-                        .any(|(left, right)| self.apart_whatever_unvalued(left, right))
+                        .any(|(left, right)| self.apart_whatever_unnamed(left, right))
             }
             _ => false,
         }

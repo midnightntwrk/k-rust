@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c4485-unstg1-nojunk-empty-step-nomodel (README.md,
+# "Controls"; UNSTG1): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4485-UNSTG1-NOJUNK-EMPTY-STEP-NOMODEL"
+argument = '''
+The text: one sort S with constants a and b, carrying no attribute, their one-value axioms and the
+apart axiom \not(\and(a, b)); one more sort E, at which no symbol is declared, and the sentence
+axiom{} \or{E}(\bottom{E}()) [constructor{}()], a no-junk sentence at E whose disjunction holds no
+generator; the rewrite axiom a => b. The start is a.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), so
+\or{E}(\bottom{E}()) denotes the empty set at every valuation, and an axiom holds in a model only where
+it denotes the whole carrier: E's carrier would be empty. Every carrier of a model is non-empty
+(kk:t192-sort-no-constructor (1), settled; introduction-to-matching-logic.tex:704-707). So no model
+satisfies the text, whatever the other sentences, and under every reading of every entry (the
+argument reads one written sentence and no attribute): the end is nomodel, by t192.
+Without the sentence at E the text has models, and in each a steps to b's element (a is a's element,
+kk:t02-step-successors [ruling.kore] (1) and (2)), where a's rule does not apply (a and b apart,
+written): the run would end in {b}, with no split asked. This is c3571's no model at a run that
+reaches no split, so the gate of section 5b is never asked and only a whole-text check answers it.
+What this control kills. kore.k decides it by rule [t192-nojunk-empty] (UNSTG1), with the other
+whole-text no-model checks before any step. The mutation t192-nojunk-empty-dropped (MUTATIONS.toml)
+removes the rule: the run steps a to b and answers {b}, a value where the end is no model.
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor"]
