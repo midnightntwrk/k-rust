@@ -3142,6 +3142,17 @@ impl<'a> Matcher<'a> {
         if let Some((lifted_pattern, lifted_subject, covered)) =
             self.resolve_overloads(&pattern, &subject)
         {
+            // Two injections into one sort from sources with no common lower sort are apart by
+            // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
+            // element is in both, whatever their operands, so the pair is refuted by its sorts
+            // alone, as [`Self::match_differing_injections`] refutes it, before the lift is
+            // matched: neither the lift's match nor its refutation, nor any reading either would
+            // ask, bears on it ([`Self::injections_apart_by_sorts`]). Past a tentative
+            // decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]), and
+            // the pair is left to the lift as before.
+            if !self.tentative_arguments && self.injections_apart_by_sorts(&pattern, &subject) {
+                return Err(FailReason::DifferentSorts(pattern, subject));
+            }
             // The lift is the overload equations' own statement, so a match of the lifted pair is
             // one in every reading of kk:t407-overload-uncovered. Its refutation separates two
             // productions of the family at the arguments the subject reduces to, which the more
@@ -3150,17 +3161,11 @@ impl<'a> Matcher<'a> {
             // a tentative decomposition a refutation refutes nothing
             // ([`Matcher::tentative_arguments`]), so no answer rests on the separation and the
             // reading is not consulted.
-            //
-            // Two injections into one sort from sources with no common lower sort are apart by
-            // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
-            // element is in both, whatever their operands, so the refutation rests on no reading
-            // of the family's and asks none ([`Self::injections_apart_by_sorts`]).
             if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
                 return if !self.tentative_arguments
-                    && (self.injections_apart_by_sorts(&pattern, &subject)
-                        || crate::open_point::separates_overload_family(meet_closed))
+                    && crate::open_point::separates_overload_family(meet_closed)
                 {
                     Err(reason)
                 } else {
