@@ -1498,18 +1498,34 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: since OVLINJ the listed inj{Int, Exp} is a generator (k-rust-a8's ruling of 2026-12-03 20:10) and Exp's count holds, but plusExp's written one-way injectivity is equated by the overload axiom, and an overload equality counts as equating for ONEWAY (k-rust-a8, 2026-12-03), so the read forms are not covered (measured at kdovlinj 766f0fce02, and again at the RESTACK12 merge 2e9293dd34). The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute) since C1616END (k-rust-a8's ruling of 2026-12-03: the overload axiom and plusExp's injectivity are both written, and plusInt(1, 2) = plusInt(2, 1)), so the ticket stands against a no-model end, no value answered; closed forward"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, desktop krust 48414cea98, answer.ts --expect; KK-WHOLETEXT-NOJUNK-READS before): plusExp's written injectivity (kore.txt:116) and the read overload equality (:130) both hold at plusExp(inj(1), inj(2)), and kore.k does not decide whether they leave a model (rule t330-written-no-confusion-holds). The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute) since C1616END (plusInt(1, 2) = plusInt(2, 1)), so the ticket stands against a no-model end, no value answered; closed when kore.k decides that point"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF (T330FIX, measured at kdt330fix c3a4b18fa7, answer.ts --expect): c1616's text without Exp's no-junk axiom, so no whole-text ticket stands; plusExp's written injectivity and the read overload equality both hold at the start, and kore.k does not decide whether they leave a model. The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute); the ticket stands against it, no value answered. The mutation t330fix-narrowing-restored answers the value inj(3) here (its killer)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4510-c1810end-t330-written-overload-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; {inf}, its end, before): capGas's injectivity is written (:18) beside the read overload equality (:24), and kore.k does not decide whether the two leave a model, though here they do (end.toml's one-element model), so the end's value inf is implied and this is a value-to-ticket flip (for k-rust-a8). t330-distinct-taken's kill is unchanged: its mutant reads no overload equality, so no ovlFnHead is recorded and it answers {capGas(inj(z))} against the end {inf}"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1810-kdoverload-t330-capgas-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason ="KK-WHOLETEXT-NOJUNK-ALONE: since OVLINJ the listed inj{N, Gas} is a generator and Gas's count holds, but capGas's written one-way injectivity is equated by the overload axiom (ONEWAY), so Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS; that sentence is at N through its listed inj{N, Gas}, so N's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02). The partner capN is injective (N holds z alone), so no overload no-model follows and the ticket is the right one"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before): capGas's written injectivity (:90) and apartness from inf (:92) beside the read overload equality (:132) at the start capGas(inj(z)), which kore.k does not decide. The end is nomodel(kk:t836-written-facts-no-denotation) since C1810END, so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
@@ -1517,7 +1533,7 @@ program = "native/controls/c1811-kdoverload-t330-capn-not-redefined/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); capN is injective, so no overload no-model follows"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
@@ -1525,7 +1541,7 @@ program = "native/controls/c1812-kdoverload-t330-capgas-uncovered/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); capN is injective, so no overload no-model follows"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: c1810's text, read as at c1810: Gas's sentence answers KK-WHOLETEXT-NOJUNK-READS (capGas's one-way injectivity equated by the overload axiom, ONEWAY) and N's sentence, beside it, KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02, again at kdt330fix c3a4b18fa7). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (c1810's text, whose written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
