@@ -1886,6 +1886,9 @@ expect = "kill"            # optional: "kill" or "survive", the verdict the corp
 
 An edit has `find` and `replace` (`find` non-empty, `replace` may be empty), or `delete = true` (which needs `rule`, `production` or `line`).
 With neither `rule` nor `line`, `find` must occur exactly once in the file, inside one rule.
+A `find` may begin with the layout (spaces, tabs, newlines) just before its rule's `rule`, as when the whole indented source line is copied (`find = "  rule [add]: ..."`): layout before `rule` is no part of the rule's meaning, so when the rest of the occurrence lies inside the rule and `replace` begins with exactly the same layout, the edit is that of `find` and `replace` without it, and changes nothing outside the rule.
+The occurrence is still counted on `find` as written.
+A `replace` that changes that layout, any other text before `rule`, and anything past the rule's end (layout after the rule included: it is not the indentation a copied line begins with) stay `edit-outside-rule`.
 A label is `MODULE.x` or the bare `x` for both of K's label forms: k-rust stores `rule [x]:` as `MODULE.x`
 and `[label(x)]` as the bare `x`, and either input addresses either form in module `MODULE`.
 The anchor also addresses a label it is a suffix of, in whole components, components being separated by `.` or `--` (the separator of KRS's labels):
@@ -2223,7 +2226,7 @@ a reason and a detail; it is never compiled. `check --mutations` gives each reas
 | `non-rule-sentence` | The edit addresses a sentence that is neither a rule nor in a grammar declaration: a sort declaration, a sort synonym, a configuration, a claim or another sentence. |
 | `find-not-found` | `find` does not occur where the edit looks. The detail says what is there now (see below). |
 | `find-ambiguous` | `find` occurs more than once there; make it longer. |
-| `edit-outside-rule` | `find` occurs in the file but not inside the addressed rule (or inside no rule). |
+| `edit-outside-rule` | `find` occurs in the file but not inside the addressed rule (or inside no rule); layout just before `rule` that `replace` keeps is allowed (`MUTATIONS.toml` above). |
 | `overlapping-edits` | Two edits of one rule overlap, or a deleted rule is also edited. |
 | `source-changed` | A source file changed since the specification was loaded. |
 | `source-view-mismatch` | The file's K view is not what k-rust parsed: for a `.md` file, the view under `md_selector` differs from the extraction of the same bytes under the selector the load used (for example `md_selector` changed since the load); or the loaded definition holds no such extraction of the file; or an addressed rule's spans index another one. Since k-rust 501f18b9 every extraction's offset map is the identity, so only the text comparison tells two selectors' views apart. |

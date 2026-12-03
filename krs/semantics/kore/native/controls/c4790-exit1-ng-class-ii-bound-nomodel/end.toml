@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c4790-exit1-ng-class-ii-bound-nomodel (README.md,
+# "Controls"; EXIT1): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. native/controls/c4281-carrierbound-class-ii-ticket's sentences
+# at D beside native/controls/c2093-nonground-verdict-varies's text and free start: the pin of section
+# 4b's split gate (rule [ng-split-verdict-varies]) that c3982 was until rule [t192-nojunk-apart-term]
+# decided c3982's no model before the start is read.
+module = "C4790-EXIT1-NG-CLASS-II-BOUND-NOMODEL"
+argument = '''
+The text. native/controls/c2093-nonground-verdict-varies's (z and s(T) of T; check(T, T), found and
+other of P; each carrying constructor{}() and stated to have one value at every argument; r1
+check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50), with one more sort D
+and, at D, three constants a, b and c carrying no attribute, their written one-value axioms, the apart
+axioms \not(\and(a, b)), \not(\and(a, c)) and \not(\and(b, c)), and the bound
+axiom{R} \forall{R}(X:D, \or{R}(\equals{D, R}(X, a), \equals{D, R}(X, b))): every element of D is a's
+or b's. No no-junk sentence is written. The start is check(Y, z), Y an element variable of T.
+The theory has no model. The entry that states it is kk:t842-carrier-bound-nomodel (settled): its
+class (ii) at k = 2 is this \forall sentence, one \or of \equals(X, t1) and \equals(X, t2) with t1 = a
+and t2 = b, patterns of D with no free variable, beside k + 1 = 3 patterns a, b and c each given an
+element by the at-least part of a written one-value sentence and pairwise apart by written
+\not(\and) sentences, every one entering the theory as written (no simplification, no rewrite or
+equation axiom at D, no erratum's form). By t842's reason (4)(ii): the sentence holds exactly where
+every element e of D has some i with ti's set {e}, so D has at most two elements; a, b and c give
+three distinct elements, against it. So no model satisfies the text, whatever its other sentences
+state and at every valuation of Y. The derivation reads only the at-least parts and written
+sentences, so it holds under both readings of kk:t400-ctor-functional (t842's holds_under), and no
+reading of any entry parts it (t842's reason (5)): the end is strict,
+nomodel(kk:t842-carrier-bound-nomodel), open on no point. Without the sentences at D the text is
+c2093's, whose end is the list of found under W2's predicate and other under its \not.
+What kore.k answers. Rule [t842-carrier-bound-nomodel] reads class (i) only, a bound written as
+equalities of its bound variables; it does not read this sentence, and no other whole-text check
+reads it (as at c4281). r1's verdict at check(Y, z) varies by valuation (Y met at z or not), and
+section 4b's split (rule [ng-split-verdict-varies]) takes section 5b's gate, gatePass: the \forall
+sentence is one no reader takes, and every unread sentence left in the gate's List bears (rule
+[t423-condnf-unread]), so the split is not taken and kore.k answers the non-ground start's interim
+unsupported("KK-WAVE0-S2-NONGROUND") (rule [t423-condnf-ticket]), which is not this end (FLOW.toml's
+waiver).
+What this control kills. The mutation ng-split-gate-dropped-taken (MUTATIONS.toml) drops gatePass
+from rule [ng-split-verdict-varies]: taken, the split is made and the answer is c2093's list, found
+under W2's predicate and other under its \not, a value where the end is no model.
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]
