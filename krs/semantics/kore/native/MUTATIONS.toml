@@ -6765,6 +6765,11 @@ misunderstanding = "kk:t260-cell-collection-subsort's reading apart is taken: a 
   file = "kore.k"
   find = '''rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set'''
   replace = '''rule [t260-cell-below-its-collection]: t260Items(Sy:Map, At:Map, Ps:List) => t260Chains(Sy, At, cellsIn(At), Ps, supersOf(Ps, .Map))'''
+  # KDC2051: the same reading's value of inj{C, Y}(c), read by the no-junk guard njCellPair, is no longer one-cell-collection's.
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t260-one-cell-collection-value]: t260OneCell() => true'''
+  replace = '''rule [t260-one-cell-collection-value]: t260OneCell() => false'''
 
 [[mutation]]
 id = "t562-round-same-width-identity-taken"
@@ -7930,6 +7935,16 @@ misunderstanding = "A read sentence applying inj{X, L}, with L a collection sort
        orBool njCollInjAll(At, Sy, S, patList(Ps))'''
   replace = '''    => false andBool ((finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
        orBool njCollInjAll(At, Sy, S, patList(Ps)))'''
+
+# KDC2051 (2026-12-03): a cell collection's own cell pair below it kept by the no-junk restriction
+# (rules kdc2051-cell-below-kept and kdc2051-cell-inj-kept, kore.k), under t260's decided one-cell-collection.
+[[mutation]]
+id = "kdc2051-cell-inj-any"
+misunderstanding = "Every read application of inj{X, L}, L a collection sort over S, is taken to leave the no-junk restriction closed, as if one-cell-collection's value (inj{C, L}(c) the collection of the one instance c, kk:t260-cell-collection-subsort (3), registry parameter cell-below-its-collection) held at every injection into L and not only at a written pair (S, L) with S L's instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s test. Against kk:t34-collection-values [ruling.kore] (2), (3) and kk:t399-inj-coherence-convention [ruling.kore] (4), (5): elsewhere inj{X, L}'s values are the model's to choose and nothing keeps them among the restricted collections. The edit drops rule kdc2051-cell-inj-kept's pair test. Killer: native/controls/c4504-listhole2-nojunk-list-inj-nomodel (g(inj{E, List}(Y)) = Y read, no pair (E, List) written; end nomodel {t34, t836}), which the mutant lets through to the value d as listhole-nojunk-coll-inj-dropped does (unmeasured at KDC2051: run the pair with desk-kc) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool A ==K S andBool njCellPair(Sy, At, S, L) [priority(40)]'''
+  replace = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool (true orBool (A ==K S andBool njCellPair(Sy, At, S, L))) [priority(40)]'''
 
 [[mutation]]
 id = "listhole-nojunk-coll-alone-dropped"

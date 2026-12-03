@@ -1214,6 +1214,7 @@ t825-exponent-leading-bit-taken = ["defaults"]
 # no-junk sentence's S follows S's carrier (kk:t34), so the restriction must keep it closed.
 listhole-nojunk-coll-closed-dropped = ["collections"]
 listhole-nojunk-coll-inj-dropped = ["collections"]
+kdc2051-cell-inj-any = ["collections"]
 listhole-nojunk-coll-alone-dropped = ["collections"]
 iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
