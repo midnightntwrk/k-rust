@@ -7558,6 +7558,16 @@ misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol, \\exists V
   find = '''orBool njIteOne(At, Sy, S, P) orBool'''
   replace = '''orBool (false andBool njIteOne(At, Sy, S, P)) orBool'''
 
+# LISTHOLE x ITEREAD (kdlisthole's merge of kditeread, 2026-12-03): ite's one-value sentence exempt
+# from njCollInj (kore.k rule iteread-coll-exempt). A support removal.
+[[mutation]]
+id = "iteread-coll-exempt-dropped"
+misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol (njIteOne's form) is taken to apply a symbol whose values the no-junk restriction may not keep at a collection sort L over S, because ite's declared result is a sort parameter and the sentence's sort variable has L among its instances (njCollInj, rule listhole-nojunk-coll-inj). Against rule iteread-coll-exempt (kore.k section 5b): at the instance L, ite{L}(b, x, y) is x or y (kk:t32-keq-ite, at an instance passing the hook's signature test, which wtIteDecl's one-parameter shape gives at every instance) with b in BOOL's carrier {true, false}, so the restricted collections are closed under it and the sentence holds there, as at S (k-rust-a8's ITEREAD ruling of 2026-12-03). The edit makes njCollFree njCollInj's negation alone, exactly kore.k's rule at kdlisthole 50dd6cb6ea. Expected killer native/controls/c620-keqite-values (with c730 and c1283 in the same run): kore.k answers their ends' values; the edit's kore.k (kdlisthole 50dd6cb6ea, desktop kcompile, krust 48414cea98, answer.ts --expect, LISTHOLE4) answers KK-WHOLETEXT-NOJUNK-READS at all three, a ticket where kore.k gives a value, no other value: no kill under the OVERASK ruling. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing the exemption moves kore.k from a value to the READS ticket only, never to another value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)'''
+  replace = '''njCollFree(At, Sy, S:KoreSort, P:KorePattern) => notBool njCollInj(At, Sy, S, P)'''
+
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
 # ruling 2 of 2026-12-02 06:25); the two guards' mutants survive, needing a killer.

@@ -8835,6 +8835,7 @@ module KORE-NATIVE
                 | njReadForms(Set, Map, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
                 | njIteOne(Map, Map, KoreSort, KorePattern)     [function, total, symbol(njIteOne)]   // attributes, symbols, S, the sentence
                 | njIteBy(Map, Map, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njIteBy)]   // .., S, the symbol, its arguments
+                | njCollFree(Map, Map, KoreSort, KorePattern)   [function, total, symbol(njCollFree)]   // attributes, symbols, S, the sentence
                 | njOneValAdm(Map, KoreSort, Set, KorePattern) [function, total, symbol(njOneValAdm)]   // symbols, S, admitted, the sentence
                 | njInjIntoA(Map, KoreSort, Set, KorePattern) [function, total, symbol(njInjIntoA)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
@@ -8852,10 +8853,16 @@ module KORE-NATIVE
   rule njReadForms(_, _, _, _, _, .List) => true
   // Every read sentence, at S or not, injects nothing into a collection sort over S (njCollInj, rule
   // [listhole-nojunk-coll-inj]); an admitted injection (Adm, OVLINJ) is one into S, never into such
-  // a sort, and ite's one-value sentence (njIteOne) applies no injection, so neither form is exempt.
+  // a sort, so it is not exempt. ite's one-value sentence (njIteOne) is: njCollInj holds it as
+  // applying a parametric-result symbol at a sort variable, an instance of which may be a collection
+  // L over S, but at that instance too ite{L}(b, x, y) is x or y (kk:t32-keq-ite, as at
+  // [iteread-nojunk-onevalue] below), so at every valuation of x and y into L's restricted carrier its
+  // value is one of them, and the restricted collections are closed under it as S's carrier is
+  // (rule [iteread-coll-exempt]; alternative MUTATIONS.toml iteread-coll-exempt-dropped).
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
     => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool notBool njCollInj(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+       andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+  rule [iteread-coll-exempt]: njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
