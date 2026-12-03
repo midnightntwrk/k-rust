@@ -4652,6 +4652,30 @@ find = "         ListItem(fnMeetIds(Cx))                                        
 replace = ""
 
 [[mutation]]
+id = "fnmeet2-gap-undecided-silent"
+misunderstanding = "FNMEET2 (k-rust-a8's ruling of 2026-12-04): a pair of one function symbol's sentences whose right sides are not both ground constructor terms, whose left sides are not shown apart, whose premises are not shown apart and whose right sides are not shown to agree, is taken to deny no model, so the run's value end stands (kore.k before FNMEET2, where that class was not read). Against the whole-text rule's no silence (rule a8-wholetext-ticket): such a pair can deny every model (at a point where both apply, the sentences state one application equal to both right sides), so a pair that is not decided gives the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED, never silence. The edit makes rule [fnmeet-gap-undecided] give its accumulator unchanged. Expected killer: native/controls/c4912-fnmeet2-gap-x-sx-nomodel (f(X0) = X0 beside f(X0) = s(X0) at one number for every X0, z's one-value sentence and z and s written apart, the start applying no f; end nomodel(kk:t836-written-facts-no-denotation), kore.k's KK-WHOLETEXT-FN-MEET-UNDECIDED recorded by FLOW.toml's expectation waiver): taken, the value d against that no model. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [fnmeet-gap-undecided]: fmGapBy(false, R) => w836Und(R)"
+replace = "rule [fnmeet-gap-undecided]: fmGapBy(false, R) => R"
+
+[[mutation]]
+id = "fnmeet2-int-requires-unread"
+misunderstanding = "FNMEET2's INT reader removed: two premises whose INT comparisons of one argument against integer literals bound it to intervals that do not meet (I ==Int 0 beside I >Int 0) are not shown apart, as if a hooked comparison's value were no fact of the text. Against kk:t405-hook-attribute (A), (2) and (D) with domains.md:1322-1333 (a8 Q66): the comparison at integers is true exactly where they compare, and the sort is the integers, so no argument satisfies both premises. The edit makes fmIvEmpty never hold. The pair is then undecided and answers the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED at native/controls/c4910-fnmeet2-int-requires-apart-value (end done({d})), never a wrong value. Survivor, needs killer (precision-only: removal yields a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04); c4910 protects the reader meanwhile. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule fmIvEmpty(fmIv(true, L:Int, true, H:Int)) => L >Int H"
+replace = "rule fmIvEmpty(fmIv(true, _:Int, true, _:Int)) => false"
+
+[[mutation]]
+id = "fnmeet2-map-unit-unread"
+misunderstanding = "FNMEET2's MAP reader removed: MAP's unit beside a map pattern with a binding (.Map beside K |-> V M) is not shown apart, as if the unit's and the element's values were no facts of the text. Against kk:t405-hook-attribute (A) with domains.md:225-257: the unit is the map with zero elements, and each element of a concatenation holding an element application is a map with a binding, so the two share no element. The edit makes fmUnit never hold. The pair is then undecided and answers the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED at native/controls/c4911-fnmeet2-map-unit-apart-value (end done({d})), never a wrong value. Survivor, needs killer (precision-only: removal yields a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04); c4911 protects the reader meanwhile. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule fmUnit(At, Sy, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns)) => hookOf(At, U) ==String \"MAP.unit\" andThenBool c1Sym(Sy, At, U)"
+replace = "rule fmUnit(_, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => false"
+
+[[mutation]]
 id = "whole836-empty-unread"
 misunderstanding = "WHOLE836: an equation of f whose right side denotes nothing by its form, beside f's written one-value sentence, is not read at the whole text (only the owise pairs are), as if (c)'s empty value were a fact of the reached application alone; against t836 (c), reason (6), whose sentences hold at every valuation. The edit makes rule whole836-empty-at-point give its accumulator unchanged. Killer: native/controls/c4830-whole836-empty-unapplied-nomodel: taken, the value d against nomodel(kk:t836-written-facts-no-denotation). Not measured yet."
 [[mutation.edit]]
