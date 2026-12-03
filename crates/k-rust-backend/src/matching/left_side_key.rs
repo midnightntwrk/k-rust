@@ -37,11 +37,11 @@
 //!
 //! 4. Written grounds only. Facts 1 and 2 hold of a constructor by its no confusion, which a
 //!    written sentence states (F3 for a decomposition, F2 for two constructors;
-//!    `head::ConstructorGround`) or `kseq`/`dotk` have reading-free. Where only
-//!    `constructor{}()`'s reading states it (`ConstructorGround::AttributeOnly`), the key does
-//!    not refute: a left-hand side applying a constructor of no written injectivity keys
-//!    nothing, and two constructors apart only by the attribute are not refuted, so the matcher,
-//!    which records the reading kk:t396 where it is taken, decides the pair.
+//!    `head::ConstructorGround`) or every reading of kk:t396 states. Where it rests on a reading
+//!    (`ConstructorGround::every_reading` fails: the attribute alone, or a pair the default
+//!    states nothing of), the key does not refute: a left-hand side applying such a constructor
+//!    keys nothing, and two such constructors are not refuted, so the matcher, which asks
+//!    kk:t396 where the pair rests on it, decides the pair.
 //!
 //! A subject argument whose root does not fix its value this way (a variable, a function
 //! application, an equation head, a conjunction, a collection) is never read as a refutation:
@@ -121,8 +121,7 @@ impl LeftSideKey {
         if !compares_arguments(
             symbol.attributes.head_role(),
             symbol.attributes.is_computed(),
-        ) || ConstructorGround::of_decompositions_within(lhs)
-            == Some(ConstructorGround::AttributeOnly)
+        ) || !ConstructorGround::every_reading(ConstructorGround::of_decompositions_within(lhs))
         {
             return Self::default();
         }
@@ -226,8 +225,12 @@ impl ArgumentKey {
             Self::Constructor(symbol) => {
                 free_constructor(overloads, subject).is_some_and(|subject| {
                     subject.name != symbol.name
-                        && ConstructorGround::of_differing_root_symbols(Some(symbol), Some(subject))
-                            != Some(ConstructorGround::AttributeOnly)
+                        && ConstructorGround::every_reading(
+                            ConstructorGround::of_differing_root_symbols(
+                                Some(symbol),
+                                Some(subject),
+                            ),
+                        )
                 })
             }
             Self::Injection {

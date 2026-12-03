@@ -39,10 +39,11 @@ kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t400-ctor-functional; t
 below.
 What kore.k reaches. kore.k reads h as a function symbol (fnAttr, rule t811-by-name) and, since
 T465, gives it t465's one value (rule t465-total-function-one-value), so e's premise reads h(a)'s
-unnamed value; kore.k writes no such condition and answers unsupported("KK-EQ-SILENT"), as at c27,
-under a native/FLOW.toml expectation waiver (KK-EQ-TOTAL-ATTR before T465). Until the end was stated
-by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
-ticket.
+unnamed value; since EQSILENT3 the run splits on that premise (rule t423-eq-premise-split, kore.k
+section 5b) and gives the [default_end], as at c27 (krust krun 48414cea98 and answer.ts --expect).
+Until then it answered unsupported("KK-EQ-SILENT"), under a native/FLOW.toml expectation waiver
+(KK-EQ-TOTAL-ATTR before T465). Until the end was stated by meaning (k-rust-a8's ruling of
+2026-12-01: a ticket is never an end) this control expected that ticket.
 What this control tells. Before FNARGS kore.k read h as a function symbol by name and as a symbol
 t400's test selects (ctorExcluded read function{}() alone), and answered KK-EQ-SILENT from that mixed
 reading; FNARGS answered KK-FUNCTION-ATTR-ARGS-UNRULED at the verdict; since FNREAD every reader
