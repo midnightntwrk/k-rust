@@ -868,20 +868,73 @@ pub struct SymbolAttributes {
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
-    /// The source symbol writes the KORE `function` attribute, whatever else it carries:
-    /// `declared_function` with what `value-production{}()` masks of it, so that a declared
-    /// function always writes it. Read only by [`Self::anywhere_production`]:
-    /// kk:t818-kore-anywhere-apart's scope is keyed on what the declaration writes (ruling a8),
-    /// while the role ([`Self::head_role`]) reads `declared_function`. Not part of the
-    /// declaration ([`SymbolDeclaration`]), so that a finding name's digest, which names the
-    /// declaration's fields, is the same as before it: the internalizer sets it from the
-    /// written attribute (`definition::symbol_attributes`), and every other builder from
-    /// `declared_function`.
+    /// The source symbol writes the KORE `function` attribute without `value-production{}()`:
+    /// beside that marker a written `function{}()` is one added so that KORE verifiers admit
+    /// equations headed by the symbol (docs/compatibility.md), and the symbol is read as no
+    /// function (a8 decision A of 2026-12-03). Read by kk:t818-kore-anywhere-apart's scope
+    /// ([`Self::anywhere_production`], [`Self::anywhere_roots_apart_from`] and the definition's
+    /// root classes and equation scope). It now restates `declared_function`, which the role
+    /// ([`Self::head_role`]) reads, in every builder. Not part of the declaration
+    /// ([`SymbolDeclaration`]), so that a finding name's digest, which names the declaration's
+    /// fields, is the same as before it: the internalizer sets it from the written attributes
+    /// (`definition::symbol_attributes`), and every other builder from `declared_function`.
     pub(crate) written_function: bool,
     /// The class of root heads the definition's anywhere equations relate this symbol's terms
     /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
     /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
     pub(crate) anywhere_roots: AnywhereRoots,
+    /// Where [`Self::anywhere_roots`] is a bounded class, the source sorts `S'` at which an
+    /// injection `inj{S', S}(x)` is apart from every term of the class under
+    /// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7), k-rust-a8's ruling of
+    /// 2026-12-03, Q3): those at which kk:t401-inj-ctor-distinct's argument holds of every member
+    /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
+    /// Empty for every other symbol, and until the definition's axioms are read.
+    pub(crate) class_apart_from_injections: Arc<ClassApartness>,
+}
+
+/// The source sorts at which an injection is apart from every term of a bounded class of
+/// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
+/// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
+/// and what the members' values rest on.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ClassApartness {
+    /// The sources at which kk:t401-inj-ctor-distinct's argument holds of every member, the
+    /// member's `anywhere{}()` set aside.
+    pub(crate) sources: BTreeSet<Sort>,
+    /// t401's reason (2) asks that a member's term at arguments that have values have one. The
+    /// readings that give some member that value where no written sentence states it
+    /// ([`ValueReadings`]); the apartness rests on them beside `congruence-apart`.
+    pub(crate) readings: ValueReadings,
+}
+
+/// The readings a value of an anywhere class member rests on where no written sentence states
+/// it (no functional axiom, kk:t818 (4); no constructor; no total function), for t401's reason
+/// (2) in [`ClassApartness`] (k-rust-a8's rulings of 2026-12-03, Q3 and Q2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ValueReadings {
+    /// A `value-production` head: kk:t491-anywhere-production-value's `is-value` gives the value.
+    pub(crate) production_value: bool,
+    /// A head whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
+    /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
+    pub(crate) functional_axiom: bool,
+}
+
+impl ValueReadings {
+    /// No reading: every member's value is stated by a written sentence.
+    #[must_use]
+    pub(crate) fn is_empty(self) -> bool {
+        !self.production_value && !self.functional_axiom
+    }
+
+    /// The readings either rests on.
+    #[must_use]
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            production_value: self.production_value || other.production_value,
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+        }
+    }
 }
 
 /// Where a symbol stands among the roots of the sides of the definition's equations that carry
@@ -897,21 +950,27 @@ pub struct SymbolAttributes {
 /// terms its own axioms relate to terms of other roots (a function, a symbol named by an
 /// overload attribute, one with `unit{}()` or `idem{}()`, a macro or alias, one heading an
 /// equation without `anywhere{}()` other than its own `assoc{}()` or `comm{}()` law) leaves the
-/// class without bound: its terms may be any term. `assoc{}()` and `comm{}()` relate terms of
-/// one root to terms of that root, so a root carrying them keeps its head; and what a symbol
-/// below a side's root is, an algebraic one among them, bears on no root head (a8 2026-12-02
-/// Q2). An equation's requires clause only narrows the instances it relates, so its side roots
+/// class without bound: its terms may be any term, a term of every other root among them, so
+/// its equation relates every root to its other side's, and then no class is bounded (the
+/// collapse `p(X, Y) = X` relates `c` to `p(c, Y)`; beside `p(X, Y) = Y`, any two terms).
+/// `assoc{}()` and `comm{}()` relate terms of one root to terms of that root, so a root
+/// carrying them keeps its head; and what a symbol below a side's root is, an algebraic one
+/// among them, bears on no root head (a8 2026-12-02 Q2). An equation's requires clause only narrows the instances it relates, so its side roots
 /// join the class whatever the clause says: the class over-approximates the roots reachable,
 /// which keeps an apartness drawn from it sound (a8 2026-12-02 Q2).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum AnywhereRoots {
-    /// The root of no side of an anywhere equation: its terms' class is its own root alone.
+    /// The root of no side of an anywhere equation: its terms' class is its own root alone where
+    /// every side bounds its class, and holds every root where one does not (then no symbol is
+    /// [`Self::Class`]).
     #[default]
     Unrelated,
-    /// A side's root in the class `class`, which every side of its equations bounds. `head`:
-    /// the symbol heads the left side of one of them.
+    /// A side's root in the class `class`, every side of every anywhere equation bounding its
+    /// class. `head`: the symbol heads the left side of one of them.
     Class { class: u32, head: bool },
-    /// A side's root in a class some side leaves without bound.
+    /// A side's root where some side of some anywhere equation leaves its class without bound:
+    /// that side may be any term, so its equation relates every root to its other side's, and
+    /// no class is bounded.
     Unbounded,
 }
 
@@ -995,6 +1054,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             anywhere_equated: false,
             written_function: declared_function,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 }
@@ -1038,6 +1098,7 @@ impl SymbolAttributes {
             anywhere_equated: false,
             written_function: false,
             anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 
@@ -1677,16 +1738,21 @@ impl SymbolAttributes {
     /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
     /// shares no element with a free constructor's application of its sort; the matcher reads
-    /// the row where a refutation rests on it.
+    /// the row where a refutation rests on it. Not where some anywhere side leaves its class
+    /// without bound ([`AnywhereRoots::Unbounded`]): the scope's sides are built from its symbols
+    /// and variables, and a side that is a bare variable (`p(X, Y) = X`) relates the symbol's
+    /// terms to terms of every root, which the reading then makes one element with them
+    /// (`p(c, Y)` is `c`), as does any other side that may be any term.
     ///
-    /// kk:t818 keys on what the declaration writes (ruling a8): a written `function{}()`
-    /// makes the symbol a function, whatever else it carries, so `value-production{}()`,
-    /// which masks it for the role ([`Self::head_role`]), masks nothing here
-    /// (`written_function`). Such a symbol is an equation head no row speaks of
-    /// ([`super::head::UnvaluedHead::UnstatedAnywhereApartness`]).
+    /// A written `function{}()` makes the symbol a function here, except beside
+    /// `value-production{}()`, which marks a `function{}()` added for KORE verifiers
+    /// (`written_function`, a8 decision A of 2026-12-03): such a symbol is read as no function,
+    /// here as for the role ([`Self::head_role`]). A text that writes `function{}()` alone has
+    /// a function, which no row speaks of here.
     #[must_use]
     pub(crate) fn anywhere_production(&self) -> bool {
         self.anywhere_equated
+            && self.anywhere_roots != AnywhereRoots::Unbounded
             && !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
@@ -1713,8 +1779,8 @@ impl SymbolAttributes {
         let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
             return false;
         };
-        // A written `function{}()` makes the symbol a function whatever else it carries
-        // (kk:t818's scope keys on what the declaration writes, ruling a8; `written_function`).
+        // A written `function{}()` makes the symbol a function, except beside
+        // `value-production{}()` (a8 decision A of 2026-12-03; `written_function`).
         !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
@@ -1826,11 +1892,12 @@ impl SymbolAttributes {
             unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
-            // `declared_function` with what `value-production{}()` masks of it, which the
-            // declaration reads as `declared_function`; kept out of the digest.
+            // Restates `declared_function`, which the declaration holds; kept out of the digest.
             written_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_roots: _,
+            // Read with `anywhere_roots` and kk:t401's scope test, not declared by this symbol.
+            class_apart_from_injections: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -8194,7 +8261,10 @@ mod tests {
             // run stops at the pair's.
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!crate::definedness::terms_apart_read(None, &left, &right));
-            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into())
+            );
         }
     }
 

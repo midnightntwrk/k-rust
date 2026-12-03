@@ -89,6 +89,12 @@ pub(crate) fn unread_since(mark: u64) -> bool {
     UNREAD.get() != mark
 }
 
+/// Count `times` unread answers again, as work answering equally would (a memo serving work
+/// that left them, `simplify::scan`'s sibling memo).
+pub(crate) fn note_unread_times(times: u64) {
+    UNREAD.set(UNREAD.get().wrapping_add(times));
+}
+
 /// The variables of `rule` that one of its instances uses more than once outside its left side:
 /// in two of its `requires`, a right-hand side alternative and the `ensures` that go with it, or
 /// twice in one of them. A step that binds such a variable to a term holding a hookless literal

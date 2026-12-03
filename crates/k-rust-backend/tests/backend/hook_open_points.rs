@@ -4743,20 +4743,34 @@ const DECLARATION_READINGS: &str = r#"
 
 /// A `FLOAT` hook at an operand no sentence and no decided row reaches takes the declaration
 /// reading (`builtin::declaration_reading`). Declared `total`, the application is one Float no
-/// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading
-/// recorded and no stop, in both modes. Declared a function alone, it is
+/// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading of
+/// the hook recorded and no stop at it, in both modes; the end `doneF(..)` the rule wrote owes
+/// its count there ([`ended_at`], T400-END), as every end below that the step reaches does.
+/// Declared a function alone, it is
 /// kk:t468-rand-uuid-results's point, decided `rest` (row random-and-uuid-results): a
 /// default-mode run records `rest` and keeps the application; a strict run stops there. Moved:
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
 /// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
 ///
+/// An infinite operand of `expFloat` (kk:t725-float-exp-sin-cos-atan (5): no sentence names a
+/// value at what is no real number, under both readings of its point) and an operand of
+/// `logFloat` outside its domain (kk:t824-float-log-tan-asin-acos-operands (5),
+/// kk:t820-float-log-zero) are such operands too. Moved (cause: lane FLOAT-STATED, t725 (5),
+/// t824 (5) and t820 applied): they were the unsupported hook, reading nothing.
+///
 /// The contrasts, each differing in the cause: a number operand of `floorFloat` has the value
-/// the sentence states, reading nothing; `logFloat(2.0)` has the value row
-/// float-transcendental-rounding decides, which krust lacks the evaluator for, so it stays the
-/// unsupported hook and reads no point; `expFloat(0.0)` is 1.0 by
-/// kk:t725-float-exp-sin-cos-atan (3), likewise; and so does atan2's quarter turn at a zero
-/// token, whose angle rests on that token's sign, which the evaluator does not read there.
-/// `expFloat(1.0)` and atan2 at two positive operands read their own rounding rows
+/// the sentence states, reading nothing of the hook (its end owes its count as the others'),
+/// and so does `expFloat(0.0)`, 1.0 by
+/// kk:t725-float-exp-sin-cos-atan (3), at either declaration (moved, same cause: the
+/// unsupported hook); `logFloat(1.0)` is a zero of binary64 whose sign the text does not state
+/// (kk:t531-float-log-tan-asin-acos (3)), the application kept, defined, reading nothing;
+/// `logFloat(2.0f)`, of a format no entry rules for `logFloat` (t824 (9)), stays the
+/// unsupported hook and reads no point. (Moved: atan2's quarter turn at a zero token,
+/// `atan2Float(1.0, 0.0)` and `atan2Float(1.0p20x4, 0.0p20x4)`, was the unsupported hook
+/// reading nothing; it now reads float-zero-literal-sign, atan2-argument-order and
+/// float-atan2-irrational-rounding, pinned in `builtin::float`'s
+/// `arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`.) `expFloat(1.0)`,
+/// `logFloat(2.0)` and atan2 at two positive operands read their own rounding rows
 /// (`an_irrational_float_value_reads_its_rounding_row`).
 #[test]
 fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading() {
@@ -4774,6 +4788,11 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("totalExp{{}}({})", float("NaNf")),
         format!("totalMin{{}}({}, {})", float("2.0"), float("NaN")),
         format!("totalAtan2{{}}({}, {})", float("NaN"), float("0.0")),
+        format!("totalExp{{}}({})", float("Infinity")),
+        format!("totalExp{{}}({})", float("-Infinityf")),
+        // Not a declaration reading: the zero of binary64 whose sign the text does not state
+        // (kk:t531-float-log-tan-asin-acos (3)), defined at either declaration; the same end.
+        format!("partialLog{{}}({})", float("1.0")),
     ];
     for application in &total {
         let definition = definition_of(application);
@@ -4784,7 +4803,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         for mode in MODES {
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), vec![], None)],
+                [ended_at(successor.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
@@ -4803,6 +4822,9 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
         format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
         format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
+        format!("partialExp{{}}({})", float("-Infinity")),
+        format!("partialLog{{}}({})", float("-3.0")),
+        format!("partialLog{{}}({})", float("-0.0")),
         // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
         // 2026-12-02; below). Moved: it read the declaration's row alone.
         format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
@@ -4887,26 +4909,28 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     for mode in MODES {
         assert_eq!(
             strict_leaves(&run(&floor, "go{}()", mode)),
-            [(one.clone(), vec![], None)],
+            [ended_at(one.clone(), mode, &[])],
             "floor(1.5) {mode:?}"
         );
     }
-    for (hook, application) in [
-        ("FLOAT.log", format!("partialLog{{}}({})", float("2.0"))),
-        ("FLOAT.exp", format!("totalExp{{}}({})", float("0.0"))),
-        (
-            "FLOAT.atan2",
-            format!(
-                "totalAtan2{{}}({}, {})",
-                float("1.0p20x4"),
-                float("0.0p20x4")
-            ),
-        ),
-        (
-            "FLOAT.atan2",
-            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
-        ),
+    for application in [
+        format!("totalExp{{}}({})", float("0.0")),
+        format!("partialExp{{}}({})", float("-0.0")),
     ] {
+        let exp = definition_of(&application);
+        let one = format!(
+            "{:?}",
+            internal_term(&exp, &format!("doneF{{}}({})", float("1.0")))
+        );
+        for mode in MODES {
+            assert_eq!(
+                strict_leaves(&run(&exp, "go{}()", mode)),
+                [ended_at(one.clone(), mode, &[])],
+                "{application} {mode:?}"
+            );
+        }
+    }
+    for (hook, application) in [("FLOAT.log", format!("partialLog{{}}({})", float("2.0f")))] {
         let definition = definition_of(&application);
         for mode in MODES {
             let result = run(&definition, "go{}()", mode);
@@ -4931,58 +4955,103 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
 }
 
 /// An irrational real value of a `FLOAT` hook reads its rounding row: `expFloat` at a finite
-/// nonzero operand row float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan (4)), and
+/// nonzero operand row float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan (4)),
+/// `logFloat` at a positive binary64 operand other than 1 row float-transcendental-rounding
+/// (kk:t824-float-log-tan-asin-acos-operands (4); moved, cause lane FLOAT-STATED: the
+/// unsupported hook, reading nothing), and
 /// `atan2Float` at two positive operands row float-atan2-irrational-rounding
-/// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ. Both rows
-/// decide `nearest-even`, the datum nearest the value, which krust has no evaluator for: a
-/// default-mode run records the readings, takes the step (the row gives the application a value,
-/// so its `\ceil` holds at either declaration), and refuses the final that holds the value it
-/// does not compute, the unsupported hook naming it (`ValueUncomputed`); a strict run stops at
-/// the rounding row. Moved (cause: a8's ruling, 2026-12-02): both modes refused the hook with no
-/// reading (`NotImplemented`).
+/// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ and, at the
+/// quarter turn `(1.0, 0.0)` (the positive zero token the abscissa under `ordinate-first`, the
+/// angle pi/2), float-zero-literal-sign. Both rows decide `nearest-even`, the datum nearest the
+/// value: a default-mode run records the readings, takes the step and ends at the final holding
+/// that datum (e rounded, 2.718281828459045, in binary64; pi/4, arctan(1/2) and pi/2 in
+/// binary64; e and pi/2 at p20x4 as the domain's correctly rounded evaluator gives them); a
+/// strict run stops at the rounding row. Moved (cause: lane FLOATEVAL's evaluator, which computes
+/// the datum the reading states): the default final was refused, `ValueUncomputed`, and the
+/// quarter turn was `NotImplemented` reading nothing. `logFloat(2.0)`'s datum the evaluator does
+/// not compute: its default run takes the step and refuses the final, `ValueUncomputed`.
 #[test]
 fn an_irrational_float_value_reads_its_rounding_row() {
+    use k_rust_domain::float::{
+        read_float_value,
+        transcendental::{Transcendental, nearest_datum},
+    };
     let definition_of = |application: &str| {
         definition(&format!(
             "{SCALARS}\n{DECLARATION_READINGS}\n{}",
             go("go{}()", "doneF", application)
         ))
     };
+    let at_p20x4 = |function, operands: &[&str]| {
+        let operands: Vec<_> = operands
+            .iter()
+            .map(|text| read_float_value(text).unwrap().unwrap())
+            .collect();
+        nearest_datum(function, &operands).unwrap().text()
+    };
     let exp = OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING;
     let angle = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
-    for (hook, application, point, expected) in [
+    for (application, point, expected, datum) in [
         (
-            "FLOAT.exp",
             format!("partialExp{{}}({})", float("1.0")),
             exp,
             vec![("float-exp-sin-cos-atan-rounding", "nearest-even")],
+            "2.718281828459045".to_owned(),
         ),
         (
-            "FLOAT.exp",
             format!("totalExp{{}}({})", float("1.0p20x4")),
             exp,
             vec![("float-exp-sin-cos-atan-rounding", "nearest-even")],
+            at_p20x4(Transcendental::Exp, &["1.0p20x4"]),
         ),
         (
-            "FLOAT.atan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("1.0")),
             angle,
             vec![("float-atan2-irrational-rounding", "nearest-even")],
+            "0.7853981633974483".to_owned(),
         ),
         (
-            "FLOAT.atan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("2.0")),
             angle,
             vec![
                 ("atan2-argument-order", "ordinate-first"),
                 ("float-atan2-irrational-rounding", "nearest-even"),
             ],
+            "0.4636476090008061".to_owned(),
+        ),
+        (
+            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
+            angle,
+            vec![
+                ("atan2-argument-order", "ordinate-first"),
+                ("float-zero-literal-sign", "written-sign"),
+                ("float-atan2-irrational-rounding", "nearest-even"),
+            ],
+            "1.5707963267948966".to_owned(),
+        ),
+        (
+            format!(
+                "totalAtan2{{}}({}, {})",
+                float("1.0p20x4"),
+                float("0.0p20x4")
+            ),
+            angle,
+            vec![
+                ("atan2-argument-order", "ordinate-first"),
+                ("float-zero-literal-sign", "written-sign"),
+                ("float-atan2-irrational-rounding", "nearest-even"),
+            ],
+            at_p20x4(Transcendental::Angle, &["1.0p20x4", "0.0p20x4"]),
         ),
     ] {
         let definition = definition_of(&application);
+        let final_term = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({})", float(&datum)))
+        );
         let default = run(&definition, "go{}()", ReadingMode::Default);
         assert!(!default.leaves.is_empty(), "{application}");
-        for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
+        for (term, readings, stop) in leaves(&default) {
             assert_eq!(stop, None, "{application} default");
             for reading in &expected {
                 assert!(
@@ -4990,18 +5059,7 @@ fn an_irrational_float_value_reads_its_rounding_row() {
                     "{application} default: {readings:?}"
                 );
             }
-            assert!(
-                matches!(
-                    &leaf.halt_reason,
-                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                        hook: refused,
-                        reason: UnsupportedHookReason::ValueUncomputed { .. },
-                        ..
-                    }) if refused == hook
-                ),
-                "{application} default: {:#?}",
-                leaf.halt_reason
-            );
+            assert_eq!(term, final_term, "{application} default");
         }
         let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
         assert!(!strict.is_empty(), "{application}");
@@ -5009,6 +5067,36 @@ fn an_irrational_float_value_reads_its_rounding_row() {
             assert_eq!(readings, [], "{application} strict");
             assert_eq!(stop, Some(point.into()), "{application} strict");
         }
+    }
+    // `logFloat(2.0)`: its row decides the datum too, which the evaluator does not compute
+    // (`ValueUncomputed`): the step is taken, the final that holds it refused.
+    let application = format!("partialLog{{}}({})", float("2.0"));
+    let point = OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING;
+    let definition = definition_of(&application);
+    let default = run(&definition, "go{}()", ReadingMode::Default);
+    assert!(!default.leaves.is_empty(), "{application}");
+    for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
+        assert_eq!(stop, None, "{application} default");
+        assert!(
+            readings.contains(&("float-transcendental-rounding", "nearest-even")),
+            "{application} default: {readings:?}"
+        );
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                    hook: refused,
+                    reason: UnsupportedHookReason::ValueUncomputed { .. },
+                    ..
+                }) if refused == "FLOAT.log"
+            ),
+            "{application} default: {:#?}",
+            leaf.halt_reason
+        );
+    }
+    for (_, readings, stop) in strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict)) {
+        assert_eq!(readings, [], "{application} strict");
+        assert_eq!(stop, Some(point.into()), "{application} strict");
     }
 }
 
@@ -8270,6 +8358,235 @@ mod set_overlap_readings {
             );
             assert_eq!((found.matched, found.refuted), (1, 0), "{mode:?}");
             assert_eq!(reach_readings(&found), [], "{mode:?}");
+        }
+    }
+
+    /// [`FROM_END`]'s path from `holdI({1, 2, 3}, .List)` through `hold` to `dropI({1, 2, 3})`,
+    /// with the depth bounded at one, matched against the chain `holdI(S, L)` then `dropI(S)`,
+    /// `S` shared. The chain completes at the state at depth one, which its completion reports
+    /// as reached and matched by the last step, so it counts that state as one reached state and
+    /// rests on how many elements `dropI({1, 2, 3})` denotes, which the path's step wrote
+    /// (kk:t400-ctor-functional), as a state match does: a default run's completion lists
+    /// [`END_COUNT`](super::END_COUNT), the reading the end records; a strict run's takes none,
+    /// its end carrying the open point on its bound, and the completion is undecided
+    /// (`undecided-match`) at the last step, with the shared value. The first step matched the
+    /// start, which reports nothing as reached and asks nothing. The contrast differs only in
+    /// that cause: from `dropI({1, 2, 3})` itself, at depth zero, with the chain `dropI(S)` then
+    /// `dropI(S)`, both steps match the start, which no step wrote, so it owes nothing (T400-BOUND),
+    /// and the chain completes there in both modes, listing no reading. In every case every
+    /// other field of the result is the field of the run without `matchStates`.
+    #[test]
+    fn a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none() {
+        chain_through_a_written_end(
+            "I",
+            &[super::END_COUNT],
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
+        );
+    }
+
+    /// A path to a functional end: `holdF(S, L)` steps through `hold-f` to `dropF(S)`, a constructor
+    /// written `functional{}()`.
+    const FUNCTIONAL_END: &str = r#"
+  symbol holdF{}(SortISet{}, SortList{}) : SortC{} [constructor{}()]
+  symbol dropF{}(SortISet{}) : SortC{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(holdF{}(S:SortISet{}, L:SortList{}), \top{SortC{}}()),
+    dropF{}(S:SortISet{})) [label{}("hold-f")]
+"#;
+
+    /// [`a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none`]
+    /// at [`FUNCTIONAL_END`]'s path from `holdF({1, 2, 3}, .List)` to `dropF({1, 2, 3})`, with
+    /// the chain `holdF(S, L)` then `dropF(S)`. `dropF` is written `functional{}()`, so how many
+    /// elements `dropF({1, 2, 3})` denotes rests on the pair, kk:t400-ctor-functional's
+    /// `one-value` or kk:t397's `functional-axiom`, either sufficing (ruling a8, 2026-12-02: the
+    /// pair comes from the symbol): a default run's completion lists both readings, as the end
+    /// records them; a strict run's takes neither, its end carrying both points together on its
+    /// bound, and the completion is undecided at the last step. The contrast at the unwritten
+    /// start `dropF({1, 2, 3})` completes under no reading in both modes (T400-BOUND).
+    #[test]
+    fn a_chain_completing_at_a_written_functional_constructor_rests_on_the_pair() {
+        chain_through_a_written_end(
+            "F",
+            &[
+                super::END_COUNT,
+                ("functional-attribute-meaning", "functional-axiom"),
+            ],
+            k_rust_backend::open_point::OpenPoints::of([
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            ])
+            .expect("two points"),
+        );
+    }
+
+    /// The chain pins above, at the path from `hold<suffix>({1, 2, 3}, .List)` to
+    /// `drop<suffix>({1, 2, 3})`, whose end's count a default run records as `counted` and a
+    /// strict run's bound leaves open at `open`.
+    fn chain_through_a_written_end(
+        suffix: &str,
+        counted: &[(&'static str, &'static str)],
+        open: k_rust_backend::open_point::OpenPoints,
+    ) {
+        use k_rust_backend::rewrite::{
+            ChainMatches, ChainOptions, ChainPart, ChainStep, HaltReason, IndeterminateReason,
+            StateMatchOptions, UndecidedMatchReason,
+        };
+        use k_rust_backend::term::{Sort, Variable};
+
+        let definition = {
+            let source =
+                format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\n{FUNCTIONAL_END}\nendmodule []\n");
+            let syntax =
+                with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let set = format!(
+            "isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({}))",
+            int(1),
+            int(2),
+            int(3)
+        );
+        let held = format!("hold{suffix}{{}}({set}, listUnit{{}}())");
+        let dropped = format!("drop{suffix}{{}}({set})");
+        let shared = Variable::new("S", Sort::simple("SortISet"));
+        let step = |target: &str, imports: bool| ChainStep {
+            target: pattern(target),
+            imports: if imports {
+                vec![shared.clone()]
+            } else {
+                vec![]
+            },
+            exports: if imports {
+                vec![]
+            } else {
+                vec![shared.clone()]
+            },
+            unless: None,
+        };
+        let dropping = &format!("drop{suffix}{{}}(S:SortISet{{}})");
+        // The run from `start` to `depth` in `mode`, and its chain matches against `first` then
+        // `dropI(S)`, after checking that the rest of its result is the result without
+        // `matchStates`.
+        let run = |start: &str, first: &str, depth: u64, mode: ReadingMode| {
+            let options = |matching: bool| ExecutionOptions {
+                max_depth: depth,
+                reading_mode: mode,
+                match_states: matching.then(|| StateMatchOptions {
+                    target: pattern(dropping),
+                    proof_agreement: false,
+                    chain: Some(
+                        ChainOptions {
+                            steps: vec![step(first, false), step(dropping, true)],
+                            partial_cap: 16,
+                        }
+                        .checked()
+                        .expect("the chain is well formed"),
+                    ),
+                }),
+                ..ExecutionOptions::default()
+            };
+            let run = |matching: bool| {
+                k_rust_backend::rewrite::execute_with_solver(
+                    &definition,
+                    pattern(start),
+                    options(matching),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found: ChainMatches = with
+                .state_matches
+                .take()
+                .expect("the run matched states")
+                .chain
+                .expect("the run matched a chain");
+            assert_eq!(with, plain, "{mode:?}");
+            (plain, found)
+        };
+        let listed = |readings: &[k_rust_backend::open_point::ParameterReading]| {
+            readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        // The witness's step depths and readings, the only completion.
+        let witness = |found: &ChainMatches| {
+            assert!(found.undecided.is_empty(), "{found:?}");
+            assert!(found.first_dirty_completion.is_none() && found.dirty_completions == 0);
+            let completion = found
+                .first_clean_completion
+                .as_ref()
+                .expect("a clean completion");
+            (
+                completion
+                    .steps
+                    .iter()
+                    .map(|hit| hit.depth)
+                    .collect::<Vec<_>>(),
+                listed(&completion.readings),
+            )
+        };
+        let holding = &format!("hold{suffix}{{}}(S:SortISet{{}}, L:SortList{{}})");
+
+        // Default: the end records the count, and the completion lists it.
+        let (result, found) = run(&held, holding, 1, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(
+                printed(&definition, &dropped),
+                vec![],
+                counted.to_vec(),
+                None
+            )]
+        );
+        assert_eq!(witness(&found), (vec![0, 1], counted.to_vec()));
+
+        // Strict: the bound carries the open point, and the completion is undecided at the last
+        // step, with the shared value.
+        let (result, found) = run(&held, holding, 1, ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("one leaf");
+        };
+        assert!(matches!(
+            leaf.halt_reason,
+            HaltReason::DepthBound {
+                open: Some(IndeterminateReason::OpenPoint { points, .. })
+            } if points == open
+        ));
+        assert!(found.first_clean_completion.is_none() && found.first_dirty_completion.is_none());
+        let [entry] = found.undecided.as_slice() else {
+            panic!("one undecided part: {found:?}");
+        };
+        assert_eq!(
+            (entry.part, entry.reason, entry.count, entry.first.depth),
+            (
+                ChainPart::Step(1),
+                UndecidedMatchReason::UndecidedMatch,
+                1,
+                1
+            )
+        );
+        assert_eq!(entry.first.readings, []);
+        assert_eq!(
+            entry.bindings,
+            [(shared.clone(), internal_term(&definition, &set))]
+        );
+
+        // The contrast: the start owes nothing, so the chain completes there under no reading in
+        // both modes.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, found) = run(&dropped, dropping, 0, mode);
+            assert_eq!(
+                leaves(&result),
+                [(printed(&definition, &dropped), vec![], vec![], None)],
+                "{mode:?}"
+            );
+            assert_eq!(witness(&found), (vec![0, 0], vec![]), "{mode:?}");
         }
     }
 

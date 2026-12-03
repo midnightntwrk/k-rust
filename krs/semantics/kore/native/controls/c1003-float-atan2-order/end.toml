@@ -34,9 +34,9 @@ named. The abscissa-first mutant (t532-argument-order-abscissa-first-taken) take
 Measured at KDTFROUNDFIX's kore.k it answered KK-WAVE0-S2-HOOK-ARG here, eq at the quarter turn's
 residual; since FLOATROUND kore.k routes the quarter turn to irrational-angle's nearest-even, whose
 datum it cannot compute, and the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD here (FLOATROUND2,
-measured): a ticket either way, no kill by meaning. Its value killer is
-c3937-floatnan3-atan2-quarter-turn-total; this control kills it by value ({c(false)}) once kore.k
-computes the rounded quarter turn.
+measured): a ticket either way, no kill by meaning. Since FLOATSUP (2026-12-03) kore.k computes the
+rounded quarter turn at binary64, and this control kills it by value: the mutant answers {c(false)}
+(measured, scratch mutant m-fsup3-1 725e0eb8ab); c3937-floatnan3-atan2-quarter-turn-total kills it too.
 '''
 
 [[end]]

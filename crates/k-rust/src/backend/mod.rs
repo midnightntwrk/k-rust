@@ -1569,8 +1569,9 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the path's steps took and those counting the last step's
+    /// state as one reached state took ([`wire::ReadingOutput`]; the parts' matches take none),
+    /// sorted, each once; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
@@ -3683,6 +3684,46 @@ impl Backend {
         module: Option<&str>,
     ) -> Result<Arc<BackendDefinition>, SessionError> {
         self.session.definition(module)
+    }
+
+    /// The sentences of the theory of `module` that could leave the text no model and that
+    /// krust does not show true (`crate::whole_text::read_sentences`), read from the text the
+    /// session holds, the added modules included: those decided false of every model and the
+    /// others. A route whose answer presumes a model answers "no model" where one is decided
+    /// false and otherwise refuses where one not decided refuses (`execution::TextAnswer`); the
+    /// execute and search requests of this facade report their states and leave that answer to
+    /// the host, as they leave a contradicted claim's (`execution::NoModel`). The work reads the
+    /// whole theory, so a host asks it once per loaded module.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected, and where the backend holds no text of it: a backend
+    /// seeded with a loaded definition ([`Self::from_internalized`]) has none, and its sentences
+    /// are not read, which is not that none is undecided.
+    pub fn text_sentences(
+        &self,
+        module: Option<&str>,
+    ) -> Result<crate::whole_text::TextSentences, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let syntax = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+            .ok_or_else(|| {
+                BackendError::new(format!(
+                    "the backend holds no text of the module {name}, so the sentences of its \
+                     theory are not read"
+                ))
+            })?;
+        Ok(crate::whole_text::read_sentences(
+            syntax,
+            &name,
+            &definition,
+        ))
     }
 
     pub fn add_module(&mut self, source: &str, name_as_id: bool) -> Result<String, BackendError> {

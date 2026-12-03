@@ -31,17 +31,19 @@ kk:t30-hooks-strict (1) (an application with an argument that denotes the empty 
 empty set; (2) names the conditional's case). The sentence's two sides are never two values, so
 t340's statement does not bear: nomodel(kk:t30-hooks-strict, kk:t31-int-division). No unsettled
 entry bears.
-kore.k (ITEINST2, section 9) reads a sentence of ite as true only where the branch not taken is an
-element variable (iteBranch's guard, ccVar, rules t30-ite-untaken-guard-true and -false), and decides
-one false only where both branches have values at a witness (iteFalse): this one stays unread, and
-the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (iteStrict's eqTicket) under an expectation
-waiver in native/FLOW.toml citing kk:t30-hooks-strict. Since HOOKSUP2 hbTerm reads INT.tdiv at a
-zero divisor as no value (hDivNone, rule t31-hook-eq-int-div-zero-none), so the branch's absence is
-read; the work left is carrying it through the application of ite (and of any symbol, t30 (1)) with
-t30's id, so that iteFalse decides the sentence false where a branch has no value.
+kore.k (T30, section 9) reads it so: hbTerm reads INT.tdiv at a zero divisor as no value (hDivNone,
+HOOKSUP2); an application with an argument read as having no value has none, whatever its head and
+its other arguments (hbCons's hbAbsArgs), and t30's id is added beside the absence's own at one site
+(rule t30-hook-eq-strict-carry); a sentence of ite whose premise holds, whose conditional is such an
+application and whose right side has a value at a valuation is false there (iteAbsText, rule
+t30-ite-sentence-absent-false), one of the whole-text checks (wholeNoModel, section 5), which answers
+nomodel(kk:t30-hooks-strict, kk:t31-int-division) before the start is read. Its expectation waiver in
+native/FLOW.toml is gone.
 What this control kills. t336-ite-untaken-branch-unguarded and t336-ite-sentence-unchecked-taken
 (MUTATIONS.toml): each reads the sentence as true (the first drops the guard; the second decides
 nothing), so ite and tdiv leave U and the run goes on to c(1) where the text has no model.
+t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's id, so the run answers
+nomodel(kk:t31-int-division) alone, a different id set.
 '''
 
 [[end]]

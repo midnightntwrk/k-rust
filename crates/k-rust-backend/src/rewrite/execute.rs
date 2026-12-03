@@ -638,6 +638,7 @@ impl<'a> Execution<'a> {
                         match_states.proof_agreement,
                         match_solver,
                         options.max_simplification_iterations,
+                        options.reading_mode,
                     )
                 });
                 let matcher = StateMatcher::new(
@@ -921,9 +922,13 @@ impl<'a> Execution<'a> {
             arrival.history = Some(probe::isolated(|| probe.history(state.probe_path)));
         }
         // Under a chain the subtree's completions rest on the path's progress and cleanness
-        // too (`state_match::chain`, "Merging").
+        // too, and on the count the path owes at the state (`state_match::chain`, "Merging").
         if let Some(chain) = &self.chain {
-            arrival.chain = chain.merge_key(state.chain.as_ref(), &state.diagnostics);
+            arrival.chain = chain.merge_key(
+                state.chain.as_ref(),
+                &state.diagnostics,
+                state.owed_count.as_ref(),
+            );
         }
         if let Some((mark, forward)) = merge.absorbs(&mut arrival, self.fresh_counter.request()) {
             measure::bump(Counter::ExecutionStatesMerged);
@@ -958,7 +963,7 @@ impl<'a> Execution<'a> {
     /// [`ExecutionOptions::match_states`] (`state_match`), when the run asks for it; returns what
     /// the merge table keeps of the verdict. The state's owed count is carried past its step
     /// already ([`carry_owed_count`]), and stays on it for the end that asks it ([`end_halt`]):
-    /// the match asks it apart, for its own answer.
+    /// the match, and a chain's completion at the state, ask it apart, for their own answers.
     fn match_state(&mut self, state: &mut ExecutionState) -> MatchMark {
         if let Some(chain) = &mut self.chain {
             let (progress, _) = chain.observe(
@@ -967,6 +972,7 @@ impl<'a> Execution<'a> {
                 state.depth,
                 &state.pattern,
                 &state.diagnostics,
+                state.owed_count.as_ref(),
             );
             state.chain = Some(progress);
         }
