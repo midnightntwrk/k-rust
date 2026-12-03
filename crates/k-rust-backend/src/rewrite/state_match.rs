@@ -88,9 +88,10 @@
 //! listed. A strict
 //! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
 //! asks a parameter only where its answer depends on it, and a match that takes no reading there
-//! is left undecided (`undecided-match`). A chain's match takes no reading (a completion
-//! would rest on the readings of every step and unless that made it): it is withheld undecided
-//! where it would rest on one, in every mode.
+//! is left undecided (`undecided-match`). A chain's parts take no reading (a completion
+//! would rest on the readings of every step and unless that made it): a part is withheld
+//! undecided where it would rest on one, in every mode. A completion's count is no part's: it
+//! is asked as below, in the run's reading mode (`chain`, on counted states).
 //!
 //! On counted states: a reach or a refutation is an answer that counts the state as one reached
 //! state, and every count of [`StateMatches`] is a count of states. Where the path's steps wrote
@@ -102,8 +103,10 @@
 //! match takes the reading, listed with the state's own readings, on its entry or with the
 //! counts that count it; a strict run's takes none, and the state is undecided
 //! (`undecided-match`). A merged arrival reported as the first clean reach asks its own path's
-//! count, which the recorded state's may not be ([`StateMatcher::absorbed`]). The run is
-//! unchanged either way: the ask is the match's, apart from the run.
+//! count, which the recorded state's may not be ([`StateMatcher::absorbed`]). A chain's
+//! completion reports its last step's state as reached and matched, so it asks that state's
+//! count alike (`chain`, on counted states). The run is unchanged either way: the ask is the
+//! match's, apart from the run.
 //!
 //! Matching is isolated from the run (`coverage::isolated_on_the_clock`): it reports to no
 //! coverage set, notes no path fact into the run, emits no diagnostic into the run, records no
@@ -163,8 +166,8 @@ pub struct StateMatchOptions {
     pub proof_agreement: bool,
     /// A chain of patterns the run also matches its states against (`chain`), reported in
     /// [`StateMatches::chain`]; `target` is matched and reported as without it. Under a chain a
-    /// state-set run merges two states only when their chain progresses agree, so it may expand
-    /// states it would merge without one.
+    /// state-set run merges two states only when their chain progresses, and the counts their
+    /// paths owe, agree, so it may expand states it would merge without one.
     pub chain: Option<CheckedChain>,
 }
 
