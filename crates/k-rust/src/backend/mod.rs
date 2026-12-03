@@ -1569,8 +1569,9 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the path's steps took and those counting the last step's
+    /// state as one reached state took ([`wire::ReadingOutput`]; the parts' matches take none),
+    /// sorted, each once; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
@@ -1752,7 +1753,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `signed-zero`,
+/// values": `order`, `item`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `rangemap-order`, `float-spelling`, `json-term`, `json-edge-term`, `json-text`, `literal`). For
 /// `fresh-association`, the
@@ -3251,10 +3252,9 @@ pub fn request_start_readings(
             };
             // A frontend row's reading is one a start may rest on too: the configuration's
             // parse took it (`Parameter::listed`).
-            let row =
-                k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(|| {
-                    refused(format!("{:?} is no parameter krust runs", pair.parameter))
-                })?;
+            let row = k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(
+                || refused(format!("{:?} is no parameter krust runs", pair.parameter)),
+            )?;
             if !row.choice_known() {
                 return Err(refused(format!(
                     "this build of krust knows no rule for {}'s policy, so no run asks it",
@@ -3316,8 +3316,10 @@ pub fn named_readings_apply(
             format!(
                 "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
                  and its verdicts rest on that reading",
-                k_rust_backend::open_point::Parameter::named(asked.parameter)
-                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                k_rust_backend::open_point::Parameter::named(asked.parameter).map_or_else(
+                    || asked.parameter.to_owned(),
+                    |row| row.reading_id(asked.reading)
+                ),
                 asked.parameter,
                 load.reading,
             ),
@@ -3682,6 +3684,46 @@ impl Backend {
         module: Option<&str>,
     ) -> Result<Arc<BackendDefinition>, SessionError> {
         self.session.definition(module)
+    }
+
+    /// The sentences of the theory of `module` that could leave the text no model and that
+    /// krust does not show true (`crate::whole_text::read_sentences`), read from the text the
+    /// session holds, the added modules included: those decided false of every model and the
+    /// others. A route whose answer presumes a model answers "no model" where one is decided
+    /// false and otherwise refuses where one not decided refuses (`execution::TextAnswer`); the
+    /// execute and search requests of this facade report their states and leave that answer to
+    /// the host, as they leave a contradicted claim's (`execution::NoModel`). The work reads the
+    /// whole theory, so a host asks it once per loaded module.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected, and where the backend holds no text of it: a backend
+    /// seeded with a loaded definition ([`Self::from_internalized`]) has none, and its sentences
+    /// are not read, which is not that none is undecided.
+    pub fn text_sentences(
+        &self,
+        module: Option<&str>,
+    ) -> Result<crate::whole_text::TextSentences, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let syntax = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+            .ok_or_else(|| {
+                BackendError::new(format!(
+                    "the backend holds no text of the module {name}, so the sentences of its \
+                     theory are not read"
+                ))
+            })?;
+        Ok(crate::whole_text::read_sentences(
+            syntax,
+            &name,
+            &definition,
+        ))
     }
 
     pub fn add_module(&mut self, source: &str, name_as_id: bool) -> Result<String, BackendError> {
@@ -5220,12 +5262,16 @@ fn halt_reason(
         HaltReason::Vacuous { .. } => (HaltReasonOutput::Vacuous, None),
         HaltReason::Branch { .. } => (HaltReasonOutput::Branch, detail()),
         HaltReason::CutPointRule { .. } => (HaltReasonOutput::CutPoint, detail()),
+        // The user's stop; the detail names the rule and any open point the state's claim rests
+        // on.
         HaltReason::TerminalRule { .. } => (HaltReasonOutput::Terminal, detail()),
         HaltReason::StopUndecided { .. } => (HaltReasonOutput::StopUndecided, detail()),
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
         HaltReason::ProbeDone { .. } => (HaltReasonOutput::ProbeDone, detail()),
         HaltReason::ProbeMark { .. } => (HaltReasonOutput::ProbeMark, detail()),
-        HaltReason::DepthBound => (HaltReasonOutput::DepthBound, None),
+        HaltReason::DepthBound { open: None } => (HaltReasonOutput::DepthBound, None),
+        // The user's limit; the detail names the open point the state's claim rests on.
+        HaltReason::DepthBound { open: Some(_) } => (HaltReasonOutput::DepthBound, detail()),
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
         HaltReason::Indeterminate(_) => (HaltReasonOutput::Indeterminate, detail()),
@@ -6228,8 +6274,6 @@ mod tests {
         let classes = [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,
@@ -6935,8 +6979,17 @@ mod tests {
             IncompleteSearchOutput::ResultBound,
             IncompleteSearchOutput::DepthBound {
                 state: state.clone(),
+                open: None,
+            },
+            IncompleteSearchOutput::DepthBound {
+                state: state.clone(),
+                open: Some(SearchFailureOutput::Requires {
+                    rule: "rule-id".into(),
+                    predicates: Vec::new(),
+                }),
             },
             IncompleteSearchOutput::BreadthBound {
+                open: Vec::new(),
                 states: vec![state.clone()],
             },
             IncompleteSearchOutput::Indeterminate {
@@ -7328,6 +7381,67 @@ mod tests {
         );
     }
 
+    /// A strict stop at constructor-term-value-count serializes where it stands (ruling a8,
+    /// 2026-12-02, T400-END (C)): from `go()` through `go() => out(b())`, exploring all branches
+    /// the path ends stuck at `out(b())`, whose claim to be reached rests on the count, and the
+    /// cause carries `"at": "end"`; stopping at branches the run asks the count before the step,
+    /// whose one successor it would take, and the cause has no `at`, as a step's stop always had.
+    #[test]
+    fn a_strict_count_stop_marks_an_end_and_leaves_a_step_unmarked() {
+        let mut backend = Backend::new(
+            r#"[]
+            module MAIN
+              sort SortS{} []
+              sort SortK{} []
+              symbol b{}() : SortS{} [constructor{}()]
+              symbol go{}() : SortK{} [constructor{}()]
+              symbol out{}(SortS{}) : SortK{} [constructor{}()]
+              axiom{} \rewrites{SortK{}}(\and{SortK{}}(go{}(), \top{SortK{}}()), \and{SortK{}}(out{}(b{}()), \top{SortK{}}())) [UNIQUE'Unds'ID{}("go-out")]
+            endmodule []"#,
+            "MAIN",
+            BackendOptions::DEFAULT,
+        )
+        .unwrap();
+        let mut cause = |stop_at_branch: bool| {
+            let result = backend
+                .execute_kore(ExecuteRequest {
+                    stop_at_branch,
+                    reading_mode: wire::ReadingModeArg::Strict,
+                    ..ExecuteRequest::new(kore("go{}()"))
+                })
+                .unwrap();
+            let value = serde_json::to_value(result).unwrap();
+            let [leaf] = value["leaves"].as_array().unwrap().as_slice() else {
+                panic!("one leaf: {value:#}");
+            };
+            assert_eq!(leaf["reason"], "indeterminate", "{value:#}");
+            (leaf["depth"].clone(), leaf["cause"].clone())
+        };
+        assert_eq!(
+            cause(false),
+            (
+                serde_json::json!(1),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out",
+                    "at": "end"
+                })
+            )
+        );
+        assert_eq!(
+            cause(true),
+            (
+                serde_json::json!(0),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out"
+                })
+            )
+        );
+    }
+
     /// rewrite-free-set-variable (decided, default `model-condition`), stopping at branches:
     /// from `a(c())` through `a(@X) => b(@X)` the run takes the diagonal step and goes on to
     /// `b(c())`, its last leaf, recording the reading; the open alternative, further successors
@@ -7383,7 +7497,18 @@ mod tests {
             "b{}(c{}())"
         );
         assert!(path.get("candidates").is_none(), "{value:#}");
-        assert_eq!(path["readings"], model_condition, "{value:#}");
+        // T400-END: the path's leaf `b(c())` is an end at the `functional{}()` constructor `b`
+        // the rule wrote, so it also records that count's pair; the open leaf, the start, is no
+        // end and records the set-variable reading alone.
+        assert_eq!(
+            path["readings"],
+            serde_json::json!([
+                {"parameter": "constructor-term-value-count", "reading": "one-value"},
+                {"parameter": "functional-attribute-meaning", "reading": "functional-axiom"},
+                {"parameter": "rewrite-free-set-variable", "reading": "model-condition"}
+            ]),
+            "{value:#}"
+        );
     }
 
     #[test]

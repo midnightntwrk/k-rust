@@ -19,16 +19,24 @@
 #   hooks' values. At x = 0, y = 1 the hooks give 0 and -1, distinct: the text states two values of one
 #   application there, and has no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2);
 #   kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user (3)), whatever the run applies.
-#   The end: nomodel("kk:t340-hook-eq-values"). The run applies minus and never quot, and the end does
-#   not turn on it. No unsettled entry bears.
-#   What kore.k answers, and what this control kills. INT.tdiv is no total hook (intTotalHook), so
-#   kore.k decides neither quot's own sentence nor, quot's value unread inside a sentence, its equality
-#   of minus (kore.k section 9, hbKeep): minus's application answers INT.sub's interim ticket
-#   KK-WAVE0-S2-HOOK-EQ (FLOW.toml waives the expectation). equation-of-hook-read-as-definition
-#   (MUTATIONS.toml) reads the sentence as quot's alone, as at a function the equation defines, and the
-#   run computes minus(3, 1) = 2: the finals c(2), a value where the text has no model. HOOKEQ2 wrote
-#   this control for that mutant, whose killer c1289 had been, until HOOKEQ2 decided c1289's sentence
-#   false through plus's own equation axiom.
+#   The zero divisor. The sentence is an axiom whose premise is \top, so it is stated at every
+#   valuation, y = 0 included. There quot(x, 0) has no value (kk:t31-int-division, settled, form
+#   hook-value: at B = 0 none of the four division hooks has a value), while minus(x, 0) has one, the
+#   integer x. An equality holds where its two sides denote one set of elements (\equals), and here one
+#   denotes none and the other one element, so the sentence is false at y = 0 and that valuation alone
+#   denies the text a model; the entry that states the absence is t31 (k-rust-a8's ruling for c3950,
+#   HOOKSUP). Two entries each state that the text has no model, so the id set is their union
+#   (k-rust-a8, NOMODELSET, 2026-12-02 06:50).
+#   The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). The run applies minus and never
+#   quot, and the end does not turn on it. No unsettled entry bears.
+#   What kore.k answers, and what this control kills. Since HOOKSUP and HOOKSUP2 kore.k reads INT.tdiv
+#   inside a hook's own sentence (kore.k section 9, rules t31-hook-eq-int-division,
+#   t31-hook-eq-int-div-zero-none and t31-hook-eq-int-div-zero-fails): at X = 0, Y = 1 the sentence
+#   is false by two values, at Y = 0 by no value against a value, and the run answers the union before
+#   the start is read. t31-hook-eq-int-div-zero-unread (MUTATIONS.toml) leaves the zero divisor open
+#   and answers nomodel("kk:t340-hook-eq-values") alone, a different id set: a kill by value.
+#   equation-of-hook-read-as-definition, which HOOKEQ2 wrote this control for, is no longer killed here:
+#   quot's own equation axiom is decided false whichever symbols the sentence is an equality of.
 
 [inputs]
 DEF = { "$file" = "c3950-hookeq2-t340-undecided-hook-equated.kore" }
@@ -37,4 +45,4 @@ MODULE = "C3950-HOOKEQ2-T340-UNDECIDED-HOOK-EQUATED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t31-int-division\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))))" } }]

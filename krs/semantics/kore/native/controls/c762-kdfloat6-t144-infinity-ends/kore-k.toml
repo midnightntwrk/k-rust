@@ -29,7 +29,10 @@
 #   (1541 names the two kinds apart; the reading's consequence, "isNaN false"); false. Each Bool is written \dv{SortB{}}("true") or ("false").
 #   So the end is {c(true, true, true, true, true, false, false)}.
 #   What this control tells. Under t144's rest, the text's own column, no comparison here and not isNaN
-#   is stated: KK-WAVE0-S2-FLOAT-INFINITY (mutation t144-rest-taken).
+#   is stated, so each is the declaration's reading (t405 (14)): isNaN, declared total, one unnamed
+#   Bool, and the comparisons, declared function{}() alone, t468's rest; c holds the seven applications
+#   themselves, another value (mutation t144-rest-taken, measured by AUDIT13; before, the ticket
+#   KK-WAVE0-S2-FLOAT-INFINITY).
 #   The strict end. Since rest moves the end, the strict end is open on kk:t144-float-comparisons, and
 #   the default end above follows from the registry's decided reading (row float-infinity-token-order,
 #   ends, kcore/open-points.toml).

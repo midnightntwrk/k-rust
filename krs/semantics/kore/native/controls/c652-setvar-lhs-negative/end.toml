@@ -24,12 +24,13 @@ element of a's, is no source of any instance of r: it is final (kk:t06-final-con
 end the default gives is {b}. It uses no valuation beyond the singletons t411 already reads, and no
 fact of an occurrence's place other than \not's complement; it rules nothing at \or, \implies, \iff
 or a binder above @X.
-What kore.k computes. Its reading of a set variable in a left side (kore.k section 2a) takes an
-occurrence reached through symbol applications and \and alone (rules [t411-model-condition] and
-[t411-model-condition-positive]). Under \not the left side is not built so, and kore.k answers the
-construct ticket unsupported("KK-SETVAR-LHS") (prepareAt, setVarTicket; native/TICKETS.toml), held
-by the expectation waiver in native/FLOW.toml until section 2a reads an occurrence under \not as the
-union over the valuations. Taken outside the step (t411's outside-step) r gives no step and a is
+What kore.k computes. Its reading of a set variable in a left side (kore.k section 2a, rule
+[t411-model-condition-negative], lane SINGLESA4) takes a left side whose every free occurrence is the
+operand of a \not reached through \and alone: such a left side shrinks as @X's set grows, so its
+union over the valuations is its set at @X = {}, where \not(@X) is \top; r is read as
+\and(a, \top) => b, the rule a => b, and the end is {b}. Before SINGLESA4 kore.k answered the
+construct ticket unsupported("KK-SETVAR-LHS") here, under an expectation waiver in
+native/FLOW.toml. Taken outside the step (t411's outside-step) r gives no step and a is
 final; read with @X as one element variable x, the left side a less x holds a's element at every x
 other than a's and so gives the same {b}, which this control does not tell from the default.
 The end: {b}.

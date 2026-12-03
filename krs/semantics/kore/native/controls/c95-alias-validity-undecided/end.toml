@@ -19,12 +19,32 @@ The theory. No pattern applies fix, so the alias adds no sentence (t832 (2)). a 
 each and apart; a => b steps a to b (kk:t02-step-successors [ruling.kore] (2) and (3)), and b, apart
 from a, is no source of the rule, so it is final (kk:t06-final-configuration). The written no-junk
 and apart axioms already state what the constructor{}() attributes could add under any reading of
-kk:t396-ctor-attribute-alone, so no reading parts the end. The end: {b}.
-What kore.k computes. It does not read a fixpoint's sort, so it does not decide 4c here, and answers
-unsupported("KK-VALIDITY-UNDECIDED-4C"), held by the expectation waiver in native/FLOW.toml until it
-reads the sort of \mu and \nu by the implicits' signature. Before KK-ALIAS-2 it was the fixpoint's
-construct ticket, KK-WAVE0-S2-FIXPOINT.
+kk:t396-ctor-attribute-alone, so no reading of t396 parts the end. The end: {b}.
+The count of the b-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+constructor that kk:t400-ctor-functional's test selects is open on its count). The test
+([ruling.kore] (3)) selects b, a symbol sentence at SortS{} with none of the attributes it excludes,
+and b carries functional{}(). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), b's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value. Under either the argument above
+holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only together, b's
+one-value axiom keeps its at-least part alone, and no other sentence bounds b (the apart and no-junk
+axioms relate two terms, not the elements of one): it may denote two elements v1 and v2, and a's
+step, which the rule writes into b, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern
+list gives the finals in every model. The two points part the end only together, so the strict end
+is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the
+open set is {t397, t400}). The count is asked at the end, where b is final (C1).
+What kore.k computes. Since SINGLESA2 it reads a fixpoint's sort by the implicits' signature
+([t690-fixpoint-sort]) and an alias's fixpoint right side by its body ([t832-fixpoint-body]), so it
+decides 4c here and gives {b}, the [default_end]'s final. Before, it answered
+unsupported("KK-VALIDITY-UNDECIDED-4C"), and before KK-ALIAS-2 the fixpoint's construct ticket,
+KK-WAVE0-S2-FIXPOINT.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ["Lblb{}()"]

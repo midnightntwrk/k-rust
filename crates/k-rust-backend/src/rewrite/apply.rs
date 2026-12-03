@@ -514,6 +514,7 @@ fn set_variable_answer(
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         points: point.into(),
+        at: super::OpenPointAt::Step,
     }))
 }
 
@@ -536,6 +537,7 @@ fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     Some(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         points: point.into(),
+        at: super::OpenPointAt::Step,
     })
 }
 
@@ -554,6 +556,7 @@ fn axiom_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
             Some(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 points: point.into(),
+                at: super::OpenPointAt::Step,
             })
         }
     }
@@ -637,6 +640,7 @@ pub(super) fn apply_rule_reporting(
         RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
             rule_id: rule.attributes.unique_id.clone(),
             points,
+            at: super::OpenPointAt::Step,
         })
     };
     Ok(
@@ -994,6 +998,7 @@ pub(super) fn apply_rule_with_match(
             return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 points: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE.into(),
+                at: super::OpenPointAt::Step,
             }));
         }
     }
@@ -1112,7 +1117,7 @@ fn apply_rule_phases(
     matched: Option<PartialRuleMatch>,
 ) -> Phase<RuleAttempt> {
     let split = matched.is_some();
-    let (matching, mut inherited_conditions) = initial_match(context, matched);
+    let (matching, mut inherited_conditions, anywhere_related) = initial_match(context, matched);
     // Whether the step's match conditions are exactly the residual of the left side's own match
     // on the whole subject, no split of an earlier attempt among them: only then do they state
     // that the subject meets the left side, which `crate::end_writer` records.
@@ -1126,6 +1131,12 @@ fn apply_rule_phases(
         crate::coverage::note_offered(&context.rule.attributes.unique_id);
     }
     let (path_knowledge, mut inherited_knowledge) = knowledge(context, &inherited_conditions);
+    if let (MatchResult::Undecided(UndecidedReason::UnstatedFact(_)), Some(related)) =
+        (&matching, &anywhere_related)
+        && requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
+    {
+        return Err(PhaseExit::Attempt(excluded_by_requires(context)));
+    }
     let (substitution, match_conditions) = dispatch_match(
         context,
         fresh_counter,
@@ -1151,6 +1162,7 @@ fn apply_rule_phases(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1168,22 +1180,28 @@ fn apply_rule_phases(
             },
         )))
     };
-    let owed = match crate::matching::instance_one_value_owing(context.rule, &substitution) {
+    // A binding the right side writes more than once and no predicate uses owes the step none
+    // of its constructors' readings: the term built with it holds every successor in every
+    // reading, and the count is carried to the claims that rest on it
+    // (`matching::repeated_in_right_side_alone`, `AppliedRule::repeated_count`).
+    let owed = match crate::matching::step_instance_one_value_owing(context.rule, &substitution) {
         Ok(owed) => owed,
         Err(fact) => return withheld(fact),
     };
     // One that uses a variable bound to a term holding a constructor whose at most one value
-    // only kk:t400-ctor-functional's `one-value` gives more than once reads both copies as one
-    // element too: under `at-least-one` the copies may name different elements, and the result
-    // built would hold states no step reaches. Read here, where the step rests on it, so that a
-    // strict run stops naming the point before the general check below withholds.
+    // only kk:t400-ctor-functional's `one-value` gives in a predicate and once more reads both
+    // copies as one element too: under `at-least-one` the copies may name different elements,
+    // and whether the rule applies would be decided of another instance. Read here, where the
+    // step rests on it, so that a strict run stops naming the point before the general check
+    // below withholds.
     if let Some(symbol) = repeated_constructor_resting_on_one_value(context.rule, &substitution)
         && !symbol.attributes.constructor_one_value_read()
     {
         return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
-                points: symbol.attributes.constructor_count_point().into(),
+                points: symbol.attributes.constructor_count_point(),
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1259,14 +1277,18 @@ pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitu
 
 /// The first constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
 /// (`Term::constructor_resting_on_one_value`) in the binding of a variable the rule uses more
-/// than once outside its left side (`hookless::repeated_variables`).
+/// than once outside its left side (`hookless::repeated_variables`), a predicate of the rule
+/// among the uses. One the right side's terms alone repeat owes the step nothing
+/// (`matching::repeated_in_right_side_alone`).
 fn repeated_constructor_resting_on_one_value<'a>(
     rule: &RewriteRule,
     substitution: &'a Substitution,
 ) -> Option<&'a Arc<crate::term::Symbol>> {
+    let carried = crate::matching::repeated_in_right_side_alone(rule);
     rule.computed_attributes
         .hookless_repeated
         .iter()
+        .filter(|variable| !carried.contains(*variable))
         .find_map(|variable| {
             substitution
                 .get(variable)
@@ -1307,7 +1329,11 @@ fn reenter(
 fn initial_match(
     context: RuleContext<'_>,
     matched: Option<PartialRuleMatch>,
-) -> (MatchResult, Vec<Predicate>) {
+) -> (
+    MatchResult,
+    Vec<Predicate>,
+    Option<crate::matching::AnywhereRelated>,
+) {
     if let Some(matched) = matched {
         let matching = if matched.remainder.is_empty() {
             MatchResult::Success(matched.substitution)
@@ -1317,11 +1343,11 @@ fn initial_match(
                 remainder: matched.remainder,
             }
         };
-        (matching, matched.conditions)
+        (matching, matched.conditions, None)
     } else {
         // `apply_rule_with_match` renamed the rule apart from the subject's variables before
         // reaching this match, or found it apart.
-        let (matching, head, overloaded) = match_rule_reporting_instance(
+        let (matching, head, overloaded, related) = match_rule_reporting_instance(
             context.definition,
             &context.rule.lhs,
             &context.pattern.term,
@@ -1329,7 +1355,86 @@ fn initial_match(
         );
         context.instance.set(head);
         context.note_overloaded(overloaded);
-        (matching, Vec::new())
+        (matching, Vec::new(), related)
+    }
+}
+
+/// Whether the rule's `requires` is false at every instance of its left side the anywhere
+/// equations' congruence may relate to the subject, where the initial match is undecided only
+/// at one anywhere pair ([`crate::matching::AnywhereRelated`]; k-rust-a8's ruling Q1,
+/// 2026-12-02, restated 2026-12-03: where a rule's `requires` excludes every instance the
+/// congruence relates, the `requires` decides the pair).
+///
+/// An instance the congruence relates to the subject has, at the pair, its pattern side's own
+/// root form among the related forms (`head::anywhere_related_forms`). So at each form, an
+/// argument the pattern side writes as a variable no other part of it holds, and the match
+/// bound nowhere else, is a term of that form's roots there: where the roots are an injection's
+/// from `S` it is `inj{S, T}(Y)` for some `Y` of `S`, written with a fresh `Y`; other roots
+/// bind nothing, the variable standing for any term of its sort. The `requires`, instantiated
+/// by the other pairs' bindings and these, is simplified as [`requires_refuted_in_every_reading`]
+/// simplifies it (taking no reading); false at every form, no related instance satisfies it.
+/// Nothing is excluded where the `requires` is left undecided, true, or stops at some form.
+fn requires_excludes_related(
+    context: RuleContext<'_>,
+    fresh_counter: &mut FreshCounter,
+    related: &crate::matching::AnywhereRelated,
+    known: &[Predicate],
+) -> Stoppable<bool> {
+    use crate::term::head::ArgumentRoots;
+    let TermKind::Application { arguments, .. } = related.pattern.kind() else {
+        return Ok(false);
+    };
+    let mut names_to_avoid = related.substitution.values().fold(
+        StateNames::of(context.pattern),
+        StateNames::with_variables_of,
+    );
+    for roots in &related.forms {
+        let mut substitution = related.substitution.clone();
+        for (argument, roots) in arguments.iter().zip(roots) {
+            let (TermKind::Variable(variable), ArgumentRoots::Injection(source, _)) =
+                (argument.kind(), roots)
+            else {
+                continue;
+            };
+            let held_once = arguments
+                .iter()
+                .filter(|other| other.attributes().variables.contains(variable))
+                .count()
+                == 1;
+            if !held_once || substitution.contains_key(variable) {
+                continue;
+            }
+            let seed = Variable::new(variable.name.clone(), *source);
+            let inner = fresh_variable(&seed, &mut names_to_avoid, fresh_counter);
+            substitution.insert(
+                variable.clone(),
+                Term::injection(*source, variable.sort, inner),
+            );
+        }
+        if !requires_refuted_in_every_reading(context, &substitution, known)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The attempt whose `requires` excludes every related instance ([`requires_excludes_related`]):
+/// the related forms are the closure's under the anywhere equations, which is the reading of
+/// kk:t818-kore-anywhere-apart's row `congruence-apart`, so the rule does not apply where the
+/// row's reading is taken (default mode records it), and strict mode stops at the row's point,
+/// as a free constructor's clash with an anywhere production whose forms are apart is held
+/// (`matching::Matcher::conclude`). The refutation's site is reset either way, so the refutation
+/// memo, whose replay would take the reading without recording it, records nothing.
+fn excluded_by_requires(context: RuleContext<'_>) -> RuleAttempt {
+    context.reached(RefutationSite::Other);
+    if crate::open_point::rests_on_congruence_apart() {
+        RuleAttempt::NotApplicable
+    } else {
+        RuleAttempt::Indeterminate(IndeterminateReason::Match {
+            rule_id: context.rule.attributes.unique_id.clone(),
+            substitution: Substitution::new(),
+            remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+        })
     }
 }
 
@@ -1422,6 +1527,7 @@ fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Opti
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: context.rule.attributes.unique_id.clone(),
         points: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into(),
+        at: super::OpenPointAt::Step,
     }))
 }
 
@@ -1473,6 +1579,7 @@ fn dispatch_match(
                 | UndecidedReason::HooklessLiteral
                 | UndecidedReason::ReadingPair(_)
                 | UndecidedReason::ConstructorAttribute
+                | UndecidedReason::UnstatedApartness
                 | UndecidedReason::RangeMapWriting(..) => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),
@@ -2541,8 +2648,43 @@ fn validity_and_applicability(
     Ok((unclear_requires, applicability))
 }
 
+/// The pairs of a match left undecided among `conditions` that hold one of `unbound`: each
+/// equality or membership with a side holding one, as the pair (that side, the other side). On a
+/// one-state subject the subject's side holds no variable, so the first is the rule's part and
+/// the second the subject it was not decided against. Conditions of any other shape name no pair.
+fn undecided_pairs_holding<'a>(
+    unbound: &BTreeSet<Variable>,
+    conditions: impl IntoIterator<Item = &'a Predicate>,
+) -> Vec<(Term, Term)> {
+    let holds = |term: &Term| {
+        term.attributes()
+            .variables
+            .iter()
+            .any(|variable| unbound.contains(variable))
+    };
+    let mut pairs = Vec::new();
+    for condition in conditions {
+        let (Predicate::Equals(left, right) | Predicate::In(left, right)) = condition else {
+            continue;
+        };
+        let pair = if holds(left) {
+            (left.clone(), right.clone())
+        } else if holds(right) {
+            (right.clone(), left.clone())
+        } else {
+            continue;
+        };
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
+        }
+    }
+    pairs
+}
+
 /// P13: a one-state subject ([`RuleContext::one_state`]) with an unbound `lhs` variable is
-/// `Indeterminate` (`Instantiation`); the existentials are freshened; every right-hand-side alternative goes
+/// `Indeterminate`: an undecided match (`Match`) naming the pairs of the match left undecided
+/// that hold the unbound variables ([`undecided_pairs_holding`]), or `Instantiation` where no
+/// such pair is left; the existentials are freshened; every right-hand-side alternative goes
 /// through `apply_rhs_alternative`, and the attempt is `Unified` with the applications and
 /// trivial results collected (an `Indeterminate` alternative ends it).
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -2567,10 +2709,27 @@ fn instantiate(
             .cloned()
             .collect::<BTreeSet<_>>();
         if !missing_variables.is_empty() {
+            // The configuration is one state, so wherever the rule applies that state fixes
+            // every left-hand-side variable. One the match left unbound sits under a part of
+            // the left side whose subject the matcher did not decide (an application no
+            // equation evaluates, say), which the recovery kept as a condition for a `requires`
+            // to complete. None did: whether the rule applies is undecided at those pairs, and
+            // the attempt says so by naming them, as any other undecided match does. Only the
+            // match's own conditions name pairs: an equality of the `requires` holding such a
+            // variable is no part of the subject, and leaves the outcome `Instantiation`.
+            let remainder = undecided_pairs_holding(&missing_variables, &match_conditions);
             return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-                IndeterminateReason::Instantiation {
-                    rule_id: rule.attributes.unique_id.clone(),
-                    missing_variables,
+                if remainder.is_empty() {
+                    IndeterminateReason::Instantiation {
+                        rule_id: rule.attributes.unique_id.clone(),
+                        missing_variables,
+                    }
+                } else {
+                    IndeterminateReason::Match {
+                        rule_id: rule.attributes.unique_id.clone(),
+                        substitution,
+                        remainder,
+                    }
                 },
             )));
         }
@@ -3255,10 +3414,14 @@ fn apply_rhs_alternative(
     // The step gives a successor here. Whether it reaches every element the built term denotes
     // rests on the count of the applications the right side as written makes of symbols
     // kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`), which is
-    // read here, asking nothing, and asked only where the step's answer is settled
-    // (`step::with_successor_count`): an attempt refused or stopped after this point, or a step
-    // that another rule leaves undecided, gives no successor, so nothing rests on the count.
+    // read here, asking nothing, and asked only where a decision rests on it: an end the
+    // successor reaches, or the successor taken as its state's one successor (`execute`'s owed
+    // count, `step::introduced_count`). An attempt refused or stopped after this point, or a
+    // step that another rule leaves undecided, gives no successor, so nothing rests on the count.
     let written_count = rhs_term.written_selected_count();
+    // So does the count of the constructors in a binding the right side writes more than once
+    // (`matching::repeated_binding_count`), read here too, asking nothing.
+    let repeated_count = crate::matching::repeated_binding_count(rule, substitution);
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());
     crate::coverage::note_applied(&rule.attributes.unique_id);
@@ -3301,6 +3464,7 @@ fn apply_rhs_alternative(
             // (`mark_instance`).
             instance_head: None,
             written_count,
+            repeated_count,
             written_right_side: super::WrittenRightSide(
                 written_count.is_some().then(|| rhs_term.clone()),
             ),

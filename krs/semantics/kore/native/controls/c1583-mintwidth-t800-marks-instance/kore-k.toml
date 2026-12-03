@@ -46,9 +46,9 @@
 #   is undetermined, naming kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3).
 #   The strict end. t829, t815 (under marks-width) and t400 (under literal-width) each part it: open on
 #   the three. Under the registry's defaults the end is undetermined, the [default_end] below. kore.k
-#   answers KK-WAVE0-S2-MINT-WIDTH there today, under a FLOW.toml expectation waiver. Before t829 was
-#   decided this control's end was that ticket; a ticket is never an end.
-#   What this control tells. The mutant t800-marks-part-unchecked takes literal-width and gives {c(5)}.
+#   answers it since kdmintwidth2, as at c1582. Before t829 was decided this control's end was the
+#   ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is never an end.
+#   What this control tells. The mutant t829-literal-width-taken takes literal-width and gives {c(5)}.
 
 [inputs]
 DEF = { "$file" = "c1583-mintwidth-t800-marks-instance.kore" }

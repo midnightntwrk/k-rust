@@ -20,8 +20,10 @@ magnitude at or above T rounds to, T included, is stated by no sentence: the poi
 out-of-range-literal, whose readings both have the value some: in each interpretation the literal
 names one datum of its format (under rest none named; under overflow-to-infinity, the registry's
 decided default, parameter float-literal-above-range, KCore's rel51, binary32's positive infinity,
-T included). So L is one element, with no hook read. c's one-value axiom gives the c-term one
-value and nothing applies to c-terms, so the end is {c(L)} under both readings, the strict end.
+T included). So L is one element, with no hook read. c's one-value axiom (under t400's one-value, or
+its attribute under t397's functional-axiom; the count of the c-term below) gives the c-term one
+value and nothing applies to c-terms, so the end is {c(L)} under both of t90's readings, the
+[default_end] below.
 The end's spelling (KDFLOATCANON, a8's ruling with e1, from kk:t90 (2)-(3)): every reading of
 out-of-range-literal is a function of the literal's rational value and its format, never of its
 spelling, and the entry rules spelling-distinct senses out, so the end writes L in the one spelling
@@ -33,7 +35,28 @@ float-literal-range-threshold-excluded) reads L as a mantissa midway between two
 which tie rule picks is open with no one-value fact, and answers KK-WAVE0-S2-FLOAT-ROUND: no end,
 where this text has the end {c(L)}. The kill rests on no hook's value at L and on no value named
 there: neither side names L's datum, so no interpretation of the unnamed value can join the two.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+constructor that kk:t400-ctor-functional's test selects is open on its count). The test
+([ruling.kore] (3)) selects c, a symbol sentence at a sort other than SortK with none of the
+attributes it excludes, and c carries functional{}(). Under t400's one-value, the registry's decided
+default (constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1),
+(4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(L) (c's
+one-to-one axiom relates two c-terms, not the elements of one): it may denote two elements v1 and v2,
+and go's step, which the rule writes into c(L), reaches v1 alone in one model and both in another (as
+at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no
+pattern list gives the finals in every model. The two points part the end only together, so the
+strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries
+functional{}(), the open set is {t397, t400}). The count is asked at the end, where c(L) is final
+(C1); t90's point out-of-range-literal still parts no end, L being one element under both its
+readings.
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortF{}}("340282356779733661637539395458142568448.0p24x8"))']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortF{}}("340282356779733661637539395458142568448.0p24x8"))']

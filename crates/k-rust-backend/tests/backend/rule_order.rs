@@ -100,8 +100,53 @@ fn two_numbers_beside_a_number_between_them_are_an_open_point() {
     steps_to(r#"priority{}("40"), priority{}("040")"#, Some(""), "Lblb");
 }
 
+/// The readings a default run records at its depth-bound leaf b, c or a: the constants are
+/// written `constructor{}()` and `functional{}()`, so the leaf's claim that each element of its
+/// term is a reached state rests on the {t397, t400} pair, `one-value` or `functional-axiom`,
+/// either sufficing, and default mode records both (ruling a8, 2026-12-02). They sort before
+/// every reading of the priority rows these tests are about.
+///
+/// Re-recorded (ruling a8 (b), (c)): a depth-bound leaf asks the count its path owes, which these
+/// fixtures' leaves did not before.
+const PAIR: [(&str, &str); 2] = [
+    ("constructor-term-value-count", "one-value"),
+    ("functional-attribute-meaning", "functional-axiom"),
+];
+
+/// [`PAIR`] followed by `readings`: what a default run's leaf b records whose step took
+/// `readings`.
+fn counted(readings: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+    PAIR.iter().chain(readings).copied().collect()
+}
+
+/// The leaf b of a run from a in `mode` whose step took no reading of a priority row: default
+/// mode records [`PAIR`]; a strict run ends at the same depth-bound leaf carrying the open
+/// points of the pair together, either reading sufficing (kk:t397's and kk:t400's ends: open on
+/// both; re-pinned from the one point `functional-attribute-meaning` when the pair's stop became
+/// a set), the user's bound being the stop (ruling a8 (b)), and records nothing.
+fn reached(
+    b: &str,
+    mode: ReadingMode,
+) -> (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+) {
+    match mode {
+        ReadingMode::Strict => (
+            b.to_owned(),
+            vec![],
+            OpenPoints::of(
+                PAIR.map(|(parameter, _)| OpenPoint::of_listed(parameter).expect("a registry row")),
+            ),
+        ),
+        _ => (b.to_owned(), counted(&[]), None),
+    }
+}
+
 /// The run from a in `mode`, one step deep: each leaf's term as the internal term prints, its
-/// readings as (parameter, reading), and the open point it halted at, if it did.
+/// readings as (parameter, reading), and the open point it halted at, if it did, or that its
+/// depth-bound leaf carries (`HaltReason::DepthBound::open`).
 #[allow(clippy::type_complexity)]
 fn run(
     first: &str,
@@ -154,9 +199,10 @@ fn run_under(
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                        points, ..
-                    })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                    | HaltReason::DepthBound {
+                        open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                    }
                     | HaltReason::Simplification(
                         k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
                     ) => Some(*points),
@@ -190,11 +236,12 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
             Some(OpenPoints::from(OpenPoint::RULE_WITH_TWO_PRIORITIES))
         )]
     );
+    // The leaf b also records the count's pair ([`PAIR`]), beside the step's reading.
     assert_eq!(
         run(FORTY_SIXTY, Some(""), ReadingMode::Default),
         [(
             b.clone(),
-            vec![("rule-with-two-priorities", "priority-smaller")],
+            counted(&[("rule-with-two-priorities", "priority-smaller")]),
             None
         )]
     );
@@ -207,7 +254,7 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         ),
         [(
             b.clone(),
-            vec![("rule-owise-beside-priority", "priority-attribute")],
+            counted(&[("rule-owise-beside-priority", "priority-attribute")]),
             None
         )]
     );
@@ -220,7 +267,7 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         ),
         [(
             b.clone(),
-            vec![("rule-owise-beside-priority", "priority-owise")],
+            counted(&[("rule-owise-beside-priority", "priority-owise")]),
             None
         )]
     );
@@ -232,10 +279,10 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         run(both, Some(r#"priority{}("250")"#), ReadingMode::Default),
         [(
             b.clone(),
-            vec![
+            counted(&[
                 ("rule-owise-beside-priority", "priority-owise"),
                 ("rule-with-two-priorities", "priority-smaller")
-            ],
+            ]),
             None
         )]
     );
@@ -243,9 +290,10 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         run(both, Some(r#"priority{}("250")"#), ReadingMode::Strict)[0].2,
         Some(OpenPoints::from(OpenPoint::RULE_WITH_TWO_PRIORITIES))
     );
-    // Where every number gives one order, no step takes a reading, in either mode.
+    // Where every number gives one order, no step takes a reading of a priority row, in either
+    // mode: only the leaf's count is asked ([`reached`]).
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(run(FORTY_SIXTY, None, mode), [(b.clone(), vec![], None)]);
+        assert_eq!(run(FORTY_SIXTY, None, mode), [reached(&b, mode)]);
     }
 }
 
@@ -271,12 +319,18 @@ fn a_search_records_the_reading_on_its_states() {
     };
     let default = search(ReadingMode::Default);
     assert_eq!(default.states.len(), 1, "{default:#?}");
+    // The state b, a result, also records the count's pair ([`PAIR`]; re-recorded, ruling a8
+    // (c)).
     assert_eq!(
         default.states[0].readings(),
-        [ParameterReading {
-            parameter: "rule-with-two-priorities",
-            reading: "priority-smaller",
-        }]
+        [
+            crate::support::ONE_VALUE,
+            crate::support::FUNCTIONAL_AXIOM,
+            ParameterReading {
+                parameter: "rule-with-two-priorities",
+                reading: "priority-smaller",
+            }
+        ]
     );
     let strict = search(ReadingMode::Strict);
     assert!(strict.states.is_empty(), "{strict:#?}");
@@ -342,7 +396,7 @@ fn two_axioms_of_two_numbers_that_meet_load_and_run() {
         run(FORTY_SIXTY, second, ReadingMode::Default),
         [(
             printed((FORTY_SIXTY, second), "Lblb"),
-            vec![("rule-with-two-priorities", "priority-smaller")],
+            counted(&[("rule-with-two-priorities", "priority-smaller")]),
             None
         )]
     );
@@ -373,7 +427,7 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
         run(PLUS_FIVE, Some(""), ReadingMode::Default),
         [(
             b.clone(),
-            vec![("priority-not-a-numeral", "as-integer")],
+            counted(&[("priority-not-a-numeral", "as-integer")]),
             None
         )]
     );
@@ -406,17 +460,33 @@ fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
         .expect("as-integer is a reading krust takes");
     let b = printed((PLUS_FIVE, Some("")), "Lblb");
     let a = printed((PLUS_FIVE, Some("")), "Lbla");
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        assert_eq!(
-            run_under(PLUS_FIVE, Some(""), mode, named.clone()),
-            [(
-                b.clone(),
-                vec![("priority-not-a-numeral", "as-integer")],
-                None
-            )],
-            "{mode:?}"
-        );
-    }
+    // The leaf b's claim also rests on the count of b ([`PAIR`]): a strict run that must reach b
+    // as a leaf naming no open point is granted `one-value` too, which it lists; default mode
+    // records the pair (re-recorded, ruling a8 (b), (c)).
+    let granted = NamedReadings::from_ids(&[
+        "kk:t409-priority-not-numeral#as-integer",
+        "kk:t400-ctor-functional#one-value",
+    ])
+    .expect("both are readings krust takes");
+    assert_eq!(
+        run_under(PLUS_FIVE, Some(""), ReadingMode::Strict, granted),
+        [(
+            b.clone(),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("priority-not-a-numeral", "as-integer")
+            ],
+            None
+        )]
+    );
+    assert_eq!(
+        run_under(PLUS_FIVE, Some(""), ReadingMode::Default, named.clone()),
+        [(
+            b.clone(),
+            counted(&[("priority-not-a-numeral", "as-integer")]),
+            None
+        )]
+    );
     assert_eq!(
         run(PLUS_FIVE, Some(""), ReadingMode::Strict),
         [(
@@ -436,11 +506,13 @@ fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
 #[test]
 fn a_plus_signed_priority_alone_or_a_digits_numeral_reads_nothing() {
     let b = printed((PLUS_FIVE, None), "Lblb");
+    // No reading of priority-not-a-numeral in either mode; only the leaf's count is asked
+    // ([`reached`]).
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(run(PLUS_FIVE, None, mode), [(b.clone(), vec![], None)]);
+        assert_eq!(run(PLUS_FIVE, None, mode), [reached(&b, mode)]);
         assert_eq!(
             run(r#"priority{}("5")"#, Some(""), mode),
-            [(b.clone(), vec![], None)]
+            [reached(&b, mode)]
         );
     }
     assert!(

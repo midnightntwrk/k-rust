@@ -3234,7 +3234,11 @@ fn outcome(
 ///   of a comparable baseline run, which that run showed is data, so it is a configuration;
 /// - the depth bound leaves no state unasked: the question is of `end`, the state at depth 0,
 ///   which the search matches before the bound stops it from expanding `end` (an end under
-///   `[stop]` can have successors), so a `DepthBound` entry is no incompleteness here;
+///   `[stop]` can have successors), so a `DepthBound` entry is no incompleteness here, unless
+///   it carries an open point (`open`): the entry then says the term its state reached rests on
+///   a point the search took no reading of (kk:t400-ctor-functional's count, which a strict
+///   search asks of the term a depth-bound state reports), so that state is not shown to be the
+///   configurations the term writes, and the entry leaves the match undecided ([`open_cause`]);
 /// - where `left_out` names variables standing for content `end` does not state, a match is a hit
 ///   only where it holds of every content: no condition (the match constrains no such variable),
 ///   and the state matched is `end` itself, not an instance of it, so it fixes none of them; and
@@ -3320,7 +3324,7 @@ fn end_outcome(
     let incomplete = response
         .incomplete
         .iter()
-        .filter(|entry| !matches!(entry, IncompleteSearchOutput::DepthBound { .. }))
+        .filter(|entry| !matches!(entry, IncompleteSearchOutput::DepthBound { open: None, .. }))
         .cloned()
         .collect::<Vec<_>>();
     if !incomplete.is_empty() {
@@ -3338,7 +3342,8 @@ fn end_outcome(
             SearchOutcome::Incomplete(cause)
         };
     }
-    // The `DepthBound` entry left out above holds the end as k-rust holds it; where its KORE is
+    // The `DepthBound` entry left out above (one with no open point) holds the end as k-rust
+    // holds it; where its KORE is
     // not its writing ([`unwritable`]), the end's value is not the one written, and it may match.
     if let Some(why) = unwritable_in(&response) {
         return SearchOutcome::Incomplete(format!(
@@ -3525,14 +3530,14 @@ fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
 fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
     use IncompleteSearchOutput as I;
     let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
-        I::DepthBound { state }
+        I::DepthBound { state, .. }
         | I::Indeterminate { state, .. }
         | I::Cancelled { state }
         | I::Simplification { state, .. }
         | I::Match { state, .. }
         | I::PlacementBound { state, .. }
         | I::Smt { state, .. } => std::slice::from_ref(state),
-        I::BreadthBound { states } => states.as_slice(),
+        I::BreadthBound { states, .. } => states.as_slice(),
         I::ResultBound => &[],
     });
     response
@@ -3821,8 +3826,24 @@ fn incomplete_cause(
     let mut kinds = BTreeSet::new();
     for entry in incomplete {
         kinds.insert(match entry {
-            I::DepthBound { .. } => format!("a path reached max_depth = {}", budget.max_depth),
-            I::BreadthBound { .. } => "the frontier exceeded the breadth bound".to_owned(),
+            I::DepthBound { open: None, .. } => {
+                format!("a path reached max_depth = {}", budget.max_depth)
+            }
+            I::DepthBound {
+                open: Some(open), ..
+            } => format!("a depth-bound state open at {}", open_cause(open)),
+            I::BreadthBound { open, .. } if open.is_empty() => {
+                "the frontier exceeded the breadth bound".to_owned()
+            }
+            I::BreadthBound { open, .. } => format!(
+                "the frontier exceeded the breadth bound, frontier states open at {}",
+                open.iter()
+                    .map(|(_, reason)| open_cause(reason))
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             I::Cancelled { .. } => format!(
                 "the search did not finish within time_ms = {}",
                 budget.time_ms
@@ -3876,6 +3897,18 @@ fn incomplete_cause(
         "the exploration did not complete: {}",
         kinds.into_iter().collect::<Vec<_>>().join("; ")
     )
+}
+
+/// The open point a bound's state rests on, in plain words: the `open` of a `DepthBound` or
+/// `BreadthBound` entry, the point at which a strict search stopped the claim that the state is
+/// the configurations its term writes (k-rust's ruling a8: that claim rests on
+/// kk:t400-ctor-functional's count the state's path owes, and the entry stays the user's bound,
+/// carrying the point). Such a state is neither shown reached as written nor shown not to be, so
+/// nothing kink answers rests on it as decided.
+/// The words are kink-native's `open_point_cause`, which an execution leaf's open point is read
+/// by.
+fn open_cause(open: &SearchFailureOutput<Pattern>) -> String {
+    kink_native::execution::open_point_cause(open)
 }
 
 #[cfg(test)]
@@ -4038,6 +4071,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             },
         };
         incomplete(
@@ -4446,7 +4480,7 @@ mod tests {
             end_run(response(vec![decided_match()], vec![])),
             SearchOutcome::Hit(_)
         ));
-        let bound = |state| IncompleteSearchOutput::DepthBound { state };
+        let bound = |state| IncompleteSearchOutput::DepthBound { state, open: None };
         let outcome = end_run(response(
             vec![],
             vec![bound(marked(reached(configuration(), 0)))],
@@ -4460,6 +4494,7 @@ mod tests {
         // Every state a response carries is read for the mark, a breadth bound's frontier
         // included.
         let frontier = IncompleteSearchOutput::BreadthBound {
+            open: Vec::new(),
             states: vec![
                 reached(configuration(), 1),
                 marked(reached(configuration(), 1)),
@@ -4541,6 +4576,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 3,
@@ -4564,6 +4600,7 @@ mod tests {
                     vec![],
                     vec![IncompleteSearchOutput::DepthBound {
                         state: reached(configuration(), 3),
+                        open: None,
                     }],
                 ),
                 &always,
@@ -4605,6 +4642,7 @@ mod tests {
             parameters: None,
             rule: None,
             term: None,
+            at: None,
         };
         for entry in [
             IncompleteSearchOutput::Indeterminate {
@@ -4619,6 +4657,85 @@ mod tests {
                  (open-point)",
             );
         }
+    }
+
+    /// e1's T400-END: a strict search's depth-bound entry carries the open point the claim of
+    /// its state's term stopped at (`open`, kk:t400-ctor-functional's count; ruling a8: a strict
+    /// answer is open on t400), and a breadth bound lists its frontier's. Matching the end, where
+    /// a depth-bound entry without one is the end itself and no incompleteness, an entry with one
+    /// leaves the match undecided, naming the point; both routes name it beside the bound.
+    #[test]
+    fn a_bound_state_open_at_a_point_names_it_and_decides_nothing() {
+        let open = || SearchFailureOutput::OpenPoint {
+            parameter: Some("constructor-term-value-count".into()),
+            parameters: None,
+            rule: Some("rule-id".into()),
+            term: None,
+            at: Some(k_rust::backend::OpenPointAtOutput::End),
+        };
+        const NAMED: &str = "constructor-term-value-count, taking no reading of it (open-point)";
+        let end_run = |matches, entries| {
+            end_outcome(
+                Ok(response(matches, entries)),
+                0,
+                false,
+                Budget::default(),
+                &lowered(),
+                &configuration(),
+                (&BTreeSet::new(), true),
+                &|_| None,
+            )
+        };
+        let depth = |open| IncompleteSearchOutput::DepthBound {
+            state: reached(configuration(), 0),
+            open,
+        };
+        // Without an open point the end route reads the entry as the end itself: complete.
+        assert_eq!(
+            end_run(vec![], vec![depth(None)]),
+            SearchOutcome::Complete { smt_unknowns: 0 }
+        );
+        // With one, the `no` is undecided, and the cause names the point.
+        let outcome = end_run(vec![], vec![depth(Some(open()))]);
+        incomplete(&outcome, "matching the end was not decided");
+        incomplete(&outcome, &format!("a depth-bound state open at {NAMED}"));
+        // The search route names it beside the bound.
+        incomplete(
+            &run(response(vec![], vec![depth(Some(open()))]), &always),
+            &format!("a depth-bound state open at {NAMED}"),
+        );
+        incomplete(
+            &run(response(vec![], vec![depth(None)]), &always),
+            "a path reached max_depth",
+        );
+        // A breadth bound names its frontier's open points, each distinct one once.
+        let breadth = |open| IncompleteSearchOutput::BreadthBound {
+            states: vec![reached(configuration(), 1), reached(configuration(), 1)],
+            open,
+        };
+        let outcome = run(
+            response(vec![], vec![breadth(vec![(0, open()), (1, open())])]),
+            &always,
+        );
+        incomplete(
+            &outcome,
+            &format!("the frontier exceeded the breadth bound, frontier states open at {NAMED}"),
+        );
+        assert!(
+            !matches!(&outcome, SearchOutcome::Incomplete(why) if why.matches(NAMED).count() > 1),
+            "{outcome:?}"
+        );
+        let outcome = run(response(vec![], vec![breadth(Vec::new())]), &always);
+        incomplete(&outcome, "the frontier exceeded the breadth bound");
+        assert!(
+            !matches!(&outcome, SearchOutcome::Incomplete(why) if why.contains("open at")),
+            "{outcome:?}"
+        );
+        // The end route reads a breadth bound as incomplete, open points named.
+        incomplete(
+            &end_run(vec![], vec![breadth(vec![(1, open())])]),
+            &format!("frontier states open at {NAMED}"),
+        );
     }
 
     #[test]

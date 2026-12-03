@@ -645,7 +645,7 @@ fn a_stuck_leaf_reached_with_the_console_off_absorbs_one_reached_with_it_on() {
     assert_eq!(off.depth, 2);
     assert_eq!(
         (on.halt_reason.clone(), on.depth),
-        (HaltReason::DepthBound, 3)
+        (HaltReason::DepthBound { open: None }, 3)
     );
 }
 

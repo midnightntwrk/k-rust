@@ -35,31 +35,36 @@ and g2 both have 200 and are not ordered between themselves; both premises hold 
 states its right side there (kk:t11-eq-applies), g(a) = a and g(a) = e, two elements. "Two
 [owise] equations that both apply at an argument state both their right sides there, so a text
 whose [owise] equations disagree where both apply has no model there" (kk:t210-eq-several-owise
-[ruling], settled). The run reaches g(a) at c: no model, ruled by kk:t210-eq-several-owise. f(a)
-has a model's value c here, so t12's bullet does not bear at the point this run reaches.
-The end. Both readings end in no model, one end (../SCHEMA.md 2.3, `nomodel`), so t425's point is
-not open (../SCHEMA.md 2.3, `open`). The readings reach no model under two different ids,
-kk:t836-written-facts-no-denotation and kk:t210-eq-several-owise, so no one id is the text's: by
-k-rust-a8's ruling (a), 2026-11-25, case 2, the answer was the interim ticket, and by its ruling of
-2026-12-01 (NOMODELSET) a fork whose readings all reach a settled no model names their union, here
-{kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}. Nothing here reads the order of
-the readings.
-The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
-equation-owise-beside-priority, policy least-candidate. e1's candidates are 40 and 200, so the
-strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e1 restricts e2 at a,
-the equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d: no model,
-stated by kk:t836-written-facts-no-denotation (above). The 200 reading is not run, so the end is
-nomodel("kk:t836-written-facts-no-denotation"), whichever order e1's marks are written in.
-What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids
-(interim KK-EQ-NO-MODEL). In the strict run it is a no model at t425's default's number; the fork
-is reached only under a t425 hypothesis, which kore.k does not read.
-Why the end stays strict, an interim (k-rust-a8, END-SHAPE): nomodel("kk:t836-written-facts-no-denotation") is
-kore.k's current answer, not a ruling that the text settles the end. Across t425's readings the end is
-the interim KK-EQ-NO-MODEL, kore.k saying it cannot yet answer a no model reached under two ids, not
-a decision about a value, so the end does not take the open-plus-[default_end] shape of a
-registry-decided reading. Once that gap closes, with a no-model answer that carries a set of ids, the
-strict end becomes open on t425's point or that answer.
+[ruling], settled). g1 and g2 are also two equations of one number that both apply and state two
+values the text makes apart, kk:t836-written-facts-no-denotation's clause (a). The run reaches g(a)
+at c: no model, ruled by both, {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}
+(k-rust-a8's ruling of 2026-12-02, SINGLESB2: an owise tie of two written-apart values is nomodel
+{t210, t836}, superseding t210 alone). f(a) has a model's value c here, so t12's bullet does not
+bear at the point this run reaches.
+The end. Both readings end in no model, but under two different id sets,
+{kk:t836-written-facts-no-denotation} under 40 and {kk:t210-eq-several-owise,
+kk:t836-written-facts-no-denotation} under 200. The ids a no model carries are part of its value (a
+different decided nomodel id Set is a different value, k-rust-a8's ruling of 2026-12-01), so the two
+readings give two different ends, and t425's point bears: the strict end is open on
+kk:t425-eq-owise-beside-another-priority (../SCHEMA.md 2.3, `open`). The same-rank union of ids applies
+within one run, among the no models that run reaches (NOMODELSET), not across the runs of two readings,
+and no fork is made on a point the registry decides (k-rust-a8's ruling of 2026-12-01 on c72/c73,
+withdrawing NOMODELSET2's union of the two readings; KDRESID3's removal of cross-run combination
+stands).
+The default end. The registry decides t425's point (parameter equation-owise-beside-priority, policy
+least-candidate): e1's candidates are 40 and 200, so the pick is priority-attribute's 40, and the
+[default_end] is that run's end, nomodel({kk:t836-written-facts-no-denotation}).
+What kore.k answers. Its run takes t425's decided 40 and makes no fork: e1 restricts e2 at a, the
+equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d, answering
+nomodel({kk:t836-written-facts-no-denotation}), the default end.
+What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids (interim
+KK-EQ-NO-MODEL). Now, that the decided reading's no model names its own entry, and that the other
+reading's different id leaves the strict end open on the point.
 '''
 
 [[end]]
+open = ["kk:t425-eq-owise-beside-another-priority"]
+
+[default_end]
 nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { equation-owise-beside-priority = "priority-attribute" }

@@ -25,8 +25,8 @@
 #   is "abc", the characters at 0, 1 and 2, and sub("abc", 4, 5) is "", no character standing at 4 (the
 #   entry's own answers). go's rule applies at go (no requires) and gives c("abc", ""), a c-term no rule
 #   rewrites: the end is {c("abc", "")} (kk:t06-final-configuration).
-#   What this control tells. t182-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
-#   no sentence names; that is not {c("abc", "")}.
+#   What this control tells. t182-rest-taken leaves both applications residuals (h2Rest), and its end
+#   {c(sub("abc", 0, 5), sub("abc", 4, 5))} is not {c("abc", "")}.
 #   The strict end. Under rest each value is a string no sentence names, so rest moves the end: the
 #   strict end is open on kk:t182-substr-past-length, and the default end {c("abc", "")} follows from the
 #   registry's decided reading (row substr-end-past-length, characters-in-range, kcore/open-points.toml).

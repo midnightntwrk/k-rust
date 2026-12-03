@@ -53,7 +53,7 @@ pub(super) enum IndeterminateEquation {
 /// - within one group or one equation's instances, the precedence of [`Combined`] makes the
 ///   whole `Unused` when an undecided set-aside instance is read as `Unused`, which the two
 ///   points above make equivalent to what the decision would give.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum SetAsideRequires {
     /// Decide the condition: a lower function group follows, which applies only if every
     /// equation of this group is refuted.
@@ -158,6 +158,608 @@ fn owise_beside_readings(
     Ok(readings)
 }
 
+/// An attempt of one equation at the application [`note_tie`] decides a tie of.
+type SiblingAttempt<'a> = dyn FnMut(&Arc<RewriteRule>) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>
+    + 'a;
+
+/// Where `applied`, an equation of the function group `group`, applied at `term` with `result`,
+/// try the siblings after it in `group` with `attempt`, and record a tie when one applies with
+/// a value that shares no element with `result`, one of the two having an element
+/// (`path_facts::ContradictedTie`). Each equation that applies at an argument states the
+/// application's set there (kk:t11-eq-applies), so two such statements of disjoint sets, one
+/// non-empty, have no model (kk:t836-written-facts-no-denotation [ruling], clause (a); a tie of
+/// `owise` equations alone is kk:t210-eq-several-owise's). The siblings before `applied` were
+/// tried by the scan and did not apply; no other group is tried, so the work is bounded by the
+/// group's size.
+///
+/// Only a decided tie is recorded. A sibling that does not apply, or whose matching or
+/// `requires` is undecided, states nothing here that this check reads; and a pair of values
+/// that are equal, that the apartness search does not separate, or neither of which is shown
+/// to have an element (two empty sets are one set) is no contradiction it can show. In each such
+/// case the scan keeps `result`, the first equation's value, which every model of the text gives
+/// the application wherever the two values are one set. The narrowings kk:t836 (4a') names keep
+/// the first value too: a sibling whose order against `applied` rests on a reading of a mark
+/// (`rule_order::equation_pair_readings`, kk:t409, kk:t410, kk:t425), a non-executable one
+/// (kk:t214), and one holding a literal whose element the definition leaves open
+/// (`crate::literal`). The values are read as the attempts give them, with no further
+/// evaluation, so only ground, unconditional ones are compared.
+///
+/// Values apart only by the no confusion of free constructors, constructors no equation heads,
+/// that `constructor{}()` alone states (`head::ConstructorGround::AttributeOnly`) are apart under
+/// every reading of kk:t396-ctor-attribute-alone: its (4) leaves open only no junk and the pairs
+/// of constructors whose terms a sentence equates, so the tie is recorded in either mode and no
+/// reading is taken (a8's correction of 2026-12-01). Where the readings do differ, two values
+/// rooted at constructors of different names one of which heads an equation, with no sentence
+/// stating them apart ([`equated_constructor_clash`]), the default
+/// `constructors-unless-equated` states nothing of the pair and the first value stands, while
+/// the other readings state the pair apart and the text no model: a default-mode run takes the
+/// default and records it, a strict run stops there (the `open(constructor-attribute-meaning)`
+/// halt), and work no run answers with keeps the first value. A record's groundness is read from
+/// the work since `from` (the scan's start), before the apartness and the element are decided,
+/// and from the scan's assumptions (`untried`).
+///
+/// The siblings' attempts are speculative: their diagnostics are dropped (committed only where
+/// an attempt fails), and they report nothing to a coverage collection, so the scan's untried
+/// entries are made as if they were not tried. Out of line, so that its work is no part of the
+/// frame of a scan, which a recursion through an equation's `requires` passes through once per
+/// level (`tests::recursion_stack`).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn note_tie(
+    definition: &BackendDefinition,
+    term: &Term,
+    group: &[Arc<RewriteRule>],
+    applied: &Arc<RewriteRule>,
+    result: &Simplification,
+    untried: &UntriedGuards<'_>,
+    set_aside: SetAsideRequires,
+    from: crate::path_facts::Marker,
+    attempt: &mut SiblingAttempt<'_>,
+) -> SimplifyResult<()> {
+    let ground = |value: &Simplification| {
+        value.is_unconditional() && value.term.attributes().variables.is_empty()
+    };
+    if !term.attributes().variables.is_empty() || !ground(result) {
+        return Ok(());
+    }
+    let Some(position) = group.iter().position(|rule| Arc::ptr_eq(rule, applied)) else {
+        return Ok(());
+    };
+    for other in &group[position + 1..] {
+        if !other.attributes.executable
+            || !other.computed_attributes.open_literals.is_empty()
+            || !crate::rule_order::equation_pair_readings(applied, other).is_empty()
+            || other
+                .computed_attributes
+                .left_side_key
+                .refutes(definition, term)
+                .is_some()
+        {
+            continue;
+        }
+        // A sibling's attempt that did not apply here before, under the same inputs, is not made
+        // again ([`SiblingMemo`]).
+        let replay = sibling_replay();
+        let key = SiblingKey::new(definition, term, other, untried, set_aside);
+        let kept = key.as_ref().and_then(SiblingMemo::kept);
+        let checked = match kept {
+            Some(kept) if replay != SiblingReplay::Verify => {
+                kept.replay();
+                continue;
+            }
+            kept => kept,
+        };
+        #[cfg(test)]
+        SIBLING_ATTEMPTS.set(SIBLING_ATTEMPTS.get() + 1);
+        let trace = key.is_some().then(|| SiblingTrace::start(replay));
+        let buffering = diagnostic::Buffering::start();
+        let (outcome, record) =
+            crate::stop::with_operation_record(|| crate::coverage::suspend(|| attempt(other)));
+        let trace = trace.and_then(|trace| trace.finish(&record)).filter(|_| {
+            matches!(
+                outcome,
+                Ok(EquationAttempt::ContextDependent | EquationAttempt::Unused)
+            )
+        });
+        if let Some(kept) = checked {
+            verify_replay(&kept, trace.as_ref());
+        } else if let Some(key) = key
+            && let Some(trace) = trace
+        {
+            SiblingMemo::keep(key, trace);
+        }
+        let diagnostics = buffering.finish();
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(unwind) => {
+                diagnostics.commit();
+                return Err(unwind);
+            }
+        };
+        let EquationAttempt::Applied(value) = outcome else {
+            continue;
+        };
+        if !ground(&value) {
+            continue;
+        }
+        // What the work depended on before the tie's own decision: a reading the apartness or
+        // the element rests on is recorded on the path, and the record holds under it.
+        let depends = crate::path_facts::depends_since(from);
+        let apart = crate::definedness::terms_apart(
+            Some(definition.sort_graph()),
+            &result.term,
+            &value.term,
+        );
+        let readings_differ =
+            apart.is_none() && equated_constructor_clash(&result.term, &value.term);
+        if apart.is_none() && !readings_differ {
+            continue;
+        }
+        if !definition.ground_defined_in_scope(&result.term)
+            && !definition.ground_defined_in_scope(&value.term)
+        {
+            continue;
+        }
+        if readings_differ {
+            // Two constructors of different names, one heading an equation, that no sentence
+            // states apart: kk:t396's default `constructors-unless-equated` states nothing of
+            // the pair, so the first value stands under it, while its other readings state the
+            // pair apart and the tie no model. The end rests on the row: a default-mode run
+            // takes the default and records it, a strict run stops there.
+            let point = crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING;
+            if crate::open_point::answer(point, &[crate::open_point::CONSTRUCTORS_UNLESS_EQUATED])
+                == crate::open_point::Answer::Open
+            {
+                return Err(super::SimplificationError::OpenPoint {
+                    points: point.into(),
+                    term: term.clone(),
+                }
+                .into());
+            }
+            continue;
+        }
+        let owise = group.iter().all(|rule| {
+            let numbers = &rule.attributes.numbers;
+            numbers.owise && numbers.stated.is_empty()
+        });
+        let unconditional = untried.path_condition_empty
+            && untried
+                .known_predicates
+                .iter()
+                .all(|predicate| *predicate == Predicate::True);
+        crate::path_facts::note_equation_tie(
+            crate::path_facts::ContradictedTie::new(
+                applied,
+                other,
+                term.clone(),
+                [result.term.clone(), value.term.clone()],
+                owise,
+            ),
+            unconditional,
+            depends,
+        );
+        // One tie shows the application no denotation; the record names it.
+        return Ok(());
+    }
+    Ok(())
+}
+
+/// The siblings' attempts of [`note_tie`] that did not apply, with what each left on the run,
+/// kept on this thread for the run, so that a tie check met again under the same inputs does not
+/// try them again.
+///
+/// The scan of an application runs again at each evaluation of it (each step's configuration,
+/// each condition that reaches it), and each time an equation applies there the check tries the
+/// group's later siblings, whose matching and `requires` it decides again each time. Of an
+/// attempt the check reads only whether it applied, with which value. Everything else the attempt
+/// does is a trace left on the run: the path facts it noted (readings among them), the undecided
+/// verdicts it counted (`UNDECIDED`, which `simplify_ground_subterm` compares), the least lineage
+/// budget it read (`BUDGET_LOW`), the open points it answered (`open_point::answered`), the
+/// solver's `Unknown` answers and the stops for lack of native stack it met
+/// (`stop::OperationRecord`), and its diagnostics, which the check drops where the attempt does
+/// not fail.
+///
+/// An attempt is a function of its inputs, which [`SiblingKey`] holds: the definition, the
+/// application, the equation, the known predicates, the options (every lineage inside it starts
+/// from their budget, `apply_equation` being handed no other), the rule conditions active against
+/// re-entry, how set-aside instances are decided, and the modes of this thread a decision reads
+/// (the evaluation mode and whether the run has a console, `evaluation::current`, which a run
+/// changes inside its own work, as the `Proof` scope of a ground definedness check; the general
+/// condition path, stated ceil conditions, suspended notes of chosen values, and everything an
+/// answer at an open point reads besides the point, `open_point::AnswerScope`);
+/// and the solver's answers, of which a decided one is a
+/// function of the query. A sibling's `requires` is decided without the console, as every
+/// attempt's is, and a probe has no lineage (`simplify::unspecified_function_scan`), so no console
+/// position is among its inputs. So an attempt that ended without applying
+/// (`EquationAttempt::ContextDependent` or `EquationAttempt::Unused`), met again under an equal
+/// key, would end the same way and leave the same facts, count and budget reading: serving it
+/// notes those again ([`SiblingTrace`]) and drops what the check drops, and changes no value, no
+/// record and no reading.
+///
+/// By default ([`SiblingReplay::Counters`]) an attempt whose answers at open points wrote a
+/// scope's record (took a reading, stopped, or noted an ask of provisional work;
+/// `open_point::AnswerMark`) is not kept. Under [`SiblingReplay::Exact`] one that recorded no
+/// stop is kept with the readings it inserted into the record of the scope it ran in and the
+/// asks it pushed there (`open_point::RecordCapture`), which serving it writes again: no answer
+/// reads that record's readings or asks, so at an equal key the attempt inserts and pushes the
+/// same ones whatever the record already holds, and writing them again leaves the record it
+/// would leave. Writes into scopes the attempt opened itself reach that record only through it
+/// (a scope's readings handed to its parent, the asks of provisional work put to the enclosing
+/// scope), and are captured there. One whose
+/// answers moved only counters of the thread (the count of answered points, the counts of
+/// answers resting on a reading of the definition's load, the unread value-count answers) is
+/// kept with what they added, which serving it adds again (`open_point::AnswerCounts`): at an
+/// equal answer scope the same points get the same answers, no answer reads those counters, and
+/// each of their readers compares them across a piece of work (a cache keeps nothing whose work
+/// answered a point, the load's discharge marks a rule that rested on a reading, a hook's
+/// evaluation names a value count it left unread), so each sees the moves it would have seen.
+/// Nor one that
+/// met an `Unknown` answer, which may be a timeout another attempt need not meet, or a stop for
+/// lack of native stack, which depends on the depth it ran at; nor one during which any stop was
+/// minted, even one a site dismissed and refined nothing by (`stop::stops_minted`): a poll
+/// budget, a run's bound of polls, a deadline or a cancellation raises it by what was spent
+/// outside the attempt, so the outcome it was dismissed into is no function of the key; nor one
+/// that applied, failed or stopped.
+///
+/// Nothing is kept or served while an attempt on an `Unspecified` application is open or a
+/// lineage on one records what its evaluation reads (`UnspecifiedEvaluation`, `UnspecifiedValues`):
+/// what such a decision reads of the open attempts is not in the key. Nor outside a run record
+/// (`path_facts::run_segment`): the memo holds the attempts of one run, and is emptied when
+/// another begins, as at its bound ([`SIBLING_MEMO_CAPACITY`]), so a run's polls are a function of
+/// the run alone.
+struct SiblingMemo {
+    segment: u64,
+    attempts: rustc_hash::FxHashMap<SiblingKey, SiblingTraceKept>,
+}
+
+thread_local! {
+    static SIBLING_MEMO: std::cell::RefCell<SiblingMemo> = std::cell::RefCell::new(SiblingMemo {
+        segment: 0,
+        attempts: rustc_hash::FxHashMap::default(),
+    });
+}
+
+/// The most attempts [`SiblingMemo`] holds at once; reaching it empties the memo.
+const SIBLING_MEMO_CAPACITY: usize = 1 << 14;
+
+/// Which of its siblings' attempts the tie check's memo serves ([`SiblingMemo`]), read once per
+/// process from the environment variable [`SIBLING_REPLAY_VARIABLE`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SiblingReplay {
+    /// Unset, empty or `counters` (the default): those whose answers wrote no scope's record.
+    Counters,
+    /// `exact`: also those whose answers took readings into the record of the scope the attempt
+    /// ran in, or noted asks there, and recorded no stop; serving one writes them again
+    /// (`open_point::RecordCapture`).
+    Exact,
+    /// `verify`: keeps as `exact` does, but serves nothing: each attempt the memo would serve is
+    /// made again, its effects stand, and its trace is compared to the kept one
+    /// ([`verify_replay`]).
+    Verify,
+}
+
+/// The environment variable that selects [`SiblingReplay`].
+const SIBLING_REPLAY_VARIABLE: &str = "KRUST_SIBLING_REPLAY";
+
+#[cfg(test)]
+thread_local! {
+    /// The [`SiblingReplay`] of this thread in place of the environment's, where set.
+    static SIBLING_REPLAY_TEST: Cell<Option<SiblingReplay>> = const { Cell::new(None) };
+}
+
+/// The memo's [`SiblingReplay`]. A value of [`SIBLING_REPLAY_VARIABLE`] it does not name stops
+/// the process, so that a run asked to verify never runs unverified.
+fn sibling_replay() -> SiblingReplay {
+    #[cfg(test)]
+    if let Some(replay) = SIBLING_REPLAY_TEST.get() {
+        return replay;
+    }
+    static REPLAY: std::sync::OnceLock<SiblingReplay> = std::sync::OnceLock::new();
+    *REPLAY.get_or_init(|| match std::env::var(SIBLING_REPLAY_VARIABLE) {
+        Err(std::env::VarError::NotPresent) => SiblingReplay::Counters,
+        Ok(value) => match value.as_str() {
+            "" | "counters" => SiblingReplay::Counters,
+            "exact" => SiblingReplay::Exact,
+            "verify" => SiblingReplay::Verify,
+            other => {
+                panic!("{SIBLING_REPLAY_VARIABLE}={other:?}: expected counters, exact or verify")
+            }
+        },
+        Err(error) => panic!("{SIBLING_REPLAY_VARIABLE}: {error}"),
+    })
+}
+
+thread_local! {
+    /// The attempts [`verify_replay`] checked on this thread, and those whose trace differed.
+    static REPLAYS_VERIFIED: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+}
+
+/// Compare `kept`, the trace the memo would have served, to `made`, the trace the attempt made
+/// again left (`None` where it applied or is not one the memo keeps), under
+/// [`SiblingReplay::Verify`]. Each difference is written to the standard error with the parts of
+/// the trace it is in, and so is the count of checks at each power of two, so that a run reports
+/// how many replays it verified.
+fn verify_replay(kept: &SiblingTraceKept, made: Option<&SiblingTraceKept>) {
+    let differs = sibling_trace_differences(kept, made);
+    let (checked, differed) = REPLAYS_VERIFIED.get();
+    let (checked, differed) = (checked + 1, differed + u64::from(!differs.is_empty()));
+    REPLAYS_VERIFIED.set((checked, differed));
+    if !differs.is_empty() {
+        eprintln!(
+            "{SIBLING_REPLAY_VARIABLE}=verify: replay {checked} differs in {}; {differed} of \
+             {checked} differ",
+            differs.join(", ")
+        );
+    } else if checked.is_power_of_two() {
+        eprintln!("{SIBLING_REPLAY_VARIABLE}=verify: {checked} replays checked, {differed} differ");
+    }
+}
+
+/// The parts of the trace `made` in which it differs from `kept` ([`verify_replay`]).
+fn sibling_trace_differences(
+    kept: &SiblingTraceKept,
+    made: Option<&SiblingTraceKept>,
+) -> Vec<&'static str> {
+    let Some(made) = made else {
+        return vec!["outcome (applied, or not kept)"];
+    };
+    let mut differs = Vec::new();
+    if kept.answers != made.answers {
+        differs.push("answer counters");
+    }
+    if kept.writes != made.writes {
+        differs.push("record writes");
+    }
+    if kept.unread != made.unread {
+        differs.push("unread answers");
+    }
+    if kept.facts != made.facts {
+        differs.push("path facts");
+    }
+    if kept.undecided != made.undecided {
+        differs.push("undecided verdicts");
+    }
+    if kept.budget != made.budget {
+        differs.push("budget reading");
+    }
+    differs
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Whether [`SiblingMemo`] keeps and serves nothing on this thread.
+    static SIBLING_MEMO_OFF: Cell<bool> = const { Cell::new(false) };
+    /// The siblings' attempts [`note_tie`] made on this thread so far, those the memo served not
+    /// included.
+    static SIBLING_ATTEMPTS: Cell<usize> = const { Cell::new(0) };
+}
+
+impl SiblingMemo {
+    /// The trace of the attempt `key` names, where it is kept (it did not apply).
+    fn kept(key: &SiblingKey) -> Option<SiblingTraceKept> {
+        SIBLING_MEMO.with_borrow(|memo| {
+            if memo.segment != key.segment {
+                return None;
+            }
+            memo.attempts.get(key).cloned()
+        })
+    }
+
+    fn keep(key: SiblingKey, kept: SiblingTraceKept) {
+        SIBLING_MEMO.with_borrow_mut(|memo| {
+            if memo.segment != key.segment || memo.attempts.len() >= SIBLING_MEMO_CAPACITY {
+                memo.attempts.clear();
+                memo.segment = key.segment;
+            }
+            memo.attempts.insert(key, kept);
+        });
+    }
+}
+
+/// The inputs of a sibling's attempt in [`note_tie`] ([`SiblingMemo`]).
+#[derive(Eq, Hash, PartialEq)]
+struct SiblingKey {
+    segment: u64,
+    definition: usize,
+    application: Term,
+    /// The equation, by its allocation, which the key holds, so that no other equation takes it.
+    sibling: RuleAt,
+    known: Box<[Predicate]>,
+    max_iterations: usize,
+    keep_partial: bool,
+    active: super::ActiveConditions,
+    set_aside: SetAsideRequires,
+    /// The evaluation mode and whether the run has a console (`evaluation::current`,
+    /// `evaluation::console_attached`).
+    evaluation: (crate::evaluation::EvaluationMode, bool),
+    general_path: bool,
+    stated_ceil_conditions: bool,
+    suspended: bool,
+    answers: crate::open_point::AnswerScope,
+}
+
+impl SiblingKey {
+    /// The key of the attempt of `sibling` at `application` now, or `None` where nothing is kept
+    /// ([`SiblingMemo`]).
+    fn new(
+        definition: &BackendDefinition,
+        application: &Term,
+        sibling: &Arc<RewriteRule>,
+        untried: &UntriedGuards<'_>,
+        set_aside: SetAsideRequires,
+    ) -> Option<Self> {
+        #[cfg(test)]
+        if SIBLING_MEMO_OFF.get() {
+            return None;
+        }
+        let segment = crate::path_facts::run_segment()?;
+        if super::UnspecifiedEvaluation::any_open()
+            || super::UNSPECIFIED_VALUES.with_borrow(|table| table.scopes > 0)
+        {
+            return None;
+        }
+        Some(Self {
+            segment,
+            definition: std::ptr::from_ref(definition).addr(),
+            application: application.clone(),
+            sibling: RuleAt(Arc::clone(sibling)),
+            known: untried.known_predicates.into(),
+            max_iterations: untried.options.max_iterations,
+            keep_partial: untried.options.budget == super::BudgetPolicy::KeepPartial,
+            active: untried.active_conditions.clone(),
+            set_aside,
+            evaluation: (
+                crate::evaluation::current(),
+                crate::evaluation::console_attached(),
+            ),
+            general_path: crate::condition::on_general_condition_path(),
+            stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
+            suspended: crate::path_facts::suspended(),
+            answers: crate::open_point::answer_scope(),
+        })
+    }
+}
+
+/// An equation compared and hashed by its allocation ([`SiblingKey`]).
+struct RuleAt(Arc<RewriteRule>);
+
+impl PartialEq for RuleAt {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for RuleAt {}
+
+impl std::hash::Hash for RuleAt {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        Arc::as_ptr(&self.0).hash(state);
+    }
+}
+
+/// What the run looked like before a sibling's attempt, to read the trace the attempt left on it
+/// ([`SiblingMemo`]).
+struct SiblingTrace {
+    facts: crate::path_facts::Marker,
+    answers: crate::open_point::AnswerMark,
+    /// What the attempt writes into the record of the scope it runs in, where the memo replays
+    /// such writes ([`SiblingReplay::Exact`]).
+    record: Option<crate::open_point::RecordCapture>,
+    /// The unread answers at hookless literals and at reading pairs so far
+    /// (`hookless::unread_mark`, `term::head::unread_pair_mark`).
+    unread: (u64, u64),
+    undecided: u64,
+    /// The lineage budget readings before the attempt, set aside while it runs so that its own
+    /// are read alone.
+    budget: Option<usize>,
+    /// The stops minted on this thread so far (`stop::stops_minted`).
+    stops: u64,
+}
+
+impl SiblingTrace {
+    fn start(replay: SiblingReplay) -> Self {
+        Self {
+            stops: crate::stop::stops_minted(),
+            facts: crate::path_facts::marker(),
+            answers: crate::open_point::answer_mark(),
+            record: (replay != SiblingReplay::Counters).then(crate::open_point::capture_record),
+            unread: (
+                crate::hookless::unread_mark(),
+                crate::term::head::unread_pair_mark(),
+            ),
+            undecided: super::undecided_so_far(),
+            budget: super::budget_readings_start(),
+        }
+    }
+
+    /// The trace the attempt, which met what `record` says, left, or `None` where it is not kept
+    /// ([`SiblingMemo`]); the budget readings before it are restored, with its own added, and so
+    /// is the scope's record, with its own writes added.
+    fn finish(self, record: &crate::stop::OperationRecord) -> Option<SiblingTraceKept> {
+        let budget = super::budget_readings_finish(self.budget);
+        // Under `Counters` an attempt is kept only where its answers wrote no record; otherwise
+        // where they recorded no stop, with the readings and asks they wrote.
+        let (answers, writes) = match self.record {
+            None => (self.answers.counts_since(), Some(Default::default())),
+            Some(capture) => (Some(self.answers.counts()), capture.finish()),
+        };
+        if record.unknown_answers != 0
+            || record.stack_stops != 0
+            || crate::stop::stops_minted() != self.stops
+        {
+            return None;
+        }
+        Some(SiblingTraceKept {
+            answers: answers?,
+            writes: writes?,
+            unread: (
+                crate::hookless::unread_mark().wrapping_sub(self.unread.0),
+                crate::term::head::unread_pairs_since(self.unread.1),
+            ),
+            facts: Arc::new(if crate::path_facts::noted_since(self.facts) {
+                crate::path_facts::since(self.facts)
+            } else {
+                crate::path_facts::FactSet::new()
+            }),
+            undecided: super::undecided_so_far().wrapping_sub(self.undecided),
+            budget,
+        })
+    }
+}
+
+/// The trace a sibling's attempt that is kept left on the run ([`SiblingMemo`]): what its
+/// answers added to the thread's counters and wrote into the scope's record, the distinct path
+/// facts it noted, the undecided verdicts it counted, and the least lineage budget it read.
+#[derive(Clone, Debug, PartialEq)]
+struct SiblingTraceKept {
+    answers: crate::open_point::AnswerCounts,
+    writes: crate::open_point::RecordWrites,
+    /// The unread answers it left at hookless literals, and at reading pairs with the last one's
+    /// point, which their readers compare across work as they do the answer counters.
+    unread: (u64, Option<(u64, Option<crate::open_point::OpenPoint>)>),
+    facts: Arc<crate::path_facts::FactSet>,
+    undecided: u64,
+    budget: Option<usize>,
+}
+
+impl SiblingTraceKept {
+    /// Leave the trace again: count the answers, write the record, note the facts, count the
+    /// verdicts, and read the budget.
+    fn replay(&self) {
+        self.answers.replay();
+        self.writes.replay();
+        crate::hookless::note_unread_times(self.unread.0);
+        if let Some(pairs) = self.unread.1 {
+            crate::term::head::note_unread_pairs(pairs);
+        }
+        crate::path_facts::replay(self.facts.iter());
+        super::note_undecided_times(self.undecided);
+        if let Some(budget) = self.budget {
+            super::note_budget_reading(budget);
+        }
+    }
+}
+
+/// Whether `left` and `right` are applications of two constructors of different names, one of
+/// which heads the left side of an equation of the theory (`SymbolAttributes::constructor_equated`),
+/// that the apartness search did not separate: no written sentence states them apart, and only
+/// a reading of kk:t396-ctor-attribute-alone other than its default states them apart. Only the
+/// roots are compared.
+fn equated_constructor_clash(left: &Term, right: &Term) -> bool {
+    let (
+        crate::term::TermKind::Application { symbol: left, .. },
+        crate::term::TermKind::Application { symbol: right, .. },
+    ) = (left.kind(), right.kind())
+    else {
+        return false;
+    };
+    let constructor = |symbol: &crate::term::Symbol| symbol.attributes.declares_constructor();
+    left.name != right.name
+        && constructor(left)
+        && constructor(right)
+        && (left.attributes.constructor_equated() || right.attributes.constructor_equated())
+}
+
 /// The priority loop of term theory `K`: scan the groups equation selection offers `term` in
 /// priority order, trying each equation with `attempt`, until one applies or a group blocks the
 /// scan. `attempt` is told whether to decide the `requires` of a set-aside instance
@@ -212,6 +814,15 @@ pub(super) fn scan_term_theory<K: TermTheory>(
         every,
         equation_probe(definition, term),
     );
+    // Where the scan's work begins: a tie's record asks what the work from here on depended on
+    // ([`note_tie`]).
+    let from = if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+        && crate::path_facts::checking_claims()
+    {
+        crate::path_facts::marker()
+    } else {
+        crate::path_facts::Marker::default()
+    };
     let mut blocked = false;
     let mut not_cacheable = false;
     let last = groups.len().saturating_sub(1);
@@ -284,18 +895,22 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 // `in-order` the sibling counts among the equations the `owise` one waits on, so
                 // the `owise` equation's premise is false (the sibling applies) or undecided (it
                 // may), and the equation states nothing there: a default-mode run takes
-                // `in-order`, records it, and the application is blocked, kept unevaluated (the
-                // sibling's own value, which `in-order` gives, is not computed: it is
-                // non-executable). A strict run stops there; work no run answers with leaves the
-                // application undecided. Where no such sibling may apply, every reading agrees
-                // and the equation applies. The sibling is tried for this decision only: its
-                // result is never used.
+                // `in-order` and records it. The sibling is then an equation of the theory like
+                // any other: `non-executable{}()` is an attribute about a backend's use, and no
+                // sentence gives it a meaning in the theory, so where its premise holds it states
+                // the application's value. So where exactly one sibling may apply and it applies
+                // (its matching and its `requires` decided true), the application is that
+                // sibling's value; where one only may apply, or two may (whose priorities would
+                // then order them), the application is blocked, kept unevaluated. A strict run
+                // stops there; work no run answers with leaves the application undecided. Where
+                // no such sibling may apply, every reading agrees and the equation applies.
+                let mut sibling_value = None;
                 let may_apply = match &rule.computed_attributes.nonexecutable_siblings {
                     None => false,
                     Some(siblings) if siblings.unread => true,
                     Some(siblings) => {
                         let applied_at = applied_instance.get();
-                        let mut may_apply = false;
+                        let mut may_apply = 0_usize;
                         for sibling in &siblings.rules {
                             if sibling
                                 .computed_attributes
@@ -306,17 +921,29 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                                 continue;
                             }
                             applied_instance.set(0);
-                            if !matches!(
-                                attempt(sibling, SetAsideRequires::Decide, &applied_instance)?,
+                            match attempt(sibling, SetAsideRequires::Decide, &applied_instance)? {
                                 EquationAttempt::NotApplicable(_)
-                                    | EquationAttempt::ContextDependent
-                            ) {
-                                may_apply = true;
+                                | EquationAttempt::ContextDependent => {}
+                                EquationAttempt::Applied(value) => {
+                                    may_apply += 1;
+                                    sibling_value =
+                                        Some((value, Arc::clone(sibling), applied_instance.get()));
+                                }
+                                EquationAttempt::Unused
+                                | EquationAttempt::Indeterminate(_)
+                                | EquationAttempt::Recurred => {
+                                    may_apply += 1;
+                                    sibling_value = None;
+                                    break;
+                                }
+                            }
+                            if may_apply > 1 {
+                                sibling_value = None;
                                 break;
                             }
                         }
                         applied_instance.set(applied_at);
-                        may_apply
+                        may_apply > 0
                     }
                 };
                 if may_apply {
@@ -333,7 +960,14 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                             }
                             .into());
                         }
-                        crate::open_point::Answer::Read | crate::open_point::Answer::Withhold => {
+                        crate::open_point::Answer::Read => {
+                            if let Some((value, sibling, instance)) = sibling_value {
+                                applied_instance.set(instance);
+                                return Ok(TheoryScan::Applied(value, sibling));
+                            }
+                            return Ok(TheoryScan::Blocked);
+                        }
+                        crate::open_point::Answer::Withhold => {
                             return Ok(TheoryScan::Blocked);
                         }
                     }
@@ -390,6 +1024,30 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                             crate::open_point::Answer::Read => {}
                         }
                     }
+                }
+                // Two equations of the group that apply here with values that share no element
+                // leave the application no denotation: the text has no model, which a record
+                // names ([`note_tie`]). Only the group's siblings are tried, so the cost is the
+                // group's size.
+                if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+                    && crate::path_facts::checking_claims()
+                {
+                    let applied_at = applied_instance.get();
+                    note_tie(
+                        definition,
+                        term,
+                        groups[position].1,
+                        &rule,
+                        &result,
+                        untried,
+                        set_aside,
+                        from,
+                        &mut |other| {
+                            applied_instance.set(0);
+                            attempt(other, set_aside, &applied_instance)
+                        },
+                    )?;
+                    applied_instance.set(applied_at);
                 }
                 // A function application is decided by the first group that applies or blocks;
                 // a lemma states nothing about the lemmas after it.
@@ -490,6 +1148,13 @@ pub(super) struct UntriedGuards<'a> {
     pub(super) known_predicates: &'a [Predicate],
     pub(super) options: SimplificationOptions,
     pub(super) excluded: &'a [Arc<RewriteRule>],
+    /// Whether the path condition the scan's attempts decide under replaces nothing: with every
+    /// known predicate `\top`, the scan assumes nothing but `\top`, which the groundness of a
+    /// tie's record reads ([`note_tie`]).
+    pub(super) path_condition_empty: bool,
+    /// The rule conditions active against re-entry that the scan's attempts decide under, which a
+    /// tie check's memo of its siblings' attempts keys ([`SiblingKey`]).
+    pub(super) active_conditions: &'a super::ActiveConditions,
 }
 
 /// The untried entries of the function application `term`, which the instance at position
@@ -1142,6 +1807,8 @@ mod tests {
                             known_predicates: &[],
                             options: SimplificationOptions::default(),
                             excluded,
+                            path_condition_empty: true,
+                            active_conditions: &super::super::ActiveConditions::new(),
                         },
                     );
                 },
@@ -1188,5 +1855,425 @@ mod tests {
             scan_equations(&[ContextDependent, ContextDependent]),
             ("not cacheable".to_owned(), vec![], 0)
         );
+    }
+
+    /// The run `d => e1(g(0)) => e2(g(0)) => e3(g(0))`, where g, a function of one integer, has
+    /// the equation g(X) = 0 requires X ==Int 0 and the sibling g(X) = 1 requires `sibling`, of
+    /// one priority group: each step evaluates g(0) anew, and the first equation applies there.
+    /// The run in default mode, with the tie check's siblings' attempts it made, and with the
+    /// memo of them off or on (`super::SiblingMemo`).
+    fn three_meetings(sibling: &str, memo: bool) -> (crate::rewrite::ExecutionResult, usize) {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use crate::definition::BackendDefinition;
+
+        let condition = |requires: &str, rhs: i64| {
+            format!(
+                "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\equals{{SortBool{{}}, R}} ({requires}, \
+                 \\dv{{SortBool{{}}}}(\"true\")), \\and{{R}} (\\in{{SortInt{{}}, R}} \
+                 (X0:SortInt{{}}, X:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} \
+                 (Lblg{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} (\\dv{{SortInt{{}}}}(\"{rhs}\"), \
+                 \\top{{SortInt{{}}}} ()))) []\n"
+            )
+        };
+        let g0 = r#"Lblg{}(\dv{SortInt{}}("0"))"#;
+        let source = format!(
+            r#"[]
+module MAIN
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble1{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble2{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble3{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+  hooked-symbol gtInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
+  hooked-symbol divInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+    [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
+  hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
+{first}{second}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble1{{}}(Y:SortInt{{}}), Lble2{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble2{{}}(Y:SortInt{{}}), Lble3{{}}({g0})) []
+endmodule []
+"#,
+            first = condition(r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#, 0),
+            second = condition(sibling, 1),
+        );
+        let definition =
+            BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
+        let start = definition
+            .internalize_term(&parse_pattern("Lbld{}()").unwrap(), &[])
+            .unwrap();
+        let off = super::SIBLING_MEMO_OFF.replace(!memo);
+        let before = super::SIBLING_ATTEMPTS.get();
+        let result = crate::rewrite::execute_with_solver(
+            &definition,
+            crate::rewrite::Pattern {
+                term: start,
+                constraints: Vec::new(),
+            },
+            crate::rewrite::ExecutionOptions {
+                reading_mode: crate::open_point::ReadingMode::Default,
+                ..crate::rewrite::ExecutionOptions::default()
+            },
+            &crate::smt::NoSolver,
+        );
+        let attempts = super::SIBLING_ATTEMPTS.get() - before;
+        super::SIBLING_MEMO_OFF.set(off);
+        (result, attempts)
+    }
+
+    /// A tie check met again at an application where its sibling did not apply does not try the
+    /// sibling again: at g(0) the sibling's `requires` X =/=Int 0 is refuted, so of the three
+    /// meetings the first tries it and the memo serves the other two, while with the memo off
+    /// each meeting tries it. The run is the same either way, with no tie and no reading. A
+    /// sibling whose refutation rests on a reading (`requires` X ==Int 0 orBool 1 /Int X >Int 0,
+    /// true where the right operand is skipped and `\bottom` strictly) is served too, and the
+    /// memo notes its reading again: the run lists it as with the memo off. Contrast, differing in
+    /// the cause the memo keeps nothing for: a sibling that applies (`requires` X ==Int 0, value
+    /// 1 apart from 0) is tried at every meeting, each recording the tie under its step's rule.
+    #[test]
+    fn a_sibling_that_did_not_apply_is_not_tried_again() {
+        let x = "X:SortInt{}";
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let leaves = |result: &crate::rewrite::ExecutionResult| {
+            result
+                .leaves
+                .iter()
+                .map(|leaf| leaf.pattern.term.clone())
+                .collect::<Vec<_>>()
+        };
+
+        let refuted = format!("neInt{{}}({x}, {zero})");
+        let (kept, served) = three_meetings(&refuted, true);
+        let (unkept, made) = three_meetings(&refuted, false);
+        assert_eq!(served, 1);
+        assert!(made > 1, "each meeting tries the sibling: {made}");
+        assert_eq!(leaves(&kept), leaves(&unkept));
+        for result in [&kept, &unkept] {
+            assert!(result.contradicted_claims.is_empty());
+            assert!(result.short_circuit_readings.is_empty());
+        }
+
+        let applies = format!("eqInt{{}}({x}, {zero})");
+        let (tie, tried) = three_meetings(&applies, true);
+        assert_eq!(tried, made);
+        // One record per meeting, each observed by the rule whose step met g(0).
+        assert_eq!(tie.contradicted_claims.len(), 3);
+        assert!(
+            tie.contradicted_claims
+                .iter()
+                .all(|claim| claim.equation_tie().is_some())
+        );
+
+        let undefined = format!(r#"gtInt{{}}(divInt{{}}(\dv{{SortInt{{}}}}("1"), {x}), {zero})"#);
+        let read = format!("orBool{{}}(eqInt{{}}({x}, {zero}), {undefined})");
+        let (reading, served) = three_meetings(&read, true);
+        let (unkept, tried) = three_meetings(&read, false);
+        assert_eq!(served, 1);
+        assert_eq!(tried, made);
+        // Listed under each step's rule, as the run with the memo off lists it.
+        assert_eq!(reading.short_circuit_readings.len(), 3);
+        assert_eq!(
+            reading.short_circuit_readings,
+            unkept.short_circuit_readings
+        );
+        assert_eq!(leaves(&reading), leaves(&unkept));
+        assert!(reading.contradicted_claims.is_empty());
+    }
+
+    /// A sibling's attempt whose answers at open points changed only counters is kept, and
+    /// serving it leaves what making it again leaves. In a default-mode run's scope, work that
+    /// rests on kk:t491-anywhere-production-value's `is-value`, a reading of the definition's
+    /// load the run took before its first step, answers by it without recording it (it counts
+    /// as resting on the reading), and work at a point whose answer holds in every reading
+    /// counts an answered point: the trace is kept, the scope records no reading and no stop
+    /// either way, and its replay moves the counters as a second making does. Contrast,
+    /// differing in the cause the memo keeps nothing for: the same work with one answer that
+    /// takes kk:t818-kore-anywhere-apart's `congruence-apart` into the scope's record.
+    #[test]
+    fn a_sibling_attempt_that_answered_only_counters_is_replayed_exactly() {
+        use crate::open_point::{
+            ANYWHERE_PRODUCTION_IS_VALUE, CONGRUENCE_APART, ReadingMode, ReadingScope,
+        };
+
+        let counting = || {
+            assert!(crate::open_point::rests_on_load_reading(
+                ANYWHERE_PRODUCTION_IS_VALUE
+            ));
+            crate::open_point::holds_in_every_reading();
+        };
+        let made = |work: &dyn Fn()| {
+            let trace = super::SiblingTrace::start(super::SiblingReplay::Counters);
+            let ((), record) = crate::stop::with_operation_record(work);
+            trace.finish(&record)
+        };
+        let moved = |work: &dyn Fn()| {
+            let mark = crate::open_point::answer_mark();
+            work();
+            mark.counts_since()
+        };
+
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let kept = made(&counting).expect("an attempt that only counted is kept");
+        let again = moved(&counting).expect("making it again writes no record");
+        let served = moved(&|| kept.replay()).expect("serving it writes no record");
+        assert_eq!(kept.answers, again);
+        assert_eq!(served, again);
+        let rested = crate::open_point::rested_mark();
+        kept.replay();
+        assert!(
+            rested.rested(),
+            "the replay rests on the reading as the attempt did"
+        );
+        assert_eq!((scope.opened(), scope.readings()), (None, vec![]));
+        drop(scope);
+
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let reading = || {
+            counting();
+            assert!(crate::open_point::rests_on_congruence_apart());
+        };
+        assert!(made(&reading).is_none());
+        assert_eq!(scope.readings(), [CONGRUENCE_APART]);
+    }
+
+    /// The trace of a sibling's attempt under `replay`, made by `work`, where the memo keeps it.
+    fn made_under(
+        replay: super::SiblingReplay,
+        work: &dyn Fn(),
+    ) -> Option<super::SiblingTraceKept> {
+        let trace = super::SiblingTrace::start(replay);
+        let ((), record) = crate::stop::with_operation_record(work);
+        trace.finish(&record)
+    }
+
+    /// Under `exact`, a sibling's attempt whose answer took a reading into the record of the
+    /// scope it ran in, and stopped nowhere, is kept with the reading it took, whatever the
+    /// record already held, and serving it leaves what making it again leaves. The attempt takes
+    /// kk:t818-kore-anywhere-apart's `congruence-apart` in a default-mode run's scope that holds
+    /// that reading already, so it adds nothing there; served in a fresh scope of an equal answer
+    /// scope, it takes the reading there, with the counters a second making moves, and an
+    /// attempt made again there leaves a trace equal to the kept one (verify finds no
+    /// difference). Contrasts, differing in the cause: in a strict run's scope, a scope with
+    /// another answer scope, the same answer stops, and the attempt is not kept; and a trace that
+    /// took no reading differs from the kept one in its record writes, which verify reports.
+    #[test]
+    fn a_sibling_attempt_that_took_a_reading_is_replayed_with_it() {
+        use super::SiblingReplay::Exact;
+        use crate::open_point::{CONGRUENCE_APART, ReadingMode, ReadingScope, answer_scope};
+
+        let reading = || assert!(crate::open_point::rests_on_congruence_apart());
+
+        let held = ReadingScope::enter(ReadingMode::Default);
+        let key = answer_scope();
+        reading();
+        let kept = made_under(Exact, &reading).expect("a reading and no stop is kept");
+        assert!(kept.writes.read() && !kept.writes.asked());
+        assert_eq!(held.readings(), [CONGRUENCE_APART]);
+        drop(held);
+
+        let again = ReadingScope::enter(ReadingMode::Default);
+        let mark = crate::open_point::answer_mark();
+        reading();
+        let (counts, readings) = (mark.counts(), again.readings());
+        drop(again);
+        assert_eq!(readings, [CONGRUENCE_APART]);
+
+        let served = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(answer_scope(), key);
+        let mark = crate::open_point::answer_mark();
+        kept.replay();
+        assert_eq!(mark.counts(), counts);
+        assert_eq!((served.readings(), served.opened()), (readings, None));
+        drop(served);
+
+        let remade = ReadingScope::enter(ReadingMode::Default);
+        let made = made_under(Exact, &reading);
+        assert_eq!(
+            super::sibling_trace_differences(&kept, made.as_ref()),
+            Vec::<&str>::new()
+        );
+        drop(remade);
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_ne!(answer_scope(), key);
+        let stopping = || assert!(!crate::open_point::rests_on_congruence_apart());
+        assert!(made_under(Exact, &stopping).is_none());
+        assert!(strict.opened().is_some());
+        drop(strict);
+
+        let other = ReadingScope::enter(ReadingMode::Default);
+        let counting = made_under(Exact, &|| {
+            crate::open_point::holds_in_every_reading();
+        })
+        .expect("an attempt that only counted is kept");
+        assert!(
+            super::sibling_trace_differences(&kept, Some(&counting)).contains(&"record writes")
+        );
+        assert_eq!(other.readings(), vec![]);
+    }
+
+    /// Under `exact`, a sibling's attempt made inside provisional work, whose answer noted an ask
+    /// there, is kept with the ask, and serving it in other provisional work notes the same ask:
+    /// recorded in a default-mode run's scope, each takes kk:t818's `congruence-apart` there.
+    /// Contrast, differing in the cause: under `counters` the same attempt is not kept.
+    #[test]
+    fn a_sibling_attempt_that_noted_an_ask_is_replayed_with_it() {
+        use super::SiblingReplay::{Counters, Exact};
+        use crate::open_point::{CONGRUENCE_APART, ReadingMode, ReadingScope, provisionally};
+
+        let reading = || {
+            crate::open_point::rests_on_congruence_apart();
+        };
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (kept, asked) = provisionally(|| made_under(Exact, &reading));
+        let kept = kept.expect("an ask and no stop is kept");
+        // Provisional work takes the reading into its own record too, beside the ask.
+        assert!(kept.writes.asked());
+        assert!(asked.record());
+        assert_eq!(scope.readings(), [CONGRUENCE_APART]);
+        drop(scope);
+
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let ((), served) = provisionally(|| kept.replay());
+        assert!(served.record());
+        assert_eq!(scope.readings(), [CONGRUENCE_APART]);
+
+        let (unkept, _) = provisionally(|| made_under(Counters, &reading));
+        assert!(unkept.is_none());
+    }
+
+    /// Under `verify` the memo serves nothing: each meeting of the tie check makes the sibling's
+    /// attempt again, as with the memo off, and each attempt the memo would have served is
+    /// checked against the kept trace, with no difference. Contrast, differing in the cause:
+    /// under `exact` the memo serves the meetings after the first.
+    #[test]
+    fn verify_makes_each_served_attempt_again_and_finds_it_equal() {
+        let refuted = r#"neInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#;
+        let under = |replay| {
+            let previous = super::SIBLING_REPLAY_TEST.replace(Some(replay));
+            let before = super::REPLAYS_VERIFIED.get();
+            let (result, attempts) = three_meetings(refuted, true);
+            let after = super::REPLAYS_VERIFIED.get();
+            super::SIBLING_REPLAY_TEST.set(previous);
+            (result, attempts, (after.0 - before.0, after.1 - before.1))
+        };
+        let (_, unserved) = three_meetings(refuted, false);
+        let (verified, made, checks) = under(super::SiblingReplay::Verify);
+        let (exact, served, unchecked) = under(super::SiblingReplay::Exact);
+        assert_eq!(made, unserved);
+        assert_eq!(checks, ((made - 1) as u64, 0));
+        assert_eq!(served, 1);
+        assert_eq!(unchecked, (0, 0));
+        let leaves = |result: &crate::rewrite::ExecutionResult| {
+            result
+                .leaves
+                .iter()
+                .map(|leaf| (leaf.pattern.term.clone(), leaf.readings()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(leaves(&verified), leaves(&exact));
+    }
+
+    /// A sibling's attempt during which a stop was minted, even one a site dismissed, is not
+    /// kept, under either replay: the attempt polls once inside a poll budget that is spent
+    /// outside it, and dismisses the stop the poll raises, so what it ended with rests on the
+    /// budget, which the key does not hold. Contrast, differing in the cause: the same attempt
+    /// inside a budget with polls to spare is kept.
+    #[test]
+    fn a_sibling_attempt_that_met_a_dismissed_stop_is_not_kept() {
+        use super::SiblingReplay::{Counters, Exact};
+
+        let polling = || {
+            if let Err(stop) = crate::stop::check() {
+                stop.forgo_refinement();
+            }
+        };
+        let manual = crate::timeout::StepTimeoutMode::Manual(std::time::Duration::ZERO);
+        for replay in [Counters, Exact] {
+            let (spent, budget) =
+                crate::stop::with_poll_budget(0, manual, || made_under(replay, &polling));
+            assert!(budget.budget_exhausted, "{replay:?}");
+            assert!(spent.is_none(), "{replay:?}");
+            let (spared, budget) =
+                crate::stop::with_poll_budget(u64::MAX, manual, || made_under(replay, &polling));
+            assert!(!budget.budget_exhausted, "{replay:?}");
+            assert!(spared.is_some(), "{replay:?}");
+        }
+    }
+
+    /// A tie check's key of a sibling's attempt holds the evaluation mode and whether the run
+    /// has a console, which a run changes inside its own work (the `Proof` scope of a ground
+    /// definedness check) and which an attempt reads (an implementation-chosen hook value is
+    /// taken only in `Execution`): within one run segment, the keys of one attempt under
+    /// `Proof`, under `Execution`, and under `Execution` with a console differ. Contrast,
+    /// differing in the cause: under one mode the key is the same each time.
+    #[test]
+    fn a_sibling_key_holds_the_evaluation_mode() {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use super::{SetAsideRequires, SiblingKey, UntriedGuards};
+        use crate::{
+            definition::BackendDefinition,
+            evaluation::{EvaluationMode, EvaluationScope, with_evaluation},
+            rule::{applicable_groups, term_index},
+            simplify::SimplificationOptions,
+        };
+
+        let source = r#"[] module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                symbol f{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+                axiom{R} \implies{R}(
+                    \and{R}(
+                        \equals{SortBool{}, R}(eqInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
+                        \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())
+                    ),
+                    \equals{SortInt{}, R}(f{}(X0:SortInt{}), \and{SortInt{}}(\dv{SortInt{}}("1"), \top{SortInt{}}()))
+                ) [label{}("a")]
+            endmodule []"#;
+        let definition =
+            BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap();
+        let term = definition
+            .internalize_term(&parse_pattern(r#"f{}(\dv{SortInt{}}("0"))"#).unwrap(), &[])
+            .unwrap();
+        let groups = applicable_groups(definition.function_theory(), &term_index(&term));
+        let rule = &groups.values().next().expect("one group")[0];
+        let active = super::super::ActiveConditions::new();
+        let untried = UntriedGuards {
+            known_predicates: &[],
+            options: SimplificationOptions::default(),
+            excluded: &[],
+            path_condition_empty: true,
+            active_conditions: &active,
+        };
+        let key = || {
+            SiblingKey::new(&definition, &term, rule, &untried, SetAsideRequires::Decide)
+                .expect("a run record is open")
+        };
+        let (keys, _) = crate::path_facts::run(|| {
+            let proof = with_evaluation(EvaluationMode::Proof, key);
+            let again = with_evaluation(EvaluationMode::Proof, key);
+            let execution = with_evaluation(EvaluationMode::Execution, key);
+            let console = {
+                let _run = EvaluationScope::enter_run(EvaluationMode::Execution, true);
+                key()
+            };
+            (proof, again, execution, console)
+        });
+        let (proof, again, execution, console) = keys;
+        assert!(proof == again);
+        assert!(proof != execution);
+        assert!(execution != console);
     }
 }

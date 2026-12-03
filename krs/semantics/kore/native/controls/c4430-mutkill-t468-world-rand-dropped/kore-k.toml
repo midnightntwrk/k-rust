@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4430-mutkill-t468-world-rand-dropped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4260-hoursland2-t468-mint2bytes-function-only's shape at INT.rand. N is declared with
+#   hook{}("INT.Int"); go, c(N) and d are constructors of S (constructor{}(), functional{}(),
+#   injective{}(), each with its one-value axiom, pairwise apart, and S's no-junk axiom listing them);
+#   rand is declared with hook{}("INT.rand") at (N) : N, K's signature for randInt (domains.md:1352),
+#   function{}() and no total{}(), as K's text declares it, and no sentence states a value of it. The
+#   rewrite axioms go => c(rand(5)), 5 a \dv of N, and c(X) => d, whose right side holds none of its
+#   variables. The start is go. No name is read.
+#   The signature. N by its sort hook is the sort at which K's text states INT.rand
+#   (kk:t405-hook-attribute [ruling.kore] (2)); K's text states no value of it at any argument, so the
+#   symbol convention adds no sentence there. 5 is one element of N (t405 [ruling.kore] (3)).
+#   The value of rand(5). rand is declared a function and not total (kk:t468-rand-uuid-results (1)), so
+#   rand(5) is one Int or nothing, the same at every occurrence in a model; impure lifts no bound (t468
+#   (2)); no sentence states a value (t468 (3), (4)), and no one-value fact is written (no written
+#   one-value axiom, no functional{}(), no total{}(), so kk:t465-total-with-function does not reach it).
+#   Whether it has a value is t468's own point (its (5)), with the readings closure-none, any-member and
+#   rest; the text does not decide it.
+#   The steps, per interpretation. Where rand(5) is one Int v, go's one successor is c(v), one element by
+#   c's one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d (d is apart from go and
+#   from every c-term), so d is final (kk:t06-final-configuration): the finals are {d}. Where rand(5) is
+#   none, go's right side denotes nothing (kk:t10-fn-innermost), and whether go is final is
+#   kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies and gives no successor, and
+#   no state is final; under undefined-rhs-does-not-block go is final.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block: t468 by closure-none {} against any-member {d} (t03 applied-blocks),
+#   t03 by applied-blocks {} against undefined-rhs-does-not-block {go} (t468 closure-none). The counts of
+#   go, c and d are c4260's: kk:t400-ctor-functional's test selects them, their one-value axioms' at-most
+#   part stands under one-value only, and they carry functional{}(), which under
+#   kk:t397-functional-attribute-alone's decided functional-axiom states the bound at-least-one sets aside
+#   (k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15). Under at-least-one and t397's
+#   stated-laws-only together, a kk:t423-unstated-fact-conditional-end (7) pair (d two elements d1, d2,
+#   c(v)'s element stepping to d1 alone in one model and to both in the other, finals {d1} and {d1, d2})
+#   parts the end (t468 any-member, t03 applied-blocks); under one-value, or under functional-axiom, d is
+#   one element. So the strict end is open on kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks,
+#   kk:t400-ctor-functional and kk:t397-functional-attribute-alone (t400 and t397 by c126's test: they part
+#   it only together).
+#   The end under the registry's decided defaults, random-and-uuid-results' rest (t468's own row,
+#   kcore/open-points.toml), rule-blocks-with-undefined-result's applied-blocks,
+#   constructor-term-value-count's one-value and functional-attribute-meaning's functional-axiom. Under rest
+#   each interpretation gives rand(5) one Int or none; under applied-blocks the finals are {d} where it has
+#   a value and {} where it has none. So in every model the finals are what d conjoined with the predicate
+#   \ceil(rand(5)) denotes, and d does not hold the application, so the condition is not absorbed
+#   (../SCHEMA.md 2.3, CONDNF; kk:t423-unstated-fact-conditional-end (5)): the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblrand{}(\dv{SortN{}}("5")))), as at c4260.
+#   What this control tells, and why c1126 does not. At native/controls/c1126-world-t468-rand-srand-uuid-rest
+#   the final c(rand(5), srand(1), uuid()) holds the applications, so its definedness condition is absorbed
+#   and any-member and rest give one pattern there; here the step c(X) => d drops rand(5). Reading t468's
+#   world-dependent hooks (INT.rand, INT.srand, STRING.uuid; IO.remove without its one-value fact) as one
+#   unnamed value each (t468-any-member-taken-world) gives d in every model, {d} unconditioned, which is not
+#   this end. Reading no value (t468-closure-none-taken-world) gives {}.
+
+[inputs]
+DEF = { "$file" = "c4430-mutkill-t468-world-rand-dropped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4430-MUTKILL-T468-WORLD-RAND-DROPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrand\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -88,9 +88,25 @@
 //! listed. A strict
 //! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
 //! asks a parameter only where its answer depends on it, and a match that takes no reading there
-//! is left undecided (`undecided-match`). A chain's match takes no reading (a completion
-//! would rest on the readings of every step and unless that made it): it is withheld undecided
-//! where it would rest on one, in every mode.
+//! is left undecided (`undecided-match`). A chain's parts take no reading (a completion
+//! would rest on the readings of every step and unless that made it): a part is withheld
+//! undecided where it would rest on one, in every mode. A completion's count is no part's: it
+//! is asked as below, in the run's reading mode (`chain`, on counted states).
+//!
+//! On counted states: a reach or a refutation is an answer that counts the state as one reached
+//! state, and every count of [`StateMatches`] is a count of states. Where the path's steps wrote
+//! an application of a constructor whose number of elements no sentence fixes, the claim that
+//! the state is one reached state rests on that number (kk:t400-ctor-functional's
+//! `constructor-term-value-count`), as an end of the run does (`step::OwedCount`, asked by an
+//! end at `execute::end_halt`). So the match asks the count the state's path owes where its
+//! verdict is an answer, in the match's scope (`step::owed_count_answered`): a default run's
+//! match takes the reading, listed with the state's own readings, on its entry or with the
+//! counts that count it; a strict run's takes none, and the state is undecided
+//! (`undecided-match`). A merged arrival reported as the first clean reach asks its own path's
+//! count, which the recorded state's may not be ([`StateMatcher::absorbed`]). A chain's
+//! completion reports its last step's state as reached and matched, so it asks that state's
+//! count alike (`chain`, on counted states). The run is unchanged either way: the ask is the
+//! match's, apart from the run.
 //!
 //! Matching is isolated from the run (`coverage::isolated_on_the_clock`): it reports to no
 //! coverage set, notes no path fact into the run, emits no diagnostic into the run, records no
@@ -127,7 +143,7 @@ use crate::{
     term::{Term, TermKind, Variable, immediate_children},
 };
 
-use super::{Pattern, Truth, predicates_truth};
+use super::{OwedCount, Pattern, Truth, predicates_truth, step::owed_count_answered};
 
 mod chain;
 pub use chain::{
@@ -150,8 +166,8 @@ pub struct StateMatchOptions {
     pub proof_agreement: bool,
     /// A chain of patterns the run also matches its states against (`chain`), reported in
     /// [`StateMatches::chain`]; `target` is matched and reported as without it. Under a chain a
-    /// state-set run merges two states only when their chain progresses agree, so it may expand
-    /// states it would merge without one.
+    /// state-set run merges two states only when their chain progresses, and the counts their
+    /// paths owe, agree, so it may expand states it would merge without one.
     pub chain: Option<CheckedChain>,
 }
 
@@ -461,14 +477,16 @@ impl<'a> StateMatcher<'a> {
         }
     }
 
-    /// Match the state `pattern`, reached at `depth` on a path with `diagnostics`, and record
-    /// its verdict. Returns what the merge table keeps of it.
+    /// Match the state `pattern`, reached at `depth` on a path with `diagnostics` that owes
+    /// `owed` (module documentation, on counted states), and record its verdict. Returns what
+    /// the merge table keeps of it.
     pub(super) fn observe(
         &mut self,
         definition: &BackendDefinition,
         depth: u64,
         pattern: &Pattern,
         diagnostics: &PathDiagnostics,
+        owed: Option<&OwedCount>,
     ) -> MatchMark {
         if self.done() {
             return MatchMark::Other;
@@ -476,7 +494,8 @@ impl<'a> StateMatcher<'a> {
         let ((normalized, normalizing_stops, verdict, matching_stops), readings) =
             self.reader.apart(|| {
                 let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
-                let (verdict, matching_stops) = isolated(|| self.verdict(definition, &normalized));
+                let (verdict, matching_stops) =
+                    isolated(|| counted(self.verdict(definition, &normalized), owed));
                 (normalized, normalizing_stops, verdict, matching_stops)
             });
         self.found.stack_stops += normalizing_stops + matching_stops;
@@ -537,23 +556,36 @@ impl<'a> StateMatcher<'a> {
     /// of its depth whose verdict `mark` holds. Their verdicts are equal (module documentation),
     /// so when the recorded state reaches and this path is clean, this path is a clean reach of
     /// the same configuration: it is reported as the first clean reach, with its own prefix,
-    /// unless a clean reach is kept already and this one holds a term-level `\and` too.
+    /// unless a clean reach is kept already and this one holds a term-level `\and` too. The
+    /// reach is this path's, so it rests on the count this path owes, `owed` (module
+    /// documentation, on counted states), which the recorded state's may not be: it is asked
+    /// here, its readings listed beside the recorded verdict's, and where the match takes none
+    /// (a strict run's) the arrival is not reported.
     pub(super) fn absorbed(
         &mut self,
         mark: MatchMark,
         depth: u64,
         pattern: &Pattern,
         diagnostics: &PathDiagnostics,
+        owed: Option<&OwedCount>,
     ) {
         if self.done() {
             return;
         }
         if let MatchMark::Reach {
             term_conjunction,
-            readings,
+            mut readings,
         } = mark
             && clean(diagnostics)
         {
+            let ((answered, stops), asked) = self
+                .reader
+                .apart(|| isolated(|| owed.is_none_or(owed_count_answered)));
+            self.found.stack_stops += stops;
+            if !answered {
+                return;
+            }
+            add_readings(&mut readings, &asked);
             self.keep_clean(
                 StateMatch {
                     depth,
@@ -594,6 +626,19 @@ impl<'a> StateMatcher<'a> {
             Some(Incomplete::Undecided) => Verdict::Undecided(UndecidedMatchReason::UndecidedMatch),
             Some(Incomplete::Bounded) => Verdict::Undecided(UndecidedMatchReason::PlacementBound),
         }
+    }
+}
+
+/// `verdict` on a state whose path owes `owed` (module documentation, on counted states): a
+/// reach or a refutation is an answer that counts the state as one reached state, so it rests
+/// on the count, asked here in the match's scope; a match that takes no reading of it (a strict
+/// run's) is left undecided. An undecided verdict is no answer and asks nothing.
+fn counted(verdict: Verdict, owed: Option<&OwedCount>) -> Verdict {
+    match (verdict, owed) {
+        (Verdict::Reach { .. } | Verdict::Refuted, Some(owed)) if !owed_count_answered(owed) => {
+            Verdict::Undecided(UndecidedMatchReason::UndecidedMatch)
+        }
+        (verdict, _) => verdict,
     }
 }
 
@@ -763,6 +808,7 @@ fn clean(diagnostics: &PathDiagnostics) -> bool {
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }
                 | BackendDiagnostic::UndefinedInitialInstances { .. }
+                | BackendDiagnostic::WithdrawnStartStop { .. }
         ),
     })
 }
@@ -955,8 +1001,9 @@ mod tests {
         ] {
             let run = ReadingScope::enter(mode);
             let matcher = StateMatcher::new(options(), &solver, 10, mode);
-            let (taken, taken_readings) =
-                matcher.reader.apart(|| matcher.verdict(&definition, &state));
+            let (taken, taken_readings) = matcher
+                .reader
+                .apart(|| matcher.verdict(&definition, &state));
             assert_eq!(taken, verdict, "{mode:?}");
             assert_eq!(taken_readings, readings, "{mode:?}");
             // Nothing of the match reaches the run's scope.
@@ -968,7 +1015,8 @@ mod tests {
         let default = {
             let _run = ReadingScope::enter(ReadingMode::Default);
             let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Default);
-            let mark = matcher.observe(&definition, 1, &state, &path);
+            // The state is no step's successor: it owes no count.
+            let mark = matcher.observe(&definition, 1, &state, &path, None);
             assert_eq!(
                 mark,
                 MatchMark::Reach {
@@ -990,7 +1038,7 @@ mod tests {
             let _run = ReadingScope::enter(ReadingMode::Strict);
             let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Strict);
             assert_eq!(
-                matcher.observe(&definition, 1, &state, &path),
+                matcher.observe(&definition, 1, &state, &path, None),
                 MatchMark::Other
             );
             matcher.finish()
@@ -1073,6 +1121,7 @@ mod tests {
             2,
             &pattern("a"),
             &PathDiagnostics::new_request(),
+            None,
         );
         let reach = matcher.finish().first_clean_reach.expect("a clean reach");
         assert_eq!((reach.depth, reach.readings), (2, readings));

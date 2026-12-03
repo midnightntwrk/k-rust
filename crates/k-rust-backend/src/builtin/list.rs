@@ -25,7 +25,7 @@ use super::{
     BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
     collection_item::{self, Operand},
     describe_int, expect_arity, expect_sort, int_term,
-    mint::{no_width, read_mint, width_zero, word_term},
+    mint::{BY_NAME, by_name, no_width, read_mint, width_zero, word_term},
     read_int,
     result_collection::ListResult,
     values_differ,
@@ -692,7 +692,9 @@ fn replace_head(
 /// of `W` bits whose unsigned value is the number of elements of a closed list, where that is at
 /// most `2^W - 1`. Beyond the bound no machine integer of `W` bits has the size as its value,
 /// the open point list-mint-variants-off-range ([`mint_off_range`], (8)). An open list's size is
-/// unknown, and a sort that names no width gives no value ([`no_width`]); a width of 0 is refused
+/// unknown, and at a sort that names no width the application is kk:t468-rand-uuid-results'
+/// point ([`super::mint::undescribed_rest`]), withheld where declared `total` ([`no_width`]); a
+/// width of 0 is refused
 /// ([`width_zero`]).
 fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<BuiltinResult> {
     expect_arity("LIST.sizeMInt", arguments, 1)?;
@@ -701,7 +703,18 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)", super::declared_total())),
+        // K declares `size(L)` at `MInt{Width}` function and not total (`domains.md`:1040), which
+        // kk:t405-hook-attribute (14) routes to kk:t468-rand-uuid-results' point at a sort that
+        // names no width (kk:t823-mint-no-width (9)); a text that declares it `total` is
+        // outside both, and withheld. Whether it declares one value is the declaration's
+        // existence bases (`super::declared_existence`), a strict run stopping at t397's point
+        // where it rests on `functional{}()` alone.
+        Some(MIntWidth::NoWidth) => {
+            if !super::declared_existence(&arguments[0])? {
+                return super::mint::undescribed_rest(&arguments[0]);
+            }
+            return Ok(no_width("size(L)"));
+        }
         Some(MIntWidth::Bits(0)) => {
             return Ok(width_zero("size(L) at width 0", super::declared_total()));
         }
@@ -716,9 +729,35 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
     };
     let size = BigUint::from(heads.len());
     if width.is_some_and(|width| size.bits() > width) {
-        return mint_off_range(&arguments[0], false, || None);
+        // Beyond the bound of the width the result sort's name writes: the outcome rests on
+        // that reading of kk:t800-mint-kore-width as well as on list-mint-variants-off-range's,
+        // and both are recorded, or stopped at, together.
+        let point = OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE;
+        let reading = open_point::chosen_reading(point, false);
+        let width_point = OpenPoint::MINT_KORE_WIDTH;
+        let width_reading = open_point::chosen_reading(width_point, false);
+        return super::at_open_points(
+            point,
+            &[(point, reading), (width_point, width_reading)],
+            &arguments[0],
+            || {
+                if width_reading? != BY_NAME.reading {
+                    // krust reads no width but the one the name writes.
+                    return None;
+                }
+                match reading? {
+                    open_point::NO_VALUE => {
+                        Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+                    }
+                    // `unsigned-index` states nothing at a size.
+                    open_point::UNSIGNED_INDEX => Some(Stated::Nothing),
+                    _ => None,
+                }
+            },
+        );
     }
-    Ok(BuiltinResult::Value(word_term(sort, &size)))
+    // The width is the result sort's, which no literal reaches.
+    by_name(&arguments[0], BuiltinResult::Value(word_term(sort, &size)))
 }
 
 /// `updateList(dest, index, src)`: `dest` cut before `index` and after the `m` items `src`
@@ -834,9 +873,14 @@ mod tests {
         // reading two of their terms as one element rests on no reading of kk:t400.
         let application = |name, variable| {
             let mut symbol = crate::term::Symbol::constructor(name, vec![int], element_sort);
-            symbol.attributes = symbol.attributes.with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
             Term::application(
                 Arc::new(symbol),
                 Vec::new(),
@@ -1209,12 +1253,17 @@ mod tests {
         assert_determined(&closed(&["a", "x", "c"]), || {
             update_mint(&[list.clone(), word(8, "1p8"), item("x")], into(&items()))
         });
-        assert_determined(&word(8, "3p8"), || {
-            size_mint(std::slice::from_ref(&list), Some(&mint_sort(8)))
-        });
-        assert_determined(&word(2, "3p2"), || {
-            size_mint(std::slice::from_ref(&list), Some(&mint_sort(2)))
-        });
+        // A size's width is its result sort's, which no literal reaches: the value rests on
+        // mint-kore-width's `by-name` (kk:t800-mint-kore-width (5)), which a default-mode run
+        // records and a strict run stops at.
+        for (width, size) in [(8, "3p8"), (2, "3p2")] {
+            crate::builtin::open_point_scopes::assert_reads(
+                OpenPoint::MINT_KORE_WIDTH,
+                "by-name",
+                &BuiltinResult::Value(word(width, size)),
+                || size_mint(std::slice::from_ref(&list), Some(&mint_sort(width))),
+            );
+        }
         let open = Term::list(
             definition(),
             vec![item("a")],
@@ -1270,10 +1319,22 @@ mod tests {
                 update_mint(&[list.clone(), index.clone(), item("x")], into(&items()))
             });
         }
+        // A size beyond the bound rests on the width as well, the one the result sort's name
+        // writes (mint-kore-width's `by-name`): a default-mode run records both readings, and a
+        // strict run stops at list-mint-variants-off-range.
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{ParameterReading, ReadingMode};
         let four = closed(&["a", "b", "c", "d"]);
-        assert_reads(point, NO_VALUE, &none, || {
-            size_mint(std::slice::from_ref(&four), Some(&mint_sort(2)))
-        });
+        let size = || size_mint(std::slice::from_ref(&four), Some(&mint_sort(2)));
+        assert_eq!(in_mode(ReadingMode::Strict, size), Err(point));
+        let (result, readings) = in_mode(ReadingMode::Default, size).expect("a default-mode run");
+        assert_eq!(result, none);
+        assert_eq!(readings.len(), 2, "{readings:?}");
+        assert!(
+            readings.contains(&ParameterReading::of(point, NO_VALUE)),
+            "{readings:?}"
+        );
+        assert!(readings.contains(&super::BY_NAME), "{readings:?}");
     }
 
     /// A width of 0 is refused under the ticket MINTLIST-WIDTH-ZERO, at an index (`L[0p0]`,

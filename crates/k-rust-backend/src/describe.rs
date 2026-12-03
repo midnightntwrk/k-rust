@@ -175,6 +175,7 @@ impl Display for AtSort<'_, HaltReason> {
             HaltReason::Branch {
                 branches,
                 remainder,
+                open,
             } => {
                 let remainder = remainder.as_ref().map(|remainder| {
                     format!(
@@ -199,36 +200,123 @@ impl Display for AtSort<'_, HaltReason> {
                             None => Ok(()),
                         }
                     }
+                }?;
+                // The stop at the branch, and the open point the state's claim rests on where a
+                // strict run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
                 }
             }
-            HaltReason::CutPointRule { rule, next_states } => write!(
-                formatter,
-                "the cut-point rule {rule} applies, with {}",
-                plural(next_states.len(), "next state", "next states")
-            ),
-            HaltReason::TerminalRule { rule } => {
+            HaltReason::CutPointRule {
+                rule,
+                next_states,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the cut-point rule {rule} applies, with {}",
+                    plural(next_states.len(), "next state", "next states")
+                )?;
+                // The user's stop, and the open point the state's claim rests on where a strict
+                // run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::TerminalRule { rule, open: None } => {
                 write!(formatter, "the terminal rule {rule} applied")
             }
+            // The user's stop, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::TerminalRule {
+                rule,
+                open: Some(reason),
+            } => write!(
+                formatter,
+                "the terminal rule {rule} applied; the state reached rests on an open point: {}",
+                reason.at(self.sort)
+            ),
             HaltReason::StopUndecided { rule, reason } => write!(
                 formatter,
                 "the stop condition is undecided at the arrival at {rule}: {reason}"
             ),
-            HaltReason::ProbeDifference { rule, side, reason } => write!(
+            // The probe's stop, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::ProbeDifference {
+                rule,
+                side,
+                reason,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the probe found a difference at the point {} {rule}: {reason}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::ProbeDone { rule, side, open } => {
+                write!(
+                    formatter,
+                    "the probe needs nothing more of the path at the point {} {rule}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::ProbeMark {
+                rule,
+                side,
+                reason,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the probe latched a difference at the point {} {rule}: {reason}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::DepthBound { open: None } => {
+                formatter.write_str("the depth bound was reached")
+            }
+            // The user's limit, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::DepthBound { open: Some(reason) } => write!(
                 formatter,
-                "the probe found a difference at the point {} {rule}: {reason}",
-                side_word(*side)
+                "the depth bound was reached; the state reached rests on an open point: {}",
+                reason.at(self.sort)
             ),
-            HaltReason::ProbeDone { rule, side } => write!(
-                formatter,
-                "the probe needs nothing more of the path at the point {} {rule}",
-                side_word(*side)
-            ),
-            HaltReason::ProbeMark { rule, side, reason } => write!(
-                formatter,
-                "the probe latched a difference at the point {} {rule}: {reason}",
-                side_word(*side)
-            ),
-            HaltReason::DepthBound => formatter.write_str("the depth bound was reached"),
             HaltReason::BreadthBound => formatter.write_str("the breadth bound was exceeded"),
             HaltReason::WorkBound => formatter.write_str("the work budget was reached"),
             HaltReason::Indeterminate(reason) => write!(formatter, "{}", reason.at(self.sort)),
@@ -298,7 +386,21 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 }
                 write!(formatter, "):{}", predicate_lines(predicates, self.sort))
             }
-            IndeterminateReason::OpenPoint { rule_id, points } => write!(
+            // At an end the state is reached and kept; only its claim to be reached is open.
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: crate::rewrite::OpenPointAt::End,
+            } => write!(
+                formatter,
+                "the state reached through rule {rule_id} is claimed reached only by reading {}, so the run does not claim it",
+                open_halt(*points)
+            ),
+            IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: crate::rewrite::OpenPointAt::Step,
+            } => write!(
                 formatter,
                 "rule {rule_id} stopped at a step depending on {}, so the step gives no successors",
                 open_halt(*points)
@@ -639,6 +741,10 @@ impl Display for UndecidedReason {
                  constructor attribute alone states (constructor-attribute-meaning), and no \
                  reading of it was taken",
             ),
+            Self::UnstatedApartness => formatter.write_str(
+                "the match fails only at a free constructor against a root that no sentence \
+                 states apart from it and no reading of the constructor attribute reaches",
+            ),
             Self::RangeMapWriting(pattern, subject) => write!(
                 formatter,
                 "the range map writings {} and {} may denote one map, which was neither shown \
@@ -810,13 +916,35 @@ impl Display for AtSort<'_, PatternMatchError> {
 impl Display for IncompleteSearch {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (state, reason) = match self {
-            Self::DepthBound(state) => (state, "the depth bound was reached".to_owned()),
-            Self::BreadthBound(states) => {
-                return write!(
+            // The user's limit, and the open point its state's term rests on where a strict
+            // search stopped that claim there.
+            Self::DepthBound { state, open } => (
+                state,
+                match open {
+                    None => "the depth bound was reached".to_owned(),
+                    Some(reason) => format!(
+                        "the depth bound was reached; the term the state reached rests on an \
+                         open point: {}",
+                        reason.at(&state.pattern.term.sort())
+                    ),
+                },
+            ),
+            Self::BreadthBound { states, open } => {
+                write!(
                     formatter,
                     "the breadth bound was exceeded with {} states at the frontier",
                     states.len()
-                );
+                )?;
+                for (index, reason) in open {
+                    if let Some(state) = states.get(*index) {
+                        write!(
+                            formatter,
+                            "\nthe term frontier state {index} reached rests on an open point: {}",
+                            reason.at(&state.pattern.term.sort())
+                        )?;
+                    }
+                }
+                return Ok(());
             }
             Self::Indeterminate { state, reason } => {
                 (state, reason.at(&state.pattern.term.sort()).to_string())

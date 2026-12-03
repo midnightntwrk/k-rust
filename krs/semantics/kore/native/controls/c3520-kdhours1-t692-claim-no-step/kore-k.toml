@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3520-kdhours1-t692-claim-no-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1042-gram-claim-sentence's with its second claim, c = d, left out: constructors go, c, d
+#   of S, each with kompile's one-value axiom, pairwise apart, and S's no-junk axiom; one rewrite axiom
+#   go => c, and one claim sentence claim{} \rewrites{S}(go, d) [].
+#   A claim is no axiom of its module's theory: it adds no condition on the theory's models and no rewrite
+#   step, and a run by the theory's axioms does not use it (kk:t692-claim-sentence (2)). The claim is a
+#   valid sentence (t692 (1): no sort variable, its pattern well sorted), so the text is valid and the
+#   theory is that of the declarations and the axioms alone.
+#   The run. go's one rule has no condition and applies at go (kk:t01-rule-applies), giving c, one
+#   element (kk:t02-step-successors); no point of kk:t03-applied-rule-blocks is met. No rule's left side
+#   holds c (c is apart from go), so c is final (kk:t06-final-configuration). The end is {c}.
+#   What this control tells. Reading the claim as a rewrite axiom gives go a second successor d, final
+#   too, and the end {c, d}; unlike c1042 no second claim makes that reading's theory have no model, so
+#   the two readings part by a value.
+
+[inputs]
+DEF = { "$file" = "c3520-kdhours1-t692-claim-no-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3520-KDHOURS1-T692-CLAIM-NO-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

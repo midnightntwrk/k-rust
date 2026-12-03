@@ -65,7 +65,7 @@ use k_rust::backend::{
     ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, CountReadingsOutput,
     EffectOutput, ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
     KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
-    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
+    ObservationEventOutput, ObservedInOutput, ObservedRequest, OpenPointNames, PassedStopOutput,
     ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
     StateMatchOutput, StateMatchesOutput, TraceEntry, TransitionClassOutput, TransitionIdOutput,
     UndecidedStateMatchesOutput, UnevaluatedHookOutput,
@@ -217,6 +217,30 @@ impl HaltClass {
     #[must_use]
     pub const fn is_probe(self) -> bool {
         matches!(self, Self::ProbeDifference | Self::ProbeDone)
+    }
+
+    /// Whether a leaf of this halt, a stop the request asked for, may carry an open point in its
+    /// `cause` ([`AdaptedLeaf::open_point`]): the point at which a strict run stopped the claim
+    /// that the leaf's state is the configurations its term writes, the leaf keeping the user's
+    /// halt (e1's T400-END, ruling a8: that claim rests on the count of kk:t400-ctor-functional
+    /// the leaf's path owes). Since INTEG9 (T400-END (C), `at: end` on the wire) every end site
+    /// does: a depth-bound, terminal, cut-point or branch leaf and a probe's difference or done
+    /// leaf, whose wire cause names the point (k-rust `wire.rs`, a leaf's `cause`). A probe's
+    /// mark is one as well (a8 2026-12-03: a latch stands for the `Differs` leaf, e1's LATCHEND);
+    /// until k-rust gives it a cause it carries none. Every other halt with a cause, an
+    /// `Indeterminate` step or a failed simplification, is no end and is read by its halt.
+    #[must_use]
+    pub const fn carries_open_point(self) -> bool {
+        matches!(
+            self,
+            Self::DepthBound
+                | Self::TerminalRule
+                | Self::CutPoint
+                | Self::Branch
+                | Self::ProbeDifference
+                | Self::ProbeDone
+                | Self::ProbeMark
+        )
     }
 
     /// Convert the public backend enum exhaustively.
@@ -786,7 +810,9 @@ pub struct AdaptedLeaf {
     pub branch: AdaptedBranch,
     /// `Unknown` for every leaf of a timed-out run, whose states are not read.
     pub feasibility: LeafFeasibility,
-    /// Why the step stopped, exactly for an `Indeterminate` halt.
+    /// Why the step stopped, for an `Indeterminate` halt; for a halt that carries an open point
+    /// ([`HaltClass::carries_open_point`]), the point its state's claim stopped at, where it did
+    /// ([`Self::open_point`]).
     pub cause: Option<SearchFailureOutput<Pattern>>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
     pub candidate_diagnostics: Vec<Vec<BackendDiagnosticOutput<Pattern>>>,
@@ -914,6 +940,21 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
     readings.iter().find(|reading| !reading_decided(reading))
 }
 
+/// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
+/// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
+/// every reading is decided. A reading of a parameter no registry row holds names no point and
+/// is left out: [`reading_id`] refuses the result that carries it before.
+fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
+    k_rust_backend::open_point::OpenPoints::of(
+        readings
+            .iter()
+            .filter(|reading| !reading_decided(reading))
+            .filter_map(|reading| {
+                k_rust_backend::open_point::OpenPoint::of_listed(&reading.parameter)
+            }),
+    )
+}
+
 /// The id of a reading of a parameter of KCore's registry as a reader cites one,
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
 /// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
@@ -937,7 +978,39 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
+/// An open point in plain words: the registry parameters a run took no reading of (every one of
+/// a stop open at several together, in the registry's row order), or, for any other cause, that
+/// k-rust could not decide there.
+#[must_use]
+pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
+    match cause {
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => format!(
+            "{}, taking no reading of it (open-point)",
+            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .join(", ")
+        ),
+        _ => "a point k-rust could not decide (indeterminate)".to_owned(),
+    }
+}
+
 impl AdaptedLeaf {
+    /// The open point the leaf's halt carries, or `None`: a stop the request asked for whose
+    /// state's claim, that it is the configurations its term writes, a strict run stopped at a
+    /// point it took no reading of ([`HaltClass::carries_open_point`]). Such a leaf keeps the
+    /// user's halt, but its state is not shown to be what the run reached: a leaf read as an end,
+    /// or its state read as a reached configuration, is undecided where it has one, as an
+    /// `Indeterminate` leaf at that point is.
+    #[must_use]
+    pub fn open_point(&self) -> Option<&SearchFailureOutput<Pattern>> {
+        self.cause
+            .as_ref()
+            .filter(|_| self.halt.carries_open_point())
+    }
+
     /// `leaf`, a leaf of halt `halt` the request admits, with `feasibility`. A probe's leaf
     /// gets its point from the probe's own answer ([`attach_probe_ends`], [`adapt_marks`]); the
     /// result does not carry it.
@@ -964,16 +1037,23 @@ impl AdaptedLeaf {
             halt,
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
-        let (halt, cause) = match undecided_reading(&leaf.readings).filter(|_| !probe) {
-            Some(reading) => (
-                HaltClass::Indeterminate,
-                Some(SearchFailureOutput::OpenPoint {
-                    parameter: Some(reading.parameter.clone()),
-                    parameters: None,
-                    rule: None,
-                    term: None,
-                }),
-            ),
+        // Where the path took several readings that are not decided, of different parameters,
+        // its end is reached under each of them, so the cause names every one of their points,
+        // in the registry's row order; a leaf of one such parameter is written as before.
+        let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
+            Some(points) => {
+                let (parameter, parameters) = OpenPointNames::of(points).fields();
+                (
+                    HaltClass::Indeterminate,
+                    Some(SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        rule: None,
+                        term: None,
+                        at: None,
+                    }),
+                )
+            }
             None => (halt, leaf.cause),
         };
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
@@ -1527,10 +1607,13 @@ pub struct ChainCompletion {
     pub steps: Vec<ChainStepMatch>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
     /// The readings of KCore's open parameters the path's steps took up to the last step's
-    /// state, as k-rust lists them (sorted, each once; a chain's match takes none): the
-    /// completion exists under those readings, so a hit read from it holds only where each is
-    /// decided ([`reading_decided`]). A run from an admitted start does not list the start's
-    /// readings here ([`admitted_start`]); its leaves list them.
+    /// state, and those counting the last step's state as one reached state took, as k-rust
+    /// lists them (sorted, each once; the chain's parts, each step's and `unless`'s match, take
+    /// none): the completion exists under those readings, so a hit read from it holds only where
+    /// each is decided ([`reading_decided`]). A strict run takes no count reading, and leaves a
+    /// completion whose count rests on one undecided instead of listing it. A run from an
+    /// admitted start does not list the start's readings here ([`admitted_start`]); its leaves
+    /// list them.
     pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
 }
@@ -4722,6 +4805,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             })
         );
         assert_eq!(
@@ -4740,6 +4824,83 @@ mod tests {
         )
         .unwrap();
         assert_eq!(probe.halt, HaltClass::ProbeMark);
+    }
+
+    /// A leaf whose path took readings that are not decided of two parameters is open at both:
+    /// its cause names the two points under `parameters`, in the registry's row order
+    /// (`int-pow-negative`'s row before `hookless-token-literal`'s), whatever the order the leaf
+    /// lists them in, and no `parameter`; a leaf of one of them names it alone under `parameter`.
+    #[test]
+    fn a_leaf_with_readings_not_decided_of_two_parameters_names_both() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        let leaf = |readings: Vec<ReadingOutput>| KoreExecutionLeaf {
+            state: Pattern::Application {
+                symbol: Symbol {
+                    name: "Lblunit".into(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            },
+            diagnostics: Vec::new(),
+            readings,
+            picks: Vec::new(),
+            candidates: None,
+            remainder: None,
+            depth: 1,
+            reason: HaltReasonOutput::Stuck,
+            rule_id: None,
+            rule_label: None,
+            contradicted_total: None,
+            cause: None,
+            detail: None,
+            trace: Vec::new(),
+            branch: Vec::new(),
+            effects: Vec::new(),
+            observations: Vec::new(),
+            stops: None,
+            arrivals: None,
+            unwritable: None,
+        };
+        let adapted = |readings| {
+            AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
+        };
+        let both = adapted(vec![
+            reading("hookless-token-literal", "unconstrained"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(both.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            both.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: None,
+                parameters: Some(vec![
+                    "int-pow-negative".to_owned(),
+                    "hookless-token-literal".to_owned()
+                ]),
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
+        // The contrast: the same leaf with one of the two readings decided names the other alone.
+        let one = adapted(vec![
+            reading("hookless-token-literal", "distinct-elements"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(one.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            one.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
     }
 
     /// A run's watchdog expires once its budget has passed on its clock: the time this thread

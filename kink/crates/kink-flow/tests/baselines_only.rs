@@ -34,7 +34,9 @@ fn parse(files: CommandFiles, args: &[&str]) -> Result<FlowCommand, String> {
 /// `--baselines-only` needs no list, and one given is kept unread (a front end's layout gives
 /// its own, which may not exist); every option that chooses or judges mutations, `--verify` and
 /// the verdicts rendering (the lock section a run of a list writes) are refused with it, and
-/// `--lock` is accepted, with or without `--locked`.
+/// `--lock` is accepted, with or without `--locked`. A selection of programs (`--program`) is
+/// accepted, the baselines of the selection alone, but not with `--locked`, which compares the
+/// lock with a run of the whole corpus.
 #[test]
 fn baselines_only_takes_no_list_and_refuses_what_judges_mutations() {
     let command = parse(CommandFiles::default(), &["--baselines-only"]).unwrap();
@@ -77,7 +79,14 @@ fn baselines_only_takes_no_list_and_refuses_what_judges_mutations() {
     );
     for args in [
         &["--baselines-only", "--full"][..],
-        &["--baselines-only", "--program", "add"],
+        &[
+            "--baselines-only",
+            "--program",
+            "add",
+            "--lock",
+            "kink.lock",
+            "--locked",
+        ],
         &["--baselines-only", "--verify"],
         &["--verify", "--baselines-only"],
         &["--baselines-only", "--output", "verdicts"],
@@ -87,6 +96,20 @@ fn baselines_only_takes_no_list_and_refuses_what_judges_mutations() {
         assert!(refused.is_err(), "{args:?}: {refused:?}");
     }
     assert!(baselines_only_conflict(&RunOptions::default()).is_none());
+    let selected = parse(
+        CommandFiles::default(),
+        &["--baselines-only", "--program", "add"],
+    );
+    assert!(
+        matches!(
+            &selected,
+            Ok(FlowCommand::Run {
+                mode: RunMode::BaselinesOnly,
+                ..
+            })
+        ),
+        "{selected:?}"
+    );
 }
 
 /// The binary takes `run FLOW.toml --baselines-only` with no list operand: an option where the
@@ -364,5 +387,62 @@ mod kink_tier {
             baselines_only_lines(&only)[0].contains("no mutation waiver (1 in the flow)"),
             "{only:#}"
         );
+    }
+
+    /// `--baselines-only --program`: the baselines of the selected programs alone. The document
+    /// holds their rows only, each the row the whole corpus's baselines-only run gives it (its
+    /// expectation verdict, class and digest), and names the selection; no other program's
+    /// baseline is run or stored, so a later run of the whole corpus reads the selected ones from
+    /// the result cache and runs the others live.
+    #[test]
+    #[ignore = "kink"]
+    fn a_selection_runs_the_baselines_of_its_programs_alone() {
+        let manifest = calc("selection", "bad", "");
+        let lock = manifest.with_file_name("kink.lock");
+        let (selected, status) = run_mode(
+            &manifest,
+            &manifest.with_file_name("no-such-MUTATIONS.toml"),
+            &RunOptions {
+                compile_workers: Some(1),
+                programs: vec!["said-bad".to_owned(), "add".to_owned()],
+                ..RunOptions::default()
+            },
+            RunMode::BaselinesOnly,
+        );
+        assert_eq!(status, EXIT_YES, "{selected:#}");
+        // said-bad's expectation does not hold, as in the whole corpus's run.
+        assert_eq!(
+            program(&selected, "said-bad")["expectation"]["verdict"],
+            "does-not-hold"
+        );
+        assert_eq!(selected["scope"], BASELINES_ONLY, "{selected:#}");
+        assert_eq!(
+            selected[kink_flow::search::PROGRAMS_SELECTED],
+            json!({"programs": ["add", "said-bad"], "from": null}),
+            "{selected:#}"
+        );
+        let ids = selected["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["add", "said-bad"], "{selected:#}");
+        assert!(!lock.exists());
+
+        // The whole corpus after it: the selected rows read from the cache, unchanged; the others
+        // run live.
+        let (whole, _) = baselines(&manifest, &lock, false);
+        for id in ["add", "said-bad"] {
+            let (before, after) = (program(&selected, id), program(&whole, id));
+            for member in ["expectation", "class", "digest"] {
+                assert_eq!(before[member], after[member], "{id} {member}");
+            }
+            if before["class"] == "comparable" {
+                assert_eq!(before["cached"], false, "{id}: {selected:#}");
+                assert_eq!(after["cached"], true, "{id}: {whole:#}");
+            }
+        }
+        assert_eq!(program(&whole, "nested")["cached"], false, "{whole:#}");
     }
 }

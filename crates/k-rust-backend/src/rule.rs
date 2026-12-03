@@ -937,10 +937,12 @@ impl HeadRoot {
                 }),
             ) => {
                 rule_sort == subject_sort
-                    && ConstructorGround::of_differing_root_symbols(
-                        rule_symbol.as_deref(),
-                        subject_symbol.as_deref(),
-                    ) == Some(ConstructorGround::AttributeOnly)
+                    && !ConstructorGround::every_reading(
+                        ConstructorGround::of_differing_root_symbols(
+                            rule_symbol.as_deref(),
+                            subject_symbol.as_deref(),
+                        ),
+                    )
             }
             (None, _) | (_, None) => true,
         }
@@ -1039,8 +1041,9 @@ pub enum KeptSeparation {
     /// heads): the matcher withholds it, naming the entry
     /// ([`crate::term::head::UnvaluedHead`]).
     ConstructorAgainstUnvaluedHead(crate::term::head::UnvaluedHead),
-    /// A free constructor against an application of a production kk:t818-kore-anywhere-apart's
-    /// row speaks of (`term::SymbolAttributes::anywhere_production`): apart under the row's
+    /// A free constructor named by no overload attribute against an application of a production
+    /// kk:t818-kore-anywhere-apart's row speaks of (`term::head::reads_anywhere_row`): apart
+    /// under the row's
     /// default `congruence-apart`, which the matcher reads and records.
     ConstructorAgainstAnywhereProduction,
     /// Two free constructors of one sort with no written no-confusion sentence between them:
@@ -1100,12 +1103,17 @@ impl KeptSeparation {
                     }
                     (false, false) => None,
                 };
-                if let Some((head, _)) = pair {
-                    if head.attributes.anywhere_production() {
+                if let Some((head, constructor)) = pair {
+                    if crate::term::head::reads_anywhere_row(
+                        &head.attributes,
+                        &constructor.attributes,
+                    ) {
                         return Self::ConstructorAgainstAnywhereProduction;
                     }
-                    if let Some(case) = crate::term::head::UnvaluedHead::of_head(&head.attributes)
-                    {
+                    if let Some(case) = crate::term::head::UnvaluedHead::against(
+                        &head.attributes,
+                        &constructor.attributes,
+                    ) {
                         return Self::ConstructorAgainstUnvaluedHead(case);
                     }
                 }
@@ -3401,12 +3409,12 @@ pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, inde
 }
 
 /// The keys of a rewrite rule's left-hand side `term`. A left-hand side that applies a free
-/// constructor whose injectivity no sentence states (`ConstructorGround::of_decompositions_within`
-/// is `AttributeOnly`) keys nothing: the matcher takes any refutation after such a decomposition
-/// to rest on `constructor{}()`'s reading, and the index, which takes no reading, leaves the rule
-/// to it.
+/// constructor whose injectivity no reading-free fact gives (`ConstructorGround::every_reading`
+/// fails of `ConstructorGround::of_decompositions_within`) keys nothing: the matcher takes any
+/// refutation after such a decomposition to rest on kk:t396's reading, and the index, which
+/// takes no reading, leaves the rule to it.
 pub fn rule_index(definition: &BackendDefinition, term: &Term) -> RuleIndex {
-    if ConstructorGround::of_decompositions_within(term) == Some(ConstructorGround::AttributeOnly) {
+    if !ConstructorGround::every_reading(ConstructorGround::of_decompositions_within(term)) {
         return RuleIndex::anything();
     }
     index_of(definition, term, KeySide::Rule)

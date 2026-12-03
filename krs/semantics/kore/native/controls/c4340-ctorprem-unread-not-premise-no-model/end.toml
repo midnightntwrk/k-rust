@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c4340-ctorprem-unread-not-premise-no-model (README.md,
+# "Controls"; CTORPREM, k-rust-a8's ruling of 2026-12-02): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4340-CTORPREM-UNREAD-NOT-PREMISE-NO-MODEL"
+argument = '''
+The text: native/controls/c4148-unreadeq2-audit4-premise-no-model's, its sentence q written
+\not(\not(\equals(f(a), c))). One sort S; constants a, b and c carrying constructor{}(), functional{}()
+and injective{}(), each stated to denote exactly one element and no two stated to share one (c22's
+facts); k from S to S, which carries no attribute; f from S to S, which carries function{}(); e, the
+equation axiom f(X0) = b where X0 is a; q, \not(\not(\equals(f(a), c))), which carries no attribute;
+and the axiom \implies(\equals(X0, f(a)), \equals(k(X0), k(a))), which carries no attribute. No rewrite
+axiom is written. The start is k(b).
+What q states. \not denotes the complement of its operand's set (introduction-to-matching-logic.tex:
+732-736), and the complement of the complement is the set itself, so q denotes what
+\equals(f(a), c) does at every valuation and holds in exactly the models that one does: q states
+f(a) = c.
+q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its written
+form, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)): "No other axiom is one, whatever it states"
+(2nd bullet). q is a \not, so it is neither restricted nor a competitor, and it is "a sentence of the
+theory as written" (3rd bullet).
+The text has no model. e has no sibling and its premise holds at a: f(a) = b. q states f(a) = c. b
+and c are two elements, so no model makes the two values equal (t12's 3rd bullet), as at c22 and
+c4148. The clash is between e and q alone; the equation on k neither adds to it nor removes it. The
+facts used are written sentences, so no reading of an entry bears.
+The end. A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+[ruling] (6)), so the end is no model, stated by kk:t836-written-facts-no-denotation (its clause (e):
+an equation axiom that applies at an argument against a written sentence that is no equation axiom
+and states the same application to be another set): nomodel("kk:t836-written-facts-no-denotation")
+(../SCHEMA.md 2.3, `nomodel`). No open point the text reaches parts it, so the end is strict.
+How kore.k reads it (CTORPREM). No reader of kore.k takes q's form (a \not of a \not), so q is a
+sentence no reader takes, and it applies f. At the start the constructor equation's argument k(X0)
+matches k(b) at X0 = b, and its premise asks for f(a)'s value: e covers f(a), and beside the unread q
+kore.k answers the ticket KK-EQ-OFF-FORM there (rule [unreadeq-covered-ticket]); the premise's answer
+stands (rule [t12-ctor-premise-undecided]), so kore.k answers that ticket, under FLOW.toml's
+expectation waiver, until it reads q's form.
+What this control kills: ctorprem-premise-undecided-stands (MUTATIONS.toml) lets k(b) stand on the
+premise's ticket (rule [t12-ctor-equation-undecided], kore.k from READCTOR5 to CTORPREM); no rewrite
+axiom applies to k(b), and the answer is the value {k(b)} where the text has none: a kill by value.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

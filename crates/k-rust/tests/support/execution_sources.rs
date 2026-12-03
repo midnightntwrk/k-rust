@@ -66,9 +66,16 @@ module MAIN
 endmodule
 "#;
 
-/// Applications of `total` hooks this backend has no evaluator for (`expFloat`) and of a partial
-/// one (`logFloat`), discarded (`unused`, `branch`, `partial`), decided over (`decide`) or kept in
-/// the final configuration (`used`). `i` and `fl` hide the constants from the constant folder.
+/// Applications of `total` hooks this backend has no evaluator for (`exponentFloat`,
+/// `FLOAT.exponent`, which takes no step) and of a partial one (`logFloat`), discarded (`unused`,
+/// `branch`, `partial`), decided over (`decide`) or kept in the final configuration (`used`). `i`
+/// and `fl` hide the constants from the constant folder. Moved: the total one was `expFloat`,
+/// which now gives the correctly rounded datum (a8's ruling 2026-12-02 on
+/// float-exp-sin-cos-atan-rounding's `nearest-even`).
+/// The partial application is at binary32, `logFloat(2.0f)`, which no entry rules
+/// (kk:t824-float-log-tan-asin-acos-operands (9)), so its definedness stays unknown: at binary64
+/// `logFloat(2.0)` has a value by row float-transcendental-rounding (moved, cause lane
+/// FLOAT-STATED).
 pub const NO_EVALUATOR: &str = r#"
 module NOEVAL
   imports INT
@@ -77,18 +84,18 @@ module NOEVAL
   imports K-EQUAL
   configuration <k> $PGM:Pgm </k>
   syntax Pgm ::= "unused" | "branch" | "used" | "decide" | "partial"
-  syntax KItem ::= r(K) | f(Float) | "pos" | "nonpos"
+  syntax KItem ::= r(K) | f(Int) | "pos" | "nonpos"
   syntax Int ::= i(Int) [function, total]
   rule i(X) => X
   syntax Float ::= fl(Float) [function, total]
   rule fl(X) => X
-  rule <k> unused => r(false andBool (Float2Int(expFloat(fl(1.0))) ==Int 2)) </k>
-  rule <k> branch => r(#if i(1) ==Int i(1) #then 7 #else Float2Int(expFloat(fl(1.0))) #fi) </k>
-  rule <k> used => r(expFloat(fl(1.0))) </k>
-  rule <k> decide => f(expFloat(fl(1.0))) </k>
-  rule <k> partial => r(false andBool (Float2Int(logFloat(fl(2.0))) ==Int 0)) </k>
-  rule <k> f(X) => r(pos) </k> requires X >Float 0.0
-  rule <k> f(X) => r(nonpos) </k> requires X <=Float 0.0
+  rule <k> unused => r(false andBool (exponentFloat(fl(1.0)) ==Int 2)) </k>
+  rule <k> branch => r(#if i(1) ==Int i(1) #then 7 #else exponentFloat(fl(1.0)) #fi) </k>
+  rule <k> used => r(exponentFloat(fl(1.0))) </k>
+  rule <k> decide => f(exponentFloat(fl(1.0))) </k>
+  rule <k> partial => r(false andBool (Float2Int(logFloat(fl(2.0f))) ==Int 0)) </k>
+  rule <k> f(X) => r(pos) </k> requires X >Int 0
+  rule <k> f(X) => r(nonpos) </k> requires X <=Int 0
 endmodule
 "#;
 

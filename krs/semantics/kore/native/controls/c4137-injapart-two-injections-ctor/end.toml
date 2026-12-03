@@ -1,0 +1,63 @@
+# The end the native kore.k must give the control c4137-injapart-two-injections-ctor (README.md,
+# "Controls"; INJAPART, kk:t401-inj-ctor-distinct (1) beside kk:t841-several-sort-injections (4)):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4137-INJAPART-TWO-INJECTIONS-CTOR"
+argument = '''
+The text: native/controls/c444-inj-ctor-apart's with a second symbol declared with sortInjection{}():
+sorts S and T, inj and inj2 each of the prelude's shape (inj declared first), a constant a of S and
+constants c and d of T, each stated to denote one element, c and d stated to share none, the subsort
+sentence of S < T with the attribute subsort{S, T}() written with inj2, and one rewrite axiom at T,
+r: d => c. No sentence names inj. The start is inj2{S,T}(a), one element by the subsort sentence
+and a's.
+The point. Whether d and inj2{S,T}(a) share an element is stated by no written sentence: the only
+sentences about d are its one-value axiom and its apartness from c, and none relates d to inj2.
+kk:t401-inj-ctor-distinct (1) would add \not(\and(d(), inj{S',S}(Y0:S'))) at the injection of K's
+account of subsorts, and the scope test of its [ruling.kore] (4) selects d at S < T (a symbol
+sentence of result sort T, not SortK{}, with no attribute, named by no symbol-overload{}()). But
+which symbol that convention is about, where a text declares two symbols that carry
+sortInjection{}(), is unstated (kk:t841-several-sort-injections [ruling] (4)): K's text speaks of
+one injection, of a K text's subsort productions, and no sentence says that the attribute makes its
+symbol that injection, or which of two is. A key on the symbol the written subsort axiom names
+(inj2 here) would be a choice of scope, not a sentence of K's text (t841 reason (4)); so would the
+first declared (inj). So no sentence states the apartness of d and inj2(a), and none states the
+contrary: any model of the written sentences in which d's element is not inj2(a)'s extends to one
+in which it is (d's element is free beside c's, and nothing else names d), and conversely. The
+point is unstated, with no reading (t841 [ruling.kore] (2)), so it is in no open set, and the end is
+kk:t423-unstated-fact-conditional-end's form (t841 [ruling] (8)).
+The finals (t423 (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as c4135-keysorder6-inj2-term-inj-rule
+writes them). The start inj2(a) and d are each one element, so in each model they are one element or
+share none. Where they share none, r does not apply (kk:t02-step-successors) and the start is final:
+\and{SortT{}}(inj2{S,T}(a), \not{SortT{}}(d)). Where they share it, r applies and the one successor
+is c's one element; at c, r's left side d shares no element with c by the written sentence, so c is
+final (kk:t06-final-configuration), under W2's predicate: \and{SortT{}}(c, \ceil{SortT{}, SortT{}}(
+\and{SortT{}}(d, inj2{S,T}(a))) (the inner \and's operands in A4's order). Neither holds \next,
+\rewrites or \mu.
+What kore.k computes. The match of r's ground left side d against the start is two heads, d and
+inj2, with no apart fact: injCtorApart holds at the pair, but the text declares two
+sortInjection{}() symbols (injSymIn's severalSyms), so rule [t841-inj-ctor-apart-unstated] asks
+apartWhy, which finds no written sentence and answers the missing fact's ticket
+unsupported("KK-WAVE0-L3-UNSTATED"); kore.k writes no split here, and the ticket stands under a
+FLOW expectation waiver.
+Under a reading that took t401 (1) at every sortInjection{}() symbol, d and inj2(a) would be apart,
+r would not apply, and the end would be {inj2{S,T}(a)}: a value the text does not support (the
+mutation t841-inj-ctor-apart-any-injection-taken, the old injCtorApart).
+The count of c (as at c444; kk:t400-ctor-functional, a8 2026-12-01 23:20 and 2026-12-02 07:15).
+c carries no functional{}(), so under t400's at-least-one c's written one-value axiom keeps its
+at-least part alone. Two models of the text where d shares inj2(a)'s element, with c = {c1, c2}:
+in one the step from the start reaches c1 only, in the other c1 and c2, so the second final's
+elements differ between them and no pattern list gives the finals in every model (t423 (7)). So the
+strict end is open on t400 alone (no symbol here carries functional{}(), so t397 does not enter).
+Under one-value, the registry's decided default, the end is the two conditioned finals, the
+[default_end] below.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortT{}}(inj2{SortS{}, SortT{}}(Lbla{}()), \not{SortT{}}(Lbld{}()))''',
+  '''\and{SortT{}}(Lblc{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(Lbld{}(), inj2{SortS{}, SortT{}}(Lbla{}()))))''',
+]

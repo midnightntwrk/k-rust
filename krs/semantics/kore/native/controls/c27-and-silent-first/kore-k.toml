@@ -47,8 +47,11 @@
 #   another, every pattern without \next or \rewrites denoting the same set in both (t423 (7)'s limit).
 #   So the strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
 #   kk:t400-ctor-functional, and the [default_end] below is under the three decided defaults.
-#   What kore.k reaches. It answers unsupported("KK-EQ-SILENT"), under a native/FLOW.toml expectation
-#   waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+#   What kore.k reaches. The [default_end] (EQSILENT3, krust krun 48414cea98 and answer.ts --expect):
+#   the step's right side k(a) rests on e's premise, which the equation judge names (evCondOn), and the
+#   run splits on it (rule t423-eq-premise-split, kore.k section 5b), b under the premise and k(a) cut
+#   by d under its \not. Until EQSILENT3 it answered unsupported("KK-EQ-SILENT"), under a
+#   native/FLOW.toml expectation waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
 #   end) this control and c28 tested which of two tickets kore.k names first; that purpose is gone.
 
 [inputs]

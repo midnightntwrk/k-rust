@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control
+# c4246-h2none5-t181-pad-negative-length-written-one-value (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# H2NONE5, c4243-h2none3-t450-memset-value-written-one-value's frame at padLeftBytes, with the stated no
+# value of c4244-h2none4-t173-string2base-radix-written-one-value); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4246-H2NONE5-T181-PAD-NEGATIVE-LENGTH-WRITTEN-ONE-VALUE"
+argument = '''
+The text: B a sort hooked BYTES.Bytes, N one hooked INT.Int, E a plain sort with the one constructor
+bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its one-value sentence; pad from
+B, N, N to B declared function{}() and hook{}("BYTES.padLeft"), and pad's one-value sentence written,
+\exists Val. Val = pad(K0, K1, K2) at every argument; go and c(B) constructors, each one element, apart.
+go's one rewrite axiom is go => c(pad(i2b(2, 0, bigEndianBytes), -1, 0)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+i2b(2, 0, bigEndianBytes) is the two bytes 0, 0 (kk:t180-int2bytes-length (2); its one value by its
+written sentence). Two written facts about pad of it at -1 and 0. (1) The hook: pad is BYTES.padLeft
+(kk:t405-hook-attribute [ruling] (A)), and where K's text states the operation has no value, the
+production has none there (its (B)). K's text states that the result is #False if the length is
+negative (domains.md:2172-2177; kk:t181-pad-at-least, "What is stated": padLeftBytes(b"ab", -1, 0) has
+no value, the part of t181 no reading parts). So pad(.., -1, 0) is the empty set. (2) The written
+one-value sentence at these arguments: it is exactly one element of B
+(introduction-to-matching-logic.tex:960-964).
+No subset of B's carrier is both empty and one element, so no interpretation of pad satisfies (1) and
+(2) and the text has no model, by the model definition alone (tex:704-713). That is
+kk:t836-written-facts-no-denotation's construct, its clause (c), widened by k-rust-a8's CHRREC ruling of
+2026-12-01 to a hook's stated no value beside a one-value sentence. The end names t836, the entry that
+states the no model, not t181 or t405, which supply the premise. t181's open point (how many bytes the
+padding adds at a length of at least 0) is not met at a negative length, and the text is not silent at
+pad(.., -1, 0), so kk:t296-total-silent-hook's point does not reach it. No reading of an unsettled entry
+is used, so the strict end is the no model. kore.k reads it at rule t181-pad-stated-no-value
+(h2NoneStated) and rule t836-hook-no-value-no-model.
+What this control kills. t181-pad-stated-unread: the site read as the unsorted no value (h2None),
+pad(.., -1, 0) empty whatever the text writes of its one value, go's rule applied with no successor
+(kk:t03-applied-rule-blocks's decided default applied-blocks), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

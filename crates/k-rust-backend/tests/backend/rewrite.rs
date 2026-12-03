@@ -153,6 +153,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `constructors-unless-equated`). Its unset line is left out: no
                         // constructor of these pins' definitions heads an equation.
                         | "constructor_equated: false,"
+                        // `SymbolAttributes::equated_with_variable`, added later (kk:t396 (4)'s
+                        // variable side). Its unset line is left out: no constructor of these
+                        // pins' definitions stands against a variable in an equation.
+                        | "equated_with_variable: false,"
+                        // `SymbolAttributes::unit_law`, added later (kk:t396 (11) at kk:t100's
+                        // unit law). Its unset line is left out: no constructor of these pins'
+                        // definitions carries `unit{}()`.
+                        | "unit_law: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
@@ -174,16 +182,45 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // a8, so no t400 reading is on their branches or leaves).
                         | "t400_selected: false,"
                         | "t400_functional: false,"
+                        // `SymbolAttributes::one_element_by_unit_law`, added later (the unit
+                        // of a unit law at a symbol t400's test selects). Its unset line is
+                        // left out: no symbol of these pins' definitions carries `unit{}(..)`
+                        // unhooked; a set line still moves the pin.
+                        | "one_element_by_unit_law: false,"
                         // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
                         // `kore-anywhere-apart`): the symbol heads an equation that carries the
                         // axiom attribute `anywhere{}()`, none with a requires clause. Its unset
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // `SymbolAttributes::anywhere_roots`, added later (kk:t818 (7): the
+                        // class of roots the anywhere equations relate a symbol's terms to). Its
+                        // unset line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`, so every symbol is `Unrelated`; a set line still moves
+                        // the pin.
+                        | "anywhere_roots: Unrelated,"
+                        // `SymbolAttributes::written_function`, added later (kk:t818's scope
+                        // keyed on the written `function{}()` without `value-production{}()`,
+                        // a8 decision A of 2026-12-03): it restates `declared_function`, which
+                        // the rendering shows, so both lines are left out.
+                        | "written_function: false,"
+                        | "written_function: true,"
+                        // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
+                        // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
+                        // are ends, asking the count their path owes, a strict run's point
+                        // carried on the leaf). Its unset line is left out: the pinned leaves of
+                        // T2, T15 (Branch, at depth 0) and T16 (CutPointRule, TerminalRule) owe
+                        // no count or record its reading, so they carry no point, and their
+                        // digests are the ones taken before the field.
+                        | "open: None,"
                 )
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // The rendering holds each term's `hash`, which hashes a domain value's `KoreString`. That
+    // hash takes in the wide mark (`KoreString::is_wide`, bytesdv), so every pin whose capture
+    // holds a domain value (T1, T2, T7, T8, T9, T12 to T16) was re-taken once with it: nothing
+    // else of those captures moved (the pins hold with the mark left out of the hash).
     let mut actual = String::with_capacity(64);
     for byte in Sha256::digest(rendered.as_bytes()) {
         write!(actual, "{byte:02x}").unwrap();
@@ -537,7 +574,8 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     // The cell's value, which makes `SetItem(C) SetItem(C)` a repeated element, rests on `f`'s
     // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
-    // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
+    // elements one and stops at an undecided match of `f(X)` against the cell's value, leaving
+    // `X` unbound (krust-load-claims-carry-readings); a default
     // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
     // (Trivial); a strict step stops at the attribute
     // (`a_duplicate_ground_cell_stops_strict_at_the_functional_attribute`).
@@ -562,10 +600,12 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
             &result,
             RewriteResult::Indeterminate {
                 pattern,
-                reason: IndeterminateReason::Instantiation { rule_id, .. },
-            } if pattern == &subject && rule_id == "spawn-duplicate"
+                reason,
+            } if pattern == &subject
+                && unbound_by_undecided_match(reason, "spawn-duplicate")
+                    .is_some_and(|unbound| unbound.len() == 1)
         ),
-        "outside a run the duplicate set rule stops at its instantiation: {result:#?}"
+        "outside a run the duplicate set rule stops at an undecided match: {result:#?}"
     );
 }
 
@@ -840,7 +880,7 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, points },
+                            reason: IndeterminateReason::OpenPoint { rule_id, points, .. },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
                             && *points ==k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
@@ -1536,9 +1576,11 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
 
 /// A ground configuration is not narrowed to instantiate a rule's free variable: with the rigid
 /// `box` and `overloadedList` (`functional{}()` beside `anywhere{}()`) the heating rule is
-/// refuted and the step stops at `ground-defense`'s uninstantiated `E`. Re-expected for the
+/// refuted and the step stops at `ground-defense`'s unbound `E`. Re-expected for the
 /// fixture's plain heads under the never-rigid ruling (`kk:t490`): the step stops at the heating
-/// rule's `E` instead, still without narrowing.
+/// rule's `E` instead, still without narrowing. Either stop is an undecided match naming the
+/// application its variable's part was not decided against, not a match that reaches the
+/// rule's instantiation with the variable unbound.
 #[test]
 fn ground_anywhere_fragments_do_not_enable_narrowing() {
     let subject = |definition: &BackendDefinition| Pattern {
@@ -1561,13 +1603,9 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
         assert!(
             matches!(
                 result,
-                RewriteResult::Indeterminate {
-                    reason: IndeterminateReason::Instantiation {
-                        ref rule_id,
-                        ref missing_variables,
-                    },
-                    ..
-                } if rule_id == "heat" && missing_variables.len() == 1
+                RewriteResult::Indeterminate { ref reason, .. }
+                    if unbound_by_undecided_match(reason, "heat")
+                        .is_some_and(|unbound| unbound.len() == 1)
             ),
             "{result:?}"
         );
@@ -1587,16 +1625,15 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
     assert!(subject.term.concrete_after_normalization());
     let mut fresh = FreshCounter::default();
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
-    assert!(matches!(
-        result,
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation {
-                ref rule_id,
-                ref missing_variables,
-            },
-            ..
-        } if rule_id == "ground-defense" && missing_variables.len() == 1
-    ));
+    assert!(
+        matches!(
+            result,
+            RewriteResult::Indeterminate { ref reason, .. }
+                if unbound_by_undecided_match(reason, "ground-defense")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(
         fresh.next_index(),
         0,
@@ -1682,6 +1719,41 @@ fn ground_narrowing_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// The left-hand-side variables `reason` leaves unbound where it is an undecided match of `rule`
+/// on a variable-free configuration: the variables of its pairs' rule sides that its
+/// substitution does not bind. `None` unless the reason is such a match naming at least one pair,
+/// each with a subject side that holds no variable (the part of the configuration the rule's
+/// part was not decided against).
+fn unbound_by_undecided_match(
+    reason: &IndeterminateReason,
+    rule: &str,
+) -> Option<BTreeSet<Variable>> {
+    let IndeterminateReason::Match {
+        rule_id,
+        substitution,
+        remainder,
+    } = reason
+    else {
+        return None;
+    };
+    if rule_id != rule
+        || remainder.is_empty()
+        || remainder
+            .iter()
+            .any(|(_, subject)| !subject.attributes().variables.is_empty())
+    {
+        return None;
+    }
+    Some(
+        remainder
+            .iter()
+            .flat_map(|(rule_side, _)| rule_side.attributes().variables.iter())
+            .filter(|variable| !substitution.contains_key(*variable))
+            .cloned()
+            .collect(),
+    )
+}
+
 /// Whether a pattern holds a variable a rewrite minted.
 #[cfg(feature = "z3")]
 fn holds_a_minted_variable(pattern: &Pattern) -> bool {
@@ -1693,8 +1765,9 @@ fn holds_a_minted_variable(pattern: &Pattern) -> bool {
 fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration() {
     // A variable-free configuration denotes at most one state: a rule variable the match leaves
     // unbound is fixed by that state wherever the rule applies, so an existential minted for it
-    // only restates the configuration's unknown value. Execution and search end the path as an
-    // instantiation outcome instead.
+    // only restates the configuration's unknown value. Execution and search end the path
+    // undecided instead: an undecided match naming the part of the configuration the variables'
+    // part of the left side was not decided against.
     let definition = ground_narrowing_definition();
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     for (subject, rule, missing) in [
@@ -1728,10 +1801,9 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::Instantiation {
-                    rule_id,
-                    missing_variables,
-                }) if rule_id == rule && missing_variables.len() == missing
+                HaltReason::Indeterminate(reason)
+                    if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
             ),
             "{subject}: {execution:#?}"
         );
@@ -1765,9 +1837,10 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
                 matches!(
                     incomplete.as_slice(),
                     [k_rust_backend::search::IncompleteSearch::Indeterminate {
-                        reason: IndeterminateReason::Instantiation { rule_id, .. },
+                        reason,
                         ..
-                    }] if rule_id == rule
+                    }] if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
                 ),
                 "{subject}: {rendered}"
             );
@@ -1874,13 +1947,18 @@ fn concrete_disequality_does_not_invent_an_operand() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
-    assert!(matches!(
-        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver),
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation { .. },
-            ..
-        }
-    ));
+    // `false` is `equal(V, chosen())` for some `V` or for none; the match does not decide which,
+    // so the step is an undecided match leaving `VALUE` unbound, with no operand minted.
+    let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate { reason, .. }
+                if unbound_by_undecided_match(reason, "equality")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 }
 
@@ -2318,7 +2396,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             defined.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 ..
             }]
         ),
@@ -2351,7 +2429,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             undecided.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 depth: 0,
                 ..
             }]
@@ -4211,6 +4289,7 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4279,6 +4358,7 @@ fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4313,6 +4393,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4342,7 +4423,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "9fb963469036c5446c85783da473f8038b5e1c5b3adde048a7bb21f0ef3cb7d3",
+        "5afe122aff1fd4c90b3465e754d1ffa9dab757780cf2e4cab9e76ec5c9526f0c",
     );
 }
 
@@ -4365,6 +4446,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4383,7 +4465,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "abda110d0331aa2f2dbb4d8a541af7a2ba1cbb1ecf7b1b867b6eb6665a9cbc9b",
+        "3a4f58b7c4677e105815f0f4365abddbea4e0680e64391b33ac868b5486121cc",
     );
 }
 
@@ -4423,6 +4505,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4440,7 +4523,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "2c17af4e0adc1961c8f7e47c9db0efe98144b7c804940259f7ed90cbd724b2c9",
+        "de0d4f982cafff1feb34f6f2815d8d09e95f761ad11bb9320d9d90f3311d03e9",
     );
 }
 
@@ -4501,7 +4584,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "a088dca5dadb8ddad59cf68833c3af32bed1d8bbc4e299e3ddb6e0a51a55a986",
+        "3b6f45ea5791d39866d8fe4916b68c19d6dc8eec48bcf7d988daee7e6bb67d32",
     );
 }
 
@@ -4560,6 +4643,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with an indeterminate remainder: {result:#?}");
@@ -4574,7 +4658,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
+        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
     );
 }
 
@@ -4644,7 +4728,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
+        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4704,6 +4788,7 @@ fn cascade_continues_where_a_reattempt_would_have_been_indeterminate() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4794,7 +4879,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "8ebcbb113b0ad5b9251b444ab2b72aefbb4b06e76c2eabef1172bdae3f8bfbc6",
+        "f77e8170db068ed156e461e85ed560353a2e7aa1cff0b78fb17eefba8df9ea24",
     );
 }
 
@@ -4858,7 +4943,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
+        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
     );
 }
 
@@ -4920,7 +5005,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
+        "ae953dc614268d551d5967bb08e4c144860c381ca0b5d9a07876d5f6be954be7",
     );
 }
 
@@ -4931,7 +5016,11 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
 /// `\bottom` through `dead`'s equation, so the instances `X <Int 0`, where it applies and blocks
 /// `stop`, are its `Trivial` leaf at depth 0 (one more satisfiability query, the leaf's), before
 /// the stop rule's leaf; and again when the stop rule's leaf came to stand only for `stop`'s own
-/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them.
+/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them. Re-taken when
+/// `HaltReason::CutPointRule` gained `open` (ruling a8, 2026-12-02: a cut-point leaf is an end):
+/// its rendering adds `open: None`, nothing being owed (no reading is recorded anywhere in the
+/// result), and nothing else moved; that line is now left out of every capture
+/// ([`assert_be08_capture`]), which gives back the digest taken before the field.
 #[test]
 fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     let definition = be08_portable_definition(
@@ -4983,7 +5072,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
+        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -5003,7 +5092,10 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     };
     assert!(undefined_step(trivial), "{cut:#?}");
     assert_eq!(cut_leaf.depth, 0);
-    let HaltReason::CutPointRule { rule, next_states } = &cut_leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &cut_leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", cut_leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -5019,7 +5111,8 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     assert_eq!(
         terminal_leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(terminal_leaf.pattern, proposed.pattern);
@@ -5439,22 +5532,16 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         &solver,
     );
     // t493 unique-output: a declared function's injective licenses no decomposition. Matching
-    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first,
-    // cannot be instantiated and the step is indeterminate before lookup is reached.
-    let RewriteResult::Indeterminate {
-        reason:
-            IndeterminateReason::Instantiation {
-                rule_id,
-                missing_variables,
-            },
-        ..
-    } = &result
-    else {
+    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first, is
+    // an undecided match leaving `X` unbound and the step is indeterminate before lookup is
+    // reached.
+    let RewriteResult::Indeterminate { reason, .. } = &result else {
         panic!("heat is tried first and leaves its X unbound: {result:?}");
     };
-    assert_eq!(rule_id, "heat");
+    let unbound = unbound_by_undecided_match(reason, "heat")
+        .unwrap_or_else(|| panic!("heat's match is undecided: {result:?}"));
     assert_eq!(
-        missing_variables
+        unbound
             .iter()
             .map(|variable| variable.name.as_ref())
             .collect::<Vec<_>>(),
@@ -6457,11 +6544,29 @@ fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector(
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(leaf.depth, 1);
-    assert_eq!(leaf.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
 }
+
+/// The readings a stuck leaf of [`growing_equation_definition`] records for the count its path
+/// owes (T400-END: a stuck leaf is an end, its state claimed reached). Each rule's right side
+/// writes an application of a `functional{}()` constructor (`held(..)`, `b()`), so a default run
+/// records the pair, t400's `one-value` and t397's `functional-axiom`, at each leaf's end. They
+/// are facts of the leaf's own path, beside the budget's diagnostic, never in its place.
+const END_COUNT: [BackendDiagnostic; 2] = [
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+    BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+];
 
 /// Only the path that reaches the exhausting equation carries its diagnostic: the sibling that
 /// rewrote to a constructor shares the parent state, which emitted nothing, and no later state.
+/// Each leaf records the count of its own end ([`END_COUNT`]).
 #[test]
 fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_equation_definition(true);
@@ -6472,9 +6577,16 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let exhausted = leaf_ending_in(&result, "held");
     let normal = leaf_ending_in(&result, "b");
     assert_eq!(exhausted.halt_reason, HaltReason::Stuck);
-    assert_eq!(exhausted.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        exhausted.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
     assert_eq!(normal.halt_reason, HaltReason::Stuck);
-    assert_eq!(normal.diagnostics, []);
+    assert_eq!(normal.diagnostics, END_COUNT);
 }
 
 /// A caller collecting around the whole execution, as a same-thread adapter does, still receives
@@ -6491,9 +6603,13 @@ fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     assert_eq!(diagnostics, COLLECTED_AROUND_GROWING_BRANCHES);
     assert_eq!(
         leaf_ending_in(&result, "held").diagnostics,
-        [term_budget_exhausted(3)]
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
     );
-    assert_eq!(leaf_ending_in(&result, "b").diagnostics, []);
+    assert_eq!(leaf_ending_in(&result, "b").diagnostics, END_COUNT);
 }
 
 const COLLECTED_AROUND_GROWING_BRANCHES: &[BackendDiagnostic] = &[
@@ -6740,6 +6856,7 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch without a remainder: {leaf:#?}");
@@ -6822,6 +6939,7 @@ fn remainder_work_is_attributed_to_the_remainder_path() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with a remainder: {leaf:#?}");
@@ -8948,7 +9066,10 @@ fn stops_exactly_at_the_requested_depth_bound() {
     assert_eq!(result.leaves.len(), 1);
     assert_eq!(result.leaves[0].depth, 3);
     assert_eq!(result.leaves[0].trace.len(), 3);
-    assert_eq!(result.leaves[0].halt_reason, HaltReason::DepthBound);
+    assert_eq!(
+        result.leaves[0].halt_reason,
+        HaltReason::DepthBound { open: None }
+    );
 }
 
 #[test]
@@ -8995,7 +9116,7 @@ fn stuck_branch_and_depth_bounded_branch_are_both_results() {
         .find(|leaf| leaf.pattern == subject(&definition, "loop"))
         .expect("the branch stopped at the bound is a result");
     assert_eq!(looping.depth, 2);
-    assert_eq!(looping.halt_reason, HaltReason::DepthBound);
+    assert_eq!(looping.halt_reason, HaltReason::DepthBound { open: None });
 }
 
 fn stop_rule_definition() -> BackendDefinition {
@@ -9037,7 +9158,10 @@ fn stops_before_applying_a_cut_point_rule() {
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.pattern, subject(&definition, "middle"));
     assert_eq!(leaf.trace.len(), 1);
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt, found {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -9072,7 +9196,8 @@ fn stops_after_applying_a_terminal_rule() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
 }
@@ -9218,7 +9343,10 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     for (rules, expected) in [
         (
             [through_b.as_str(), direct.as_str()].concat(),
-            vec![(2, HaltReason::DepthBound), (1, HaltReason::Stuck)],
+            vec![
+                (2, HaltReason::DepthBound { open: None }),
+                (1, HaltReason::Stuck),
+            ],
         ),
         (
             [direct.as_str(), through_b.as_str()].concat(),
@@ -9285,21 +9413,29 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
-    // The path through `norm` decides its condition over constructor terms `search_definition`
-    // writes with their one-value sentences (form F1), so it records `one-value` (ruling a8
-    // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
-    // and the absorbing leaf holds the reading once.
+    // Each path ends at `c`, a stuck leaf at depth 1 and a depth-bound one at 2, and each end
+    // asks the count its path owes (T400-END): the steps wrote applications of `functional{}()`
+    // constructors, so each records the pair, t400's `one-value` and t397's `functional-axiom`,
+    // first, beside the `norm` path's exhausted condition; the absorbing leaf holds each once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-            .chain(diagnostics.iter().cloned())
-            .collect::<Vec<_>>()
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ]
+        .into_iter()
+        .chain(diagnostics.iter().cloned())
+        .collect::<Vec<_>>()
     };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
-            (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, counted(&condition)),
+            (1, HaltReason::Stuck, counted(&[])),
+            (
+                2,
+                HaltReason::DepthBound { open: None },
+                counted(&condition)
+            ),
         ]
     );
     let state_set = run(ResultModality::StateSet);
@@ -9332,12 +9468,17 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         };
         let c = internal_term(&definition, "c{}()");
         // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
-        // step introduced), each written with its one-value sentence (form F1), so every path
-        // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
+        // step introduced), each `functional{}()`, so every path's end at `c` asks the count it
+        // owes (T400-END: a stuck leaf is an end) and records the pair, t400's `one-value` and
+        // t397's `functional-axiom`, first; the merged leaf holds each once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-                .chain(diagnostics.iter().cloned())
-                .collect::<Vec<_>>()
+            [
+                BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+                BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            ]
+            .into_iter()
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
         };
         let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
@@ -9451,6 +9592,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
     };
     let terminal = || HaltReason::TerminalRule {
         rule: "a-to-c".to_owned(),
+        open: None,
     };
 
     for modality in [ResultModality::PathSet, ResultModality::StateSet] {
@@ -9458,7 +9600,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
             run(2, modality),
             [
                 ("c".to_owned(), 1, terminal()),
-                ("c".to_owned(), 2, HaltReason::DepthBound)
+                ("c".to_owned(), 2, HaltReason::DepthBound { open: None })
             ],
             "{modality:?}"
         );
@@ -10118,7 +10260,18 @@ fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_wo
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    assert!(leaf.diagnostics.is_empty(), "{:?}", leaf.diagnostics);
+    // The leaf carries none of the candidate's work; it records only the count its own state
+    // owes, the cut-point leaf being an end at functional{}() constructors (kk:t400 and kk:t397
+    // asked at an end, ruling a8, 2026-12-02; re-recorded from no diagnostics).
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ],
+        "{:?}",
+        leaf.diagnostics
+    );
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
     assert!(leaf.branch.is_empty());
     assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
@@ -10223,7 +10376,10 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     };
     assert_eq!(leaf.depth, 0);
     assert_eq!(leaf.pattern.term, internal_term(&definition, "start{}()"));
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "to-g");
@@ -10289,17 +10445,21 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "to-g".into()
+            rule: "to-g".into(),
+            open: None
         }
     );
     assert_eq!(leaf.depth, 1);
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
-    // the contradiction rests on, in place of the ground contradiction's record.
+    // the contradiction rests on, in place of the ground contradiction's record. The terminal
+    // leaf is an end, so it also records the count the step that introduced its constructors
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
     assert_eq!(
         leaf.diagnostics,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
-            term_budget_exhausted(3)
+            term_budget_exhausted(3),
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
     );
     assert_observations_anchor_into_branch(leaf);
@@ -10330,6 +10490,7 @@ fn without_observations(mut result: ExecutionResult) -> ExecutionResult {
             HaltReason::Branch {
                 branches,
                 remainder,
+                ..
             } => {
                 for applied in branches {
                     applied.observations.clear();
@@ -10471,6 +10632,7 @@ fn branch_halt_candidates_carry_their_own_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch halt: {:?}", leaf.halt_reason);
@@ -10527,6 +10689,7 @@ fn a_single_surviving_remainder_keeps_its_normalization_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!(
@@ -10560,7 +10723,10 @@ fn depth_bound_leaf_anchors_its_normalization_at_its_branch_length() {
     let [leaf] = result.leaves.as_slice() else {
         panic!("expected one depth-bound leaf: {:?}", result.leaves);
     };
-    assert!(matches!(leaf.halt_reason, HaltReason::DepthBound));
+    assert!(matches!(
+        leaf.halt_reason,
+        HaltReason::DepthBound { open: None }
+    ));
     assert_eq!(
         observed(leaf),
         [
@@ -11583,7 +11749,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11610,7 +11776,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
             state.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11653,7 +11819,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11679,7 +11845,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
             witness.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11992,6 +12158,7 @@ fn stops_at_a_rewrite_branch_when_requested() {
     let HaltReason::Branch {
         branches,
         remainder,
+        ..
     } = &result.leaves[0].halt_reason
     else {
         panic!("expected an unconditional branch point");
@@ -13455,7 +13622,10 @@ fn console_cut_point_keeps_candidate_output_out_of_the_parent_transcript() {
         panic!("expected one cut-point leaf: {result:#?}");
     };
     assert!(leaf.io.transcript().is_empty());
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {leaf:#?}");
     };
     assert_eq!(rule, "stop");
@@ -13525,7 +13695,8 @@ fn console_terminal_rule_commits_the_selected_transition_output() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(leaf.io.transcript().len(), 1);
@@ -13866,7 +14037,7 @@ fn explore_all_covers_the_distinct_final_states_of_generated_reachability_graphs
                     assert_eq!(leaf.pattern, subject(&definition, &node));
                     let bounded = match leaf.halt_reason {
                         HaltReason::Stuck => false,
-                        HaltReason::DepthBound => true,
+                        HaltReason::DepthBound { open: None } => true,
                         ref other => panic!("unexpected halt reason: {other:?}"),
                     };
                     let labels = leaf
@@ -15627,7 +15798,7 @@ fn updating_a_map_value_beside_an_opaque_rest_keeps_the_absence_obligation() {
             result.leaves
         );
     };
-    assert_eq!(leaf.halt_reason, HaltReason::DepthBound);
+    assert_eq!(leaf.halt_reason, HaltReason::DepthBound { open: None });
     assert_eq!(leaf.depth, 20);
     assert_eq!(
         leaf.pattern.constraints,
@@ -15728,7 +15899,7 @@ fn a_consumed_map_split_by_unification_is_charged_as_the_binding_builds_it() {
             result.leaves
         );
     };
-    assert_eq!(frame.halt_reason, HaltReason::DepthBound);
+    assert_eq!(frame.halt_reason, HaltReason::DepthBound { open: None });
     // `R = (K |-> V) F`, `a` distinct from `K`, and `a` absent from `F`; `K` absent from `F` is
     // the binding's own consequence.
     assert_eq!(
@@ -16180,7 +16351,7 @@ fn a_depth_bounded_leaf_is_externalised_in_the_simplifier_normal_form() {
             ..ExecutionOptions::default()
         },
         &NoSolver,
-        |halt_reason| matches!(halt_reason, HaltReason::DepthBound),
+        |halt_reason| matches!(halt_reason, HaltReason::DepthBound { open: None }),
     );
 }
 
@@ -16444,6 +16615,7 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
         let HaltReason::Branch {
             branches,
             remainder,
+            ..
         } = &leaf.halt_reason
         else {
             panic!("expected a branch leaf, found {:?}", leaf.halt_reason);

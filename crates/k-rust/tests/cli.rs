@@ -2674,9 +2674,9 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `ceilFloat` (`go`) or `expFloat` (`ex`) of its argument
-/// into a cell no later rule reads, and whose second step ends the program: the application
-/// stays in the final configuration.
+/// A definition whose first step writes `precisionFloat` (`go`) or `exponentFloat` (`ex`) of its
+/// argument into a cell no later rule reads, and whose second step ends the program: the
+/// application stays in the final configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
 module WIDEEND-SYNTAX
   imports FLOAT-SYNTAX
@@ -2686,9 +2686,9 @@ module WIDEEND
   imports WIDEEND-SYNTAX
   imports DOMAINS
   imports FLOAT
-  configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => ceilFloat(X) </out>
-  rule <k> ex(X) => next() ... </k> <out> _ => expFloat(X) </out>
+  configuration <k> $PGM:Pgm </k> <out> 0 </out>
+  rule <k> go(X) => next() ... </k> <out> _ => precisionFloat(X) </out>
+  rule <k> ex(X) => next() ... </k> <out> _ => exponentFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
@@ -2752,13 +2752,15 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
     }
 }
 
-/// A `total` application the backend does not compute (`expFloat`, which has no evaluator at any
-/// format) is a defined value, so the step that writes it into `<out>` neither reads nor waits on
-/// it, and the run goes on: `next()` steps to `done()`. A final configuration holding it would
-/// read as the semantics' answer, so the run is refused at its end, after that second step,
-/// naming the hook. The control differs only in the hook: `ceilFloat(3.5p11x2)` is computed
-/// (its integer 4 lies past `p11x2`'s range, and the default `overflow-to-infinity` of
-/// rat2float-above-range gives `Infinityp11x2`), and the same two steps end with it in `<out>`.
+/// A `total` application the backend does not compute (`exponentFloat`, `FLOAT.exponent`, which
+/// takes no step at any format) is a defined value, so the step that writes it into `<out>`
+/// neither reads nor waits on it, and the run goes on: `next()` steps to `done()`. A final
+/// configuration holding it would read as the semantics' answer, so the run is refused at its
+/// end, after that second step, naming the hook. The control differs only in the hook:
+/// `precisionFloat(3.5p11x2)` is computed, `p11x2`'s precision 11, and the same two steps end
+/// with it in `<out>`. Moved: the vehicle was `expFloat`, which now gives the correctly rounded
+/// datum (a8's ruling 2026-12-02 on float-exp-sin-cos-atan-rounding's `nearest-even`), so the run
+/// ended with `Infinityp11x2` in `<out>`; the control was `ceilFloat`, at a Float cell.
 #[test]
 fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
@@ -2768,13 +2770,21 @@ fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortFloat{}}("Infinityp11x2"))"#;
+    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortInt{}}("11"))"#;
     let done = r#"inj{SortPgm{}, SortKItem{}}(Lbldone'LParRParUnds'WIDEEND-SYNTAX'Unds'Pgm{}())"#;
     assert!(stdout.contains(out) && stdout.contains(done), "{stdout}");
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "ex(3.5p11x2)");
-    assert!(!output.status.success());
+    assert!(
+        !output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("unsupported hook 'FLOAT.exp'"), "{stderr}");
+    assert!(
+        stderr.contains("unsupported hook 'FLOAT.exponent'"),
+        "{stderr}"
+    );
     assert!(
         stderr.contains("halted at depth 2"),
         "the run is refused at its end, after next() steps to done(): {stderr}"
@@ -3000,7 +3010,7 @@ module ILL
   syntax Float ::= mixf() [function]
   syntax MInt{8} ::= widef() [function]
   rule [mixed]: <k> go() => done(0.5f +Float 2.0) ... </k>
-  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f) ... </k>
+  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0f)) +Float 2.0) ... </k>
   rule [convert]: <k> convert(I) => done(Int2Float(I, 24, 8) *Float 2.0) ... </k>
   rule [same]: <k> same(I) => done(Int2Float(I, 24, 8) *Float 2.0f) ... </k>
   rule [free]: <k> free(F) => done(F +Float 2.0) ... </k>
@@ -3020,7 +3030,11 @@ endmodule
 /// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
 /// no longer names `+Float`). A form fixes a format without being ground
 /// (`convert`: the format
-/// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
+/// arguments of `Int2Float`; `nested`: `minFloat` of two binary32 operands is binary32, one of
+/// them). (Moved: `nested` was `minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f`, named
+/// at `minFloat`, class float-destination; `minFloat` over two formats is named no more, its
+/// value one operand, kk:t523-float-max-min (2), so the sum moved its binary64 operand.) The
+/// controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
 #[test]
@@ -3062,10 +3076,10 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
             "nested",
             "rule",
             &[
-                "`FLOAT.min`",
+                "`FLOAT.add`",
                 "p24x8",
                 "p53x11",
-                "(class float-destination)",
+                "float-arith-mixed-formats",
             ],
         ),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
@@ -4283,7 +4297,8 @@ endmodule
 /// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode and under
 /// `--strict-readings` alike, the strict run granted only start-counter's `initializer-value`
 /// (`--reading`, [`START_COUNTER_GRANT`]), the reading its start rests on, so that it reaches
-/// the equations: the equation's premise states that no other equation of `f`
+/// the equations, and t400's `one-value` ([`ONE_VALUE_GRANT`]), the reading its end at the
+/// constructor term `out(..)` its rule wrote rests on: the equation's premise states that no other equation of `f`
 /// applies, so the two equations never both apply and the number its marks leave open
 /// (equation-owise-beside-priority) bears on no application, as at KRS's
 /// `krs/semantics/kore/cases/c59-eq-owise-prio40`. That no reading is recorded is checked on the
@@ -4320,8 +4335,13 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
         ]);
         if strict {
             // Without the grant a strict krun stops at its admitted start, at start-counter
-            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through.
-            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through to
+            // the end `out(..)` its rule wrote, which it claims granted t400's `one-value` too
+            // (else it halts there, [`END_COUNT_HALT`]).
+            command
+                .arg("--strict-readings")
+                .args(START_COUNTER_GRANT)
+                .args(ONE_VALUE_GRANT);
         }
         let output = command.output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -4340,8 +4360,10 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
 /// binary64 data, and the overflow `1.0e308 *Float 10.0` are inexact, so a default run takes the
 /// default, reports it and reaches `res` of the rounded values (the even neighbour, the
 /// infinity); a strict run (granted only the start's reading) stops naming the row and reports
-/// it not; granted `nearest-even` too it runs through and reports it. `1.5 +Float 2.25` is exact
-/// and reports nothing in either mode. Moved: both runs reached the rounded values and reported
+/// it not; granted `nearest-even` too, and t400's `one-value` for the end `res(..)` its rule
+/// wrote ([`ONE_VALUE_GRANT`]), it runs through and reports it. `1.5 +Float 2.25` is exact
+/// and reports nothing in either mode (a strict run not granted `one-value` halts at its end,
+/// [`END_COUNT_HALT`]). Moved: both runs reached the rounded values and reported
 /// nothing (cause: the hooks rounded an inexact result without asking the row).
 #[test]
 fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
@@ -4351,7 +4373,10 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
         "module MAIN\n  imports DOMAINS\n  imports FLOAT\n  syntax Pgm ::= \"tie\" [symbol(tie)] | \"over\" [symbol(over)] | \"exact\" [symbol(exact)] | res(Float) [symbol(res)]\n  configuration <k> $PGM:Pgm </k>\n  rule <k> tie => res(0.1 +Float 0.2) </k>\n  rule <k> over => res(1.0e308 *Float 10.0) </k>\n  rule <k> exact => res(1.5 +Float 2.25) </k>\nendmodule\n",
     )
     .unwrap();
-    let run = |program: &str, strict: bool, granted: bool| {
+    // `claims_end`: a strict run is granted t400's `one-value` too, the reading its end at the
+    // `res(..)` its rule wrote rests on; without it a strict run that reaches the end halts
+    // there ([`END_COUNT_HALT`]).
+    let run_claiming = |program: &str, strict: bool, granted: bool, claims_end: bool| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
         command.args([
             "krun",
@@ -4369,32 +4394,67 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
         if granted {
             command.args(["--reading", "kk:t804-float-inexact-arithmetic#nearest-even"]);
         }
+        if strict && claims_end {
+            command.args(ONE_VALUE_GRANT);
+        }
         let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         let text = format!("{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
         (output.status.success(), stdout, text, readings)
     };
+    let run = |program: &str, strict: bool, granted: bool| {
+        run_claiming(program, strict, granted, granted)
+    };
     let nearest_even = "float-inexact-arithmetic-rounding=nearest-even".to_owned();
     for program in ["tie", "over"] {
         let (success, stdout, text, readings) = run(program, false, false);
         assert!(success, "{program}: {text}");
-        assert!(readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
-        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program}: {text}");
+        assert!(
+            readings.contains(&nearest_even),
+            "{program}: {readings:?}\n{text}"
+        );
+        assert!(
+            stdout.contains("Lblres{}(\\dv{SortFloat{}}"),
+            "{program}: {text}"
+        );
         let (_, _, text, readings) = run(program, true, false);
-        assert!(!readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
-        assert!(text.contains("float-inexact-arithmetic-rounding"), "{program}: {text}");
+        assert!(
+            !readings.contains(&nearest_even),
+            "{program}: {readings:?}\n{text}"
+        );
+        assert!(
+            text.contains("float-inexact-arithmetic-rounding"),
+            "{program}: {text}"
+        );
         let (success, stdout, text, readings) = run(program, true, true);
         assert!(success, "{program} granted: {text}");
-        assert!(readings.contains(&nearest_even), "{program} granted: {readings:?}");
-        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program} granted: {text}");
+        assert!(
+            readings.contains(&nearest_even),
+            "{program} granted: {readings:?}"
+        );
+        assert!(
+            stdout.contains("Lblres{}(\\dv{SortFloat{}}"),
+            "{program} granted: {text}"
+        );
     }
     let (_, over, _, _) = run("over", false, false);
     assert!(over.contains("Infinity"), "{over}");
     for strict in [false, true] {
-        let (success, _, text, readings) = run("exact", strict, false);
+        let (success, _, text, readings) = run_claiming("exact", strict, false, true);
         assert!(success, "exact strict {strict}: {text}");
-        assert!(!readings.contains(&nearest_even), "exact strict {strict}: {readings:?}");
+        assert!(
+            !readings.contains(&nearest_even),
+            "exact strict {strict}: {readings:?}"
+        );
     }
+    // Not granted `one-value`, the strict exact run halts at its end, at the count, not at the
+    // rounding row.
+    let (success, _, text, _) = run("exact", true, false);
+    assert!(!success, "{text}");
+    assert!(
+        text.contains(END_COUNT_HALT) && !text.contains("float-inexact-arithmetic-rounding"),
+        "{text}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -4428,11 +4488,14 @@ fn krun_records_a_hookless_token_beyond_its_productions_and_strict_stops_there()
         ]);
         if strict {
             // Granted the start's reading and hookless-token-literal's, which the step building
-            // the token also rests on, so that the run stops at this row.
+            // the token also rests on, so that the run stops at this row; and t400's
+            // `one-value`, the reading an end at the `stop` a rule wrote rests on, so that a run
+            // reaching it claims it ([`END_COUNT_HALT`]).
             command
                 .arg("--strict-readings")
                 .args(START_COUNTER_GRANT)
-                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"]);
+                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"])
+                .args(ONE_VALUE_GRANT);
         }
         let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
         let text = format!(
@@ -6015,9 +6078,21 @@ fn bounded_krun(compiled: &Path, sort: &str, expression: &str, extra: &[&str]) -
     watchdog::backend(command)
 }
 
-/// Assert that `output` is a run that halted at `depth` because a rule could apply only by
-/// replacing the named left-hand-side variables with minted existentials.
-fn assert_halts_uninstantiated(output: &Output, depth: u64, variables: Option<&str>) {
+/// The first pair `printed` names after the header of an undecided match.
+fn first_undecided_pair(printed: &str) -> &str {
+    let Some((_, remainder)) = printed.split_once(" matched with an undecided remainder:\n") else {
+        panic!("{printed}");
+    };
+    remainder.lines().next().unwrap_or_default()
+}
+
+/// Assert that `output` is a run that halted at `depth` because a rule's match against the
+/// variable-free configuration was left undecided at a pair: the rule's part holding variables it
+/// could bind only by narrowing, against the configuration's `subject`, which no step decided.
+/// The halt names that pair (`rule_part = subject`) instead of minting existentials for those
+/// variables. `rule_part` is `None` where its variables are the compiler's generated ones, and
+/// only the subject is pinned.
+fn assert_halts_undecided(output: &Output, depth: u64, rule_part: Option<&str>, subject: &str) {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert_eq!(output.stdout, b"", "{output:?}");
@@ -6027,13 +6102,11 @@ fn assert_halts_uninstantiated(output: &Output, depth: u64, variables: Option<&s
         )),
         "{stderr}"
     );
-    let reason = match variables {
-        Some(variables) => {
-            format!(" leaves {variables} uninstantiated on a variable-free configuration")
-        }
-        None => " uninstantiated on a variable-free configuration".to_owned(),
-    };
-    assert!(stderr.contains(&reason), "{stderr}");
+    let pair = first_undecided_pair(&stderr);
+    match rule_part {
+        Some(rule_part) => assert_eq!(pair, format!("{rule_part} = {subject}"), "{stderr}"),
+        None => assert!(pair.ends_with(&format!(" = {subject}")), "{stderr}"),
+    }
 }
 
 const WRITTEN_LAMBDAS: &str = r#"
@@ -6071,15 +6144,26 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration() {
     // an application no equation evaluates (`lam(3)`, `lamB(h(1))`) could apply only by replacing
     // its variable `E`'s match with a minted existential, which restates the application's
     // unknown value as a fresh unknown and leaves it in the successor; the run ends as an
-    // incomplete outcome instead of narrowing again at every step.
+    // incomplete outcome instead of narrowing again at every step, an undecided match naming the
+    // rule's `swap(E)` against the application it met.
     let (root, _) = fixture();
     let written = compiled_for_execution(&root, "written", WRITTEN_LAMBDAS, "WRITTEN", "WRITTEN");
     let output = bounded_krun(&written, "Exp", "swap(3)", &[]);
-    assert_halts_uninstantiated(&output, 1, Some("Rule-hVarE"));
+    assert_halts_undecided(
+        &output,
+        1,
+        Some("Lblswap{}(Rule-hVarE:SortExp{})"),
+        r#"Lbllam{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let owise = compiled_for_execution(&root, "owise", OWISE_LAMBDA, "OW", "OW");
     let output = bounded_krun(&owise, "Exp", "swapB(h(1))", &[]);
-    assert_halts_uninstantiated(&output, 1, Some("Rule-hVarE"));
+    assert_halts_undecided(
+        &output,
+        1,
+        Some("LblswapB{}(Rule-hVarE:SortExp{})"),
+        r#"LbllamB{}(Lblh{}(\dv{SortInt{}}("1")))"#,
+    );
 
     // Applications an equation decides are unchanged: the owise equation makes `lamB(3)`
     // undefined, and `h(0)` evaluates to a pair.
@@ -6120,9 +6204,12 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration() {
     assert_eq!(output.status.code(), Some(1), "{printed}");
     assert!(
         printed.contains("error: in-process backend search was incomplete: rule ")
-            && printed.contains(
-                " leaves Rule-hVarE uninstantiated on a variable-free configuration\nin the state at depth 1:"
-            ),
+            && printed.contains("in the state at depth 1:"),
+        "{printed}"
+    );
+    assert_eq!(
+        first_undecided_pair(&printed),
+        r#"LblswapB{}(Rule-hVarE:SortExp{}) = LbllamB{}(Lblh{}(\dv{SortInt{}}("1")))"#,
         "{printed}"
     );
     assert!(
@@ -6162,7 +6249,12 @@ endmodule
         "LOW",
     );
     let output = bounded_krun(&low, "Exp", "go(lam(3))", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVar'Unds'Gen0, Rule-hVarA"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblpair{}(Rule-hVarA:SortExp{}, Rule-hVar'Unds'Gen0:SortExp{})"),
+        r#"Lbllam{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3")))"#,
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6192,7 +6284,12 @@ endmodule
         "ANYREQ",
     );
     let output = bounded_krun(&anyreq, "W", "w(p(0))", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarX"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblh{}(Rule-hVarX:SortInt{})"),
+        r#"Lblw{}(Lblp{}(\dv{SortInt{}}("0")))"#,
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6229,7 +6326,12 @@ endmodule
         "BAG-RW-SYNTAX",
     );
     let output = bounded_krun(&bag, "Pgm", "sum(1 & 2 & 3)", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarB, Rule-hVarI"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("LblbagCat{}(inj{SortInt{}, SortBag{}}(Rule-hVarI:SortInt{}), Rule-hVarB:SortBag{})"),
+        r#"LblbagCat{}(LblbagCat{}(inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("2"))), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let sequence = compiled_for_execution(
         &root,
@@ -6254,7 +6356,12 @@ endmodule
         "SEQ-ASSOC-SYNTAX",
     );
     let output = bounded_krun(&sequence, "Pgm", "sum(1 ; 2 ; 3)", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarI, Rule-hVarS"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("LblseqCat{}(inj{SortInt{}, SortSeq{}}(Rule-hVarI:SortInt{}), Rule-hVarS:SortSeq{})"),
+        r#"LblseqCat{}(LblseqCat{}(inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("2"))), inj{SortInt{}, SortSeq{}}(\dv{SortInt{}}("3")))"#,
+    );
 
     let owise = compiled_for_execution(
         &root,
@@ -6282,9 +6389,14 @@ endmodule
         "P3-SYNTAX",
     );
     // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
-    // rule could apply only by narrowing: the run halts.
+    // rule could apply only by narrowing: the run halts, naming the pattern against `3`.
     let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
-    assert_halts_uninstantiated(&output, 0, None);
+    assert_halts_undecided(
+        &output,
+        0,
+        None,
+        r#"inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3"))"#,
+    );
     // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
     // not. Another instance binds only the two anonymous variables otherwise, which the rule
     // never reads, so every instance gives `a`: the step is exact and the run ends there.
@@ -6444,9 +6556,21 @@ fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spel
         "{output:?}"
     );
     let output = bounded_krun(&compiled, "Pgm", "g(2 & 1)", &[]);
-    assert_halts_uninstantiated(&output, 0, None);
+    assert_halts_undecided(
+        &output,
+        0,
+        None,
+        r#"LblbagCat{}(inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("1")))"#,
+    );
+    // The rule's part is the pattern as written, the shared constant `1` held with its
+    // generated variable.
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("leaves Rule-hVar'Unds'Gen"), "{stderr}");
+    assert!(
+        first_undecided_pair(&stderr).starts_with(
+            r#"LblbagCat{}(inj{SortInt{}, SortBag{}}(\and{SortInt{}}(\dv{SortInt{}}("1"), Rule-hVar'Unds'Gen"#
+        ),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -9812,10 +9936,13 @@ endmodule
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{output:?}");
     assert!(stdout.contains("LblFloat2Int"), "{stdout}");
+    // The end `r(..)` its rule wrote records the pair of its count beside the pick.
     assert_eq!(
         readings,
         [
+            CONSTRUCTOR_ONE_VALUE_READING,
             "float-to-int-non-finite=unspecified (krust pick)",
+            FUNCTIONAL_AXIOM_READING,
             START_COUNTER_READING
         ],
         "{stdout}"
@@ -9851,10 +9978,18 @@ endmodule
 /// equation runs and the native stack is never at risk. Moved: the run recorded the rows'
 /// `rest`, left the count unevaluated and gave `replaceAll` its equation's
 /// `replace(S, "", R, countAllOccurrences(S, ""))` (cause: the owner's ruling, relayed by a8
-/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). A value the
-/// definition gives by its own equation is that value (`given`: `substrString` with reversed
-/// indices, which the hook's documentation leaves open). A non-empty needle is counted and
-/// replaced. `s` and `i` hide the constants from the constant folder.
+/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). `substrString`
+/// with reversed indices (`given`) is `""`, the value the registry row substr-start-after-end
+/// decides. A non-empty needle is counted and replaced. `s` and `i` hide the constants from the
+/// constant folder.
+///
+/// Moved: `given` was a value the definition gives by its own equation, `substrString(_, I, J)
+/// => "" requires J <Int I`, written in the same text. That equation is at a symbol hooked to
+/// `STRING.substr`, which the critical-pair check has no written meaning for, so it is a sentence
+/// of the text that could leave it no model and that krust does not decide, and every run over
+/// the text is refused, exit 6 (cause: NMREFUSE-KRUN, a8's rule of 2026-12-02, kk:t340-hook-eq-values
+/// ruling (6): a theory with no model has no final configuration). The text with the equation is
+/// now pinned refused, beside this text, which differs only in the equation and runs.
 #[test]
 fn krun_takes_krusts_picks_at_an_empty_needle() {
     const SOURCE: &str = r#"
@@ -9868,7 +10003,6 @@ module NEEDLE
   rule s(S) => S
   syntax Int ::= i(Int) [function, total]
   rule i(I) => I
-  rule substrString(_, I, J) => "" requires J <Int I
   rule <k> count => r(countAllOccurrences(s("ab"), s(""))) </k>
   rule <k> replace => r(replaceAll(s("ab"), s(""), s("x"))) </k>
   rule <k> given => r(substrString(s("abc"), i(2), i(1))) </k>
@@ -9910,13 +10044,16 @@ endmodule
     // Each default is reported by name, a decided reading and no pick. Moved: each was krust's
     // pick at a row decided `rest`, marked so, and replaceAll's was named
     // `description-past-length`; the values are now the rows' defaults (cause: KCore's rel51).
-    // The run's start records start-counter's decided reading beside them.
+    // The run's start records start-counter's decided reading beside them, and its end, the
+    // constructor term its rule wrote, the pair of that term's count.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
             &[
+                CONSTRUCTOR_ONE_VALUE_READING,
                 "count-empty-needle=description",
+                FUNCTIONAL_AXIOM_READING,
                 "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
             ][..],
@@ -9925,7 +10062,9 @@ endmodule
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
+                CONSTRUCTOR_ONE_VALUE_READING,
                 "count-empty-needle=description",
+                FUNCTIONAL_AXIOM_READING,
                 "replace-empty-needle=description",
                 "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
@@ -9952,6 +10091,47 @@ endmodule
         stdout.contains(r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("6"))"#),
         "nonempty: {stdout}"
     );
+    // The same text with the definition's own equation at `substrString`: no run over it
+    // reports a final state, whatever its program, `given` included, which the text without the
+    // equation answered above.
+    fs::write(
+        &definition,
+        SOURCE.replace(
+            "  rule <k> count =>",
+            "  rule substrString(_, I, J) => \"\" requires J <Int I\n  rule <k> count =>",
+        ),
+    )
+    .unwrap();
+    for program in ["given", "nonempty"] {
+        let input = root.join(format!("{program}.needle"));
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                "--main-module",
+                "NEEDLE",
+                "--syntax-module",
+                "NEEDLE",
+                "--sort",
+                "Pgm",
+                input.to_str().unwrap(),
+                "--depth",
+                "10",
+            ])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(6), "{program}: {stdout}{stderr}");
+        assert!(stdout.trim().is_empty(), "{program}: {stdout}");
+        assert!(
+            stderr.contains("error: undecided text:")
+                && stderr.contains("(KK-KRUST-L3-HOOK-SENTENCE)")
+                && stderr.contains("hooked STRING.substr (hook-unmodelled)"),
+            "{program}: {stderr}"
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -10056,8 +10236,15 @@ endmodule
         .unwrap();
         // The hook takes no reading at `tchr(55296)`: a strict run does not stop there, and runs
         // as the default-mode run does. It is granted only the reading its start rests on,
-        // start-counter's `initializer-value`, without which it stops at the start.
-        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        // start-counter's `initializer-value`, without which it stops at the start, and the one
+        // its end at the `r(..)` its rule wrote rests on, t400's `one-value`, without which it
+        // halts there ([`END_COUNT_HALT`]).
+        let strict = [
+            &["--strict-readings"][..],
+            &START_COUNTER_GRANT[..],
+            &ONE_VALUE_GRANT[..],
+        ]
+        .concat();
         for mode in [&[][..], &strict[..]] {
             let output = output_with_stdin(
                 Command::new(env!("CARGO_BIN_EXE_krust"))
@@ -10265,7 +10452,8 @@ fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_mov
 }
 
 /// An application on constructor-like arguments of a `total` hook this backend has no evaluator
-/// for (`expFloat`) has a value the backend does not compute. Term simplification leaves it
+/// for (`exponentFloat`; moved from `expFloat`, which now has one, see [`NO_EVALUATOR`]) has a
+/// value the backend does not compute. Term simplification leaves it
 /// unevaluated with a warning, so a run whose result does not depend on it ends with that result
 /// (`false andBool B` is `false`, a discarded `#if` branch is discarded), while a run that would
 /// decide a condition over it, or end on a configuration holding it, halts with the
@@ -10319,14 +10507,14 @@ fn krun_refuses_an_application_without_an_evaluator_only_where_a_run_needs_it() 
         assert!(stdout.contains(value), "{program}: {stdout}");
         // The operand a decided `#if` discards (`branch`) is never evaluated.
         assert_eq!(
-            stderr.contains("hook FLOAT.exp was left unevaluated"),
+            stderr.contains("hook FLOAT.exponent was left unevaluated"),
             program == "unused",
             "{program}: {stderr}"
         );
     }
     for (program, hook) in [
-        ("used", "FLOAT.exp"),
-        ("decide", "FLOAT.exp"),
+        ("used", "FLOAT.exponent"),
+        ("decide", "FLOAT.exponent"),
         ("partial", "FLOAT.log"),
     ] {
         let (success, stdout, stderr) = run(program);
@@ -11189,13 +11377,11 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
         // zero-divisor, a reading only a run records, so the fold leaves them as written; a NaN
-        // dividend and a finite binary32 quotient stand in.
-        &[
-            &["1.0", "3.0"],
-            &["NaN", "2.0"],
-            &["-1.0", "4.0"],
-            &["1.0f", "4.0f"],
-        ],
+        // dividend and a finite binary32 quotient stand in. `NaN /Float 2.0`, the point
+        // float-arith-nan-operand (kk:t837), is no case: a run gives it a NaN whose datum the
+        // reading does not name, no domain value, so it is pinned where the fold leaves it
+        // (kompile_passes.rs, `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`).
+        &[&["1.0", "3.0"], &["-1.0", "4.0"], &["1.0f", "4.0f"]],
     ),
     (
         "FLOAT.eq",
@@ -11260,7 +11446,12 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "FLOAT.max",
         &["Float", "Float"],
         "Float",
-        &[&["1.0f", "2.0f"], &["-1.0", "NaN"]],
+        // `maxFloat(-1.0, NaN)` is no case: no sentence states min or max at a NaN
+        // (kk:t523-float-max-min (5)), so a run gives the declaration reading, the application
+        // kept, no domain value; it is pinned where the fold leaves it (kompile_passes.rs,
+        // `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`). A negative operand stands
+        // in.
+        &[&["1.0f", "2.0f"], &["-1.0", "0.5"]],
     ),
     (
         "FLOAT.maxValue",
@@ -11368,8 +11559,10 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-result-sign: `-0.0 -Float 0.0` is the point zero-result-sign, a reading
         // only a run records, so the fold leaves it as written; binary64's `0.0 -Float 0.0`,
-        // whose positive zero `domains.md`:1553 states, stands in.
-        &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["NaN", "1.0"]],
+        // whose positive zero `domains.md`:1553 states, stands in. `NaN -Float 1.0`, the point
+        // float-arith-nan-operand (kk:t837), is no case, as `NaN /Float 2.0` is not
+        // (`FLOAT.div`'s cases); a finite binary64 difference stands in.
+        &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["-1.0", "0.5"]],
     ),
     ("FLOAT.trunc", &["Float"], "Float", &[&["-2.7"], &["2.7f"]]),
 ];
@@ -13937,7 +14130,9 @@ endmodule []
 /// The defined `ok` value therefore cannot imply the different constructor `c(empty)`.
 /// The five constructors of `SortR` carry the no-confusion sentences (F2) kompile writes beside
 /// them, so `ok` against `c(empty)` and `c(v)` against `d(v)` are apart by written sentences
-/// and not by kk:t396-ctor-attribute-alone, which `kore-implies` takes no reading of.
+/// and not by kk:t396-ctor-attribute-alone: no reading of it is taken
+/// (`kore_implies_reads_constructors_unless_equated_without_written_no_confusion` checks the
+/// same implication without the sentences).
 #[test]
 fn kore_implies_does_not_refute_equal_bottom_collection_wrappers() {
     let (root, _) = fixture();
@@ -14035,6 +14230,91 @@ endmodule []"#,
             .all(|(_, status)| status == "unknown" || status == "invalid"),
         "raw collision implications must never be valid: {raw_results:?}"
     );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `\and(ok, \equals(cMap(v), dMap(v))) => cMap(.Map)` over a text without kompile's
+/// no-confusion sentences (F2): `cMap(v)` against `dMap(v)` (`v` a defined singleton map) and
+/// `ok` against `cMap(.Map)` are apart only by what `constructor{}()` states. Where no sentence
+/// of the theory equates their terms, the attribute states that distinctness under every
+/// reading of kk:t396-ctor-attribute-alone (its (4), "Where no sentence stands against it, it
+/// holds"; the corrected ruling a8 of 2026-12-01): the antecedent is empty, so the implication
+/// is `valid` in a strict run as in a default one, and no reading of the row is listed.
+///
+/// A contrast where a written sentence equates `cMap`'s terms is not pinned here: such a
+/// sentence (`X = cMap(M)` over every `X` of `SortR`) collapses the sort, which makes the
+/// implication valid whatever the readings say.
+#[test]
+fn kore_implies_separates_free_constructors_under_every_reading() {
+    let (root, _) = fixture();
+    let definition = root.join("definition.kore");
+    let antecedent = root.join("antecedent.kore");
+    let consequent = root.join("consequent.kore");
+    let report = root.join("readings.json");
+    let write_definition = |sentence: &str| {
+        fs::write(
+            &definition,
+            format!(
+                r#"[]
+module MAIN
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortMap{{}} [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
+  sort SortR{{}} []
+  hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
+  hooked-symbol mapItem{{}}(SortInt{{}}, SortInt{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+  hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}} [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}(), unit{{}}(mapUnit{{}}())]
+  symbol cMap{{}}(SortMap{{}}) : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dMap{{}}(SortMap{{}}) : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol ok{{}}() : SortR{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  {sentence}
+endmodule []"#
+            ),
+        )
+        .unwrap();
+    };
+    fs::write(
+        &antecedent,
+        r#"\and{SortR{}}(ok{}(), \equals{SortR{}, SortR{}}(cMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))), dMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")))))"#,
+    )
+    .unwrap();
+    fs::write(&consequent, "cMap{}(mapUnit{}())").unwrap();
+    let implies = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .arg("kore-implies")
+            .arg(&definition)
+            .args(["--module", "MAIN", "--antecedent"])
+            .arg(&antecedent)
+            .arg("--consequent")
+            .arg(&consequent)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let reads_the_row = |readings: &serde_json::Value| {
+        readings.as_array().unwrap().iter().any(|row| {
+            row["parameter"] == "constructor-attribute-meaning"
+                && row["reading"] == "constructors-unless-equated"
+        })
+    };
+    let valid = |output: &std::process::Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let result = serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap();
+        assert_eq!(result["status"], "valid", "{result:#}");
+    };
+
+    write_definition("");
+    valid(&implies(&["--strict-readings"]));
+    let default = implies(&["--report-readings", report.to_str().unwrap()]);
+    valid(&default);
+    let readings =
+        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap()).unwrap();
+    assert!(!reads_the_row(&readings), "{readings:#}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -17104,6 +17384,12 @@ endmodule
 /// (`rtf-even-zero`, `+0.0` by `rootn` and `-0.0` by IEEE 754's squareRoot, which `sqrtFloat`'s
 /// rule ties to it) and a degree of 0 (`rtf-degree-zero`, where the partial hook may be
 /// undefined) stay undecided.
+///
+/// Moved: `rtf-nan` was proven by AM-11, and is undecided now (cause: AM-11 narrowed
+/// 2026-12-01, the root of a NaN no longer its: no sentence states it, so `rootFloat(NaN, 2)`, a
+/// function not declared `total`, is kk:t468-rand-uuid-results's point, row
+/// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
+/// `NaN` is one value among those the definition admits).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17168,6 +17454,7 @@ endmodule
         "rtf-negative-some",
         "rtf-even-zero",
         "rtf-degree-zero",
+        "rtf-nan",
         "ecdsa-some",
     ] {
         assert_undecided(&verdicts, claim, &output);
@@ -17190,7 +17477,6 @@ endmodule
         "fl-half",
         "rtf-odd-negative",
         "rtf-odd-zero",
-        "rtf-nan",
         "kec-some",
         "kraw-digest",
         "s2b-latin1",
@@ -17208,9 +17494,11 @@ endmodule
         "disproved",
         "{output}"
     );
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "random-and-uuid-results=rest",
     ] {
         assert!(
             readings.iter().any(|taken| taken == reading),
@@ -18183,7 +18471,16 @@ endmodule
     assert!(success, "{stdout}\n{stderr}");
     // Decided: reported, not warned of.
     assert!(!stderr.contains("took the reading"), "{stderr}");
-    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{stderr}");
+    // Beside it, the pair of the count of the end its rule wrote.
+    assert_eq!(
+        readings,
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
+            "mint-literal-out-of-range=residue"
+        ],
+        "{stderr}"
+    );
     assert!(!root.join("not-this.json").exists());
     // A strict halt fails the run and still writes the report, of no reading.
     let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
@@ -18203,9 +18500,10 @@ endmodule
 /// `<generatedCounter>` holds the counter initializer's value, start-counter's
 /// `initializer-value`. `kore-exec --start-readings` with exactly those readings runs from the
 /// pattern under them: a default-mode run records them, a strict run stops at the start, at
-/// open(start-counter), and a grant of the reading lets the strict run go on. Without the flag
-/// the pattern is as written, so nothing records the reading; a pair naming no parameter of the
-/// registry is refused before the run, naming it.
+/// open(start-counter), and a grant of the reading lets the strict run go on, to the end its rule
+/// wrote, where it halts unless t400's `one-value` is granted too ([`END_COUNT_HALT`]). Without
+/// the flag the pattern is as written, so nothing records the reading; a pair naming no
+/// parameter of the registry is refused before the run, naming it.
 /// START's program `0` as the configuration map holds `$PGM`'s value in a definition krust
 /// kompiled: the K sequence of the item, boxed (`#KConfigValue`), the form the `$PGM`
 /// initializer's projection `#unboxKConfigValue` is stated at, so `program_start` reduces it.
@@ -18282,36 +18580,54 @@ endmodule
         )
     };
     let with = ["--start-readings", start_readings.to_str().unwrap()];
-    let recorded = |readings: &[String]| {
-        readings.len() == 1 && readings[0].starts_with("start-counter=initializer-value")
-    };
+    // The end the rule wrote (its `<k>` cell, a kompiled constructor) is claimed by the pair of
+    // its count in a default run ([`FUNCTIONAL_AXIOM_READING`]); a strict run halts there
+    // ([`END_COUNT_HALT`]) unless t400's `one-value` is granted.
+    let pair_and_start = [
+        CONSTRUCTOR_ONE_VALUE_READING,
+        FUNCTIONAL_AXIOM_READING,
+        START_COUNTER_READING,
+    ];
     // Default: the run takes the start's reading and records it.
     let (success, stdout, stderr, readings) = run(&with);
     assert!(success, "{stdout}\n{stderr}");
     assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
-    assert!(recorded(&readings), "{readings:?}\n{stderr}");
+    assert_eq!(readings, pair_and_start, "{stderr}");
     // Strict: the run stops at the start, taking no reading, and prints no state.
     let strict = [&with[..], &["--strict-readings"]].concat();
     let (success, stdout, stderr, readings) = run(&strict);
     assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
     assert!(readings.is_empty(), "{readings:?}");
     assert!(stderr.contains("open(start-counter)"), "{stderr}");
-    // A grant of the reading runs the strict run on, recording it.
+    // A grant of the reading runs the strict run on, recording it, to the end, where it halts.
     let granted = [
         &strict[..],
         &["--reading", "kk:t439-kompiled-start#initializer-value"],
     ]
     .concat();
     let (success, stdout, stderr, readings) = run(&granted);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(stderr.contains(END_COUNT_HALT), "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Granted t400's `one-value` too, it claims the end.
+    let granted = [&granted[..], &ONE_VALUE_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&granted);
     assert!(success, "{stdout}\n{stderr}");
     assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
-    assert!(recorded(&readings), "{readings:?}\n{stderr}");
-    // Without the flag the pattern is as written: the run records no reading, in either mode.
-    for options in [&[][..], &["--strict-readings"][..]] {
-        let (success, stdout, stderr, readings) = run(options);
-        assert!(success, "{options:?}: {stdout}\n{stderr}");
-        assert!(readings.is_empty(), "{options:?}: {readings:?}");
-    }
+    assert_eq!(
+        readings,
+        [CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING],
+        "{stderr}"
+    );
+    // Without the flag the pattern is as written: the run records no reading of start-counter,
+    // in either mode; a default run records the pair at its end, and a strict one halts there.
+    let (success, stdout, stderr, readings) = run(&[]);
+    assert!(success, "{stdout}\n{stderr}");
+    assert_eq!(readings, pair_and_start[..2], "{stderr}");
+    let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(stderr.contains(END_COUNT_HALT), "{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
     // A pair naming no registry parameter is refused before the run, naming it.
     let (success, _, stderr, _) = run(&["--start-readings", unknown.to_str().unwrap()]);
     assert!(!success, "{stderr}");
@@ -18325,8 +18641,9 @@ endmodule
 /// kore-rpc's `execute` takes the readings a configured start rests on as `start-readings`, the
 /// configure step's `readings` passed along unchanged: a default-mode run records them on its
 /// result, a strict one stops at the start at open(start-counter), the same start without them
-/// runs as written and records none, and a pair naming no registry parameter is refused as
-/// invalid params before the run, naming it.
+/// runs as written and records none of them (a default run records the pair of the count of the
+/// end its rule wrote, and a strict one aborts there, open at the pair, [`END_COUNT_HALT`]), and a pair naming no registry parameter is refused as invalid params
+/// before the run, naming it.
 #[test]
 fn kore_rpc_executes_a_configured_start_under_the_readings_it_rests_on() {
     use std::{
@@ -18400,7 +18717,14 @@ endmodule
         serde_json::from_str::<serde_json::Value>(&response)
             .unwrap_or_else(|error| panic!("{error}: {response:?}"))
     };
-    let recorded = serde_json::Value::Array(configured.clone());
+    // The end the rule wrote (its `<k>` cell, a kompiled constructor) is claimed by the pair of
+    // its count in a default run ([`FUNCTIONAL_AXIOM_READING`]); a strict run halts there
+    // ([`END_COUNT_HALT`]).
+    let pair = [
+        serde_json::json!({ "parameter": "constructor-term-value-count", "reading": "one-value" }),
+        serde_json::json!({ "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }),
+    ];
+    let recorded = serde_json::Value::Array([&pair[..], &configured[..]].concat());
     // Default: the run takes the start's reading and records it.
     let response = execute(1, serde_json::json!({ "start-readings": configured }));
     assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
@@ -18416,15 +18740,30 @@ endmodule
         "{response:#}"
     );
     assert!(response["result"].get("readings").is_none(), "{response:#}");
-    // Without the field the state is as written: the run records no reading, in either mode.
-    for (id, extra) in [
-        (3, serde_json::json!({})),
-        (4, serde_json::json!({ "reading-mode": "strict" })),
-    ] {
-        let response = execute(id, extra);
-        assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
-        assert!(response["result"].get("readings").is_none(), "{response:#}");
-    }
+    // Without the field the state is as written: the run records no reading of start-counter, in
+    // either mode; a default run records the pair at its end, and a strict one halts there.
+    let response = execute(3, serde_json::json!({}));
+    assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
+    assert_eq!(
+        response["result"]["readings"],
+        serde_json::Value::Array(pair.to_vec()),
+        "{response:#}"
+    );
+    let response = execute(4, serde_json::json!({ "reading-mode": "strict" }));
+    assert_eq!(response["result"]["reason"], "aborted", "{response:#}");
+    assert!(
+        response["result"].get("open-point").is_none(),
+        "{response:#}"
+    );
+    assert_eq!(
+        response["result"]["open-points"],
+        serde_json::json!([
+            "functional-attribute-meaning",
+            "constructor-term-value-count"
+        ]),
+        "{response:#}"
+    );
+    assert!(response["result"].get("readings").is_none(), "{response:#}");
     // A pair naming no registry parameter is refused before the run, naming it.
     let response = execute(
         5,
@@ -18648,8 +18987,6 @@ endmodule
     }
 }
 
-/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
-/// child loads the compiled KORE instead of compiling the definition and its prelude.
 /// Functions hooked `MINT.integer` at `MInt{Foo}`, a machine-integer sort that names no width:
 /// a user function declared without `total` (`partial`), one declared `total` (`declared`), and
 /// the prelude's `Int2MInt`, which is `total` (`prelude`).
@@ -18668,12 +19005,16 @@ module WIDTHLESS
 endmodule
 "#;
 
-/// `MInt{Foo}` names no width, so the description of `MINT.integer` gives a conversion into it
-/// no value, and only a `total` declaration says that it has one. A step that writes the
-/// application of the function declared without `total` therefore has a successor in no model the
-/// definition is known to have, on a literal as on a variable, and no claim through it is
-/// proven; the same claims through a function declared `total` are proven, the value being some
-/// machine integer the definition does not determine.
+/// `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width). At
+/// the function declared `total` and the prelude's `Int2MInt` the functional axiom gives the
+/// conversion one value no sentence names, so the claims through them are proven, the value
+/// being some element the definition does not determine. At the function declared without
+/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes it (a8's ruling, 2026-11-30): the run takes the row
+/// random-and-uuid-results' `rest`, a value or none in each interpretation, so a step that writes
+/// it has a successor only in the models where it has one, on a literal as on a variable, and no
+/// claim through it is proven. Moved: it was withheld under KK-KRUST-L3-MINT-NO-WIDTH, with the
+/// same verdicts.
 #[test]
 fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
     let source = format!(
@@ -18707,6 +19048,8 @@ endmodule
     }
 }
 
+/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
+/// child loads the compiled KORE instead of compiling the definition and its prelude.
 fn compiled_modal_claim_fixture() -> (PathBuf, PathBuf) {
     let (root, definition, _) = modal_claim_fixture();
     let compiled = root.join("compiled");
@@ -20579,7 +20922,14 @@ fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> b
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
 /// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
-/// the reading `is-value` of `anywhere-production-value`, the one reading, which warns nothing.
+/// the reading `is-value` of `anywhere-production-value`; that no step applies at it, its first
+/// argument `b` a constructor where the rule's left side has a `seq` term, rests on the reading
+/// `congruence-apart` of kk:t818-kore-anywhere-apart (its scope (7): the anywhere symbol `seq`
+/// and the sort's constructors, under an anywhere equation with no requires built from them and
+/// variables). Both are their parameters' defaults, decided readings, which warn nothing. Moved:
+/// the run took `is-value` alone, while the frontend's `function{}()` beside
+/// `value-production{}()` put `seq` out of t818's scope as a function (cause: T396FIX, a8
+/// decision A, 2026-12-03: such a symbol is no function in t818's scope).
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -20597,8 +20947,17 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
             "{expression}: {stderr}"
         );
         assert!(
-            takes_only_the_anywhere_value_reading(&stderr, &readings),
-            "{expression}: {stderr} {readings:?}"
+            !stderr.lines().any(|line| line.starts_with("warning:")),
+            "{expression}: {stderr}"
+        );
+        assert_eq!(
+            readings,
+            [
+                ANYWHERE_VALUE_READING,
+                "kore-anywhere-apart=congruence-apart",
+                START_COUNTER_READING
+            ],
+            "{expression}: {stderr}"
         );
     }
 }
@@ -20786,7 +21145,12 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
         "REASSOC-GO2",
     );
     let output = bounded_krun(&unbound, "Stmt", "b ; c", &[]);
-    assert_halts_uninstantiated(&output, 0, Some("Rule-hVarX"));
+    assert_halts_undecided(
+        &output,
+        0,
+        Some("Lblgo{}(Rule-hVarX:SortStmt{})"),
+        "Lblseq{}(Lblb{}(), Lblc{}())",
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -27139,13 +27503,15 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // The run takes the reading at many steps; the report lists it once. The run also reads cell
     // terms as at most one element: their outermost constructor is a cell, which kk:t400's
     // reader's test selects with its F1 sentence written, so that rests on
-    // constructor-term-value-count's `one-value` (ruling a8 (1)) and the default run records it.
-    // No step asks `dotk`'s `functional-axiom`: no term read there has `kseq` or `dotk`
-    // outermost. It starts from the admitted start and records start-counter's reading too.
+    // constructor-term-value-count's `one-value` (ruling a8 (1)); a cell is written
+    // `functional{}()` too, so it rests on the pair, `one-value` or t397's `functional-axiom`,
+    // either sufficing (ruling a8, 2026-12-02), and the default run records both. It starts from
+    // the admitted start and records start-counter's reading too.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
             SET_CELL_READING,
             APPLIED_BLOCKS_READING,
             START_COUNTER_READING
@@ -27193,6 +27559,31 @@ const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-
 /// it rests on constructor-term-value-count's `one-value` (ruling a8 (1)).
 const CONSTRUCTOR_ONE_VALUE_READING: &str = "constructor-term-value-count=one-value";
 
+/// The readings report's row of functional-attribute-meaning's default reading
+/// (kk:t397-functional-attribute-alone's `functional-axiom`). A kompiled constructor is written
+/// `functional{}()` too, so a default run's end at a constructor term its rule wrote reads that
+/// term's at most one value by the pair, this row and [`CONSTRUCTOR_ONE_VALUE_READING`], either
+/// sufficing (ruling a8, 2026-12-02: the pair at every site asking t400's at-most part).
+const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-axiom";
+
+/// A strict krun's halt at an end its rule wrote, at a constructor term kk:t400-ctor-functional
+/// selects: the step is taken and the state kept, but the claim that it is reached rests on the
+/// term's count, which a strict run takes no reading of (ruling a8, 2026-12-02 ~09:20: the
+/// catalogue ends change, the answer form stays; the strict end at a rule-written, t400-selected
+/// constructor is the stop at constructor-term-value-count, end site C1). A kompiled constructor
+/// is written `functional{}()` too, so its at most one value holds under either of t400's
+/// `one-value` and t397's `functional-axiom` ([`FUNCTIONAL_AXIOM_READING`]): the strict stop is
+/// open at the pair together, and a grant of either reading claims the end (ruling a8,
+/// 2026-12-02: strict open {t397, t400} at a functional selected constructor, the pair at every
+/// site).
+const END_COUNT_HALT: &str = "is claimed reached only by reading each of \
+                              functional-attribute-meaning, constructor-term-value-count \
+                              together";
+
+/// krun's grant of t400's `one-value`: a strict run so granted reads it at an end its rule
+/// wrote, and claims the end, as a default run does.
+const ONE_VALUE_GRANT: [&str; 2] = ["--reading", "kk:t400-ctor-functional#one-value"];
+
 /// The readings report's row of start-counter's default reading (kk:t439-kompiled-start), which
 /// every default krun of a kompiled definition takes before its first step: its admitted start
 /// writes the `<generatedCounter>` content the counter cell's initializer equation states, one
@@ -27208,7 +27599,8 @@ const START_COUNTER_GRANT: [&str; 2] = ["--reading", "kk:t439-kompiled-start#ini
 /// krun's `--reading` grants a named reading in the vocabulary of krust-direct's named readings
 /// (`k_rust_backend::open_point::NamedReadings`). A strict run of a kompiled definition stops at
 /// its admitted start, at start-counter, taking no reading; granted start-counter's
-/// `initializer-value` it takes that reading there, records it, and runs to its end. An id that
+/// `initializer-value` it takes that reading there, records it, and runs to its end, which it
+/// claims once t400's `one-value` is granted too (the end its rule wrote asks the count). An id that
 /// names no registry row, one that is no reading of its row, an id not in the `kk:` form, and two
 /// readings of one row are each refused before the run, naming the problem.
 #[test]
@@ -27245,7 +27637,15 @@ fn krun_grants_named_readings_and_refuses_others() {
     };
     let (success, done, stderr, readings) = run(&[]);
     assert!(success && done.contains("done"), "{stderr}");
-    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    assert_eq!(
+        readings,
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
+            START_COUNTER_READING
+        ],
+        "{stderr}"
+    );
     // Strict and ungranted: the run stops at its start, taking no reading.
     let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
     assert!(!success && stdout.trim().is_empty(), "{stderr}");
@@ -27256,12 +27656,26 @@ fn krun_grants_named_readings_and_refuses_others() {
         "{stderr}"
     );
     assert!(readings.is_empty(), "{readings:?}");
-    // Strict and granted: the run takes the grant at its start, records it, and ends as the
-    // default run does.
+    // Strict and granted start-counter alone: the run takes the grant at its start, records it,
+    // steps to `done`, and halts at that end, its rule-written constructor's count ungranted
+    // ([`END_COUNT_HALT`]).
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
     let (success, stdout, stderr, readings) = run(&strict);
-    assert!(success && stdout == done, "{stderr}");
+    assert!(!success && stdout.trim().is_empty(), "{stderr}");
+    assert!(
+        stderr.contains("halted at depth 1") && stderr.contains(END_COUNT_HALT),
+        "{stderr}"
+    );
     assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Granted t400's `one-value` too: the run claims that end and ends as the default run does.
+    let strict = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&strict);
+    assert!(success && stdout == done, "{stderr}");
+    assert_eq!(
+        readings,
+        [CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING],
+        "{stderr}"
+    );
     assert!(!stderr.contains("took the reading"), "{stderr}");
     // Refused before the run, naming the problem.
     for (ids, problem) in [
@@ -27349,14 +27763,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
             );
             // The run's readings, the match's and its start's among them, are reported once per
             // point. The projection reads the end's elements and asks nothing; the run's steps
-            // ask `one-value` as `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
+            // ask the pair `one-value` and `functional-axiom` as
+            // `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
             // a strictness heating rule uses its `HOLE`, bound to an application of `+`, more
             // than once outside its left side, a repeated binding (ruling a8, which sites ask
-            // t400).
+            // t400; the pair, ruling a8 2026-12-02).
             assert_eq!(
                 readings,
                 [
                     CONSTRUCTOR_ONE_VALUE_READING,
+                    FUNCTIONAL_AXIOM_READING,
                     SET_CELL_READING,
                     START_COUNTER_READING
                 ],
@@ -27527,12 +27943,14 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
         // The run also reads cell terms as at most one element, whose outermost constructor is a
-        // cell selected with its F1 sentence written, which rests on `one-value` alone
-        // ([`CONSTRUCTOR_ONE_VALUE_READING`], ruling a8 (1)); the default run records it.
+        // cell selected with its F1 sentence written ([`CONSTRUCTOR_ONE_VALUE_READING`], ruling a8
+        // (1)) and written `functional{}()` too, so it rests on the pair, either sufficing
+        // ([`FUNCTIONAL_AXIOM_READING`]); the default run records both.
         assert_eq!(
             readings,
             [
                 CONSTRUCTOR_ONE_VALUE_READING,
+                FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
                 "hookless-token-literal=distinct-elements",
                 APPLIED_BLOCKS_READING,
@@ -27739,9 +28157,28 @@ fn krun_executes_float_fixture_to_pinned_kore_results() {
             "float-sqrt.float",
             scalar_result("Float", "2.00000000e+00p24x8"),
         ),
+        // minFloat(-0.0, 0.0), the format's two zeros: the text gives the value 0 and names
+        // neither zero (kk:t814-float-max-min-zero (4), no reading), so the application is a
+        // datum no sentence names and is left unevaluated.
         (
             "float-min-zero.float",
-            scalar_result("Float", "-0e+00p24x8"),
+            concat!(
+                "Lbl'-LT-'generatedTop'-GT-'{}(\n",
+                "  Lbl'-LT-'k'-GT-'{}(\n",
+                "    kseq{}(\n",
+                "      inj{SortFloat{}, SortKItem{}}(\n",
+                "        LblFloatMin'LParUndsCommUndsRParUnds'FLOAT-EXECUTION'Unds'Float'Unds'Float'Unds'Float{}(\n",
+                "          \\dv{SortFloat{}}(\"-0e+00p24x8\"),\n",
+                "          \\dv{SortFloat{}}(\"0e+00p24x8\")\n",
+                "        )\n",
+                "      ),\n",
+                "      dotk{}()\n",
+                "    )\n",
+                "  ),\n",
+                "  Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n",
+                ")\n",
+            )
+            .to_owned(),
         ),
         ("float-nan-eq.float", scalar_result("Bool", "false")),
         ("float2int-tie.float", scalar_result("Int", "12")),
@@ -29361,7 +29798,9 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
     };
     let program: &[&str] = &["--sort", "Pgm", "--expression", "kw(abc)"];
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // Granted t400's `one-value` too: the end the rule wrote, its `<k>` cell, rests on it, and
+    // a strict run not granted it halts there ([`END_COUNT_HALT`]).
+    let granted = [&strict[..], &GRANT[..], &ONE_VALUE_GRANT[..]].concat();
     for definition in [&compiled, &configured] {
         // The configured definition declares no `$PGM`, so krun reads no program; its command
         // line still names a sort.
@@ -29462,7 +29901,11 @@ fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // A strict run that reaches the end, the `<k>` cell a rule wrote, is granted t400's
+    // `one-value` too, the reading that end rests on; not granted it, it halts there
+    // ([`END_COUNT_HALT`]).
+    let claiming = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let granted = [&claiming[..], &GRANT[..]].concat();
     for definition in [&compiled, &configured] {
         // The configured definition declares no `$PGM`, so krun reads no program; its command
         // line still names a sort.
@@ -29498,7 +29941,7 @@ fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
         );
     }
     let control: &[&str] = &["--sort", "KItem", "--expression", "done()"];
-    let (success, text, readings) = run(&compiled, control, &strict);
+    let (success, text, readings) = run(&compiled, control, &claiming);
     assert!(success && text.contains("dotk{}()"), "{text}");
     assert!(
         !readings.iter().any(|row| row == ROW),
@@ -29558,7 +30001,11 @@ fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // A strict run that reaches an end a rule wrote (`done()` in its `<k>` cell) is granted
+    // t400's `one-value` too, the reading that end rests on; not granted it, it halts there
+    // ([`END_COUNT_HALT`]).
+    let claiming = [&strict[..], &ONE_VALUE_GRANT[..]].concat();
+    let granted = [&claiming[..], &GRANT[..]].concat();
     let resting: [&[&str]; 3] = [
         &["--expression", "lit()"],
         &["--expression", "done()", "--pattern", "<k> lit() </k>"],
@@ -29605,7 +30052,7 @@ fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program
         ],
     ];
     for arguments in controls {
-        let (success, text, readings) = run(arguments, &strict);
+        let (success, text, readings) = run(arguments, &claiming);
         assert!(success, "{arguments:?}: {text}");
         assert!(
             !readings.iter().any(|row| row == ROW),
@@ -29689,7 +30136,10 @@ fn krun_takes_the_literal_reading_a_programs_own_parse_took() {
         (output.status.success(), text, readings)
     };
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
-    let granted = [&strict[..], &GRANT[..]].concat();
+    // Granted t400's `one-value` too: the end the rule wrote, `done()` in its `<k>` cell, rests on
+    // it, and a strict run not granted it halts there ([`END_COUNT_HALT`]). The control takes no
+    // step, so its end is its start, which no rule wrote.
+    let granted = [&strict[..], &GRANT[..], &ONE_VALUE_GRANT[..]].concat();
     let resting: [&[&str]; 2] = [
         &["--expression", "kw(abc)", "-c", "V=name(cab)"],
         &["--expression", "name(cab)", "-c", "V=kw(abc)"],
@@ -32591,7 +33041,8 @@ endmodule []
 /// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
 /// each beside a rule of the same priority whose result always has a value. (a) At the library
 /// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
-/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading of its own. (b) At
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes reading no hook-at-declared-sort
+/// (the strict run granted `one-value` for the end its rule wrote, at which it halts otherwise). (b) At
 /// the cell collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not
 /// the library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
 /// operation there is the open point hook-at-declared-sort. Default mode takes its default
@@ -32605,7 +33056,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
 {
     let definition = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell/def.k");
-    let run = |program: &str, strict: bool| {
+    let run_with = |program: &str, strict: bool, extra: &[&str]| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
         command
             .args([
@@ -32622,6 +33073,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         if strict {
             command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
+        command.args(extra);
         let (output, readings) = output_with_readings(&mut command);
         (
             output.status.success(),
@@ -32630,25 +33082,54 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
             readings,
         )
     };
+    let run = |program: &str, strict: bool| run_with(program, strict, &[]);
     // The configurations `doneA` and `doneB` start from: each with the collection empty.
     let (_, done_a, _, _) = run("doneA", true);
     let (_, done_b, _, _) = run("doneB", true);
-    for strict in [false, true] {
-        let (success, stdout, stderr, readings) = run("a(SetItem(1))", strict);
+    // (a) reads no hook-at-declared-sort. Its end, the `doneA` its rule wrote, is claimed by the
+    // pair of that constructor term's count in a default run, and by `one-value` in a strict run
+    // granted it ([`ONE_VALUE_GRANT`]); a strict run not granted it halts there
+    // ([`END_COUNT_HALT`]).
+    for (strict, extra, recorded) in [
+        (
+            false,
+            &[][..],
+            &[
+                CONSTRUCTOR_ONE_VALUE_READING,
+                FUNCTIONAL_AXIOM_READING,
+                START_COUNTER_READING,
+            ][..],
+        ),
+        (
+            true,
+            &ONE_VALUE_GRANT[..],
+            &[CONSTRUCTOR_ONE_VALUE_READING, START_COUNTER_READING][..],
+        ),
+    ] {
+        let (success, stdout, stderr, readings) = run_with("a(SetItem(1))", strict, extra);
         assert!(success && stdout == done_a, "{stderr}");
         assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
-        assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+        assert_eq!(readings, recorded, "{stderr}");
     }
+    let (success, stdout, stderr, readings) = run("a(SetItem(1))", true);
+    assert!(!success && stdout.is_empty(), "{stderr}");
+    assert!(
+        stderr.contains(END_COUNT_HALT) && !stderr.contains("hook-at-declared-sort"),
+        "{stderr}"
+    );
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
     // The join decides that the two `<x> 1 </x>` instances are one element, an identity of
     // cell terms whose outermost constructor kk:t400's reader's test selects: it rests on
-    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), and the
-    // default run records it.
+    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), or, the cell
+    // being written `functional{}()` too, on the pair (ruling a8, 2026-12-02), and the default
+    // run records both.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
             "hook-at-declared-sort=hook-carries",
             START_COUNTER_READING
         ],
@@ -32665,4 +33146,500 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         ),
         "{stderr}"
     );
+}
+
+/// Assert that a run was refused at the whole text (`k_rust::whole_text`): the refusal's status
+/// (`UNDECIDED_TEXT_EXIT`), no final on standard output, and an error naming `ticket` and a
+/// sentence of `form`.
+fn assert_whole_text_refusal(
+    (status, stdout, stderr): &(Option<i32>, String, String),
+    ticket: &str,
+    form: &str,
+    context: &str,
+) {
+    assert_eq!(
+        *status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{context}: {stdout}{stderr}"
+    );
+    assert!(stdout.is_empty(), "{context}: {stdout}");
+    let error = stderr
+        .lines()
+        .find(|line| line.starts_with("error: undecided text: "))
+        .unwrap_or_else(|| panic!("{context}: no whole-text refusal in {stderr}"));
+    assert!(
+        error.contains(ticket) && error.ends_with(&format!(" ({form})")),
+        "{context}: {error}"
+    );
+}
+
+/// The directory of the native control `name`.
+fn native_control(name: &str) -> PathBuf {
+    std::env::var_os("KRS_KORE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore"))
+        .join("native/controls")
+        .join(name)
+}
+
+/// `krust ARGS`: its status, standard output and standard error.
+fn krust_command(args: &[&std::ffi::OsStr]) -> (Option<i32>, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+/// `kore-exec` (with and without `--search-final`) of `definition`'s module `module` from
+/// `start`.
+fn kore_exec_files(
+    definition: &Path,
+    module: &str,
+    start: &Path,
+    search: bool,
+) -> (Option<i32>, String, String) {
+    let mut args = vec![
+        "kore-exec".as_ref(),
+        definition.as_os_str(),
+        "--module".as_ref(),
+        module.as_ref(),
+        "--pattern".as_ref(),
+        start.as_os_str(),
+    ];
+    if search {
+        args.push("--search-final".as_ref());
+    }
+    krust_command(&args)
+}
+
+/// `kore-exec` (with and without `--search-final`) of the native control `name`'s text and
+/// start, over its module.
+fn whole_text_kore_exec(name: &str, search: bool) -> (Option<i32>, String, String) {
+    let directory = native_control(name);
+    kore_exec_files(
+        &directory.join(format!("{name}.kore")),
+        &name.to_uppercase(),
+        &directory.join("start.kore"),
+        search,
+    )
+}
+
+/// c1840's text with only its sentence's right side changed from `B` to `h(B)`, `h` a function
+/// at `B` the text declares with no sentence: or(B, true) = h(B) is false of the hook only where
+/// `h(B)` is not true, which nothing states, so krust does not decide it (the hook-not-joined
+/// form), where c1840's sentence is decided false. Its start is `go`.
+const UNDECIDED_HOOK_TEXT: &str = r#"[]
+module UNDECIDED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblh{}(SortB{}) : SortB{} [function{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (Lblh{}(VarB:SortB{}), \top{SortB{}}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []
+"#;
+
+/// [`UNDECIDED_HOOK_TEXT`] and the pattern `go` written in a new fixture directory: its root, the
+/// text and the start.
+fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
+    let (root, _) = fixture();
+    let text = root.join("undecided.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, UNDECIDED_HOOK_TEXT).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    (root, text, start)
+}
+
+/// A sentence of the text's own that krust decides false of every model leaves the text no model
+/// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
+/// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
+/// search, answers no model, naming the sentence and its entry, whatever the run applies. One
+/// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
+/// = b), which no rule applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence
+/// beside symbols written apart from every generator. The contrast c1841 differs from c4053's
+/// sibling c1840 only in the sentence being true of the hook (or(b, true) = true), which the pair
+/// check joins: its finals are printed.
+#[test]
+fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
+    for search in [false, true] {
+        for (name, entry, form) in [
+            (
+                "c4053-audit4-t340-bool-eq-false-unapplied",
+                "kk:t340-hook-eq-values",
+                "(hook-not-joined), false ",
+            ),
+            (
+                "c1619-hookeqc-t34-list-unit-false-kept",
+                "kk:t340-hook-eq-values",
+                "(collection-law), false ",
+            ),
+            (
+                "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+                "kk:t192-sort-no-constructor",
+                "(nojunk-apart), false ",
+            ),
+        ] {
+            let output = whole_text_kore_exec(name, search);
+            assert_no_model(
+                &output,
+                &[
+                    "the text states a sentence of its own that is false of every model",
+                    form,
+                    &format!("no model ({entry})"),
+                ],
+                &format!("{name}, search {search}"),
+            );
+            assert!(!output.2.contains("undecided text"), "{name}: {}", output.2);
+        }
+        let (status, stdout, stderr) =
+            whole_text_kore_exec("c1841-hookeqb-t193-bool-eq-true", search);
+        assert_eq!(status, Some(0), "c1841, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty()
+                && !stderr.contains("undecided text")
+                && !stderr.contains("no model"),
+            "c1841, search {search}: {stdout}{stderr}"
+        );
+    }
+}
+
+/// A sentence of the text's own that could leave it no model and that krust does not decide
+/// (k-rust-a8's rule of 2026-12-02): `kore-exec`, run or search, refuses at the text, whatever
+/// the run applies, rather than print finals the sentence may deny. The text differs from
+/// c1840's, which answers no model, only in the sentence not being decided false
+/// ([`UNDECIDED_HOOK_TEXT`]).
+#[test]
+fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+    let (root, text, start) = undecided_hook_files();
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&text, "UNDECIDED", &start, search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            &format!("h(B), search {search}"),
+        );
+        assert_no_model(
+            &whole_text_kore_exec("c1840-hookeqb-t340-bool-eq-false", search),
+            &["(hook-not-joined), false "],
+            &format!("c1840, search {search}"),
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `kore-implies`, `kore-get-model` and `kore-simplify` of the text `text` (module `module`),
+/// their patterns written under `root`, with `consequent` the term `go` is checked to imply and
+/// the predicate `go = go`: the `invalid` implication of `go` to `consequent`, the valid one of
+/// `go` to `go`, the `Sat` model and the simplification of `go`, in that order.
+fn whole_text_claims(
+    root: &Path,
+    text: &Path,
+    module: &str,
+    consequent: &str,
+) -> [(Option<i32>, String, String); 4] {
+    let directory = root.join(format!("claims-{module}"));
+    fs::create_dir_all(&directory).unwrap();
+    let go = directory.join("go.kore");
+    let other = directory.join("consequent.kore");
+    let predicate = directory.join("predicate.kore");
+    fs::write(&go, "Lblgo{}()\n").unwrap();
+    fs::write(&other, consequent).unwrap();
+    fs::write(
+        &predicate,
+        "\\equals{SortS{}, SortS{}}(Lblgo{}(), Lblgo{}())\n",
+    )
+    .unwrap();
+    let implies = |right: &Path| {
+        krust_command(&[
+            "kore-implies".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--antecedent".as_ref(),
+            go.as_os_str(),
+            "--consequent".as_ref(),
+            right.as_os_str(),
+        ])
+    };
+    let outputs = [
+        implies(&other),
+        implies(&go),
+        krust_command(&[
+            "kore-get-model".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--pattern".as_ref(),
+            predicate.as_os_str(),
+        ]),
+        krust_command(&[
+            "kore-simplify".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            module.as_ref(),
+            "--pattern".as_ref(),
+            go.as_os_str(),
+        ]),
+    ];
+    fs::remove_dir_all(directory).unwrap();
+    outputs
+}
+
+/// An `invalid` implication claims a countermodel and a `Sat` answer a model of the predicate,
+/// each a model of the text: over c1840's text, whose hook sentence is decided false of every
+/// model (kk:t340-hook-eq-values), `kore-implies` and `kore-get-model` answer no model; over
+/// [`UNDECIDED_HOOK_TEXT`], which differs only in the sentence not being decided, they refuse at
+/// the text. A valid implication holds in every model, vacuously where there is none, and a
+/// simplification states an equality of every model, so both stand over either text. The
+/// contrast c1841, whose sentence is true of the hook, answers `invalid` and `Sat`.
+#[test]
+fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
+    let (root, undecided, _) = undecided_hook_files();
+    let decided = native_control("c1840-hookeqb-t340-bool-eq-false")
+        .join("c1840-hookeqb-t340-bool-eq-false.kore");
+    let one_item = "Lblc{}(\\dv{SortB{}}(\"true\"))\n";
+    let [invalid, valid, sat, simplified] = whole_text_claims(
+        &root,
+        &decided,
+        "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
+        one_item,
+    );
+    for (output, context) in [(&invalid, "c1840 invalid"), (&sat, "c1840 sat")] {
+        assert_no_model(
+            output,
+            &[
+                "(hook-not-joined), false ",
+                "no model (kk:t340-hook-eq-values)",
+            ],
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "c1840 valid"), (&simplified, "c1840 simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
+    }
+    assert!(valid.1.contains("\"valid\""), "{}", valid.1);
+    let [invalid, valid, sat, simplified] =
+        whole_text_claims(&root, &undecided, "UNDECIDED", one_item);
+    for (output, context) in [(&invalid, "h(B) invalid"), (&sat, "h(B) sat")] {
+        assert_whole_text_refusal(
+            output,
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "h(B) valid"), (&simplified, "h(B) simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
+    }
+    let contrast = native_control("c1841-hookeqb-t193-bool-eq-true")
+        .join("c1841-hookeqb-t193-bool-eq-true.kore");
+    let [invalid, _, sat, _] = whole_text_claims(
+        &root,
+        &contrast,
+        "C1841-HOOKEQB-T193-BOOL-EQ-TRUE",
+        "Lblc{}(\\dv{SortB{}}(\"true\"), \\dv{SortB{}}(\"true\"))\n",
+    );
+    assert!(
+        invalid.0 == Some(0) && invalid.1.contains("\"invalid\""),
+        "c1841 invalid: {}{}",
+        invalid.1,
+        invalid.2
+    );
+    assert!(
+        sat.0 == Some(0) && sat.1.contains("\"Sat\""),
+        "c1841 sat: {}{}",
+        sat.1,
+        sat.2
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// [`NO_MODEL`]'s `go` with a sentence of the text's own at the hooked `_orBool_`, `[or-own]`:
+/// `B orBool true => B`, false of the hook at `false orBool true` (where the hook gives `true`);
+/// `B orBool true => h(B)`, `h` a function no sentence defines, false of the hook only where
+/// `h(B)` is not true, which nothing states; or `B orBool true => true`, true of it. No rule
+/// applies `orBool`. The spec module claims that `go(5)` reaches `yes`, which it does, and that
+/// it reaches `no`, which its `yes` refutes.
+fn whole_text_hook_source(right: &str) -> String {
+    format!(
+        r#"
+module WHOLETEXT
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(Int) | "yes" | "no"
+  syntax Int ::= tDiv(Int) [function, total]
+  syntax Bool ::= h(Bool) [function]
+  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
+  rule [go-no]: <k> go(_) => no </k> [owise]
+  rule [or-own]: B:Bool orBool true => {right}
+endmodule
+
+module WHOLETEXT-SPEC
+  imports WHOLETEXT
+  claim [reaches-yes]: <k> go(5) => yes </k>
+  claim [reaches-no]: <k> go(5) => no </k>
+endmodule
+"#
+    )
+}
+
+/// `kprove` of [`whole_text_hook_source`]'s spec module in `definition`.
+fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
+    krust_command(&[
+        "kprove".as_ref(),
+        definition.as_os_str(),
+        "--main-module".as_ref(),
+        "WHOLETEXT-SPEC".as_ref(),
+        "--definition-module".as_ref(),
+        "WHOLETEXT".as_ref(),
+    ])
+}
+
+/// The krun route of the whole text. With `[or-own]` false of the hook, a sentence krust decides
+/// false of every model (kk:t340-hook-eq-values), `krun go(5)`, run or search, answers no model
+/// naming it and its entry, though no step applies `orBool`: the sentence bears on every model.
+/// With `[or-own]` a sentence krust does not decide, `go(5)` refuses at the text
+/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(0)` rests
+/// on the contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no
+/// model under every reading of the sentence. Beside the sentence decided false, `go(0)` names
+/// both. The contrast, `[or-own]` true of the hook, differs only in the sentence: `go(5)` prints
+/// `yes`.
+#[test]
+fn krun_answers_the_whole_text_no_model_before_its_refusal() {
+    let (root, definition) = fixture();
+    let compile = |right: &str, directory: &str| {
+        let compiled = root.join(directory);
+        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        kcompile_for_krun(
+            &definition,
+            &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
+            &compiled,
+        );
+        compiled
+    };
+    let decided = compile("B", "decided");
+    let undecided = compile("h(B)", "undecided");
+    let contrast = compile("true", "contrast");
+    let sentence = "(hook-not-joined), false ";
+    let entry = "no model (kk:t340-hook-eq-values)";
+    let total = "the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int";
+    for search in [false, true] {
+        let output = no_model_krun(&decided, "go(5)", search);
+        assert_no_model(
+            &output,
+            &[sentence, entry],
+            &format!("go(5) beside a false hook sentence, search {search}"),
+        );
+        assert!(!output.2.contains(total), "{}", output.2);
+        assert_no_model(
+            &no_model_krun(&decided, "go(0)", search),
+            &[sentence, entry, total],
+            &format!("go(0) beside a false hook sentence, search {search}"),
+        );
+        assert_whole_text_refusal(
+            &no_model_krun(&undecided, "go(5)", search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-not-joined",
+            &format!("go(5) beside an undecided hook sentence, search {search}"),
+        );
+        let output = no_model_krun(&undecided, "go(0)", search);
+        assert_no_model(
+            &output,
+            &[total],
+            &format!("go(0) beside an undecided hook sentence, search {search}"),
+        );
+        assert!(!output.2.contains(sentence), "{}", output.2);
+        let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
+        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
+                && !stderr.contains("undecided text")
+                && !stderr.contains("no model"),
+            "go(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A disproved claim claims a counterexample, an instance reaching a state outside its
+/// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
+/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(5)` reaches `no` no
+/// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
+/// it refuses that claim at the text, with the refusal's status. The claim that `go(5)` reaches
+/// `yes` is proven over both: it holds in every model, vacuously where there is none. The
+/// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
+#[test]
+fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
+    let (root, definition) = fixture();
+    let run = |right: &str| {
+        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        whole_text_kprove(&definition)
+    };
+    // A claim's line names it by its label, which may carry its module's name.
+    let claim = |stdout: &str, label: &str| {
+        stdout
+            .lines()
+            .filter(|line| line.starts_with("claim "))
+            .find_map(|line| line.split_once(&format!("{label}: ")))
+            .map(|(_, verdict)| verdict.to_owned())
+            .unwrap_or_else(|| panic!("no claim {label} in {stdout}"))
+    };
+    let (status, stdout, stderr) = run("B");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    let answer = claim(&stdout, "reaches-no");
+    assert!(
+        answer.starts_with("no model: the text states a sentence of its own")
+            && answer.contains("KK-KRUST-L3-NO-MODEL")
+            && answer.contains("no model (kk:t340-hook-eq-values)"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("Lblno'Unds'WHOLETEXT"), "{stdout}");
+    let (status, stdout, stderr) = run("h(B)");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    let answer = claim(&stdout, "reaches-no");
+    assert!(
+        answer.starts_with("undecided text: ")
+            && answer.contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+            && answer.ends_with(" (hook-not-joined)"),
+        "{stdout}"
+    );
+    let (status, stdout, stderr) = run("true");
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        claim(&stdout, "reaches-yes").starts_with("proven"),
+        "{stdout}"
+    );
+    assert!(
+        claim(&stdout, "reaches-no").starts_with("disproved"),
+        "{stdout}"
+    );
+    fs::remove_dir_all(root).unwrap();
 }

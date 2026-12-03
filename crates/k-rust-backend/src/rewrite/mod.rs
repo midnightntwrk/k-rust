@@ -31,12 +31,14 @@ pub(crate) use apply::reads_hookless_literal;
 use apply::{
     BooleanSplit, EqualitySplit, MapNotInKeysSplit, PartialRuleMatch, RuleAttempt, apply_rule,
 };
+#[cfg(test)]
+pub(crate) use execute::PHASE_RAISES;
 use execute::execute_using;
 pub(crate) use execute::{
     SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
-    UndefinedPart, decide_undefined_step, entry_undefined_part, note_undefined_result,
-    sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
-    successor_undefinedness,
+    UndefinedPart, conjoins_bottom, decide_undefined_step, entry_undefined_part,
+    note_undefined_result, polled_phase, sibling_undefined_parts, simplify_leaf_pattern,
+    simplify_result_pattern_holding, successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
@@ -70,6 +72,9 @@ pub use state_match::{
 };
 #[cfg(test)]
 pub(crate) use step::rewrite_step_all_first_group_for_tests;
+pub(crate) use step::{
+    OwedCount, WrittenSuccessor, ask_owed_count, carry_owed_count, written_successor,
+};
 use step::{rewrite_step_all, rewrite_step_any};
 pub use stop_condition::{
     Arrival as StopArrival, Candidate as SuccessorCandidate, InProcess, StopCondition,
@@ -234,9 +239,17 @@ pub struct AppliedRule {
     pub(crate) instance_head: Option<crate::term::Name>,
     /// What fixes the count of the applications the rule's right side as written makes of
     /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
-    /// `None` where it makes none: the step asks it once its answer is settled
-    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    /// `None` where it makes none: the run carries it to the end or the single successor that
+    /// rests on it (`step::introduced_count`). `Debug` leaves it out: it is read of the rule
+    /// alone.
     pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// What fixes the count of the constructors in the bindings of variables the rule's right
+    /// side writes more than once and no predicate of it uses
+    /// (`matching::repeated_binding_count`), `None` where there are none: the built term holds
+    /// each successor in every reading, and the run carries the count to the claims that rest
+    /// on it, as it carries `written_count`. `Debug` leaves it out: it is read of the
+    /// `substitution`.
+    pub(crate) repeated_count: Option<crate::term::WrittenSelectedCount>,
     /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
     /// count only of the applications its successor holds that the match did not bind
     /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.
@@ -639,6 +652,23 @@ pub enum RewriteResult {
     },
 }
 
+/// Where a strict run's stop at an open point stands ([`IndeterminateReason::OpenPoint::at`];
+/// ruling a8, 2026-12-02, T400-END (C)).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+pub enum OpenPointAt {
+    /// At a step: the step's successors depend on the point, so it gives none. Every stop in a
+    /// rule's attempt, and the ask a step makes of the count its one successor owes before the
+    /// step is taken (`execute`'s single-successor ask under `StopAtBranch` or a stop rule).
+    #[default]
+    Step,
+    /// At an end: the state is reached by its path and reported (a final or bound leaf, a
+    /// terminal, cut-point or branch leaf, a probe's leaf or the mark of its latch, a search's
+    /// result, bound entry or witness), and the claim that each element of its pattern is a
+    /// reached state rests on the count its path owes (`step::ask_owed_count`). Nothing after the state is withheld by the stop: the end is
+    /// where the path stops anyway, and only the claim about the state is open.
+    End,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IndeterminateReason {
     /// A preprocessing symbol survived into an executable backend term.
@@ -676,9 +706,13 @@ pub enum IndeterminateReason {
     /// hold answers `mint-literal-out-of-range` (`crate::literal`). `points` is the set the stop
     /// is open at: one point, or several where the answer parts only if every one of them takes
     /// another reading (`open_point::answer_either`).
+    ///
+    /// `at` tells where the stop stands ([`OpenPointAt`]): at a step, which then gives no
+    /// successors, or at an end, whose state's claim to be reached rests on the points.
     OpenPoint {
         rule_id: String,
         points: crate::open_point::OpenPoints,
+        at: OpenPointAt,
     },
     /// The rule's match needs a fact of a symbol that no sentence of the definition states
     /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
@@ -1065,16 +1099,44 @@ pub enum HaltReason {
         /// `total` symbol reduced an application of it to bottom.
         contradicted_total: Option<Box<ContradictedTotal>>,
     },
+    /// The step branches where the request stops at branches (`ExecutionBranchMode::StopAtBranch`):
+    /// the leaf is the state at the branch point, with the step's candidates in `branches` and
+    /// its undecided remainder in `remainder`. The leaf reports that state as reached, each
+    /// element of its pattern claimed a reached state, which rests on the count the path to it
+    /// owes (`step::ask_owed_count`), so it is an end. `open` is the open point a strict run
+    /// stopped that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the
+    /// request asked for, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes
+    /// nothing or a reading answered it. The remainder is boxed: it is the variant's bulk, and
+    /// every other halt reason would otherwise be as large.
     Branch {
         branches: Vec<AppliedRule>,
-        remainder: Option<RemainderBranch>,
+        remainder: Option<Box<RemainderBranch>>,
+        open: Option<IndeterminateReason>,
     },
+    /// The path arrived at a cut-point rule the request selected: the leaf is the state the rule
+    /// applies to, where the user asked the path to stop, with the rule's proposed successor in
+    /// `next_states`. It is the user's stop whatever the state's claim rests on. The leaf
+    /// reports that state as reached: each element of its pattern is claimed a reached state,
+    /// which rests on the count the path to it owes (`step::ask_owed_count`), so it is an end.
+    /// `open` is the open point a strict run stopped that claim at, as for
+    /// [`Self::TerminalRule`]: the leaf is still the state the user's stop made, carrying the
+    /// point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a reading answered
+    /// it.
     CutPointRule {
         rule: String,
         next_states: Vec<AppliedRule>,
+        open: Option<IndeterminateReason>,
     },
+    /// The path arrived at a terminal rule the request selected: the leaf is the normalized
+    /// successor of the rule's step, where the user asked the path to stop. It is the user's stop
+    /// whatever the state's claim rests on. `open` is the open point a strict run stopped that
+    /// claim at (each element of the state's pattern is a reached state, which rests on the count
+    /// the path owes: `step::ask_owed_count`), as for [`Self::DepthBound`]: the leaf is still the
+    /// state the user's stop made, carrying the point (ruling a8, 2026-12-02). `None` where the
+    /// claim owes nothing or a reading answered it.
     TerminalRule {
         rule: String,
+        open: Option<IndeterminateReason>,
     },
     /// The path's arrival at a stop of `rule` where the stop condition was left undecided
     /// (`stop_condition`, [`StopDecision::Undecided`]): continuing would run past a possible
@@ -1093,32 +1155,53 @@ pub enum HaltReason {
     /// to an earlier state (`probe`, "Cycles", [`Probe::cycled`]), `rule` is the rule whose step
     /// reached the state, by its label or else its `UNIQUE_ID`, `side` is after, and the leaf is
     /// that state. It is no end of the system, only a request with a probe has it, and it is never
-    /// merged with another leaf.
+    /// merged with another leaf. It is an end of the run all the same: the leaf reports its state
+    /// as reached, each element of its pattern claimed a reached state, which rests on the count
+    /// the path to it owes (`step::ask_owed_count`). `open` is the open point a strict run stopped
+    /// that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the probe's answer
+    /// made, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a
+    /// reading answered it.
     ProbeDifference {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
     /// An in-process probe answered that it needs nothing more of the path at a point of `rule`
     /// on `side` (`probe`, [`ProbeDecision::Done`]): the path ended there. The leaf is the
     /// point's observed state, or the state of a return, as for [`Self::ProbeDifference`]. It is
     /// no end of the system, only a request with a probe has it, and it is never merged with
-    /// another leaf.
+    /// another leaf. Its state's claim, and `open`, are as for [`Self::ProbeDifference`].
     ProbeDone {
         rule: String,
         side: StopSide,
+        open: Option<IndeterminateReason>,
     },
     /// The halt of a mark (`probe`, [`ProbeDecision::Latch`], [`ProbeMark`]): an in-process probe
     /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.
     /// The mark's leaf is the leaf a [`ProbeDecision::Differs`] answer would have made there,
     /// with this halt in place of [`Self::ProbeDifference`]. It is never a leaf of the run: only
-    /// a mark has it ([`ExecutionResult::marks`]).
+    /// a mark has it ([`ExecutionResult::marks`]). The mark reports its state as reached, as that
+    /// leaf does, so it is an end site of the claim that each element of its pattern is a reached
+    /// state (ruling T400-END (C): a probe's Latch is an end site, a8 2026-12-03): `open` is the
+    /// open point a strict run stopped that claim at, as for [`Self::ProbeDifference`], while the
+    /// path goes on. `None` where the claim owes nothing or a reading answered it.
     ProbeMark {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
-    DepthBound,
+    /// The path reached the depth bound the request asked for: the leaf is the state there, not
+    /// stepped. It is the user's limit whatever the state's claim rests on. `open` is the open
+    /// point a strict run stopped that claim at (each element of the state's pattern is a reached
+    /// state, which rests on the count the path owes: `step::ask_owed_count`), taking no reading
+    /// of it: the state is still the one the bound stopped at, and the leaf carries the point so
+    /// that a reader of the state learns its claim is open there. `None` where the claim owes
+    /// nothing or a reading answered it.
+    DepthBound {
+        open: Option<IndeterminateReason>,
+    },
     BreadthBound,
     /// The request's `ExecutionOptions::max_work` was reached before this state was visited: the
     /// leaf's pattern is the state where exploration stopped, as it was taken from the worklist,
@@ -1517,11 +1600,134 @@ pub(crate) enum InitialDefinedness {
 /// instance on which a `requires` is undefined is a configuration all the same, and stays stuck
 /// where no rule applies to it. A failed simplification states the obligations as `⌈t⌉` gives
 /// them, which denote the same instances.
+///
+/// A point the run's scope stopped at in this work without raising it (an apartness of two keys
+/// the walk did not take, so it stated their disequality; a simplification that left an
+/// obligation undecided) is polled here ([`crate::open_point::polled`]): whether the start is
+/// defined, and where, may differ between the parameter's readings, so the start stops there
+/// (the `open(<parameter>)` halt, [`InitialDefinedness::Unsupported`] with
+/// [`crate::simplify::SimplificationError::OpenPoint`] at the start's term), except where the
+/// obligations are refuted, which holds in every reading. A raised open point is named as it was.
 pub(crate) fn initial_definedness(
     definition: &BackendDefinition,
     pattern: &Pattern,
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
+) -> Stoppable<InitialDefinedness> {
+    let (definedness, stopped) = crate::open_point::polled(
+        || initial_definedness_unpolled(definition, pattern, options, solver, None),
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    Ok(match (definedness?, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => raised,
+        (_, Some(point)) => {
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                points: point,
+                term: pattern.term.clone(),
+            })
+        }
+        (definedness, None) => definedness,
+    })
+}
+
+/// [`initial_definedness`] for a caller that may withdraw a stop of the start's definedness at
+/// the run's end (`search`'s deferred start stops): the definedness, with the point its work
+/// stopped at where the caller may run on and decide at the end whether any result rests on it.
+///
+/// The decision only refutes: where it is not refuted, the start is run on the instances where
+/// its obligations hold, and an instance where they fail denotes no configuration, in every
+/// reading. So a stop is deferrable where the verdict is [`InitialDefinedness::Where`]: its
+/// obligations, decided in work that read the stop as an undecided outcome, denote the start's
+/// definedness in every reading.
+///
+/// Where the obligations' own simplification raised a point (c425's `\ceil` of `f()`, a8's
+/// ruling of 2026-12-02 for the start's step), the obligations it left are not decided, and
+/// carried into the start's step as its restriction they would be asked again there. They are
+/// given apart instead (the third value), with the point and an empty restriction
+/// (`InitialDefinedness::Where` of none): the start's step leaves them unasked, so none of its
+/// choices (its matches, which rule applies, the rules' conditions) takes them as knowledge;
+/// a rule whose match or condition rests on the undecided subterm asks the point itself and
+/// stops there. The caller holds the point, and a result keeps the start's definedness only by
+/// keeping its term (`search::DeferredStartStop`): an instance where the start denotes nothing
+/// then has a result that denotes nothing, pointwise. Any other verdict that stopped is the
+/// start's halt, as [`initial_definedness`] gives it, with no point returned.
+pub(crate) fn initial_definedness_deferrable(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> Stoppable<(
+    InitialDefinedness,
+    Option<crate::open_point::OpenPoints>,
+    Vec<Predicate>,
+)> {
+    let mut raised_open = Vec::new();
+    let (definedness, stopped) = crate::open_point::polled(
+        || {
+            initial_definedness_unpolled(
+                definition,
+                pattern,
+                options,
+                solver,
+                Some(&mut raised_open),
+            )
+        },
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    let definedness = definedness?;
+    if !raised_open.is_empty() {
+        let raised = match &definedness {
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                points,
+                ..
+            }) => Some(*points),
+            _ => None,
+        };
+        if let (false, Some(point)) = (
+            matches!(definedness, InitialDefinedness::Undefined),
+            stopped.or(raised),
+        ) {
+            return Ok((
+                InitialDefinedness::Where(Vec::new()),
+                Some(point),
+                raised_open,
+            ));
+        }
+    }
+    Ok(match (definedness, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => (raised, None, Vec::new()),
+        (definedness @ InitialDefinedness::Where(_), stopped) => (definedness, stopped, Vec::new()),
+        (_, Some(points)) => (
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            }),
+            None,
+            Vec::new(),
+        ),
+        (definedness, None) => (definedness, None, Vec::new()),
+    })
+}
+
+/// [`initial_definedness`]'s work, unpolled. Where `raised_open` is given and the obligations'
+/// simplification raised a point, the obligations it left open are written there
+/// ([`initial_definedness_deferrable`]).
+fn initial_definedness_unpolled(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    raised_open: Option<&mut Vec<Predicate>>,
 ) -> Stoppable<InitialDefinedness> {
     let obligations = match crate::definedness::ceil_term(definition, &pattern.term) {
         Ok(obligations) => obligations,
@@ -1558,6 +1764,11 @@ pub(crate) fn initial_definedness(
     let (open, failure) = open;
     if open.is_empty() {
         return Ok(InitialDefinedness::Where(open));
+    }
+    if let (Some(raised_open), Some(crate::simplify::SimplificationError::OpenPoint { .. })) =
+        (raised_open, &failure)
+    {
+        raised_open.clone_from(&open);
     }
     // The simplification decides each obligation alone; the solver decides them together under
     // `φ`. No instance where they all hold: the configuration has no instance. No instance where

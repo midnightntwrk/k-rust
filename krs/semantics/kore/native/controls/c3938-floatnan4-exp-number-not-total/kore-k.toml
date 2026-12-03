@@ -30,13 +30,16 @@
 #   are not met under nearest-even, and their decided defaults are named as every open id with a default
 #   is.
 #   What this control tells. Before lane FLOATNAN4 kore.k gave the unnamed application here whatever the
-#   text declared (rule t725-total-unnamed), {d}; under t725-total-builtin-total-taken, that answer, {d}.
+#   text declared (rule t725-total-unnamed), {d}. Under t725-total-builtin-total-taken, which restores that
+#   answer (unnamed, its existence read from K's declaration, which no basis carries to this text: k-rust-a8's
+#   ruling of 2026-12-02 05:00), also {d}, this end: nearest-even gives ex(1.0) a value whatever the
+#   declaration says, so the mutant's existence half has no effect here, and c4266-c4269 kill it.
 #   From FLOATNAN4 the declaration's answer, rest's conditioned final (rule t725-total-declared), which
 #   was this control's end while t725 (4) was read as no rounding named. Under the FLOAT-rounding ruling
-#   the declaration's answer is t725's unnamed (the mutant t725-unnamed-taken, owed with FLOATROUND's
-#   routing), told apart here by the conditioned final against {d}. Until FLOATROUND routes the finite
-#   nonzero operand to nearest-even, kore.k reaches the conditioned final here, under an expectation
-#   waiver (FLOW.toml).
+#   the declaration's answer is t725's unnamed (the mutant t725-unnamed-taken), told apart here by the
+#   conditioned final against {d}. Since FLOATSUP (2026-12-03, after e1's INTEG11) kore.k takes the
+#   host's datum at the finite nonzero binary64 operand (rule t725-nonzero-nearest-even), so c(ex(1.0))
+#   => d applies and it answers {d}, this end (no waiver).
 
 [inputs]
 DEF = { "$file" = "c3938-floatnan4-exp-number-not-total.kore" }

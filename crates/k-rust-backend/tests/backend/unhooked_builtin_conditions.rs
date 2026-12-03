@@ -21,8 +21,8 @@ use k_rust_backend::{
     definition::BackendDefinition,
     open_point::{OpenPoint, OpenPoints, ParameterReading, ReadingMode, ReadingScope},
     rewrite::{
-        ExecutionBranchMode, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
-        execute_with_solver,
+        ExecutionBranchMode, ExecutionOptions, HaltReason, IndeterminateReason, OpenPointAt,
+        Pattern, execute_with_solver,
     },
     rule::Predicate,
     smt::{SmtError, SmtSolver, TranslationError, Validity, Z3Solver},
@@ -37,6 +37,10 @@ const DISTINCT: ParameterReading = ParameterReading {
     parameter: "hookless-token-literal",
     reading: "distinct-elements",
 };
+/// kk:t400's `one-value` and kk:t397's `functional-axiom`, the pair an end records where its
+/// path wrote a `functional{}()` constructor (T400-END).
+const END_COUNT: [ParameterReading; 2] =
+    [crate::support::ONE_VALUE, crate::support::FUNCTIONAL_AXIOM];
 
 /// `state(X)` rewrites to `done()` where `opaqueEq(X, 0)` equals `\dv{SortBool}("{value}")`.
 /// `opaqueEq` is hooked `TEST.eq`, a hook no evaluator computes, so only the solver can decide
@@ -259,14 +263,36 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
                     "hooked: {mode:?}"
                 );
             }
-            for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                let (halt, readings) = step(&definition, vec![not_true.clone()], mode);
-                assert!(
-                    matches!(halt, HaltReason::DepthBound),
-                    "hooked: the rule applies unconditionally: {mode:?}: {halt:#?}"
-                );
-                assert_eq!(readings, [], "hooked: {mode:?}");
-            }
+            // The rule applies unconditionally, reading nothing of the hookless point. Its
+            // successor `done()` is a `functional{}()` constructor the rule wrote that no
+            // one-value sentence speaks of, and two claims rest on its count (T400-END): under
+            // `StopAtBranch` that the one candidate is the state's one successor, no branch (a
+            // step's), and that the depth-bound leaf's elements are each reached (the end's). A
+            // default-mode run records the pair at the leaf; a strict one stops at the first,
+            // at the step, naming the pair's two points together (ruling a8 2026-12-02: either
+            // reading suffices, so the stop is the joint set, `open_point::answer_either`).
+            let (halt, readings) = step(&definition, vec![not_true.clone()], ReadingMode::Default);
+            assert!(
+                matches!(halt, HaltReason::DepthBound { open: None }),
+                "hooked: the rule applies unconditionally: {halt:#?}"
+            );
+            assert_eq!(readings, END_COUNT, "hooked: default");
+            let (halt, readings) = step(&definition, vec![not_true.clone()], ReadingMode::Strict);
+            assert!(
+                matches!(
+                    &halt,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points,
+                        at: OpenPointAt::Step,
+                        ..
+                    }) if *points == OpenPoints::of([
+                        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                        OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    ]).expect("two points")
+                ),
+                "hooked: the one successor's count stops the step: {halt:#?}"
+            );
+            assert_eq!(readings, [], "hooked: strict");
         } else {
             assert_query_reads_the_literal(
                 &definition,

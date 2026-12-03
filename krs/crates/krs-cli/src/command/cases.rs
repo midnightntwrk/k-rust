@@ -1104,11 +1104,15 @@ fn record_carries(
     stopped_open_at: &[&str],
     readings: &[krs_exec::ReadingOutput],
 ) -> Result<(), String> {
-    if !stopped_open_at.is_empty() {
-        return Err(format!(
-            "the run stopped at a step depending on {}, taking no reading of it; a case record does not carry that yet",
-            stopped_open_at.join(", ")
-        ));
+    let refused = |depending: String, of: &str| {
+        format!(
+            "the run stopped at a step depending on {depending}, taking no reading of {of}; a case record does not carry that yet"
+        )
+    };
+    match stopped_open_at {
+        [] => {}
+        [parameter] => return Err(refused((*parameter).to_owned(), "it")),
+        several => return Err(refused(several.join(", "), "them together")),
     }
     if !readings.is_empty() {
         let readings = readings
@@ -1196,6 +1200,16 @@ mod tests {
             stopped.contains("depending on rule-with-two-priorities, taking no reading of it")
                 && stopped.contains("does not carry that yet"),
             "{stopped}"
+        );
+        // A run stopped at several parameters together (built: no run stops so yet) is refused
+        // naming every one, in the order given (the registry's), as a stop at them together.
+        let together =
+            record_carries(&["overload-uncovered-arguments", "int-pow-negative"], &[]).unwrap_err();
+        assert!(
+            together.contains(
+                "depending on overload-uncovered-arguments, int-pow-negative, taking no reading of them together"
+            ) && together.contains("does not carry that yet"),
+            "{together}"
         );
         let read = record_carries(
             &[],

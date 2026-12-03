@@ -32,11 +32,13 @@
 #   may denote two elements and go may step to either, t423 (7)'s pair (c1585's argument): no list. So
 #   the strict end is open on kk:t400-ctor-functional, and under its decided default one-value (row
 #   constructor-term-value-count) the end is the [default_end] below.
-#   kore.k answers KK-WAVE0-S2-HOOK there today (it reads token2string at a token sort with no hook
-#   alone, TOKENSLICE, tokenDomain), under a FLOW.toml expectation waiver. Before this end was derived
-#   it was that ticket; a ticket is never an end.
-#   What this control tells. A reader that gave n2s a named String here, the text 07 or 7, would end
-#   at c of that String, a choice no sentence makes.
+#   kore.k answered KK-WAVE0-S2-HOOK there before HOOKSUP3 (it read token2string at a token sort with
+#   no hook alone), under a FLOW.toml expectation waiver. Since HOOKSUP3 it reads token2string at a sort
+#   hooked INT.Int as a hook's point no sentence describes (rule t527-token2string-hooked-silent),
+#   decided by n2s's written one-value axiom, and reaches this end. Before this end was derived it was
+#   that ticket; a ticket is never an end.
+#   What this control tells. A reader that gave n2s a named String here, the text 07 or 7 (the
+#   mutation t527-hooked-text-named), would end at c of that String, a choice no sentence makes.
 
 [inputs]
 DEF = { "$file" = "c1262-str2tok-t527-token2string-hooked-ticket.kore" }

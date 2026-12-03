@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c4267-floatround-sin-one (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4267-FLOATROUND-SIN-ONE"
+argument = '''
+The text: c4266-floatround-exp-one's, with sn declared with hook{}("FLOAT.sin") at (F) : F, function{}()
+and total{}(), with the functional axiom kompile writes for a symbol declared total, as K's text declares
+sinFloat (domains.md:1615), and the one rewrite axiom go => c(sn(1.0)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of sn(1.0). sin 1 is irrational (kk:t725-float-exp-sin-cos-atan (4)), the value of no datum of
+binary64, and sinFloat's sentence names no rounding (1591). By k-rust-a8's ruling of 2026-12-02
+(FLOATROUND) it takes the nearest-even default, as logFloat(2.0) does (c4265; c4266's argument).
+The end under nearest-even: sin 1 lies in [2^-1, 2^0), data the multiples of 2^-53. sin 1 = sum over k >= 0
+of (-1)^k/(2k+1)!, computed exactly in integers at 600 fractional bits (the error below 2^-590):
+sin 1 * 2^53 = 7579296827247854.0160..., so the nearest datum is 7579296827247854 * 2^-53 =
+3789648413623927 * 2^-52. Its spelling (kore.k's number writer, as c505 derives): I = 3789648413623927,
+J = -52; I * 5^52 = 8414709848078965048756572286947630345821380615234375, 52 digits: the end is
+{c(0.8414709848078965048756572286947630345821380615234375p53x11)}, the pinned [default_end].
+The end under t725's reading unnamed (one Float none names): {c(sn(1.0))}; not the datum.
+The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
+What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule t725-nonzero-nearest-even, the
+host's sinFloat(1.0), the pinned [default_end] (no waiver). What this control tells: under t725-unnamed-taken and
+t725-total-builtin-total-taken, {c(sn(1.0))}, a value, not the datum.
+'''
+
+[[end]]
+open = "kk:t725-float-exp-sin-cos-atan"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("0.8414709848078965048756572286947630345821380615234375p53x11"))']
+defaults = { float-exp-sin-cos-atan-rounding = "nearest-even" }

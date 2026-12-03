@@ -1,0 +1,25 @@
+[]
+module C4343-CTORPREM2-OR-HOLDS-BESIDE-NO-MODEL
+  sort SortS{} []
+  // a, b and c: constructors, each one element, no two one element (c22's facts)
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblf{}() : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  // e: h(a) = b, the one equation axiom of h
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // q: a bare equality h(a) = c, no equation axiom
+  axiom{R} \equals{SortS{}, R} (Lblh{}(Lbla{}()), Lblc{}()) []
+  // p: f() = a where \top, h(a) = b or \top holds, the one equation axiom of f
+  axiom{R} \implies{R} (\and{R} (\or{R} (\top{R} (), \or{R} (\equals{SortS{}, R} (Lblh{}(Lbla{}()), Lblb{}()), \top{R} ())), \top{R} ()), \equals{SortS{}, R} (Lblf{}(), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  // no rewrite axiom; the start is f()
+endmodule []

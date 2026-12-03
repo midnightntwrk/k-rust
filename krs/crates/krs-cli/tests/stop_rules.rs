@@ -967,7 +967,7 @@ fn other_ends_of_a_run_that_took_a_reading_name_it() {
             ("krs-exec/7", "krs-exec/8")
         );
         let document = serde_json::to_value(&report).unwrap();
-        for key in ["readings", "open_point", "reading_mode"] {
+        for key in ["readings", "open_point", "open_together", "reading_mode"] {
             assert!(document.get(key).is_none(), "{key}: {document}");
         }
         report.reading_mode = Some(krs_exec::ReadingModeReport {
@@ -978,6 +978,35 @@ fn other_ends_of_a_run_that_took_a_reading_name_it() {
             (report.schema(false), report.schema(true)),
             ("krs-exec/10", "krs-exec/11")
         );
+        // A run stopped at one parameter keeps the readings versions; one stopped at a step open
+        // at several parameters together (built here: no run of this definition stops so) names
+        // them under `open_together`, in the registry's row order, with no `open_point`, and is
+        // of the versions of its own.
+        report.open_point = Some("overload-uncovered-arguments".to_owned());
+        assert_eq!(
+            (report.schema(false), report.schema(true)),
+            ("krs-exec/10", "krs-exec/11")
+        );
+        report.open_point = None;
+        report.open_together = Some(vec![
+            "overload-uncovered-arguments".to_owned(),
+            "int-pow-negative".to_owned(),
+        ]);
+        assert_eq!(
+            (report.schema(false), report.schema(true)),
+            ("krs-exec/16", "krs-exec/17")
+        );
+        assert_eq!(
+            report.stopped_open_at(),
+            ["overload-uncovered-arguments", "int-pow-negative"]
+        );
+        let together = serde_json::to_value(&report).unwrap();
+        assert!(together.get("open_point").is_none(), "{together}");
+        assert_eq!(
+            together["open_together"],
+            serde_json::json!(["overload-uncovered-arguments", "int-pow-negative"])
+        );
+        report.open_together = None;
         // The registry's decided default at its parameter: every run under the registry reads
         // the step so, so it gives no other end.
         let decided = krs_exec::ReadingOutput {

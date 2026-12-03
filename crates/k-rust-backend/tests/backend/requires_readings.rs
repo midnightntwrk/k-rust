@@ -165,6 +165,41 @@ fn printed(definition: &BackendDefinition, term: &str) -> String {
 const PREDICATE_AT_BOOL: (&str, &str) = ("requires-predicate-at-bool", "can-evaluate-to-true");
 const SEVERAL_VALUES: (&str, &str) = ("requires-of-several-values-or", "can-evaluate-to-true");
 
+/// kk:t400-ctor-functional's `one-value` and kk:t397's `functional-axiom`. T400-END: each leaf of
+/// these one-step runs is a depth-bound end at `done()` or `other()`, a `functional{}()`
+/// constructor its rule wrote, so it rests on that constructor's count: a default-mode run
+/// records the pair there, and a strict one keeps the leaf, carrying the count's open point on
+/// its depth bound ([`Halt::Other`]). Neither is a reading of the `requires` these tests are
+/// about.
+const END_COUNT: [(&str, &str); 2] = [
+    ("constructor-term-value-count", "one-value"),
+    ("functional-attribute-meaning", "functional-axiom"),
+];
+
+/// `readings` beside the pair a run in `mode` records at an end ([`END_COUNT`]), in the order a
+/// leaf lists them (by parameter): the pair in default mode, nothing in strict mode.
+fn with_end_count(
+    mode: ReadingMode,
+    readings: &[(&'static str, &'static str)],
+) -> Vec<(&'static str, &'static str)> {
+    let mut all = readings.to_vec();
+    if mode != ReadingMode::Strict {
+        all.extend(END_COUNT);
+        all.sort_unstable();
+    }
+    all
+}
+
+/// `leaves` of a strict run, each with the readings a default-mode run records beside its own at
+/// the end ([`with_end_count`]): equal to the default-mode run's leaves where nothing but the
+/// end's count tells the modes apart.
+fn with_end_counts(leaves: Vec<Leaf>) -> Vec<Leaf> {
+    leaves
+        .into_iter()
+        .map(|(term, readings, halt)| (term, with_end_count(ReadingMode::Default, &readings), halt))
+        .collect()
+}
+
 fn at(head: &str, value: i64) -> String {
     format!(r#"{head}{{}}(\dv{{SortInt{{}}}}("{value}"))"#)
 }
@@ -181,7 +216,11 @@ fn a_predicate_requires_that_holds_reads_requires_predicate_at_bool() {
     for subject in [at("gt", 0), at("gc", 1)] {
         assert_eq!(
             run(&definition, &subject, ReadingMode::Default, &solver),
-            [(done.clone(), vec![PREDICATE_AT_BOOL], Halt::Other)],
+            [(
+                done.clone(),
+                with_end_count(ReadingMode::Default, &[PREDICATE_AT_BOOL]),
+                Halt::Other
+            )],
             "{subject}"
         );
         assert_eq!(
@@ -235,7 +274,7 @@ fn a_negated_predicate_requires_reads_the_row_wherever_its_rule_matches() {
         run(&definition, &subject, ReadingMode::Default, &solver),
         [(
             printed(&definition, "other{}()"),
-            vec![PREDICATE_AT_BOOL],
+            with_end_count(ReadingMode::Default, &[PREDICATE_AT_BOOL]),
             Halt::Other
         )]
     );
@@ -260,7 +299,11 @@ fn a_disjunction_over_terms_reads_requires_of_several_values_or() {
     for subject in [at("go", 1), at("go", -10)] {
         assert_eq!(
             run(&definition, &subject, ReadingMode::Default, &solver),
-            [(done.clone(), vec![SEVERAL_VALUES], Halt::Other)],
+            [(
+                done.clone(),
+                with_end_count(ReadingMode::Default, &[SEVERAL_VALUES]),
+                Halt::Other
+            )],
             "{subject}"
         );
         assert_eq!(
@@ -278,7 +321,8 @@ fn a_disjunction_over_terms_reads_requires_of_several_values_or() {
 /// Where the encoded condition is refuted (`gc(0)`, `go(0)`) both readings agree that the rule
 /// does not apply; a plain Boolean `requires` (`gp(1)`, `gp(0)`) denotes one value; and kompile's
 /// writing with a free Bool variable (`gk(1)`) states `can-evaluate-to-true` itself. None reads a
-/// row: each mode gives the same leaves, with no reading.
+/// row: each mode gives the same leaves, with no reading but the end's count ([`END_COUNT`])
+/// where the run reaches an end.
 #[test]
 fn a_refuted_or_one_valued_requires_reads_nothing() {
     let definition = load();
@@ -296,13 +340,15 @@ fn a_refuted_or_one_valued_requires_reads_nothing() {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 run(&definition, &subject, mode, &solver),
-                [(end.clone(), vec![], Halt::Other)],
+                [(end.clone(), with_end_count(mode, &[]), Halt::Other)],
                 "{subject} {mode:?}"
             );
         }
     }
     let free = at("gk", 1);
     let default = run(&definition, &free, ReadingMode::Default, &solver);
+    // Without a solver the run does not step `gk(1)`: its leaf is the start, no end, and owes no
+    // count, so nothing at all is read there.
     assert_eq!(
         default,
         run(&definition, &free, ReadingMode::Strict, &solver),
@@ -340,12 +386,12 @@ mod symbolic {
         let mut expected = vec![
             (
                 printed(&definition, "done{}()"),
-                vec![PREDICATE_AT_BOOL],
+                with_end_count(ReadingMode::Default, &[PREDICATE_AT_BOOL]),
                 Halt::Other,
             ),
             (
                 printed(&definition, "other{}()"),
-                vec![PREDICATE_AT_BOOL],
+                with_end_count(ReadingMode::Default, &[PREDICATE_AT_BOOL]),
                 Halt::Other,
             ),
         ];
@@ -365,7 +411,7 @@ mod symbolic {
     }
 
     /// kompile's writing `gk(1)`, its free Bool variable read by the solver: the rule applies, as
-    /// the written sentence states, and reads no row.
+    /// the written sentence states, and reads no row, only the end's count ([`END_COUNT`]).
     #[test]
     fn kompiles_or_requires_with_a_free_bool_variable_applies_and_reads_nothing() {
         let definition = load();
@@ -374,13 +420,15 @@ mod symbolic {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let leaves = run(&definition, &subject, mode, &solver);
             assert!(
-                leaves.iter().all(|(_, readings, halt)| readings.is_empty()
-                    && !matches!(
-                        halt,
-                        Halt::Open(points)
-                            if points.contains(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR)
-                                || points.contains(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
-                    )),
+                leaves
+                    .iter()
+                    .all(|(_, readings, halt)| *readings == with_end_count(mode, &[])
+                        && !matches!(
+                            halt,
+                            Halt::Open(points)
+                                if points.contains(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR)
+                                    || points.contains(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+                        )),
                 "{leaves:#?}"
             );
             assert!(
@@ -393,7 +441,8 @@ mod symbolic {
     }
 
     /// `gp(Y)`: a plain Boolean `requires`, contingent, splits the subject at `Y >Int 0` and reads
-    /// no row: strict and default mode give the same two leaves, with no reading.
+    /// no row: strict and default mode give the same two leaves, with no reading but the end's
+    /// count ([`END_COUNT`]).
     #[test]
     fn a_contingent_plain_requires_reads_nothing() {
         let definition = load();
@@ -402,13 +451,13 @@ mod symbolic {
         let default = run(&definition, subject, ReadingMode::Default, &solver);
         assert_eq!(default.len(), 2, "{default:#?}");
         assert!(
-            default
-                .iter()
-                .all(|(_, readings, halt)| readings.is_empty() && *halt == Halt::Other),
+            default.iter().all(|(_, readings, halt)| *readings
+                == with_end_count(ReadingMode::Default, &[])
+                && *halt == Halt::Other),
             "{default:#?}"
         );
         assert_eq!(
-            run(&definition, subject, ReadingMode::Strict, &solver),
+            with_end_counts(run(&definition, subject, ReadingMode::Strict, &solver)),
             default
         );
     }

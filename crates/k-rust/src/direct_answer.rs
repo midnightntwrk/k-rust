@@ -173,6 +173,13 @@ pub mod tickets {
     /// row `kore-anywhere-apart` decides the pair, so a default run refutes it and a strict one
     /// stops at the row ([`STRICT_STOP`]).
     pub const UNSTATED_APARTNESS: &str = "KK-KRUST-L3-UNSTATED-APARTNESS";
+    /// Constructor apartness decided by the `constructor{}()` attribute alone, no written
+    /// sentence (kk:t396-ctor-attribute-alone, `head::ConstructorGround::AttributeOnly`), where
+    /// the reading `constructors-unless-equated` cannot be recorded because no reading scope is
+    /// open: krust withholds the step rather than take the reading unrecorded (ruling a8). In a
+    /// run the reading is recorded in default mode, and a strict run stops at the row
+    /// ([`STRICT_STOP`]).
+    pub const ATTRIBUTE_ONLY_APARTNESS: &str = "KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
     pub const HOOK: &str = "KK-KRUST-L3-HOOK";
@@ -218,13 +225,29 @@ pub mod tickets {
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
+    /// The text states a sentence of its own at a hooked symbol that krust does not show true
+    /// of the hook (`crate::whole_text`): false at some argument, it leaves the text no model
+    /// (kk:t340-hook-eq-values), which krust does not decide, so no final is established. A
+    /// refusal at the whole text, whatever the run applies (k-rust-a8, 2026-12-02). Proposed
+    /// spelling, for k-rust-a8.
+    pub const HOOK_SENTENCE: &str = "KK-KRUST-L3-HOOK-SENTENCE";
+    /// The text states a sentence of its own over a collection hook's concatenation that is none
+    /// of the laws the hook gives (kk:t34-collection-values [ruling.kore] (2)(b)) and that the
+    /// load does not read (`crate::whole_text`): it may leave the text no model, which krust
+    /// does not decide. Proposed spelling, for k-rust-a8.
+    pub const COLLECTION_SENTENCE: &str = "KK-KRUST-L3-COLLECTION-SENTENCE";
+    /// The text states a no-junk sentence beside a symbol of its sort that is no generator and
+    /// that the text writes apart from every generator (`crate::whole_text`): whether the
+    /// generators supply the elements the text needs, and so whether it has a model
+    /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
+    pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 21] = [
+    pub const ALL: [&str; 25] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -236,6 +259,7 @@ pub mod tickets {
         LOAD,
         UNDECIDED,
         UNSTATED_APARTNESS,
+        ATTRIBUTE_ONLY_APARTNESS,
         HOOK,
         CYCLE,
         CHOSEN_VALUE,
@@ -246,6 +270,9 @@ pub mod tickets {
         SHORT_CIRCUIT,
         EFFECTS,
         UNMAPPED,
+        HOOK_SENTENCE,
+        COLLECTION_SENTENCE,
+        NOJUNK_COUNT,
     ];
 }
 
@@ -332,6 +359,17 @@ pub enum Reason {
 /// input leaves none).
 pub const TOTAL_CONTRADICTED: &str = "kk:t190-eq-ens-total";
 
+/// The settled entry that rules two equations of one priority that both apply at an argument
+/// and state values the text makes apart, one with an element: the application has no allowed
+/// denotation and the text no model (kk:t836-written-facts-no-denotation [ruling], clause (a)).
+pub const EQUATION_TIE: &str = "kk:t836-written-facts-no-denotation";
+
+/// The settled entry that rules the same tie where the equations are `owise` equations alone:
+/// "a text whose [owise] equations disagree where both apply has no model there"
+/// (kk:t210-eq-several-owise [ruling]; k-rust-a8's ruling of 2026-12-01 names it for that class,
+/// native/controls/c129-t409-nomodel-ids-differ).
+pub const OWISE_TIE: &str = "kk:t210-eq-several-owise";
+
 /// What a contradicted claim of the search answers, by the gate `krun` answers by
 /// ([`crate::backend::execution::claim_means_no_model`]): a ground `total` record is a
 /// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total`
@@ -353,6 +391,14 @@ pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
             Some(Reason::Unsupported(tickets::CONTRADICTED_CEIL_LEMMA))
         }
         (ContradictedClaimKind::PreservesDefinedness, _) => None,
+        // Two written equations no interpretation satisfies together at a ground input: no
+        // model, by the entry that rules the tie's class ([`EQUATION_TIE`], [`OWISE_TIE`]); a
+        // non-ground record rests on a condition no fact shows satisfiable, as a `total` one.
+        (ContradictedClaimKind::EquationTie, true) => Some(Reason::NoModel(EQUATION_TIE)),
+        (ContradictedClaimKind::OwiseTie, true) => Some(Reason::NoModel(OWISE_TIE)),
+        (ContradictedClaimKind::EquationTie | ContradictedClaimKind::OwiseTie, false) => {
+            Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
+        }
     }
 }
 
@@ -731,6 +777,8 @@ pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Option<R
             Reason::Unsupported(tickets::CHOSEN_VALUE)
         }
         BackendDiagnosticOutput::ContradictedClaim(claim) => return claim_reason(claim),
+        // A stop no claim rests on, withdrawn and named (`BackendDiagnostic::WithdrawnStartStop`).
+        BackendDiagnosticOutput::WithdrawnStartStop { .. } => return None,
     })
 }
 
@@ -802,12 +850,13 @@ pub fn normal_end(
         }
     }
     let finals = kore_k_float_spelling(definition, finals)?;
-    let normal =
-        normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
+    let normal = normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(
+        |unbound| {
             DirectFailure(format!(
                 "the search reports an end of no normal form: {unbound}"
             ))
-        })?;
+        },
+    )?;
     if let Some(violation) = end_shape_violation(sort, &normal) {
         return Err(DirectFailure(format!(
             "the end's normal form fails the shape of a final: {violation}"
@@ -863,9 +912,8 @@ fn kore_k_float_spelling(
             else {
                 return None;
             };
-            (parameters.is_empty()
-                && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
-            .then_some(name.as_str())
+            (parameters.is_empty() && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
+                .then_some(name.as_str())
         })
         .collect();
     let mut failure = None;
@@ -889,9 +937,7 @@ fn kore_k_float_spelling(
                     .and_then(|written| match kore_k_float_text(written) {
                         Ok(text) => Ok(Some(text)),
                         Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => Ok(None),
-                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => {
-                            Err(refusal.to_string())
-                        }
+                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => Err(refusal.to_string()),
                     });
                 match spelled {
                     Ok(Some(text)) => Pattern::DomainValue {
@@ -1080,8 +1126,8 @@ pub fn search_answer_under<K: Clone>(
     }
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }
@@ -1208,8 +1254,25 @@ pub fn search_answer_under<K: Clone>(
 fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
     match entry {
         IncompleteSearchOutput::ResultBound => "the result bound".to_owned(),
-        IncompleteSearchOutput::DepthBound { .. } => "the depth bound".to_owned(),
-        IncompleteSearchOutput::BreadthBound { .. } => "the breadth bound".to_owned(),
+        IncompleteSearchOutput::DepthBound { open: None, .. } => "the depth bound".to_owned(),
+        // The user's limit, its state's term resting on an open point a strict search stopped
+        // its claim at.
+        IncompleteSearchOutput::DepthBound {
+            open: Some(reason), ..
+        } => format!(
+            "the depth bound, the term its state reached resting on {}",
+            failure_cause(reason)
+        ),
+        IncompleteSearchOutput::BreadthBound { open, .. } if open.is_empty() => {
+            "the breadth bound".to_owned()
+        }
+        IncompleteSearchOutput::BreadthBound { open, .. } => format!(
+            "the breadth bound, terms its frontier reached resting on {}",
+            open.iter()
+                .map(|(_, reason)| failure_cause(reason))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
         IncompleteSearchOutput::PlacementBound { bound, .. } => {
             format!("the placement bound {bound}")
         }
@@ -1317,6 +1380,17 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason, .. } => {
             format!("unsupported-hook-unevaluated {hook}: {reason}")
         }
+        BackendDiagnosticOutput::WithdrawnStartStop {
+            parameter,
+            parameters,
+        } => {
+            let names = parameter
+                .iter()
+                .chain(parameters.iter().flatten())
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            format!("withdrawn-start-stop ({})", names.join(", "))
+        }
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
             "undefined-initial-instances".to_owned()
         }
@@ -1385,8 +1459,8 @@ pub fn picks<K>(response: &SearchResponse<K>) -> Vec<PickOutput> {
 fn recorded_readings<K>(response: &SearchResponse<K>) -> impl Iterator<Item = &ReadingOutput> {
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
-        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
-        IncompleteSearchOutput::DepthBound { state }
+        IncompleteSearchOutput::BreadthBound { states, .. } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state, .. }
         | IncompleteSearchOutput::Indeterminate { state, .. }
         | IncompleteSearchOutput::Cancelled { state }
         | IncompleteSearchOutput::Simplification { state, .. }
@@ -1822,9 +1896,58 @@ pub fn direct_record_under<S: AsRef<str>>(
     mode: ReadingModeArg,
     readings: &[S],
 ) -> Result<DirectRecord, DirectFailure> {
+    record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        readings,
+        true,
+    )
+}
+
+/// [`direct_record_under`] without the whole-text step (`crate::whole_text`): the record the run
+/// gives where an undecided sentence is not refused and a sentence decided false does not make
+/// the answer `nomodel`. For measuring which answers that step replaces only; no answer of krust
+/// is this record where such a sentence stands.
+///
+/// # Errors
+/// As [`direct_record_under`]'s.
+#[doc(hidden)]
+pub fn direct_record_unrefused<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+) -> Result<DirectRecord, DirectFailure> {
+    record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        readings,
+        false,
+    )
+}
+
+fn record_under<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+    refuse_undecided: bool,
+) -> Result<DirectRecord, DirectFailure> {
     let named = match NamedReadings::from_ids(readings) {
         Ok(named) => named,
-        Err(error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. }) => {
+        Err(
+            error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. },
+        ) => {
             return Ok(could_not_apply(
                 OpenPointNames::One(parameter.to_owned()),
                 error.to_string(),
@@ -1952,6 +2075,23 @@ pub fn direct_record_under<S: AsRef<str>>(
         .classified_axioms()
         .iter()
         .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
+    // The sentences of the text's own that could leave it no model (`crate::whole_text`). One
+    // krust decides false of every model leaves the text no model under every reading: the
+    // answer is `nomodel` of its entry, with any the run finds (below, after the search). One
+    // krust does not decide leaves no final established while it stands, in either mode and
+    // whatever the run applies, so the answer is a refusal naming it unless the text is decided
+    // to have no model.
+    let sentences = crate::whole_text::read_sentences(&definition, module_name, &loaded);
+    let decided_false = sentences.no_model_entries();
+    let false_causes: Vec<String> = sentences
+        .decided_false
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    let undecided = sentences
+        .undecided
+        .into_iter()
+        .find(|found| found.form.refuses());
     // A load that read a named parameter by another reading computed its verdicts under that
     // one: the run cannot take the named reading (the text's and the start's refusals above
     // hold under every reading, so they answer first).
@@ -2037,6 +2177,52 @@ pub fn direct_record_under<S: AsRef<str>>(
             .collect();
         normal_end(&definition, module_name, &sort, &end_start, &finals)
     })?;
+    // A sentence decided false leaves the text no model under every reading, whatever the run
+    // answers: the answer is `nomodel` of the union of its entries and of those the run's own
+    // no model names (`combine`'s rule for no models found under several entries).
+    // The decided no model rests on no reading, so where the run's answer is no no model the
+    // record names only the request's readings; where it is, the run's record stands, its
+    // entries joined by the decided ones.
+    let answer = if refuse_undecided
+        && let DirectAnswer::NoModel { mut entries, cause } = answer
+    {
+        let cause = std::iter::once(cause)
+            .chain(false_causes.iter().cloned())
+            .collect::<Vec<_>>()
+            .join("; ");
+        entries.extend(decided_false.iter().copied());
+        DirectAnswer::NoModel { entries, cause }
+    } else if refuse_undecided && !decided_false.is_empty() {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::NoModel {
+                entries: decided_false,
+                cause: false_causes.join("; "),
+            },
+            readings: named_ids(&named),
+            picks: Vec::new(),
+        });
+    } else {
+        answer
+    };
+    // A decided no model stands: it is the text's answer under every reading of the undecided
+    // sentence. Any other answer presumes a model the undecided sentence may deny, so the
+    // answer is the refusal naming that sentence, never the run's finals.
+    if refuse_undecided
+        && let Some(found) = undecided
+        && !matches!(answer, DirectAnswer::NoModel { .. })
+    {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: found.form.ticket(),
+                cause: format!(
+                    "the text states a sentence of its own that could leave it no model and that \
+                     krust does not decide, so no final is established: {found}"
+                ),
+            },
+            readings: named_ids(&named),
+            picks: Vec::new(),
+        });
+    }
     let answer = match (answer, unwritable) {
         (DirectAnswer::Finals(_), Some(value)) => DirectAnswer::Unwritable {
             sort: k_rust_backend::externalize::sort(&value.sort),

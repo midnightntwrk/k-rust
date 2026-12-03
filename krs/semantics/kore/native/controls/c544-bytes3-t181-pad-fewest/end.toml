@@ -23,9 +23,11 @@ has it, which kore.k takes from the host's padLeftBytes and padRightBytes inside
 t181-pad-fewest). So the first is 0, 0, 5, read big endian unsigned 5; the second 5, 0, 0, that is
 5 * 65536 = 327680; the third the input 1, 2, as it is, 258; and the first's length 3
 (domains.md:2059-2063). The end is {c(5, 327680, 258, 3)}.
-What this control tells. Under t181's at-least or rest the number of bytes added is one
-interpretation's, so the run is not run to one end (t181-rest-taken answers KK-WAVE0-S2-PAD-AT-LEAST),
-which differs from {c(5, 327680, 258, 3)}.
+What this control tells. Under t181's rest each padL(..) is a residual of unknown definedness, which
+b2i reads here, and t181-rest-taken answers a ticket (KK-WAVE0-S2-BYTES-ENUM); the value kill is at
+c4307-audit11-t181-pad-stands, where c holds the residual as it is. Under at-least each padL(..) is
+one Bytes no sentence names, which b2i and len read here, and t181-at-least-taken answers a ticket
+(KK-WAVE0-S2-HOOK-ARG); its value kill is at c4307 too, where c holds the unnamed application.
 The strict end. Since at-least and rest move the end, the strict end is open on kk:t181-pad-at-least,
 and the default end above follows from the registry's decided reading (row bytes-pad-added-length,
 fewest, kcore/open-points.toml).
