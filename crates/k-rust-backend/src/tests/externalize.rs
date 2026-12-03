@@ -79,6 +79,7 @@ fn keyed(map: bool) -> KeyedCollection {
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         }))
     } else {
         KeyedCollection::Set(std::sync::Arc::new(ListDefinition {

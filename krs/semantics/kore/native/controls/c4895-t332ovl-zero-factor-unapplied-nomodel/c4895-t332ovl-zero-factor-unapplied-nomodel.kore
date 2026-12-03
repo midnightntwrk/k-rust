@@ -1,0 +1,21 @@
+[]
+module C4895-T332OVL-ZERO-FACTOR-UNAPPLIED-NOMODEL
+  // native/controls/c1881-kdjsoninj-t332-even-inverts's Exp sentences with dblInt(I) = 0 *Int I: no Pgm, no no-junk sentence, no rewrite axiom
+  sort SortExp{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LbldblExp{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("dblExp")]
+  symbol LbldblInt{}(SortInt{}) : SortInt{} [function{}(), functional{}(), symbol'Kywd'{}("dblInt"), total{}()]
+  hooked-symbol Lbl'UndsStar'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), total{}(), hook{}("INT.mul")]
+  // syntax Exp ::= Int: inj{Int, Exp}'s one-value sentence along the written subsort
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortInt{}, SortExp{}} (From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LbldblExp{}(K0:SortExp{}))) [functional{}()]
+  // dblExp's no confusion with itself
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (LbldblExp{}(X0:SortExp{}), LbldblExp{}(Y0:SortExp{})), LbldblExp{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LbldblInt{}(K0:SortInt{}))) [functional{}()]
+  // the overload axiom
+  axiom{R} \equals{SortExp{}, R} (LbldblExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), inj{SortInt{}, SortExp{}} (LbldblInt{}(K0:SortInt{}))) [symbol-overload{}(LbldblExp{}(), LbldblInt{}())]
+  // dblInt(I) = 0 *Int I, kompile's form of the function rule
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarI:SortInt{}), \top{R}())), \equals{SortInt{}, R} (LbldblInt{}(X0:SortInt{}), \and{SortInt{}} (Lbl'UndsStar'Int'Unds'{}(\dv{SortInt{}}("0"), VarI:SortInt{}), \top{SortInt{}}()))) []
+endmodule []

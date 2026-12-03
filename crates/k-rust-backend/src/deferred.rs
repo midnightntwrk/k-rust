@@ -1498,7 +1498,11 @@ fn set_items_decision_in_scope(
 /// `DisjointMapKeys` of `builtin::HOST_HOOK_DOMAINS`); a set likewise where its elements are
 /// pairwise distinct and defined (kk:t35-set-concat-overlap, the row `DisjointSetOperands`),
 /// at the library's `SET.Set` sort, or at another whose element symbol has a value at every
-/// element (`SetSortKind::element_open_point`). The keys' and values' own definedness is not
+/// element (`SetSortKind::element_open_point`). At a cell Map or Set collection's sort
+/// kk:t405-hook-attribute [ruling.kore] (5) states the same at the collection's own sorts, the
+/// element one element with no reading; there, as at another set sort, a repeated element is no
+/// value only under the reading `hook-carries` (kk:t207-hook-result-sort (5), (7);
+/// `SetSortKind::repeat_open_point`). The keys' and values' own definedness is not
 /// this decision's: the caller states them as their own atoms. Only the distinctness is decided
 /// here, by [`set_items_decision`] over the keys (elements): a repeated key that denotes at most
 /// one element refutes, pairwise apart keys establish, each pair through the apartness that
@@ -1514,12 +1518,12 @@ pub(crate) fn ground_collection_defined(
     if !term.attributes().variables.is_empty() {
         return None;
     }
-    let keys: Vec<Term> = match term.kind() {
+    let (keys, repeat_point): (Vec<Term>, _) = match term.kind() {
         TermKind::Map {
             entries,
             rest: None,
             ..
-        } => entries.iter().map(|(key, _)| key.clone()).collect(),
+        } => (entries.iter().map(|(key, _)| key.clone()).collect(), None),
         TermKind::Set {
             definition: set,
             elements,
@@ -1528,13 +1532,22 @@ pub(crate) fn ground_collection_defined(
             if !elements.is_empty() && set.set_kind.element_open_point().is_some() {
                 return None;
             }
-            elements.iter().cloned().collect()
+            (
+                elements.iter().cloned().collect(),
+                set.set_kind.repeat_open_point(),
+            )
         }
         _ => return None,
     };
     match set_items_decision(definition, &keys)? {
         DeferredDecision::Established => Some(true),
-        DeferredDecision::Refuted => Some(false),
+        // A repeated element at a set sort other than the library's is no value only under the
+        // reading `hook-carries` of the point (`SetSortKind::repeat_open_point`), asked as the
+        // walk asks it there; work that does not take it leaves the decision open.
+        DeferredDecision::Refuted => match repeat_point {
+            Some(point) if !crate::definedness::repeat_reading_stated(point) => None,
+            _ => Some(false),
+        },
         DeferredDecision::Replaced(_) | DeferredDecision::Stepped(_) | DeferredDecision::Open => {
             None
         }
@@ -1608,6 +1621,11 @@ fn ceil_equation(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
+                continue;
+            }
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // (`definedness::ceil_claim_gate`): it decides nothing.
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {
@@ -2290,6 +2308,83 @@ mod tests {
     fn hook_evaluations() -> usize {
         HOOK_EVALUATIONS.with(Cell::get)
     }
+
+    /// `ground_collection_defined` at a ground set holding the integer `1` twice. At the
+    /// library's Set sort such a set has no value (kk:t35-set-concat-overlap): refuted in every
+    /// mode, recording nothing. At a cell Set collection's sort the concatenation of collections
+    /// with an instance in common is the one point K's text leaves open there
+    /// (kk:t207-hook-result-sort (5); kk:t405-hook-attribute [ruling.kore] (5)'s last item), and
+    /// at another `SET.Set` sort the hook is not stated at all (t207 (7)): a default-mode scope
+    /// takes `hook-carries` of hook-at-declared-sort and refutes, recording it; a strict scope
+    /// leaves the decision open. The set of `1` and `2` at a cell collection's sort is
+    /// established in every mode with no reading: its element is stated one element (t405
+    /// [ruling] A, [ruling.kore] (2), (5)), the contrast that differs only in the elements.
+    #[test]
+    fn a_ground_set_holding_an_element_twice_is_refuted_only_where_the_text_states_it() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::term::{CollectionSortKind, CollectionSymbols, ListDefinition};
+        let definition =
+            BackendDefinition::internalize(&parse_definition(MAIN_ONLY).unwrap(), "MAIN").unwrap();
+        let set = |kind: CollectionSortKind, values: &[&str]| {
+            let shape = Arc::new(ListDefinition {
+                symbols: CollectionSymbols {
+                    unit: "unit".into(),
+                    element: "element".into(),
+                    concat: "concat".into(),
+                },
+                element_sort: Sort::simple("SortInt"),
+                list_sort: "SortS".into(),
+                set_kind: kind,
+            });
+            let elements = values
+                .iter()
+                .map(|value| Term::raw_domain_value(Sort::simple("SortInt"), *value))
+                .collect();
+            Term::set(shape, elements, None)
+        };
+        let decided = |term: &Term, mode: ReadingMode| {
+            let scope = ReadingScope::enter(mode);
+            let decision = super::ground_collection_defined(&definition, term);
+            let readings = scope
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            (decision, readings)
+        };
+        let carried = vec![("hook-at-declared-sort", "hook-carries")];
+        let library = set(CollectionSortKind::Library, &["1", "1"]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(decided(&library, mode), (Some(false), vec![]), "{mode:?}");
+        }
+        for kind in [
+            CollectionSortKind::CellCollection,
+            CollectionSortKind::Other {
+                element_value_written: true,
+            },
+        ] {
+            let repeated = set(kind, &["1", "1"]);
+            assert_eq!(
+                decided(&repeated, ReadingMode::Default),
+                (Some(false), carried.clone()),
+                "{kind:?}"
+            );
+            assert_eq!(
+                decided(&repeated, ReadingMode::Strict),
+                (None, vec![]),
+                "{kind:?}"
+            );
+        }
+        let apart = set(CollectionSortKind::CellCollection, &["1", "2"]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(decided(&apart, mode), (Some(true), vec![]), "{mode:?}");
+        }
+    }
+
+    const MAIN_ONLY: &str = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+        endmodule []"#;
 
     /// `loop(I, M, _) => loop(I -Int 1, M, #if true #then I #else choice(M) #fi)` while `I > 0`,
     /// and `loop(0, _, _) => done()`; the claim runs it six steps from a one-binding map, so

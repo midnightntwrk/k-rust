@@ -7605,6 +7605,12 @@ fn attach_collection_metadata(
                     key_sort: *key_sort,
                     value_sort: *value_sort,
                     map_sort: sort_name.clone(),
+                    map_kind: SetSortKind::of(
+                        definition,
+                        sort_name,
+                        "MAP.Map",
+                        element.attributes.stated_facts().one_value_at(&[]),
+                    ),
                 });
                 (names, CollectionMetadata::Map(definition))
             }
@@ -7626,6 +7632,7 @@ fn attach_collection_metadata(
                     CollectionSort::Set(_) => SetSortKind::of(
                         definition,
                         sort_name,
+                        "SET.Set",
                         element.attributes.stated_facts().one_value_at(&[]),
                     ),
                     CollectionSort::List(_) | CollectionSort::Map(_) => SetSortKind::Library,

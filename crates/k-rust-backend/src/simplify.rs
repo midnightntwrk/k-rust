@@ -5615,6 +5615,12 @@ fn apply_ceil_theory(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
             }
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // (`definedness::ceil_claim_gate`): it does not apply, and the rows below are read
+            // as without it.
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                return Ok(EquationAttempt::NotApplicable(()));
+            }
             apply_ceil_equation(
                 definition,
                 rule,
@@ -13560,6 +13566,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let list_definition = Arc::new(ListDefinition {
             symbols: collection_symbols("list"),
@@ -13672,6 +13679,157 @@ mod tests {
         .expect("the first ceil equation should apply");
 
         assert_eq!(result, Predicate::True);
+    }
+
+    /// The simplifier applies a ceil equation carrying `simplification` at a hooked head, a claim
+    /// (kk:t217), only where a row of `builtin::HOST_HOOK_DOMAINS` decides it
+    /// (`definedness::ceil_claim_gate`), as every other site. kore.k's `\ceil(I1 /Int I2) = I2
+    /// =/=Int 0` states INT.tdiv's row (kk:t31-int-division) and applies. `padLeftBytes` has the
+    /// row kk:t181-pad-at-least backs, unsettled but with the domain identical under every
+    /// reading (a value exactly at `LEN >= 0` and `0 <= VAL < 256`): the claim
+    /// `\ceil(padLeftBytes(B, LEN, VAL)) = 0 <=Int LEN ∧ 0 <=Int VAL ∧ VAL <Int 256`, its
+    /// conjuncts written as ML conjunctions, states that same condition, so the row decides it
+    /// and it applies. At a symbolic `N` with `0 <=Int N` on the path the `\ceil` is then
+    /// decided `\top`, resting on no reading of the pad's open point; with nothing known of `N`
+    /// it stays the condition `0 <=Int N`, undecided. The same sentence without
+    /// `simplification`, an axiom of the text, applies alike. A claim stronger than the row
+    /// (`VAL <Int 255`) is withheld.
+    #[test]
+    fn a_hooked_ceil_claim_applies_at_execution_only_where_a_row_decides_it() {
+        let text = |pad_attributes: &str, value_bound: &str| {
+            format!(
+                r#"[]
+            module MAIN
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+                hooked-sort SortBytes{{}} [hook{{}}("BYTES.Bytes"), hasDomainValues{{}}()]
+                hooked-symbol divInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                    [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
+                hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+                hooked-symbol leInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.le"), smt-hook{{}}("<=")]
+                hooked-symbol ltInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.lt"), smt-hook{{}}("<")]
+                hooked-symbol geInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+                hooked-symbol padLeftBytes{{}}(SortBytes{{}}, SortInt{{}}, SortInt{{}}) : SortBytes{{}}
+                    [function{{}}(), hook{{}}("BYTES.padLeft")]
+                axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(
+                    \ceil{{SortInt{{}}, Q}}(divInt{{}}(I1:SortInt{{}}, I2:SortInt{{}})),
+                    \and{{Q}}(\equals{{SortBool{{}}, Q}}(neInt{{}}(I2:SortInt{{}}, \dv{{SortInt{{}}}}("0")),
+                        \dv{{SortBool{{}}}}("true")), \top{{Q}}())))
+                    [UNIQUE'Unds'ID{{}}("tdiv-claim"), simplification{{}}()]
+                axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(
+                    \ceil{{SortBytes{{}}, Q}}(padLeftBytes{{}}(B:SortBytes{{}}, LEN:SortInt{{}}, VAL:SortInt{{}})),
+                    \and{{Q}}(\and{{Q}}(\and{{Q}}(
+                        \equals{{SortBool{{}}, Q}}(leInt{{}}(\dv{{SortInt{{}}}}("0"), LEN:SortInt{{}}), \dv{{SortBool{{}}}}("true")),
+                        \equals{{SortBool{{}}, Q}}(leInt{{}}(\dv{{SortInt{{}}}}("0"), VAL:SortInt{{}}), \dv{{SortBool{{}}}}("true"))),
+                        \equals{{SortBool{{}}, Q}}(ltInt{{}}(VAL:SortInt{{}}, \dv{{SortInt{{}}}}("{value_bound}")), \dv{{SortBool{{}}}}("true"))),
+                        \top{{Q}}())))
+                    [UNIQUE'Unds'ID{{}}("pad-ceil"){pad_attributes}]
+            endmodule []"#
+            )
+        };
+        let load_bounded = |pad_attributes: &str, value_bound: &str| {
+            let syntax = parse_definition(&text(pad_attributes, value_bound))
+                .expect("the claims' text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads")
+        };
+        let load = |pad_attributes: &str| load_bounded(pad_attributes, "256");
+        let ceil_equation = |definition: &BackendDefinition, id: &str| {
+            definition
+                .ceil_theory()
+                .values()
+                .flat_map(|groups| groups.values())
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let apply = |definition: &BackendDefinition, subject: &str, known: &[Predicate]| {
+            apply_ceil_theory(
+                definition,
+                &Predicate::Ceil(term(definition, subject)),
+                known,
+                SimplificationOptions::default(),
+                &ActiveConditions::new(),
+                &NoSolver,
+                &mut IndeterminateAttempts::default(),
+            )
+            .expect("the ceil theory is read without a stop")
+        };
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let padded = r#"padLeftBytes{}(B:SortBytes{}, N:SortInt{}, \dv{SortInt{}}("0"))"#;
+
+        let claims = load(", simplification{}()");
+        let crate::definedness::CeilClaimGate::DecidedBy(row) =
+            crate::definedness::ceil_claim_gate(&claims, &ceil_equation(&claims, "tdiv-claim"))
+        else {
+            panic!("INT.tdiv's row decides the claim");
+        };
+        assert_eq!(row.hook, "INT.tdiv");
+        assert!(
+            row.entry.starts_with("kk:t31-int-division"),
+            "{}",
+            row.entry
+        );
+        let divisor_nonzero = apply(&claims, quotient, &[]).expect("the claim applies");
+        assert_ne!(divisor_nonzero, Predicate::True);
+
+        let pad = ceil_equation(&claims, "pad-ceil");
+        let crate::definedness::CeilClaimGate::DecidedBy(row) =
+            crate::definedness::ceil_claim_gate(&claims, &pad)
+        else {
+            panic!("BYTES.padLeft's row decides the claim");
+        };
+        assert_eq!(row.hook, "BYTES.padLeft");
+        assert!(
+            row.entry
+                .starts_with("kk:t181-pad-at-least, domain identical under every reading"),
+            "{}",
+            row.entry
+        );
+        let length_nonnegative = Predicate::Term(term(
+            &claims,
+            r#"leInt{}(\dv{SortInt{}}("0"), N:SortInt{})"#,
+        ));
+        // The claim applies, giving the row's condition, which the path's `0 <=Int N` implies
+        // (the integer readers, asking nothing) and nothing known of `N` does not.
+        let condition = apply(&claims, padded, std::slice::from_ref(&length_nonnegative))
+            .expect("the claim applies at 0 <= N");
+        assert!(
+            crate::confluence::conditions::implied_by_integers(
+                &claims,
+                std::slice::from_ref(&length_nonnegative),
+                &condition,
+            ),
+            "the row decides the \\ceil at 0 <= N: {condition:?}"
+        );
+        let unknown_length = apply(&claims, padded, &[]).expect("the claim applies");
+        assert!(
+            !crate::confluence::conditions::implied_by_integers(&claims, &[], &unknown_length),
+            "with nothing known of N the condition stays undecided: {unknown_length:?}"
+        );
+
+        // A claim stronger than the row's domain (`VAL <Int 255`, false at 255) is decided by no
+        // row and is withheld: the gate compares the conditions, not the head alone.
+        let stronger = load_bounded(", simplification{}()", "255");
+        assert!(
+            crate::definedness::ceil_claim_gate(&stronger, &ceil_equation(&stronger, "pad-ceil"))
+                .withheld()
+        );
+
+        let axioms = load("");
+        let pad = ceil_equation(&axioms, "pad-ceil");
+        assert!(matches!(
+            crate::definedness::ceil_claim_gate(&axioms, &pad),
+            crate::definedness::CeilClaimGate::NotAHookedClaim
+        ));
+        assert!(
+            apply(&axioms, padded, std::slice::from_ref(&length_nonnegative)).is_some(),
+            "the axiom applies"
+        );
     }
 
     /// `wrap` is a constructor, `partial` and `opaque` are partial functions without equations,

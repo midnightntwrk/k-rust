@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4895-t332ovl-zero-factor-unapplied-nomodel.kore): the Exp sentences of
+#   native/controls/c1881-kdjsoninj-t332-even-inverts with dblInt's factor 0. Sorts Exp and Int, Int
+#   hooked INT.Int (:4, :5); inj (:6); dblExp, dblInt and _*Int_ hooked INT.mul (:7-9); inj{Int, Exp}'s
+#   one-value sentence along the written subsort (:11); the injections' triangle, a claim (:12, its
+#   simplification attribute; kk:t217-simp-ens); dblExp's one-value sentence (:13) and its written
+#   injectivity (:15); dblInt's one-value sentence (:16); the overload axiom
+#   dblExp(inj{Int, Exp}(K0)) = inj{Int, Exp}(dblInt(K0)) (:18); dblInt(I) = 0 *Int I in kompile's form,
+#   \implies(\in(X0, I), dblInt(X0) = 0 *Int I) (:20). No Pgm, no no-junk sentence and no rewrite axiom:
+#   the start inj{Int, Exp}(5) applies no dblExp and no dblInt, so no run applies them.
+#   The theory has no model, by kk:t836-written-facts-no-denotation's clause (g) (injectivity against a
+#   shared value). Int's carrier is the integers and nothing else (kk:t405-hook-attribute (D)), and
+#   hook{}("INT.mul") gives _*Int_ the product at every pair of integers (kk:t405-hook-attribute (A); the
+#   settled kk:t237-hook-eq-owed [ruling.kore] and reason (3) state it of _*Int_ itself), so :20 at
+#   X0 = 1 and at X0 = 2 states dblInt(1) = 0 * 1 = 0 and dblInt(2) = 0 * 2 = 0. The overload axiom
+#   (:18) at K0 = 1 and at K0 = 2 then states dblExp(inj(1)) and dblExp(inj(2)) both to be inj(0)'s set,
+#   which has an element by inj's one-value sentence (:11). inj(1) and inj(2) differ: 1 and 2 are
+#   different integers (t405 [ruling.kore] (3)), and inj{Int, Exp} is one-to-one along the written
+#   subsort of :11 (kk:t399-inj-coherence-convention [ruling] (1) and (3): a text's theory holds each
+#   injection along its written subsort relation one-to-one). So dblExp's injectivity (:15) at X0 = inj(1), Y0 = inj(2) puts inj(0)'s element into dblExp
+#   applied to \and(inj(1), inj(2)), the empty set, which is empty. Those are clause (g)'s sentences: a
+#   written injectivity, written sentences (the overload axiom with dblInt's equation applying) that state
+#   dblExp(a) and dblExp(b) to be one set, a and b apart by settled entries (t399, t405), and a written
+#   one-value sentence giving that set an element. t399 and t405 supply the clause's premises (the
+#   apartness and the values) as at native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel,
+#   and the entry that states the no model is t836. Every written axiom holds at every valuation whether
+#   or not the run reaches it (k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no
+#   final configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model
+#   whatever the start: nomodel(kk:t836-written-facts-no-denotation).
+#   What kore.k answers. The whole-text check (kore.k section 5) reads the overload axiom as a written
+#   equality with variables a side of which applies dblExp, whose injectivity is written (case (iv)).
+#   The class rule [wholeinj-ovl-consistent] (T332OVL2) does not take it, since dblInt's factor is 0, so
+#   the sentence stays open and kore.k answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, never the value
+#   done({inj(5)}). The ticket stands against this end under a FLOW waiver; closed forward by a check that
+#   evaluates the overload axiom at two valuations, as at c4543.
+#   What this control kills. Dropped, the nonzero test (mutation wholeinj-ovl-zero-taken) takes the
+#   sentence as consistent at c = 0, and the run's value done({inj(5)}) stands against this no model.
+
+[inputs]
+DEF = { "$file" = "c4895-t332ovl-zero-factor-unapplied-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4895-T332OVL-ZERO-FACTOR-UNAPPLIED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

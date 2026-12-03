@@ -1,0 +1,20 @@
+[]
+module C4850-FNMEET-CTOR-VALUES-UNAPPLIED-NOMODEL
+  sort SortS{} []
+  // FNMEET (a8 Q63b): two equation axioms of g at one number, g(a) = a and g(a) = e, a and e written apart; no run applies g
+  symbol Lbla{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []

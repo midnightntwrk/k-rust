@@ -120,6 +120,7 @@ fn map_definition() -> Arc<MapDefinition> {
         key_sort: Sort::simple("MapKey"),
         value_sort: Sort::simple("MapValue"),
         map_sort: "MapSort".into(),
+        map_kind: k_rust_backend::term::CollectionSortKind::Library,
     })
 }
 
@@ -425,6 +426,7 @@ fn collection_heads_fix_the_source_sort_of_differing_injections() {
                 SortNode::Application { name, .. } => name.clone(),
                 SortNode::Variable(_) => unreachable!(),
             },
+            map_kind: k_rust_backend::term::CollectionSortKind::Library,
         });
         Term::map(
             definition,

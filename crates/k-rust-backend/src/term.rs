@@ -2033,12 +2033,33 @@ pub struct CollectionSymbols {
     pub concat: Name,
 }
 
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct MapDefinition {
     pub symbols: CollectionSymbols,
     pub key_sort: Sort,
     pub value_sort: Sort,
     pub map_sort: Name,
+    /// What K's text states about the `MAP.Map` sort ([`CollectionSortKind`]), told by the same
+    /// test as a set's (`ListDefinition::set_kind`).
+    pub map_kind: CollectionSortKind,
+}
+
+/// The fields as written, `map_kind` only where it is `Other`: the library's Map and a cell
+/// collection's print as they did before the field, so a name that digests a printed definition
+/// (`data_term::names`) is the same for them (the kind is the sort's, which `map_sort` names).
+impl std::fmt::Debug for MapDefinition {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug = formatter.debug_struct("MapDefinition");
+        debug
+            .field("symbols", &self.symbols)
+            .field("key_sort", &self.key_sort)
+            .field("value_sort", &self.value_sort)
+            .field("map_sort", &self.map_sort);
+        if matches!(self.map_kind, CollectionSortKind::Other { .. }) {
+            debug.field("map_kind", &self.map_kind);
+        }
+        debug.finish()
+    }
 }
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -2046,91 +2067,102 @@ pub struct ListDefinition {
     pub symbols: CollectionSymbols,
     pub element_sort: Sort,
     pub list_sort: Name,
-    /// For a `SET.Set` sort, what K's text states about it ([`SetSortKind`]); a `LIST.List`
-    /// sort is `Library` and never reads it.
+    /// For a `SET.Set` sort, what K's text states about it ([`CollectionSortKind`]); a
+    /// `LIST.List` sort is `Library` and never reads it.
     pub set_kind: SetSortKind,
 }
 
-/// Which `SET.Set` sort a set's is, by the written text, and so what K's text states of the
-/// concatenation of two of its sets with an element in common.
+/// Which sort of its collection hook (`SET.Set`, `MAP.Map`) a collection's sort is, by the
+/// written text, and so what K's text states of its unit, element and concatenation symbols.
+/// A set's (`ListDefinition::set_kind`) and a map's (`MapDefinition::map_kind`) are told by one
+/// test ([`Self::of`]) and asked one question ([`Self::element_open_point`]).
 ///
-/// - `Library`: the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2): hooked
-///   `SET.Set`, its element declared at `KItem`). The concatenation has no value
-///   (`domains.md` 705-709, kk:t35-set-concat-overlap), so a set holding an element twice is
-///   `\bottom`.
-/// - `CellCollection`: a cell collection's sort (t405 (5)'s reader test). Whether the
-///   concatenation has no value or de-duplicates is open (kk:t207-hook-result-sort (5)).
-/// - `Other`: any other `SET.Set` sort. K's text does not state `SET.concat` there
+/// - `Library`: the library's sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `SET.Set`,
+///   its element declared at `KItem`; hooked `MAP.Map`, its element at `KItem, KItem`). K's own
+///   `SET.element` and `MAP.element` have a value at every argument; the concatenation of two
+///   sets with an element in common has no value (`domains.md` 705-709,
+///   kk:t35-set-concat-overlap), so a set holding an element twice is `\bottom`.
+/// - `CellCollection`: a Set or a Map cell collection's sort, by the reader's test of
+///   kk:t405-hook-attribute [ruling.kore] (5) over the written cell declarations. There K's text
+///   states the hooks of the sort's own domain (t405 [ruling] A; [ruling.kore] (2) "passes by
+///   (5)", and (5)'s convention): the unit is the collection of no instance, the element the
+///   collection of one instance (Set) or the binding of the key cell's content to the instance
+///   (Map), one element, and the concatenation of two collections with no instance (Set) or no
+///   key (Map) in common the collection of the instances of both. So the element symbol has a
+///   value at every instance, written F1 sentence or not, and nothing here is a reading. Only
+///   the concatenation of two Set collections with an instance in common is not stated (t405
+///   (5)'s last item): whether it has no value or de-duplicates is open
+///   (kk:t207-hook-result-sort (5)).
+/// - `Other`: any other sort hooked `SET.Set` or `MAP.Map`, a text's own sort that passes
+///   neither t405 (2)'s test nor (5)'s. K's text does not state the collection hooks there
 ///   (kk:t207-hook-result-sort (7)), and its readings disagree.
 ///
-/// At the last two a repeated element is the open point
-/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
-/// answered as every point is: a default-mode run takes the parameter's reading
-/// `hook-carries`, under which the set is `\bottom` as at the library's sort, and records it; a
-/// strict run stops there, naming the point; work that takes no reading leaves it undecided.
+/// At `CellCollection` (Set) and `Other` a repeated element is the open point
+/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+/// ([`Self::repeat_open_point`]), answered as every point is: a default-mode run takes the
+/// parameter's reading `hook-carries`, under which the set is `\bottom` as at the library's
+/// sort, and records it; a strict run stops there, naming the point; work that takes no reading
+/// leaves it undecided.
 ///
-/// At the last two the element symbol (the sort's `SET.element` counterpart) has a value at an
-/// element only where the hook carries to that sort, or where the text writes a sentence that
-/// says so: without either it is a declared symbol, and an application of it may have no value.
-/// `element_value_written` records whether the text writes form F1, `∃V. V = elem(K)`, for
-/// that symbol (the sentence a kompiled text writes for a `functional` or `total` declaration;
-/// introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)); where it does not, a set
-/// with an element is defined only under the reading `hook-carries`
+/// At `Other` the element symbol (the sort's `SET.element` or `MAP.element` counterpart) has a
+/// value at an argument only where the hook carries to that sort, or where the text writes a
+/// sentence that says so: without either it is a declared symbol, and an application of it may
+/// have no value. `element_value_written` records whether the text writes form F1,
+/// `∃V. V = elem(K)`, for that symbol (the sentence a kompiled text writes for a `functional` or
+/// `total` declaration; introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)); where it
+/// does not, a collection with an element is defined only under the reading `hook-carries`
 /// ([`Self::element_open_point`]). The attribute alone is no such sentence (kk:t397's own
 /// reading), nor is `total{}()` beside `function{}()` (kk:t465).
 #[derive(Clone, Copy, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum SetSortKind {
+pub enum CollectionSortKind {
     #[default]
     Library,
-    CellCollection {
-        element_value_written: bool,
-    },
+    CellCollection,
     Other {
         element_value_written: bool,
     },
 }
 
+/// The name the set and list definitions' `set_kind` field and its readers use for
+/// [`CollectionSortKind`].
+pub type SetSortKind = CollectionSortKind;
+
 /// The variant's name, and the field only where no F1 sentence is written for the element
 /// symbol, so a name that digests a printed definition (`data_term::names`) of a text that
 /// writes it is the same as before the field.
-impl std::fmt::Debug for SetSortKind {
+impl std::fmt::Debug for CollectionSortKind {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (name, written) = match self {
-            Self::Library => return formatter.write_str("Library"),
-            Self::CellCollection {
-                element_value_written,
-            } => ("CellCollection", *element_value_written),
+        match self {
+            Self::Library => formatter.write_str("Library"),
+            Self::CellCollection => formatter.write_str("CellCollection"),
             Self::Other {
-                element_value_written,
-            } => ("Other", *element_value_written),
-        };
-        if written {
-            formatter.write_str(name)
-        } else {
-            formatter
-                .debug_struct(name)
-                .field("element_value_written", &written)
-                .finish()
+                element_value_written: true,
+            } => formatter.write_str("Other"),
+            Self::Other {
+                element_value_written: false,
+            } => formatter
+                .debug_struct("Other")
+                .field("element_value_written", &false)
+                .finish(),
         }
     }
 }
 
-impl SetSortKind {
-    /// The kind of the `SET.Set` sort `name`, read from the written `definition`;
-    /// `element_value_written` is whether the text writes an F1 sentence for the sort's element
-    /// symbol (unread at the library's sort).
+impl CollectionSortKind {
+    /// The kind of the sort `name` declared with `hook{}("<hook>")` (`SET.Set` or `MAP.Map`),
+    /// read from the written `definition`; `element_value_written` is whether the text writes an
+    /// F1 sentence for the sort's element symbol (read only at `Other`).
     #[must_use]
     pub fn of(
         definition: &k_rust_kore::kore::ast::Definition,
         name: &str,
+        hook: &str,
         element_value_written: bool,
     ) -> Self {
-        use k_rust_kore::kore::query::{cell_collection_sort, library_set_sort};
+        use k_rust_kore::kore::query::{cell_collection_sort, library_collection_sort};
         if cell_collection_sort(definition, name) {
-            Self::CellCollection {
-                element_value_written,
-            }
-        } else if library_set_sort(definition, name) {
+            Self::CellCollection
+        } else if library_collection_sort(definition, name).is_some_and(|sort| sort.hook == hook) {
             Self::Library
         } else {
             Self::Other {
@@ -2140,35 +2172,35 @@ impl SetSortKind {
     }
 
     /// The open point a set of this sort holding an element twice reaches, or `None` where
-    /// such a set is `\bottom`.
+    /// such a set is `\bottom`. Read only at a set's sort.
     #[must_use]
     pub fn repeat_open_point(self) -> Option<crate::open_point::OpenPoint> {
         match self {
             Self::Library => None,
-            Self::CellCollection { .. } | Self::Other { .. } => {
+            Self::CellCollection | Self::Other { .. } => {
                 Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
             }
         }
     }
 
-    /// The open point the value of a set of this sort holding an element reaches, whatever its
-    /// other elements: `None` at the library's sort (K's own `SET.element`, a value at every
-    /// element, kk:t35-set-concat-overlap) and where the text writes the element symbol's F1
-    /// sentence; otherwise the element's value is the reading `hook-carries` of
-    /// hook-at-declared-sort.
+    /// The open point the value of a collection of this sort holding an element reaches,
+    /// whatever its other elements: `None` at the library's sort (K's own `SET.element` and
+    /// `MAP.element`, a value at every argument, kk:t35-set-concat-overlap,
+    /// kk:t36-map-concat), at a cell collection's sort (the element stated one element,
+    /// kk:t405-hook-attribute [ruling] A and [ruling.kore] (2), (5)), and where the text writes
+    /// the element symbol's F1 sentence; otherwise the element's value is the reading
+    /// `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (7)).
     #[must_use]
     pub fn element_open_point(self) -> Option<crate::open_point::OpenPoint> {
         match self {
             Self::Library
-            | Self::CellCollection {
-                element_value_written: true,
-            }
+            | Self::CellCollection
             | Self::Other {
                 element_value_written: true,
             } => None,
-            Self::CellCollection { .. } | Self::Other { .. } => {
-                Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
-            }
+            Self::Other {
+                element_value_written: false,
+            } => Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
         }
     }
 }
@@ -7826,6 +7858,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let symbolic = Term::variable(Variable::new("K", sort()));
         for collision in [
@@ -7865,6 +7898,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -7940,6 +7974,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -8038,6 +8073,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set_definition = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -8166,6 +8202,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -8626,6 +8663,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let nested_map = Term::map(
             map_definition.clone(),

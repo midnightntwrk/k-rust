@@ -1378,7 +1378,8 @@ pub enum SearchFailureOutput<K = Value> {
 /// several points together writes the list of their names, in the set's dependency order (a
 /// point after one it bears under, the registry's row order the tie-break, `OpenPoints::iter`),
 /// under the plural key instead, since such a stop is at no one of them and a reader of the
-/// one-point key must not take one of them for it.
+/// one-point key must not take one of them for it. The wire does not yet say whether a list is a
+/// joint stop (`OpenPoints::is_joint`): it reads every list back as alternatives.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenPointNames {
     One(String),
