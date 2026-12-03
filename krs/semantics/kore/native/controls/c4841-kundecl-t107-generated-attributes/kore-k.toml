@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4841-kundecl-t107-generated-attributes.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   KUNDEC-L: the attributes UNIQUE_ID, Source and Location kompile generates, on a native control,
+#   written by hand where kompile writes them (cases/c34-cells-several's
+#   definition.kompile-7.1.337-haskell.kore): Source on the definition, Location and Source on the
+#   module (at endmodule), on each symbol declaration and on each rule, and UNIQUE_ID on each rule. Its
+#   marks and the constructor axioms (one value, no confusion, no junk) are kompile's.
+#   The text: at the one sort SortS{}, constants go, mid and done, and two rewrite axioms in kompile's
+#   form, go => mid and mid => done, each side \and'ed with \top. The two rules carry UNIQUE_ID strings
+#   that differ, as kompile's do.
+#   What the attributes state. By kk:t107-generated-names none of UNIQUE_ID, Source and Location is part
+#   of what a sentence states: two texts that differ by them are one theory ([ruling]; reason (3):
+#   attributes are hints, kore-syntax.md:223-229). So the text has the theory of the same text with every
+#   one of them removed, the definition's and the module's included; in particular the two UNIQUE_ID
+#   strings make no difference between the two rules beyond their written sides, and no symbol here is a
+#   constant a hook reads, so t107's exception (kk:t790-hook-constant-recognition) does not arise.
+#   The run, of the text with them removed. go, mid and done each denote one element, no two share one
+#   (stated). go => mid applies at the start go, the only rule whose left side holds it (go and mid share
+#   no element), so go steps to mid alone (kk:t02-step-successors); mid => done gives mid the one
+#   successor done; no left side holds done, so it is final (kk:t06-final-configuration). No priority
+#   attribute is written: both rules have the number 50 and at no state do two rules apply. The end is
+#   that one final.
+
+[inputs]
+DEF = { "$file" = "c4841-kundecl-t107-generated-attributes.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4841-KUNDECL-T107-GENERATED-ATTRIBUTES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

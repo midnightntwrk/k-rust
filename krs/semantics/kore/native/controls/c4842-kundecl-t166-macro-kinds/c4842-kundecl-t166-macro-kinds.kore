@@ -1,0 +1,38 @@
+[]
+module C4842-KUNDECL-T166-MACRO-KINDS
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblw{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the four macro kinds, declared with the marks kompile writes for them (cases/c1342-macro-kinds)
+  symbol Lblm1{}(SortS{}) : SortS{} [functional{}(), injective{}(), macro{}()]
+  symbol Lblm2{}(SortS{}) : SortS{} [functional{}(), injective{}(), macro{}(), macro-rec{}()]
+  symbol Lbla1{}(SortS{}) : SortS{} [alias'Kywd'{}(), functional{}(), injective{}(), macro{}()]
+  symbol Lbla2{}(SortS{}) : SortS{} [alias-rec{}(), functional{}(), injective{}(), macro{}()]
+  // f, a function whose K rule f(X) => m1(X) kompile has expanded by m1's macro rule m1(X) => w(X)
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // the one axiom kompile writes of each macro symbol: its functional axiom
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblm1{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblm2{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla1{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla2{}(K0:SortS{}))) [functional{}()]
+  // f(X) = w(X), the expansion, in kompile's equation form
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblw{}(VarX:SortS{}), \top{SortS{}} ()))) []
+  // go steps to c(f(a))
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}} ()), \and{SortS{}} (Lblc{}(Lblf{}(Lbla{}())), \top{SortS{}} ())) []
+  // the axioms kompile writes for the constructors: one value, injectivity, no confusion, no junk
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblw{}(K0:SortS{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbla{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblw{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblw{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}), Lblc{}(Y0:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}), Lblw{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblw{}(X0:SortS{}), Lblw{}(Y0:SortS{})), Lblw{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), Lbla{}(), \exists{SortS{}} (X0:SortS{}, Lblc{}(X0:SortS{})), \exists{SortS{}} (X0:SortS{}, Lblw{}(X0:SortS{})), \bottom{SortS{}} ()) [constructor{}()]
+endmodule []
