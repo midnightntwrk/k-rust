@@ -189,13 +189,28 @@ impl Records {
     /// record of `key`, where it has one that reads; the key is read either way, so its record
     /// is not stale.
     pub(crate) fn read_keyed(&mut self, implementation: &str, key: &CallKey) -> Option<Value> {
-        let directory = self.directories.get_mut(implementation)?;
-        directory.sent.insert(key.name.clone());
-        read_keyed_record(
-            &directory.path.join(format!("{}.json", key.name)),
-            &key.name,
-        )
-        .ok()
+        self.read_by(implementation, &key.name);
+        self.keyed_reader(implementation).read(key)
+    }
+
+    /// `implementation`'s record named `name` (a key's digest) was read, as [`Self::read_keyed`]
+    /// reads it: its record is not stale. For a read a [`KeyedReader`] made off this thread.
+    pub(crate) fn read_by(&mut self, implementation: &str, name: &str) {
+        if let Some(directory) = self.directories.get_mut(implementation) {
+            directory.sent.insert(name.to_owned());
+        }
+    }
+
+    /// What reads `implementation`'s call records and notes without this value: on another
+    /// thread, writing nothing and marking nothing read (the reads are given back with
+    /// [`Self::read_by`]).
+    pub(crate) fn keyed_reader(&self, implementation: &str) -> KeyedReader {
+        KeyedReader {
+            directory: self
+                .directories
+                .get(implementation)
+                .map(|directory| (directory.path.clone(), directory.written_as.clone())),
+        }
     }
 
     /// `implementation`'s call `call` (its place in `program`'s sequence) has no record of `key`,
@@ -208,11 +223,8 @@ impl Records {
         call: usize,
         key: &CallKey,
     ) -> String {
-        let Some(directory) = self.directories.get(implementation) else {
-            return format!("{}.json", key.name);
-        };
-        let record = format!("{}/{}.json", directory.written_as, key.name);
-        if self.mode != RecordMode::Read {
+        let record = self.keyed_reader(implementation).record(key);
+        if self.directories.contains_key(implementation) && self.mode != RecordMode::Read {
             self.missing.push(json!({
                 "implementation": implementation,
                 "program": program,
@@ -405,6 +417,34 @@ impl Records {
             value["moved"] = json!(self.moved);
         }
         Some(value)
+    }
+}
+
+/// One implementation's call records and notes, read only: where they are and how the document
+/// names them ([`Records::keyed_reader`]). A record is only ever added, whole (a temporary file
+/// linked at its name), and never written over, so what a reader finds there is what the same
+/// read on the command's thread finds then, or later.
+#[derive(Clone)]
+pub(crate) struct KeyedReader {
+    /// The directory, and its `answers` as written; `None` where the implementation declares no
+    /// `answers`, where no record is read.
+    directory: Option<(PathBuf, String)>,
+}
+
+impl KeyedReader {
+    /// The payload of the record of `key`, where there is one that reads.
+    pub(crate) fn read(&self, key: &CallKey) -> Option<Value> {
+        let (path, _) = self.directory.as_ref()?;
+        read_keyed_record(&path.join(format!("{}.json", key.name)), &key.name).ok()
+    }
+
+    /// The path of the record of `key` as the document names it, relative to the flow's
+    /// directory (only its file name where no directory is declared).
+    pub(crate) fn record(&self, key: &CallKey) -> String {
+        match &self.directory {
+            Some((_, written_as)) => format!("{written_as}/{}.json", key.name),
+            None => format!("{}.json", key.name),
+        }
     }
 }
 

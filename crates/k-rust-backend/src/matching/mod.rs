@@ -3375,7 +3375,28 @@ impl<'a> Matcher<'a> {
         // `can_narrow_overload` and for distinct sorts, which settle the asks as here.
         let mut joint_head = None;
         if let Some(asks) = head_asks {
-            if matches!(policy, RootPolicy::Refute(_)) {
+            // A refutation the pattern root read without its rigidity also gives (an
+            // overloaded root against a rigid one, `Clash::OverloadFamily`) does not rest on that
+            // rigidity: the refutation is the root read so, it asks nothing of the
+            // classification, and only the separation is asked, in the scope, by
+            // [`Matcher::conclude_roots`]. Recording the rigidity's reading there, or naming its
+            // point in a strict stop, would name a point the answer does not use (k-rust-a8's
+            // ruling (1) of 2026-12-04 on OVERREC-6). Only where the rigidity enters the
+            // refutation (the root read without it is not refuted) is the step joint.
+            let unfixed = matches!(policy, RootPolicy::Refute(_))
+                .then(|| {
+                    matcher_root_policy(
+                        self.mode,
+                        classify_pattern(PatternReading::UpToEquations, &pattern),
+                        subject_head,
+                        &facts,
+                    )
+                })
+                .filter(|unfixed| matches!(unfixed, RootPolicy::Refute(_)));
+            if let Some(unfixed) = unfixed {
+                drop(asks);
+                policy = unfixed;
+            } else if matches!(policy, RootPolicy::Refute(_)) {
                 joint_head = Some(asks);
             } else if !asks.record() {
                 let head =
@@ -3702,7 +3723,9 @@ impl<'a> Matcher<'a> {
     /// from the pattern root classified provisionally, whose asks are `head`: one step that
     /// needs every point the classification and the separation of the two roots asked
     /// ([`Matcher::separates_overloaded_roots`], also done provisionally). A point a later step
-    /// asks is no ask of this one.
+    /// asks is no ask of this one. Reached only where the refutation rests on the root's
+    /// classification: the root read without what the classification asked is not refuted
+    /// (`match_one`); elsewhere the classification is no ask of the step.
     ///
     /// - Where the scope takes every reading both asked (a default-mode run), they are recorded,
     ///   and the pair is refuted where the separation holds and left undecided where not.
