@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c4462-singlesb3-t465-hook-no-value-unapplied
+# (README.md, "Controls"): the module whose theory is read, the end (open, with its [default_end]),
+# and the argument for it from the entries' rulings. Written by hand (lane SINGLESB3); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED"
+argument = '''
+The text (a bare line number is a line of c4462-singlesb3-t465-hook-no-value-unapplied.kore):
+native/controls/c35-h0b-int-add-sort's theory with three changes: L is a sort with no sort
+parameter (:7), still with no hook and in no subsort pair; plus is declared at (L, N) : N (:11),
+with function{}(), total{}() and hook{}("INT.add") as at c35; and the one rewrite axiom is
+go => done (:18), so no sentence applies plus and the text writes no \dv of L. go and done each
+denote one element (:13, :14), not one element (:16). The start is go.
+The signature. kk:t405-hook-attribute [ruling.kore] (2)'s test asks each argument sort of a symbol
+hooked INT.add to be declared with INT.Int's sort hook; L carries none, so the test fails at the
+first argument, and plus is kk:t207-hook-result-sort (7)'s point (a production of the text's own,
+hooked, at sorts at which K's text does not state INT.add), with INT.add's arity.
+The theory, by t207's readings, exactly as c35's argument reads it.
+- hook-carries (the registry's decided default, parameter hook-at-declared-sort): plus is INT.add's
+  graph at (L, N) : N. INT.add takes two integers; L has no hook and lies below no sort, so an element
+  of L is no integer and no argument of the operation, and the graph holds no pair at any (x, y) with
+  x in L: plus(x, y) has no value there (the registry row's scope at (7)). plus carries function{}()
+  and total{}() and no sort parameter, so kk:t465-total-with-function (settled) gives it exactly one
+  value at every argument. L's carrier is not empty (introduction-to-matching-logic.tex:704-707), so
+  at some x both are demanded, and no interpretation of plus satisfies both: the theory has no model,
+  whatever the rules and the start. The entries that state that no model are t465 (its statement
+  and reason (5): a fact giving its symbol no value at some argument leaves the text no model) and
+  kk:t836-written-facts-no-denotation's clause (c), no value (here K's text through the hook)
+  beside a one-value fact, which covers existence basis (e), function{}() together with total{}():
+  t465's reading states the one value as t397's states it for basis (d) (k-rust-a8's ruling of
+  2026-12-02 08:30, SINGLESB3 (1); c35's argument). Both statements deny the model, so the id set
+  is their union (NOMODELSET; AUDIT13).
+- rest: the hook states nothing at (7); plus is an ordinary total function, which has models; go
+  steps to done (kk:t02-step-successors's conventions), which has no successor (kk:t06-final-
+  configuration): the end is {done}.
+So t207's readings part the end: the strict end is open on kk:t207-hook-result-sort. No other point
+bears: no \dv of L is written (c35's kk:t815-dv-outside-domain does not arise), and go's right side
+done always has a value, so kk:t03-applied-rule-blocks does not part the end.
+The [default_end], under hook-carries: the no model of the ids kk:t465-total-with-function and
+kk:t836-written-facts-no-denotation.
+What this control tells. The no model is a fact of the whole text, read before the rules and the
+start (wholeNoModel, rule t465-hook-no-value-no-model): it holds though no sentence applies plus, so
+a reading that finds it only where a run meets plus answers {done} here. The mutation
+t465-hook-no-value-unread (the check never holds) answers {done}, a value that differs from the
+default end by meaning; at c35 itself that mutant answers the gate's ticket, no kill.
+'''
+
+[[end]]
+open = ["kk:t207-hook-result-sort"]
+
+[default_end]
+nomodel = ["kk:t465-total-with-function", "kk:t836-written-facts-no-denotation"]
+defaults = { hook-at-declared-sort = "hook-carries" }

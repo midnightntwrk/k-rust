@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4094-floathostk-pow-left-base.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); pow at (F, F) : F declared with
+#   hook{}("FLOAT.pow"), function and not total, as K's text declares ^Float (domains.md:1563);
+#   constructors go and c of three arguments, K-shaped; and the one rewrite axiom
+#   go => c(pow(2.0, 3.0), pow(3.0, 2.0), pow(4.0, 0.5)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)). 2.0, 3.0, 4.0 and 0.5 are data of binary64
+#   (kk:t90-float-literal-forms (2)), each positive.
+#   The values. kk:t535-float-pow-exact (settled) states F ^Float G for floats of one format whose values
+#   f and g are positive: the real power f^g, the left operand the base (t535 (2)), where it is the value
+#   of a datum of the format. 2^3 = 8, the datum 8.0 (t535's point 2.0 ^Float 3.0); 3^2 = 9, the datum 9.0
+#   (t535's point 3.0 ^Float 2.0); 4^(1/2) = 2, the one positive real whose square is 4, the datum 2.0
+#   (t535 (3): the power of a positive real base to a positive real exponent is one real number).
+#   The step. c is a constructor, go's rule has no requires and c-terms are no left side, so its one
+#   successor is final (kk:t06-final-configuration). The end is {c(8.0p53x11, 9.0p53x11, 2.0p53x11)},
+#   settled.
+#   What this control tells. A reader that takes the right operand for the base (the reversal t535 (4)
+#   names as most open) gives c(9.0, 8.0, 0.0625): mutation t535-right-operand-base-taken. The third pair
+#   is a power at an exponent that is no integer, whose datum kore.k finds by its exactness test
+#   (fPowRt, the square root of 4 taken in integers) before the host is asked.
+
+[inputs]
+DEF = { "$file" = "c4094-floathostk-pow-left-base.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4094-FLOATHOSTK-POW-LEFT-BASE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

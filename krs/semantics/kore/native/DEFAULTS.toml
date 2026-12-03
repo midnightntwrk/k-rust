@@ -1098,21 +1098,25 @@ point = "min-no-positive-datum"
 reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
 labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 
-# DEFCITE (kore.k, fMaxTk and fOverTBy): a thin format's finite data are IEEE 754's binary encoding at
-# its widths, the all-ones exponent code kept for the infinities. At p1x1 the finite data are the two
-# zeros, so maxValueFloat(1, 1) is a zero, the datum unnamed (t525-p1x1-max-zero-unnamed). At M = 1
-# the all-ones code is the one nonzero code, so the finite data are the zeros and the subnormals, and
-# a literal's overflow threshold is stated from them (t525-thin-exponent-one-ieee-encoding; at N = 1,
-# every positive literal overflows, t525-p1x1-ieee-encoding-overflow). The reading min-no-positive-datum
-# (row above) rests on this one. Alternative: rest, no mutant yet. t525-p1x1-max-zero-unnamed-ticket-taken
-# (native/controls/c1337-float-maxvalue-t525-p1x1) flips the max rule to the format ticket, the answer
-# rest would give there.
+# T525MUT (kore.k, fMaxTk and fMinTk): p1x1's finite data are those of IEEE 754's binary encoding at
+# one bit of precision and one of exponent, its two zeros (t525 (3)), the premise both p1x1 rules
+# read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
+# t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
+# DEFCITE (kore.k, fOverTBy): the encoding keeps the all-ones exponent code for the infinities, which
+# at M = 1 is the one nonzero code, so the finite data are the zeros and the subnormals, and a
+# literal's overflow threshold is stated from them (t525-thin-exponent-one-ieee-encoding; at N = 1,
+# every positive literal overflows, t525-p1x1-ieee-encoding-overflow). Those two rules sit behind
+# fFmtTk's ticket at a field of 1, so no thin format reaches them today; they are cited as the
+# reading's sites, not edited by its mutant.
+# Alternative: rest, (7)'s reading, t525-thin-format-finite-data-rest-taken (both p1x1 rules answer a
+# residual of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1 (measured,
+# T525MUT); c1337-float-maxvalue-t525-p1x1 gives the same answer under both readings.
 [[default]]
 entry = "kk:t525-float-bounds-no-positive-datum"
 parameter = "float-thin-format-finite-data"
 point = "thin-format-finite-data"
 reading = "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding"
-labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-thin-exponent-one-ieee-encoding", "KORE-NATIVE.t525-p1x1-ieee-encoding-overflow"]
+labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value", "KORE-NATIVE.t525-thin-exponent-one-ieee-encoding", "KORE-NATIVE.t525-p1x1-ieee-encoding-overflow"]
 
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded

@@ -1,0 +1,25 @@
+[]
+module C4486-UNSTG1-NOJUNK-APART-TERM-STEP-NOMODEL
+  sort SortS{} []
+  // a sort apart from S: three constants are declared at it
+  sort SortD{} []
+  // two constants of S, none carrying an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // three constants of D, none carrying an attribute
+  symbol Lbld1{}() : SortD{} []
+  symbol Lbld2{}() : SortD{} []
+  symbol Lble{}() : SortD{} []
+  // a, b and e denote exactly one element each; a and b are apart
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // e is apart from d1 and from d2
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lble{}(), Lbld1{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lble{}(), Lbld2{}())) []
+  // the no-junk sentence at D has two generators, d1 and d2
+  axiom{} \or{SortD{}} (Lbld1{}(), Lbld2{}(), \bottom{SortD{}}()) [constructor{}()]
+  // a steps to b; the start is a
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []
