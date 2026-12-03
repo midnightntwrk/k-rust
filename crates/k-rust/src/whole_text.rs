@@ -36,7 +36,9 @@
 //!   true of the hook: the left and right unit sentences, associativity, and commutativity of SET
 //!   and MAP, each with its variables at the places the law names. Any other such sentence at a
 //!   concatenation ([`UndecidedForm::CollectionLaw`]) is a sentence about the hook's values krust
-//!   does not read; one at another hooked symbol is [`UndecidedForm::HookAlgebraic`]. A sentence
+//!   does not read; one at another hooked symbol is a sentence of the theory like any other
+//!   (kk:t398-hooked-algebraic-attribute (1)), decided true where it is a law the hook's
+//!   operation satisfies, and otherwise [`UndecidedForm::HookAlgebraic`]. A sentence
 //!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling:
 //!   kk:t35-set-concat-overlap's idempotency sentence at the library's Set sort among them. The
 //!   same sentence at a cell Set collection's concatenation is no erratum (t35's form leaves it
@@ -66,7 +68,12 @@
 //!   its variables at short lists of fresh items (kk:t34-collection-values [ruling.kore] (2)(c);
 //!   entry kk:t340-hook-eq-values, its point (3)): by their lengths, or by the order of items
 //!   valued at two literals of the item sort the backend proves different ([`list_sentence_false`]).
-//!   A SET or MAP concatenation is partial (kk:t35-set-concat-overlap), and is not decided here.
+//!   A SET or MAP concatenation is partial (kk:t35-set-concat-overlap), and is not decided here,
+//!   but for idempotency at the library's Map sort, false at a map of one binding
+//!   ([`map_idempotence_false`]).
+//! - An algebraic sentence at a hooked symbol of no collection whose two sides, at a valuation of
+//!   its variables at literals, have two values every model gives them
+//!   (kk:t398-hooked-algebraic-attribute (3); [`hooked_sentence_false`]).
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
 //!   is a generator's and no generator's ([`no_junk_false`]).
@@ -91,7 +98,7 @@ use k_rust_kore::kore::ast::{
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::query::{attribute_string, cell_collection_sort};
+use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
 /// values at some argument leaves the text no model by (settled, form no-model).
@@ -158,7 +165,8 @@ pub enum UndecidedForm {
     /// empty (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`), so a text that
     /// writes it there is one whose absence of a model is decidable from the hook attributes
     /// alone: a case of it would be answered `nomodel`, not refused (k-rust-a8, 2026-12-02,
-    /// (826)). No catalogue text writes one, and no producer decides it yet.
+    /// (826)). No catalogue text writes one. It is decided false at the library's Map sort
+    /// (`map_idempotence_false`); at another sort it stays measured.
     CollectionIdempotence,
     /// kk:t207-hook-result-sort [ruling.kore] (3)'s held-open sentence: `concat(K, K) = K` at the
     /// concatenation hooked `SET.concat` of a cell Set collection's sort (kk:t405-hook-attribute
@@ -169,7 +177,10 @@ pub enum UndecidedForm {
     /// (826)): the default takes t207's default reading, and a strict run opens on t207 (5) at the
     /// step that depends on it ([`Self::rests_on`]). Measured, not refused.
     CellSetIdempotence,
-    /// An algebraic sentence at a hooked symbol that is no collection concatenation.
+    /// An algebraic sentence at a hooked symbol that is no collection concatenation, not shown
+    /// true of the hook's values (`hooked_law_holds`, which drops it): decided false where a
+    /// valuation at literals gives its two sides two values (`hooked_sentence_false`), and
+    /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
     /// from every generator.
@@ -198,15 +209,17 @@ impl UndecidedForm {
     /// no meaning written): false of the hook at some valuation, it states two values of one
     /// application there, and the text has no model (kk:t340-hook-eq-values [ruling] (6);
     /// k-rust-a8's ruling of 2026-12-03, lane HOOKTICKET). So are a collection sentence of no
-    /// law's form and a no-junk sentence beside a symbol written apart from its generators.
+    /// law's form, an algebraic sentence at a hooked symbol that is no concatenation and that
+    /// krust neither shows true of the hook's values nor decides false
+    /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
+    /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
     /// 2026-12-02 (NMREFUSE, its (3)); a cell Set collection's idempotency sentence rests on an
     /// open point ([`Self::rests_on`]), on which a strict run opens at the step that depends on
     /// it; idempotency at a MAP or at a SET concatenation of another sort stays measured (a8's
-    /// corrected ruling of 2026-12-02); an algebraic sentence at a hooked symbol that is no
-    /// concatenation has no ruling yet.
+    /// corrected ruling of 2026-12-02), except where it is decided false.
     #[must_use]
     pub const fn refuses(self) -> bool {
         match self {
@@ -216,11 +229,11 @@ impl UndecidedForm {
             | Self::HookConditionOpen
             | Self::HookUnmodelled
             | Self::CollectionLaw
+            | Self::HookAlgebraic
             | Self::NoJunkApart => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
-            | Self::HookAlgebraic
             | Self::NoJunkUnlisted
             | Self::ExistenceNoValue => false,
         }
@@ -868,6 +881,17 @@ fn algebraic_sentences(
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
+    // The ids of the claims among the loaded axioms: an evaluation that applies one reads a claim
+    // as true, so its value is not what every model gives (kk:t217-simp-ens).
+    let claims: BTreeSet<&str> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect();
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -927,12 +951,28 @@ fn algebraic_sentences(
                         UndecidedForm::CollectionLaw
                     }
                 }
-                None => UndecidedForm::HookAlgebraic,
+                None => {
+                    // A sentence of the theory like any other, whatever its attribute is read to
+                    // say (kk:t398-hooked-algebraic-attribute (1)): true of the hook's values at
+                    // every argument, it adds nothing (its (2)).
+                    if hooked_law_holds(loaded, &claims, root, left, right) {
+                        continue;
+                    }
+                    UndecidedForm::HookAlgebraic
+                }
             };
-            let verdict = (form == UndecidedForm::CollectionLaw
-                && laws.concatenation_commutes(root) == Some(false))
-            .then(|| list_sentence_false(laws, loaded, modules, root, left, right))
-            .flatten()
+            let verdict = match form {
+                UndecidedForm::CollectionLaw
+                    if laws.concatenation_commutes(root) == Some(false) =>
+                {
+                    list_sentence_false(laws, loaded, modules, root, left, right)
+                }
+                UndecidedForm::HookAlgebraic => hooked_sentence_false(loaded, &claims, left, right),
+                UndecidedForm::CollectionIdempotence => {
+                    map_idempotence_false(definition, laws, declarations, root)
+                }
+                _ => None,
+            }
             .map(|witness| (HOOK_SENTENCE_ENTRY, witness));
             found.push((
                 UndecidedSentence {
@@ -948,6 +988,320 @@ fn algebraic_sentences(
         }
     }
     found
+}
+
+/// An algebraic law by its form: what a sentence `left = right` at a symbol `f` states, with its
+/// variables distinct element variables, each at the place the law names.
+enum AlgebraicLaw<'a> {
+    /// `f(f(A, B), C) = f(A, f(B, C))`.
+    Associativity,
+    /// `f(A, B) = f(B, A)`.
+    Commutativity,
+    /// `f(A, A) = A`.
+    Idempotency,
+    /// `f(u, A) = A` or `f(A, u) = A`, `u` a constant. Every identity of [`HOOK_LAWS`] is one on
+    /// both sides, so the side is not kept.
+    Unit(&'a Pattern),
+}
+
+impl<'a> AlgebraicLaw<'a> {
+    /// The law `left = right` states at `symbol`, read in either orientation; `None` where it is
+    /// of no law's form. The form alone is read, never the sentence's attribute: the sentence is
+    /// what the theory holds (kk:t398-hooked-algebraic-attribute (1)).
+    fn of(symbol: &str, left: &'a Pattern, right: &'a Pattern) -> Option<Self> {
+        Self::oriented(symbol, left, right).or_else(|| Self::oriented(symbol, right, left))
+    }
+
+    fn oriented(symbol: &str, left: &'a Pattern, right: &'a Pattern) -> Option<Self> {
+        let operands = |pattern: &'a Pattern| match pattern {
+            Pattern::Application {
+                symbol: applied,
+                arguments,
+            } if applied.name == symbol && applied.sort_parameters.is_empty() => {
+                match arguments.as_slice() {
+                    [first, second] => Some((first, second)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let variable = |pattern: &'a Pattern| match pattern {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(variable),
+            _ => None,
+        };
+        let (first, second) = operands(left)?;
+        if let Some(only) = variable(right) {
+            if variable(first) == Some(only) && variable(second) == Some(only) {
+                return Some(Self::Idempotency);
+            }
+            let constant = |pattern: &'a Pattern| {
+                matches!(pattern, Pattern::Application { symbol, arguments }
+                    if arguments.is_empty() && symbol.sort_parameters.is_empty())
+                .then_some(pattern)
+            };
+            if variable(second) == Some(only)
+                && let Some(unit) = constant(first)
+            {
+                return Some(Self::Unit(unit));
+            }
+            if variable(first) == Some(only)
+                && let Some(unit) = constant(second)
+            {
+                return Some(Self::Unit(unit));
+            }
+            return None;
+        }
+        let (third, fourth) = operands(right)?;
+        let (a, b) = (variable(first), variable(second));
+        if let (Some(a), Some(b)) = (a, b) {
+            return (a != b && variable(third) == Some(b) && variable(fourth) == Some(a))
+                .then_some(Self::Commutativity);
+        }
+        // f(f(A, B), C) = f(A, f(B, C)).
+        let (inner_first, inner_second) = operands(first)?;
+        let (outer_second, outer_third) = operands(fourth)?;
+        let names = [
+            variable(inner_first)?,
+            variable(inner_second)?,
+            variable(second)?,
+        ];
+        (names[0] != names[1]
+            && names[1] != names[2]
+            && names[0] != names[2]
+            && variable(third) == Some(names[0])
+            && variable(outer_second) == Some(names[1])
+            && variable(outer_third) == Some(names[2]))
+        .then_some(Self::Associativity)
+    }
+}
+
+/// The hooks whose operation satisfies algebraic laws at every argument, each with the sort hook
+/// of its domain, whether it is associative, commutative and idempotent, and its identity element
+/// as a literal of that domain, where it has one. Each row is a fact of the operation the hook
+/// names alone (kk:t193-hook-eq-user, kk:t405-hook-attribute A): the sum and the product of
+/// integers are associative and commutative, with identities 0 and 1; the maximum and the
+/// minimum are associative, commutative and idempotent, with no identity among the integers;
+/// conjunction and disjunction of truth values are associative, commutative and idempotent, with
+/// identities true and false; the concatenation of strings is associative, with the empty string
+/// as its identity on both sides, and does not commute. A hook not listed decides no law true.
+const HOOK_LAWS: [HookLaws; 7] = [
+    HookLaws::new("INT.add", "INT.Int", [true, true, false], Some("0")),
+    HookLaws::new("INT.mul", "INT.Int", [true, true, false], Some("1")),
+    HookLaws::new("INT.max", "INT.Int", [true, true, true], None),
+    HookLaws::new("INT.min", "INT.Int", [true, true, true], None),
+    HookLaws::new("BOOL.and", "BOOL.Bool", [true, true, true], Some("true")),
+    HookLaws::new("BOOL.or", "BOOL.Bool", [true, true, true], Some("false")),
+    HookLaws::new(
+        "STRING.concat",
+        "STRING.String",
+        [true, false, false],
+        Some(""),
+    ),
+];
+
+/// A row of [`HOOK_LAWS`].
+struct HookLaws {
+    hook: &'static str,
+    domain: &'static str,
+    associative: bool,
+    commutative: bool,
+    idempotent: bool,
+    identity: Option<&'static str>,
+}
+
+impl HookLaws {
+    /// The row of `hook`, of the domain whose sort hook is `domain`, with whether it is
+    /// associative, commutative and idempotent, in that order, and its identity.
+    const fn new(
+        hook: &'static str,
+        domain: &'static str,
+        [associative, commutative, idempotent]: [bool; 3],
+        identity: Option<&'static str>,
+    ) -> Self {
+        Self {
+            hook,
+            domain,
+            associative,
+            commutative,
+            idempotent,
+            identity,
+        }
+    }
+}
+
+/// Whether `left = right`, an algebraic sentence at the hooked symbol `symbol` of no collection,
+/// is true of the hook's values at every argument: it is one of [`AlgebraicLaw`]'s forms, and the
+/// hook's operation satisfies that law ([`HOOK_LAWS`]) at the signature at which the hook gives
+/// `symbol` its values (`symbol` without sort parameters, at `(S, S) : S` with `S` declared with
+/// the sort hook of the hook's domain: kk:t405-hook-attribute [ruling.kore] (2)'s test). For a
+/// unit law, the constant evaluates, by the text's equations and hooks and no claim, to the
+/// operation's identity. Such a sentence is true of the values and adds nothing
+/// (kk:t398-hooked-algebraic-attribute (2)).
+fn hooked_law_holds(
+    loaded: &BackendDefinition,
+    claims: &BTreeSet<&str>,
+    symbol: &str,
+    left: &Pattern,
+    right: &Pattern,
+) -> bool {
+    let Some(law) = AlgebraicLaw::of(symbol, left, right) else {
+        return false;
+    };
+    let Some(declared) = loaded.symbols().get(symbol) else {
+        return false;
+    };
+    let Some(hook) = declared.attributes.hook.as_deref() else {
+        return false;
+    };
+    let Some(laws) = HOOK_LAWS.iter().find(|laws| laws.hook == hook) else {
+        return false;
+    };
+    let sort = declared.result_sort;
+    let SortNode::Application { name, .. } = sort.node() else {
+        return false;
+    };
+    if !declared.sort_variables.is_empty()
+        || declared.argument_sorts.as_slice() != [sort, sort]
+        || loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref())
+            != Some(laws.domain)
+    {
+        return false;
+    }
+    match law {
+        AlgebraicLaw::Associativity => laws.associative,
+        AlgebraicLaw::Commutativity => laws.commutative,
+        AlgebraicLaw::Idempotency => laws.idempotent,
+        AlgebraicLaw::Unit(unit) => {
+            let Some(identity) = laws.identity else {
+                return false;
+            };
+            let (Ok(expected), Ok(unit)) = (
+                loaded.domain_value(sort, identity),
+                loaded.admit_unverified(unit, &[]).internalize_term(),
+            ) else {
+                return false;
+            };
+            ground_value(loaded, claims, &unit).is_some_and(|value| value == expected)
+        }
+    }
+}
+
+/// The value every model gives the ground `term`: the evaluation's result where it reaches a
+/// domain value by the text's equations and hooks and applies no claim
+/// ([`BackendDefinition::ground_evaluation`]). Each step it took is then an axiom of the text or
+/// the value a hook gives (kk:t405-hook-attribute A), so `term` denotes that value in every model.
+fn ground_value(loaded: &BackendDefinition, claims: &BTreeSet<&str>, term: &Term) -> Option<Term> {
+    let (value, applied) = loaded.ground_evaluation(term)?;
+    (matches!(value.kind(), TermKind::DomainValue { .. })
+        && applied.iter().all(|id| !claims.contains(id.as_str())))
+    .then_some(value)
+}
+
+/// Where `left = right`, an algebraic sentence at a hooked symbol of no collection, is false of
+/// the hook's values: a valuation of its variables at two literals of their sorts' hooks each
+/// ([`hook_literals`], at most [`HOOK_VARIABLES`] variables) at which both sides have a value
+/// every model gives them ([`ground_value`]) and the backend proves the two values different.
+///
+/// The sentence is a sentence of the theory (kk:t398-hooked-algebraic-attribute (1)). At that
+/// valuation each side denotes its one value in every model, so the equality fails there, and a
+/// symbol is interpreted at every element of its argument sorts: the text has no model (its (3),
+/// kk:t340-hook-eq-values, settled, form no-model).
+fn hooked_sentence_false(
+    loaded: &BackendDefinition,
+    claims: &BTreeSet<&str>,
+    left: &Pattern,
+    right: &Pattern,
+) -> Option<String> {
+    let (Ok(left), Ok(right)) = (
+        loaded.admit_unverified(left, &[]).internalize_term(),
+        loaded.admit_unverified(right, &[]).internalize_term(),
+    ) else {
+        return None;
+    };
+    let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
+    for variable in left
+        .attributes()
+        .variables
+        .union(&right.attributes().variables)
+        .iter()
+    {
+        variables.push((variable.clone(), hook_literals(loaded, &variable.sort)?));
+    }
+    if variables.len() > HOOK_VARIABLES {
+        return None;
+    }
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    (0..1_u32 << variables.len()).find_map(|bits| {
+        let valuation: Substitution = variables
+            .iter()
+            .enumerate()
+            .map(|(index, (variable, literals))| {
+                (
+                    variable.clone(),
+                    literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                )
+            })
+            .collect();
+        let (left, right) = (
+            substitute(&left, &valuation),
+            substitute(&right, &valuation),
+        );
+        let left_value = ground_value(loaded, claims, &left)?;
+        let right_value = ground_value(loaded, claims, &right)?;
+        left_value
+            .structurally_distinct_after_normalization(&right_value)
+            .then(|| {
+                format!(
+                    "at {}, whose value is {}, and {}, whose value is {}",
+                    print(&left),
+                    print(&left_value),
+                    print(&right),
+                    print(&right_value)
+                )
+            })
+    })
+}
+
+/// Where `concat(A, A) = A` at the concatenation `concat` is false of the hook's values: `concat`
+/// is hooked `MAP.concat` at the library's Map sort (kk:t405-hook-attribute [ruling.kore] (2)'s
+/// test, [`library_collection_sort`]), whose element symbol, hooked `MAP.element`, the laws name.
+///
+/// K's text gives `_Map_` no `idem` (kk:t35-set-concat-overlap [ruling.kore] (4)), so the sentence
+/// is no erratum and stays in the theory. Every carrier has an element, and the element symbol
+/// gives a map of one binding at every key and value (kk:t405-hook-attribute A, D): at `A` such a
+/// map, the two operands of `concat(A, A)` share its key, so it has no value
+/// (kk:t35-set-concat-overlap; kk:t398-hooked-algebraic-attribute [ruling.kore] (3)), while `A`
+/// has one. The equality fails there, and the text has no model. A cell Map collection's sort is
+/// not read here: two collections with an instance in common are kk:t207-hook-result-sort (5)'s
+/// open point.
+fn map_idempotence_false(
+    definition: &Definition,
+    laws: &CollectionLaws,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    concat: &str,
+) -> Option<String> {
+    let declared = declarations.get(concat)?;
+    if attribute_string(declared.attributes, "hook") != Some("MAP.concat") {
+        return None;
+    }
+    let Sort::Application { name, .. } = declared.result_sort else {
+        return None;
+    };
+    let sort = library_collection_sort(definition, name)?;
+    let Sentence::SymbolDeclaration { symbol, .. } = sort.element else {
+        return None;
+    };
+    (sort.hook == "MAP.Map" && laws.is_element_of(concat, &symbol.name)).then(|| {
+        format!(
+            "at A = {}(K, V) for any key K and value V: the operands of {concat}(A, A) share the \
+             key K, so it has no value, and A is a map of one binding",
+            symbol.name
+        )
+    })
 }
 
 /// A side of a LIST sentence as [`list_sentence_false`] reads it: built from the concatenation,

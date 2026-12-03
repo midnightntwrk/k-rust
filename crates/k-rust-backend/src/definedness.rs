@@ -252,6 +252,56 @@ impl BackendDefinition {
             })
             .collect()
     }
+
+    /// The term the evaluation of the ground `term` reaches from the definition's sentences and
+    /// hooks alone, with the ids of the equations it applied, in order: `None` where `term` is
+    /// not ground, where the evaluation stops, ends at its budget, conjoins a condition or finds
+    /// `\bottom`, or where it took a reading of KCore's parameters or met any other fact a model
+    /// may choose. The evaluation is [`Self::ground_total_refutations`]'s (the simplifier's, in
+    /// `Proof` mode, taking no reading, under the load's poll budget, with the thread's notes set
+    /// aside), so where it gives a term, each step it took is an axiom or a hook's value: a step
+    /// by an equation is one of the ids returned, and a caller that reads the result as what
+    /// every model gives `term` checks that none of them is a claim (a `simplification`).
+    #[must_use]
+    pub fn ground_evaluation(&self, term: &Term) -> Option<(Term, Vec<String>)> {
+        if !term.attributes().variables.is_empty() {
+            return None;
+        }
+        let (result, facts) = crate::path_facts::discarded(|| {
+            crate::path_facts::collect(|| {
+                crate::stop::detached(|| {
+                    crate::confluence::budgeted(|| {
+                        crate::open_point::reading_free(|| {
+                            crate::evaluation::with_evaluation(
+                                crate::evaluation::EvaluationMode::Proof,
+                                || {
+                                    crate::simplify::simplify(
+                                        self,
+                                        term,
+                                        crate::simplify::SimplificationOptions::default(),
+                                    )
+                                },
+                            )
+                        })
+                    })
+                    .0
+                })
+            })
+        });
+        if !facts.all().is_empty() {
+            return None;
+        }
+        let simplification = result.ok()?.ok()?;
+        if !simplification.is_unconditional()
+            || simplification.exhausted.is_some()
+            || simplification.undefined_term.is_some()
+            || simplification.bottom.is_some()
+        {
+            return None;
+        }
+        let parts = simplification.into_parts();
+        Some((parts.term, parts.applied_rules))
+    }
 }
 
 /// Whether every obligation is `\top`.
