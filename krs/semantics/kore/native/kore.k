@@ -6799,6 +6799,10 @@ module KORE-NATIVE
     requires wieGround(Sy, At, C) andBool wieTrig(facts(Fu, Di, In, At, Sy), C)
              andBool eqDefines(`kore'App`(F, .KoreSorts, Ts), At) andBool wieGroundAll(Sy, At, Ts)
              andBool notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), F)
+             andBool notBool wieGround(Sy, At, `kore'App`(F, .KoreSorts, Ts))
+  // The last conjunct restates eqDefines: wieGround of an application holds only through ctorSym of
+  // its head, which requires notBool fnAttr(At, F). It is the decided form's guard negated, so the
+  // pair with that rule is refuted as written.
   // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
   rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
     => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
