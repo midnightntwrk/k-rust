@@ -457,52 +457,39 @@ reason = "depends on c1754's waived expectation: taken, k heads no equation unde
 
 # The unread sentence that does bear (SPLITGATE3): S has at most two elements, an axiom that applies
 # no symbol, written at the sort of the split's terms. With a apart from b and from e it makes e b's
-# element, so the end is {a} (end.toml's argument); kore.k does not read the axiom and keeps the
-# ticket there (rule t423-condnf-unread, clause (ii); krust krun of this branch's kore.k plus
-# answer.ts --expect). Its mutant, clause (ii) dropped, splits there and answers a conditioned list.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and e one element each, a apart from b and from e, and S of at most two elements make e b's element, so e steps to a and the end is {a} (end.toml's argument); kore.k reads no sentence that bounds a sort's elements, and answers KK-WAVE0-L3-UNSTATED where that unread sentence, written at S, may bear on whether e is b's element (rule t423-condnf-unread)"
-
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-unread-sort-dropped"
-while_waived = ["native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1221's waived expectation: taken, the unread axiom at S no longer keeps the ticket, the split on whether e is b's element is made and c1221 answers the conditioned list of e cut by b and a under their meet, against kore.k's KK-WAVE0-L3-UNSTATED and against c1221's end {a}; wherever clause (ii) keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k reads such a sentence"
+# element, so the end is {a} (end.toml's argument). Since FORCEDEQ kore.k reads the bound as a
+# carrier bound and records e and b as one set (rule forcedeq-pigeonhole), the matcher meets e with
+# b (rule forcedeq-meet) and c1221 reaches {a} with no split, so its waiver is gone (krust krun of
+# kdforcedeq's kore.k plus answer.ts --expect). The gate's mutant t423-condnf-unread-sort-dropped acts
+# only at a split, which c1221 no longer reaches: survivor, needs killer (MUTATIONS.toml).
 
 # SPLITGATE4 (k-rust-a8's ruling of 2026-11-30): bearing travels through read sentences. c1222's
 # read p(d1) = k(a) and p(d2) = k(b) with d1 = d2 make k(b) k(a)'s element, so its end is {c};
-# kore.k, which closes the split's set over the read sentences, keeps the ticket there (rule
+# kore.k, which closes the split's set over the read sentences, kept the ticket there (rule
 # t423-condnf-closure). Since READCTOR d1 = d2 is read, and since READCTOR3 (k-rust-a8's ruling (b)
 # of 2026-11-30) the gate counts it among the unread all the same, since READCTOR4 wherever it meets
-# the closed set, which p(d1) = k(a) brings d1 into (rule t423-condnf-ctor-combined): kore.k answers
+# the closed set, which p(d1) = k(a) brings d1 into (rule t423-condnf-ctor-combined): kore.k answered
 # the ticket again (krust krun of kdreadctor's kore.k plus answer.ts). Its mutant, the set left
 # unclosed (t423-condnf-unread-closure-dropped), split there and answered a conditioned list until
 # CONDNFGAPS made every unread sentence bear whatever the closure; CONDNFINJ measured it equal to
 # kore.k at every control that reaches the closure and retired it (k-rust-a8's ruling of 2026-12-01,
-# c1222's argument).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1222-ksplitgate4-t423-unread-bears-through-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "d1 = d2 with p(d1) = k(a) and p(d2) = k(b) makes k(b) k(a)'s element, so k(b) steps to c and the end is {c} (end.toml's argument); kore.k reads d1 = d2 as an equality of d1 (rule t12-ctor-equation-read) and derives nothing from it with p's equalities, so its split gate counts it among the unread (rule t423-condnf-ctor-combined, READCTOR3 and READCTOR4), and answers KK-WAVE0-L3-UNSTATED where it meets, through p's read equalities, the symbols of k(a) and k(b) (rules t423-condnf-closure and t423-condnf-unread)"
+# c1222's argument). Since FORCEDEQ kore.k closes the written ground equalities under congruence
+# (rules forcedeq-written and forcedeq-congruence): d1 = d2 makes p(d1) and p(d2) one set, so k(a)
+# and k(b) are one, the matcher meets k(b) with k(a) (rule forcedeq-meet) and c1222 reaches {c}
+# with no split; its waiver is gone (krust krun of kdforcedeq's kore.k plus answer.ts --expect).
 
 # CONDNFNARROW (k-rust-a8's ruling of 2026-11-30): a no-junk sentence at a sort apart from the fact
 # is set aside only where it has a base (rule t423-condnf-nojunk-apart) and, since CONDNFNARROW2
 # (a8's ruling (5)), no over-count (rule t423-condnf-nojunk-count). c3571's \or{E}(\bottom{E}())
 # has no base and leaves the text no model (t192 (1)); kore.k holds it as bearing and keeps the ticket.
 # c3572's no-junk sentence at D, with a base, meets the fact's element closure through p's read
-# equalities and decides it; kore.k keeps the ticket there too. c3573's \or{D}(a, b, \bottom{D}())
-# has a base, but c, apart from a and b, is no generator: no model, and kore.k keeps the ticket. Each
-# mutant splits and answers a conditioned list.
+# equalities and decides it; since FORCEDEQ kore.k derives that decision (rules
+# forcedeq-nojunk-one, forcedeq-written, forcedeq-congruence and forcedeq-meet: d2 is d1's, so k(b)
+# is k(a)'s), asks no split and reaches {c}, so c3572's waiver is gone (krust krun of kdforcedeq's
+# kore.k plus answer.ts --expect). c3573's \or{D}(a, b, \bottom{D}())
+# has a base, but c, apart from a and b, is no generator: no model, and kore.k keeps the ticket. The
+# mutants of c3571 and c3573 (below) split there and answer a conditioned list; c3572 no longer
+# reaches the gate.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel/kore-k.toml"
@@ -592,14 +579,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the no-junk sentence at S holds in both of c3985's models and decides nothing the step at d(k) reads, so the end is c3985's conditioned list, open on t400 (end.toml's argument); kore.k reads no no-junk sentence, and this one applies go, e and d, symbols of the split's terms, so it stays in section 5b's gate's List and bears (rule t423-condnf-unread): kore.k answers KK-WAVE0-L3-UNSTATED until it reads a no-junk sentence at the split's own sort (L3COND)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the no-junk sentence \\or{D}(d1, \\bottom{D}()) makes d2 d1's element, and p(d1) = k(a) and p(d2) = k(b) then make k(b) k(a)'s, so k(b) steps to c and the end is {c} (end.toml's argument); kore.k derives nothing from the sentence with p's equalities, and its split gate finds it meeting, through those read equalities, the fact's element closure (rule t423-condnf-nojunk-apart leaves it in the List; rules t423-condnf-closure and t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED"
 
 # READCTOR4 (k-rust-a8's ruling of 2026-11-30): a constructor equation that alone decides the step's
 # fact. c1286's k(a) = k(b) at the start k(b) and c1287's k(a) = e at the start e each make the start

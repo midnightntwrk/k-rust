@@ -26,11 +26,24 @@ then 1|->2. keys((3|->5)(6|->7)) is the set of 3 and 6, so removeAll at it remov
 keys((1|->2)(3|->4)) is the set of 1 and 3, keys(.Map) the empty set. Each hook gives the operation's
 value, one element (kk:t405-hook-attribute (A)), and r of values is one element.
 The end. One final: r at those values, each Map and Set value written in SCHEMA 2.3's normal form (the
-empty set as the unit nil), and no rule, so the run ends there. The end is settled. It kills a mutant
+empty set as the unit nil), and no rule, so the run ends there. It kills a mutant
 that removes a pair by its key alone (c1-map-difference-keys-only: the first argument .Map), one that
 removes from the second map (c1-map-difference-operands-swapped: (3|->5)(6|->7)), one under which a
 member removeAll's map does not bind leaves no value (c1-map-remove-all-unbound-no-value: no final), and
 one under which keys(.Map) has no value (c1-map-keys-empty-no-value: no final).
+The strict end, and what this file states (k-rust-a8, 2026-12-02; ticket E5-SCHEMA-EXACT-STRICT-DEFAULT,
+LOW). No rule applies, so in every model the finals are exactly the states the start denotes, and the
+start term itself, its diff, rmAll and keys applications unevaluated, is one list of patterns right
+under every assignment of kk:t400-ctor-functional and kk:t397-functional-attribute-alone: nothing parts
+it, so the strict end is that pattern, not open. The values above equal the start's denotation only
+where k(1) to k(7) and r's terms denote one element each, as under t400's one-value and t397's
+functional-axiom, the registry's decided defaults (constructor-term-value-count,
+functional-attribute-meaning): under at-least-one k(2) may denote two elements, and whether diff drops
+1|->2 then varies from model to model. So the values are the default-mode end. SCHEMA 2.3 has no form
+for an exact strict end that differs from the default end (here a no-step start held, against the same
+start evaluated): a [default_end] stands only beside an open end. Until SCHEMA next changes, this file
+states the values, the end the expectation judges (the default end); then the strict end becomes the
+held start pattern, beside a default end of the values.
 '''
 
 [[end]]
