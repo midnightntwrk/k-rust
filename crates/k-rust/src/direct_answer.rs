@@ -2175,26 +2175,26 @@ fn record_under<S: AsRef<str>>(
     // The decided no model rests on no reading, so where the run's answer is no no model the
     // record names only the request's readings; where it is, the run's record stands, its
     // entries joined by the decided ones.
-    let answer = match answer {
-        DirectAnswer::NoModel { mut entries, cause } if refuse_undecided => {
-            let cause = std::iter::once(cause)
-                .chain(false_causes.iter().cloned())
-                .collect::<Vec<_>>()
-                .join("; ");
-            entries.extend(decided_false.iter().copied());
-            DirectAnswer::NoModel { entries, cause }
-        }
-        _ if refuse_undecided && !decided_false.is_empty() => {
-            return Ok(DirectRecord {
-                answer: DirectAnswer::NoModel {
-                    entries: decided_false,
-                    cause: false_causes.join("; "),
-                },
-                readings: named_ids(&named),
-                picks: Vec::new(),
-            });
-        }
-        answer => answer,
+    let answer = if refuse_undecided
+        && let DirectAnswer::NoModel { mut entries, cause } = answer
+    {
+        let cause = std::iter::once(cause)
+            .chain(false_causes.iter().cloned())
+            .collect::<Vec<_>>()
+            .join("; ");
+        entries.extend(decided_false.iter().copied());
+        DirectAnswer::NoModel { entries, cause }
+    } else if refuse_undecided && !decided_false.is_empty() {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::NoModel {
+                entries: decided_false,
+                cause: false_causes.join("; "),
+            },
+            readings: named_ids(&named),
+            picks: Vec::new(),
+        });
+    } else {
+        answer
     };
     // A decided no model stands: it is the text's answer under every reading of the undecided
     // sentence. Any other answer presumes a model the undecided sentence may deny, so the

@@ -579,8 +579,8 @@ fn hook_literals(loaded: &BackendDefinition, sort: &BackendSort) -> Option<[Term
     let hook = loaded.sorts().get(name)?.hook.as_deref()?;
     let [one, other] = APART_LITERALS.iter().find(|(domain, _)| *domain == hook)?.1;
     let (Ok(first), Ok(second)) = (
-        loaded.domain_value(sort.clone(), one),
-        loaded.domain_value(sort.clone(), other),
+        loaded.domain_value(*sort, one),
+        loaded.domain_value(*sort, other),
     ) else {
         return None;
     };
