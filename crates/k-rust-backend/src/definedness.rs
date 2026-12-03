@@ -46,7 +46,8 @@ use crate::{
     },
     rewrite::{Pattern, Truth, predicates_truth, substitute_predicates},
     rule::{
-        Absence, KeyedCollection, Predicate, RewriteRule, RuleRhs, applicable_groups, term_index,
+        Absence, ClassifiedAxiom, KeyedCollection, Predicate, RewriteRule, RuleRhs,
+        applicable_groups, term_index,
     },
     simplify::{
         EquationInstances, Instance, SimplificationOptions, equation_instances,
@@ -133,15 +134,22 @@ fn right_side_left_owing(
         }
         atoms.extend(written);
     }
-    let mut rhs = ceil_term(definition, rhs)?;
-    rhs.retain(|predicate| {
-        !(requires == Requires::Holds && *predicate == Predicate::True)
-            && !lhs.contains(predicate)
-            && !owed.contains(predicate)
-            && !atoms.contains(predicate)
-            && !(requires == Requires::Holds
+    let discharged = |predicate: &Predicate| {
+        (requires == Requires::Holds && *predicate == Predicate::True)
+            || lhs.contains(predicate)
+            || owed.contains(predicate)
+            || atoms.contains(predicate)
+            || (requires == Requires::Holds
                 && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
-    });
+    };
+    let mut rhs = ceil_term(definition, rhs)?;
+    rhs.retain(|predicate| !discharged(predicate));
+    // The existence check reads the text; it executes nothing, so no operand is kept from
+    // evaluation here, and a deferred atom is decided by what it means (`\ceil(t)`).
+    if requires == Requires::Holds {
+        rhs = deferred_atoms_walked(definition, rhs, &discharged);
+        rhs.retain(|predicate| !literals_apart(definition, predicate));
+    }
     // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
     // the integer readers refute the facts beside its negation, asking nothing
     // (`confluence::conditions::implied_by_integers`). With no fact, an obligation the readers'
@@ -159,6 +167,115 @@ fn right_side_left_owing(
         });
     }
     Ok(rhs)
+}
+
+/// `obligations`, each deferred atom `Defined(t)` replaced by the obligations of `t`'s own
+/// definedness walk ([`ceil_term`]) that `discharged` leaves, in the walk's order and
+/// deduplicated; for the existence check ([`right_side_left_owing`] under [`Requires::Holds`]).
+///
+/// `Defined(t)` means `\ceil(t)` (`Predicate::Defined`); it differs only in how an execution
+/// decides it: an operand a short-circuiting reading skips is never evaluated there. The
+/// existence check is a reading of the text, not an execution: it performs nothing, and an atom
+/// is never over an impure application (`deferred_obligations` gives its outcome instead). So
+/// the walk's obligations, which together imply `\ceil(t)` as they do for any term, stand in for
+/// the atom: a set of one element with no rest owes only its element's definedness (one element
+/// has no other to share a value with), and two elements at a cell-collection or other `SET.Set`
+/// sort keep the set's one opaque `\ceil` in this walk, which takes no reading
+/// (`SetSortKind`). The walk's own deferred atoms (of the conditionals' operands inside `t`)
+/// are walked in turn, each subject at most once. An atom whose walk gives its outcome stays
+/// owed as it is.
+fn deferred_atoms_walked(
+    definition: &BackendDefinition,
+    obligations: Vec<Predicate>,
+    discharged: &dyn Fn(&Predicate) -> bool,
+) -> Vec<Predicate> {
+    let mut left: Vec<Predicate> = Vec::with_capacity(obligations.len());
+    let mut walked: Vec<Term> = Vec::new();
+    let mut pending: Vec<Predicate> = obligations.into_iter().rev().collect();
+    while let Some(obligation) = pending.pop() {
+        if let Predicate::Defined(subject) = &obligation {
+            if walked.contains(subject) {
+                continue;
+            }
+            if let Ok(walk) = ceil_term(definition, subject) {
+                walked.push(subject.clone());
+                pending.extend(walk.into_iter().filter(|p| !discharged(p)).rev());
+                continue;
+            }
+        }
+        if !left.contains(&obligation) {
+            left.push(obligation);
+        }
+    }
+    left
+}
+
+/// Whether `predicate` is a disequality `\not(l = r)` of two ground terms whose values every
+/// model gives are distinct literals ([`model_literal`]); for the existence check.
+///
+/// Two set elements (map keys) that are applications of equation heads are not apart by their
+/// shape (`elements_are_apart`), so the walk owes their disequality. Where the definition's own
+/// equations and hooks evaluate each to a literal, applying no claim, each step is an axiom of
+/// the text or a hook's value (kk:t405-hook-attribute A), so in every model each side denotes
+/// its literal; two different literals of one hooked sort (or one sort injection of such) are
+/// different values, and the disequality holds in every model.
+fn literals_apart(definition: &BackendDefinition, predicate: &Predicate) -> bool {
+    let Predicate::Not(inner) = predicate else {
+        return false;
+    };
+    let Predicate::Equals(left, right) = inner.as_ref() else {
+        return false;
+    };
+    if !left.attributes().variables.is_empty() || !right.attributes().variables.is_empty() {
+        return false;
+    }
+    let (Some(left), Some(right)) = (
+        model_literal(definition, left),
+        model_literal(definition, right),
+    ) else {
+        return false;
+    };
+    let literal = |term: &Term| match term.kind() {
+        TermKind::Injection { source, term, .. } => (Some(source.clone()), term.clone()),
+        _ => (None, term.clone()),
+    };
+    let ((left_from, left), (right_from, right)) = (literal(&left), literal(&right));
+    left_from == right_from && left.sort() == right.sort() && left != right
+}
+
+/// The literal every model gives the ground `term`: the result of its evaluation by the
+/// definition's equations and hooks ([`BackendDefinition::ground_evaluation`], taking no reading
+/// and noting no fact) where it is a domain value of a sort the definition gives the Bool, Int
+/// or String domain by its hook (one text per value), or one sort injection of one, and the
+/// evaluation applied no claim (a `simplification` or a ceil equation, kk:t217-simp-ens). The
+/// evaluation runs with coverage suspended: it is not part of the walk whose applied equations
+/// the caller reads.
+fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
+    let (value, applied) = crate::coverage::suspend(|| definition.ground_evaluation(term))?;
+    let literal = match value.kind() {
+        TermKind::Injection { term, .. } => term,
+        _ => &value,
+    };
+    let TermKind::DomainValue { sort, .. } = literal.kind() else {
+        return None;
+    };
+    let hooked = [
+        crate::term::DomainKind::Bool,
+        crate::term::DomainKind::Int,
+        crate::term::DomainKind::String,
+    ]
+    .into_iter()
+    .any(|kind| definition.has_domain(sort, kind));
+    let claims = definition
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect::<FxHashSet<&str>>();
+    (hooked && applied.iter().all(|id| !claims.contains(id.as_str()))).then_some(value)
 }
 
 /// Whether `term` is a concatenation of the library's Set (`SET.concat`, kk:t405-hook-attribute
@@ -405,7 +522,11 @@ impl BackendDefinition {
     /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
     /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
     /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
-    /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. The
+    /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. A
+    /// deferred atom (an operand `#if` does not evaluate) is read as the `\ceil` it means, by its
+    /// subject's own walk ([`deferred_atoms_walked`]), so `#if B #then SetItem(X) #else .Set #fi`
+    /// owes nothing. A disequality of two ground set elements (map keys) whose values the text's
+    /// equations and hooks give as different literals is discharged ([`literals_apart`]). The
     /// `ensures` holds where each of its atoms is one of the `requires`' atoms; any other
     /// `ensures` is not decided.
     ///
