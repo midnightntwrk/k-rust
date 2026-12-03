@@ -107,7 +107,7 @@
 //! equal subject. The withheld verdict holds no token, so the check never reads one.
 
 mod closure;
-pub(crate) mod conditions;
+pub mod conditions;
 pub(crate) mod hooks;
 mod join;
 mod memo;
