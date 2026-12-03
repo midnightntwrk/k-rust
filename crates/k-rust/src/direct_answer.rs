@@ -218,13 +218,29 @@ pub mod tickets {
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
+    /// The text states a sentence of its own at a hooked symbol that krust does not show true
+    /// of the hook (`crate::whole_text`): false at some argument, it leaves the text no model
+    /// (kk:t340-hook-eq-values), which krust does not decide, so no final is established. A
+    /// refusal at the whole text, whatever the run applies (k-rust-a8, 2026-12-02). Proposed
+    /// spelling, for k-rust-a8.
+    pub const HOOK_SENTENCE: &str = "KK-KRUST-L3-HOOK-SENTENCE";
+    /// The text states a sentence of its own over a collection hook's concatenation that is none
+    /// of the laws the hook gives (kk:t34-collection-values [ruling.kore] (2)(b)) and that the
+    /// load does not read (`crate::whole_text`): it may leave the text no model, which krust
+    /// does not decide. Proposed spelling, for k-rust-a8.
+    pub const COLLECTION_SENTENCE: &str = "KK-KRUST-L3-COLLECTION-SENTENCE";
+    /// The text states a no-junk sentence beside a symbol of its sort that is no generator and
+    /// that the text writes apart from every generator (`crate::whole_text`): whether the
+    /// generators supply the elements the text needs, and so whether it has a model
+    /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
+    pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 21] = [
+    pub const ALL: [&str; 24] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -246,6 +262,9 @@ pub mod tickets {
         SHORT_CIRCUIT,
         EFFECTS,
         UNMAPPED,
+        HOOK_SENTENCE,
+        COLLECTION_SENTENCE,
+        NOJUNK_COUNT,
     ];
 }
 
@@ -1856,6 +1875,52 @@ pub fn direct_record_under<S: AsRef<str>>(
     mode: ReadingModeArg,
     readings: &[S],
 ) -> Result<DirectRecord, DirectFailure> {
+    record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        readings,
+        true,
+    )
+}
+
+/// [`direct_record_under`] without the whole-text refusal (`crate::whole_text`): the record the
+/// run gives where an undecided sentence is not refused. For measuring which answers the
+/// refusal replaces only; no answer of krust is this record where such a sentence stands.
+///
+/// # Errors
+/// As [`direct_record_under`]'s.
+#[doc(hidden)]
+pub fn direct_record_unrefused<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+) -> Result<DirectRecord, DirectFailure> {
+    record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        readings,
+        false,
+    )
+}
+
+fn record_under<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+    refuse_undecided: bool,
+) -> Result<DirectRecord, DirectFailure> {
     let named = match NamedReadings::from_ids(readings) {
         Ok(named) => named,
         Err(
@@ -1988,6 +2053,13 @@ pub fn direct_record_under<S: AsRef<str>>(
         .classified_axioms()
         .iter()
         .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
+    // A sentence of the text's own that could leave it no model and that krust does not decide
+    // (`crate::whole_text`): no final is established while it stands, in either mode and
+    // whatever the run applies, so the answer is a refusal naming it unless the run decides
+    // that the text has no model (below, after the search).
+    let undecided = crate::whole_text::undecided_sentences(&definition, module_name, &loaded)
+        .into_iter()
+        .find(|found| found.form.refuses());
     // A load that read a named parameter by another reading computed its verdicts under that
     // one: the run cannot take the named reading (the text's and the start's refusals above
     // hold under every reading, so they answer first).
@@ -2073,6 +2145,25 @@ pub fn direct_record_under<S: AsRef<str>>(
             .collect();
         normal_end(&definition, module_name, &sort, &end_start, &finals)
     })?;
+    // A decided no model stands: it is the text's answer under every reading of the undecided
+    // sentence. Any other answer presumes a model the undecided sentence may deny, so the
+    // answer is the refusal naming that sentence, never the run's finals.
+    if refuse_undecided
+        && let Some(found) = undecided
+        && !matches!(answer, DirectAnswer::NoModel { .. })
+    {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: found.form.ticket(),
+                cause: format!(
+                    "the text states a sentence of its own that could leave it no model and that \
+                     krust does not decide, so no final is established: {found}"
+                ),
+            },
+            readings: named_ids(&named),
+            picks: Vec::new(),
+        });
+    }
     let answer = match (answer, unwritable) {
         (DirectAnswer::Finals(_), Some(value)) => DirectAnswer::Unwritable {
             sort: k_rust_backend::externalize::sort(&value.sort),
