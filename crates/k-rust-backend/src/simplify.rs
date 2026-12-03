@@ -7394,6 +7394,15 @@ pub(crate) fn comparison_operands(
 /// the injections are equal exactly when those are, as the predicate simplifier states the same
 /// comparison, so that the lookups find what it produces.
 ///
+/// A known `\ceil(t)` conjunct, `t` an application of a backend hook whose row states its whole
+/// domain (`builtin::HOST_HOOK_DOMAINS`, `TableDomain::Exactly`), states that row's condition too,
+/// in the form the definedness walk states it as `t`'s obligation
+/// (`definedness::exact_hook_domain`): `t` has a value exactly where the condition holds, so the
+/// known `\ceil(t)` implies it, and the obligation the walk states of `t` is then known
+/// (`\ceil(X /Int Y)` known states `Y =/=Int 0`, kk:t31-int-division). A row that states only
+/// part of the domain (`TableDomain::Includes`) states nothing here: a known `\ceil` does not
+/// imply a condition that is only sufficient.
+///
 /// One walk of the known predicates' conjunctions reads each conjunct's top node and, where it
 /// is a Boolean fact, its comparison's root; nothing is allocated where no conjunct states a
 /// (dis)equality, which is the common case.
@@ -7429,6 +7438,12 @@ fn collect_stated_comparisons(
         Predicate::And(conjuncts) => {
             for conjunct in conjuncts.iter() {
                 collect_stated_comparisons(definition, conjunct, stated);
+            }
+            return;
+        }
+        Predicate::Ceil(term) => {
+            if let Some(condition) = crate::definedness::exact_hook_domain(definition, term) {
+                stated.extend(condition);
             }
             return;
         }

@@ -8405,6 +8405,21 @@ fn hook_argument_definedness_is_not_repeated_when_known_or_ground() {
     assert_eq!(known.term, term(&definition, TRUE));
     assert!(known.constraints().is_empty(), "{:?}", known.constraints());
 
+    // The same fact known as `\ceil(tdiv(10, X))`: the row states the whole domain, so the known
+    // `\ceil` states its condition `X =/=Int 0` (kk:t31-int-division), and the obligation the
+    // walk states of `tdiv(10, X)` is known.
+    let known_ceil = Predicate::Ceil(term(&definition, TEN_BY_X));
+    let known = simplify_with_solver(
+        &definition,
+        &input,
+        std::slice::from_ref(&known_ceil),
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .unwrap();
+    assert_eq!(known.term, term(&definition, TRUE));
+    assert!(known.constraints().is_empty(), "{:?}", known.constraints());
+
     let ground = term(
         &definition,
         r#"or{}(\dv{SortBool{}}("true"), eqInt{}(tdiv{}(\dv{SortInt{}}("10"), \dv{SortInt{}}("2")), Y:SortInt{}))"#,

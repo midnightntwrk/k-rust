@@ -2162,20 +2162,37 @@ pub(crate) fn apply_ceil_equation(
     // application's definedness beyond its arguments'. A row that states only part of the domain
     // leaves the `\ceil` opaque here; the facts of an equation's instance discharge it where they
     // imply that part (`right_side_left_owing`).
-    if let Some(crate::builtin::TableDomain::Exactly(condition)) =
-        crate::builtin::host_hook_domain(definition, term)
-    {
-        return Some(
-            simplified_ceil_condition(definition, condition)
-                .into_iter()
-                .filter(|predicate| predicate != &Predicate::True)
-                .collect(),
-        );
+    if let Some(condition) = exact_hook_domain(definition, term) {
+        return Some(condition);
     }
     if !definition.irreducible_application_is_defined(term) {
         return None;
     }
     value_production_ceil_equations(definition, term)
+}
+
+/// The condition a row of `builtin::HOST_HOOK_DOMAINS` that states the whole domain
+/// ([`crate::builtin::TableDomain::Exactly`]) gives `term`, simplified as a ceil equation's
+/// condition is and without `\top`: exactly where it holds the application has a value at defined
+/// arguments. `None` for every other term. The walk states it as the application's definedness
+/// beyond its arguments' ([`apply_ceil_equation`]), and the simplifier reads a known `\ceil` of
+/// the application as it (`simplify`'s `with_stated_comparisons`): the row is an equivalence, so
+/// the obligation and the known fact are one predicate, in one form.
+pub(crate) fn exact_hook_domain(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<Vec<Predicate>> {
+    let Some(crate::builtin::TableDomain::Exactly(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    else {
+        return None;
+    };
+    Some(
+        simplified_ceil_condition(definition, condition)
+            .into_iter()
+            .filter(|predicate| predicate != &Predicate::True)
+            .collect(),
+    )
 }
 
 /// Whether `obligation`, the opaque `\ceil` of an application whose hook's row states part of its
