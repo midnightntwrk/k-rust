@@ -569,10 +569,15 @@ export function markSkips(binding: Binding, text: string, prelude: SentenceAdded
 // "1" followed by "01" n times (the head and open parenthesis, then each argument followed by a
 // comma or the closing parenthesis): a term prints as the run made it, in KORE, as macros.kore's
 // emptiness keeps it (llvm-direct-run.mts). A declaration that states format and terminals keeps
-// them. A symbol with sort parameters is left as declared: its application names the instance's
-// sorts, which a format, given only the arguments, cannot write; the prelude's inj is printed by
-// the printer's own rule (its argument), and a text's own parametric symbol in a printed term
-// still reaches that abort (no case observed). The text compiled is unchanged.
+// them. A symbol with sort parameters gets its application notation without the sort list,
+// `name(%1, ..., %n)`, terminals as above (a8's ruling (b), 2026-12-05): its application names the
+// instance's sorts, which a format cannot write (a format is given the arguments only, AST.cpp
+// kore_composite_pattern::pretty_print), and without a format a traced term holding it reaches the
+// abort. The missing brace says the sorts are left out: `name{}(..)` would be the application at
+// no sorts, which the symbol does not have. The prelude's inj gets `inj(%1)` too, in place of the
+// printer's own rule (`%1`, printer.cpp:47; a declared format replaces it, printer.cpp:260), as
+// kseq and dotk already print as `kseq{}(..)` and `dotk{}()`: a traced term prints whole, every
+// symbol named. Only the printer reads this syntax; the text compiled is unchanged.
 export function printerSyntax(binding: Binding, text: string): string {
   const json = JSON.parse(binding.parseKoreDefinitionNative(text).toJson()) as {
     definition: { modules: { name: string; sentences: { tag: string; name?: string; sortParameters?: unknown[]; argumentSorts?: unknown[]; attributes: { tag: string; name?: string }[] }[] }[] };
@@ -581,11 +586,12 @@ export function printerSyntax(binding: Binding, text: string): string {
   const edits: { module: string; index: number; attributes: string }[] = [];
   for (const module of json.definition.modules) {
     module.sentences.forEach((s, index) => {
-      if (s.tag !== "Symbol" || (s.sortParameters ?? []).length > 0) return;
+      if (s.tag !== "Symbol") return;
       const stated = (key: string) => s.attributes.some((a) => a.tag === "App" && a.name === key);
       if (stated("format") && stated("terminals")) return;
       const n = (s.argumentSorts ?? []).length;
-      const format = `${s.name}{}(${Array.from({ length: n }, (_, i) => `%${i + 1}`).join(", ")})`;
+      const sorts = (s.sortParameters ?? []).length > 0 ? "" : "{}";
+      const format = `${s.name}${sorts}(${Array.from({ length: n }, (_, i) => `%${i + 1}`).join(", ")})`;
       const kept = s.attributes.filter((a) => !(a.tag === "App" && (a.name === "format" || a.name === "terminals")));
       const given = [
         { tag: "App", name: "format", sorts: [], args: [str(format)] },
@@ -660,8 +666,8 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //                           no site the adapter can read (no core is kept), and an uncaught
 //                           exception's report names the exception, not that the fault lies in
 //                           the backend's own logic rather than in what it was given (c1302's
-//                           abort is the runtime printer's, reached because the kompiled
-//                           directory the adapter assembles lacks what the printer reads). One
+//                           abort was the printer's, reached because the kompiled directory the
+//                           adapter assembled gave its symbols no format). One
 //                           site is read but not ruled: `Called finish_rewriting with no output
 //                           file specified` (27 runs at base6, c13 among them) is thrown at
 //                           runtime/util/finish_rewriting.cpp:52-54, reached from a function's

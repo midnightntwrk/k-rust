@@ -670,11 +670,11 @@ test.skipIf(process.env.LLVM_DIRECT_LIVE !== "1")("live: c320 end to end answers
   expect(JSON.parse(run.stdout).end).toBe("final");
 }, 600000);
 
-// The printer's syntax (printerSyntax) on c1302's text built: every symbol declaration without sort
-// parameters carries its KORE application notation as format with the matching terminals, its
-// other attributes kept in order; inj, sort-parametric, is left as declared; every other sentence
-// is the text built's. Read through the binding's JSON only.
-test("printerSyntax gives each symbol without sort parameters its KORE notation as format and terminals (c1302)", () => {
+// The printer's syntax (printerSyntax) on c1302's text built: every symbol declaration carries its
+// KORE application notation as format with the matching terminals, its other attributes kept in
+// order; inj, sort-parametric, gets that notation without the sort list (a8's ruling (b)); every
+// other sentence is the text built's. Read through the binding's JSON only.
+test("printerSyntax gives each symbol its KORE notation as format and terminals, a sort-parametric one without its sorts (c1302)", () => {
   const dir = path.join(native, "controls", "c1302-io-t740-log-trace-unit");
   const def = fs.readFileSync(path.join(dir, "c1302-io-t740-log-trace-unit.kore"), "utf8");
   const pgm = fs.readFileSync(path.join(dir, "start.kore"), "utf8");
@@ -689,21 +689,47 @@ test("printerSyntax gives each symbol without sort parameters its KORE notation 
   let formatted = 0;
   built.forEach((b, i) => {
     const g = given[i];
-    if (b.tag !== "Symbol" || (b.sortParameters ?? []).length > 0) {
+    if (b.tag !== "Symbol") {
       expect(g).toEqual(b);
       return;
     }
     const n = (b.argumentSorts ?? []).length;
-    expect(value(g, "format")).toBe(`${b.name}{}(${Array.from({ length: n }, (_, k) => `%${k + 1}`).join(", ")})`);
+    const sorts = (b.sortParameters ?? []).length > 0 ? "" : "{}";
+    expect(value(g, "format")).toBe(`${b.name}${sorts}(${Array.from({ length: n }, (_, k) => `%${k + 1}`).join(", ")})`);
     expect(value(g, "terminals")).toBe("1" + "01".repeat(n));
     expect(g.attributes.slice(0, -2)).toEqual(b.attributes);
     expect({ ...g, attributes: [] }).toEqual({ ...b, attributes: [] });
     formatted++;
   });
-  expect(built.some((b) => b.tag === "Symbol" && b.name === "inj")).toBe(true);
-  expect(formatted).toBe(9); // kseq, dotk, a, b, go, c, lf, tr, tk
+  expect(value(given.find((g) => g.tag === "Symbol" && g.name === "inj")!, "format")).toBe("inj(%1)");
+  expect(formatted).toBe(10); // inj, kseq, dotk, a, b, go, c, lf, tr, tk
   // A declaration that states format and terminals keeps them: the syntax of the syntax is itself.
   expect(printerSyntax(binding, printerSyntax(binding, form.text))).toBe(printerSyntax(binding, form.text));
+});
+
+// A traced term holding a sort-parametric symbol (a8's ruling (b), 2026-12-05):
+// llvm-direct.fixtures/trace-parametric/ declares w{S}(K) : KItem and rewrites go to
+// c(tr(w{S}(kseq(w{S}(dotk), dotk)))), tr hooked IO.traceTerm. Recorded live (LLVM_DIRECT_RECORD,
+// 2026-12-05, lane ADAPTFIX3, binding d39d2ec308, the pinned K): the build ends, and the run exits 0
+// with the printed term on stderr (Lblw(kseq{}(Lblw(dotk{}()), dotk{}()))); the adapter before this format (7a8f041a4e) gave that run exit
+// 134, the printer's uncaught std::out_of_range (map::at) on w. The replay reads the recorded run's
+// log as the record holds it, and the answer is the text's end, c(dotk).
+test("a traced term holding a sort-parametric symbol prints with the sortless format and the run ends (trace-parametric)", async () => {
+  const dir = path.join(fixtures, "trace-parametric");
+  const c = { def: fs.readFileSync(path.join(dir, "trace-parametric.kore"), "utf8"), pgm: fs.readFileSync(path.join(dir, "start.kore"), "utf8"), module: "TRACE-PARAMETRIC" };
+  const form = formRewrites(binding, c.def, [c.pgm]) as Form;
+  type Sentence = { tag: string; name?: string; attributes: { tag: string; name?: string; args?: { value?: string }[] }[] };
+  const w = (JSON.parse(binding.parseKoreDefinitionNative(printerSyntax(binding, form.text)).toJson()) as { definition: { modules: { sentences: Sentence[] }[] } })
+    .definition.modules.flatMap((m) => m.sentences).find((s) => s.tag === "Symbol" && s.name === "Lblw")!;
+  expect(w.attributes.find((a) => a.name === "format")?.args?.[0]?.value).toBe("Lblw(%1)");
+  expect(w.attributes.find((a) => a.name === "terminals")?.args?.[0]?.value).toBe("101");
+  const t = transcript("trace-parametric");
+  const run = t[1].reply as RunReply;
+  expect(run.exit).toBe(0);
+  expect(run.log.length).toBeGreaterThan(0); // the printed term (its bytes are not read here)
+  const answer = await runLeg({ binding, object: binding.parseKoreDefinitionNative(c.def), module: c.module, pgm: c.pgm, koreK, backend: new ReplayBackend(t), form });
+  const end = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S, start: binding.parseKoreNative(c.pgm).json }, [{ text: "Lblc{}(dotk{}())" }]).text;
+  expect(sameCell(cell(answer), end)).toBe(true);
 });
 
 describe("memoized calls", () => {
