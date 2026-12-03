@@ -19,6 +19,21 @@ the length, 1 + 2 = 3, which is no valid index (kk:t177-bytes-valid-index); kk:t
 Int2Bytes(1, -1, _), the byte 0xff, -1 being within -128..127 (domains.md:2158-2164). So mset(..) is
 [0x00, 0xff, 0xff], b2i of it, BE unsigned, is 0xffff = 65535, and go steps to c(65535), which no
 rule rewrites (kk:t06-final-configuration): the end is {c(65535)}.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+c's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(65535): it
+may denote two elements v1 and v2, and go's step, which the rule writes into c(65535), reaches v1 alone
+in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting
+test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end
+only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where c(65535) is
+final (C1); 65535 is the hooks' value and needs none.
 What kore.k reaches. That value is the host's BYTES.memset inside its domain (HOOK-PLAN.md section
 1, rule 5). krust, kore.k's host, does not evaluate BYTES.memset (its run halts at the application),
 so kore.k does not apply it and answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET; the expectation is waived in
@@ -28,4 +43,8 @@ off the range (t449's no-value) ends {}, and a byte other than Int2Bytes(1, -1, 
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortN{}}("65535"))']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortN{}}("65535"))']

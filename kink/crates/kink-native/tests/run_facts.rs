@@ -1539,15 +1539,19 @@ mod kink_tier {
                             match &leaf.cause {
                                 Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                     parameter,
+                                    parameters,
                                     ..
-                                }) => Some(parameter.as_str()),
+                                }) => Some(k_rust::backend::OpenPointNames::read(
+                                    parameter.as_ref(),
+                                    parameters.as_ref(),
+                                )),
                                 _ => None,
                             },
                         )
                     })
                     .collect::<Vec<_>>();
                 eprintln!("{symbol}(1): {stops:?}");
-                if stops != [(true, Some("float-arith-mixed-formats"))] {
+                if stops != [(true, Some(vec!["float-arith-mixed-formats"]))] {
                     stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
                 }
             }
@@ -2044,9 +2048,13 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                             &leaf.cause,
                             Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                 parameter,
+                                parameters,
                                 rule: Some(_),
                                 ..
-                            }) if parameter == "bytes-negative-start"
+                            }) if k_rust::backend::OpenPointNames::read(
+                                parameter.as_ref(),
+                                parameters.as_ref(),
+                            ) == ["bytes-negative-start"]
                         ),
                         "{label}: {:?}",
                         leaf.cause

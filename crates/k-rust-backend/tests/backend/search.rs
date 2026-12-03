@@ -63,12 +63,39 @@ fn one_value() -> BackendDiagnostic {
     BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
 }
 
-/// [`one_value`] followed by `diagnostics`: the path facts of a path whose work read it, with
-/// the reading first.
+/// The readings a default search records where its work (a step's normalization, a match) uses
+/// a constructor term of these fixtures as at most one element: the constructors are also
+/// written `functional{}()`, so that count rests on the pair, t400's `one-value` or kk:t397's
+/// `functional-axiom`, either sufficing, at every site that asks it (ruling a8, 2026-12-02, (c):
+/// the pair comes from the symbol), not only at an end.
+///
+/// Re-recorded (ruling a8 (c)): the work other than the end read `one-value` alone before the
+/// pair reached every site.
+fn pair() -> Vec<BackendDiagnostic> {
+    vec![
+        one_value(),
+        BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+    ]
+}
+
+/// [`pair`] followed by `diagnostics`: the path facts of a path whose work read it, with the
+/// readings first.
 fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
-    std::iter::once(one_value())
-        .chain(diagnostics)
-        .collect()
+    pair().into_iter().chain(diagnostics).collect()
+}
+
+/// `diagnostics` followed by [`pair`]: what a result reports whose path's steps wrote a
+/// constructor term of these fixtures, its path's diagnostics and then the count asked as it is
+/// retained, a result claiming each element of its pattern is reached (ruling a8, which sites
+/// ask t400: search results are ends). A depth-bound entry reports its reached term, the claim
+/// a result makes, and asks too (ruling a8, 2026-12-02); other incomplete entries ask nothing.
+///
+/// Re-recorded (ruling a8, 2026-12-02): these constructors are also written `functional{}()`, so
+/// an end's count rests on the pair, t400's `one-value` or kk:t397's `functional-axiom`, either
+/// sufficing, and a default search records both (`one-value` first, the point its strict stop
+/// names), as other work at these constructors does ([`counted`]).
+fn owing(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
+    diagnostics.into_iter().chain(pair()).collect()
 }
 
 fn head(pattern: &Pattern) -> &str {
@@ -126,7 +153,7 @@ fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
         panic!("expected one final state, found {:?}", result.states);
     };
     assert_eq!(head(&state.pattern), "held");
-    assert_eq!(state.diagnostics, [term_exhausted(3)]);
+    assert_eq!(state.diagnostics, owing([term_exhausted(3)]));
     assert_eq!(result.incomplete, []);
 }
 
@@ -140,9 +167,9 @@ fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     assert_eq!(result.states.len(), 2, "{:?}", result.states);
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
-    assert_eq!(state_headed(&result.states, "b").diagnostics, []);
+    assert_eq!(state_headed(&result.states, "b").diagnostics, owing([]));
     assert_eq!(result.incomplete, []);
 }
 
@@ -156,9 +183,12 @@ fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
     assert_eq!(result.witnesses.len(), 2, "{:?}", result.witnesses);
     assert_eq!(
         witness_headed(&result.witnesses, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
-    assert_eq!(witness_headed(&result.witnesses, "b").diagnostics, []);
+    assert_eq!(
+        witness_headed(&result.witnesses, "b").diagnostics,
+        owing([])
+    );
     assert_eq!(result.incomplete, []);
 }
 
@@ -190,11 +220,11 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
     assert_eq!(collected_paths, growing);
     assert_eq!(
         state_headed(&states.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
     assert_eq!(
         witness_headed(&paths.witnesses, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
 
     let definition = normalizing_definition();
@@ -218,7 +248,7 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
         });
         let expected = [
             &condition_exhausted(&definition, "norm-c", 3)[..],
-            &[one_value()],
+            &pair(),
             &condition_exhausted(&definition, rule_id, 3),
         ]
         .concat();
@@ -262,14 +292,10 @@ fn a_deduplicated_state_keeps_the_diagnostics_of_its_recorded_path() {
             ),
             other => panic!("unexpected rule {other}"),
         }
-        // The collector also receives the `one-value` the search reads ([`one_value`]), once.
+        // The collector also receives the readings the search reads ([`pair`]), once.
         assert_eq!(
             collected,
-            [
-                &condition_exhausted(&definition, "norm-c", 3)[..],
-                &[one_value()],
-            ]
-            .concat(),
+            [&condition_exhausted(&definition, "norm-c", 3)[..], &pair(),].concat(),
             "{rules:?}"
         );
     }
@@ -333,14 +359,10 @@ fn a_match_records_its_own_diagnostics_apart_from_its_state() {
     }
 }
 
-/// The match's own diagnostics: `check-ok`'s exhaustion, then the `one-value` the match reads
-/// where it uses a constructor term of these fixtures as at most one element ([`one_value`]).
+/// The match's own diagnostics: `check-ok`'s exhaustion, then the readings the match reads
+/// where it uses a constructor term of these fixtures as at most one element ([`pair`]).
 fn matched(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
-    [
-        &condition_exhausted(definition, "check-ok", 3)[..],
-        &[one_value()],
-    ]
-    .concat()
+    [&condition_exhausted(definition, "check-ok", 3)[..], &pair()].concat()
 }
 
 /// A match left undecided (`stall-ok`'s condition exhausts the budget and stays open) is
@@ -379,17 +401,12 @@ fn an_undecided_match_reports_its_diagnostics_on_the_incomplete_entry() {
                 panic!("expected an undecided match, found {entry:?}");
             };
             let expected = match head(&state.pattern) {
-                "b" => vec![
-                    one_value(),
-                    stall_predicates.clone(),
-                    stall_rule.clone(),
-                ],
-                "c" => vec![
-                    one_value(),
+                "b" => counted([stall_predicates.clone(), stall_rule.clone()]),
+                "c" => counted([
                     stall_predicates.clone(),
                     norm_rule.clone(),
                     stall_rule.clone(),
-                ],
+                ]),
                 other => panic!("unexpected undecided match on {other}"),
             };
             assert_eq!(state.diagnostics, expected);
@@ -426,10 +443,16 @@ fn a_step_candidates_work_is_on_that_candidates_path_only() {
         limit: 3,
         subject: BudgetSubject::Predicates,
     }];
-    assert_eq!(state_headed(&states.states, "b").diagnostics, condition);
-    assert_eq!(state_headed(&states.states, "c").diagnostics, []);
-    assert_eq!(witness_headed(&paths.witnesses, "b").diagnostics, condition);
-    assert_eq!(witness_headed(&paths.witnesses, "c").diagnostics, []);
+    assert_eq!(
+        state_headed(&states.states, "b").diagnostics,
+        owing(condition.clone())
+    );
+    assert_eq!(state_headed(&states.states, "c").diagnostics, owing([]));
+    assert_eq!(
+        witness_headed(&paths.witnesses, "b").diagnostics,
+        owing(condition)
+    );
+    assert_eq!(witness_headed(&paths.witnesses, "c").diagnostics, owing([]));
 }
 
 /// An incomplete entry reports its state with the diagnostics of that state's path.
@@ -448,16 +471,18 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
 
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
-    let [IncompleteSearch::DepthBound(bounded)] = result.incomplete.as_slice() else {
+    let [IncompleteSearch::DepthBound { state: bounded, .. }] = result.incomplete.as_slice() else {
         panic!(
             "expected one depth-bound entry, found {:?}",
             result.incomplete
         );
     };
     assert_eq!(head(&bounded.pattern), "held");
-    assert_eq!(bounded.diagnostics, [term_exhausted(3)]);
+    // Re-recorded (ruling a8, 2026-12-02): the depth-bound entry reports `held`, which its
+    // path's step wrote, so it asks the count as the result `held` does.
+    assert_eq!(bounded.diagnostics, owing([term_exhausted(3)]));
 }
 
 /// `pair(X, X /Int 0)` denotes `⌈X /Int 0⌉ ∧ pair(X, X /Int 0)`, and the ceil axiom makes
@@ -606,7 +631,7 @@ fn a_state_search_keeps_a_request_variable_apart_from_an_introduced_one() {
         .incomplete
         .iter()
         .filter_map(|entry| match entry {
-            IncompleteSearch::DepthBound(state) => Some(state),
+            IncompleteSearch::DepthBound { state, .. } => Some(state),
             _ => None,
         })
         .collect::<Vec<_>>();
@@ -688,7 +713,7 @@ fn solutions(definition: &BackendDefinition, max_results: Option<usize>) -> Vec<
         result
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_))),
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. })),
         "{:?}",
         result.incomplete
     );
@@ -1049,7 +1074,7 @@ fn a_final_search_still_reports_the_depth_bound_of_a_run_that_never_repeats() {
     ]);
     let result = bounded_final_search(&definition, "start{}()", 5, &NoSolver);
 
-    let [IncompleteSearch::DepthBound(cut)] = result.incomplete.as_slice() else {
+    let [IncompleteSearch::DepthBound { state: cut, .. }] = result.incomplete.as_slice() else {
         panic!(
             "expected one depth-bound entry, found {:?}",
             result.incomplete
