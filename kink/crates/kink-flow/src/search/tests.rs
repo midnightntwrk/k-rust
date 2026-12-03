@@ -1736,4 +1736,23 @@ fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
     assert_eq!(row["projections"][0]["status"], "unknown");
     let row = restated(json!({"status": "killed", "executed": ran}));
     assert_eq!(row["status"], "killed");
+    // An empty O whose selected waived programs were judged and kill nothing keeps its reason;
+    // only an empty O with nothing judged is `no-selected-comparable-program`.
+    let row = restated(
+        json!({"status": "survived", "reason": NO_SELECTED_COUNTING_PROGRAM,
+        "executed": ran}),
+    );
+    assert_eq!(
+        (&row["status"], &row["reason"]),
+        (
+            &json!(NOT_KILLED_ON_SELECTION),
+            &json!(NO_SELECTED_COUNTING_PROGRAM)
+        )
+    );
+    let row = restated(json!({"status": "error", "reason": "no-comparable-program",
+        "executed": []}));
+    assert_eq!(
+        (&row["status"], &row["reason"]),
+        (&json!(NOT_KILLED_ON_SELECTION), &json!(NO_SELECTED_PROGRAM))
+    );
 }
