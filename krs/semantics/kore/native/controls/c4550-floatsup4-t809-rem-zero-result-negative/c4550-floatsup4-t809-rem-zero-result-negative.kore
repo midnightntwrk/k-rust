@@ -1,5 +1,5 @@
 []
-module C4520-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE
+module C4550-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE
   sort SortS{} []
   // F is Float's domain, by its sort hook; its name says nothing
   hooked-sort SortF{} [hook{}("FLOAT.Float")]

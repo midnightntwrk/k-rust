@@ -907,7 +907,7 @@ labels = ["KORE-NATIVE.t809-nan-operand-nan"]
 # divisor nonzero, whose quotient is an integer (decided in K, fRemExact) is the zero of the
 # dividend's sign, with no host call (rule t809-zero-result-dividend-sign). Alternative:
 # positive-zero, t809-zero-result-sign-positive-zero-taken, killer
-# native/controls/c4520-floatsup4-t809-rem-zero-result-negative ({c(0.0p53x11)} against {c(-0.0p53x11)}).
+# native/controls/c4550-floatsup4-t809-rem-zero-result-negative ({c(0.0p53x11)} against {c(-0.0p53x11)}).
 [[default]]
 entry = "kk:t809-float-rem-special-operands"
 parameter = "float-rem-zero-result-sign"

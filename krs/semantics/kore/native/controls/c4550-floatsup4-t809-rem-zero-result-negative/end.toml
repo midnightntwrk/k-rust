@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c4520-floatsup4-t809-rem-zero-result-negative (README.md,
+# The end the native kore.k must give the control c4550-floatsup4-t809-rem-zero-result-negative (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
 # it from this file.
-module = "C4520-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE"
+module = "C4550-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE"
 argument = '''
 The text: c3934-floatnan3-rem-nan-operand's, with the one rewrite axiom go => c(rm(-6.0, 3.0)), each
 literal a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).

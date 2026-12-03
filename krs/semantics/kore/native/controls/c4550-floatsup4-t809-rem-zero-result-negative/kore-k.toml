@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4520-floatsup4-t809-rem-zero-result-negative.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4550-floatsup4-t809-rem-zero-result-negative.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
@@ -19,9 +19,9 @@
 #   another value, so the control kills it by value.
 
 [inputs]
-DEF = { "$file" = "c4520-floatsup4-t809-rem-zero-result-negative.kore" }
+DEF = { "$file" = "c4550-floatsup4-t809-rem-zero-result-negative.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C4520-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE"
+MODULE = "C4550-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE"
 READINGS = "readings{}()"
 
 [expect]
