@@ -1109,6 +1109,124 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
     }
 }
 
+/// SIMPLE's array access in the shape krust's frontend writes it, with the declaration
+/// attributes `idx_attributes` on `idx(Exp, Int)`: the anywhere equations
+/// `idx(call(V), N) = idx(V, N)` (both sides rooted at `idx`, as `V[N1, N2, Vs] =
+/// V[N1][N2, Vs]` is) and `idx(arr(L), N) = lookup(L +Int N)` (`array(L, _)[N] =>
+/// lookup(L +Int N)`, the hooked function `+Int` below the right side's root), each with its
+/// arguments bound by `\in` and no requires clause. `arr`, `lookup` and `call` (`_(_)`, the
+/// free constructor) are constructors of `SortExp`. No sentence states `idx`'s one value.
+fn frontend_array_access_text(idx_attributes: &str) -> BackendDefinition {
+    load(&format!(
+        r#"
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortExp{{}} []
+  hooked-symbol plusInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+  symbol arr{{}}(SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol lookup{{}}(SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol call{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol idx{{}}(SortExp{{}}, SortInt{{}}) : SortExp{{}} [{idx_attributes}]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, call{{}}(V:SortExp{{}})), \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, N:SortInt{{}}), \top{{R}}()))),
+      \equals{{SortExp{{}}, R}}(idx{{}}(X0:SortExp{{}}, X1:SortInt{{}}), \and{{SortExp{{}}}}(idx{{}}(V:SortExp{{}}, N:SortInt{{}}), \top{{SortExp{{}}}}()))
+  ) [label{{}}("idx-call"), anywhere{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, arr{{}}(L:SortInt{{}})), \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, N:SortInt{{}}), \top{{R}}()))),
+      \equals{{SortExp{{}}, R}}(idx{{}}(X0:SortExp{{}}, X1:SortInt{{}}), \and{{SortExp{{}}}}(lookup{{}}(plusInt{{}}(L:SortInt{{}}, N:SortInt{{}})), \top{{SortExp{{}}}}()))
+  ) [label{{}}("idx-lookup"), anywhere{{}}()]
+"#
+    ))
+}
+
+/// a8's decision A of 2026-12-03 on kk:t818-kore-anywhere-apart's scope: the pair
+/// `value-production{}()` beside `function{}()` marks a `function{}()` written only so that KORE
+/// verifiers admit equations headed by the symbol (docs/compatibility.md), and the symbol is read
+/// as no function in the scope's root classes. On [`frontend_array_access_text`]:
+///
+/// - `idx` written `[anywhere{}(), function{}(), value-production{}()]`: its class of side roots
+///   is `idx` and `lookup` ((7)'s `R`, the function `+Int` below a root bearing on no root head),
+///   every side bounding it, and `call` is outside it. So `call(X)` against the normal form
+///   `idx(done(), 5)` is decided by the row: open on its point with no scope, refuted under
+///   `congruence-apart` in a default scope, the point opened and nothing refuted in a strict one.
+/// - The contrast, `idx` written `[anywhere{}(), function{}()]`, differs only in the marker: a
+///   written `function{}()` alone keeps a function (its role and kk:t818's scope alike), which
+///   (7) leaves out of the scope, so no class of side roots is bounded, and `idx(done(), 5)` is
+///   a function application whose value its equations fix: the match leaves it as its one
+///   remainder in every mode, nothing read or opened.
+#[test]
+fn a_value_production_written_with_function_is_no_function_in_kk_t818_scope() {
+    const SUBJECT: &str = r#"idx{}(done{}(), \dv{SortInt{}}("5"))"#;
+    for (attributes, production) in [
+        ("anywhere{}(), function{}(), value-production{}()", true),
+        ("anywhere{}(), function{}()", false),
+    ] {
+        let definition = frontend_array_access_text(attributes);
+        let matching = |pattern: &str, subject: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, pattern),
+                &internal_term(&definition, subject),
+            )
+        };
+        if production {
+            let open = matching("call{}(X:SortExp{})", SUBJECT);
+            assert!(
+                crate::support::open_on_anywhere_row(&open),
+                "{attributes}: {open:?}"
+            );
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = matching("call{}(X:SortExp{})", SUBJECT);
+                assert!(
+                    matches!(refuted, MatchResult::Failed(_)),
+                    "{attributes}: {refuted:?}"
+                );
+                assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                let stopped = matching("call{}(X:SortExp{})", SUBJECT);
+                assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+                );
+            }
+        } else {
+            // A function's application is left as the match's one remainder, its value being
+            // its equations' and no anywhere row's: no mode refutes it, reads or opens anything.
+            let to_idx = |term: &k_rust_backend::term::Term| {
+                matches!(
+                    term.kind(),
+                    k_rust_backend::term::TermKind::Application { symbol, .. }
+                        if &*symbol.name == "idx" && symbol.attributes.is_partial_function()
+                )
+            };
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching("call{}(X:SortExp{})", SUBJECT);
+                assert!(
+                    matches!(
+                        &result,
+                        MatchResult::Indeterminate { remainder, .. }
+                            if remainder.len() == 1 && to_idx(&remainder[0].1)
+                    ),
+                    "{attributes} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!(
+                        (scope.readings(), scope.opened()),
+                        (Vec::new(), None),
+                        "{attributes} {mode:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The production `p(Exp, Exp)` of `SortExp`, carrying neither `function{}()` nor
 /// `constructor{}()`, under the collapse equation `p(X, Y) = X`, carrying the axiom attribute
 /// `anywhere{}()`, in the form kompile writes for an anywhere rule.
