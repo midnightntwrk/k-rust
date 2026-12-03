@@ -1133,9 +1133,10 @@ fn apply_rule_phases(
     let (path_knowledge, mut inherited_knowledge) = knowledge(context, &inherited_conditions);
     if let (MatchResult::Undecided(UndecidedReason::UnstatedFact(_)), Some(related)) =
         (&matching, &anywhere_related)
-        && requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
+        && let Some(readings) =
+            requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
     {
-        return Err(PhaseExit::Attempt(excluded_by_requires(context)));
+        return Err(PhaseExit::Attempt(excluded_by_requires(context, readings)));
     }
     let (substitution, match_conditions) = dispatch_match(
         context,
@@ -1374,48 +1375,113 @@ fn initial_match(
 /// by the other pairs' bindings and these, is simplified as [`requires_refuted_in_every_reading`]
 /// simplifies it (taking no reading); false at every form, no related instance satisfies it.
 /// Nothing is excluded where the `requires` is left undecided, true, or stops at some form.
+///
+/// The variable is bound under any constructor root its roots give, not only an injection's
+/// (k-rust-a8's ruling Q29 of 2026-12-04, (2)): Q1's argument does not depend on the root
+/// above the variable. So roots `inj{S, T}` of a free constructor `c` at no anywhere side's
+/// root bind `inj{S, T}(c(Y1, .., Yn))`, and so on down ([`related_binding`]).
+///
+/// The forms are first those no reading narrows; where the `requires` does not exclude them
+/// all, the forms the readings leave (`AnywhereRelated::narrowed`), whose exclusion rests on
+/// the readings their narrowing used. `Some(readings)` where the `requires` excludes them, the
+/// readings beside `congruence-apart` the exclusion rests on.
 fn requires_excludes_related(
     context: RuleContext<'_>,
     fresh_counter: &mut FreshCounter,
     related: &crate::matching::AnywhereRelated,
     known: &[Predicate],
-) -> Stoppable<bool> {
-    use crate::term::head::ArgumentRoots;
+) -> Stoppable<Option<crate::term::ValueReadings>> {
     let TermKind::Application { arguments, .. } = related.pattern.kind() else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut names_to_avoid = related.substitution.values().fold(
         StateNames::of(context.pattern),
         StateNames::with_variables_of,
     );
-    for roots in &related.forms {
-        let mut substitution = related.substitution.clone();
-        for (argument, roots) in arguments.iter().zip(roots) {
-            let (TermKind::Variable(variable), ArgumentRoots::Injection(source, _)) =
-                (argument.kind(), roots)
-            else {
-                continue;
-            };
-            let held_once = arguments
-                .iter()
-                .filter(|other| other.attributes().variables.contains(variable))
-                .count()
-                == 1;
-            if !held_once || substitution.contains_key(variable) {
-                continue;
+    let mut excludes = |forms: &[Vec<crate::term::head::ArgumentRoots>]| -> Stoppable<bool> {
+        for roots in forms {
+            let mut substitution = related.substitution.clone();
+            for (argument, roots) in arguments.iter().zip(roots) {
+                let TermKind::Variable(variable) = argument.kind() else {
+                    continue;
+                };
+                let held_once = arguments
+                    .iter()
+                    .filter(|other| other.attributes().variables.contains(variable))
+                    .count()
+                    == 1;
+                if !held_once || substitution.contains_key(variable) {
+                    continue;
+                }
+                let mut fresh = |sort: crate::term::Sort| {
+                    let seed = Variable::new(variable.name.clone(), sort);
+                    fresh_variable(&seed, &mut names_to_avoid, fresh_counter)
+                };
+                if let Some(binding) =
+                    related_binding(context.definition, roots, variable.sort, &mut fresh)
+                {
+                    substitution.insert(variable.clone(), binding);
+                }
             }
-            let seed = Variable::new(variable.name.clone(), *source);
-            let inner = fresh_variable(&seed, &mut names_to_avoid, fresh_counter);
-            substitution.insert(
-                variable.clone(),
-                Term::injection(*source, variable.sort, inner),
-            );
+            if !requires_refuted_in_every_reading(context, &substitution, known)? {
+                return Ok(false);
+            }
         }
-        if !requires_refuted_in_every_reading(context, &substitution, known)? {
-            return Ok(false);
-        }
+        Ok(true)
+    };
+    if excludes(&related.forms)? {
+        return Ok(Some(crate::term::ValueReadings::default()));
     }
-    Ok(true)
+    if let Some((forms, readings)) = &related.narrowed
+        && excludes(forms)?
+    {
+        return Ok(Some(*readings));
+    }
+    Ok(None)
+}
+
+/// The term of sort `sort` every term of `roots` is an instance of, built from the constructor
+/// roots `roots` names ([`requires_excludes_related`]): an injection's of its inner term, a free
+/// constructor's at no anywhere side's root (`ArgumentRoots::Own`, a symbol with no sort
+/// variable) of its arguments', a fresh variable of `fresh` for any other argument. `None`
+/// where the roots name no such root.
+fn related_binding(
+    definition: &crate::definition::BackendDefinition,
+    roots: &crate::term::head::ArgumentRoots,
+    sort: crate::term::Sort,
+    fresh: &mut dyn FnMut(crate::term::Sort) -> Term,
+) -> Option<Term> {
+    use crate::term::head::ArgumentRoots;
+    match roots {
+        ArgumentRoots::Injection(source, inner) => {
+            let inner = related_binding(definition, inner, *source, fresh)
+                .unwrap_or_else(|| fresh(*source));
+            Some(Term::injection(*source, sort, inner))
+        }
+        ArgumentRoots::Own(name, arguments) => {
+            let symbol = definition.symbols().get(name)?;
+            if !symbol.sort_variables.is_empty()
+                || symbol.result_sort != sort
+                || symbol.argument_sorts.len() != arguments.len()
+            {
+                return None;
+            }
+            let arguments = symbol
+                .argument_sorts
+                .iter()
+                .zip(arguments)
+                .map(|(sort, roots)| {
+                    related_binding(definition, roots, *sort, fresh).unwrap_or_else(|| fresh(*sort))
+                })
+                .collect();
+            Some(Term::application(
+                Arc::clone(symbol),
+                Vec::<crate::term::Sort>::new(),
+                arguments,
+            ))
+        }
+        ArgumentRoots::Any | ArgumentRoots::Class(..) | ArgumentRoots::Overloaded(..) => None,
+    }
 }
 
 /// The attempt whose `requires` excludes every related instance ([`requires_excludes_related`]):
@@ -1424,10 +1490,15 @@ fn requires_excludes_related(
 /// row's reading is taken (default mode records it), and strict mode stops at the row's point,
 /// as a free constructor's clash with an anywhere production whose forms are apart is held
 /// (`matching::Matcher::conclude`). The refutation's site is reset either way, so the refutation
-/// memo, whose replay would take the reading without recording it, records nothing.
-fn excluded_by_requires(context: RuleContext<'_>) -> RuleAttempt {
+/// memo, whose replay would take the reading without recording it, records nothing. Where the
+/// related forms were narrowed by readings (`readings`), the exclusion rests on them too, asked
+/// with the row's (`open_point::rests_on_anywhere_apart`).
+fn excluded_by_requires(
+    context: RuleContext<'_>,
+    readings: crate::term::ValueReadings,
+) -> RuleAttempt {
     context.reached(RefutationSite::Other);
-    if crate::open_point::rests_on_congruence_apart() {
+    if crate::open_point::rests_on_anywhere_apart(readings) {
         RuleAttempt::NotApplicable
     } else {
         RuleAttempt::Indeterminate(IndeterminateReason::Match {
