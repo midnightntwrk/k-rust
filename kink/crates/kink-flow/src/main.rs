@@ -18,8 +18,9 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 // memory also counts against `MemAvailable`, which admits the jobs (`kink_flow::jobs`), so it held
 // the pool at one to six jobs. With the background threads, a waiting worker's pages decay as
 // any arena's do: on a 46-program slice with 8 jobs, the dirty pages at a job's end fell from a
-// median of 1.9 GB (at most 3.3 GB) to 1.0 GB (at most 1.6 GB), and the peak from 9.6 GB to 7.6
-// GB. It changes no object, so no answer, key, record, row or verdict depends on it.
+// median of 1.9 GB (at most 3.3 GB) to 1.0 GB (at most 1.6 GB). That slice has no worker waiting
+// for admission, so its peak (8 jobs at once) did not move; the corpus run's parent is the case
+// this is for. It changes no object, so no answer, key, record, row or verdict depends on it.
 // `_RJEM_MALLOC_CONF` in the environment still overrides it.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 // SAFETY: jemalloc defines `malloc_conf` as a weak symbol for a program to override, and reads it
