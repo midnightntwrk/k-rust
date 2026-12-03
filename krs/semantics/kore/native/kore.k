@@ -3069,16 +3069,23 @@ module KORE-NATIVE
   // the other's guard, at two symbols not both of overload families; the third rule takes those
   // (section 3b, rule [t407-family-apart-uncovered]). A match asks it through apartAt (section
   // 18), which first reads kk:t401-inj-ctor-distinct (1) where one head is an injection at its sorts.
-  // A constructor Q overloading a function under t330's overload-equal (ovlFnHead(Q), section 3b,
-  // ovlFnRecord) is apart from no symbol by a fact: its written no-confusion sentences hold only at
-  // the arguments the overload does not cover (t330 [[reading]] overload-equal; reason (4), "a
-  // sentence against the reading" as written), and at a covered one Q's term is the overload
-  // axiom's right side, which may be the other symbol's term (capGas(inj(z)) is inf).
+  // A constructor Q overloading a function whose overload equality is read (ovlFnHead(Q), section
+  // 3b, ovlFnRecord) is apart from no symbol by a fact here. Not because its written no-confusion
+  // sentences hold at fewer arguments: every written axiom holds at every valuation, and no reading
+  // of t330 narrows one (k-rust-a8, 2026-12-03; T330FIX). A written sentence \not(\and(Q(..), G(..)))
+  // states Q's terms apart from G's at every argument, the covered ones included, where the written
+  // overload equality makes Q's term the right side's element. Whether the two leave the text a
+  // model (they do not where that element is G's, as at c1810's capGas(inj(z)) = capN(z) = inf beside
+  // capGas apart from inf) kore.k does not decide. So where the pair is written and one head is such
+  // a Q, the verdict is the ticket of that undecided point, KK-OVL-FN-NOCONF (ovlNoConfAt, rule
+  // [t330-written-no-confusion-holds]), never apart (a value where the text may have no model) and
+  // never the unstated fact (the sentence is written, so nothing is unstated, and section 5b's
+  // conditioned end would claim a model). An unwritten pair at such a Q stays the unstated fact.
   rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy
     requires notBool ovlBoth(Di, F, G) andBool apartStated(Fu, Di, At, F, G)
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
-  rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ovlNoConfAt(Di, F, G)))
     requires notBool ovlBoth(Di, F, G) andBool notBool apartStated(Fu, Di, At, F, G)
   syntax Bool ::= apartStated(Set, Set, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartStated)]
   rule apartStated(Fu, Di, At, F:KoreSymbolId, G:KoreSymbolId)
@@ -3278,8 +3285,38 @@ module KORE-NATIVE
        andBool ovlFnPair(Sy, At, Q, P, As, Ks, L)
   rule ovlFnRight(_, _, _, _, _, _) => false [owise]
   // Under overload-equal the facts record ovlFnHead(Q) in the apart pairs' Set (no apart test reads
-  // it as apart; apartWhy reads Q apart from nothing by a fact). Under distinct nothing is recorded,
-  // and Q's written no-confusion sentences hold at every argument.
+  // it as apart; apartWhy reads Q apart from nothing by a fact). Under distinct nothing is recorded.
+  // Under either reading Q's written no-confusion sentences hold at every argument (T330FIX,
+  // k-rust-a8's ruling of 2026-12-03): the reading says what the K source's overload adds where no
+  // axiom writes it, and where the text writes both the overload equality and the no-confusion, the
+  // reading changes nothing. Both are then sentences of the theory, and together they may leave it
+  // no model: Q's written injectivity beside Q(inj(K0), inj(K1)) = inj(plusInt(K0, K1)) makes
+  // plusInt(1, 2) = plusInt(2, 1) identify inj(1) with inj(2) (c1616), and Q written apart from G
+  // beside an equality whose value is G's term has none at that argument (c1810). kore.k does not
+  // decide that in general, so wherever a run would rest on the equality's value or on such an
+  // apart pair at a Q that has a written no-confusion sentence (written injectivity, Q in the one
+  // way Set, or a written apart pair naming Q: ovlFnConfWritten), the answer is the ticket
+  // KK-OVL-FN-NOCONF (ctorEqsVal at a covered application, section 7; ovlNoConfAt at an apart
+  // query, section 3), never the equality's value. Where Q has no written no-confusion sentence the
+  // written equality alone decides Q's covered value, as before (c4510 has capGas's injectivity
+  // written, so it answers the ticket). The alternative, the narrowing kore.k read before T330FIX
+  // (Q's written no-confusion sentences set aside at covered arguments, the equality's value given
+  // and an apart query at Q the unstated fact), is mutation t330fix-narrowing-restored, an edit of
+  // rule [t330-written-no-confusion-holds]: false.
+  syntax Bool ::= ovlFnNoConf() [function, total, symbol(ovlFnNoConf)]
+                | ovlFnConfWritten(Facts, KoreSymbolId) [function, total, symbol(ovlFnConfWritten)]
+  syntax String ::= ovlNoConfAt(Set, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlNoConfAt)]
+                  | ovlNoConfTicket(Bool) [function, total, symbol(ovlNoConfTicket)]
+                  | ticketOvlNoConf() [function, total, symbol(ticketOvlNoConf)]
+  rule [t330-written-no-confusion-holds]: ovlFnNoConf() => true
+  rule ovlFnConfWritten(facts(_, Di, In, At, _), Q:KoreSymbolId)
+    => ovlFnHead(Q) in Di andBool (Q in In orBool finApartAny(Di, Q, symIds(At)))
+  rule ovlFnConfWritten(_, _) => false [owise]
+  rule ovlNoConfAt(Di, F:KoreSymbolId, G:KoreSymbolId)
+    => ovlNoConfTicket(ovlFnNoConf() andBool dpair(F, G) in Di andBool (ovlFnHead(F) in Di orBool ovlFnHead(G) in Di))
+  rule ovlNoConfTicket(true) => ticketOvlNoConf()
+  rule ovlNoConfTicket(false) => ticketUnstated()
+  rule ticketOvlNoConf() => "KK-OVL-FN-NOCONF"
   syntax DPair ::= ovlFnHead(KoreSymbolId) [symbol(ovlFnHead)]
   syntax Facts ::= ovlFnRecord(Facts, KorePattern, List) [function, total, symbol(ovlFnRecord)]
   rule ovlFnRecord(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , B:KorePattern ), L)
@@ -11438,7 +11475,14 @@ module KORE-NATIVE
     => ctorEqsVal(withEqualities(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), Vs, ovlEqsOnly(Qs), evNoMember),
                   Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), F, Vs, writtenOnly(Qs))
   rule ctorEqsVal(evNoMember, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
-  rule ctorEqsVal(R, _, _, _, _, _, _) => R [owise]
+  // The overload equality gives Q(Vs) a value (coveredVal: the arguments covered), and Q has a
+  // written no-confusion sentence: both hold at Vs (T330FIX, section 3b beside ovlFnHead), and
+  // whether they leave the text a model is not decided, so the value is not the answer: the ticket
+  // KK-OVL-FN-NOCONF (rule [t330-written-no-confusion-holds]). A stop or a no model stands.
+  rule ctorEqsVal(R, Cx, _, _, F:KoreSymbolId, _, _) => ovlConfVal(ovlFnNoConf() andBool coveredVal(R) andBool ovlFnConfWritten(cxFa(Cx), F), R) [owise]
+  syntax EvRes ::= ovlConfVal(Bool, EvRes) [function, total, symbol(ovlConfVal)]
+  rule ovlConfVal(true, _) => evStop(unsupported(ticketOvlNoConf()))
+  rule ovlConfVal(false, R) => R
   // A written equation between constructor terms (section 6, ctorEquality), held as written(E):
   // judged after the overload equalities, where none gives a value. Q(Vs) names its own element in
   // every model, and the equation names that element again where it applies, so:

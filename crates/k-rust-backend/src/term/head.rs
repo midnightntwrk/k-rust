@@ -2840,6 +2840,83 @@ mod tests {
         );
     }
 
+    /// kk:t396-ctor-attribute-alone (13): at a sort that carries a sort hook the domain values
+    /// are generators too, each an element of the sort by kk:t405-hook-attribute (D), so
+    /// "nothing makes a constructor apart from a domain value": `a`, a constant constructor at a
+    /// sort hooked `BOOL.Bool`, may be the element `true` or the element `false`. The function
+    /// that grounds two differing roots gives that pair no ground of kk:t396
+    /// ([`ConstructorGround::Unstated`]), which separates in no mode and asks nothing, so the
+    /// pair stays undecided. A term carries no sort hook, so the symbol and the values are built
+    /// here directly, at the sort (13) speaks of.
+    ///
+    /// The arm is unreachable from verified KORE texts today: verification refuses a constructor
+    /// whose result sort is hooked or has domain values (`verify.rs`, "Constructor result sort
+    /// must not be hooked or have domain values."), so no corpus text covers it, and this pin is
+    /// no evidence of corpus coverage.
+    ///
+    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp`, is apart under
+    /// every reading (kk:t401-inj-ctor-distinct, settled), so no ground of kk:t396 bears on it
+    /// (`None`), and it separates in every mode, asking nothing.
+    #[test]
+    fn a_constructor_at_a_hooked_sort_is_apart_from_its_domain_values_under_no_reading() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let boolean = Sort::simple("SortBool");
+        let constant = Term::application(
+            Arc::new(Symbol::constructor("a", Vec::new(), boolean)),
+            Vec::new(),
+            Vec::new(),
+        );
+        let expression = Sort::simple("SortExp");
+        let other = Term::application(
+            Arc::new(Symbol::constructor("x", Vec::new(), expression)),
+            Vec::new(),
+            Vec::new(),
+        );
+        let injection = Term::injection(
+            Sort::simple("SortInt"),
+            expression,
+            Term::raw_domain_value(Sort::simple("SortInt"), "5"),
+        );
+        let ground = |left: &Term, right: &Term| {
+            let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
+                panic!("{left:?} and {right:?} have distinct roots");
+            };
+            let ground = ConstructorGround::of_distinct_roots(witness, value(left), value(right));
+            assert_eq!(
+                ConstructorGround::of_differing_roots(left, right),
+                ground,
+                "{left:?} against {right:?}"
+            );
+            ground
+        };
+        let mut pairs = Vec::new();
+        for element in ["true", "false"] {
+            let element = Term::raw_domain_value(boolean, element);
+            pairs.push((constant.clone(), element.clone(), false));
+            pairs.push((element, constant.clone(), false));
+        }
+        pairs.push((injection.clone(), other.clone(), true));
+        pairs.push((other, injection, true));
+        for (left, right, apart) in pairs {
+            let expected = (!apart).then_some(ConstructorGround::Unstated);
+            assert_eq!(
+                ground(&left, &right),
+                expected,
+                "{left:?} against {right:?}"
+            );
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert_eq!(
+                    ConstructorGround::separates(expected),
+                    apart,
+                    "{left:?} against {right:?}, {mode:?}"
+                );
+                assert_eq!(scope.opened(), None, "{mode:?}");
+                assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            }
+        }
+    }
+
     /// The remaining rows of `compare_roots`, and the witnesses built from them.
     #[test]
     fn distinct_roots_mint_clashes_and_apartness() {
