@@ -925,7 +925,7 @@ pub(crate) struct OverloadFamilyKey {
 /// writes ([`SymbolAttributes::overload_steps`]). A step is one overload pair, a greater
 /// production over a lesser, and it is written where the pair's axiom writes the overload
 /// equation (`definition::written_overload_equation`): then it is a sentence of the text,
-/// whatever the family's shape, and work through it reads nothing of K's text. Where only the
+/// whatever the family's shape, and a lift through it reads nothing of K's text. Where only the
 /// `symbol-overload` attribute names the pair, the step is kk:t197-overload-ctor's reading of
 /// K's text, and so is the restriction under which kk:t407-overload-uncovered's readings speak
 /// of the greater production's terms (k-rust-a8's rulings Q35, Q43c of 2026-12-04).
@@ -935,7 +935,10 @@ pub(crate) struct OverloadFamilyKey {
 /// crosses every step of its family: its class is every term an overload equation equates with
 /// one of its terms, which reaches, through each greater production's other lessers and each
 /// lesser's own steps, every production connected to it, so every step of the connected
-/// relation, chains included (k-rust-a8's ruling Q48 (a) of 2026-12-04).
+/// relation, chains included (k-rust-a8's ruling Q48 (a) of 2026-12-04). Only a decomposition
+/// through written steps asks nothing: a written step is an equation, which states no
+/// apartness, so a separation asks `overload-equal`'s distinctness however many of the steps it
+/// crosses are written (k-rust-a8's ruling Q57 of 2026-12-04).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum OverloadStepsWritten {
     /// Every step of the production's family is written; so for every symbol outside the
@@ -4872,8 +4875,9 @@ struct ConstructorLikeDifference {
     /// nothing under the default, while `no-confusion` would separate there.
     default_silent: bool,
     /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
-    /// difference passes through is closed under meets and every overload step it crosses is
-    /// written ([`crate::open_point::OverloadSteps`]), and whether some route to such a
+    /// difference passes through is closed under meets and whether each such position is a
+    /// decomposition through written steps ([`crate::open_point::OverloadSteps`]), and whether
+    /// some route to such a
     /// position rests on a no confusion that only `constructor{}()` states.
     overload: Option<(crate::open_point::OverloadSteps, bool)>,
 }
@@ -5275,8 +5279,8 @@ fn established_map_values<'t>(
 
 /// Whether `term` holds an application of a production of a ruled overload family
 /// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
-/// closed under meets and every step its productions are members of is written
-/// ([`crate::open_point::OverloadSteps`]).
+/// closed under meets ([`crate::open_point::OverloadSteps`]; a single term is never a
+/// decomposition, so its steps are never [`crate::open_point::OverloadSteps::written_decomposition`]).
 pub(crate) fn holds_ruled_overload(term: &Term) -> Option<crate::open_point::OverloadSteps> {
     let mut held: Option<crate::open_point::OverloadSteps> = None;
     let mut pending = vec![term];

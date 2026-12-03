@@ -871,15 +871,17 @@ fn observe_match(
 ///   from `c`'s. `l`'s own step `(q, l)` is written, but its class reaches through `q` the terms
 ///   of `r` and through them those of `p` by the attribute-only `(p, r)`: the match names
 ///   overload-uncovered-arguments in both modes (the policy of a family not closed under meets,
-///   `overload-equal-covered-only`, gives no reading), taking no overload-equal. Contrast: the
-///   same pair in [`overload_family_text`] without `m`, every step of which is written, fails
-///   reading nothing of either overload row.
+///   `overload-equal-covered-only`, gives no reading), taking no overload-equal. The same pair
+///   in [`overload_family_text`] without `m`, every step of which is written, names the same
+///   point (k-rust-a8's ruling Q57 of 2026-12-04, re-expected from a refutation reading
+///   nothing): written steps are equations, which state no apartness, so they change which
+///   terms the separation compares, never whether it needs the reading.
 ///
 /// (Not pinned here: a decomposition or lift through `p`, the greater of the attribute-only
 /// step. Its own sentence `p(X, inj(one())) = r(X, one())` is an equation at the root of a
 /// constructor, which leaves `p`'s applications uninterpreted whatever the overload rows say.)
 #[test]
-fn a_written_step_separates_reading_nothing_and_an_unwritten_one_asks_the_row() {
+fn a_written_step_decomposes_reading_nothing_and_no_step_separates_without_the_row() {
     let text = per_step_overload_text();
     let written = overload_family_text(false);
     let uncovered = || Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into());
@@ -928,16 +930,14 @@ fn a_written_step_separates_reading_nothing_and_an_unwritten_one_asks_the_row() 
             reads_no_overload_row(written_decomposition, "failed"),
             "{message}"
         );
-        assert!(
-            reads_no_overload_row(written_separation, "failed"),
-            "{message}"
-        );
-        assert!(
-            separation.0 == "indeterminate"
-                && !separation.1.contains(&OVERLOAD_EQUAL)
-                && separation.2 == uncovered(),
-            "{message}"
-        );
+        for separation in [separation, written_separation] {
+            assert!(
+                separation.0 == "indeterminate"
+                    && !separation.1.contains(&OVERLOAD_EQUAL)
+                    && separation.2 == uncovered(),
+                "{message}"
+            );
+        }
     }
 }
 
@@ -3526,17 +3526,64 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         assert_eq!(recorded, None);
     }
 
-    // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): with every step written as
-    // kompile writes it, `q(X, Y)` is never `c()` by the text's sentences in both families: a
-    // default scope refutes the pair reading nothing.
-    for meet in [true, false] {
-        let written = overload_family_text(meet);
-        let (result, recorded) = attempt(&written, Some(ReadingMode::Default));
+    // With every step written as kompile writes it the verdicts are the same (k-rust-a8's ruling
+    // Q57 of 2026-12-04, re-expected from a refutation reading nothing): the written overload
+    // sentences are equations, which state no apartness, so `q(X, Y)` against `c()` is still
+    // `overload-equal`'s distinctness, read in the meet-closed family and undecided at the
+    // point in the other. Rewrite mode, a rule's pattern against a fixed operand, answers alike
+    // (Q52): the default refutation records the reading, a strict match stops at its point.
+    let attempt_in = |definition: &BackendDefinition, match_mode: MatchMode, mode: ReadingMode| {
+        let pattern = internal_term(definition, "q{}(X:SortExp{}, Y:SortExp{})");
+        let subject = internal_term(definition, "c{}()");
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(match_mode, definition, &pattern, &subject);
+        (result, scope.readings(), scope.opened())
+    };
+    for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
+        let written = overload_family_text(true);
+        let (result, readings, opened) = attempt_in(&written, match_mode, ReadingMode::Default);
         assert!(
             matches!(result, MatchResult::Failed(_)),
-            "{meet}: {result:?}"
+            "{match_mode:?}: {result:?}"
         );
-        assert_eq!(recorded, Some((Vec::new(), None)), "{meet}");
+        // Rewrite mode takes the pattern's `q`, an `anywhere` head in both texts, as a rigid
+        // normal form, which rests on `functional{}()` (kk:t397's `functional-axiom`): the
+        // default records it before the overload row, and a strict match stops at its point,
+        // the first reading the refutation needs, at the root (Q52: a point the refutation now
+        // does depend on).
+        let (rigid, strict_point) = match match_mode {
+            MatchMode::Rewrite => (
+                vec![FUNCTIONAL_AXIOM],
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ),
+            _ => (Vec::new(), point),
+        };
+        let mut expected = rigid.clone();
+        expected.push(OVERLOAD_EQUAL);
+        assert_eq!((readings, opened), (expected, None), "{match_mode:?}");
+        let (result, readings, opened) = attempt_in(&written, match_mode, ReadingMode::Strict);
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{match_mode:?}: {result:?}"
+        );
+        assert_eq!(
+            (readings, opened),
+            (Vec::new(), Some(strict_point.into())),
+            "{match_mode:?}"
+        );
+        let written = overload_family_text(false);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = attempt_in(&written, match_mode, mode);
+            assert!(
+                matches!(result, MatchResult::Indeterminate { .. }),
+                "{match_mode:?} {mode:?}: {result:?}"
+            );
+            let expected = match mode {
+                ReadingMode::Default => (rigid.clone(), Some(point.into())),
+                _ => (Vec::new(), Some(strict_point.into())),
+            };
+            assert_eq!((readings, opened), expected, "{match_mode:?} {mode:?}");
+        }
     }
 }
 

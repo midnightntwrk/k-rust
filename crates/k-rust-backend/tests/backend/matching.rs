@@ -1096,7 +1096,12 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
     // axiom holds at every valuation and no reading narrows it (kk:t330-ovl-fun-ctor
     // [ruling.kore]; k-rust-a8's rulings Q38b, Q48 (b) of 2026-12-04), so the lift records no
     // reading of `constructor-overloading-function` (re-expected from its `overload-equal`
-    // beside `functional-axiom`).
+    // beside `functional-axiom`). Nor does the answer lean on kk:t330's other half, `lower`'s
+    // constructor sentences at covered arguments: the match refutes nothing and never compares
+    // `lower(value)` with another `lower` application or another root, so neither its
+    // injectivity nor its distinctness is a step of it; the binding is the decomposition of the
+    // lifted pair at `upper`, whose rigidity is the recorded `functional-axiom` (k-rust-a8's
+    // rulings Q35, Q58 of 2026-12-04).
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),

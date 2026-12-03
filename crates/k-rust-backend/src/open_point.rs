@@ -5006,15 +5006,20 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// separated and the work names the point: a run stops there (`open(<parameter>)`), as a strict
 /// run does under either pick, and work that takes no reading withholds.
 ///
-/// Where every overload step the comparison crosses is written (`steps.written`), it asks
-/// nothing: a written overload equation is a sentence of the text whatever the family's shape,
-/// and the readings of kk:t407-overload-uncovered are of K's text, which speaks of a family's
-/// terms where the no-confusion is not written and the restriction is the attribute's
-/// ([ruling] (7)); between written steps the terms are the productions' own, apart by
-/// kk:t396-ctor-attribute-alone's sentences in every reading (k-rust-a8's rulings Q35, Q38b,
-/// Q43b/c of 2026-12-04). The reading is asked only for a step the text does not write.
+/// Written overload steps never make a separation reading-free: a written overload sentence is
+/// an equation, and equations state no apartness (a one-element model satisfies every equation
+/// and separates nothing). They change only which terms are compared (a lift is an instance of
+/// the sentence, k-rust-a8's ruling Q48 (b)); whether the compared terms are apart is still
+/// `overload-equal`'s distinctness, asked here whatever the steps, unless a written sentence
+/// states them apart, which work decides before it reaches this row (k-rust-a8's ruling Q57 of
+/// 2026-12-04, amending Q48 (a)). Nor does kk:t396-ctor-attribute-alone separate them in every
+/// reading: it is itself a reading, and it speaks of `constructor{}()` heads, not of a family's
+/// non-constructor members. The one comparison that asks nothing is a decomposition of two
+/// applications of one production every step it is the greater of writes
+/// ([`OverloadSteps::written_decomposition`]): those sentences alone restrict its terms, and
+/// they leave its arguments the production's own (the half of Q48 (a) that stands).
 pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
-    if steps.written {
+    if steps.written_decomposition {
         return true;
     }
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
@@ -5033,14 +5038,14 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
 /// `None` where none is. Structural: it reads the two roots alone, so every site that separates
 /// or decomposes two terms by their roots asks the one question.
 ///
-/// With the closure, whether every overload step the work crosses is written
-/// ([`OverloadSteps::written`], [`crate::term::OverloadStepsWritten`]). Where the ruled roots
-/// are all one production, the work decomposes two of its applications, which rests on that
-/// production's injectivity: no overload equation makes two of its terms one, and only a step
-/// it is the greater of restricts its terms, so those steps alone are crossed. Elsewhere the work
-/// separates a production's terms from another root's, which must account for every term of the
-/// production's class, so every step of its family is crossed, chains included (k-rust-a8's
-/// ruling Q48 (a) of 2026-12-04).
+/// With the closure, whether the work is a decomposition through written steps alone
+/// ([`OverloadSteps::written_decomposition`], [`crate::term::OverloadStepsWritten`]). Where two
+/// or more ruled roots are all one production, the work decomposes two of its applications:
+/// only a step it is the greater of restricts its terms, so those steps alone are crossed, and
+/// where each is written the decomposition asks nothing. Elsewhere (one term, or roots of
+/// different productions) the work separates a production's terms from another root's, which is
+/// apartness: no written step gives it, so it is never a written decomposition (k-rust-a8's
+/// rulings Q48 (a), Q57 of 2026-12-04).
 pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
     use crate::definition::FamilyClosure;
     use crate::term::{OverloadStepsWritten, TermKind};
@@ -5066,7 +5071,7 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<Over
         };
         let steps = OverloadSteps {
             meet_closed,
-            written: true,
+            written_decomposition: true,
         };
         ruled = Some(match ruled {
             Some((earlier, first)) => {
@@ -5078,11 +5083,12 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<Over
         grades.push(symbol.attributes.overload_steps);
     }
     let (mut steps, _) = ruled?;
-    steps.written = grades.iter().all(|grade| match grade {
-        OverloadStepsWritten::All => true,
-        OverloadStepsWritten::AsGreater => one_production && terms.len() > 1,
-        OverloadStepsWritten::NotAsGreater => false,
-    });
+    steps.written_decomposition = one_production
+        && terms.len() > 1
+        && grades.iter().all(|grade| match grade {
+            OverloadStepsWritten::All | OverloadStepsWritten::AsGreater => true,
+            OverloadStepsWritten::NotAsGreater => false,
+        });
     Some(steps)
 }
 
@@ -5093,8 +5099,11 @@ pub(crate) struct OverloadSteps {
     /// Whether every family crossed is closed under meets
     /// ([`crate::definition::FamilyClosure::MeetClosed`]).
     pub(crate) meet_closed: bool,
-    /// Whether every overload step crossed is written ([`crate::term::OverloadStepsWritten`]).
-    pub(crate) written: bool,
+    /// Whether the work is a decomposition of applications of one production whose every step
+    /// as the greater is written ([`crate::term::OverloadStepsWritten`]), or a comparison the
+    /// written equations alone reduce to one that asked its own readings: then it asks nothing
+    /// of the row. Never for a separation (k-rust-a8's ruling Q57 of 2026-12-04).
+    pub(crate) written_decomposition: bool,
 }
 
 impl OverloadSteps {
@@ -5102,7 +5111,7 @@ impl OverloadSteps {
     /// under meets: what [`crate::term::ValueReadings::overload_equal`] marks.
     pub(crate) const UNWRITTEN_MEET_CLOSED: Self = Self {
         meet_closed: true,
-        written: false,
+        written_decomposition: false,
     };
 }
 
@@ -5113,7 +5122,7 @@ impl std::ops::BitAnd for OverloadSteps {
     fn bitand(self, other: Self) -> Self {
         Self {
             meet_closed: self.meet_closed && other.meet_closed,
-            written: self.written && other.written,
+            written_decomposition: self.written_decomposition && other.written_decomposition,
         }
     }
 }

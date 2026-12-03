@@ -3196,13 +3196,14 @@ impl<'a> Matcher<'a> {
             // The steps crossed are the two lifts alone: each side is its lift by those steps,
             // and the lifted pair's own refutation asked whatever it rests on (its decomposition
             // of the common production, its arguments' separations). Where both lifts are
-            // written equations the separation is theirs and the nested refutation's, and asks
-            // nothing more (k-rust-a8's ruling Q43c of 2026-12-04).
+            // written equations they change only which terms are compared: the refutation is the
+            // nested one's, which asked every reading of apartness it rests on, and asks nothing
+            // more (k-rust-a8's rulings Q43c, Q57 of 2026-12-04).
             if let Some(steps) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
                 let steps = crate::open_point::OverloadSteps {
-                    written: lifts_written,
+                    written_decomposition: lifts_written,
                     ..steps
                 };
                 return if !self.tentative_arguments
@@ -3428,12 +3429,13 @@ impl<'a> Matcher<'a> {
                 // refutation of the arguments refutes nothing. The reading is asked when the
                 // match concludes ([`Matcher::conclude`]), so a nested refutation of a lift
                 // ([`Matcher::refutes_lifted`]) asks nothing of its own.
-                // Where every step the production is the greater of is written, its injectivity
-                // holds in every reading (`open_point::separates_overload_family`): the pair is
-                // decomposed as a free constructor's, and the bindings are forced.
+                // Where every step the production is the greater of is written, the decomposition
+                // asks nothing (`open_point::OverloadSteps::written_decomposition`, k-rust-a8's
+                // rulings Q48 (a), Q57): the pair is decomposed as a free constructor's, and the
+                // bindings are forced.
                 if pattern != subject
                     && let Some(steps) = ruled_overload_family(&[&pattern, &subject])
-                    && !steps.written
+                    && !steps.written_decomposition
                 {
                     if self.defers_overloaded_decomposition {
                         return self.defer(pattern, subject);
