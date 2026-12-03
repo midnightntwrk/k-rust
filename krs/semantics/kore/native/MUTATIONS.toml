@@ -8455,7 +8455,16 @@ id = "c10reads-nojunk-onepoint-self"
 misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken as witnessed by X, and so kept at the no-junk cut, even where X is the bound variable Y itself. Against rule c10reads-nojunk-onepoint (kore.k section 5b, the classifier wtCl) and matching logic's meaning: the \\exists binds Y in its body, so \\in(Y, Y) there reads the bound variable at both operands, the definedness of one element, the whole carrier at every Y (kk:t746-definedness-equality-membership); the \\exists is then \\exists Y. Q, a union over all of the sort's carrier, which restricting the carrier to the generators' image narrows. The edit makes the guard true (X =/=K Y orBool true, every variable still used). Expected killer: native/controls/c4871-c10reads-self-in-exists-nomodel (end nomodel {t745, t746, t836}; c4660's text with its premise's \\exists in this shape at X itself): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d, as c4660's singlewit-nojunk-read-witnessed-dropped does. RESULT (C10READS, 2026-12-04): killed by value at c4871: the mutant answers done of {d} against the end nomodel {t745, t746, t836}, where kore.k at kdc10reads 26ab515557 answers the ticket (kink-flow d3137a3b2b run --only c10reads-nojunk-onepoint-self --full --program c4871, answer projection; nice 19 on the desktop)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
+  find = '''`kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
     => X =/=K Y'''
-  replace = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
+  replace = '''`kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
     => X =/=K Y orBool true'''
+
+# C10READS2 (2026-12-04): the one-point exists's search stopped at the body's own operands, no descent into a nested \and (kore.k, the classifier wtCl, rule c10reads2-nojunk-onepoint-nested).
+[[mutation]]
+id = "c10reads2-nojunk-onepoint-depth1"
+misunderstanding = "A read sentence's \\exists Y. B is taken as witnessed by X only where \\in(X, Y) is one of the operands of B's own \\and, not where it sits inside an \\and among them, as if the nesting of a conjunction bore on what it denotes. Against rule c10reads2-nojunk-onepoint-nested (kore.k section 5b, the classifier wtCl) and matching logic's meaning: \\and denotes the intersection of its operands (kk:t745-propositional-connectives-quantifiers), so a tree of \\and denotes the intersection of its leaves however it is nested, and a leaf \\in(X, Y), X other than Y, empties the tree at every value of Y but X's element wherever it sits; kompile writes an owise premise's conjuncts nested, \\and(\\top, \\and(\\in(X0, Y), \\top)). The edit makes the nested \\and's operands answer false (wtOnePointAll(..) andBool false, every variable still used). Expected: native/controls/c4872-c10reads2-nested-onepoint (end {b}; c10 with kompile's nesting): kore.k answers {b}, the mutant the ticket KK-WHOLETEXT-NOJUNK-READS, as main's kore.k at a3cf877edf does before C10READS2 (measured: krust 75ce2b3a34 krun of a3cf877edf's def, answer.ts --expect). A ticket is no value, so the mutant is a survivor, needs killer (precision-only, a8 Q1): no text is known where the nesting decides between two values or a value and a no-model set."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps))'''
+  replace = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps)) andBool false'''

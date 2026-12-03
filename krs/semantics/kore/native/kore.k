@@ -10881,8 +10881,8 @@ module KORE-NATIVE
   rule wtCl(_, _, _, _) => 0 [owise]
   // A one-point \exists (C10READS, the read of KK-WHOLETEXT-NOJUNK-READS at
   // native/controls/c10-t211-owise-premise): \exists{T}(Y:V, \and{T}(\in{V, T}(X:V, Y:V), Q)), X an
-  // element variable other than Y, in the two-operand shape of an owise premise's sibling argument
-  // (the COUNT check's wtPremOwise reads the same shape). By meaning: an element variable denotes one
+  // element variable other than Y, the shape of an owise premise's sibling argument; since C10READS2
+  // the \in conjunct anywhere in a tree of \and under the binder (below). By meaning: an element variable denotes one
   // element at a valuation, and \in(X, Y) is \ceil(X \and Y) (introduction-to-matching-logic.tex's
   // definedness, kk:t746-definedness-equality-membership), so it denotes T's whole carrier where X and
   // Y are one element and the empty set elsewhere. So at a valuation r the \and is empty at every
@@ -10900,15 +10900,39 @@ module KORE-NATIVE
   // forms are covered, and c10's end {b} is answered with no ticket. X =/=K Y: where X is Y the
   // conjunct is \in(Y, Y), the whole carrier at every Y, and the \exists is \exists Y. Q, a union over
   // fewer elements at M' (native/controls/c4871-c10reads-self-in-exists-nomodel, the near-miss of
-  // c4660; alternative MUTATIONS.toml c10reads-nojunk-onepoint-self). Only this shape is taken:
-  // kompile's t211 nesting \and(\top, \and(\in(X0, Y), \top)) is not. The rule has no removal mutant:
+  // c4660; alternative MUTATIONS.toml c10reads-nojunk-onepoint-self). The rule has no removal mutant:
   // removing it turns njWit false only, so c10's end goes back to the ticket
   // KK-WHOLETEXT-NOJUNK-READS, no other value or nomodel set (a ticket is no kill).
-  syntax Bool ::= wtOnePoint(KoreId, KoreSort, KorePattern) [function, total, symbol(wtOnePoint)]   // the bound variable, its sort, the body
-  rule [c10reads-nojunk-onepoint]: wtOnePoint(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ),
-                  `kore'Patterns`(_:KorePattern, .KorePatterns)) ))
-    => X =/=K Y
+  // The \and tree (C10READS2, rule [c10reads2-nojunk-onepoint-nested]): kompile nests an owise
+  // premise's conjuncts, \and(\top, \and(\in(X0, Y), \top)) at t211 and deeper beside more arguments,
+  // so the \in conjunct is looked for at any operand of the body's \and, and of an \and among them, at
+  // any depth and arity; \top and every other operand is a leaf, a binder among them. By meaning:
+  // \and denotes the intersection of its operands (kk:t745-propositional-connectives-quantifiers), so
+  // a tree of \and denotes the intersection of its leaves however it is nested, and where one leaf is
+  // \in(X, Y), X other than Y, the tree is empty at every value of Y but r(X), whatever the other
+  // leaves are: the argument above holds with Q the intersection of the other leaves. One such leaf
+  // suffices, wherever it sits, and a leaf \in(Y, Y) beside it changes nothing (it is the whole
+  // carrier). Only \and is descended: under \or a disjunct \in(X, Y) leaves Y free at the other
+  // disjuncts' values, and under \not or \implies the \in's complement is the whole carrier at
+  // every Y but r(X), so neither forces Y. Where it bears: native/controls/c4872-c10reads2-nested-onepoint,
+  // c10 with kompile's nesting, f's result a sort other than the bound one (so the COUNT check's
+  // wtPremOwise, which reads the two-operand shape only, is not asked), answers c10's end {b}. A
+  // reading that stops at the body's own operands (MUTATIONS.toml c10reads2-nojunk-onepoint-depth1)
+  // answers the ticket there, no value: a precision-only survivor. The COUNT check's wtPremOwise
+  // still takes the two-operand shape only, so a nested premise under a function of the bound sort's
+  // result stops at KK-WHOLETEXT-NOJUNK-COUNT before this classifier is asked.
+  syntax Bool ::= wtOnePoint(KoreId, KoreSort, KorePattern)    [function, total, symbol(wtOnePoint)]      // the bound variable, its sort, the body
+                | wtOnePointAll(KoreId, KoreSort, List)       [function, total, symbol(wtOnePointAll)]   // .., an \and's operands
+                | wtOnePointAt(KoreId, KoreSort, KorePattern) [function, total, symbol(wtOnePointAt)]    // .., one operand
+  rule wtOnePoint(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps))
   rule wtOnePoint(_, _, _) => false [owise]
+  rule wtOnePointAll(_, _, .List) => false
+  rule wtOnePointAll(Y:KoreId, V:KoreSort, ListItem(P:KorePattern) L) => wtOnePointAt(Y, V, P) orBool wtOnePointAll(Y, V, L)
+  rule wtOnePointAll(Y:KoreId, V:KoreSort, ListItem(_) L) => wtOnePointAll(Y, V, L) [owise]
+  rule [c10reads-nojunk-onepoint]: wtOnePointAt(Y:KoreId, V:KoreSort, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
+    => X =/=K Y
+  rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps))
+  rule wtOnePointAt(_, _, _) => false [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
   // variables, where D is hooked KEQUAL.ite and its declaration passes wtIteDecl at S: one sort
