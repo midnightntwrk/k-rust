@@ -1,0 +1,23 @@
+[]
+module C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  // the family: Q at (E, E), L at (V, E), R at (E, V), and no production at (V, V)
+  symbol LblQ{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]
+  symbol LblL{}(SortV{}, SortE{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblR{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblQ{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblL{}(K0:SortV{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblR{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  // the overload axioms: L and R are each a more specific overload of Q; none links L and R
+  axiom{R} \equals{SortE{}, R} (LblQ{}(inj{SortV{}, SortE{}} (K0:SortV{}), K1:SortE{}), LblL{}(K0:SortV{}, K1:SortE{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  axiom{R} \equals{SortE{}, R} (LblQ{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblR{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblQ{}(), LblR{}())]
+  // r: L(X, Y) => c
+  axiom{} \rewrites{SortE{}} (LblL{}(X:SortV{}, Y:SortE{}), Lblc{}()) []
+endmodule []

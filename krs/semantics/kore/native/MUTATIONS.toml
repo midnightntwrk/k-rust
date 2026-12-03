@@ -8459,3 +8459,12 @@ misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken 
     => X =/=K Y'''
   replace = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
     => X =/=K Y orBool true'''
+
+# COVCTRL (2026-12-04): BYTESOWISE's [owise] of bGetDom removed (kore.k, the BYTES domains, the comment after [t177-substr-stated-no-value]).
+[[mutation]]
+id = "bytesowise-get-owise-dropped"
+misunderstanding = "BYTESOWISE (a8 Q72 (a), 2026-12-04): bGetDom, a total predicate, is given a value only at the signature's shape (hBytes, hInt), as if argOf put no other value in BYTES.get's argument list. Against argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg), which reads a nullary application whose id names an Endianness or Signedness constant as that constant at any sort, so a text declaring such a constant at a sort hooked INT.Int and passing it as get's index reaches bGetDom at (hBytes, hEnum); there no domain of the hook applies and the text states no value and no absence, and kore.k answers h2Open(ticketUnbuilt()), unsupported(\"KK-WAVE0-S2-UNBUILT\"). A regression mutant, not a reading. The edit removes that [owise], leaving bGetDom without a value at such a list. Expected reach: native/controls/c4900-covctrl-bytesowise-get-enum-index (go => c(get(emp, n)), n declared LblbigEndianBytes at N; its end by meaning the empty finals list under t03's applied-blocks; kore.k's ticket under FLOW.toml's expectation waiver). Survivor, needs killer (precision-only: removal yields a stuck run where kore.k answers a ticket, both no value, never a wrong value; k-rust-a8's Q1 of 2026-12-04): c4900's expectation protects the rule meanwhile, and the end-of-project pass decides retirement, with njcount-kept-dropped as precedent"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "  rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]\n"
+  replace = ""

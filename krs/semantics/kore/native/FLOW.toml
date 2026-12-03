@@ -2069,6 +2069,26 @@ reason = "KK-WHOLETEXT-NOJUNK-READS: ite hook: the whole-text check excludes KEQ
 # re-ticketed. The other 47 still answer their FIXFWD2 ticket, c1065, c1810, c1811 and c1812 under
 # main's waivers (OVLINJ, measured at kdovlinj), which the merge kept in place of FIXFWD2's.
 
+# COVCTRL (a8, 2026-12-04): two controls written to reach kore.k rules no program reached, each
+# pinning the ticket kore.k answers there (krust 75ce2b3a34 krun of main a3cf877edf's kcompile at
+# nice 19 on the desktop). Each end is stated by meaning in its end.toml; the ticket is a less precise
+# answer than that end, never another value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4900-covctrl-bytesowise-get-enum-index/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBUILT\\\"\",\"String\"))" } }] }
+cites = "kk:t790-hook-constant-recognition"
+ticket = "KK-WAVE0-S2-UNBUILT"
+reason = "KK-WAVE0-S2-UNBUILT (BYTESOWISE's [owise] of bGetDom): go => c(get(emp, n)), n a constant of a sort hooked INT.Int whose id is LblbigEndianBytes; its end by meaning is the empty finals list under t03's applied-blocks (get at the empty Bytes has no value at any integer, t177). argOf's constant rule (t790's by-id, enumArg) reads n as the Endianness constant at any sort, so bGetDom sees (hBytes, hEnum), a shape its two rules do not take, and its owise answers h2Open(ticketUnbuilt()); closed forward by a reading of such a constant at a position whose declared sort is no Endianness or Signedness place (as the integer it is), after which t177's rows give no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies and the default end (overload-equal-covered-only, the family not meet-closed) is {c}; closed forward by a reading of two unlinked members' meet through the general member's overload axioms"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

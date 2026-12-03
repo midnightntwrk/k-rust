@@ -1299,3 +1299,6 @@ multisort-h2-related = ["hooks"]
 t35-njdisj-rebound-concat = ["collections"]
 # C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
 c10reads-nojunk-onepoint-self = ["ml-meaning"]
+# COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
+# c4900 reaches it).
+bytesowise-get-owise-dropped = ["ends"]
