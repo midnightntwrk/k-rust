@@ -1,0 +1,5 @@
+[inputs]
+DEF = { "$file" = "c4514-t330fix2-t197-written-noconf-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4514-T330FIX2-T197-WRITTEN-NOCONF-NOMODEL"
+READINGS = "readings{}()"

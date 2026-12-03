@@ -598,6 +598,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
 # T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
 "t330fix-narrowing-restored" = ["ml-meaning"]
+# T197WRITTEN: a written no-confusion of two members of a constructor overload family narrowed again at covered arguments.
+"t197written-narrowing-restored" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
