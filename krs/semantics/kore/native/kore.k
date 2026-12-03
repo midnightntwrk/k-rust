@@ -8089,7 +8089,8 @@ module KORE-NATIVE
   // what it denoted, the empty set: the sentence still holds. Of the count's exceptions (wtCountOk),
   // an onto-defined D is re-valued, but no sentence but D's own forms applies it (wtOntoAll), and
   // ite's values at S are its S arguments (closed); an IOJUNK2 hook is not re-valued, its value
-  // dotk{}()'s, in the image ([iojunk2-hook-value-admitted]). \equals, \floor, \not, \implies and \forall are not
+  // dotk{}()'s, in the image ([iojunk2-hook-value-admitted]); nor is a kept initializer (NJINIT),
+  // its value its covering equation's closed one, in the image ([njinit-initializer-kept]). \equals, \floor, \not, \implies and \forall are not
   // monotone: \not{S}(\forall X:S. X = a) beside \or{S}(a) has no model
   // (native/controls/c4591-njalone-apart-forall-nomodel). c1062's apartness of the injected Ids from
   // the injected KVars beside KItem's no-junk sentence is one.
