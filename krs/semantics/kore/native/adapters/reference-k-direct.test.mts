@@ -369,9 +369,8 @@ describe("a final answer", () => {
   // marking Lblz a free constructor would make it a generator of SortN, which the text does not
   // state. Before FORMRW-3 step 0c marked Lblz, and the server refused to load DEF ("Cannot
   // define constructor Lblz for hooked sort SortN{}"). That recorded replay (c246-load-refused) is
-  // dropped: the form no longer makes that request. FORMRW-5 writes Lblz's functional axiom in its
-  // place (kk:t397-functional-attribute-alone's default reading), so c246 now reaches the server
-  // as a loadable definition; its replay is c246.transcript.json, recorded live at FORMRW-3.
+  // dropped: the form no longer makes that request. c246 loads because step 0c leaves Lblz
+  // unmarked; its replay is c246.transcript.json, recorded live at FORMRW-3 (8dc4114cc6).
   test("c246, recorded live: step 0c leaves Lblz, a functional{}() constant at the INT.Int sort SortN, so nothing is assumed; the solution under \\ceil(get(.., z)) is the final, and its CONDNF is the control's strict end", async () => {
     const c246 = control("c246-collslice-list-index-arg", "C246-COLLSLICE-LIST-INDEX-ARG");
     // Step 0c as the leg reads it: Lblz is left at its hooked sort and the text marks every other
