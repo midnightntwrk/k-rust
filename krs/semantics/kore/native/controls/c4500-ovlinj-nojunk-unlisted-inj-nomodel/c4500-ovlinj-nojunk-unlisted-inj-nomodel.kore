@@ -1,0 +1,29 @@
+[]
+module C4500-OVLINJ-NOJUNK-UNLISTED-INJ-NOMODEL
+  // S holds a and E's injected elements; E holds e; F holds b, c and d, pairwise apart
+  sort SortS{} []
+  sort SortE{} []
+  sort SortF{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lble{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortF{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortF{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortF{} [constructor{}(), functional{}()]
+  // the written pairs E < S and F < S
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortE{}, SortS{}} (From:SortE{}))) [subsort{SortE{}, SortS{}}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortF{}, SortS{}} (From:SortF{}))) [subsort{SortF{}, SortS{}}()]
+  // a, e, b, c and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lbld{}())) [functional{}()]
+  // b, c and d are pairwise apart
+  axiom{} \not{SortF{}} (\and{SortF{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortF{}} (\and{SortF{}} (Lblb{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortF{}} (\and{SortF{}} (Lblc{}(), Lbld{}())) [constructor{}()]
+  // S's no-junk sentence lists a and inj{E, S}, not inj{F, S}; E's lists e
+  axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (Val:SortE{}, inj{SortE{}, SortS{}} (Val:SortE{})), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortE{}} (Lble{}(), \bottom{SortE{}}()) [constructor{}()]
+endmodule []
