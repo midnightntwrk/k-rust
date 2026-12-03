@@ -1456,6 +1456,52 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "depends on c4141's waived expectation: taken, g has no equality and c4141 answers the residual c(g(true), true) (READAND, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), against its end c(false, true); once kore.k answers g's value there and the waiver goes, c4141 kills it again"
 
+# LISTHOLE/LISTHOLE2 (k-rust-a8's rulings of 2026-12-03: njCollClosed accepted, over-strict, widened
+# later by MULTISORT; the inj and unread-sentence items closed in this fix). The four controls' ends are
+# their texts' meaning, nomodel {t34, t836}; kore.k answers a whole-text ticket at each (c1bb8f503a,
+# krust 48414cea98 kcompile and krun at nice 19 on the desktop, answer.ts --expect). On main c4503
+# answered the value d at a text with no model. c3570 loses its conditioned list, which its text has:
+# its plain constants z and w of YL, a List over YCell, fail njCollClosed (over-strict, as accepted).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4502-listhole-nojunk-list-in-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-HOOK-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-HOOK-UNREAD"
+reason = "KK-WHOLETEXT-HOOK-UNREAD: LIST.in's sentence has no section-9 reader, and that name sorts before NOJUNK-COUNT, which njCollClosed also meets here (k1 a constant of List over KItem); the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4503-listhole-nojunk-list-commute-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4504-listhole2-nojunk-list-inj-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4505-listhole2-nojunk-list-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t34-collection-values"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection over KItem, counts as at KItem (rule listhole-nojunk-coll-alone); the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no hook gives, fail njCollClosed, so section 5b keeps YCell's no-junk sentence as bearing and the split is not taken; the text's conditioned list stands, reached once MULTISORT widens njCollClosed to constants no read sentence constrains (a8 2026-12-03: over-strict accepted)"
+
 # WTLAND (k-rust-a8, 2026-12-02 05:45 and 06:25, and the re-judgement of 2026-12-03: WHOLETEXT is a
 # soundness fix, landed with ONEWAY and COUNT, the rest closed forward with waivers). A value end
 # presumes a model; where the whole-text check leaves an unread no-junk sentence undecided, kore.k
