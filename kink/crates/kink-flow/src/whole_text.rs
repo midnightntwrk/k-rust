@@ -18,7 +18,7 @@
 //!   lists where the text was read.
 //! - Each program row carries [`ROW_MEMBER`]` = true` where a sentence is decided false, and
 //!   nothing otherwise ([`WholeText::mark_rows`]).
-//! - [`lines`]: one stderr line where the answer is not `"none"`.
+//! - [`lines`]: one stderr line where a sentence is decided false or the text was not read.
 //!
 //! The `undecided` list is not yet the same on every run of k-rust on one text (k-rust lane
 //! NMWHOLE-3), so a reader compares `decided_false` alone.
@@ -133,19 +133,14 @@ pub fn lines(document: &Value) -> Vec<String> {
             "the definition's whole text was not read (no report of its sentences): {error}"
         )];
     }
+    // Undecided sentences alone print nothing: every K flow has some (the prelude's), and their
+    // count is not yet stable across runs (NMWHOLE-3); the document lists them.
     let count = |list: &str| answer[list].as_array().map(Vec::len);
     match (count("decided_false"), count("undecided")) {
-        (Some(decided_false), Some(undecided)) => {
-            let no_model = if decided_false == 0 {
-                String::new()
-            } else {
-                " (no model: every answer is vacuous)".to_owned()
-            };
-            vec![format!(
-                "the definition's whole text: {decided_false} sentences decided false{no_model}, \
-                 {undecided} undecided"
-            )]
-        }
+        (Some(decided_false), Some(undecided)) if decided_false > 0 => vec![format!(
+            "the definition's whole text: {decided_false} sentences decided false (no model: \
+             every answer is vacuous), {undecided} undecided"
+        )],
         _ => Vec::new(),
     }
 }

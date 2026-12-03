@@ -363,9 +363,14 @@ pub(crate) fn run_session(
     };
     // k-rust's whole-text answer about the definition the input backend loaded: asked once,
     // before any program runs, so outside every run's clock and poll budget. A report only
-    // ([`crate::whole_text`]): it decides no row, verdict, record or key.
-    say(front.progress, Line::ReadingWholeText);
-    let whole_text = inputs.whole_text();
+    // ([`crate::whole_text`]): it decides no row, verdict, record or key. A run on a selection
+    // (`--only`, `--program`, `--programs-from`), such as a confirm of one mutant on its expected
+    // killer, asks for no report of the definition, which costs minutes on a large text and is
+    // the corpus run's: such a document has no `definition_whole_text`.
+    let whole_text = (selection.is_none() && options.only.is_empty()).then(|| {
+        say(front.progress, Line::ReadingWholeText);
+        inputs.whole_text()
+    });
     let mut inputs = inputs.session(&spec);
     // A stored result is never a timeout, so no cached row needs a re-run here: a
     // program whose baseline timed out was run live by this command's results update.
@@ -403,7 +408,9 @@ pub(crate) fn run_session(
     );
     // Each row says the definition has no model where k-rust decides a sentence false; the rows
     // the results update stored and keyed are left as they are.
-    whole_text.mark_rows(&mut program_rows);
+    if let Some(whole_text) = &whole_text {
+        whole_text.mark_rows(&mut program_rows);
+    }
     // `--baselines-only`: the baseline phase above is the whole run. Nothing below it (the
     // tier-1 store, the candidates, the stop sets, the resolution of a list, the kill search)
     // is made, and the document holds the program rows, each with its expectation verdict, as
@@ -430,7 +437,7 @@ pub(crate) fn run_session(
                 observe: manifest.observe_value(),
                 projections: manifest.projections_value(),
                 programs: &manifest.programs,
-                whole_text: Some(&whole_text),
+                whole_text: whole_text.as_ref(),
                 ..Accounting::NONE
             },
         );
@@ -1030,7 +1037,7 @@ pub(crate) fn run_session(
                         pending: &list.pending,
                         waivers: &manifest.mutation_waivers,
                         programs: &manifest.programs,
-                        whole_text: Some(&whole_text),
+                        whole_text: whole_text.as_ref(),
                     },
                 )));
                 match store.write_json(&report_path, &document) {
@@ -1094,7 +1101,7 @@ pub(crate) fn run_session(
             pending: &list.pending,
             waivers: &manifest.mutation_waivers,
             programs: &manifest.programs,
-            whole_text: Some(&whole_text),
+            whole_text: whole_text.as_ref(),
         },
     ));
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which

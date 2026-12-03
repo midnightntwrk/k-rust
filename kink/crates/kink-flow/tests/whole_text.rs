@@ -86,8 +86,7 @@ fn a_sentence_decided_false_is_reported_on_the_document_the_rows_and_stderr() {
     );
 }
 
-/// The contrast: no sentence decided false, so no row carries the mark and the line names none
-/// decided false. The answer is `"none"` only without undecided sentences, and every K text
+/// The contrast: no sentence decided false, so no row carries the mark and no line is printed. The answer is `"none"` only without undecided sentences, and every K text
 /// carries the prelude's ceil equation at MAP.concat (hook-never-paired), so here it is an
 /// `undecided` list; `"none"` itself is checked on the value (`whole_text`'s unit tests).
 #[test]
@@ -110,7 +109,6 @@ fn a_text_with_no_sentence_decided_false_marks_no_row() {
         !stderr.contains("no model: every answer is vacuous"),
         "{stderr}"
     );
-    if *answer == "none" {
-        assert!(!stderr.contains("the definition's whole text"), "{stderr}");
-    }
+    // Undecided sentences alone (the prelude's) print no line.
+    assert!(!stderr.contains("the definition's whole text"), "{stderr}");
 }

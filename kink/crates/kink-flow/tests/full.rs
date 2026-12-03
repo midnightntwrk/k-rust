@@ -1344,8 +1344,8 @@ mod kink_tier {
     /// the baseline runner's preparation starts and one as the definition's whole text is read, a line as each program's baseline row is decided, with its
     /// place, its id and its class, one before the list is resolved, then a line as each mutation's
     /// row is decided, with its place, its id and its status, in list order. stdout stays the document, whose rows are those
-    /// of the same run without the flag; without it (and with stderr no terminal) stderr holds only the
-    /// whole-text report's line, which is printed whatever the output.
+    /// of the same run without the flag; without it (and with stderr no terminal) stderr is empty
+    /// (calc's whole text decides no sentence false, so the report prints no line).
     #[test]
     #[ignore = "kink"]
     fn a_run_reports_its_progress_on_stderr() {
@@ -1461,14 +1461,12 @@ mod kink_tier {
                 rows.len()
             ));
         }
-        // After the run, whatever the output, the whole-text report's line: every K text holds
-        // the prelude's undecided ceil equation at MAP.concat, so calc has one.
-        let whole_text = kink_flow::whole_text::lines(&document)
-            .into_iter()
-            .map(|line| format!("kink-flow: {line}"))
-            .collect::<Vec<_>>();
-        assert_eq!(whole_text.len(), 1, "{document:#}");
-        expected.extend(whole_text.iter().cloned());
+        // calc decides no sentence false (its undecided ones, the prelude's, print nothing), so
+        // the whole-text report adds no line.
+        assert!(
+            kink_flow::whole_text::lines(&document).is_empty(),
+            "{document:#}"
+        );
         assert_eq!(
             stderr
                 .lines()
@@ -1478,9 +1476,8 @@ mod kink_tier {
             expected,
             "{stderr}"
         );
-        // Without `--progress` stderr holds only the lines printed whatever the output.
         let (quiet, stderr) = run("progress-quiet", false);
-        assert_eq!(stderr.lines().collect::<Vec<_>>(), whole_text, "{stderr}");
+        assert_eq!(stderr, "");
         // The same cold run of another copy of the fixture gives the same rows.
         let verdicts = |document: &Value| {
             document["mutations"]
