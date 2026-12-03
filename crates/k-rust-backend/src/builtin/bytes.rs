@@ -179,7 +179,7 @@ pub(super) fn evaluate(
         "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
-        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total.read()),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),
@@ -863,12 +863,18 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
 /// At a sort that names no width it is withheld where declared `total`, nothing claimed of its
 /// definedness ([`super::mint::no_width`]; kk:t823-mint-no-width (9) leaves it to its own
 /// sentence); declared without `total` it is kk:t468-rand-uuid-results' point, to which
-/// kk:t405-hook-attribute (14) routes it ([`super::mint::undescribed_rest`]). The width is the result sort's, which no literal reaches, so a
+/// kk:t405-hook-attribute (14) routes it ([`super::mint::undescribed_rest`]). Whether it is
+/// declared to have one value there is the declaration's existence bases
+/// ([`super::existence_basis`]), as at every declaration reading: where the one value rests on
+/// `functional{}()` alone, a strict run not granted kk:t397-functional-attribute-alone's
+/// `functional-axiom` stops at t397's point and asks nothing of t468. The totality `total` is
+/// read only at those two steps, where the answer depends on it (kk:t400's rule), never where
+/// the length is a value. The width is the result sort's, which no literal reaches, so a
 /// value rests on the reading `by-name` of kk:t800-mint-kore-width ([`super::mint::by_name`]).
 fn length_mint(
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.lengthMInt", arguments, 1)?;
     let Some(sort) = result_sort else {
@@ -876,8 +882,12 @@ fn length_mint(
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) if !total => return super::mint::undescribed_rest(&arguments[0]),
-        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt")),
+        Some(MIntWidth::NoWidth) => {
+            if !super::existence_basis(total, &arguments[0])? {
+                return super::mint::undescribed_rest(&arguments[0]);
+            }
+            return Ok(super::mint::no_width("lengthMInt"));
+        }
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -886,6 +896,10 @@ fn length_mint(
     };
     let length = BigUint::from(bytes.len());
     if let Some(width) = width.filter(|width| length.bits() > *width) {
+        let total = match total {
+            super::Totality::Stated(total) => total,
+            super::Totality::RestsOnFunctionalAttribute => super::declared_total(),
+        };
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
@@ -1452,6 +1466,47 @@ mod tests {
     /// The `Bytes` of `length` zero bytes.
     fn zeros(length: usize) -> Term {
         bytes_term(&vec![0; length])
+    }
+
+    /// `lengthBytes` at a sort that names no width (`MInt{SortFoo}`) asks the declaration's
+    /// existence bases (`super::super::existence_basis`), as `MINT` and `LIST.sizeMInt` there
+    /// do: where the one value rests on `functional{}()` alone
+    /// (kk:t397-functional-attribute-alone), a strict run not granted `functional-axiom` stops
+    /// at t397's point and asks nothing of kk:t468-rand-uuid-results, whose point is reached only
+    /// under t397's other readings. Contrasts: declared a function and not total, the run stops
+    /// at t468's point (the cause alone differs); at `MInt{Sort8}` the length 3 is a value,
+    /// resting on kk:t800-mint-kore-width's `by-name`, where the run stops (the width alone
+    /// differs). Re-pinned (cause: a8's one-existence-helper ruling, 2026-12-02): the dispatch
+    /// read the totality as a plain boolean, so a strict run resting on `functional{}()` alone
+    /// went on to t468's point and stopped there.
+    #[test]
+    fn length_mint_at_no_width_stops_at_the_point_its_existence_rests_on() {
+        use crate::builtin::{Application, BuiltinError, Totality};
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
+        let stopped_at = |width: &str, total: Totality| {
+            let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple(width)]);
+            let arguments = [bytes_term(b"abc")];
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            let _application = Application::enter(total, &arguments);
+            match super::evaluate("BYTES.lengthMInt", &arguments, Some(&sort), total) {
+                Err(Unwind::Fail(error)) => match *error {
+                    BuiltinError::OpenPoint { points, .. } => points.single(),
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            }
+        };
+        let rests = Totality::RestsOnFunctionalAttribute;
+        assert_eq!(
+            stopped_at("SortFoo", rests),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        );
+        assert_eq!(
+            stopped_at("SortFoo", Totality::Stated(false)),
+            Some(OpenPoint::RANDOM_AND_UUID_RESULTS)
+        );
+        assert_eq!(stopped_at("Sort8", rests), Some(OpenPoint::MINT_KORE_WIDTH));
     }
 
     /// At arguments whose top bit is 0, each `MInt` variant is its Int operation at the
