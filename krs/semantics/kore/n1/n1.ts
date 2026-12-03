@@ -975,13 +975,16 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const runDocument = process.env.N1_RUN_DOC
     if (runDocument !== undefined && runDocument !== '') {
       const text = readFileSync(runDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
       if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
       for (const p of doc.programs ?? []) {
         const v = p.expectation?.verdict
         if (typeof p.id === 'string' && v !== undefined && (EXPECTATIONS as string[]).includes(v)) expectationOf.set(p.id, v as Expectation)
       }
-      runSource = { sha256: sha256(text), programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
+      // The profile kink-flow was built in (the document's `profile`: z3 or no-z3), which its verdicts
+      // were measured in; documents of two profiles are not one measurement (a8, 2026-12-03). null
+      // where the document states none.
+      runSource = { sha256: sha256(text), profile: typeof doc.profile === 'string' ? doc.profile : null, programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
     }
     // N1_RUN_REV: the commit the run document's corpus was read at. A program whose expected end
     // changed since (its kore-k.toml, or the end.toml beside it, differs between that commit and this

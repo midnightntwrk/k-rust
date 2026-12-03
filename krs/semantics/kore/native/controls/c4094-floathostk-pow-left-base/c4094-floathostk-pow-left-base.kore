@@ -1,0 +1,17 @@
+[]
+module C4094-FLOATHOSTK-POW-LEFT-BASE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // ^Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1563)
+  hooked-symbol Lblpow{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.pow")]
+  // go steps to c of ^Float at three pairs of positive operands whose power is a datum
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpow{}(\dv{SortF{}}("2.0"), \dv{SortF{}}("3.0")), Lblpow{}(\dv{SortF{}}("3.0"), \dv{SortF{}}("2.0")), Lblpow{}(\dv{SortF{}}("4.0"), \dv{SortF{}}("0.5")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
