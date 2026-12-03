@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c4605-hookkept-t564-push-lemma (README.md,
+# "Controls"). Written by hand (lane HOOKKEPT3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. plTab's LIST.push row alone: domains.md:955 beside go => done.
+module = "C4605-HOOKKEPT-T564-PUSH-LEMMA"
+argument = '''
+The text: List hooked LIST.List with its concat, element, unit and update symbols, and pushList hooked
+LIST.push at (KItem, List) : List, each at the library's signature (kk:t405-hook-attribute [ruling.kore]
+(2)); constructors go and done at S with their one-value axioms and the apart axiom; the rewrite axiom
+go => done; and domains.md:955 as kompile writes an equation (kk:t11-eq-applies, kk:t15-eq-ensures):
+pushList(X0, X1) under \and(\top, \in(X0, K), \in(X1, L1)) equals \and(ListItem(K) L1, \top). No name is
+read.
+The sentence is an equation of a hooked symbol, beside the value the hook gives it (kk:t405-hook-attribute
+A); its one possible effect is no model where false (kk:t340-hook-eq-values). It is true at every
+valuation: kk:t564-list-push states pushList(K, L) is ListItem(K) L at every K and L, and ListItem and
+_List_ are total (kk:t34-collection-values). So the text has models; go steps to done and to nothing else
+(kk:t02-step-successors), and done is final (kk:t06-final-configuration). The end: done alone, open on
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional as in c4600 (T400-END), done under their
+decided defaults.
+What this control isolates. The end is a value only through plTab's LIST.push row: List's carrier is
+infinite, no hook reader decides the sentence, and without the row it stays kept and the text answers
+KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value here).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lbldone{}()''']
