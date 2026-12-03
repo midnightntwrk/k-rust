@@ -1591,7 +1591,7 @@ program = "native/controls/c4882-njnest-cycle-no-joint-base/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t710-ctor-terms-finite"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: A ::= fa(B) and B ::= gb(A) have a base each at their own sort and none together: the family's joint base (rule njnest-family-joint-base) and the multi-sort check's msInh take neither sort, so the least-fixpoint construction gives no structure; the text's model is cyclic (kk:t710-ctor-terms-finite (2)), which kore.k cannot show; value end done held at the ticket"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: A ::= fa(B) and B ::= gb(A) have a base each at their own sort and none together: the family's joint base (rule njnest-family-joint-base) and the multi-sort check's msInh take neither sort, so neither sentence is consistent by form; finNoBase (rule t710-generated-no-base) reads one sort and does not see the two-sort cycle; the end nomodel(t710) under the defaults (generated, constructors-unless-equated) stands, reached once a model check decides it"
 
 # SINGLEWIT (k-rust-a8's NJALONE review, its CONDITION; measured at kdsinglewit b11a03a2db, krust
 # 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
