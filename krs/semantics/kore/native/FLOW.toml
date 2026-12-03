@@ -1793,7 +1793,7 @@ program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: IO/world: K-IO's result sorts and the K sequence sorts beside the IO hooks; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: hooked functions at K's no-junk sort (IOJUNK trace, 2026-12-04): lf (IO.log), tr and tk (IO.traceTerm), of result SortK{}, are no generator of K's sentence and no hook [njcount-kept-hook] keeps, so K's sentence is KK-WHOLETEXT-NOJUNK-COUNT and KItem's (K's sentence takes KItem by kseq, and is no self-consistent exception, wtNjSelf at njOnlyGens) KK-WHOLETEXT-NOJUNK-ALONE, the least name; admitting them needs their value .K stated by a HOST_HOOK_DOMAINS row or a written sentence (a8, 2026-12-04), and neither states it; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
 [[waiver]]
 check = "expectation"
