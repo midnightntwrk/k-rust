@@ -134,13 +134,13 @@ fn right_side_left_owing(
         }
         atoms.extend(written);
     }
+    // A disjoint set concatenation is read by SET.concat's host-domain row inside `ceil_term`
+    // (kk:t35), in every walk, so it needs no case here.
     let discharged = |predicate: &Predicate| {
         (requires == Requires::Holds && *predicate == Predicate::True)
             || lhs.contains(predicate)
             || owed.contains(predicate)
             || atoms.contains(predicate)
-            || (requires == Requires::Holds
-                && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
     };
     let mut rhs = ceil_term(definition, rhs)?;
     rhs.retain(|predicate| !discharged(predicate));
@@ -317,7 +317,12 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// walk states them separately ([`ceil_term_node`] walks an application's arguments), so they
 /// stay owed. At any other `SET.Set` sort K's text does not state the hooks' values
 /// ([`crate::term::SetSortKind`]), and the shape is not taken.
-fn disjoint_set_concatenation(term: &Term) -> bool {
+///
+/// It is the evaluator of `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`
+/// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
+/// as defined at defined operands: the existence walk under every `Requires`, the simplifier and
+/// the solver's domain plan ([`apply_ceil_equation`]).
+pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
     let TermKind::Application {
@@ -546,7 +551,8 @@ impl BackendDefinition {
     /// states by a ceil equation at the hooked symbol owes that equation's condition, which the
     /// `requires` may state (`X /Int Y` under `requires Y =/=Int 0`). A concatenation of the
     /// library's Set of a set `X` and of `Y -Set X`, in either order, owes nothing of its own
-    /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
+    /// (`SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`, shown by
+    /// `disjoint_set_concatenation`: the difference shares no item with `X`,
     /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
     /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
     /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. A
@@ -570,7 +576,10 @@ impl BackendDefinition {
     /// functional-axiom, which is not taken here: it withholds, and the obligation stays), where
     /// it met a budget or stack stop, or where it applied a ceil equation at a symbol that is not
     /// hooked: such an equation is a lemma about the equations' models, true in some and false in
-    /// others, and a definedness it gives would rest on it. A rule declared
+    /// others, and a definedness it gives would rest on it. So with a simplification equation, a
+    /// claim and not a sentence of the theory (kk:t217). A function equation of the text the walk
+    /// applied is an axiom, and the decision rests on nothing beyond the text by it, where its
+    /// unfolding is well founded (`applied_beyond_axioms`). A rule declared
     /// `preserves-definedness` is judged by its terms, not by the declaration, and one holding an
     /// open literal or resting on a reading of its K text is not shown.
     ///
@@ -687,30 +696,92 @@ impl BackendDefinition {
             });
             return Some(ValueNotShown::Owed(named));
         }
-        coverage
-            .applied
-            .iter()
-            .find(|id| !self.is_hooked_ceil_equation(id))
-            .map(|id| ValueNotShown::UnhookedCeilEquation(id.clone()))
+        self.applied_beyond_axioms(rule, &coverage.applied)
     }
 
-    /// Whether `id` names a ceil equation of this definition at an application of a hooked
-    /// symbol ([`Self::equation_gives_a_value`]).
-    fn is_hooked_ceil_equation(&self, id: &str) -> bool {
-        let mut named = self
-            .ceil_theory()
-            .values()
-            .flat_map(std::collections::BTreeMap::values)
-            .flatten()
-            .filter(|rule| rule.attributes.unique_id == id)
-            .peekable();
-        named.peek().is_some()
-            && named.all(|rule| {
-                matches!(
-                    rule.lhs.kind(),
-                    TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
-                )
-            })
+    /// Why the equations the walk of `rule` applied (`applied`, their ids) leave its decision
+    /// resting on more than the text's sentences, or `None` where each is one of these:
+    ///
+    /// - a ceil equation at an application of a hooked symbol, on which the decision is
+    ///   conditional as [`Self::equation_gives_a_value`] says;
+    /// - a function equation of the text, with no `ensures`. It is an axiom: where it applies,
+    ///   its left side equals its right side in every model, so a definedness read off the right
+    ///   side rests on nothing beyond the text. It applies where the walk applied it: the
+    ///   simplifier uses an instance only where its `requires` is shown
+    ///   (`simplify::apply_prepared_equation_instance` uses only a `Satisfied` condition), and an
+    ///   undecided or set-aside function equation blocks the lower priority groups, `owise` ones
+    ///   included (`simplify::scan::FunctionTheory`'s `IndeterminateEquation::Block`); a deferred
+    ///   atom's single step takes the first group whose left side matches, only with one instance,
+    ///   only where hooks fold its `requires` to true, and gives up beside a non-executable sibling
+    ///   of an `owise` equation (`deferred::select_single_step`, `selected_instance_applies`).
+    ///
+    /// The unfolding must also be well founded ([`unfolding_loop`]): an unfolding that comes back
+    /// to `rule`'s own head or to a head already on its path rests the decision on what it is
+    /// deciding, which the budgets catch only where the unfolding does not end; a deferred
+    /// atom's step that owes nothing establishes the atom at once
+    /// (`deferred::single_step`), whatever head its right side names.
+    ///
+    /// Withheld otherwise: a ceil equation at a symbol that is not hooked (it states the
+    /// existence fact itself, a lemma about the equations' models, true in some and false in
+    /// others); a simplification equation (a claim, not a sentence of the theory, kk:t217: a
+    /// definedness resting on it rests on the claim); a function equation with an `ensures`
+    /// (the walk takes its `ensures` as an assumption of the result); and an id this definition
+    /// names in no theory, or in two, since nothing says what it rests on.
+    fn applied_beyond_axioms(
+        &self,
+        rule: &RewriteRule,
+        applied: &std::collections::BTreeSet<String>,
+    ) -> Option<ValueNotShown> {
+        let theory_rules = |theory: &crate::rule::Theory, id: &str| -> Vec<Arc<RewriteRule>> {
+            theory
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .filter(|rule| rule.attributes.unique_id == id)
+                .cloned()
+                .collect()
+        };
+        let mut unfolded: Vec<Arc<RewriteRule>> = Vec::new();
+        for id in applied {
+            let ceil = theory_rules(self.ceil_theory(), id);
+            let function = theory_rules(self.function_theory(), id);
+            let simplification = !theory_rules(self.simplification_theory(), id).is_empty()
+                || self
+                    .predicate_simplification_theory()
+                    .values()
+                    .flatten()
+                    .any(|rule| rule.attributes.unique_id == *id);
+            let held = usize::from(!ceil.is_empty())
+                + usize::from(!function.is_empty())
+                + usize::from(simplification);
+            if held != 1 {
+                return Some(ValueNotShown::UnclassifiedAxiom(id.clone()));
+            }
+            if simplification {
+                return Some(ValueNotShown::SimplificationClaim(id.clone()));
+            }
+            if !ceil.is_empty() {
+                let hooked = ceil.iter().all(|rule| {
+                    matches!(
+                        rule.lhs.kind(),
+                        TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
+                    )
+                });
+                if !hooked {
+                    return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
+                }
+                continue;
+            }
+            if function.iter().any(|rule| {
+                rule.ensures
+                    .iter()
+                    .any(|ensured| *ensured != Predicate::True)
+            }) {
+                return Some(ValueNotShown::FunctionEquationEnsures(id.clone()));
+            }
+            unfolded.extend(function);
+        }
+        unfolding_loop(rule, &unfolded).map(ValueNotShown::UnfoldingLoop)
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -797,6 +868,17 @@ pub enum ValueNotShown {
     Owed(Vec<OwedObligation>),
     /// The walk applied a ceil equation, by this id, at a symbol that is not hooked.
     UnhookedCeilEquation(String),
+    /// The walk applied a simplification equation, by this id: a claim, not a sentence of the
+    /// theory (kk:t217).
+    SimplificationClaim(String),
+    /// The walk applied a function equation, by this id, that has an `ensures`.
+    FunctionEquationEnsures(String),
+    /// The function equations the walk applied unfold back to the equation's own head or to a
+    /// head already on their path; the id of one equation on the loop.
+    UnfoldingLoop(String),
+    /// The walk applied an equation by an id that names no equation of the function,
+    /// simplification or ceil theories, or names equations of two of them.
+    UnclassifiedAxiom(String),
 }
 
 /// An obligation of an equation's right side left undischarged ([`ValueNotShown::Owed`]).
@@ -854,8 +936,104 @@ impl ValueNotShown {
             Self::Deferred => "deferred",
             Self::Owed(_) => "owed",
             Self::UnhookedCeilEquation(_) => "unhooked-ceil-equation",
+            Self::SimplificationClaim(_) => "simplification-claim",
+            Self::FunctionEquationEnsures(_) => "function-equation-ensures",
+            Self::UnfoldingLoop(_) => "unfolding-loop",
+            Self::UnclassifiedAxiom(_) => "unclassified-axiom",
         }
     }
+
+    /// The id of the equation the cause names, where it names one.
+    #[must_use]
+    pub fn equation_id(&self) -> Option<&str> {
+        match self {
+            Self::UnhookedCeilEquation(id)
+            | Self::SimplificationClaim(id)
+            | Self::FunctionEquationEnsures(id)
+            | Self::UnfoldingLoop(id)
+            | Self::UnclassifiedAxiom(id) => Some(id),
+            _ => None,
+        }
+    }
+}
+
+/// The id of a function equation among `unfolded` (the function equations the walk of `rule`
+/// applied) on a loop of their unfolding, where there is one: an equation whose head is
+/// `rule`'s, or whose right side or `requires` names `rule`'s head (the unfolding comes back to
+/// the head being decided); or a cycle among the equations' heads, each head leading to the heads
+/// its equations' right sides and `requires` name, a head naming itself included (the unfolding
+/// comes back to a head already on its path).
+///
+/// The applied ids record which equations were used, not the order of the unfolding, so the
+/// loop is read off the equations themselves: an edge stands for a step the unfolding may have
+/// taken. That reads more loops than the unfolding took (a recursive equation applied once at a
+/// term whose recursive call no equation unfolded further), never fewer, so a decision it lets
+/// through rests on no loop.
+fn unfolding_loop(rule: &RewriteRule, unfolded: &[Arc<RewriteRule>]) -> Option<String> {
+    let head = |term: &Term| match term.kind() {
+        TermKind::Application { symbol, .. } => Some(symbol.name.to_string()),
+        _ => None,
+    };
+    let own = head(&rule.lhs)?;
+    let mut edges: std::collections::BTreeMap<
+        String,
+        (String, std::collections::BTreeSet<String>),
+    > = std::collections::BTreeMap::new();
+    for equation in unfolded {
+        let Some(from) = head(&equation.lhs) else {
+            return Some(equation.attributes.unique_id.clone());
+        };
+        let mut named = std::collections::BTreeSet::new();
+        let mut visit = |term: &Term| {
+            visit_applications(term, &mut |application| {
+                if let Some(name) = head(application) {
+                    named.insert(name);
+                }
+            });
+        };
+        if let RuleRhs::Term(rhs) = &equation.rhs {
+            visit(rhs);
+        }
+        for predicate in equation.requires.iter() {
+            predicate.visit_terms(&mut visit);
+        }
+        if from == own || named.contains(&own) {
+            return Some(equation.attributes.unique_id.clone());
+        }
+        let entry = edges
+            .entry(from)
+            .or_insert_with(|| (equation.attributes.unique_id.clone(), Default::default()));
+        entry.1.extend(named);
+    }
+    // A depth-first search over the heads of the applied equations: a head met again while it is
+    // still on the path closes a cycle.
+    fn on_cycle(
+        edges: &std::collections::BTreeMap<String, (String, std::collections::BTreeSet<String>)>,
+        node: &str,
+        path: &mut Vec<String>,
+        done: &mut std::collections::BTreeSet<String>,
+    ) -> Option<String> {
+        if path.iter().any(|seen| seen == node) {
+            return edges.get(node).map(|(id, _)| id.clone());
+        }
+        if done.contains(node) {
+            return None;
+        }
+        let (_, targets) = edges.get(node)?;
+        path.push(node.to_owned());
+        for target in targets {
+            if let Some(id) = on_cycle(edges, target, path, done) {
+                return Some(id);
+            }
+        }
+        path.pop();
+        done.insert(node.to_owned());
+        None
+    }
+    let mut done = std::collections::BTreeSet::new();
+    edges
+        .keys()
+        .find_map(|node| on_cycle(&edges, node, &mut Vec::new(), &mut done))
 }
 
 impl OwedObligation {
@@ -2309,20 +2487,37 @@ pub(crate) fn apply_ceil_equation(
     // application's definedness beyond its arguments'. A row that states only part of the domain
     // leaves the `\ceil` opaque here; the facts of an equation's instance discharge it where they
     // imply that part (`right_side_left_owing`).
-    if let Some(crate::builtin::TableDomain::Exactly(condition)) =
-        crate::builtin::host_hook_domain(definition, term)
-    {
-        return Some(
-            simplified_ceil_condition(definition, condition)
-                .into_iter()
-                .filter(|predicate| predicate != &Predicate::True)
-                .collect(),
-        );
+    if let Some(condition) = exact_hook_domain(definition, term) {
+        return Some(condition);
     }
     if !definition.irreducible_application_is_defined(term) {
         return None;
     }
     value_production_ceil_equations(definition, term)
+}
+
+/// The condition a row of `builtin::HOST_HOOK_DOMAINS` that states the whole domain
+/// ([`crate::builtin::TableDomain::Exactly`]) gives `term`, simplified as a ceil equation's
+/// condition is and without `\top`: exactly where it holds the application has a value at defined
+/// arguments. `None` for every other term. The walk states it as the application's definedness
+/// beyond its arguments' ([`apply_ceil_equation`]), and the simplifier reads a known `\ceil` of
+/// the application as it (`simplify`'s `with_stated_comparisons`): the row is an equivalence, so
+/// the obligation and the known fact are one predicate, in one form.
+pub(crate) fn exact_hook_domain(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<Vec<Predicate>> {
+    let Some(crate::builtin::TableDomain::Exactly(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    else {
+        return None;
+    };
+    Some(
+        simplified_ceil_condition(definition, condition)
+            .into_iter()
+            .filter(|predicate| predicate != &Predicate::True)
+            .collect(),
+    )
 }
 
 /// Whether `obligation`, the opaque `\ceil` of an application whose hook's row states part of its
@@ -5598,6 +5793,169 @@ mod tests {
         }
     }
 
+    /// An equation `head(A, B) = rhs` of a head of `result` over `SortInt`, `total` where
+    /// `total` holds, with the id `id` and `attributes` beside it (a `simplification{}()`, or
+    /// nothing).
+    fn binary_equation(
+        head: &str,
+        result: &str,
+        total: bool,
+        rhs: &str,
+        id: &str,
+        attributes: &str,
+    ) -> String {
+        let total = if total { ", total{}()" } else { "" };
+        format!(
+            r#"symbol {head}{{}}(SortInt{{}}, SortInt{{}}) : {result}{{}} [function{{}}(){total}]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(A0:SortInt{{}}, A:SortInt{{}}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(B0:SortInt{{}}, B:SortInt{{}}), \top{{R}}()))),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(A0:SortInt{{}}, B0:SortInt{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [label{{}}("{id}"), UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+        )
+    }
+
+    /// A function equation of the text is an axiom: where it applies its two sides are equal in
+    /// every model, so the existence walk does not withhold on it. `X /Int Y` under
+    /// `requires neq(Y, 0)`, where the function equation `neq(A, B) = notBool(A ==Int B)` brings
+    /// the `requires` to the form the hook's domain row (`Y =/=Int 0`, kk:t31-int-division) is
+    /// implied by, decides. `X /Int ones(Y, Y)` owes `ones(Y, Y) =/=Int 0`, which only rewriting
+    /// `ones(Y, Y)` to `1` decides: an applied `simplification` equation (`ones`) is a claim and
+    /// not a sentence of the theory (kk:t217), so a definedness resting on it is withheld, by its
+    /// id; an applied function equation (`onef`) is not.
+    #[test]
+    fn a_function_equation_of_the_text_is_an_axiom_of_the_existence_walk() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let bridge = "notBool{}(eqInt{}(A:SortInt{}, B:SortInt{}))";
+        let one = r#"\dv{SortInt{}}("1")"#;
+        let extra = [
+            r#"hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#
+                .to_owned(),
+            binary_equation("neq", "SortBool", true, bridge, "neq-eq", ""),
+            binary_equation("onef", "SortInt", true, one, "onef-eq", ""),
+            binary_equation(
+                "ones",
+                "SortInt",
+                true,
+                one,
+                "ones-eq",
+                ", simplification{}()",
+            ),
+            sorted_equation(
+                "ra",
+                "SortInt",
+                "SortInt",
+                &holds(&format!("neq{{}}(Y:SortInt{{}}, {zero})")),
+                quotient,
+            ),
+            sorted_equation(
+                "rb",
+                "SortInt",
+                "SortInt",
+                r"\top{R}()",
+                "divInt{}(X:SortInt{}, ones{}(Y:SortInt{}, Y:SortInt{}))",
+            ),
+        ]
+        .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |head: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"))
+                .clone()
+        };
+        let ra = row("ra");
+        assert_eq!(definition.equation_value_not_shown(&ra), None);
+        assert!(definition.equation_gives_a_value(&ra));
+        // The walk does not rewrite `ones(Y, Y)` at a symbolic argument today, so `rb` stays
+        // owed by the division; the classification of an applied id is pinned directly.
+        let rb = row("rb");
+        assert!(!definition.equation_gives_a_value(&rb));
+        let applied = |id: &str| std::collections::BTreeSet::from([id.to_owned()]);
+        assert_eq!(
+            definition.applied_beyond_axioms(&rb, &applied("ones-eq")),
+            Some(ValueNotShown::SimplificationClaim("ones-eq".to_owned()))
+        );
+        assert_eq!(
+            definition.applied_beyond_axioms(&rb, &applied("onef-eq")),
+            None
+        );
+    }
+
+    /// The unfolding of the applied function equations must be well founded
+    /// ([`unfolding_loop`]). With `f(A) = g(A)` the row, `g(A) = f(A)` comes back to the row's
+    /// own head (each discharge would assume the other); `p(A) = q(A)` beside `q(A) = p(A)` is a
+    /// cycle on heads apart from the row's; `h(A) = notBool(A ==Int 0)`, which names neither,
+    /// is no loop, and neither is `p`'s equation alone.
+    #[test]
+    fn an_unfolding_loop_of_function_equations_is_found() {
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let call = |head: &str| format!("{head}{{}}(A:SortInt{{}}, B:SortInt{{}})");
+        let extra = [
+            r#"hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#
+                .to_owned(),
+            binary_equation("f", "SortBool", true, &call("g"), "f-eq", ""),
+            binary_equation("g", "SortBool", false, &call("f"), "g-eq", ""),
+            binary_equation("p", "SortBool", false, &call("q"), "p-eq", ""),
+            binary_equation("q", "SortBool", false, &call("p"), "q-eq", ""),
+            binary_equation(
+                "h",
+                "SortBool",
+                false,
+                &format!("notBool{{}}(eqInt{{}}(A:SortInt{{}}, {zero}))"),
+                "h-eq",
+                "",
+            ),
+        ]
+        .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let equation = |id: &str| {
+            Arc::clone(
+                definition
+                    .function_theory()
+                    .values()
+                    .flat_map(std::collections::BTreeMap::values)
+                    .flatten()
+                    .find(|rule| rule.attributes.unique_id == id)
+                    .unwrap_or_else(|| panic!("{id} is loaded")),
+            )
+        };
+        let f = equation("f-eq");
+        let loop_at = |unfolded: &[&str]| {
+            let unfolded: Vec<Arc<RewriteRule>> = unfolded.iter().map(|id| equation(id)).collect();
+            unfolding_loop(&f, &unfolded)
+        };
+        assert_eq!(loop_at(&["g-eq"]), Some("g-eq".to_owned()));
+        assert_eq!(loop_at(&["h-eq", "p-eq", "q-eq"]), Some("p-eq".to_owned()));
+        assert_eq!(loop_at(&["h-eq"]), None);
+        assert_eq!(loop_at(&["h-eq", "p-eq"]), None);
+    }
+
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
     /// `requires` or `ensures`.
     fn set_equation(head: &str, rhs: &str) -> String {
@@ -5674,6 +6032,22 @@ mod tests {
             BackendDefinition::internalize(&syntax, "MAIN").expect("the set equations' text loads");
         for (head, _, gives) in &cases {
             assert_eq!(head_gives_a_value(&definition, head), *gives, "{head}");
+        }
+        // The shape is `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (kk:t35-set-concat-overlap
+        // (1), (2)), so the walk states nothing of it outside an equation's instance too: its own
+        // definedness is no obligation, where the contrasts' stays the opaque `\ceil`.
+        for (head, rhs, gives) in &cases {
+            let subject = definition
+                .internalize_term(&parse_pattern(rhs).unwrap(), &[])
+                .unwrap();
+            let own = apply_ceil_equation(&definition, &subject);
+            assert_eq!(own.as_deref() == Some(&[][..]), *gives, "{head}: {own:?}");
+            let walked = ceil_term(&definition, &subject).unwrap();
+            assert_eq!(
+                walked.contains(&Predicate::Ceil(subject.clone())),
+                !*gives,
+                "{head}: {walked:?}"
+            );
         }
         // The same shape at `collection_definition`'s `SortSet`, whose element is `SortKey`.
         let other = collection_definition(&format!(
