@@ -1,0 +1,32 @@
+[]
+module C4502-LISTHOLE-NOJUNK-LIST-IN-NOMODEL
+  sort SortS{} []
+  // a plain sort named KItem, the element sort of the List below
+  sort SortKItem{} []
+  hooked-sort SortList{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  hooked-sort SortBool{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of KItem's no-junk sentence, and k, a constant of List; neither carries an attribute
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblk{}() : SortList{} []
+  // the List's unit, element and concatenation, and its membership, as kompile writes them
+  hooked-symbol Lblunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblin{}(SortKItem{}, SortList{}) : SortBool{} [function{}(), functional{}(), hook{}("LIST.in"), total{}()]
+  // go, d, a and k denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortList{}, \equals{SortList{}, R} (Val:SortList{}, Lblk{}())) []
+  // k is not the empty list, and a is no item of k
+  axiom{} \not{SortList{}} (\and{SortList{}} (Lblk{}(), Lblunit{}())) []
+  axiom{R} \equals{SortBool{}, R} (Lblin{}(Lbla{}(), Lblk{}()), \dv{SortBool{}}("false")) []
+  // every element of KItem is a's
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
