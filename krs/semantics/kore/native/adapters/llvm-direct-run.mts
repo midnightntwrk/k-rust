@@ -171,7 +171,7 @@ export class LiveBackend implements Backend {
   // The build directory is the interpreter's kompiled directory: llvm-kompile-codegen records the
   // directory of the definition it is given as `kompiled_directory` (Metadata.cpp:40,
   // llvm-kompile-codegen main.cpp:142), and the runtime's printer, which prints a term the run logs
-  // (the log and trace hooks, runtime/io/logTerm.cpp:33), reads two files there (printer.cpp:211-231,
+  // (IO.traceTerm's hook, runtime/io/logTerm.cpp:33), reads two files there (printer.cpp:211-231,
   // :332-333). syntaxDefinition.kore is the definition whose symbol declarations the printer looks
   // up for every symbol of the printed term, each with the format it prints the symbol by: the
   // leg's logic writes it beside definition.kore before the build (llvm-direct.mts printerSyntax,

@@ -554,7 +554,7 @@ export function markSkips(binding: Binding, text: string, prelude: SentenceAdded
   return { text: edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits), skipped, unmarked };
 }
 
-// The interpreter's printer (the log and trace hooks print a term to stderr: logTerm.cpp:33) reads
+// The interpreter's printer (IO.traceTerm's hook prints its term to stderr with it: logTerm.cpp:33) reads
 // <kompiled dir>/syntaxDefinition.kore (printer.cpp:215) for the declaration of every symbol of the
 // term it prints, and prints a symbol by its declaration's `format` attribute, with `terminals`
 // marking which items of that format are terminals (printer.cpp:260-265, addBrackets.cpp:31-56):
