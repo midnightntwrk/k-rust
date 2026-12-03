@@ -143,9 +143,20 @@ impl Search<'_, '_> {
             .collect()
     }
 
-    /// Whether tier 1's `decision` leaves the waived phase to run live: it decides no kill, the
-    /// search runs the phase ([`Self::waived_phase`]), and some waived program's verdict is not
-    /// decided by its valid records ([`Self::waived_cells`]).
+    /// Whether the row of an empty O `order` is the waived phase's alone: a selection of
+    /// programs (`run --full --program`, which `--verify` refuses) that holds no counting program
+    /// but some waived program the phase judges ([`Self::waived_phase`]). No counting program
+    /// can kill there, so the fold is the waived programs' kills alone, as it is after an O that
+    /// kills nothing. Every other empty O is the corpus error `no-comparable-program`, a
+    /// selection's restated as [`NO_SELECTED_PROGRAM`] (`session::on_selection`).
+    pub(super) fn waived_alone(&self, order: &[usize]) -> bool {
+        order.is_empty() && self.selection.is_some() && self.waived_phase()
+    }
+
+    /// Whether tier 1's `decision` leaves the waived phase to run live: it decides no kill (or
+    /// the empty O of a row the phase alone decides, [`Self::waived_alone`]), the search runs the
+    /// phase ([`Self::waived_phase`]), and some waived program's verdict is not decided by its
+    /// valid records ([`Self::waived_cells`]).
     pub(super) fn needs_waived(&self, decision: &Tier1, identity: Option<Sha256Digest>) -> bool {
         // A first-kill row runs the phase only where no counting program kills; a full row on
         // every row, since it holds every cell.
@@ -154,7 +165,8 @@ impl Search<'_, '_> {
             Tier1::Decided {
                 killer: Some(_), ..
             } => self.schedule == ScheduleMode::Full,
-            Tier1::Empty | Tier1::Call { .. } => false,
+            Tier1::Empty => self.waived_alone(&[]),
+            Tier1::Call { .. } => false,
         };
         self.waived_phase() && runs && !self.waived_cells(identity).1.is_empty()
     }

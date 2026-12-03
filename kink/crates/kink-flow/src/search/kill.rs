@@ -46,7 +46,7 @@ impl Search<'_, '_> {
             return true;
         }
         let order = self.program_order();
-        if !order.is_empty() && self.gated() {
+        if (!order.is_empty() || self.waived_alone(&order)) && self.gated() {
             return true;
         }
         let (records, stored) = self.valid_records(facts.identity, &order, &mut Map::new());
@@ -118,7 +118,9 @@ impl Search<'_, '_> {
         // fz26 KINK-BASELINE-FINDINGS: on a baseline with a finding no `[spec] assume_joined`
         // name assumes, no end is data, so no program can kill: the mutation is unknown before
         // any store is read or any call made (no cached outcome decides it, whatever it says).
-        if !order.is_empty() && self.gated() {
+        // A row the waived phase alone decides is no exception: the phase reads ends too.
+        let waived_alone = self.waived_alone(&order);
+        if (!order.is_empty() || waived_alone) && self.gated() {
             return Some((self.baseline_findings_row(row, &order), false));
         }
         // kink27 R5-WEAKENING: a mutation whose edit only weakens the specification has every
@@ -145,7 +147,12 @@ impl Search<'_, '_> {
         if generation.is_none() && (!decision.decides() || self.needs_waived(&decision, identity)) {
             return None;
         }
-        if order.is_empty() {
+        if waived_alone {
+            // No program of an empty O witnesses any edit; the waived phase decides the row
+            // ([`Search::search_full`], the one schedule a selection runs).
+            debug_assert!(self.schedule == ScheduleMode::Full && self.mode == RunMode::Search);
+            row.insert("witnesses".into(), json!([]));
+        } else if order.is_empty() {
             row.insert("status".into(), json!("error"));
             row.insert("reason".into(), json!("no-comparable-program"));
             // No program of an empty O witnesses any edit, so `witnesses` is exactly empty,
@@ -816,6 +823,9 @@ impl Search<'_, '_> {
             Some(live)
         };
         let report = match &live {
+            // The empty O of a row the waived phase alone decides ([`Search::waived_alone`]):
+            // the fold over no counting cell, which kills nothing; the phase's kills join below.
+            None if order.is_empty() => no_test_report(),
             None => self
                 .assemble(&cached, None)
                 .expect("cached outcomes of executed tests form a valid plan"),
@@ -861,8 +871,26 @@ impl Search<'_, '_> {
         } else {
             None
         };
-        let report = match waived.as_ref().filter(|phase| phase.folds()) {
-            Some(phase) => {
+        // With an empty O the waived phase's call is the mutant's only run, so its mutant-scope
+        // failure (a refused or equivalent mutant, say) is the row's, as an O call's is: the
+        // failure alone, over the call's programs, as a cold call folds it.
+        let failed = waived
+            .as_ref()
+            .filter(|phase| order.is_empty() && phase.plan.mutant_failure.is_some());
+        let report = match (failed, waived.as_ref().filter(|phase| phase.folds())) {
+            (Some(phase), _) => {
+                let (call, ..) = phase
+                    .call
+                    .as_ref()
+                    .expect("only a live call fails in the mutant's scope");
+                let plan = MutantPlan {
+                    tests: Vec::new(),
+                    ..phase.plan.clone()
+                };
+                self.assemble(&[], Some((call, &plan)))
+                    .expect("a mutant-scope failure with no test is a valid plan")
+            }
+            (None, Some(phase)) => {
                 let (order, plan) = match &live {
                     Some(live) => {
                         let mut plan = live.mutant.plan.clone();
@@ -877,7 +905,7 @@ impl Search<'_, '_> {
                 self.assemble(&cached, Some((&order[..], &plan)))
                     .expect("a full row's plan and the waived phase's kills form one plan")
             }
-            None => report,
+            (None, None) => report,
         };
         let mut opens = cached_opens(&cached, |c| self.candidates[c].id);
         let mut reason = open_reason(&report, &opens);
@@ -901,6 +929,15 @@ impl Search<'_, '_> {
                 claims_value(self.spec.validator.baseline(), claims)
             });
             // The records were written slice by slice, above.
+        }
+        if let Some(phase) = failed {
+            reason = phase
+                .plan
+                .mutant_failure
+                .map(|failure| kebab(&format!("{failure:?}")));
+            verdict_claims(&mut row, &phase.plan.claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
         }
         let killed_by = self.killed_by(&report);
         let witness = live
@@ -941,6 +978,20 @@ impl Search<'_, '_> {
                 reason = phase
                     .mutant()
                     .and_then(|mutant| exclusion_reason(&report, std::iter::once(mutant)));
+            }
+            // An empty O whose waived programs kill nothing: the selection holds no counting
+            // program, and the waived ones it holds were judged (`waiver_fixes`,
+            // `waiver_undecided`), so it is not that nothing could be judged
+            // ([`NO_SELECTED_PROGRAM`]).
+            if order.is_empty() && reason.is_none() && report.status == MutantStatus::Survived {
+                reason = Some(NO_SELECTED_COUNTING_PROGRAM.to_owned());
+                row.insert(
+                    "detail".into(),
+                    json!(
+                        "no selected program counts towards a kill, and no selected waived \
+                         program kills the mutant"
+                    ),
+                );
             }
         }
         calls.extend(waived_calls);
@@ -1817,4 +1868,19 @@ fn merge_slice(mut earlier: LiveCall, later: LiveCall) -> LiveCall {
     }
     earlier.differences.extend(differences);
     earlier
+}
+
+/// The fold over no test: `survived`, with nothing read and nothing killed. `assemble` refuses an
+/// empty manifest, so the row of an empty O the waived phase alone decides
+/// ([`Search::waived_alone`]) starts from this report before the phase's kills join it.
+fn no_test_report() -> MutantReport {
+    MutantReport {
+        mutant_id: MutantId(0),
+        status: MutantStatus::Survived,
+        executed_test_ids: Vec::new(),
+        killing_test_ids: Vec::new(),
+        skipped_test_ids: Vec::new(),
+        claims: Withdrawal::default(),
+        inconsistent_pairs: Vec::new(),
+    }
 }

@@ -175,6 +175,10 @@ fn not_killed_on_the_selection_is_no_finding() {
             NOT_KILLED_ON_SELECTION,
             Some(kink_flow::search::NO_SELECTED_PROGRAM),
         ),
+        (
+            NOT_KILLED_ON_SELECTION,
+            Some(kink_flow::search::NO_SELECTED_COUNTING_PROGRAM),
+        ),
         (UNDECIDED_ON_SELECTION, None),
         (UNDECIDED_ON_SELECTION, Some("work-budget")),
     ] {
