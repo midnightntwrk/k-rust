@@ -752,10 +752,17 @@ mod tests {
             )
         );
         let value = readings_value(&[both]);
-        assert_eq!(value[0]["written"]["text"], written.to_string(), "{value:#}");
+        assert_eq!(
+            value[0]["written"]["text"],
+            written.to_string(),
+            "{value:#}"
+        );
         assert_eq!(value[0]["open_atom"]["text"], atom.to_string(), "{value:#}");
         assert_eq!(value[0]["open_atom"]["rendering"], "kore", "{value:#}");
         let value = readings_value(&[reading(None, None)]);
-        assert!(value[0]["written"].is_null() && value[0]["open_atom"].is_null(), "{value:#}");
+        assert!(
+            value[0]["written"].is_null() && value[0]["open_atom"].is_null(),
+            "{value:#}"
+        );
     }
 }

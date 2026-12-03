@@ -502,8 +502,13 @@ fn read_raw(line: Option<&[u8]>) -> Result<Value, Failure> {
 /// reads off the command's thread and keeps the rest for [`Walked::apply`].
 trait CallStore {
     fn read(&mut self, implementation: &str, key: &CallKey) -> Option<Value>;
-    fn unrecorded(&mut self, implementation: &str, program: &str, call: usize, key: &CallKey)
-    -> String;
+    fn unrecorded(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        call: usize,
+        key: &CallKey,
+    ) -> String;
     fn write(&mut self, implementation: &str, program: &str, key: &CallKey, raw: &Value);
 }
 

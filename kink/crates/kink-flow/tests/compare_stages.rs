@@ -134,7 +134,6 @@ const MANY: &str = concat!(
     implementations!()
 );
 
-
 /// An unstaged implementation that accepts every program: the check's other subject, so that a
 /// fill asks `ref` on every program.
 const OTHER: &str = "#!/bin/sh\ncat > /dev/null\necho '{\"end\": \"final\", \"readings\": []}'\n";
@@ -784,7 +783,11 @@ fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
     let present = &warm["implementations"][0]["present"];
     assert_eq!(present.as_array().unwrap().len(), 3, "{warm:#}");
     assert!(
-        present.as_array().unwrap().iter().all(|p| p["source"] == "calls"),
+        present
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["source"] == "calls"),
         "{warm:#}"
     );
     assert_eq!(misses(&one), ["record"; 3]);
@@ -816,18 +819,27 @@ fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
     assert_eq!(without_jobs(compared_n), without_jobs(compared.clone()));
     let missing = compared["records"]["missing"].as_array().unwrap();
     assert_eq!(
-        missing.iter().map(|m| m["program"].clone()).collect::<Vec<_>>(),
+        missing
+            .iter()
+            .map(|m| m["program"].clone())
+            .collect::<Vec<_>>(),
         [json!("p1"), json!("p2"), json!("p3")],
         "{compared:#}"
     );
     assert!(
-        missing.iter().all(|m| m["record"] == format!("answers-ref/{name}")),
+        missing
+            .iter()
+            .all(|m| m["record"] == format!("answers-ref/{name}")),
         "{compared:#}"
     );
     let filled = alike(&one, &many, &["--fill"]);
     assert_eq!(backend(&one), (4, 2, 2), "{filled:#}");
     let written = filled["records"]["written"].as_array().unwrap();
     assert_eq!(written.len(), 1, "{filled:#}");
-    assert_eq!(written[0]["record"], format!("answers-ref/{name}"), "{filled:#}");
+    assert_eq!(
+        written[0]["record"],
+        format!("answers-ref/{name}"),
+        "{filled:#}"
+    );
     assert_eq!(written[0]["program"], "p1", "{filled:#}");
 }
