@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-consistent.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4541-wholeinj-ctor-eqs-injective-unapplied-consistent.kore):
+#   native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel's text with a fresh constant e and
+#   k(b) = e in place of k(b) = c. One sort S; constants a, b, c, d, e, s and the unary k (:5-11), no
+#   symbol carrying an attribute. One-value sentences of a, b, c, d, e and s (:12-17) and of k at every
+#   argument (:18); a and b written apart (:19), c and e written apart (:20), s and d written apart (:21);
+#   k's injectivity in kompile's \implies form (:22); the written equations k(a) = c (:23) and k(b) = e
+#   (:24); one rewrite axiom r, s => d (:26). The start is s.
+#   The theory has a model, M: the carrier of S is the naturals; a, b, c, e, s and d denote 0, 1, 2, 3, 4
+#   and 5; k(0) = {2}, k(1) = {3}, and k(n) = {n + 4} for n >= 2. Each constant is one element (:12-17), k
+#   one element at every argument (:18), and k one-to-one, so :22 holds at every pair of elements; :19,
+#   :20 and :21 hold (0 is not 1, 2 is not 3, 4 is not 5); :23 and :24 hold. The written right sides of
+#   the two equations are written apart (:20), so k(a) and k(b) share no element in every model and k's
+#   injectivity asks nothing of the pair: the case k-rust-a8's ruling 2 decides consistent.
+#   The end. In every model s has one element (:17), apart from d (:21), so r applies at s and gives d
+#   (kk:t02-step-successors [ruling.kore] (3), r's right side d has one element, :15); no rewrite axiom's
+#   left side is d, and d's element is apart from s's, so d has no successor: the finals are {d}.
+#   No open point bears: no symbol carries an attribute, and every fact used is written.
+#   What this control kills. A whole-text check that answers a ticket or no model wherever an injective
+#   symbol has two written equations at apart arguments, without reading whether their right sides are
+#   written apart, answers here a ticket or nomodel against the value d.
+
+[inputs]
+DEF = { "$file" = "c4541-wholeinj-ctor-eqs-injective-unapplied-consistent.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4541-WHOLEINJ-CTOR-EQS-INJECTIVE-UNAPPLIED-CONSISTENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

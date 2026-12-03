@@ -12,7 +12,7 @@ constants a and v and their one-value sentences (:11, :12); q-terms written apar
 no-confusion of q and p at all arguments (:15, kore.txt:78's form); the overload axiom
 q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p()) (:16, kore.txt:90's form); r = q(X) => a (:17).
 The start is p(v).
-Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-04). At K0 = v, :16 makes
+Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03). At K0 = v, :16 makes
 q(inj(v)) and p(v) one set, and :15 at the elements of inj(v) and at v makes them share no element: so
 p(v) is empty.
 Two attributes could give p(v) an element, and no written sentence does.

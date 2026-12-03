@@ -635,6 +635,279 @@ fn two_negated_literals_are_complements_only_where_their_term_is_one_element() {
     assert!(scope.readings().is_empty());
 }
 
+/// `Int` with `<Int`, `>=Int`, `==Int` and `+Int`, the user sort `P` with the constructor `c`,
+/// which kk:t400-ctor-functional's reader's test selects and no written sentence gives one value,
+/// the hookless token sort `Tok`, and the functions `f` from `P` and `g` from `Tok` to `Int`.
+/// Written F1 sentences state the one value of `f`, `g` and the integer symbols, so an
+/// application of them to one element is one element by no reading, and `f(c)` and `g(t)` rest
+/// on their arguments' readings alone.
+const INTEGER_ELEMENT_DEFINITION: &str = r#"
+[] module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortP{} []
+  sort SortTok{} [hasDomainValues{}()]
+  symbol c{}() : SortP{} [constructor{}()]
+  symbol f{}(SortP{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(f{}(A:SortP{}), Result:SortInt{}))
+      [functional{}()]
+  symbol g{}(SortTok{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(g{}(A:SortTok{}), Result:SortInt{}))
+      [functional{}()]
+  symbol p{}(SortP{}) : SortInt{} [function{}()]
+  symbol q{}(SortP{}) : SortInt{} [function{}()]
+  axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(q{}(A:SortP{}), Result:SortInt{}))
+      [functional{}()]
+  hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.lt")]
+  axiom{R} \exists{R}(Result:SortBool{},
+      \equals{SortBool{}, R}(ltInt{}(A:SortInt{}, B:SortInt{}), Result:SortBool{})) [functional{}()]
+  hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.ge")]
+  axiom{R} \exists{R}(Result:SortBool{},
+      \equals{SortBool{}, R}(geInt{}(A:SortInt{}, B:SortInt{}), Result:SortBool{})) [functional{}()]
+  hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.eq")]
+  axiom{R} \exists{R}(Result:SortBool{},
+      \equals{SortBool{}, R}(eqInt{}(A:SortInt{}, B:SortInt{}), Result:SortBool{})) [functional{}()]
+  hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add")]
+  axiom{R} \exists{R}(Result:SortInt{},
+      \equals{SortInt{}, R}(addInt{}(A:SortInt{}, B:SortInt{}), Result:SortInt{})) [functional{}()]
+endmodule []
+"#;
+
+/// Asserts that `conjuncts(key)` is refuted only where `key` denotes at most one element: not in
+/// the critical-pair check (`ReadingScope::withholding_outside_runs`) at `f(c)`, resting on
+/// kk:t400-ctor-functional's `one-value`, or at `g(t)`, resting on kk:t440-hookless-token-dv's
+/// sentence (b); there at an element variable, one element in every reading; and in a
+/// default-mode scope at each, recording the reading it rests on and only that.
+fn refuted_only_at_one_element(
+    d: &BackendDefinition,
+    conjuncts: &dyn Fn(&str) -> Vec<Predicate>,
+    what: &str,
+) {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let constructor = "f{}(c{}())";
+    let literal = r#"g{}(\dv{SortTok{}}("t"))"#;
+    let variable = "X:SortInt{}";
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(
+        !contradictory(d, &conjuncts(constructor)),
+        "{what}: the check, at f(c)"
+    );
+    assert!(
+        !contradictory(d, &conjuncts(literal)),
+        "{what}: the check, at g(t)"
+    );
+    assert!(
+        contradictory(d, &conjuncts(variable)),
+        "{what}: the check, at X"
+    );
+    assert!(check.readings().is_empty(), "{what}");
+    assert_eq!(check.opened(), None, "{what}");
+    drop(check);
+    for (key, reading) in [
+        (constructor, crate::open_point::ONE_VALUE),
+        (
+            literal,
+            crate::open_point::parameter_reading!(
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                crate::open_point::DISTINCT_ELEMENTS
+            ),
+        ),
+    ] {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &conjuncts(key)), "{what}: default, {key}");
+        assert_eq!(scope.readings(), [reading], "{what}: default, {key}");
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(
+        contradictory(d, &conjuncts(variable)),
+        "{what}: default, at X"
+    );
+    assert!(scope.readings().is_empty(), "{what}: default, at X");
+}
+
+/// The integer bounds read `\not(K <Int 5)` and `\not(K >=Int 5)` as `K >=Int 5` and
+/// `K <Int 5` of one valuation of `K`; over a `K` of two elements, 4 and 5, both `\not`
+/// literals hold (`K <Int 5` is `true` and `false` both, application being pointwise), so they
+/// refute only where `K` is one element. `K <Int 100` required true shows `K` defined, so the
+/// `\not` literals reach the gate (alone they are skipped as undefined), and refutes nothing by
+/// itself; `K <Int 5` stated false beside `K >=Int 5` stated false is refuted wherever `K` is
+/// defined, whatever it denotes: stated false each holds of every element (ruling (590)).
+#[test]
+fn negated_integer_bounds_refute_only_where_their_key_is_one_element() {
+    use crate::open_point::ReadingScope;
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let bounds = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &int("5")),
+            not_required(d, "geInt", key, &int("5")),
+            required(d, "ltInt", key, &int("100"), true),
+        ]
+    };
+    refuted_only_at_one_element(d, &bounds, "bounds");
+    let check = ReadingScope::withholding_outside_runs();
+    let defined_alone = |key: &str| vec![required(d, "ltInt", key, &int("100"), true)];
+    assert!(!contradictory(d, &defined_alone("f{}(c{}())")));
+    let stated_false = |key: &str| {
+        vec![
+            required(d, "ltInt", key, &int("5"), false),
+            required(d, "geInt", key, &int("5"), false),
+        ]
+    };
+    assert!(
+        contradictory(d, &stated_false("f{}(c{}())")),
+        "stated false, at f(c)"
+    );
+    assert!(check.readings().is_empty());
+}
+
+/// The linear integer arithmetic reads a `\not` comparison of two atoms as the negated
+/// comparison of one valuation: `\not(K <Int Y)` beside `\not(K >=Int Y)` (difference forms,
+/// which the integer bounds do not read), and `\not(K ==Int K +Int 0)`, whose form `K - K`
+/// cancels, refute only where `K` is one element. `K <Int Y +Int 100` and `K <Int 100` show `K`
+/// defined and refute nothing by themselves.
+#[test]
+fn negated_differences_refute_only_where_their_atoms_are_one_element() {
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let y = "Y:SortInt{}";
+    let differences = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, y),
+            not_required(d, "geInt", key, y),
+            required(
+                d,
+                "ltInt",
+                key,
+                &format!("addInt{{}}({y}, {})", int("100")),
+                true,
+            ),
+        ]
+    };
+    refuted_only_at_one_element(d, &differences, "differences");
+    let cancelled = |key: &str| {
+        vec![
+            not_required(d, "eqInt", key, &format!("addInt{{}}({key}, {})", int("0"))),
+            required(d, "ltInt", key, &int("100"), true),
+        ]
+    };
+    refuted_only_at_one_element(d, &cancelled, "cancelled");
+}
+
+/// A `\not` literal is read as the negated literal of one valuation only where each term it
+/// reads has exactly one element: at most one (asked last) and defined. Over an empty key both
+/// `\not(K <Int 5)` and `\not(K >=Int 5)` hold, as do `\not(K <Int Y)` and `\not(K >=Int Y)`
+/// (`K <Int 5` is then empty, not `true`). `p` is a `function{}()` with no written existence
+/// fact, so `p(X)` and `p(c)` may be empty and are not refuted in any mode, asking nothing; `q`
+/// differs from `p` only in its written one-value sentence, so `q(X)` is refuted asking
+/// nothing, and `q(c)` where kk:t400-ctor-functional's `one-value` is taken, recording it. An
+/// element variable is refuted asking nothing.
+#[test]
+fn negated_literals_refute_only_where_their_terms_are_exactly_one_element() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let bounds = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &int("5")),
+            not_required(d, "geInt", key, &int("5")),
+        ]
+    };
+    let differences = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, "Y:SortInt{}"),
+            not_required(d, "geInt", key, "Y:SortInt{}"),
+        ]
+    };
+    type Conjuncts<'a> = &'a dyn Fn(&str) -> Vec<Predicate>;
+    let readers: [(&str, Conjuncts<'_>); 2] = [("bounds", &bounds), ("differences", &differences)];
+    for (what, conjuncts) in readers {
+        let check = ReadingScope::withholding_outside_runs();
+        assert!(!contradictory(d, &conjuncts("p{}(X:SortP{})")), "{what}");
+        assert!(contradictory(d, &conjuncts("q{}(X:SortP{})")), "{what}");
+        assert!(contradictory(d, &conjuncts("X:SortInt{}")), "{what}");
+        assert!(!contradictory(d, &conjuncts("q{}(c{}())")), "{what}");
+        assert!(check.readings().is_empty(), "{what}");
+        assert_eq!(check.opened(), None, "{what}");
+        drop(check);
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(!contradictory(d, &conjuncts("p{}(c{}())")), "{what}");
+        assert!(!contradictory(d, &conjuncts("p{}(X:SortP{})")), "{what}");
+        assert!(contradictory(d, &conjuncts("q{}(X:SortP{})")), "{what}");
+        assert!(contradictory(d, &conjuncts("X:SortInt{}")), "{what}");
+        assert!(scope.readings().is_empty(), "{what}");
+        drop(scope);
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &conjuncts("q{}(c{}())")), "{what}");
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::ONE_VALUE],
+            "{what}: q(c)"
+        );
+    }
+}
+
+/// A positive ML `\equals(a, b)` is equality of the sets `a` and `b` denote, not of one valuation
+/// of their atoms: `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where `A` and `B` denote
+/// all of Int, and where both are empty (application is pointwise, so `∅ +Int 1` is empty). The
+/// linear integer arithmetic reads it as `A + 1 - B = 0` only where every atom on both sides has
+/// exactly one element: over the variables `X` and `Y` it is refuted asking nothing; over
+/// `f(c)` and `q(c)`, both defined (`ceil_free`) and at most one element only under
+/// kk:t400-ctor-functional's `one-value`, the check withholding it does not refute and a
+/// default scope refutes recording it; over `p(X)` and `p(Z)`, possibly empty, no mode refutes.
+/// The bounds read `\equals(K, 5)` the same way: beside `K <Int 3` required true (which holds of
+/// every element, so it is read as it is) the check refutes at `X` and not at `f(c)`.
+#[test]
+fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let shifted = |a: &str, b: &str| {
+        vec![
+            Predicate::Equals(
+                term(d, &format!("addInt{{}}({a}, {})", int("1"))),
+                term(d, b),
+            ),
+            Predicate::Equals(term(d, b), term(d, a)),
+        ]
+    };
+    let pinned = |key: &str| {
+        vec![
+            Predicate::Equals(term(d, key), term(d, &int("5"))),
+            required(d, "ltInt", key, &int("3"), true),
+        ]
+    };
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &shifted("X:SortInt{}", "Y:SortInt{}")));
+    assert!(!contradictory(d, &shifted("f{}(c{}())", "q{}(c{}())")));
+    assert!(!contradictory(
+        d,
+        &shifted("p{}(X:SortP{})", "p{}(Z:SortP{})")
+    ));
+    assert!(contradictory(
+        d,
+        &shifted("q{}(X:SortP{})", "q{}(Z:SortP{})")
+    ));
+    assert!(contradictory(d, &pinned("X:SortInt{}")));
+    assert!(!contradictory(d, &pinned("f{}(c{}())")));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(!contradictory(
+        d,
+        &shifted("p{}(X:SortP{})", "p{}(Z:SortP{})")
+    ));
+    assert!(contradictory(d, &shifted("X:SortInt{}", "Y:SortInt{}")));
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for conjuncts in [shifted("f{}(c{}())", "q{}(c{}())"), pinned("f{}(c{}())")] {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, &conjuncts));
+        assert_eq!(scope.readings(), [crate::open_point::ONE_VALUE]);
+    }
+}
+
 /// A domain value is a Boolean literal only when its sort's domain kind is the Booleans. A token
 /// sort or `String` may spell a value `"true"` or `"false"`; such a value is one value of its sort
 /// among others, so `T` differing from both spellings is satisfiable (`T = abc`), and the two

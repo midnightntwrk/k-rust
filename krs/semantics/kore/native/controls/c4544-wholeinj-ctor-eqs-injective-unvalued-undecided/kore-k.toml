@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4544-wholeinj-ctor-eqs-injective-unvalued-undecided.kore):
+#   native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-consistent's text without k's one-value
+#   sentence. One sort S; constants a, b, c, d, e, s and the unary k (:5-11), no symbol carrying an
+#   attribute. One-value sentences of a, b, c, d, e and s (:12-17), none of k; a and b written apart
+#   (:18), c and e written apart (:19), s and d written apart (:20); k's injectivity in kompile's \implies
+#   form (:21); the written equations k(a) = c (:22) and k(b) = e (:23); one rewrite axiom r, s => d (:25).
+#   The start is s.
+#   The theory has a model, M, c4541's: the carrier of S is the naturals; a, b, c, e, s and d denote 0, 1,
+#   2, 3, 4 and 5; k(0) = {2}, k(1) = {3}, and k(n) = {n + 4} for n >= 2. Each constant is one element
+#   (:12-17); k is one-to-one, so :21 holds at every pair of elements; :18, :19 and :20 hold; :22 and :23
+#   hold. No sentence bounds k's values here, and none needs to for the pair k(a), k(b): :21 at two
+#   different elements u and w states that k(u) and k(w) meet only in k applied to the meet of u and w,
+#   the empty set, which k sends to the empty set (introduction-to-matching-logic.tex:728-730, the
+#   pointwise extension), so in every model k(a) and k(b) share no element whatever k's value count, and
+#   :19 asks of c and e, which :22 and :23 make k(a) and k(b), only that.
+#   The end. In every model s has one element (:17), apart from d (:20), so r applies at s and gives d
+#   (kk:t02-step-successors [ruling.kore] (3), r's right side d has one element, :15); no rewrite axiom's
+#   left side is d, and d's element is apart from s's, so d has no successor: the finals are {d}.
+#   No open point bears: no symbol carries an attribute; kk:t400-ctor-functional's test selects k, and its
+#   default one-value would give k one value at every argument, but neither the model M nor the finals
+#   rest on k's value count.
+#   What kore.k answers. The whole-text check (kore.k section 5) separates the pair c, e by k's written
+#   injectivity, the one-way sentence :21, and a and b written apart, asking no one-value sentence of k
+#   (k-rust-a8's WHOLEINJ3 ruling: the meet form gives k(u) and k(w) only k of the empty set for distinct
+#   u and w, at any value count), so the check adds nothing and the run answers {d}, the end.
+#   What this control tells apart. It is c4541 without k's one-value sentence: a check that asked one of k
+#   before separating the pair (kore.k at WHOLEINJ3, 1e7dcb2638) leaves the pair open and turns the value
+#   end into the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, no value; the name's "undecided" is that kore.k's
+#   answer, kept so the control's name does not move.
+
+[inputs]
+DEF = { "$file" = "c4544-wholeinj-ctor-eqs-injective-unvalued-undecided.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4544-WHOLEINJ-CTOR-EQS-INJECTIVE-UNVALUED-UNDECIDED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
