@@ -16605,7 +16605,50 @@ module KORE-NATIVE
                 | cellElemAt(Map, ElemOf, KoreSorts)               [function, total, symbol(cellElemAt)]
                 | declArgsAre(SymDecl, KoreSorts)                  [function, total, symbol(declArgsAre)]
   rule c1Or(true, _, _, _) => true
-  rule c1Or(false, Sy, At, F:KoreSymbolId) => cellSym(Sy, At, F)
+  rule c1Or(false, Sy, At, F:KoreSymbolId) => c1Decl(cellSym(Sy, At, F), Sy, At, F)
+  // RANGEMAP.elementRng at a declared signature K's text does not state (lane C2186, control c2186).
+  // kk:t405-hook-attribute [ruling.kore] (2)'s test fails at a symbol F hooked RANGEMAP.elementRng
+  // declared at (SortRange{}, V) : R with V not SortKItem{}, R a sort declared with
+  // hook{}("RANGEMAP.RangeMap") whose element{}() attribute names F itself: K's text states r|-> at
+  // (Range, KItem) : RangeMap only (domains.md:525), so the signature is kk:t207-hook-result-sort
+  // (7)'s ((2) of its [ruling.kore], "a symbol of the text's own declared with hook{}("H") at sorts at
+  // which K's text does not state H"). Under the registry's decided hook-carries (row
+  // hook-at-declared-sort; a8's ruling of 2026-11-30 that it governs at such a signature) the symbol
+  // is the library operation at its declared signature, its arguments and result taken at the
+  // declared sorts: F(r, v) is r|-> at the range r and the KItem v is, where v, an element of V, is
+  // one (V below SortKItem{} in the closed subsort relation, rmValAt below, read where the facts are
+  // at hand: rmDecHead, rmShown); its value is a range map, an element of R by R's sort hook (the
+  // row's scope note at (7), a library value outside the declared result sort, is not met). So F is
+  // read here as RANGEMAP.elementRng is at (2)'s signature: section 12 (d) computes its range map by
+  // kk:t469-rangemap-element-choice-writings (1) (rmRange), the one range map it names stands
+  // (rmStand), and two such terms are compared by [t469-element-proper-range-one-way], their
+  // arguments compared at the declared sorts. That comparison is the injection's: two elements of V
+  // are one KItem exactly where they are one element of V only through the injection
+  // kk:t399-inj-coherence-convention (3) is about, so the reading is taken only where the text
+  // declares exactly one sortInjection{}() symbol (injSymIn); where it declares two or more, which
+  // injection takes V into KItem is kk:t841-several-sort-injections (4)'s unstated point, and F
+  // keeps the gate's ticket, as section 12 (d)'s key reader holds there (rmKeyIntAt). No other
+  // RANGEMAP hook at R is read through this rule (R fails (2)'s test for them, and they stay at the
+  // gate's ticket, KK-HOOK-DECLARED-SORT-UNREAD's work beyond r|->). Removing this rule sends F back to
+  // the gate's ticket (a support removal).
+  syntax Bool ::= c1Decl(Bool, Map, Map, KoreSymbolId)       [function, total, symbol(c1Decl)]
+                | declElemRng(Bool, Map, Map, KoreSymbolId)  [function, total, symbol(declElemRng)]
+                | declElemSig(Map, KoreSymbolId, SymDecl)    [function, total, symbol(declElemSig)]
+                | oneInjSym(MaybeSym)                        [function, total, symbol(oneInjSym)]
+  rule c1Decl(true, _, _, _) => true
+  rule c1Decl(false, Sy, At, F:KoreSymbolId) => declElemRng(hookOf(At, F) ==String "RANGEMAP.elementRng", Sy, At, F)
+  rule declElemRng(false, _, _, _) => false
+  rule [t207-hook-at-declared-sort-element-range]: declElemRng(true, Sy, At, F:KoreSymbolId)
+    => declElemSig(At, F, {Sy:Map [ F ]}:>SymDecl) andBool oneInjSym(injSymIn(At, symIds(At)))
+    requires F in_keys(Sy)
+  rule declElemRng(true, _, _, _) => false [owise]
+  rule declElemSig(At, F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(G:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), `kore'Sort'App`(N:KoreId, .KoreSorts), _))
+    => G ==K rangeSort() andBool V =/=K kitemSort() andBool hookIs(At, N, "RANGEMAP.RangeMap")
+       andBool elemOf({At:Map [ N ]}:>List, noElem) ==K elemIs(F)
+    requires N in_keys(At)
+  rule declElemSig(_, _, _) => false [owise]
+  rule oneInjSym(someSym(_:KoreSymbolId)) => true
+  rule oneInjSym(_) => false [owise]
   rule cellSym(Sy, At, F:KoreSymbolId)
     => cellSig(Sy, At, {Sy:Map [ F ]}:>SymDecl, collRole(collKindOf(hookOf(At, F)), hookOf(At, F)), collKindOf(hookOf(At, F)))
     requires F in_keys(Sy) andBool collKindOf(hookOf(At, F)) =/=K collList   // a List cell collection: t207's point, not (5)'s
@@ -17535,7 +17578,7 @@ module KORE-NATIVE
   rule rmChGuardBy(W, _) => W [owise]   // .RangeMap (no value), or M not shown
   rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
-    requires c1Sym(Sy, At, G)
+    requires c1Sym(Sy, At, G) andBool rmValAt(facts(Fu, Di, In, At, Sy), G)
   rule rmShown(W, _, _) => decStop(evStop(whyAnswer(W))) [owise]   // no range map term the hooks read: the guard not shown, the head's own answer
   rule rmShownBy(_, _, roleUnit, .KorePatterns) => decItems(.List)
   rule [t469-element-proper-range-one-value]: rmShownBy(_, Fa, roleElem, `kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
@@ -18526,6 +18569,20 @@ module KORE-NATIVE
     requires R =/=K roleOther
   rule rmDecHead(roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
   rule rmDecHead(roleElem, true, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => rmExist(rmExists(cxFa(Cx), G), rmElem(Cx, evArgs(Cx, Sg, Stk, Th, Ps)))
+    requires rmValAt(cxFa(Cx), G)
+  rule rmDecHead(roleElem, true, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(ticketHook())))
+    requires notBool rmValAt(cxFa(Cx), G)   // c1Decl's value place no KItem: the gate's ticket, as before C2186
+  // r|->'s value place at the symbol's declared sort (c1Decl, [t207-hook-at-declared-sort-element-range]):
+  // SortKItem{}, as at (2)'s signature, or a sort below it in the closed subsort relation, whose
+  // elements are KItems. At any other sort an element is no argument of the library operation, and
+  // the reading is not taken (the gate's ticket). True at every symbol of another hook.
+  syntax Bool ::= rmValAt(Facts, KoreSymbolId) [function, total, symbol(rmValAt)]
+                | rmValSort(Set, SymDecl)      [function, total, symbol(rmValSort)]
+  rule rmValAt(facts(Fu, _, _, At, Sy), G:KoreSymbolId) => rmValSort(Fu, {Sy:Map [ G ]}:>SymDecl)
+    requires G in_keys(Sy) andBool hookOf(At, G) ==String "RANGEMAP.elementRng"
+  rule rmValAt(_, _) => true [owise]
+  rule rmValSort(Fu, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), _, _)) => V ==K kitemSort() orBool subBelow(V, kitemSort()) in Fu
+  rule rmValSort(_, _) => true [owise]   // c1Sym admits r|-> at two places only: none reaches it
   rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmExist(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
   rule rmDecHead(_, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid

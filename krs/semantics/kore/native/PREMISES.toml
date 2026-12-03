@@ -1058,3 +1058,8 @@ t834-syntax-taken = ["defaults"]
 # HOOKSUP3 (kore.k section 18): STRING.token2string at a sort hooked INT.Int read as naming the
 # integer's text, where kk:t527-token2string (4) states nothing; killed by c1262.
 t527-hooked-text-named = ["hooks"]
+# C2186 (kore.k section 12, c1Decl): r|-> at a declared signature (Range, V) : R unread (support
+# removal, retired-by-construction; c2186's ticket), at every value sort, and at every injection count.
+t207-hook-at-declared-sort-element-range-unread = ["ends"]
+t207-element-range-any-value-sort-taken = ["hooks"]
+t207-element-range-any-injection-taken = ["hooks"]
