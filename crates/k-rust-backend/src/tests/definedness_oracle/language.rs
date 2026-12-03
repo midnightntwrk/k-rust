@@ -191,10 +191,20 @@ pub(super) const OPAQUE_FUNCTION_HOOK: &str = "ORACLE.function";
 /// The hook of [`Definition::hooked_heads`]: a name in no namespace the backend evaluates.
 pub(super) const HEAD_HOOK: &str = "ORACLE.opaque";
 
-/// The hooked symbols of [`Definition::with_collections`]: name, arguments, result, hook,
+/// A hooked symbol of [`Definition::with_collections`]: name, arguments, result, hook,
 /// whether the symbol is total (written `total{}()` with its one-value sentence), and the
 /// laws written besides `function` and `hook` (a concatenation's, which is not total).
-const COLLECTION_HOOKS: [(&str, &[&str], &str, &str, bool, &str); 10] = [
+type CollectionHook = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static str,
+    bool,
+    &'static str,
+);
+
+/// The hooked symbols of [`Definition::with_collections`].
+const COLLECTION_HOOKS: [CollectionHook; 10] = [
     ("mapUnit", &[], "Map", "MAP.unit", true, ""),
     ("mapItem", &["Int", "Mv"], "Map", "MAP.element", true, ""),
     (
