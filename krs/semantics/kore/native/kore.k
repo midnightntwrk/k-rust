@@ -9409,8 +9409,8 @@ module KORE-NATIVE
        andBool heldWhyAll(cxFa(Cx), Sg, Ps) ==K noWhy andBool notBool heldSomeAll(cxAt(Cx), Ps)
        andBool headValueAt(cxFa(Cx), F, .KoreSorts, Ps) ==K why(unsupported(ticketUnstated()))
        andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
-       andBool appFreeDecl(cxAt(Cx), So, F, cxSy(Cx) [ F ] orDefault F)
-       andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, resultIn(cxSy(Cx) [ F ] orDefault F), symIds(cxAt(Cx)))
+       andBool appFreeDecl(cxAt(Cx), So, F, cxSy(Cx)::Map [ F ] orDefault F)
+       andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, resultIn(cxSy(Cx)::Map [ F ] orDefault F), symIds(cxAt(Cx)))
        andBool appStated(F, St) andBool appRules(F, AR)
        andBool heldFinal(residResults(Cx, Sg, Rs, `kore'App`(F, .KoreSorts, Ps)))
     requires F in_keys(cxSy(Cx))
@@ -9518,8 +9518,8 @@ module KORE-NATIVE
        andBool notBool symInList(F, patList(Ps))
        andBool headValueAt(cxFa(Cx), F, Ss, Ps) ==K why(unsupported(ticketUnstated()))
        andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
-       andBool appStartDecl(cxAt(Cx), So, F, cxSy(Cx) [ F ] orDefault F, Ss)
-       andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult(cxSy(Cx) [ F ] orDefault F, Ss), symIds(cxAt(Cx)))
+       andBool appStartDecl(cxAt(Cx), So, F, cxSy(Cx)::Map [ F ] orDefault F, Ss)
+       andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), symIds(cxAt(Cx)))
        andBool appStated(F, St) andBool appStartRules(F, Ss, AR)
        andBool appStepRules(Cx, F, Ss, T, `kore'App`(F, Ss, Ps), Rs)
     requires F in_keys(cxSy(Cx))
@@ -21995,7 +21995,7 @@ module KORE-NATIVE
   syntax CollSort ::= "collCellSet" [symbol(collCellSet)]
   syntax CollSort ::= concatKind(CollSort, Ctx, KoreSymbolId) [function, total, symbol(concatKind)]
   rule concatKind(collSet, Cx, G:KoreSymbolId) => collCellSet
-    requires G in_keys(cxSy(Cx)) andBool notBool c1Sig(cxSy(Cx), cxAt(Cx), cxSy(Cx) [ G ] orDefault G, cSigOf(hookOf(cxAt(Cx), G)))
+    requires G in_keys(cxSy(Cx)) andBool notBool c1Sig(cxSy(Cx), cxAt(Cx), cxSy(Cx)::Map [ G ] orDefault G, cSigOf(hookOf(cxAt(Cx), G)))
              andBool cellSym(cxSy(Cx), cxAt(Cx), G)
   rule concatKind(K, _, _) => K [owise]
   rule collDomain(collCellSet) => "SET.Set"
@@ -23221,10 +23221,10 @@ module KORE-NATIVE
   rule listVal("LIST.get", Cx, _, _, _, _, _, Es, `kore'Patterns`(I:KorePattern, .KorePatterns)) => getAt(idxOf(cxAt(Cx), "LIST.get", I), Es)
   rule listVal("LIST.update", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => updAt(idxOf(cxAt(Cx), "LIST.update", I), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)
-    requires F in_keys(cxSy(Cx)) andBool sameAsFirst(cxSy(Cx) [ F ] orDefault F)
+    requires F in_keys(cxSy(Cx)) andBool sameAsFirst(cxSy(Cx)::Map [ F ] orDefault F)
   rule listVal("LIST.update", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's
-    requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst(cxSy(Cx) [ F ] orDefault F))
+    requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst(cxSy(Cx)::Map [ F ] orDefault F))
   rule listVal("LIST.range", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es)::Int, Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
@@ -28900,9 +28900,9 @@ module KORE-NATIVE
   rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => declEv(cxSy(Cx) [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
               hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,
-              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx) [ F ] orDefault F, Ss),
+              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule mintParamAt(_, _, _, argNone) => vals(.List)
@@ -28976,7 +28976,7 @@ module KORE-NATIVE
   // sort parameters (collAt).
   syntax EvRes ::= listMIntParamAt(String, Ctx, Map, List, Map, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(listMIntParamAt)]
   rule listMIntParamAt("LIST.sizeMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
-    => declEv(cxSy(Cx) [ F ] orDefault F, sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx) [ F ] orDefault F, Ss), Ps))
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps))
     requires F in_keys(cxSy(Cx))
   rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) => collAt(H, Cx, Sg, Stk, Th, F, Ps) [owise]
 
@@ -29114,7 +29114,7 @@ module KORE-NATIVE
   rule noWidthAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule noWidthAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => declEv(cxSy(Cx) [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), noWidthBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx) [ F ] orDefault F, Ss),
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), noWidthBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),
               oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, valuesInAll(cxFa(Cx), Vs))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule noWidthAt(_, _, _, argNone) => vals(.List)
