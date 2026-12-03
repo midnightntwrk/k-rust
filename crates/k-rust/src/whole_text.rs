@@ -86,8 +86,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
+use k_rust_backend::definedness::ValueNotShown;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleRhs};
+use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleAttributes, RuleRhs};
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -597,7 +598,7 @@ fn hook_sentences(
                 form,
                 sentence: format!(
                     "the equation {} at {symbol}, hooked {hook}",
-                    pair.first.attributes.unique_id
+                    axiom_name(&pair.first.attributes)
                 ),
             },
             verdict,
@@ -616,16 +617,17 @@ fn hook_sentences(
         let Some(symbol) = root_symbol(lhs) else {
             continue;
         };
-        if declarations
-            .get(symbol)
-            .is_some_and(|declared| declared.hooked)
-        {
+        if let Some(declared) = declarations.get(symbol).filter(|declared| declared.hooked) {
+            // The head and its hook, so that a report counts these sentences by head.
+            let hook = attribute_string(declared.attributes, "hook")
+                .map(|hook| format!(", hooked {hook}"))
+                .unwrap_or_default();
             found.push((
                 UndecidedSentence {
                     form: UndecidedForm::HookNeverPaired,
                     sentence: format!(
-                        "the {kind} equation {} at the hooked symbol {symbol}",
-                        attributes.unique_id
+                        "the {kind} equation {} at the hooked symbol {symbol}{hook}",
+                        axiom_name(attributes)
                     ),
                 },
                 None,
@@ -746,6 +748,43 @@ fn existence_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
 ) -> Vec<Found> {
+    existence_sentences_with_causes(loaded, errata_declarations, modules, false)
+        .into_iter()
+        .map(|(found, _)| found)
+        .collect()
+}
+
+/// The existence-form sentences of the theory of `module` in `definition`, as `loaded` reads it,
+/// that are not decided false, each with why the load does not show its equation gives every
+/// instance a value ([`BackendDefinition::equation_value_not_shown`]), in the order found: a
+/// report of what is left undischarged for a measure, which decides nothing.
+#[must_use]
+pub fn undecided_existence_causes(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<(UndecidedSentence, ValueNotShown)> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    existence_sentences_with_causes(loaded, &errata_declarations, &modules, true)
+        .into_iter()
+        .filter_map(|((sentence, verdict), cause)| match (verdict, cause) {
+            (None, Some(cause)) => Some((sentence, cause)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
+/// to give every instance a value where `causes` holds (a report's further walks,
+/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
+/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
+fn existence_sentences_with_causes(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    causes: bool,
+) -> Vec<(Found, Option<ValueNotShown>)> {
     // The axioms of the theory: those no erratum's ruling leaves out of it.
     let theory: Vec<&Pattern> = modules
         .iter()
@@ -788,7 +827,8 @@ fn existence_sentences(
             form: UndecidedForm::ExistenceNoValue,
             sentence: format!(
                 "the equation {} at {}",
-                rule.attributes.unique_id, symbol.name
+                axiom_name(&rule.attributes),
+                symbol.name
             ),
         };
         let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
@@ -803,13 +843,18 @@ fn existence_sentences(
             .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
             .flatten();
         match witness {
-            Some(witness) => found.push((sentence, Some((EXISTENCE_ENTRY, witness)))),
+            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
             // not decided.
+            None if causes => {
+                if let Some(cause) = loaded.equation_value_not_shown(rule) {
+                    found.push(((sentence, None), Some(cause)));
+                }
+            }
             None if loaded.equation_gives_a_value(rule) => {}
-            None => found.push((sentence, None)),
+            None => found.push(((sentence, None), None)),
         }
     }
     found
@@ -877,6 +922,31 @@ fn hook_literals(loaded: &BackendDefinition, sort: &BackendSort) -> Option<[Term
     first
         .structurally_distinct_after_normalization(&second)
         .then_some([first, second])
+}
+
+/// How a report names an axiom (k-rust-a8's rule (b) of 2026-12-03): by its unique id where it
+/// carries one that picks it out alone ([`RuleAttributes::identifier`]); otherwise by `UNKNOWN`
+/// beside what the text fixes of its first sentence, its written position where the sentence
+/// carries one and its module and sentence index. A definition's `UNIQUE_ID`s and labels each
+/// name one axiom, and no two sentences share a module and an index, so no two axioms a report
+/// names share a name.
+fn axiom_name(attributes: &RuleAttributes) -> String {
+    if let Some(id) = attributes.identifier() {
+        return id.to_owned();
+    }
+    let origin = attributes.origins.first();
+    let position = origin.and_then(|origin| origin.written_position());
+    let sentence = origin
+        .and_then(|origin| origin.sentence.as_ref())
+        .map(|(module, index)| format!("sentence {index} of module {module}"));
+    match (position, sentence) {
+        (Some(position), Some(sentence)) => {
+            format!("{} (at {position}, {sentence})", attributes.unique_id)
+        }
+        (Some(position), None) => format!("{} (at {position})", attributes.unique_id),
+        (None, Some(sentence)) => format!("{} ({sentence})", attributes.unique_id),
+        (None, None) => attributes.unique_id.clone(),
+    }
 }
 
 /// The symbol a pattern applies at its root, under the `\and` with `\top` and the `\equals`
