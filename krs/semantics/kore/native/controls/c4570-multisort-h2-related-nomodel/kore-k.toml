@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4570-multisort-h2-related-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A sort String hooked STRING.String; a plain sort JSON, K's JSON sort by its KORE name with no
+#   attribute (kk:t798-hookless-library-sort-recognition [ruling.kore] (2), (4)); a constant null at JSON,
+#   JSON-SYNTAX's by its KORE name, carrying no attribute, with its one-value axiom; s2j hooked
+#   JSON.string2json, function{}(), at (String) : JSON, as K's text declares it; j2s : JSON -> String with
+#   function{}() and no hook, and its two equation axioms in kompile's form, \implies{R}(\and{R}(\top{R}(),
+#   \and{R}(\in{JSON, R}(X0, s2j("1")), \top{R}())), \equals{String, R}(j2s(X0), \and{String}("1",
+#   \top{String}()))) and the same with "2"; the no-junk sentence axiom{} \or{JSON}(null(), \bottom{JSON}())
+#   [constructor{}()]; a run sort S with constants go and d, each with its one-value axiom, an axiom
+#   \not{S}(\and{S}(go(), d())) writing them apart, and go => d. The start is go. No symbol of result JSON but null and s2j is declared and no sort lies below JSON, so the
+#   text's JSON sort is unextended (kk:t475-json-string-conversions (7)).
+#   The theory has no model. A disjunction denotes the union of its disjuncts, and an axiom holds only where
+#   it denotes the whole carrier, so every element of JSON is null's, and null's one-value axiom makes it one
+#   element n: JSON's carrier is {n}. "1" and "2" are each written in valid JSON, a number alone being a JSON
+#   text (kk:t838-string2json-valid-text-grammar). s2j is the hooked operation String2JSON at the sorts of
+#   the library's declaration (kk:t405-hook-attribute (A)), JSON being the library's JSON sort by its
+#   declared name, which t405 [ruling.kore] (2)'s test reads (t798 [ruling.kore]), so s2j has one value at each (t475 (2), (4)), an element of JSON's
+#   carrier, so n at both. Then each equation applies at X0 = n and states j2s(n) to be the set {"1"},
+#   respectively {"2"}; "1" and "2" are literals of two different strings, so two different elements of
+#   String's carrier, the domain its sort hook names (t405 (D)). Written facts that demand, at one
+#   application, two different sets (kk:t836-written-facts-no-denotation, its (a)). No reading of an
+#   attribute is needed: each one-value fact is a written axiom. The end is nomodel, its ids the entries
+#   whose statements this derivation uses (k-rust-a8's WHOLEUNION rule): t405 (s2j's meaning by (A), the
+#   two literals apart by (D)), t475, t798, t836 and t838.
+#   Without the no-junk sentence the text has a model (s2j("1") and s2j("2") two elements of JSON, j2s "1"
+#   at one and "2" at the other), and the run's end is d. So the no-junk sentence's one effect is the model's
+#   existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
+#   Why it is a MULTISORT control. The multi-sort whole-text check (wtMulti, rule multisort-h2-string2json)
+#   lets string2json into JSON's restricted carrier by re-choosing its unnamed value inside it (H2). a8's
+#   condition: no sentence may relate that value to anything else. Here two equations relate it. Both are
+#   READ items of the gate's List (kore.k's equation reader takes them; were either unread, it would apply
+#   the hooked s2j and answer KK-WHOLETEXT-HOOK-SENTENCE whatever the row did), and each is of a covered
+#   read form (njFormOk's \implies(_, \equals(_, _))), so the one test that refuses is the row's condition:
+#   the re-choice does not keep them, and kore.k answers the ticket KK-WHOLETEXT-NOJUNK-COUNT (waived: the
+#   check does not decide the text; measured at 8325915797). Without the condition (wtUnapplied dropped from
+#   the row) the check passes and the run ends at d, a value at a text with no model, so this control kills
+#   that mutant by value.
+
+[inputs]
+DEF = { "$file" = "c4570-multisort-h2-related-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4570-MULTISORT-H2-RELATED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t475-json-string-conversions\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t798-hookless-library-sort-recognition\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t838-string2json-valid-text-grammar\\\"\",\"String\")))))))" } }]

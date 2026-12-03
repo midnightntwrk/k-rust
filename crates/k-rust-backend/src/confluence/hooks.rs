@@ -27,7 +27,10 @@
 //! entry names a hook the definition does not declare at the needed signature, has no written
 //! meaning there, and each executable equation at it is reported (`UnmodelledHook`).
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use k_rust_kore::names::BuiltinSort;
 
@@ -62,19 +65,37 @@ impl<'d> HookSymbols<'d> {
     }
 
     /// A symbol carrying `hook` with exactly the argument sorts `arguments` and the result sort
-    /// `result`, the first by name among every such candidate, when the evaluator applies `hook`
-    /// in the definition, as its hook table reads ([`BackendDefinition::evaluates_hook`]). A helper of a written meaning must denote the builtin itself: a
-    /// symbol whose hook takes no builtin step means whatever the definition's equations make it,
-    /// which no fixed identity of a builtin may read. Every candidate with the signature denotes
-    /// the builtin at it, so any of them states the same identity.
-    fn find(&self, hook: &str, arguments: &[Sort], result: Sort) -> Option<Arc<Symbol>> {
+    /// `result`, when the evaluator applies `hook` in the definition, as its hook table reads
+    /// ([`BackendDefinition::evaluates_hook`]): the first by name among the candidates `written`
+    /// names, else the first by name among every candidate. A helper of a written meaning must
+    /// denote the builtin itself: a symbol whose hook takes no builtin step means whatever the
+    /// definition's equations make it, which no fixed identity of a builtin may read. Every
+    /// candidate with the signature denotes the builtin at it (a symbol declared with `hook(H)`
+    /// has H's value at every argument at which K's text states one, kk:t405-hook-attribute (4)
+    /// and [ruling.kore] (2)), so any of them states the same identity; naming the one the paired
+    /// equation writes lets the pair compare the two sides symbol for symbol, where two distinct
+    /// symbols of one function would not be known equal.
+    fn find(
+        &self,
+        hook: &str,
+        arguments: &[Sort],
+        result: Sort,
+        written: &BTreeSet<Name>,
+    ) -> Option<Arc<Symbol>> {
         if !self.definition.evaluates_hook(hook) {
             return None;
         }
-        self.by_hook.get(hook)?.iter().find_map(|symbol| {
-            (symbol.argument_sorts == arguments && symbol.result_sort == result)
-                .then(|| Arc::clone(symbol))
-        })
+        let candidates = self
+            .by_hook
+            .get(hook)?
+            .iter()
+            .filter(|symbol| symbol.argument_sorts == arguments && symbol.result_sort == result)
+            .collect::<Vec<_>>();
+        candidates
+            .iter()
+            .find(|symbol| written.contains(&symbol.name))
+            .or(candidates.first())
+            .map(|symbol| Arc::clone(symbol))
     }
 }
 
@@ -117,13 +138,16 @@ pub(crate) const WRITTEN: [&str; 22] = [
 
 /// The written meaning of `hook` at the symbol of `lhs`, the left-hand side of an executable
 /// equation rooted at a symbol carrying `hook`.
-/// `rhs`, the paired equation's right-hand side when it has a term, decides only which of several
-/// equal choices the meaning names (the `replace` symbol of `replaceAll`'s lemma).
-pub(crate) fn meaning(
+/// `rhs`, the paired equation's right-hand side when it has a term, and `requires`, its
+/// condition, decide only which of several equal choices the meaning names (the `replace` symbol
+/// of `replaceAll`'s lemma, and among the symbols of one hook and signature the one the equation
+/// writes, [`HookSymbols::find`]).
+pub(crate) fn meaning<'r>(
     symbols: &HookSymbols<'_>,
     hook: &str,
     lhs: &Term,
     rhs: Option<&Term>,
+    requires: impl IntoIterator<Item = &'r Predicate>,
 ) -> Meaning {
     if !WRITTEN.contains(&hook) {
         return Meaning::Unwritten;
@@ -146,6 +170,7 @@ pub(crate) fn meaning(
         result: root.sort(),
         rules: Vec::new(),
         rhs,
+        written: written_symbols(rhs, requires),
     };
     match builder.build() {
         Some(()) => Meaning::Built(builder.rules.into_iter().map(Arc::new).collect()),
@@ -164,6 +189,28 @@ struct Builder<'s, 'd> {
     rules: Vec<RewriteRule>,
     /// The paired equation's right-hand side ([`meaning`]).
     rhs: Option<&'s Term>,
+    /// The symbols the paired equation's right-hand side and condition write.
+    written: BTreeSet<Name>,
+}
+
+/// The names of the symbols `rhs` and `requires` apply.
+fn written_symbols<'r>(
+    rhs: Option<&Term>,
+    requires: impl IntoIterator<Item = &'r Predicate>,
+) -> BTreeSet<Name> {
+    let mut written = BTreeSet::new();
+    let mut visit = |term: &Term| {
+        term.visit_symbols(&mut |symbol| {
+            written.insert(Name::clone(&symbol.name));
+        })
+    };
+    if let Some(rhs) = rhs {
+        visit(rhs);
+    }
+    for predicate in requires {
+        predicate.visit_terms(&mut visit);
+    }
+    written
 }
 
 impl Builder<'_, '_> {
@@ -194,7 +241,7 @@ impl Builder<'_, '_> {
     /// result sort `result` whose hook the evaluator applies ([`HookSymbols::find`]).
     fn call(&self, hook: &str, arguments: Vec<Term>, result: Sort) -> Option<Term> {
         let sorts = arguments.iter().map(Term::sort).collect::<Vec<_>>();
-        let symbol = self.symbols.find(hook, &sorts, result)?;
+        let symbol = self.symbols.find(hook, &sorts, result, &self.written)?;
         Some(Term::application(symbol, Vec::<Sort>::new(), arguments))
     }
 
@@ -915,7 +962,12 @@ mod tests {
         let unserved = definition(false);
         let found = |definition: &BackendDefinition| {
             HookSymbols::of(definition)
-                .find("TOY.successor", std::slice::from_ref(&int), int)
+                .find(
+                    "TOY.successor",
+                    std::slice::from_ref(&int),
+                    int,
+                    &Default::default(),
+                )
                 .is_some()
         };
         assert!(found(&served));

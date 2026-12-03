@@ -22,8 +22,12 @@
 //!   equation agrees with the builtin wherever the builtin gives a value. A pair not shown to join
 //!   ([`UndecidedForm::HookNotJoined`]) or a hook with no written meaning
 //!   ([`UndecidedForm::HookUnmodelled`]) leaves it undecided: false of the hook at some argument,
-//!   it states two values of one application, and the text has no model. A simplification or
-//!   ceil equation at a hooked symbol is paired by no check ([`UndecidedForm::HookNeverPaired`]).
+//!   it states two values of one application, and the text has no model. A pair the join left
+//!   at its budget ([`UndecidedForm::HookJoinBudget`]), or whose sides differ under a condition
+//!   neither refuted nor shown to hold ([`UndecidedForm::HookConditionOpen`]), is not shown either
+//!   way: measured, not refused (k-rust-a8's rulings of 2026-12-03). A simplification or ceil
+//!   equation at a hooked
+//!   symbol is paired by no check ([`UndecidedForm::HookNeverPaired`]).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
 //!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
@@ -111,6 +115,20 @@ pub enum UndecidedForm {
     /// may apply at some instances only is still read against the written form, so an unjoined
     /// pair of this form is measured, not refused, and never decided false.
     HookNotJoinedRanked,
+    /// An executable equation at an evaluated hook one of whose pairs with the hook's written
+    /// meaning the join left at its step or case budget (`UnjoinedReason::JoinBudget`, the
+    /// check's fixed limits). The budget ending shows nothing about the hook's values: the pair
+    /// is not shown, not shown apart, so this finding is measured, not refused (k-rust-a8's
+    /// ruling of 2026-12-03 on load findings). Another pair of the same equation is found on its
+    /// own, by its own reason.
+    HookJoinBudget,
+    /// An executable equation at an evaluated hook one of whose pairs with the hook's written
+    /// meaning reaches two sides that differ under a condition of the pair the check neither
+    /// refutes nor shows to hold (`UnjoinedReason::ConditionOpen`). Where the condition holds at
+    /// no instance the pair is no peak, and where it holds the sides may still be equal values:
+    /// the pair is not shown either way, so this finding is measured, not refused, and never
+    /// decided false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1).
+    HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
     /// A simplification or ceil equation at a hooked symbol: paired by no check.
@@ -161,6 +179,8 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::NoJunkApart => true,
             Self::HookNotJoinedRanked
+            | Self::HookJoinBudget
+            | Self::HookConditionOpen
             | Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -185,6 +205,8 @@ impl UndecidedForm {
         match self {
             Self::HookNotJoined
             | Self::HookNotJoinedRanked
+            | Self::HookJoinBudget
+            | Self::HookConditionOpen
             | Self::HookUnmodelled
             | Self::HookNeverPaired => crate::direct_answer::tickets::HOOK_SENTENCE,
             Self::CollectionLaw
@@ -201,6 +223,8 @@ impl UndecidedForm {
         match self {
             Self::HookNotJoined => "hook-not-joined",
             Self::HookNotJoinedRanked => "hook-not-joined-ranked",
+            Self::HookJoinBudget => "hook-join-budget",
+            Self::HookConditionOpen => "hook-condition-open",
             Self::HookUnmodelled => "hook-unmodelled",
             Self::HookNeverPaired => "hook-never-paired",
             Self::CollectionLaw => "collection-law",
@@ -436,6 +460,36 @@ fn has_attribute(attributes: &Attributes, key: &str) -> bool {
     )
 }
 
+/// The form of an unjoined pair of the load's critical-pair check, of `reason`, where `hooked`
+/// says it is a pair with a hook's written meaning and `ranked` that its equation is ranked
+/// below another of its symbol; `None` for a pair that is no hook's sentence.
+///
+/// A budget's end shows nothing about the hook's values ([`UndecidedForm::HookJoinBudget`]):
+/// not a refusal (k-rust-a8's ruling of 2026-12-03 on load findings). Nor does a condition of
+/// the pair that the check neither refutes nor shows to hold ([`UndecidedForm::HookConditionOpen`],
+/// a8's ruling of 2026-12-03 on CLIREDS-3's question 1). A pair resting on a
+/// reading the load does not take (`OpenLiteral`, `AxiomReading`) describes one equation and is
+/// paired with no hook meaning, so it never reaches this with `hooked`, and is no hook form. An
+/// uninhabited overlap is classed by why it does not join there.
+pub fn unjoined_hook_form(
+    reason: &UnjoinedReason,
+    hooked: bool,
+    ranked: bool,
+) -> Option<UndecidedForm> {
+    let inner = match reason {
+        UnjoinedReason::UninhabitedSort { reason, .. } => reason.as_ref(),
+        reason => reason,
+    };
+    Some(match inner {
+        UnjoinedReason::JoinBudget if hooked => UndecidedForm::HookJoinBudget,
+        UnjoinedReason::ConditionOpen if hooked => UndecidedForm::HookConditionOpen,
+        _ if hooked && ranked => UndecidedForm::HookNotJoinedRanked,
+        _ if hooked => UndecidedForm::HookNotJoined,
+        _ if matches!(reason, UnjoinedReason::UnmodelledHook(_)) => UndecidedForm::HookUnmodelled,
+        _ => return None,
+    })
+}
+
 /// The hook form: executable equations at evaluated hooks that the critical-pair check, over
 /// every candidate pair, does not show to agree with the hook's written meaning, and the
 /// simplification and ceil equations at hooked symbols, which no check pairs.
@@ -465,13 +519,8 @@ fn hook_sentences(
         let ranked = least_number
             .get(symbol.as_str())
             .is_some_and(|least| *least < pair.first.attributes.priority);
-        let form = if pair.hook.is_some() && ranked {
-            UndecidedForm::HookNotJoinedRanked
-        } else if pair.hook.is_some() {
-            UndecidedForm::HookNotJoined
-        } else if matches!(pair.reason, UnjoinedReason::UnmodelledHook(_)) {
-            UndecidedForm::HookUnmodelled
-        } else {
+        // Why the pair is not shown to join, past the sort an uninhabited overlap names.
+        let Some(form) = unjoined_hook_form(&pair.reason, pair.hook.is_some(), ranked) else {
             continue;
         };
         let hook = match &pair.reason {

@@ -11565,6 +11565,20 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["-1.0", "0.5"]],
     ),
     ("FLOAT.trunc", &["Float"], "Float", &[&["-2.7"], &["2.7f"]]),
+    // kk:t725-float-exp-sin-cos-atan, kk:t532-float-atan2: at a finite nonzero binary64 operand
+    // the value is the datum nearest an irrational real, a rounding row's point, which the fold
+    // leaves as written ([`FOLD_LEAVES`]); `exp` and `cos` at 0 are exactly 1. A zero of `sin`,
+    // of `atan` or of `atan2`'s angle is a zero whose sign no sentence states: no case.
+    ("FLOAT.exp", &["Float"], "Float", &[&["0.0"], &["1.0"]]),
+    ("FLOAT.sin", &["Float"], "Float", &[&["1.0"]]),
+    ("FLOAT.cos", &["Float"], "Float", &[&["0.0"], &["1.0"]]),
+    ("FLOAT.atan", &["Float"], "Float", &[&["1.0"]]),
+    (
+        "FLOAT.atan2",
+        &["Float", "Float"],
+        "Float",
+        &[&["1.0", "1.0"]],
+    ),
 ];
 
 /// The definition of [`FOLDED_HOOK_CASES`]: for each declaration `n`, a function `hk<n>` hooked
@@ -11923,6 +11937,36 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.5p20x8"],
         None,
         r#"\dv{SortString{}}("15e-1p20x8")"#,
+    ),
+    (
+        "FLOAT.exp",
+        &["1.0"],
+        Some("float-exp-sin-cos-atan-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("2.7182818284590451e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.sin",
+        &["1.0"],
+        Some("float-exp-sin-cos-atan-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("8.4147098480789650e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.cos",
+        &["1.0"],
+        Some("float-exp-sin-cos-atan-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("5.4030230586813977e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.atan",
+        &["1.0"],
+        Some("float-exp-sin-cos-atan-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("7.8539816339744828e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.atan2",
+        &["1.0", "1.0"],
+        Some("float-atan2-irrational-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("7.8539816339744828e-01p53x11")"#,
     ),
 ];
 

@@ -856,6 +856,41 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().adopt(other.session.into_inner());
     }
 
+    /// The counts of live, reused and diagnostic runs this runner made, which [`Self::adopt`]
+    /// takes, without its stored runs ([`RunCounts`]).
+    fn counts(&self) -> RunCounts {
+        let session = self.session.borrow();
+        RunCounts {
+            live: session.live_runs(),
+            reused: session.reused_runs(),
+            diagnostic: self.diagnostic.get(),
+        }
+    }
+
+    /// [`Self::adopt`] of a runner none of whose stored runs a later call of the command asks for
+    /// ([`StoredRuns::Dropped`]): its counts alone, so the command's `baseline_runs` counts them.
+    fn adopt_counts(&self, other: RunCounts) {
+        self.diagnostic
+            .set(self.diagnostic.get() + other.diagnostic);
+        self.session
+            .borrow_mut()
+            .adopt_counts(other.live, other.reused);
+    }
+
+    /// Drops the live runs this runner's session stores, keeping its counts (kink-campaign
+    /// `BaselineSession::forget_runs`), where no later call of the command asks for one
+    /// ([`StoredRuns::Dropped`]).
+    fn forget_runs(&self) {
+        self.session.borrow_mut().forget_runs();
+    }
+
+    /// How many live runs this runner's session stores (kink-campaign
+    /// `BaselineSession::stored_runs`).
+    #[cfg(test)]
+    pub(crate) fn stored_runs(&self) -> usize {
+        self.session.borrow().stored_runs()
+    }
+
     /// A runner like this one ([`Self::parts`]) whose session is `session`, a fork of this
     /// runner's ([`Self::fork_session`]), for a worker thread's mutant runs (`run --jobs`,
     /// `Search::run_ahead`).
@@ -2903,7 +2938,15 @@ pub fn update_results(
     progress: Option<&(dyn Fn(&str) + Sync)>,
 ) -> ResultsUpdate {
     update_results_with(
-        spec, manifest, inputs, runner, cache, verify, progress, None,
+        spec,
+        manifest,
+        inputs,
+        runner,
+        cache,
+        verify,
+        progress,
+        None,
+        StoredRuns::Kept,
     )
 }
 
@@ -2934,6 +2977,12 @@ pub fn update_results(
 /// stored record, as the serial run read none before it ran, and writes nothing again where it
 /// takes that job's answer; where it does not, it runs the program and writes its record as the
 /// serial run does, over the job's.
+///
+/// `stored_runs` says whether the command's runner keeps the live runs past their rows
+/// ([`StoredRuns`]). Under [`StoredRuns::Dropped`] a job keeps of its runner only its counts
+/// ([`RunCounts`]), dropping the runner and its live run as the job ends, and the command's runner
+/// drops every live run it stores once each row is judged; so what the command holds of a
+/// program past its job is the job's answer (its test and result) until its row, then its row.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r>(
     spec: &AdmittedSpec,
@@ -2944,6 +2993,7 @@ pub(crate) fn update_results_with<'r>(
     verify: bool,
     progress: Option<&(dyn Fn(&str) + Sync)>,
     jobs: Option<&crate::jobs::Jobs>,
+    stored_runs: StoredRuns,
 ) -> ResultsUpdate {
     let spec_digest = spec_digest(manifest, &spec.loaded.files);
     let execution = execution_digest(manifest, spec);
@@ -3012,11 +3062,17 @@ pub(crate) fn update_results_with<'r>(
                                 .ok()
                                 .map(|()| path)
                         });
+                    // The worker's runner, its live run with it, is dropped here, as the job ends,
+                    // where no later call reads that run: its counts alone are kept.
+                    let runner = match stored_runs {
+                        StoredRuns::Kept => WorkerRuns::Runner(Box::new(worker)),
+                        StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
+                    };
                     BaselineAnswer {
                         test,
                         result,
                         unjudged,
-                        runner: worker,
+                        runner,
                         written,
                     }
                 });
@@ -3072,6 +3128,11 @@ pub(crate) fn update_results_with<'r>(
                 &mut mismatches,
                 answers[position].take(),
             );
+            // No later call reads the live runs this row's run stored or adopted: they go now, so
+            // the command holds no program's run past its row.
+            if stored_runs == StoredRuns::Dropped {
+                runner.forget_runs();
+            }
             say(
                 progress,
                 Line::BaselineRow {
@@ -3085,7 +3146,10 @@ pub(crate) fn update_results_with<'r>(
             row
         })
         .collect::<Vec<_>>();
-    // The workers' runners were freed here, each after its row adopted its live run, past the
+    #[cfg(test)]
+    STORED_AFTER_ROWS.with(|stored| stored.set(Some(runner.stored_runs())));
+    // The workers' runners were freed here, each after its row adopted its live run (under
+    // `StoredRuns::Dropped`, as each job ended, and each live run after its row), past the
     // pool's own release (`crate::jobs::run_admitted`): give that heap back too (RUNMEM).
     if jobs.is_some() {
         crate::heap::release_freed();
@@ -3149,14 +3213,45 @@ impl ProgramContext<'_> {
     }
 }
 
+/// Whether the command's runner keeps the live baseline runs its rows made or adopted past those
+/// rows ([`update_results_with`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum StoredRuns {
+    /// Kept for the command's later calls, which take a stored run of the same key in place of
+    /// running it again (`run`'s kill search, `compare`'s calls).
+    Kept,
+    /// Dropped as each row is judged: no later call of the command asks for a baseline run
+    /// (`run --baselines-only`, whose document follows the rows). A row's run is the only request
+    /// of its program's key, since a key holds its program's id and no two programs share one, so
+    /// no later row's request could have been answered by it; and the counts of live and reused
+    /// runs are kept, so `baseline_runs` is the same.
+    Dropped,
+}
+
+/// What a worker thread's job keeps of its runner for the program's row ([`BaselineAnswer`]).
+pub(crate) enum WorkerRuns<'r> {
+    /// The runner, which holds the live run, for the row to adopt ([`StoredRuns::Kept`]).
+    Runner(Box<BaselineRunner<'r>>),
+    /// Its counts alone ([`StoredRuns::Dropped`]).
+    Counts(RunCounts),
+}
+
+/// A runner's counts of live, reused and diagnostic runs ([`BaselineRunner::counts`]).
+pub(crate) struct RunCounts {
+    live: usize,
+    reused: usize,
+    diagnostic: usize,
+}
+
 /// A worker thread's baseline run of one program (`run --jobs`, [`update_results_with`]): the
 /// test it ran, its result, whether a judgement of it was left unjudged
-/// ([`BaselineRunner::run_noted`]), and the worker's runner, which holds the live run.
+/// ([`BaselineRunner::run_noted`]), and what the job kept of the worker's runner
+/// ([`WorkerRuns`]).
 pub(crate) struct BaselineAnswer<'r> {
     test: TestCase,
     result: ProgramResult,
     unjudged: bool,
-    runner: BaselineRunner<'r>,
+    runner: WorkerRuns<'r>,
     /// The path of the record of `result` the job wrote as it ended ([`Queued::record`]);
     /// `None` where it wrote none.
     written: Option<PathBuf>,
@@ -3181,6 +3276,10 @@ thread_local! {
     /// ([`BaselineAnswer::inside_promise`]).
     pub(crate) static STACK_STOPPED_ANSWERS: std::cell::RefCell<BTreeSet<String>> =
         const { std::cell::RefCell::new(BTreeSet::new()) };
+    /// How many live runs the command's runner stored once the last baseline row was judged
+    /// ([`update_results_with`]).
+    pub(crate) static STORED_AFTER_ROWS: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
     /// The programs (by id) whose baseline the calling thread ran again after the pool, in the
     /// order it ran them.
     pub(crate) static RUN_AGAIN: std::cell::RefCell<Vec<String>> =
@@ -3328,7 +3427,8 @@ impl<'r> BaselineAnswer<'r> {
     }
 
     /// The result of `test` this answer gives where it is of `test` and inside the promise,
-    /// with its live run adopted into `runner`; `None` otherwise, and the caller runs `test`.
+    /// with its live run (or, where the job kept none, its counts) adopted into `runner`; `None`
+    /// otherwise, and the caller runs `test`.
     fn take(self, test: &TestCase, runner: &BaselineRunner<'r>) -> Option<ProgramResult> {
         if self.test != *test {
             return None;
@@ -3338,7 +3438,10 @@ impl<'r> BaselineAnswer<'r> {
             RUN_AGAIN.with(|ids| ids.borrow_mut().push(test.id.clone()));
             return None;
         }
-        runner.adopt(self.runner);
+        match self.runner {
+            WorkerRuns::Runner(worker) => runner.adopt(*worker),
+            WorkerRuns::Counts(counts) => runner.adopt_counts(counts),
+        }
         Some(self.result)
     }
 }
