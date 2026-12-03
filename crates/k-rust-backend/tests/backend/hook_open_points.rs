@@ -7757,6 +7757,14 @@ mod set_overlap_readings {
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(mkI{}(X:SortInt{}, Y:SortInt{}), \top{SortC{}}()),
     builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), isetItem{}(Y:SortInt{})))) [label{}("mk-i")]
+  symbol sameI{}(SortISet{}, SortISet{}) : SortC{} [constructor{}()]
+  symbol sameK{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(sameI{}(S:SortISet{}, S:SortISet{}), \top{SortC{}}()),
+    done{}()) [label{}("same-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(sameK{}(S:SortSet{}, S:SortSet{}), \top{SortC{}}()),
+    done{}()) [label{}("same-k")]
 "#;
 
     fn definition() -> BackendDefinition {
@@ -7885,6 +7893,54 @@ mod set_overlap_readings {
             int(1),
             int(1)
         );
+        let start = printed(&definition, &library);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(&definition, &library, mode),
+                [(start.clone(), vec![], vec![], None)],
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// `same-i`'s nonlinear pattern `sameI(S, S)` against `sameI({1}, {2})` binds `S` to two
+    /// written sets of `isetItem`, whose element symbol no sentence gives one value. Refuting the
+    /// match decomposes nothing: it claims that the two bindings denote different values
+    /// (`TermAttributes::constructor_claimed`), which holds under `hook-carries` of
+    /// hook-at-declared-sort and may fail under another reading, where both may denote one
+    /// element the interpretation chooses (kk:t207-hook-result-sort; a8 Q50, Q54). So the
+    /// refutation is a step that depends on the point: a default-mode run takes and records the
+    /// reading and the rule does not apply; a strict run stops at the step, naming the point and
+    /// the rule (before the claim was asked, it refuted the match silently and the run ended at
+    /// the start). The contrast, the same rule at the library's Set (`same-k`), is refuted in
+    /// every mode, taking no reading of the point (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_nonlinear_pattern_refuted_by_two_cell_sets_values_is_the_point() {
+        let definition = definition();
+        let initial = format!(
+            "sameI{{}}(isetItem{{}}({}), isetItem{{}}({}))",
+            int(1),
+            int(2)
+        );
+        let start = printed(&definition, &initial);
+        let strict = run(&definition, &initial, ReadingMode::Strict);
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(strict[0].0, start);
+        assert_eq!(strict[0].1, Vec::<String>::new());
+        assert_eq!(strict[0].2, Vec::<(&str, &str)>::new());
+        assert_eq!(strict[0].3, Some(("same-i".to_owned(), POINT.into())));
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Default),
+            [(start, vec![], vec![CARRIES], None)]
+        );
+
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("sameK{{}}({}, {})", item(1), item(2));
         let start = printed(&definition, &library);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
@@ -8423,6 +8479,132 @@ mod set_overlap_readings {
             ceil(&set(3, 4))
         ))]);
         assert!(stopped_at_mk(&disjoined), "{disjoined:#?}");
+    }
+
+    /// A proof whose start holds a set whose value rests on `hook-carries` (a8 Q69, part 1).
+    /// `keep-i` takes `keepI({1, 2})` to `done()`, binding the set whole, so the step owes
+    /// nothing the start does not carry. The start's left-hand side denotes its defined instances
+    /// only: a strict proof, which withholds the reading, leaves the start's definedness the
+    /// opaque `\ceil` of the set, and proves `keepI({1, 2}) => done()` where that holds, reported
+    /// with the condition (`start_defined_where`); a default proof takes the reading, records it,
+    /// and has no condition left. A refutation exists only where the start is defined:
+    /// `keepI({1, 2}) => got(0)` ends stuck at `done()`, which a default proof reports (recording
+    /// `hook-carries`), and a strict proof leaves `open(hook-at-declared-sort)`, taking no reading.
+    /// The contrast differs only in the set's sort: at the library's `Set`, whose value rests on
+    /// no reading, the strict refutation stands and no condition is left.
+    #[test]
+    fn a_proof_holds_where_its_start_is_defined_and_a_refutation_asks_the_withheld_reading() {
+        use k_rust_backend::proof::{ProofLeafOutcome, ProofOptions, ProofStatus, prove_claim};
+        let claims = r#"
+  alias weakAlwaysFinally{S}(S) : S where weakAlwaysFinally{S}(@X:S) := @X:S []
+  symbol keepI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol keepK{}(SortSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(keepI{}(S:SortISet{}), \top{SortC{}}()), done{}()) [label{}("keep-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(keepK{}(S:SortSet{}), \top{SortC{}}()), done{}()) [label{}("keep-k")]
+  claim{} \implies{SortC{}}(
+    \and{SortC{}}(keepI{}(isetConcat{}(isetItem{}(\dv{SortInt{}}("1")),
+      isetItem{}(\dv{SortInt{}}("2")))), \top{SortC{}}()),
+    weakAlwaysFinally{SortC{}}(done{}())) [label{}("keep-i-done")]
+  claim{} \implies{SortC{}}(
+    \and{SortC{}}(keepI{}(isetConcat{}(isetItem{}(\dv{SortInt{}}("1")),
+      isetItem{}(\dv{SortInt{}}("2")))), \top{SortC{}}()),
+    weakAlwaysFinally{SortC{}}(got{}(\dv{SortInt{}}("0")))) [label{}("keep-i-got")]
+  claim{} \implies{SortC{}}(
+    \and{SortC{}}(keepK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
+      setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))), \top{SortC{}}()),
+    weakAlwaysFinally{SortC{}}(got{}(\dv{SortInt{}}("0")))) [label{}("keep-k-got")]
+"#;
+        let source = format!("[]\nmodule MAIN\n{SETS}\n{claims}\nendmodule []\n");
+        let syntax =
+            with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+        let prove = |label: &str, mode: ReadingMode| {
+            let claim = definition
+                .reachability_claims()
+                .iter()
+                .find(|claim| claim.attributes.label.as_deref() == Some(label))
+                .expect("the claim exists");
+            prove_claim(
+                &definition,
+                claim,
+                &[],
+                ProofOptions {
+                    reading_mode: mode,
+                    ..ProofOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            )
+            .expect("the proof runs")
+        };
+        let readings = |result: &k_rust_backend::proof::ProofResult| {
+            result
+                .readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let carries = CARRIES;
+
+        let strict = prove("keep-i-done", ReadingMode::Strict);
+        assert_eq!(strict.status, ProofStatus::Proven, "{strict:#?}");
+        assert_eq!(readings(&strict), [], "{strict:#?}");
+        assert!(
+            matches!(strict.start_defined_where.as_slice(), [Predicate::Ceil(_)]),
+            "{strict:#?}"
+        );
+        let default = prove("keep-i-done", ReadingMode::Default);
+        assert_eq!(default.status, ProofStatus::Proven, "{default:#?}");
+        assert_eq!(readings(&default), [carries], "{default:#?}");
+        assert_eq!(default.start_defined_where, [], "{default:#?}");
+
+        let refuted = |result: &k_rust_backend::proof::ProofResult| {
+            result
+                .leaves
+                .iter()
+                .any(|leaf| matches!(leaf.outcome, ProofLeafOutcome::Stuck))
+        };
+        let default = prove("keep-i-got", ReadingMode::Default);
+        assert!(
+            matches!(default.status, ProofStatus::Failed | ProofStatus::Disproved),
+            "{default:#?}"
+        );
+        assert!(refuted(&default), "{default:#?}");
+        assert_eq!(readings(&default), [carries], "{default:#?}");
+        let strict = prove("keep-i-got", ReadingMode::Strict);
+        assert_eq!(strict.status, ProofStatus::Indeterminate, "{strict:#?}");
+        assert!(!refuted(&strict), "{strict:#?}");
+        // Without a solver the strict `done()` state, carrying the start's opaque `\ceil`, is
+        // not shown to have an instance (`Emptiness`), so no stuck leaf is graded and the
+        // refutation's own ask (`answer_start_definedness`) is not reached here; either way
+        // the strict proof refutes nothing that rests on the withheld reading.
+        assert!(
+            strict.leaves.iter().any(|leaf| matches!(
+                &leaf.outcome,
+                ProofLeafOutcome::Indeterminate(
+                    k_rust_backend::proof::ProofIndeterminateReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. }
+                    )
+                ) if *points == k_rust_backend::open_point::OpenPoints::from(POINT)
+            ) || matches!(
+                &leaf.outcome,
+                ProofLeafOutcome::Indeterminate(
+                    k_rust_backend::proof::ProofIndeterminateReason::Emptiness(..)
+                )
+            )),
+            "{strict:#?}"
+        );
+        assert!(!strict.start_defined_where.is_empty(), "{strict:#?}");
+
+        let library = prove("keep-k-got", ReadingMode::Strict);
+        assert!(
+            matches!(library.status, ProofStatus::Failed | ProofStatus::Disproved),
+            "{library:#?}"
+        );
+        assert!(refuted(&library), "{library:#?}");
+        assert_eq!(library.start_defined_where, [], "{library:#?}");
     }
 
     /// [`SETS`] and a path into `drop-i` whose first step reads a parameter: `start` takes
