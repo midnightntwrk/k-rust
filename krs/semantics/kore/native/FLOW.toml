@@ -1608,29 +1608,9 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread no-junk sentence beside another unread sentence at its sort, which the whole-text check does not show kept by shrinking the sort's carrier, so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4170-kdjsonk-t838-whitespace/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread no-junk sentence beside another unread sentence at its sort, which the whole-text check does not show kept by shrinking the sort's carrier, so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4319-jsonk-t790-rest-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread no-junk sentence beside another unread sentence at its sort, which the whole-text check does not show kept by shrinking the sort's carrier, so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
+# answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop
+# krust 48414cea98 krun, answer.ts --expect), the multi-sort whole-text check deciding the JSON text.
 
 # RESTACK7 (kdbatch4 over main bffa948e37). c1283, c1903 and c3597 answer the same WHOLETEXT ticket
 # on main's own def (bffa948e37, krust 48414cea98 krun at nice 19 on the desktop, answer.ts --expect)
