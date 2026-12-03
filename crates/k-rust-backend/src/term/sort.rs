@@ -76,6 +76,8 @@ struct SortData {
     /// The position of this node in the order the process interned its nodes: distinct nodes
     /// have distinct ids, so a table indexed by id holds one slot per sort ([`Sort::id`]).
     id: u32,
+    /// One bit of 32 drawn from the node's hash ([`Sort::bit`]).
+    bit: u32,
 }
 
 /// The id the next interned node receives.
@@ -162,12 +164,17 @@ fn leak(node: SortNode, builtin: Option<u8>) -> &'static SortData {
     let key = order_key(name);
     let id = NEXT_SORT_ID.fetch_add(1, AtomicOrdering::Relaxed);
     assert!(id != u32::MAX, "fewer than u32::MAX distinct sorts");
+    let mut hasher = rustc_hash::FxHasher::default();
+    node.hash(&mut hasher);
+    let digest = hasher.finish();
+    let bit = 1 << ((digest ^ (digest >> 32)) % 32);
     Box::leak(Box::new(SortData {
         node,
         key,
         builtin,
         has_variable,
         id,
+        bit,
     }))
 }
 
@@ -276,6 +283,14 @@ impl Sort {
     #[inline]
     pub(crate) fn id(self) -> u32 {
         self.0.id
+    }
+
+    /// One bit of a `u32` drawn from the node's hash, the same in every process: equal sorts have
+    /// one bit, distinct sorts may share theirs. A set of sorts as the union of their bits is
+    /// disjoint from another's where the unions are (`term::items::TextSeparation`).
+    #[inline]
+    pub(crate) fn bit(self) -> u32 {
+        self.0.bit
     }
 
     /// True when a sort variable occurs anywhere in the sort.

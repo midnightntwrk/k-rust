@@ -461,24 +461,45 @@ fn same_pieces<'p>(
 /// fused (rangemap-contiguous-split-writing's `merged`), each with whether it fused written
 /// pieces. `None` where two contiguous values' equality is not decided. What one equality reads
 /// is asked only once every one is decided (`super::asked_once_settled`): a pair left undecided
-/// after it leaves the ranges undecided, asking nothing.
+/// after it leaves the ranges undecided, asking nothing. A pair left undecided only where the
+/// reading taken, `constructors-unless-equated`, states nothing of its separation
+/// (`super::undecided_by_default_silence`) is kept apart, as `no-confusion` would keep it, to
+/// decide the others: where every other is decided, the ranges are open under that reading,
+/// which is asked.
 fn merged(pieces: &[Piece], sorts: Option<&SortGraph>) -> Option<Vec<(Piece, bool)>> {
-    super::asked_once_settled(Option::is_some, || {
-        let mut ranges: Vec<(Piece, bool)> = Vec::new();
-        for piece in pieces {
-            if let Some((last, fused)) = ranges.last_mut()
-                && last.high == piece.low
-                && evaluate_equality(&last.value, &piece.value, sorts)?
-            {
-                last.high = piece.high.clone();
-                last.high_term = piece.high_term.clone();
-                *fused = true;
-                continue;
+    super::asked_once_settled(
+        |(ranges, silent): &(Option<Vec<(Piece, bool)>>, bool)| ranges.is_some() || *silent,
+        || {
+            let mut ranges: Vec<(Piece, bool)> = Vec::new();
+            let mut silent = false;
+            for piece in pieces {
+                if let Some((last, fused)) = ranges.last_mut()
+                    && last.high == piece.low
+                {
+                    match super::undecided_by_default_silence(|| {
+                        evaluate_equality(&last.value, &piece.value, sorts)
+                    }) {
+                        (Some(true), _) => {
+                            last.high = piece.high.clone();
+                            last.high_term = piece.high_term.clone();
+                            *fused = true;
+                            continue;
+                        }
+                        (Some(false), _) => {}
+                        (None, true) => silent = true,
+                        (None, false) => return (None, false),
+                    }
+                }
+                ranges.push((piece.clone(), false));
             }
-            ranges.push((piece.clone(), false));
-        }
-        Some(ranges)
-    })
+            if silent {
+                (None, true)
+            } else {
+                (Some(ranges), false)
+            }
+        },
+    )
+    .0
 }
 
 /// A constructor's application at arguments its description gives a value: the range map,

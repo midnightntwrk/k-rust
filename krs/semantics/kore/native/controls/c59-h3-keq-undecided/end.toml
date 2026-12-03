@@ -44,7 +44,8 @@ both c(true) and c(false); two models alike in every symbol's interpretation, go
 alone in one and to c(false) alone in the other, satisfy every kept sentence, and their finals
 differ while every pattern without \next, \rewrites or \mu denotes one set in both: t423 (7)'s pair.
 So the strict end is open on kk:t400-ctor-functional, and its default gives the [default_end]
-below. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml expectation waiver.
+below. Since UNSTG4 kore.k answers it (rules t423-meet-keq-ask and t423-meet-split); until then it
+answered KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver.
 '''
 
 [[end]]

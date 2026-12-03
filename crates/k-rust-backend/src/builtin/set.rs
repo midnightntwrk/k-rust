@@ -327,11 +327,16 @@ fn compared_with_an_element() {
 ///
 /// Without a rest, the set holds its elements and nothing else. Strict operands make apartness
 /// a difference of values, so an element different from each of the set's is absent. Two
-/// constructor-like terms denote different values exactly when they differ syntactically, so a
-/// constructor-like `element` differs from every constructor-like element of the set already,
-/// and is compared only with the elements that are not constructor-like: the elements' summary
-/// counts them and leads to them (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such
-/// elements among `n`. An element that is not constructor-like is compared with each element.
+/// different constructor-like terms are apart by their texts in every reading where what they
+/// hold together separates them (`items::TextSeparation`: no sort at both a domain value and a
+/// built node, and every application a constructor whose no confusion every reading of
+/// kk:t396-ctor-attribute-alone states), so an `element` that is so apart from every
+/// constructor-like element of the set is compared only with the elements that are not
+/// constructor-like: the elements' summary counts them and leads to them
+/// (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such elements among `n`. A free
+/// constructor's application against a domain value, at any position, is apart under no
+/// reading of kk:t396-ctor-attribute-alone (its (13)), so any other element is compared with
+/// each element.
 fn absent(
     sorts: Option<&SortGraph>,
     element: &Term,
@@ -347,10 +352,10 @@ fn absent(
     // (`head::ReadingPair`: a hookless literal, a Float zero token) may differ from a
     // constructor-like element of the set only there, where the two are apart only under it: it
     // is compared with every element.
+    let summary = &elements.summary().extra;
     rest.is_none()
-        && if element.attributes().constructor_like
-            && !(element.holds_reading_pair_value()
-                && elements.summary().extra.holds_reading_pair_key())
+        && if summary.constructor_like_keys_apart_from(element)
+            && !(element.holds_reading_pair_value() && summary.holds_reading_pair_key())
         {
             elements.symbolic_keyed().all(differs)
         } else {
@@ -422,10 +427,23 @@ fn difference(
     // Two constructor-like terms that differ only at the two zero tokens of a Float format
     // (`head::ReadingPair`) are different values only under `written-sign` of
     // float-zero-literal-sign, so each kept element holding such a value, against a right
-    // operand holding one, is compared there, reading the point, once the result is built.
-    let compared: Vec<Term> = if right_elements.summary().extra.holds_reading_pair_key() {
+    // operand holding one, is compared there, reading the point, once the result is built. A
+    // kept element whose text does not separate it from the right elements'
+    // (`items::TextSeparation`: a free constructor's application against a domain value, at any
+    // position, is apart under no reading of kk:t396-ctor-attribute-alone, its (13)) is not
+    // apart from them by its text, and is compared with each too.
+    let right_summary = &right_elements.summary().extra;
+    let reading_pairs = right_summary.holds_reading_pair_key();
+    let apart_by_text = left_elements
+        .summary()
+        .extra
+        .constructor_like_keys_apart_with(right_summary);
+    let compared: Vec<Term> = if reading_pairs || !apart_by_text {
         kept.iter()
-            .filter(|element| element.holds_reading_float())
+            .filter(|element| {
+                (reading_pairs && element.holds_reading_float())
+                    || !right_summary.constructor_like_keys_apart_from(element)
+            })
             .cloned()
             .collect()
     } else {
@@ -584,6 +602,28 @@ fn union(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<
             shared.push(element);
         }
     }
+    // A missing element is a value the larger operand lacks only where its text separates it
+    // from each of the larger's elements (`items::TextSeparation`): an element that is not so
+    // separated (a free constructor's application against a domain value, at any position,
+    // apart under no reading of kk:t396-ctor-attribute-alone, its (13)) leaves the union's size
+    // undecided. So does one holding a domain value whose separation from another rests on a
+    // reading (`head::ReadingPair`: `0.0` against `-0.0` is two elements only under
+    // `written-sign` of float-zero-literal-sign) against a larger operand holding one: the hook
+    // takes no reading, and the equation's difference asks it.
+    let larger_summary = &larger.summary().extra;
+    let reading_pairs = larger_summary.holds_reading_pair_key();
+    if (reading_pairs
+        || !smaller
+            .summary()
+            .extra
+            .constructor_like_keys_apart_with(larger_summary))
+        && missing.iter().any(|element| {
+            (reading_pairs && element.holds_reading_pair_value())
+                || !larger_summary.constructor_like_keys_apart_from(element)
+        })
+    {
+        return Ok(None);
+    }
     let built = into.build_from(
         larger.union(&Items::from_vec(missing)),
         &definition.element_sort,
@@ -607,6 +647,21 @@ fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<O
     if heads
         .iter()
         .any(|element| !element.attributes().constructor_like)
+    {
+        return Ok(None);
+    }
+    // Two different items are two elements only where their texts separate them
+    // (`items::TextSeparation`): a free constructor's application against a domain value, at
+    // any position, is apart under no reading of kk:t396-ctor-attribute-alone (its (13)), and two
+    // items holding domain values whose separation rests on a reading (`head::ReadingPair`) are
+    // apart only under it, which the hook does not take: the set's size is undecided.
+    let summary = &heads.summary().extra;
+    if !summary.constructor_like_keys_apart_with(summary)
+        || heads
+            .iter()
+            .filter(|item| item.holds_reading_pair_value())
+            .nth(1)
+            .is_some()
     {
         return Ok(None);
     }
@@ -733,18 +788,28 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortKItem"), value)
     }
 
-    /// A constructor of one `SortInt` argument whose one value a written sentence states (form
-    /// F1), as a kompiled text states it, so that reading two of its terms as one element rests
-    /// on no reading of kk:t400-ctor-functional.
+    /// A constructor of one `SortInt` argument whose sentences are written as a kompiled text
+    /// writes them: one value (F1), so that reading two of its terms as one element rests on no
+    /// reading of kk:t400-ctor-functional, and one way (F3) and apart from the tests' other
+    /// constructors `a`, `b` and `c` (F2), so that no separation rests on
+    /// kk:t396-ctor-attribute-alone.
     fn stated_constructor(name: &str) -> Arc<crate::term::Symbol> {
         let mut symbol = crate::term::Symbol::constructor(
             name,
             vec![Sort::simple("SortInt")],
             Sort::simple("SortKItem"),
         );
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    true,
+                    ["a", "b", "c"]
+                        .into_iter()
+                        .map(crate::term::Name::from)
+                        .collect(),
+                ));
         Arc::new(symbol)
     }
 
@@ -1104,10 +1169,16 @@ mod tests {
     /// Every set drawn from ground elements, a variable and symbolic constructor applications,
     /// closed or with a rest, answers membership of each of those elements and of others exactly
     /// as comparing with each element does: present, absent, and undecided alike. The shortcut
-    /// applies only to constructor-like elements of constructor-like sets; a symbolic element
-    /// either way leaves the comparison with each element to decide.
+    /// applies only to constructor-like elements whose text separates them from every
+    /// constructor-like element of the set (`items::TextSeparation`); a symbolic element either
+    /// way leaves the
+    /// comparison with each element to decide. An application of a constructor against a
+    /// `SortKItem` domain value is apart under no reading of kk:t396-ctor-attribute-alone (its
+    /// (13)), so such a pair leaves absence undecided even in a default-mode run.
     #[test]
     fn membership_of_symbolic_elements_and_sets_is_decided_as_by_comparing_with_each_element() {
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let int = Sort::simple("SortInt");
         let element_sort = Sort::simple("SortKItem");
         let application = |name, argument: Term| {
@@ -1159,6 +1230,184 @@ mod tests {
             [None, Some(false), Some(true)],
             "every outcome is exercised"
         );
+    }
+
+    /// `SetItem(a(1))` against a closed set holding the `SortKItem` domain value `0`: a free
+    /// constructor's application against a domain value is apart under no reading of
+    /// kk:t396-ctor-attribute-alone (its (13)), so membership is undecided in every mode, asking
+    /// nothing, and so are the hooks whose answer rests on the two being different values
+    /// (difference, intersection, inclusion, union). The contrasts differ only in the kind of the
+    /// set's element: against `1`, two domain values of one sort, and against `b(1)`, two free
+    /// constructors that no sentence equates (t396 (4)), every answer is decided, reading
+    /// nothing.
+    #[test]
+    fn a_constructor_against_a_domain_value_is_undecided_and_one_kind_is_decided() {
+        use crate::builtin::open_point_scopes::in_scope;
+        use crate::open_point::ReadingMode;
+        let int = Sort::simple("SortInt");
+        let probe = applied("a", Term::raw_domain_value(int, "1"));
+        let closed = |element: Term| Term::set(set_definition(), vec![element], None);
+        let hooks = |held: &Term| {
+            let (one, other) = (closed(probe.clone()), closed(held.clone()));
+            [
+                membership(&probe, &other).map(|held| held.to_string()),
+                difference(&[one.clone(), other.clone()], None, into(&sets()))
+                    .unwrap()
+                    .map(|_| "difference".to_owned()),
+                intersection(&[one.clone(), other.clone()], None, into(&sets()))
+                    .unwrap()
+                    .map(|_| "intersection".to_owned()),
+                inclusion(&[one.clone(), other.clone()], None)
+                    .unwrap()
+                    .map(|_| "inclusion".to_owned()),
+                union(&[one, other], into(&sets()))
+                    .unwrap()
+                    .map(|_| "union".to_owned()),
+            ]
+        };
+        let decided = [
+            Some("false".to_owned()),
+            Some("difference".to_owned()),
+            Some("intersection".to_owned()),
+            Some("inclusion".to_owned()),
+            Some("union".to_owned()),
+        ];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_scope(mode, || hooks(&item("0"))),
+                ([None, None, None, None, None], Vec::new(), None),
+                "{mode:?}: a constructor against a domain value"
+            );
+            assert_eq!(
+                in_scope(mode, || hooks(&applied(
+                    "b",
+                    Term::raw_domain_value(int, "1")
+                ))),
+                (decided.clone(), Vec::new(), None),
+                "{mode:?}: two free constructors"
+            );
+            let one = item("1");
+            assert_eq!(
+                in_scope(mode, || membership(&one, &closed(item("0")))),
+                (Some(false), Vec::new(), None),
+                "{mode:?}: two domain values"
+            );
+        }
+    }
+
+    /// `SetItem(w(a(1)))` against a closed set holding `w(0)`, `0` a domain value of `a`'s sort:
+    /// the roots are one free constructor's, and the terms differ only where `a(1)` meets `0`, a
+    /// free constructor's application against a domain value, apart under no reading of
+    /// kk:t396-ctor-attribute-alone (its (13)). So membership is undecided in every mode, asking
+    /// nothing, as the comparison with each element answers, and so are the hooks whose answer
+    /// rests on the two being different values; the elements' text separates nothing
+    /// (`items::TextSeparation`: `0` and `a(1)` are a domain value and a built node of one sort).
+    /// The contrast differs only at that position: against `w(a(2))` the terms differ at two
+    /// `Int` domain values below free constructors whose no confusion every reading states
+    /// (t396 (4)), and every answer is decided, reading nothing.
+    #[test]
+    fn a_constructor_against_a_domain_value_below_one_constructor_is_undecided() {
+        use crate::builtin::open_point_scopes::in_scope;
+        use crate::open_point::ReadingMode;
+        let (int, inner) = (Sort::simple("SortInt"), Sort::simple("SortInner"));
+        let a = |value: &str| {
+            let symbol = crate::term::Symbol::constructor("a", vec![int], inner);
+            Term::application(
+                Arc::new(symbol),
+                Vec::new(),
+                vec![Term::raw_domain_value(int, value)],
+            )
+        };
+        let w = |argument: Term| {
+            let symbol =
+                crate::term::Symbol::constructor("w", vec![inner], Sort::simple("SortKItem"));
+            Term::application(Arc::new(symbol), Vec::new(), vec![argument])
+        };
+        let probe = w(a("1"));
+        let closed = |element: Term| Term::set(set_definition(), vec![element], None);
+        let hooks = |held: &Term| {
+            let (one, other) = (closed(probe.clone()), closed(held.clone()));
+            [
+                membership(&probe, &other).map(|held| held.to_string()),
+                membership_by_scan(&probe, &other).map(|held| format!("scan {held}")),
+                difference(&[one.clone(), other.clone()], None, into(&sets()))
+                    .unwrap()
+                    .map(|_| "difference".to_owned()),
+                intersection(&[one.clone(), other.clone()], None, into(&sets()))
+                    .unwrap()
+                    .map(|_| "intersection".to_owned()),
+                inclusion(&[one.clone(), other.clone()], None)
+                    .unwrap()
+                    .map(|_| "inclusion".to_owned()),
+                union(&[one, other], into(&sets()))
+                    .unwrap()
+                    .map(|_| "union".to_owned()),
+            ]
+        };
+        let decided = [
+            Some("false".to_owned()),
+            Some("scan false".to_owned()),
+            Some("difference".to_owned()),
+            Some("intersection".to_owned()),
+            Some("inclusion".to_owned()),
+            Some("union".to_owned()),
+        ];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_scope(mode, || hooks(&w(Term::raw_domain_value(inner, "0")))),
+                ([None, None, None, None, None, None], Vec::new(), None),
+                "{mode:?}: a constructor against a domain value below w"
+            );
+            assert_eq!(
+                in_scope(mode, || hooks(&w(a("2")))),
+                (decided.clone(), Vec::new(), None),
+                "{mode:?}: two Int domain values below w and a"
+            );
+        }
+    }
+
+    /// `{0.0} |Set {-0.0}`: the two `Float` zero tokens are two values only under
+    /// `written-sign` of float-zero-literal-sign (`head::ReadingPair`), so the hook, which takes
+    /// no reading, gives no result in any mode and asks nothing, leaving the union to the
+    /// equation, whose difference asks the point. `SET.list2set` of the two is undecided the same
+    /// way. The contrast differs only in the second element: `1.0` is apart from `0.0` in every
+    /// reading, and both are decided, reading nothing.
+    #[test]
+    fn a_union_of_the_two_float_zeros_takes_no_reading_and_gives_no_result() {
+        use crate::builtin::open_point_scopes::in_scope;
+        use crate::open_point::ReadingMode;
+        let float = |text: &str| {
+            Term::domain_value_of(
+                crate::term::DomainKind::Float,
+                Sort::simple("SortFloat"),
+                text,
+            )
+        };
+        let closed = |element: Term| Term::set(set_definition(), vec![element], None);
+        let hooks = |other: &str| {
+            let list = Term::list(list_definition(), vec![float("0.0"), float(other)], None);
+            (
+                union(&[closed(float("0.0")), closed(float(other))], into(&sets()))
+                    .unwrap()
+                    .map(|set| format!("{set:?}")),
+                list_to_set(&[list], into(&sets()))
+                    .unwrap()
+                    .map(|set| format!("{set:?}")),
+            )
+        };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_scope(mode, || hooks("-0.0")),
+                ((None, None), Vec::new(), None),
+                "{mode:?}: the two zeros"
+            );
+            let (decided, read, stop) = in_scope(mode, || hooks("1.0"));
+            assert!(
+                decided.0.is_some() && decided.1.is_some(),
+                "{mode:?}: {decided:?}"
+            );
+            assert_eq!((read, stop), (Vec::new(), None), "{mode:?}: 0.0 and 1.0");
+        }
     }
 
     /// In a constructor-like set, `SET.in` compares a constructor-like element with the elements
@@ -1310,9 +1559,14 @@ mod tests {
             vec![Sort::simple("SortInt")],
             Sort::simple("SortKItem"),
         );
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    BTreeSet::new(),
+                ));
         Term::application(Arc::new(symbol), Vec::new(), vec![argument])
     }
 
@@ -1341,8 +1595,16 @@ mod tests {
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(64))]
 
-        /// On closed sets of constructor-like elements, the hook gives the set the equation
-        /// gives, whether the operands overlap, nest, or are disjoint.
+        /// On closed sets of constructor-like elements of one kind only (domain values, or
+        /// constructor applications), the hook gives the set the equation gives, the set of the
+        /// elements of both, whether the operands overlap, nest, or are disjoint. A `SortKItem`
+        /// domain value against a constructor's application of that sort is apart under no
+        /// reading of kk:t396-ctor-attribute-alone (its (13)), so where both kinds meet a
+        /// missing element may be one of the other operand's: the hook decides nothing there,
+        /// or the union of the texts where every missing element is separated from the other
+        /// operand's elements anyway. The equation's difference may stay undecided where the
+        /// hook is not: `{c(5)} |Set {0, c(5)}` misses nothing, while `{0, c(5)} -Set {c(5)}`
+        /// asks whether `0` is `c(5)`.
         #[test]
         fn union_of_constructor_like_sets_is_the_equations_set(
             left in proptest::collection::btree_set(0..16_u8, 0..10),
@@ -1353,11 +1615,18 @@ mod tests {
             };
             let (left_set, right_set) = (build(&left), build(&right));
             let union = hook("SET.union", &[left_set.clone(), right_set.clone()]);
-            proptest::prop_assert_eq!(&union, &union_by_equation(&left_set, &right_set));
-            proptest::prop_assert_eq!(
-                union,
-                BuiltinResult::Value(build(&left.union(&right).copied().collect()))
-            );
+            let texts = BuiltinResult::Value(build(&left.union(&right).copied().collect()));
+            let both = || left.iter().chain(&right);
+            if both().all(|n| n.is_multiple_of(2)) || both().all(|n| !n.is_multiple_of(2)) {
+                proptest::prop_assert_eq!(&union, &union_by_equation(&left_set, &right_set));
+                proptest::prop_assert_eq!(union, texts);
+            } else {
+                proptest::prop_assert!(
+                    union == texts || union == BuiltinResult::NotApplicable,
+                    "{:?}",
+                    union
+                );
+            }
         }
     }
 
