@@ -431,7 +431,7 @@ fn summary(answer: &DirectAnswer) -> String {
         DirectAnswer::Unsupported { ticket, .. } => format!("unsupported({ticket})"),
         DirectAnswer::Exhausted { .. } => "exhausted".to_owned(),
         DirectAnswer::NoModel { entries, .. } => format!("nomodel({entries:?})"),
-        DirectAnswer::CouldNotApply { parameter, .. } => format!("could-not-apply({parameter})"),
+        DirectAnswer::CouldNotApply { points, .. } => format!("could-not-apply({points:?})"),
         DirectAnswer::Unwritable { .. } => "unwritable".to_owned(),
         DirectAnswer::Undetermined { entry, .. } => format!("undetermined({entry})"),
     }

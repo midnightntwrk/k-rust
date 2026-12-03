@@ -769,6 +769,8 @@ pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Option<R
             Reason::Unsupported(tickets::CHOSEN_VALUE)
         }
         BackendDiagnosticOutput::ContradictedClaim(claim) => return claim_reason(claim),
+        // A stop no claim rests on, withdrawn and named (`BackendDiagnostic::WithdrawnStartStop`).
+        BackendDiagnosticOutput::WithdrawnStartStop { .. } => return None,
     })
 }
 
@@ -1369,6 +1371,17 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         }
         BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason, .. } => {
             format!("unsupported-hook-unevaluated {hook}: {reason}")
+        }
+        BackendDiagnosticOutput::WithdrawnStartStop {
+            parameter,
+            parameters,
+        } => {
+            let names = parameter
+                .iter()
+                .chain(parameters.iter().flatten())
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            format!("withdrawn-start-stop ({})", names.join(", "))
         }
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
             "undefined-initial-instances".to_owned()

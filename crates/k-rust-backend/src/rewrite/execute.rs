@@ -3489,20 +3489,26 @@ impl<'a> Execution<'a> {
                             .io
                             .as_ref()
                             .or(state.io_enabled.then_some(&state.io));
+                        // The normalization above refuted the candidate (its poll withdrew its
+                        // stops, since `\bottom` holds in every reading); this one only names
+                        // the obligation, so a stop it meets is withdrawn
+                        // (`open_point::describing`) and the false constraint is named instead.
                         let (undefined, work) = crate::path_facts::collect_with_diagnostics(|| {
                             crate::path_facts::observed_by(
                                 || Some(rule),
                                 || {
-                                    successor_undefinedness(
-                                        self.definition,
-                                        &built,
-                                        &applied.before.constraints,
-                                        SimplificationOptions::keep_partial(
-                                            self.options.max_simplification_iterations,
-                                        ),
-                                        self.solver,
-                                        io,
-                                    )
+                                    crate::open_point::describing(|| {
+                                        successor_undefinedness(
+                                            self.definition,
+                                            &built,
+                                            &applied.before.constraints,
+                                            SimplificationOptions::keep_partial(
+                                                self.options.max_simplification_iterations,
+                                            ),
+                                            self.solver,
+                                            io,
+                                        )
+                                    })
                                 },
                             )
                         });
@@ -3951,6 +3957,10 @@ impl<'a> Execution<'a> {
     /// a pattern with the constraints `base`, normalized to `normalized`, whose constraints are `\bottom`: the failing obligation and
     /// the contradicted attribute when [`successor_undefinedness`] shows the successor undefined,
     /// the false constraint of `normalized` otherwise. The deciding work is `diagnostics`'.
+    ///
+    /// `normalized` is refuted already, by a normalization that polled its stops; the work here
+    /// only names the obligation, so a stop it meets is withdrawn
+    /// ([`crate::open_point::describing`]) and the false constraint is named.
     #[allow(clippy::too_many_arguments)]
     fn bottom_successor_halt(
         &self,
@@ -3966,16 +3976,18 @@ impl<'a> Execution<'a> {
             crate::path_facts::observed_by(
                 || Some(rule.clone()),
                 || {
-                    successor_undefinedness(
-                        self.definition,
-                        built,
-                        base,
-                        SimplificationOptions::keep_partial(
-                            self.options.max_simplification_iterations,
-                        ),
-                        self.solver,
-                        io,
-                    )
+                    crate::open_point::describing(|| {
+                        successor_undefinedness(
+                            self.definition,
+                            built,
+                            base,
+                            SimplificationOptions::keep_partial(
+                                self.options.max_simplification_iterations,
+                            ),
+                            self.solver,
+                            io,
+                        )
+                    })
                 },
             )
         });
@@ -4910,6 +4922,35 @@ pub(crate) fn simplify_leaf_pattern(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
 ) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
+    simplify_leaf_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        None,
+    )
+}
+
+/// [`simplify_leaf_pattern`], where `held` is given (the externalisation of a search's start
+/// whose run holds the start's stops to its end, `search::DeferredStartStop`): a point the
+/// simplification stopped at without raising it is written there, its stops are withdrawn, and
+/// the leaf is given as written (`pattern`, no simplification rule applied) instead of answering
+/// `open(<parameter>)`. Nothing the stopped work decided is taken, so the leaf rests on none of
+/// it: it denotes what `pattern` denotes, in every reading of the point. The caller holds the
+/// point, which stands unless every result of the run keeps the leaf. A raised point is the
+/// simplification's answer as without `held`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simplify_leaf_pattern_holding(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    max_iterations: usize,
+    solver: &dyn SmtSolver,
+    depth: u64,
+    trace: &mut impl Extend<TraceEntry>,
+    held: Option<&mut Option<crate::open_point::OpenPoints>>,
+) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
     let mark = crate::open_point::stops();
     let simplified = match simplify_pattern_details_with_solver(
         definition,
@@ -4929,11 +4970,20 @@ pub(crate) fn simplify_leaf_pattern(
         // go on in either reading), but it is no end the run states, so naming it picks nothing.
         // follow-up: an open point that carries the failure beside it, naming both.
         simplified => match (crate::open_point::stopped_since(&mark), simplified) {
-            (Some(point), _) => {
-                return Ok(Err(SimplificationError::OpenPoint {
-                    points: point.into(),
-                    term: pattern.term.clone(),
-                }));
+            (Some(points), simplified) => {
+                let (Some(held), Ok(_)) = (held, simplified) else {
+                    return Ok(Err(SimplificationError::OpenPoint {
+                        points,
+                        term: pattern.term.clone(),
+                    }));
+                };
+                crate::open_point::withdraw_stops(mark);
+                *held = Some(points);
+                PatternSimplification {
+                    pattern: pattern.clone(),
+                    applied_rules: Vec::new(),
+                    effects: Vec::new(),
+                }
             }
             (None, Ok(simplified)) => simplified,
             (None, Err(error)) => return Ok(Err(error)),
@@ -5553,12 +5603,49 @@ pub(crate) fn simplify_result_pattern(
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
 ) -> Stoppable<Result<ResultPatternSimplification, SimplificationError>> {
+    simplify_result_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        observation,
+        observation_log,
+        observation_options,
+        None,
+    )
+}
+
+/// [`simplify_result_pattern`], holding a point its simplification stopped at without raising
+/// it where `held` is given ([`simplify_leaf_pattern_holding`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simplify_result_pattern_holding(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    max_iterations: usize,
+    solver: &dyn SmtSolver,
+    depth: u64,
+    trace: &mut impl Extend<TraceEntry>,
+    observation: Option<&mut ObservationHead>,
+    observation_log: &mut ObservationLog,
+    observation_options: Option<&ObservationOptions>,
+    held: Option<&mut Option<crate::open_point::OpenPoints>>,
+) -> Stoppable<Result<ResultPatternSimplification, SimplificationError>> {
     let before = pattern.clone();
     let PatternSimplification {
         pattern,
         applied_rules,
         effects: simplified_effects,
-    } = match simplify_leaf_pattern(definition, pattern, max_iterations, solver, depth, trace)? {
+    } = match simplify_leaf_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        held,
+    )? {
         Ok(simplified) => simplified,
         Err(error) => return Ok(Err(error)),
     };
@@ -6486,17 +6573,23 @@ fn joined_conditions(
             .into(),
     ));
     let rule = group[0].rule.clone();
+    // Each part was decided undefined and not shown empty before (`decide_undefined_step`
+    // polled its stops); this simplification only restates the leaf's instances, so a stop it
+    // meets is withdrawn (`open_point::describing`): the disjunction, simplified or not, holds
+    // of the same instances in every reading.
     let (simplified, _work) = crate::path_facts::collect_with_diagnostics(|| {
         crate::path_facts::observed_by(
             || rule,
             || {
-                simplify_predicates_with_solver(
-                    definition,
-                    &constraints,
-                    &[],
-                    SimplificationOptions::keep_partial(max_iterations),
-                    solver,
-                )
+                crate::open_point::describing(|| {
+                    simplify_predicates_with_solver(
+                        definition,
+                        &constraints,
+                        &[],
+                        SimplificationOptions::keep_partial(max_iterations),
+                        solver,
+                    )
+                })
             },
         )
     });

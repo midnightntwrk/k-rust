@@ -4266,6 +4266,25 @@ pub(crate) fn polled<T>(
     (value, point)
 }
 
+/// Run `work`, which only describes a path other work has already refuted (the obligation a
+/// `Trivial` leaf names, the conditions of its instances), and withdraw the stops it recorded.
+///
+/// The refutation was decided before `work` began, by a phase that polled its own stops (each
+/// raised there, or withdrawn because the refutation holds in every reading), so it rests on
+/// nothing `work` meets: only stops recorded since this mark are withdrawn, and one the deciding
+/// phase left stands. Inside `work` a stop takes no reading and is read as no information about
+/// the point (a fold left as written, a condition left undecided), so what it describes still
+/// holds in every reading, only less precisely: no step and no end depends on the point there.
+/// A caller must therefore run here only work whose value decides nothing the run goes on from
+/// (a8's ruling of 2026-12-01: a stop met only while describing an obligation on a refuted path
+/// is withdrawn, unless the refutation rests on the point).
+pub(crate) fn describing<T>(work: impl FnOnce() -> T) -> T {
+    let mark = stops();
+    let value = work();
+    withdraw_stops(mark);
+    value
+}
+
 /// The number of points work on this thread answered so far: a cache of evaluations compares
 /// it before and after a piece of work and keeps none whose work answered a point, since a
 /// replay would neither take its readings in the serving scope nor stop where that scope stops
@@ -5103,6 +5122,34 @@ mod tests {
         withdraw_stops(later);
         assert_eq!(
             stopped_since(&earlier),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
+        );
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
+        );
+    }
+
+    /// Work that only describes a refuted path withdraws the stops it met ([`describing`]):
+    /// none is left for the poll of a mark taken before it, nor in the scope, and its value is
+    /// given. A stop the deciding work met before it stays: the contrast is that stop, which the
+    /// same poll and the scope keep beside the withdrawn one.
+    #[test]
+    fn a_stop_met_only_while_describing_is_withdrawn_but_the_deciding_works_stays() {
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let before = stops();
+        let described = describing(|| answer(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, &[]));
+        assert_eq!(described, Answer::Open);
+        assert_eq!(stopped_since(&before), None);
+        assert_eq!(strict.opened(), None);
+
+        assert_eq!(
+            answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[]),
+            Answer::Open
+        );
+        let _ = describing(|| answer(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, &[]));
+        assert_eq!(
+            stopped_since(&before),
             Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
         );
         assert_eq!(
