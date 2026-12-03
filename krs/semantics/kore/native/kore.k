@@ -13021,7 +13021,7 @@ module KORE-NATIVE
   //     CTORPREM2), so the result is one whatever the order;
   //   - a settled no model (evNoModelAt(Ids)) beside any answer but a fork is that no model, and
   //     two settled no models give the union of their ids, whatever entries they name
-  //     (WORSEUNION2, k-rust-a8's ruling of 2026-12-05): each no-model derivation met is a reason
+  //     (WORSEUNION2, k-rust-a8's ruling of 2026-12-04): each no-model derivation met is a reason
   //     the text has no model under the readings Sg the run is under, and a ticket beside it says
   //     only that a construct is not read, which gives the theory no model it lacks. So a ticket
   //     never takes ids away, and the end is the no model with every id met, under Sg as recorded
@@ -13068,7 +13068,10 @@ module KORE-NATIVE
   // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
   // (WORSEEV): decided under every reading of every point, from the written sentences and settled
   // entries only. The entry being settled is not enough: the producer must read no decided default
-  // and no fact whose source may be one. kore.k's producers of evNoModelAt, by case:
+  // and no fact whose source may be one. Before WORSEUNION2 a no model not on the text alone ranked
+  // 4 and the ticket beside it stood ("the ticket stood" below); since WORSEUNION2 each ranks 6 and
+  // stands beside a ticket, and the cases below are the record alone. kore.k's producers of
+  // evNoModelAt, by case:
   //   - kk:t340-hook-eq-values (rule [t340-hook-eq-false-no-model], section 11): a written sentence
   //     about a BOOL hook or (HOOKEQ1) a total INT hook at its library signature, false of the hook's
   //     values at one valuation of its Bool variables, Int literals read by t405 [ruling.kore] (3)
@@ -13083,16 +13086,19 @@ module KORE-NATIVE
   //     injectivity-unless-equated, kk:t400-ctor-functional's one-value, among others), and the
   //     facts do not carry their source; the equations' value rests too on the walk's order
   //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
-  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
-  //     stands (rule [worseev-other-id-not-text]).
+  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: not on the
+  //     text alone (rule [worseev-other-id-not-text]; the ticket stood).
   //     The same id at a tie (rule [t836-apart-tie-no-model], section 6): the members' values
-  //     judged apart over the facts, as above: the ticket stands.
+  //     judged apart over the facts, as above: not on the text alone.
   //     The same id at an empty value (rules [t836-empty-tie-no-model] and
   //     [t836-empty-beside-written-one-value], section 6, emptyAt): read from the written one-value
-  //     sentences and the right sides' forms, but on the walk's order and numbers as above: the
-  //     ticket stands (rank 4).
+  //     sentences and the right sides' forms, but on the walk's order and numbers as above: not on
+  //     the text alone (rank 4 before WORSEUNION2).
   //   - kk:t210-eq-several-owise (rule [t210-owise-tie-no-model], section 6): two owise equations'
-  //     values judged apart over the facts, as t836's are: the ticket stands.
+  //     values judged apart over the facts, as t836's are: not on the text alone. These equation
+  //     forms are found only where the run applies the symbol: no check of wholeNoModel reads them
+  //     (WORSEUNION3; native/controls/c4820-worseunion2-ticket-then-nomodels meets them beside a
+  //     ticket in the run).
   //   - evOfEnd(noModelEndAt(Ids)) (classesAt, section 7): a fork whose every class ended in a
   //     settled no model, Ids the union of the classes' ids; each id is its own case.
   // A Set of ids rests on the text alone where one of its ids does (textAloneIds): that id's no

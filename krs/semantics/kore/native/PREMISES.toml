@@ -181,9 +181,12 @@ c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
 # WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
 # as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
+# Since WORSEUNION2 every settled no model dominates a ticket and no rule reads textAloneIds, so the
+# edit changes no result (equivalent by construction, MUTATIONS.toml).
 worseev-t12-text-alone-taken = ["commute", "defaults"]
-# WORSEUNION2: a settled no model ranked below a ticket unless on the text alone, so the order of
-# the walk decides which nomodel ids reach the end (main's rule before k-rust-a8's ruling of 2026-12-05).
+# WORSEUNION2: a settled no model ranked below a ticket unless on the text alone, so a ticket met in
+# the run takes the no models' ids and the order of the walk decides which reach the end (main's rule
+# before k-rust-a8's ruling of 2026-12-04; killed at c4820 and c4821, WORSEUNION3).
 worseunion2-text-rank-first = ["commute", "ends"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
