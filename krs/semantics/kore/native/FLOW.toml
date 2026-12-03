@@ -272,8 +272,8 @@ reason = "the written no-confusion and overload axiom make p(v) empty; whether p
 # Nor do T332FIX's c2136-t332fix-q-at-unnamed-int (a Q-pattern against inj(g()), section 5b's
 # conditioned end, strict) and c2137-t332fix-odd-rest-splits (c1940 without Pgm's no-junk sentence,
 # {done(1)}, t332-rest-taken's killer): both reach their ends, measured the same way (2026-11-30).
-# Since WHOLEINJ (2026-12-03) all four answer KK-WHOLETEXT-INJ-EQ-UNDECIDED, and their waivers are
-# under NONHOLD6 below (the ends stand; a recorded kill stands).
+# From WHOLEINJ (2026-12-03) all four answered KK-WHOLETEXT-INJ-EQ-UNDECIDED under NONHOLD6's waivers;
+# since T332OVL2 (rule wholeinj-ovl-consistent, NONHOLD6 below) they reach their ends again, unwaived.
 
 # KDRENAME2 (k-rust-a8's ruling of 2026-11-30: one construct, one ticket, named by what is missing):
 # c3620 and c3621 pin the form tickets of an unbound variable and a set variable in an equation, whose
