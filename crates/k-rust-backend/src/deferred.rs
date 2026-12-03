@@ -1489,6 +1489,58 @@ fn set_items_decision_in_scope(
     )
 }
 
+/// The definedness of a ground map or set without a rest, decided by its own row; `None` where
+/// it stays open (a variable anywhere in it, a rest, a pair of keys not shown apart).
+///
+/// A map without a rest is the concatenation of its one-entry maps, and `MAP.element` has a
+/// value at every key and value, so it is defined exactly where its keys are pairwise distinct
+/// and its keys and values are defined (kk:t36-map-concat [ruling.kore] (3), the row
+/// `DisjointMapKeys` of `builtin::HOST_HOOK_DOMAINS`); a set likewise where its elements are
+/// pairwise distinct and defined (kk:t35-set-concat-overlap, the row `DisjointSetOperands`),
+/// at the library's `SET.Set` sort, or at another whose element symbol has a value at every
+/// element (`SetSortKind::element_open_point`). The keys' and values' own definedness is not
+/// this decision's: the caller states them as their own atoms. Only the distinctness is decided
+/// here, by [`set_items_decision`] over the keys (elements): a repeated key that denotes at most
+/// one element refutes, pairwise apart keys establish, each pair through the apartness that
+/// reads the points it rests on (kk:t440-hookless-token-dv's sentence (a) for two hookless
+/// literals, kk:t396-ctor-attribute-alone for a constructor's clash or decomposition that only
+/// `constructor{}()` states), asked once the decision is settled. A ground collection's keys
+/// have no instance but themselves, so the decision holds of the term as it stands; a
+/// collection with a variable keeps its atom.
+pub(crate) fn ground_collection_defined(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<bool> {
+    if !term.attributes().variables.is_empty() {
+        return None;
+    }
+    let keys: Vec<Term> = match term.kind() {
+        TermKind::Map {
+            entries,
+            rest: None,
+            ..
+        } => entries.iter().map(|(key, _)| key.clone()).collect(),
+        TermKind::Set {
+            definition: set,
+            elements,
+            rest: None,
+        } => {
+            if !elements.is_empty() && set.set_kind.element_open_point().is_some() {
+                return None;
+            }
+            elements.iter().cloned().collect()
+        }
+        _ => return None,
+    };
+    match set_items_decision(definition, &keys)? {
+        DeferredDecision::Established => Some(true),
+        DeferredDecision::Refuted => Some(false),
+        DeferredDecision::Replaced(_) | DeferredDecision::Stepped(_) | DeferredDecision::Open => {
+            None
+        }
+    }
+}
+
 /// Whether `term` is ground and denotes at most one element, asking the readings that state it
 /// where it rests on them: a domain value of a hooked sort needs none; a hookless literal reads
 /// kk:t440-hookless-token-dv's sentence (b) (`hookless::decides`); a sort injection of such a
