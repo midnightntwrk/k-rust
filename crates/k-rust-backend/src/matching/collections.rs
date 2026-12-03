@@ -4413,7 +4413,7 @@ mod tests {
                     false,
                     false,
                     vec![],
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
                 ),
                 "{other:?}"
             );

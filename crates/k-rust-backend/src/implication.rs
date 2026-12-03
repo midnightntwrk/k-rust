@@ -3229,7 +3229,7 @@ mod tests {
             assert_ne!(check(&equated), Ok(ImplicationStatus::Invalid));
             assert_eq!(
                 scope.opened(),
-                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
             );
         }
 

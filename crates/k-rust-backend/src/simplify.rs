@@ -15501,7 +15501,7 @@ mod tests {
         let stops = {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let _ = predicate_truth(&equality);
-            scope.opened() == Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+            scope.opened() == Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
         };
         let scope = ReadingScope::enter(ReadingMode::Default);
         let truth = predicate_truth(&equality);

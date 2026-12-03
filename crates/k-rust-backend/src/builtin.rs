@@ -5682,7 +5682,7 @@ mod tests {
             (
                 None,
                 Vec::new(),
-                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
             )
         );
     }
@@ -8970,7 +8970,10 @@ mod tests {
                 let before = stops();
                 let _strict = ReadingScope::enter(ReadingMode::Strict);
                 assert_eq!(evaluate_equality(left, right, None), None);
-                assert_eq!(stopped_since(&before), Some(OpenPoint::KORE_ANYWHERE_APART));
+                assert_eq!(
+                    stopped_since(&before),
+                    Some(OpenPoint::KORE_ANYWHERE_APART.into())
+                );
             }
             // The contrasts, which differ from it only in what speaks of the pair: `wout`'s
             // normal form, outside the row's scope (t818 (7)), and the domain value `1` (t396

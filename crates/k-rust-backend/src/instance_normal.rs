@@ -1453,7 +1453,7 @@ mod tests {
         {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!normal(&productive, "wk{}(b{}())"));
-            assert_eq!(scope.opened(), Some(OpenPoint::KORE_ANYWHERE_APART));
+            assert_eq!(scope.opened(), Some(OpenPoint::KORE_ANYWHERE_APART.into()));
         }
         let withdrawn = nested_heads(true);
         let tainted = withdrawn.value_claims().tainted_symbols();
@@ -1526,7 +1526,7 @@ mod tests {
                     (true, None, Some(vec![CONGRUENCE_APART])),
                     (
                         false,
-                        Some(OpenPoint::KORE_ANYWHERE_APART),
+                        Some(OpenPoint::KORE_ANYWHERE_APART.into()),
                         Some(Vec::new()),
                     ),
                 )
@@ -1576,7 +1576,11 @@ mod tests {
             in_each_mode(&production, &value),
             [
                 (true, vec![CONGRUENCE_APART], None),
-                (false, Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART)),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::KORE_ANYWHERE_APART.into())
+                ),
             ]
         );
         let function = nested_heads_with(false, true, true);
@@ -1646,7 +1650,11 @@ mod tests {
             in_each_mode(&in_scope),
             [
                 (true, vec![CONGRUENCE_APART], None),
-                (false, Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART)),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::KORE_ANYWHERE_APART.into())
+                ),
             ]
         );
         for (right, side) in [

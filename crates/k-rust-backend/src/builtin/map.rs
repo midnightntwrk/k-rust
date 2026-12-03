@@ -2432,7 +2432,10 @@ mod tests {
         );
         let (_, readings, opened) = in_scope(ReadingMode::Strict, alone());
         assert_eq!(readings, []);
-        assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+        assert_eq!(
+            opened,
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
         for (silent_key, open_key) in [("1", "2"), ("2", "1")] {
             let beside = || {
                 difference(

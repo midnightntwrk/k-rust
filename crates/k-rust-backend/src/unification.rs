@@ -1009,7 +1009,7 @@ mod tests {
                 );
                 assert_eq!(
                     scope.opened(),
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
                 );
             }
             let scope = ReadingScope::enter(ReadingMode::Default);
@@ -1100,7 +1100,7 @@ mod tests {
             assert!(!solved(&result), "{result:?}");
             assert_eq!(
                 scope.opened(),
-                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
             );
         }
         {

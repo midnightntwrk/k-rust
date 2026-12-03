@@ -1703,7 +1703,7 @@ fn match_in_each_mode(
 ) -> [(
     MatchResult,
     Vec<crate::open_point::ParameterReading>,
-    Option<crate::open_point::OpenPoint>,
+    Option<crate::open_point::OpenPoints>,
 ); 2] {
     use crate::open_point::{ReadingMode, ReadingScope};
     [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
@@ -1797,7 +1797,7 @@ fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_term
                 );
                 assert_eq!(
                     strict_open,
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
                     "{shape}"
                 );
             }
@@ -1810,7 +1810,7 @@ fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_term
                 assert_eq!(default_read, asked(), "{shape}");
                 assert_eq!(
                     strict_open,
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
                     "{shape}"
                 );
             }
@@ -1882,7 +1882,7 @@ fn a_list_scan_refutes_a_way_binding_one_variable_twice_on_the_ground_of_the_two
                 (
                     false,
                     Vec::new(),
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
                 ),
             ),
             "unit" => (
@@ -1890,7 +1890,7 @@ fn a_list_scan_refutes_a_way_binding_one_variable_twice_on_the_ground_of_the_two
                 (
                     false,
                     Vec::new(),
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
                 ),
             ),
             _ => ((false, Vec::new(), None), (false, Vec::new(), None)),
@@ -1954,7 +1954,7 @@ fn an_element_apart_by_a_reading_from_one_member_and_by_the_attribute_from_anoth
             );
             assert_eq!(
                 strict_open,
-                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()),
                 "{name}"
             );
         } else {
@@ -1990,8 +1990,8 @@ fn an_element_apart_by_a_reading_from_one_member_and_by_the_attribute_from_anoth
 #[test]
 fn a_reading_pair_value_masks_no_route_resting_on_the_attribute() {
     use crate::open_point::{
-        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
-        WRITTEN_SIGN,
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints, ParameterReading, ReadingMode,
+        ReadingScope, WRITTEN_SIGN,
     };
     use crate::term::{DomainKind, Symbol};
     use k_rust_kore::names::BuiltinSort;
@@ -2003,8 +2003,8 @@ fn a_reading_pair_value_masks_no_route_resting_on_the_attribute() {
         Term::application(Arc::new(two), Vec::new(), vec![left, float(zero)])
     };
     let expected =
-        |name: &str, second: &str| -> [(bool, Vec<ParameterReading>, Option<OpenPoint>); 2] {
-            let stop = Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING);
+        |name: &str, second: &str| -> [(bool, Vec<ParameterReading>, Option<OpenPoints>); 2] {
+            let stop = Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into());
             match (name, second) {
                 ("free", _) | (_, "1.0") => [(true, Vec::new(), None), (true, Vec::new(), None)],
                 ("equated", _) => [
@@ -2017,7 +2017,11 @@ fn a_reading_pair_value_masks_no_route_resting_on_the_attribute() {
                 ],
                 _ => [
                     (true, vec![sign], None),
-                    (false, Vec::new(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN)),
+                    (
+                        false,
+                        Vec::new(),
+                        Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()),
+                    ),
                 ],
             }
         };
@@ -2176,7 +2180,7 @@ fn a_collection_apart_only_by_a_reading_masks_no_route_beside_it() {
                     (
                         false,
                         Vec::new(),
-                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
                     ),
                 ]
             } else {

@@ -3907,11 +3907,16 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     )? {
         // The check took no reading of a parameter a step depends on (strict mode, or an
         // undecided parameter): no verdict is the answer, so nothing is written.
-        k_rust_backend::open_point::RequestAnswer::Open(point) => {
-            return Err(format!(
-                "the implication check stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
-                parameter = point.parameter_name()
-            )
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            return Err(match points.single() {
+                Some(point) => format!(
+                    "the implication check stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+                    parameter = point.parameter_name()
+                ),
+                None => format!(
+                    "the implication check stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
+                ),
+            }
             .into());
         }
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {

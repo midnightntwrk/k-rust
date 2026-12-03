@@ -8180,7 +8180,7 @@ mod tests {
             // run stops at the pair's.
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!crate::definedness::terms_apart_read(None, &left, &right));
-            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN));
+            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()));
         }
     }
 

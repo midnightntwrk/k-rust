@@ -1003,7 +1003,7 @@ mod tests {
                 assert_ne!(predicate_truth(&equality), Truth::False, "{equality:?}");
                 assert_eq!(
                     scope.opened(),
-                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
                 );
             }
             let scope = ReadingScope::enter(ReadingMode::Default);
