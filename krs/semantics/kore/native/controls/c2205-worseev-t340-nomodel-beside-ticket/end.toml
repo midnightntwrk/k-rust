@@ -28,9 +28,13 @@ principle, WORSEEV): nomodel("kk:t340-hook-eq-values"), strict, no open point pa
 T465 no ticket stands beside it in kore.k's run, so this control no longer exercises that rank.)
 What this control shows. Before WORSEEV worseEv ranked every unsupported answer above every no model,
 and the two arguments' answers combined to the ticket: unsupported("KK-EQ-TOTAL-ATTR") (krust krun of
-kdreadctor's kore.k at 986c6a16e7 and answer.ts, WORSEEV). The rules [worseev-text-nomodel-rank] and
-[worseev-t340-text-alone] rank this no model above a ticket. The limit that stays is
-KK-NOMODEL-BESIDE-TICKET (native/TICKETS.toml; control c2206-worseev-t12-default-nomodel-beside-ticket).
+kdreadctor's kore.k at 986c6a16e7 and answer.ts, WORSEEV). From WORSEEV the rules
+[worseev-text-nomodel-rank] and [worseev-t340-text-alone] ranked this no model above a ticket, as
+on the text alone; since WORSEUNION2 (k-rust-a8's ruling of 2026-12-04) [worseev-text-nomodel-rank]
+ranks every settled no model above every ticket, whatever its ids rest on, and
+[worseev-t340-text-alone] decides no rank. Controls c4820-worseunion2-ticket-then-nomodels and
+c4821-worseunion2-nomodels-then-ticket meet a ticket beside settled no models in the run. The limit
+KK-NOMODEL-BESIDE-TICKET (native/TICKETS.toml) keeps only a no model by no settled id beside a ticket.
 '''
 
 [[end]]
