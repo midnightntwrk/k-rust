@@ -455,6 +455,7 @@ fn forced_collection_collisions_have_negative_shape_flags() {
         key_sort: Sort::simple("SortInt"),
         value_sort: Sort::simple("SortInt"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let set_definition = Arc::new(ListDefinition {
         symbols: symbols("Set"),
@@ -657,6 +658,7 @@ fn collection_definitions() -> (Arc<MapDefinition>, Arc<ListDefinition>, Arc<Lis
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         }),
         Arc::new(ListDefinition {
             symbols: symbols("Set"),
@@ -939,6 +941,7 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
         key_sort: Sort::simple("SortKItem"),
         value_sort: Sort::simple("SortKItem"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let (int, kitem, s) = (
         Sort::simple("SortInt"),

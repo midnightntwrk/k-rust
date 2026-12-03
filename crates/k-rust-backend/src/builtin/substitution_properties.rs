@@ -501,6 +501,7 @@ impl Signature {
                 key_sort: Sort::simple("SortExp"),
                 value_sort: Sort::simple("SortExp"),
                 map_sort: "SortMap".into(),
+                map_kind: crate::term::CollectionSortKind::Library,
             }),
             list: Arc::new(ListDefinition {
                 symbols: collection_symbols("list"),

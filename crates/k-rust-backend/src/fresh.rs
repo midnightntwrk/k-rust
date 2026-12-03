@@ -1620,6 +1620,7 @@ mod tests {
             key_sort: Sort::simple("SortS"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         Term::map(
             definition,
@@ -1826,6 +1827,7 @@ mod tests {
             key_sort: Sort::simple("SortS"),
             value_sort: Sort::simple("SortS"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         Pattern {
             term: Term::map(
@@ -2059,6 +2061,7 @@ mod tests {
             key_sort: Sort::simple("SortS"),
             value_sort: Sort::simple("SortS"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         type Wrap<'a> = &'a dyn Fn(&str, &str) -> Predicate;
         let wrappers: [(&str, Wrap<'_>); 10] = [
