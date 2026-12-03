@@ -141,9 +141,10 @@ pub(super) struct RpcService {
     /// definition is internalized once per session and warned about once
     /// (`backend::execution::value_claim_warnings`).
     warned: BTreeSet<usize>,
-    /// The refusal at the text of each definition (by address) an `execute` ran over, read once
-    /// per definition (`backend::execution::UndecidedText`, [`Self::undecided`]).
-    undecided: BTreeMap<usize, Option<k_rust::backend::execution::UndecidedText>>,
+    /// The answer of the text of each definition (by address) a request whose answer presumes a
+    /// model ran over, read once per definition (`backend::execution::TextAnswer`,
+    /// [`Self::text_answer`]).
+    text_answers: BTreeMap<usize, k_rust::backend::execution::TextAnswer>,
     /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
     /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
@@ -650,7 +651,7 @@ impl RpcService {
         Self {
             backend,
             warned: BTreeSet::new(),
-            undecided: BTreeMap::new(),
+            text_answers: BTreeMap::new(),
             reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
     }
@@ -678,26 +679,26 @@ impl RpcService {
         Ok(definition)
     }
 
-    /// The refusal at the text of `definition`, the definition of `module` [`Self::ensure_module`]
-    /// selected: the first sentence of the theory's own that could leave it no model, that krust
-    /// does not decide and whose form refuses (`Backend::undecided_sentences`), read the first
-    /// time an `execute` runs over the definition and kept for the session.
-    fn undecided(
+    /// The answer of the text of `definition`, the definition of `module` [`Self::ensure_module`]
+    /// selected, to a request whose answer presumes a model: "no model" by the sentences of the
+    /// theory's own krust decides false of every model, and the refusal at the first it does not
+    /// decide whose form refuses (`Backend::text_sentences`), read the first time such a request
+    /// runs over the definition and kept for the session.
+    fn text_answer(
         &mut self,
         module: Option<&str>,
         definition: &Arc<BackendDefinition>,
-    ) -> Result<Option<k_rust::backend::execution::UndecidedText>, RpcFault> {
+    ) -> Result<k_rust::backend::execution::TextAnswer, RpcFault> {
         let address = Arc::as_ptr(definition).addr();
-        if let Some(found) = self.undecided.get(&address) {
+        if let Some(found) = self.text_answers.get(&address) {
             return Ok(found.clone());
         }
-        let found = k_rust::backend::execution::UndecidedText::of(
-            &self
-                .backend
-                .undecided_sentences(module)
+        let found = k_rust::backend::execution::TextAnswer::of(
+            self.backend
+                .text_sentences(module)
                 .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
         );
-        self.undecided.insert(address, found.clone());
+        self.text_answers.insert(address, found.clone());
         Ok(found)
     }
 
@@ -885,7 +886,7 @@ impl RpcService {
         };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
-        let undecided = self.undecided(module.as_deref(), &selected)?;
+        let text = self.text_answer(module.as_deref(), &selected)?;
         let syntax = state.0;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
@@ -945,27 +946,25 @@ impl RpcService {
                 // naming the answer's ticket and each claim of its kind and its `term` the first
                 // of those claims' applications.
                 //
-                // A text that states a sentence of its own krust does not decide is refused at
-                // the text whatever the run reached (`execution::withheld`): only a decided "no
-                // model" stands before it, the text's answer under every reading of the
-                // sentence. Its `error` names the refusal's ticket and the sentence; no term is
-                // the refusal's.
-                if let Some(refusal) = k_rust::backend::execution::withheld(
-                    &result.contradicted_claims,
-                    undecided.as_ref(),
-                )
-                .filter(|withheld| withheld.is::<k_rust::backend::execution::UndecidedText>())
+                // A text that states a sentence of its own krust decides false of every model
+                // has no model whatever the run reached, and its `error` names the sentence and
+                // its entry beside any claim of the run that answers "no model". A text that
+                // states one krust does not decide is refused at the text whatever the run
+                // reached: only a decided "no model" stands before it, the answer under every
+                // reading of the sentence. Its `error` names the refusal's ticket and the
+                // sentence (`execution::withheld`). The `term` is the first application of the
+                // run's claims of the answer's kind; a sentence of the text has none.
+                if let Some(withheld) =
+                    k_rust::backend::execution::withheld(&result.contradicted_claims, &text)
                 {
-                    return Err(RpcFault::runtime(refusal.to_string(), None));
-                }
-                if let Some(no_model) =
-                    k_rust::backend::execution::NoModel::of(&result.contradicted_claims)
-                {
-                    let application = result
-                        .contradicted_claims
-                        .iter()
-                        .find(|claim| {
-                            k_rust::backend::execution::claim_answer(claim) == Some(no_model.answer)
+                    let application = withheld
+                        .downcast_ref::<k_rust::backend::execution::NoModel>()
+                        .filter(|no_model| !no_model.claims.is_empty())
+                        .and_then(|no_model| {
+                            result.contradicted_claims.iter().find(|claim| {
+                                k_rust::backend::execution::claim_answer(claim)
+                                    == Some(no_model.answer)
+                            })
                         })
                         .and_then(|claim| {
                             claim
@@ -973,7 +972,7 @@ impl RpcService {
                                 .map(|total| &total.application)
                                 .or_else(|| claim.ceil_equation().map(|ceil| &ceil.application))
                         });
-                    return Err(RpcFault::runtime(no_model.to_string(), application));
+                    return Err(RpcFault::runtime(withheld.to_string(), application));
                 }
                 // Stopping at branches follows one path. The only other leaves are pushed when a
                 // step on that path is taken, so the path's own leaf is the last one: the
@@ -1412,7 +1411,7 @@ impl RpcService {
         // Internalized with its builtin collections associated, the form the stack is sized
         // for; a fault locates its pattern in the state as received.
         let associated = selected.associated_collections(&syntax);
-        self.backend.with_solver_over(
+        let answer = self.backend.with_solver_over::<Value, RpcFault>(
             params.module.as_deref(),
             &[&associated],
             |definition, solver| {
@@ -1440,7 +1439,16 @@ impl RpcService {
                     ModelResult::Unknown(_) => Ok(json!({ "satisfiable": "Unknown" })),
                 }
             },
-        )
+        )?;
+        // A `Sat` answer claims a model of the text in which the predicate holds: the text's
+        // "no model" or its refusal withholds it (`execution::TextAnswer`), with the runtime
+        // error `execute` gives them. `Unsat` and `Unknown` presume no model.
+        if answer.get("satisfiable").and_then(Value::as_str) == Some("Sat") {
+            self.text_answer(params.module.as_deref(), &selected)?
+                .presuming_a_model()
+                .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+        }
+        Ok(answer)
     }
 
     fn implies(&mut self, params: ImpliesParams) -> Result<RpcValue, RpcFault> {
@@ -1459,7 +1467,9 @@ impl RpcService {
         // pattern there. Association rewrites no root these read, no variable and no sort.
         let associated_antecedent = selected.associated_collections(&antecedent);
         let associated_consequent = selected.associated_collections(&consequent);
-        self.backend.with_solver_over(
+        // Whether the verdict is `invalid`, which claims a countermodel.
+        let mut invalid = false;
+        let answer = self.backend.with_solver_over(
             params.module.as_deref(),
             &[&associated_antecedent, &associated_consequent],
             |definition, solver| {
@@ -1484,16 +1494,29 @@ impl RpcService {
                         &associated_consequent,
                         definition,
                         solver,
+                        &mut invalid,
                     )
                     .map(RpcValue::from)
                 })
             },
-        )
+        )?;
+        // An `invalid` verdict claims an instance of the antecedent outside the consequent in a
+        // model of the text: the text's "no model" or its refusal withholds it
+        // (`execution::TextAnswer`), with the runtime error `execute` gives them. A valid
+        // implication holds in every model, vacuously where there is none, and an indeterminate
+        // one claims nothing.
+        if invalid {
+            self.text_answer(params.module.as_deref(), &selected)?
+                .presuming_a_model()
+                .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+        }
+        Ok(answer)
     }
 }
 
 /// The `implies` answer of `antecedent` and `consequent` as received, read with their builtin
-/// collections associated (`associated_antecedent`, `associated_consequent`).
+/// collections associated (`associated_antecedent`, `associated_consequent`). `invalid` is set
+/// where the verdict is `invalid`.
 #[expect(
     clippy::needless_borrow,
     reason = "The body is the handler's, which owned the patterns; it borrows them as it did."
@@ -1509,6 +1532,7 @@ fn implies_admitted(
     associated_consequent: &KorePattern,
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     solver: &dyn k_rust_backend::smt::SmtSolver,
+    invalid: &mut bool,
 ) -> Result<Value, RpcFault> {
     {
         if let Err(request_error) =
@@ -1653,6 +1677,7 @@ fn implies_admitted(
             &consequent_existentials,
             solver,
         ))?;
+        *invalid = matches!(verdict, ImplicationVerdict::Invalid { .. });
         let vacuous_antecedent = matches!(verdict, ImplicationVerdict::VacuouslyValid);
         if vacuous_antecedent {
             return implication_result(&antecedent, &consequent, &result_sort, verdict);
@@ -4235,38 +4260,70 @@ endmodule
             .join(name);
         let text = std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
         let start = std::fs::read_to_string(directory.join("start.kore")).unwrap();
-        let mut service = RpcService::with_backend(
-            Backend::new(&text, name.to_uppercase(), BackendOptions::DEFAULT).unwrap(),
-        );
-        let state = encode_kore(&parse_pattern(&start).unwrap()).unwrap();
-        request(&mut service, 1, "execute", json!({ "state": state }))
+        whole_text_request(&text, &name.to_uppercase(), "execute", "state", &start)
     }
 
-    /// A sentence of the text's own that could leave it no model and that krust does not decide
-    /// (k-rust-a8's rule of 2026-12-02): `execute` gives no state beside it, since a theory with
-    /// no model has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)),
-    /// but the runtime error a refusal has, its `error` naming the ticket and the sentence, and
-    /// no `term`. One control of each refused form (c4053: a BOOL hook sentence false of the hook
-    /// that no rule applies; c1619: a LIST sentence of no law's form; c3573: a no-junk sentence
-    /// beside symbols written apart from every generator); the contrast c1841, whose sentence is
-    /// true of the hook, answers a state.
+    /// The `method` response for the request whose member `member` is `pattern`, over a server of
+    /// `text` whose default module is `module`.
+    fn whole_text_request(
+        text: &str,
+        module: &str,
+        method: &str,
+        member: &str,
+        pattern: &str,
+    ) -> Value {
+        let mut service = RpcService::with_backend(
+            Backend::new(text, module.to_owned(), BackendOptions::DEFAULT).unwrap(),
+        );
+        let pattern = encode_kore(&parse_pattern(pattern).unwrap()).unwrap();
+        request(&mut service, 1, method, json!({ member: pattern }))
+    }
+
+    /// c1840's text with only its sentence's right side changed from `B` to `h(B)`, `h` a
+    /// function at `B` the text declares with no sentence: or(B, true) = h(B) is false of the
+    /// hook only where `h(B)` is not true, which nothing states, so krust does not decide it
+    /// (`whole_text`'s hook-not-joined form), where c1840's sentence is decided false.
+    const UNDECIDED_HOOK_TEXT: &str = r#"[]
+module UNDECIDED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblh{}(SortB{}) : SortB{} [function{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (Lblh{}(VarB:SortB{}), \top{SortB{}}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []
+"#;
+
+    /// A sentence of the text's own that krust decides false of every model leaves the text no
+    /// model (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model
+    /// has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)): `execute`
+    /// gives no state but the runtime error a "no model" has, its `error` naming the ticket, the
+    /// sentence and its entry, and no `term`, which only a claim of the run has. One control of
+    /// each form decided false (c4053: a BOOL hook sentence false of the hook that no rule
+    /// applies; c1619: a LIST sentence of no law's form; c3573: a no-junk sentence beside symbols
+    /// written apart from every generator); the contrast c1841, whose sentence is true of the
+    /// hook, answers a state.
     #[test]
-    fn execute_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
-        use k_rust::direct_answer::tickets;
-        for (name, ticket, form) in [
+    fn execute_answers_no_model_at_a_whole_text_sentence_decided_false() {
+        for (name, entry, form) in [
             (
                 "c4053-audit4-t340-bool-eq-false-unapplied",
-                tickets::HOOK_SENTENCE,
+                "kk:t340-hook-eq-values",
                 "hook-not-joined",
             ),
             (
                 "c1619-hookeqc-t34-list-unit-false-kept",
-                tickets::COLLECTION_SENTENCE,
+                "kk:t340-hook-eq-values",
                 "collection-law",
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                tickets::NOJUNK_COUNT,
+                "kk:t192-sort-no-constructor",
                 "nojunk-apart",
             ),
         ] {
@@ -4275,9 +4332,11 @@ endmodule
             assert_eq!(response["error"]["code"], -32002, "{name}: {response:#}");
             let error = response["error"]["data"]["error"].as_str().unwrap();
             assert!(
-                error.starts_with("undecided text: ")
-                    && error.contains(ticket)
-                    && error.ends_with(&format!(" ({form})")),
+                error.starts_with("no model: ")
+                    && error.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                    && error.contains(&format!("({form}), false "))
+                    && error.contains(&format!("no model ({entry})"))
+                    && !error.contains("undecided text"),
                 "{name}: {error}"
             );
             assert!(
@@ -4290,6 +4349,82 @@ endmodule
             contrast["result"]["state"].is_object(),
             "c1841: {contrast:#}"
         );
+    }
+
+    /// A sentence of the text's own that could leave it no model and that krust does not decide
+    /// (k-rust-a8's rule of 2026-12-02): `execute` gives no state beside it, but the runtime
+    /// error a refusal has, its `error` naming the ticket and the sentence, and no `term`. The
+    /// text differs from c1840's, which answers "no model", only in the sentence not being
+    /// decided false ([`UNDECIDED_HOOK_TEXT`]).
+    #[test]
+    fn execute_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+        let response = whole_text_request(
+            UNDECIDED_HOOK_TEXT,
+            "UNDECIDED",
+            "execute",
+            "state",
+            "Lblgo{}()",
+        );
+        assert!(response.get("result").is_none(), "{response:#}");
+        assert_eq!(response["error"]["code"], -32002, "{response:#}");
+        let error = response["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("undecided text: ")
+                && error.contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+                && error.ends_with(" (hook-not-joined)"),
+            "{error}"
+        );
+        assert!(
+            response["error"]["data"].get("term").is_none(),
+            "{response:#}"
+        );
+        let decided = whole_text_execute("c1840-hookeqb-t340-bool-eq-false");
+        let error = decided["error"]["data"]["error"].as_str().unwrap();
+        assert!(error.starts_with("no model: "), "c1840: {error}");
+    }
+
+    /// `get-model`'s `Sat` claims a model of the text in which the predicate holds: over a text
+    /// with a sentence decided false it answers "no model", and over one with a sentence not
+    /// decided it refuses, each with the runtime error `execute` gives. The contrast c1841,
+    /// whose sentence is true of the hook, answers `Sat`. The predicate `go = go` holds.
+    #[test]
+    fn get_model_sat_answers_the_text_s_no_model_or_refusal() {
+        let predicate = r#"\equals{SortS{}, SortS{}}(Lblgo{}(), Lblgo{}())"#;
+        let text = |name: &str| {
+            let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../krs/semantics/kore/native/controls")
+                .join(name);
+            std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap()
+        };
+        let no_model = whole_text_request(
+            &text("c1840-hookeqb-t340-bool-eq-false"),
+            "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
+            "get-model",
+            "state",
+            predicate,
+        );
+        let error = no_model["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("no model: ") && error.contains("kk:t340-hook-eq-values"),
+            "{no_model:#}"
+        );
+        let refused = whole_text_request(
+            UNDECIDED_HOOK_TEXT,
+            "UNDECIDED",
+            "get-model",
+            "state",
+            predicate,
+        );
+        let error = refused["error"]["data"]["error"].as_str().unwrap();
+        assert!(error.starts_with("undecided text: "), "{refused:#}");
+        let contrast = whole_text_request(
+            &text("c1841-hookeqb-t193-bool-eq-true"),
+            "C1841-HOOKEQB-T193-BOOL-EQ-TRUE",
+            "get-model",
+            "state",
+            predicate,
+        );
+        assert_eq!(contrast["result"]["satisfiable"], "Sat", "{contrast:#}");
     }
 
     #[test]
