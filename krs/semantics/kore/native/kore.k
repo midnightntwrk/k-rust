@@ -12361,7 +12361,7 @@ module KORE-NATIVE
     => ipBind(M, `kore'ElemVar`(X, S), `kore'ElemVar`(V, S2))
     requires S ==K S2 andBool notBool domainSort(At, S, "BOOL.Bool")
   rule itePrem(At, Sy, Rho, P:KorePattern, M) => ipHb(hbPred(At, Sy, Rho, P), M) [owise]
-  rule ipBind(M, X:KorePattern, V:KorePattern) => ipOk(true, M [ X <- V ]) requires notBool X in_keys(M)
+  rule ipBind(M, X:KorePattern, V:KorePattern) => ipOk(true, M:Map [ X <- V ]) requires notBool X in_keys(M)
   rule ipBind(M, X:KorePattern, _) => ipOpen requires X in_keys(M)
   rule ipHb(hBool(B), M) => ipOk(B, M)
   rule ipHb(_, _) => ipOpen [owise]
