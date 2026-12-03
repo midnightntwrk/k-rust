@@ -70,6 +70,10 @@
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
 //!   is a generator's and no generator's ([`no_junk_false`]).
+//! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
+//!   instance of its left side, gives an application of such a symbol no value (entry
+//!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
+//!   instance ([`existence_sentences`], [`UndecidedForm::ExistenceNoValue`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -97,6 +101,10 @@ const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 /// sort denotes an element apart from every generator's: a disjunction denotes the union of its
 /// operands, and every carrier is nonempty (settled, its (1)-(3)).
 const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+
+/// The entry whose ruling an equation giving no value to an application of a symbol whose
+/// existence sentence is written leaves the text no model by (settled, form no-model).
+const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The open point a cell Set collection's idempotency sentence rests on
 /// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
@@ -168,6 +176,14 @@ pub enum UndecidedForm {
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
+    /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
+    /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
+    /// its right side may be undefined, or its `ensures` false, at an instance where it applies
+    /// (kk:t190-eq-ens-total). Found only where decided false ([`existence_sentences`]): an
+    /// equation of this form not decided is not yet found, since krust does not decide the
+    /// definedness of a right side, or the truth of an `ensures`, at every instance of a
+    /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
+    ExistenceNoValue,
 }
 
 impl UndecidedForm {
@@ -205,7 +221,8 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic
-            | Self::NoJunkUnlisted => false,
+            | Self::NoJunkUnlisted
+            | Self::ExistenceNoValue => false,
         }
     }
 
@@ -234,6 +251,9 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
+            // and it has no ticket of its own yet.
+            Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
         }
     }
 
@@ -253,6 +273,7 @@ impl UndecidedForm {
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
+            Self::ExistenceNoValue => "existence-no-value",
         }
     }
 }
@@ -369,6 +390,7 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
+        .chain(existence_sentences(loaded, &errata_declarations, &modules))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -681,6 +703,128 @@ fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<St
 
 /// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
 const HOOK_VARIABLES: usize = 6;
+
+/// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
+/// head's existence sentence is written and whose evaluation, at a ground instance of its left
+/// side, gives an application of a symbol whose existence sentence is written no value.
+///
+/// A written existence sentence `\exists Val. Val = f(V1, .., Vk)` states that `f` has exactly
+/// one element at every argument, and every model applies `f` at every element of its argument
+/// sorts (kk:t190-eq-ens-total [ruling] (2)-(3)). The equation is an axiom of the same text:
+/// where its right side has no value at an instance where it applies, or its `ensures` is false
+/// there, it states that the application denotes nothing (kk:t15-eq-ensures [ruling] (2)). No
+/// model satisfies both at that instance, and every model has the instance, so the text has no
+/// model at all, whichever program a run is given (kk:t190-eq-ens-total, settled, form
+/// no-model). The run decides the same at an application on its path; this decides it from the
+/// text alone.
+///
+/// The evaluation decides it: [`BackendDefinition::ground_total_refutations`] evaluates the
+/// instance in `Proof` mode with no reading, under no assumption, and reports the `total` claims
+/// it refutes at a ground input. Its record is the witness; the equation's applicability,
+/// priority and `requires` at the instance are the evaluator's, as at any application. Where the
+/// instances come from is only a search: each variable of the left side is valued at two
+/// literals of its sort's hook ([`hook_literals`]), every combination of at most
+/// [`HOOK_VARIABLES`] variables. An equation with a variable of another sort, or whose instances
+/// refute nothing, is not decided here. Only equations whose right side holds a partial symbol,
+/// or which carry an `ensures` or a right side that is no term, are evaluated: an equation whose
+/// right side is a term of total symbols with no `ensures` gives every instance a value.
+fn existence_sentences(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    // The axioms of the theory: those no erratum's ruling leaves out of it.
+    let theory: Vec<&Pattern> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. }
+                if errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some(pattern.as_ref())
+            }
+            _ => None,
+        })
+        .collect();
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut found = Vec::new();
+    for rule in loaded
+        .function_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+    {
+        if rule.ensures.is_empty()
+            && rule.computed_attributes.undefined_symbols.is_empty()
+            && matches!(rule.rhs, RuleRhs::Term(_))
+        {
+            continue;
+        }
+        let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+            continue;
+        };
+        if !exists(&symbol.name) {
+            continue;
+        }
+        let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
+        let mut valued = true;
+        for variable in rule.lhs.attributes().variables.iter() {
+            match hook_literals(loaded, &variable.sort) {
+                Some(literals) => variables.push((variable.clone(), literals)),
+                None => valued = false,
+            }
+        }
+        if !valued || variables.len() > HOOK_VARIABLES {
+            continue;
+        }
+        let witness = (0..1_u32 << variables.len()).find_map(|bits| {
+            let valuation: Substitution = variables
+                .iter()
+                .enumerate()
+                .map(|(index, (variable, literals))| {
+                    (
+                        variable.clone(),
+                        literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                    )
+                })
+                .collect();
+            let instance = substitute(&rule.lhs, &valuation);
+            if !evaluated.insert(instance.clone()) {
+                return None;
+            }
+            loaded
+                .ground_total_refutations(&instance)
+                .into_iter()
+                .find(|refuted| exists(refuted.symbol()))
+                .map(|refuted| {
+                    format!(
+                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                         sentence",
+                        print(&instance),
+                        print(&refuted.application),
+                        refuted.rule_id,
+                        refuted.symbol()
+                    )
+                })
+        });
+        if let Some(witness) = witness {
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::ExistenceNoValue,
+                    sentence: format!(
+                        "the equation {} at {}",
+                        rule.attributes.unique_id, symbol.name
+                    ),
+                },
+                Some((EXISTENCE_ENTRY, witness)),
+            ));
+        }
+    }
+    found
+}
 
 /// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves
 /// different values ([`APART_LITERALS`]): elements of the sort by its hook (kk:t405-hook-attribute

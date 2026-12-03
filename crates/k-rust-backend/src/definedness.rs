@@ -195,6 +195,63 @@ impl BackendDefinition {
         })
         .is_ok_and(|obligations| only_top(&obligations))
     }
+
+    /// The `total` claims that the evaluation of the ground `term` refutes at a ground input
+    /// ([`crate::path_facts::ContradictedClaim::ground`]), in the order found: each an
+    /// application of a symbol declared `total` (or `functional`) that the definition's own
+    /// equations or hooks give no value. Empty where `term` is not ground, where the evaluation
+    /// refutes none, or where it took a reading of KCore's parameters or met any other fact a
+    /// model may choose: the answer holds of every model, whatever a run's scope.
+    ///
+    /// The evaluation is the simplifier's, in `Proof` mode (only values that are consequences of
+    /// the definition), in a strict scope that takes no reading, under the load's poll budget,
+    /// and with the thread's notes set aside, so that it decides nothing in an enclosing run and
+    /// reads nothing of one. A record found before the budget ends is a refutation all the same:
+    /// it rests on no assumption.
+    #[must_use]
+    pub fn ground_total_refutations(&self, term: &Term) -> Vec<crate::simplify::ContradictedTotal> {
+        if !term.attributes().variables.is_empty() {
+            return Vec::new();
+        }
+        let ((), facts) = crate::path_facts::discarded(|| {
+            crate::path_facts::collect(|| {
+                crate::stop::detached(|| {
+                    crate::confluence::budgeted(|| {
+                        crate::open_point::reading_free(|| {
+                            crate::evaluation::with_evaluation(
+                                crate::evaluation::EvaluationMode::Proof,
+                                || {
+                                    let _ = crate::simplify::simplify(
+                                        self,
+                                        term,
+                                        crate::simplify::SimplificationOptions::default(),
+                                    );
+                                },
+                            );
+                        });
+                    });
+                });
+            })
+        });
+        let facts = facts.all();
+        // A value a model may choose, a reading or a hook left unevaluated makes the work rest on
+        // something besides the definition's sentences.
+        if facts.iter().any(|fact| {
+            !matches!(
+                fact,
+                crate::path_facts::PathFact::ContradictedClaim(claim) if claim.ground
+            )
+        }) {
+            return Vec::new();
+        }
+        facts
+            .iter()
+            .filter_map(|fact| match fact {
+                crate::path_facts::PathFact::ContradictedClaim(claim) => claim.total().cloned(),
+                _ => None,
+            })
+            .collect()
+    }
 }
 
 /// Whether every obligation is `\top`.
