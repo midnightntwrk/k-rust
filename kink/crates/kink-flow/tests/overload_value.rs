@@ -29,7 +29,7 @@ mod flow_support;
 use flow_support::copy_dir;
 use kink_flow::{
     FlowManifest, MutationList,
-    cli::{EXIT_YES, coverage},
+    cli::{EXIT_UNANSWERED, EXIT_YES, coverage},
     coverage::CoverageOptions,
     search::{RunOptions, run},
 };
@@ -56,6 +56,13 @@ fn fixture(test: &str) -> PathBuf {
 /// `kink-flow coverage` of `manifest`, its status checked.
 #[track_caller]
 fn classes(manifest: &Path) -> Value {
+    classes_exiting(manifest, EXIT_YES)
+}
+
+/// `kink-flow coverage` of `manifest`, exiting `expected` (`EXIT_UNANSWERED` where a program
+/// cannot be compared).
+#[track_caller]
+fn classes_exiting(manifest: &Path, expected: u8) -> Value {
     let (document, status) = coverage(
         manifest,
         &CoverageOptions {
@@ -64,7 +71,7 @@ fn classes(manifest: &Path) -> Value {
             ..CoverageOptions::default()
         },
     );
-    assert_eq!(status, EXIT_YES, "{document:#}");
+    assert_eq!(status, expected, "{document:#}");
     document
 }
 
@@ -239,7 +246,23 @@ mod kink_tier {
     /// equations (the design's Q3). Since KRUST-ANYWHERE-HEAD `_[_]` is a data head (`anywhere`,
     /// `value-production`, executable plain equations), and neither of its rules matches an
     /// application whose receiver is an `Id` (`Id` is not below `Val`), so `a[i]`, `m[1][2]` and
-    /// `m[2, 3]` are normal forms in every context and values: all eleven are comparable.
+    /// `m[2, 3]` are normal forms in every context and values: all eleven were comparable.
+    ///
+    /// Since INTEG8 (kk:t818 made sound where an equation side applies a function) `array` and
+    /// `matrix` are `unknown` again, each with paths that end at indeterminate leaves, and
+    /// `coverage` exits 3 for them. This is right as a sound stop, and kept as the expected
+    /// class: kk:t818 (7)'s form closure keeps no list length, so SIMPLE's
+    /// `V[N1,N2,Vs] => V[N1][N2,Vs] [anywhere]` makes a heating's `lvalue(_[_])` look compatible
+    /// with `lookup(_)`, and t818 (7) says that a pair separated only by length is not apart.
+    /// - `array`: a8's ruling of 2026-12-03 from e1's LOOKUPREAD; its first loop iteration has
+    ///   four indeterminate leaves (see `query.rs`, `a_pattern_holding_a_reducible_array_access_is_never_no`).
+    /// - `matrix`: e1's MATRIXLEAF, 2026-12-04, leaves at depths 50, 53, 55 and 58, halting on the
+    ///   heating `lvalue(_::Exp[HOLE::Exps])` (simple.md:1143) or the receiver heating.
+    ///
+    /// By meaning each should step: every instance has a `Val` receiver and a one-item `Int`
+    /// index, so the heating's requires is false. Whether t818 (7) becomes length-aware (or Q1's
+    /// requires test binds at constructor and list roots) is a8's Q29. A fix that lands moves both
+    /// back to `comparable` here, which is the expected move.
     ///
     /// A class here is a property of each program's end, so the clock decides no passing run
     /// (kink/README.md, "a kink-tier test whose expected outcome comes from a deterministic
@@ -250,7 +273,7 @@ mod kink_tier {
     /// 10 s (the tier sweep of 2026-11-30 failed here; its report was not kept).
     #[test]
     #[ignore = "kink"]
-    fn the_trial2_corpus_programs_are_comparable() {
+    fn the_trial2_corpus_programs_have_their_classes() {
         let dir = fixture("corpus");
         let manifest = dir.join("FLOW-corpus.toml");
         let mut flow: toml::Table = fs::read_to_string(&manifest).unwrap().parse().unwrap();
@@ -258,18 +281,18 @@ mod kink_tier {
         assert_eq!(budget["time_ms"].as_integer(), Some(10_000));
         budget.insert("time_ms".to_owned(), toml::Value::Integer(NO_CLOCK_MS));
         fs::write(&manifest, toml::to_string(&flow).unwrap()).unwrap();
-        let document = classes(&manifest);
+        let document = classes_exiting(&manifest, EXIT_UNANSWERED);
         let expected = [
             ("arith", "comparable"),
             ("cmp", "comparable"),
             ("loop", "comparable"),
-            ("array", "comparable"),
+            ("array", "unknown"),
             ("fact", "comparable"),
             ("strings", "comparable"),
             ("exc", "comparable"),
             ("threads", "comparable"),
             ("locks", "comparable"),
-            ("matrix", "comparable"),
+            ("matrix", "unknown"),
             ("higher", "comparable"),
         ];
         assert_eq!(
@@ -279,5 +302,18 @@ mod kink_tier {
                 .to_vec(),
             "{document:#}"
         );
+        // The unknowns are the indeterminate leaves above, not another stop (a clock, a bound or
+        // a refusal of the program).
+        for program in document["programs"].as_array().unwrap() {
+            if program["class"] == "unknown" {
+                let cause = program["cause"].as_str().unwrap();
+                assert!(
+                    cause.contains("a path did not end")
+                        && cause.contains("indeterminate at depth"),
+                    "{}: {cause}",
+                    program["id"]
+                );
+            }
+        }
     }
 }

@@ -353,7 +353,6 @@ pub(crate) fn run_session(
     let Some((spec, mut inputs)) = admitted else {
         return refused(&record, &census_mismatch);
     };
-    let mut inputs = inputs.session(&spec);
     say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::new(&spec, manifest) {
         Ok(runner) => runner,
@@ -362,6 +361,17 @@ pub(crate) fn run_session(
             return refused(&record, &census_mismatch);
         }
     };
+    // k-rust's whole-text answer about the definition the input backend loaded: asked once,
+    // before any program runs, so outside every run's clock and poll budget. A report only
+    // ([`crate::whole_text`]): it decides no row, verdict, record or key. A run on a selection
+    // (`--only`, `--program`, `--programs-from`), such as a confirm of one mutant on its expected
+    // killer, asks for no report of the definition, which costs minutes on a large text and is
+    // the corpus run's: such a document has no `definition_whole_text`.
+    let whole_text = (selection.is_none() && options.only.is_empty()).then(|| {
+        say(front.progress, Line::ReadingWholeText);
+        inputs.whole_text()
+    });
+    let mut inputs = inputs.session(&spec);
     // A stored result is never a timeout, so no cached row needs a re-run here: a
     // program whose baseline timed out was run live by this command's results update.
     let update = crate::results::update_results_with(
@@ -392,10 +402,15 @@ pub(crate) fn run_session(
         Err(reason) => (None, Some(reason)),
     };
     let ends = ends_store(manifest, &spec, &cache, tier1.as_ref());
-    let program_rows = crate::results::data_marked(
+    let mut program_rows = crate::results::data_marked(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
     );
+    // Each row says the definition has no model where k-rust decides a sentence false; the rows
+    // the results update stored and keyed are left as they are.
+    if let Some(whole_text) = &whole_text {
+        whole_text.mark_rows(&mut program_rows);
+    }
     // `--baselines-only`: the baseline phase above is the whole run. Nothing below it (the
     // tier-1 store, the candidates, the stop sets, the resolution of a list, the kill search)
     // is made, and the document holds the program rows, each with its expectation verdict, as
@@ -422,6 +437,7 @@ pub(crate) fn run_session(
                 observe: manifest.observe_value(),
                 projections: manifest.projections_value(),
                 programs: &manifest.programs,
+                whole_text: whole_text.as_ref(),
                 ..Accounting::NONE
             },
         );
@@ -1021,6 +1037,7 @@ pub(crate) fn run_session(
                         pending: &list.pending,
                         waivers: &manifest.mutation_waivers,
                         programs: &manifest.programs,
+                        whole_text: whole_text.as_ref(),
                     },
                 )));
                 match store.write_json(&report_path, &document) {
@@ -1084,6 +1101,7 @@ pub(crate) fn run_session(
             pending: &list.pending,
             waivers: &manifest.mutation_waivers,
             programs: &manifest.programs,
+            whole_text: whole_text.as_ref(),
         },
     ));
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
@@ -1831,8 +1849,10 @@ fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
 
 /// A row of a run on a selection of programs, restated as of the selection: a mutation no selected
 /// program kills is [`NOT_KILLED_ON_SELECTION`], never `survived`, in its own status and under
-/// each listed projection, since a program left out might kill it; an empty O, where no selected
-/// program is comparable, is not the corpus error `no-comparable-program` (the run made no
+/// each listed projection, since a program left out might kill it (an empty O whose selected
+/// waived programs kill nothing is such a `survived` row, reason [`NO_SELECTED_COUNTING_PROGRAM`],
+/// `Search::waived_alone`); an empty O with no waived program the phase judges either, where no
+/// selected program can kill, is not the corpus error `no-comparable-program` (the run made no
 /// baseline of a program left out, so it does not know whether the corpus has one) but such a
 /// row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
 /// `unknown` that rests on the mutant's runs of the selected programs (`executed` lists some) is
