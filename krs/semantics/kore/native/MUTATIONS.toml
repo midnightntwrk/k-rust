@@ -8020,11 +8020,9 @@ id = "multisort-h2-related"
 misunderstanding = "string2json's unnamed value (kk:t475-json-string-conversions (2), (4): one value, a term no sentence names) is taken to be re-chosen inside the restricted JSON carrier even where a sentence relates it to something else. Against k-rust-a8's H2 ruling (2026-12-04 00:xx): the re-choice is each model's own choice of element only where nothing relates it; a sentence applying string2json (a read equation j2s(X0) = s with X0 in s2j(s)) must hold of the re-chosen value, which the re-choice does not keep. The round-trip check the ruling asked for: t475 (3) states no round trip, kk:t834-json2string-object-non-entry states nothing of string2json, kk:t838-string2json-valid-text-grammar decides only which strings are written in valid JSON (the domain); scope t475 (7) (an extended JSON sort is set aside, s2jAside). So the only relation is a sentence of the text, which the row's guard (no item of the List applies string2json, wtUnapplied) refuses. The edit makes rule multisort-h2-string2json's guard true. A looser check. Expected killer native/controls/c4570-multisort-h2-related-nomodel (end nomodel {t405, t475, t798, t836, t838}): kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (measured at 8325915797), and a twin of c4570 without its two j2s equations answers d on the same def, so the guard is the one refusing test; the edit is expected to answer d, a value at a text with no model. RESULT, MULTISORT4 (2026-12-04): killed. The mutant's own kcompile (scratch commit d8120e1ba7, the edit alone over kdmultisort 9805988f08, desktop krust 48414cea98) answers c4570 done(d), a value where the end is nomodel {t405, t475, t798, t836, t838}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => wtUnappliedBy(s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
-                     andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
+  find = '''    => wtUnappliedBy(notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
                      D, All)'''
-  replace = '''    => s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
-       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+  replace = '''    => notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
        andBool (true orBool wtUnapplied(D, All))'''
 
 # GATEREAD (2026-12-03): the \dv equation naming a constant unread (kore.k section 6, dvNamedEq).
