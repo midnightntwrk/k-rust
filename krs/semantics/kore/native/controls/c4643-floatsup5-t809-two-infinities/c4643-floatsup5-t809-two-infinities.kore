@@ -1,0 +1,17 @@
+[]
+module C4643-FLOATSUP5-T809-TWO-INFINITIES
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // %Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1567)
+  hooked-symbol Lblrem{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.rem")]
+  // go steps to c of %Float at an infinite dividend and an infinite divisor
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrem{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("-Infinity")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

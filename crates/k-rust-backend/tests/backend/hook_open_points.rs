@@ -4565,6 +4565,53 @@ fn a_stop_at_float_thin_format_finite_data_names_the_application() {
     }
 }
 
+/// `BYTES.lengthMInt` and `LIST.sizeMInt` at `MInt{SortFoo}`, a sort naming no width, declared
+/// `function{}()` and `functional{}()` and not `total{}()`, so that whether each application has
+/// a value rests on `functional{}()` alone.
+const LENGTH_AT_NO_WIDTH: &str = r#"
+  sort SortFoo{} []
+  hooked-symbol lengthMIntFoo{}(SortBytes{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("BYTES.lengthMInt")]
+  hooked-symbol sizeMIntFoo{}(SortList{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("LIST.sizeMInt")]
+  symbol doneMFoo{}(SortMInt{SortFoo{}}) : SortC{} [constructor{}()]
+"#;
+
+/// A strict run's stop at functional-attribute-meaning raised inside an evaluator names the
+/// application, not the argument holding it: kk:t397-functional-attribute-alone's
+/// `functional-axiom` states that the application has one value, so what rests on the point is
+/// the value of `lengthMIntFoo("abc")` and of `sizeMIntFoo(ListItem(1) ListItem(2) ListItem(3))`,
+/// whose existence at a sort naming no width rests on that declaration alone. Neither argument,
+/// a `Bytes` or a `List` value, is at the point. The run starts at `doneMFoo(application)`, so
+/// the stop is the simplification's, which names a term.
+#[test]
+fn a_stop_at_functional_attribute_meaning_in_an_evaluator_names_the_application() {
+    let definition = definition(&format!("{SCALARS}\n{LENGTH_AT_NO_WIDTH}"));
+    for application in [
+        format!("lengthMIntFoo{{}}({})", bytes("abc")),
+        format!("sizeMIntFoo{{}}({})", list(&[1, 2, 3])),
+    ] {
+        let result = run(
+            &definition,
+            &format!("doneMFoo{{}}({application})"),
+            ReadingMode::Strict,
+        );
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: {:#?}", result.leaves);
+        };
+        let expected = internal_term(&definition, &application);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, term })
+                    if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING && *term == expected
+            ),
+            "{application}: {:#?}",
+            leaf.halt_reason
+        );
+    }
+}
+
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does

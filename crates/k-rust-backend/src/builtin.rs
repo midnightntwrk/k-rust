@@ -3848,6 +3848,9 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
         OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
+        // kk:t397-functional-attribute-alone's `functional-axiom` states the application's one
+        // value, so an evaluator's stop at its point names the application, not an argument.
+        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
         OpenPoint::FLOAT_INEXACT_CONVERSION,
         OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,

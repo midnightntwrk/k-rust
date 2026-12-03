@@ -27,11 +27,13 @@ final (kk:t06-final-configuration). In default mode the registry decides the poi
 {c(Infinityp24x8, -Infinityp24x8, 340282346638528859811704183484516925440.0p24x8)}, the [default_end]
 below.
 What kore.k answers today. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
-(main 232fd3663b), reading the above-range point as the registry's row rat2float-above-range, but
-kore.k's rule for the hook (fR2f) still answers the host ticket
-KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT in place of calling it, the waiver of this control in
-native/FLOW.toml, as at c1569. Once fR2f calls the host, this control tells the overflow threshold
-from MAX itself and from no value, and the infinity's sign.
+(main 232fd3663b), reading the above-range point as the registry's row rat2float-above-range. kore.k
+writes the two infinities past the threshold in K (FLOATSUP4, rule
+t537-above-range-overflow-to-infinity), and since FLOATSUP5 applies the hook inside the range (fR2f,
+rule t827-rat2float-nonzero-denominator), where MAX plus a quarter ulp lies: the control reaches its
+end (FLOATSUP5's head kdfloatsup5 4bda4c573e, desktop kcompile and krun with krust at main
+f9e2574b24, answer.ts --expect: equal), so it has no waiver. It tells the overflow threshold from MAX
+itself and from no value, and the infinity's sign.
 '''
 
 [[end]]

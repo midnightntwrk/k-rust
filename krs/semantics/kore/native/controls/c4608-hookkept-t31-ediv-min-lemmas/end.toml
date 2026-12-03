@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4608-hookkept-t31-ediv-min-lemmas (README.md,
+# "Controls"). Written by hand (lane HOOKKEPT3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. plTab's INT.ediv row and its two INT.min rows: domains.md:1442,
+# 1450 and 1451 beside go => done.
+module = "C4608-HOOKKEPT-T31-EDIV-MIN-LEMMAS"
+argument = '''
+The text: Bool hooked BOOL.Bool, Int hooked INT.Int; _-Int_, _divInt_, _modInt_, _>=Int_, _<Int_,
+_=/=Int_, _/Int_ and minInt hooked INT.sub, INT.ediv, INT.emod, INT.ge, INT.lt, INT.ne, INT.tdiv and
+INT.min at their hooks' signatures (kk:t405-hook-attribute [ruling.kore] (2)); constructors go and done
+at S with their one-value axioms and the apart axiom; the rewrite axiom go => done; and domains.md:1442,
+1450 and 1451 as kompile writes equations (kk:t11-eq-applies, kk:t15-eq-ensures): I1 divInt I2 equals
+(I1 -Int (I1 modInt I2)) /Int I2 under I2 =/=Int 0 = true; minInt(I1, I2) equals I1 under I1 <Int I2 =
+true, and I2 under I1 >=Int I2 = true. No name is read.
+Each sentence is an equation of a hooked symbol, beside the value the hook gives it
+(kk:t405-hook-attribute A); its one possible effect is no model where false (kk:t340-hook-eq-values).
+Each is true at every valuation. 1442: where I2 is not 0, I1 = q * I2 + r with q = I1 divInt I2 and
+r = I1 modInt I2 (kk:t31-int-division), so I1 - r = q * I2, whose truncated quotient by I2 is exactly q;
+at I2 = 0 the premise fails and the sentence states nothing. 1450, 1451: minInt is the lesser of two
+integers (kk:t715-int-min-max-abs (2)), I1 where I1 < I2 and I2 where I1 >= I2. So the text has models;
+go steps to done and to nothing else (kk:t02-step-successors), and done is final
+(kk:t06-final-configuration). The end: done alone, open on kk:t397-functional-attribute-alone and
+kk:t400-ctor-functional as in c4600 (T400-END), done under their decided defaults.
+What this control isolates. The end is a value only through the three plTab rows: Int's carrier is
+infinite, hbKeep's valuations decide none of these sentences (kore.k's plTab comment), and without any
+one row that sentence stays kept and the text answers KK-WHOLETEXT-HOOK-KEPT (a ticket, so no mutant is
+killed by value here).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lbldone{}()''']

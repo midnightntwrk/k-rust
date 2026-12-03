@@ -934,10 +934,21 @@ pub(super) fn signal(status: std::process::ExitStatus) -> Option<i32> {
     }
 }
 
-/// The last [`STDERR_QUOTED`] bytes of `bytes`, as text.
+/// `bytes` as text where it is at most twice [`STDERR_QUOTED`] bytes; else its first and its last
+/// [`STDERR_QUOTED`] bytes, and between them how many bytes are left out. Both ends are quoted
+/// because a failure names itself at either: a JVM or Scala exception writes its class first and
+/// its stack after it, and a process that logs as it goes writes its last word at the end.
 pub(super) fn quoted_end(bytes: &[u8]) -> String {
-    let start = bytes.len().saturating_sub(STDERR_QUOTED);
-    String::from_utf8_lossy(&bytes[start..]).into_owned()
+    if bytes.len() <= 2 * STDERR_QUOTED {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    let tail = bytes.len() - STDERR_QUOTED;
+    format!(
+        "{}\n[.. {} bytes left out ..]\n{}",
+        String::from_utf8_lossy(&bytes[..STDERR_QUOTED]),
+        tail - STDERR_QUOTED,
+        String::from_utf8_lossy(&bytes[tail..])
+    )
 }
 
 /// The executable a command's first word names: a path with a `/` relative to `directory`, the

@@ -25,9 +25,10 @@
 //!   it states two values of one application, and the text has no model. A pair the join left
 //!   at its budget ([`UndecidedForm::HookJoinBudget`]), or whose sides differ under a condition
 //!   neither refuted nor shown to hold ([`UndecidedForm::HookConditionOpen`]), is not shown either
-//!   way: measured, not refused (k-rust-a8's rulings of 2026-12-03). A simplification or ceil
-//!   equation at a hooked
-//!   symbol is paired by no check ([`UndecidedForm::HookNeverPaired`]).
+//!   way: no load refusal and never decided false, yet the equation is not shown to hold, so it
+//!   bears on every answer that presumes a model as the others do (k-rust-a8's rulings of
+//!   2026-12-03). A simplification or ceil equation at a hooked symbol is paired by no check
+//!   ([`UndecidedForm::HookNeverPaired`]).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
 //!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
@@ -113,21 +114,25 @@ pub enum UndecidedForm {
     /// where a sibling surely applies at every instance of an overlap, and refutes the overlap
     /// there (`confluence`, `Candidate::restricted_by`), as at c1994; an overlap where a sibling
     /// may apply at some instances only is still read against the written form, so an unjoined
-    /// pair of this form is measured, not refused, and never decided false.
+    /// pair of this form is never decided false. Its restricted sentence is not shown to hold
+    /// either, so it bears on the text's model and refuses ([`Self::refuses`]).
     HookNotJoinedRanked,
     /// An executable equation at an evaluated hook one of whose pairs with the hook's written
     /// meaning the join left at its step or case budget (`UnjoinedReason::JoinBudget`, the
     /// check's fixed limits). The budget ending shows nothing about the hook's values: the pair
-    /// is not shown, not shown apart, so this finding is measured, not refused (k-rust-a8's
-    /// ruling of 2026-12-03 on load findings). Another pair of the same equation is found on its
-    /// own, by its own reason.
+    /// is not shown, not shown apart, so this finding is no load refusal and is never decided
+    /// false (k-rust-a8's ruling of 2026-12-03 on load findings). Not shown to hold, the
+    /// equation bears on the text's model, so every answer that presumes one refuses
+    /// ([`Self::refuses`], a8's ruling of 2026-12-03, lane HOOKTICKET). Another pair of the same
+    /// equation is found on its own, by its own reason.
     HookJoinBudget,
     /// An executable equation at an evaluated hook one of whose pairs with the hook's written
     /// meaning reaches two sides that differ under a condition of the pair the check neither
     /// refutes nor shows to hold (`UnjoinedReason::ConditionOpen`). Where the condition holds at
     /// no instance the pair is no peak, and where it holds the sides may still be equal values:
-    /// the pair is not shown either way, so this finding is measured, not refused, and never
-    /// decided false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1).
+    /// the pair is not shown either way, so this finding is no load refusal and is never decided
+    /// false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1). Not shown to hold, the
+    /// equation bears on the text's model, as [`Self::HookJoinBudget`]'s does ([`Self::refuses`]).
     HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
@@ -166,22 +171,37 @@ pub enum UndecidedForm {
 }
 
 impl UndecidedForm {
-    /// Whether a run refuses where it finds a sentence of this form: the forms of the seven
-    /// controls a8's rule names (hook own sentences the check does not show true, collection
-    /// sentences of no law's form, a no-junk sentence beside a symbol written apart from its
-    /// generators). The others are found and measured, not refused (a8 decides their
-    /// application from the table).
+    /// Whether every answer that presumes a model refuses, naming [`Self::ticket`], where the text
+    /// holds a sentence of this form not decided false: the forms whose sentence bears on the
+    /// text's model. The refusal is per text and at every route (the library's answer, the CLI's
+    /// and the RPC's refusal), whatever the run applies, since the sentence bears on every model.
+    ///
+    /// An executable equation at an evaluated hook that the pair check does not show to agree
+    /// with the hook's written meaning is such a sentence, whatever kept the check from showing
+    /// it (two reducts apart, the join's budget, a condition left open, a rank below a sibling,
+    /// no meaning written): false of the hook at some valuation, it states two values of one
+    /// application there, and the text has no model (kk:t340-hook-eq-values [ruling] (6);
+    /// k-rust-a8's ruling of 2026-12-03, lane HOOKTICKET). So are a collection sentence of no
+    /// law's form and a no-junk sentence beside a symbol written apart from its generators.
+    ///
+    /// The others are found and measured, each for its own reason: a simplification or ceil
+    /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
+    /// 2026-12-02 (NMREFUSE, its (3)); a cell Set collection's idempotency sentence rests on an
+    /// open point ([`Self::rests_on`]), on which a strict run opens at the step that depends on
+    /// it; idempotency at a MAP or at a SET concatenation of another sort stays measured (a8's
+    /// corrected ruling of 2026-12-02); an algebraic sentence at a hooked symbol that is no
+    /// concatenation has no ruling yet.
     #[must_use]
     pub const fn refuses(self) -> bool {
         match self {
             Self::HookNotJoined
+            | Self::HookNotJoinedRanked
+            | Self::HookJoinBudget
+            | Self::HookConditionOpen
             | Self::HookUnmodelled
             | Self::CollectionLaw
             | Self::NoJunkApart => true,
-            Self::HookNotJoinedRanked
-            | Self::HookJoinBudget
-            | Self::HookConditionOpen
-            | Self::HookNeverPaired
+            Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic
@@ -465,9 +485,11 @@ fn has_attribute(attributes: &Attributes, key: &str) -> bool {
 /// below another of its symbol; `None` for a pair that is no hook's sentence.
 ///
 /// A budget's end shows nothing about the hook's values ([`UndecidedForm::HookJoinBudget`]):
-/// not a refusal (k-rust-a8's ruling of 2026-12-03 on load findings). Nor does a condition of
-/// the pair that the check neither refutes nor shows to hold ([`UndecidedForm::HookConditionOpen`],
-/// a8's ruling of 2026-12-03 on CLIREDS-3's question 1). A pair resting on a
+/// not a load refusal and never decided false (k-rust-a8's ruling of 2026-12-03 on load
+/// findings). Nor does a condition of the pair that the check neither refutes nor shows to hold
+/// ([`UndecidedForm::HookConditionOpen`], a8's ruling of 2026-12-03 on CLIREDS-3's question 1).
+/// Each still leaves the equation not shown to hold, so a run refuses at it as at any hook form
+/// ([`UndecidedForm::refuses`]). A pair resting on a
 /// reading the load does not take (`OpenLiteral`, `AxiomReading`) describes one equation and is
 /// paired with no hook meaning, so it never reaches this with `hooked`, and is no hook form. An
 /// uninhabited overlap is classed by why it does not join there.

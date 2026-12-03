@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c4581-njcount-world-list-commute-nomodel (README.md,
+# "Controls"; NJCOUNT, 2026-12-03): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c4503's text with its List constants k1 and k2 replaced by the
+# applications w(k1) and w(k2) of a world hook: the hook is applied by sentences other than its
+# one-value sentence, so NJCOUNT's admission must not fire.
+module = "C4581-NJCOUNT-WORLD-LIST-COMMUTE-NOMODEL"
+argument = '''
+The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
+sort List hooked LIST.List whose unit, element (at KItem) and concatenation are the hooked symbols
+unit, el and cat as kompile writes a List's (function{}(), functional{}(), total{}(), the hooks
+LIST.unit, LIST.element, LIST.concat); constants k1 and k2 of a plain sort K and b and c of a plain
+sort T, none carrying an attribute, each with its one-value axiom; the apart axiom \not(\and(b(),
+c())); w : K -> List with function{}() and hook{}("UNIFICATION.variables"), and its one-value axiom
+at an element variable, \exists{R}(Val:List, \equals{List, R}(Val, w(K0:K))), written; p : List -> T
+with function{}() and no hook, and its two equation axioms in kompile's form at cat(w(k1()),
+w(k2())) of b and at cat(w(k2()), w(k1())) of c, neither with a priority attribute; the no-junk
+sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S with
+constants go and d, go => d. The start is go.
+The theory has no model, under every reading. Every element of KItem is a's (a disjunction denotes
+the union of its disjuncts, an axiom holds where it denotes the whole carrier), and a's one-value
+axiom makes a one element e, so KItem's carrier is {e}. List's elements are the finite sequences of
+elements of KItem and cat their concatenation (kk:t34-collection-values [ruling.kore] (2), (3),
+settled): the sequences e^n. w's written one-value axiom makes w(k1()) and w(k2()) one sequence each,
+e^n and e^m, whatever kk:t789-unification-world-results's reading (an axiom that holds at every
+valuation is no reading's to narrow; under closure-none it contradicts the reading itself, a no model
+the same). So cat(w(k1()), w(k2())) and cat(w(k2()), w(k1())) both denote e^(n+m), and p's two
+equations of one number state p there to be b's set and c's set, which the apart axiom and the
+one-value axioms make two different sets: written facts that demand, at one application, a subset no
+subset is (kk:t836-written-facts-no-denotation, (a), a tie of apart values). The derivation uses t34
+and t836 and no reading of any entry. The end is nomodel {t34, t836}.
+Without the no-junk sentence the text has a model (KItem = {e, e'}, w(k1) = [e], w(k2) = [e'], p's
+two arguments two sequences) and the run's end is d: the no-junk sentence's one effect is the model's
+existence, a whole-text question, so a value end d is a wrong end.
+Why it is an NJCOUNT control. The whole-text check admits a world hook at a collection sort over S
+only where no sentence but its one-value sentence applies it (kore.k rule [njcount-kept-hook],
+wtOneValOnly): restricting KItem to a's image re-chooses w's values within the restricted Lists, which
+keeps a sentence only where that sentence does not mention w. Here p's equations mention w, so w stays
+an over-count of KItem and kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (it does not derive the no model).
+'''
+
+[[end]]
+nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]
