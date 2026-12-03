@@ -639,6 +639,28 @@ cites = "kk:t192-sort-no-constructor"
 ticket = "KK-EQ-OFF-FORM"
 reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (t192 (3)'s union; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
 
+# INJGUARD (k-rust-a8's ruling 1 of 2026-12-04: the site guard, a soundness stopgap; ticket flips
+# fixed forward, the whole-text check of ruling 2 deciding most back to values). A written equation
+# between constructor terms that applies at Q(Vs), where Q has a written no-confusion sentence (its
+# injectivity or a written apart pair naming Q), gives no value: kore.k answers KK-EQ-CTOR-NOCONF
+# (rule injguard-written-no-confusion-holds). `reaches` by krust 48414cea98 krun of kdinjguard
+# a6e39d25b0's kore.k at nice 19 on the desktop, read by answer.ts --expect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4512-injguard-ctor-eqs-injective-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04): k's written injectivity (:20) beside the written equations k(a) = c (:22) and k(b) = c (:23), a and b written apart (:17); the run reaches k(a), where :22 applies, and kore.k does not decide whether k's written sentences leave a model, so it answers the ticket, not :22's value. The end is nomodel(kk:t836-written-facts-no-denotation), clause (g); the ticket stands against it, no value answered. Before INJGUARD kore.k answered done({c}); the mutation injguard-written-no-confusion-ignored answers it again (its killer). Closed by a8's ruling 2's whole-text check, which decides no model here"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4520-injguard-ctor-eqs-injective-consistent/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CTOR-NOCONF"
+reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. Closed by a8's ruling 2's whole-text check, which decides this text consistent (the two equations' arguments apart and their right sides written apart) and returns {c}"
+
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
 # main f18493b5e6 already answers KK-EQ-OFF-FORM there (krust 48414cea98 krun at nice 19 on the

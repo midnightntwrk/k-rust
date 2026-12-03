@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4520-injguard-ctor-eqs-injective-consistent.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4520-injguard-ctor-eqs-injective-consistent.kore): the consistent
+#   shape of native/controls/c4512-injguard-ctor-eqs-injective-nomodel. One sort S; constants a, b, c, d, s
+#   and the unary k (:5-10), no symbol carrying an attribute, no overload axiom and no no-junk sentence.
+#   One-value sentences of a, b, c, d and s (:12-16) and of k at every argument (:17); a and b written apart
+#   (:19), c and d written apart (:20), s and c written apart (:21); k's written injectivity in kompile's
+#   \implies form (:23); the written equations k(a) = c (:25) and k(b) = d (:26), bare \equals axioms; one
+#   rewrite axiom r, s => k(a) (:28). The start is s.
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+#   2026-12-03). The theory has a model: S the natural numbers, k the successor, a = 0, c = 1, b = 2,
+#   d = 3, s = 4. Each constant and each k-term is one element (:12-17); a, b are apart, c, d are apart, s,
+#   c are apart (:19-21); the successor is one-to-one, so :23 holds; k(0) = 1 and k(2) = 3 (:25, :26). The
+#   pair of equations is separated: their arguments are apart and so are their right sides, as the
+#   injectivity asks (a8's ruling 2's consistent case).
+#   The end. s denotes one element (:16). An element has a successor only by a rewrite axiom
+#   (kk:t02-step-successors [ruling.kore] (1) and (2)); r applies at s and its successor is k(a)'s set,
+#   which :25 makes c's in every model (introduction-to-matching-logic.tex:880-885), one element (:14). r
+#   does not apply at c, which :21 states apart from s, and no other rewrite axiom is written, so c's
+#   element is final: the end is {c} in every model. No open point bears (no attribute is read: the
+#   injectivity and every one value are written).
+#   What kore.k answers. Since INJGUARD (k-rust-a8's ruling 1 of 2026-12-04) k has a written no-confusion
+#   sentence (:23), and kore.k does not decide whether k's written equations and its injectivity leave the
+#   text a model, so it does not give :25's value and answers the ticket KK-EQ-CTOR-NOCONF (rule
+#   [injguard-written-no-confusion-holds]): a value-to-ticket flip against this value end, under a FLOW
+#   waiver naming that ruling. The whole-text check of a8's ruling 2 decides this text consistent and
+#   returns the value. Before INJGUARD kore.k answered {c} here, as the mutation
+#   injguard-written-no-confusion-ignored does.
+
+[inputs]
+DEF = { "$file" = "c4520-injguard-ctor-eqs-injective-consistent.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4520-INJGUARD-CTOR-EQS-INJECTIVE-CONSISTENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
