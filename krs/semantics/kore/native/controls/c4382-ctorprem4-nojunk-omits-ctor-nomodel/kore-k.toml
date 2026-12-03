@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. One sort S; constants a and b and a symbol k from S to S, none carrying an attribute; a
+#   one-value axiom for a, for b and for every k-term k(X0); the apart axioms \not(\and(a, b)),
+#   \not(\and(k(X0), a)) and \not(\and(k(X0), b)); and n, \or{S}(a, b, \bottom{S}()), the no-junk form
+#   whose generators are a and b. No rewrite axiom is written. The start is k(b).
+#   The theory has no model. In a model, b's set is one element (its one-value axiom), so k(b)'s set is
+#   one element too (k's one-value axiom at that element). A disjunction denotes the union of what its
+#   disjuncts denote (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3),
+#   settled), and an axiom holds in a model only where it denotes the whole carrier, so by n every
+#   element of S is a's or b's, and so is k(b)'s. The apart axioms at k(X0) (an axiom with a free
+#   variable holds at every element) deny it: k(b)'s element is neither a's nor b's. So no model
+#   satisfies the text, by its written sentences alone and under every reading of every entry (the
+#   argument reads no attribute): the end is nomodel, the same entry as
+#   native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel's (a no-junk sentence whose generators
+#   cannot supply the elements the written apartness needs).
+#   How kore.k reads it (CTORPREM3's gate as k-rust-a8 ruled it on 2026-12-02: an unread sentence applying
+#   constructor k answers the ticket, other than a no-junk sentence that lists k as a disjunct; a no-junk
+#   sentence at k's sort that does not list k bears, forcing k(b) to a listed generator's value). n is a
+#   sentence no reader takes; it applies a and b, not k, so it is set aside at b (it lists b) and held at
+#   k(b) (rule [ctorprem4-nojunk-omits-ctor-bears]): kore.k does not decide whether k(b) can be a's or b's,
+#   and answers the ticket KK-EQ-OFF-FORM at k(b), which is not this end (FLOW.toml's waiver).
+#   What this control kills. The mutation ctorprem4-nojunk-omits-ctor-ignored (MUTATIONS.toml) leaves a
+#   no-junk sentence that does not list k out of k's gate: then no sentence no reader takes applies k
+#   or bears on it, and kore.k gives the bare value {k(b)}, a value where the text has no model.
+
+[inputs]
+DEF = { "$file" = "c4382-ctorprem4-nojunk-omits-ctor-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4382-CTORPREM4-NOJUNK-OMITS-CTOR-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
