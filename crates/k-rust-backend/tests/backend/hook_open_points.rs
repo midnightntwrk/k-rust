@@ -4495,16 +4495,21 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
 
 /// `minValueFloat(1, 1)`, the smallest positive finite value of `p1x1`, whose finite data are
 /// its two zeros (kk:t525-float-bounds-no-positive-datum): the open point
-/// float-min-value-off-domain, whose default `no-value` a default-mode run takes and records,
-/// leaving the application no value; a strict run stops there.
+/// float-min-value-off-domain, whose readings t525 (4) says under (3)'s `ieee-encoding` of row
+/// float-thin-format-finite-data (a8's ruling, 2026-12-03): a default-mode run takes and
+/// records both defaults, leaving the application no value; a strict run stops at the thin row
+/// first. Re-pinned (cause: that ruling): float-min-value-off-domain alone was read.
 #[test]
 fn min_value_float_at_p1x1_is_the_point_float_min_value_off_domain() {
-    assert_reads_beside(
+    assert_reads_with_beside(
         SCALARS,
         "doneF",
         &format!("minValueFloat{{}}({}, {})", int(1), int(1)),
-        OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
-        "no-value",
+        OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
+        vec![
+            ("float-thin-format-finite-data", "ieee-encoding"),
+            ("float-min-value-off-domain", "no-value"),
+        ],
         Pick::NoValue,
     );
 }

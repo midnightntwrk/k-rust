@@ -2375,10 +2375,13 @@ fn format_bound(
 /// sentence then describes a value no Float meets, which does not state that `minValueFloat`,
 /// not `total`, has no value there: the text is silent, the open point
 /// float-min-value-off-domain (point min-no-positive-datum, (4)). The reading `no-value` gives
-/// the application none, which a default-mode run takes and records and at which a strict run
-/// stops; `some-value` states a Float it does not name and `rest` names none, so both leave the
-/// application unevaluated (`super::absent_at_open_point`). Every other format the backend does
-/// not compute has a value, and its refusal names no row.
+/// the application none; `some-value` states a Float it does not name and `rest` names none, so
+/// both leave the application unevaluated. Those readings are said under (3)'s `ieee-encoding`
+/// of row float-thin-format-finite-data ([`thin_format_data`]), under whose `rest` the data of
+/// p1x1 are unstated and the application is left so too. So the answer rests on both rows (a8's
+/// ruling, 2026-12-03): a default-mode run takes and records each, a strict run stops at the
+/// first it lacks, the thin row before the other, and work in no scope withholds. Every other
+/// format the backend does not compute has a value, and its refusal names no row.
 fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let format = match read_format(&arguments[0], &arguments[1]) {
@@ -2391,11 +2394,21 @@ fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     } else if format.is_binary64() {
         KFloat::Binary64(f64::from_bits(1))
     } else if format == FloatFormat::of(1, 1) {
-        return super::absent_at_open_point(
-            crate::open_point::OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
-            crate::open_point::NO_VALUE,
-            &[],
+        // Both rows are read, the premise first: (4)'s readings are said under (3)'s
+        // `ieee-encoding`, so a strict run granted neither stops at the thin row.
+        let thin = thin_format_data();
+        let encoded = thin.1 == Some(crate::open_point::IEEE_ENCODING);
+        let off_domain = OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN;
+        let reading = crate::open_point::chosen_reading(off_domain, false);
+        return super::at_open_points(
+            thin.0,
+            &[thin, (off_domain, reading)],
             &arguments[0],
+            || {
+                (encoded && reading? == crate::open_point::NO_VALUE).then_some(
+                    super::Stated::Answer(BuiltinResult::Bottom(super::Undefinedness::Stated)),
+                )
+            },
         );
     } else {
         return Ok(format_bound(hook, &format, least_positive(&format)));
@@ -8980,9 +8993,14 @@ mod tests {
         }
     }
 
-    /// At `p1x1`, whose finite data are the two zeros, `minValueFloat` is the open point
-    /// float-min-value-off-domain: a strict run stops, and a default-mode run takes `no-value`,
-    /// records it, and gives no value. At every other positive pair it is refused at a format
+    /// At `p1x1`, whose finite data are the two zeros under (3)'s `ieee-encoding` of row
+    /// float-thin-format-finite-data, `minValueFloat` is the open point
+    /// float-min-value-off-domain, its readings said under that one (a8's ruling, 2026-12-03):
+    /// a default-mode run takes and records both rows and gives no value (`no-value`); a strict
+    /// run stops at the thin row, and, granted `ieee-encoding` alone, at
+    /// float-min-value-off-domain, the row it lacks; granted both, it gives no value. Re-pinned
+    /// (cause: that ruling): float-min-value-off-domain alone was read. At every other positive
+    /// pair it is refused at a format
     /// the backend does not compute, naming no row and taking no reading, since the text gives
     /// that format a value. `maxValueFloat(1, 1)` is a zero of `p1x1`, the value 0, the datum
     /// unnamed (kk:t525-float-bounds-no-positive-datum (5)), under (3)'s reading
@@ -8993,17 +9011,63 @@ mod tests {
     #[test]
     fn min_value_is_the_point_float_min_value_off_domain_at_p1x1_alone() {
         use crate::builtin::Undefinedness;
-        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
-            IEEE_ENCODING, NO_VALUE, OpenPoint, ParameterReading, ReadingMode,
+            IEEE_ENCODING, NO_VALUE, NamedReadings, OpenPoint, ParameterReading, ReadingMode,
+            ReadingScope,
         };
         const ROW: &str = "float-min-value-off-domain";
         let int = |value: i64| int_term(BigInt::from(value));
-        assert_reads(
+        let (thin, off_domain) = (
+            OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA,
             OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
-            NO_VALUE,
-            &BuiltinResult::Bottom(Undefinedness::Stated),
-            || evaluate("FLOAT.minValue", &[int(1), int(1)]),
+        );
+        let minimum = || evaluate("FLOAT.minValue", &[int(1), int(1)]);
+        let none = BuiltinResult::Bottom(Undefinedness::Stated);
+        let mut both = vec![
+            ParameterReading::of(thin, IEEE_ENCODING),
+            ParameterReading::of(off_domain, NO_VALUE),
+        ];
+        both.sort();
+        let sorted = |outcome: Result<(BuiltinResult, Vec<ParameterReading>), OpenPoint>| {
+            outcome.map(|(result, mut readings)| {
+                readings.sort();
+                (result, readings)
+            })
+        };
+        assert_eq!(
+            sorted(in_mode(ReadingMode::Default, minimum)),
+            Ok((none.clone(), both.clone())),
+            "minValueFloat(1, 1) default"
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, minimum),
+            Err(thin),
+            "minValueFloat(1, 1) strict"
+        );
+        let granted = |ids: &[&str]| {
+            let run = ReadingScope::enter_named(
+                ReadingMode::Strict,
+                NamedReadings::from_ids(ids).unwrap(),
+            );
+            let outcome = sorted(in_mode(ReadingMode::Strict, minimum));
+            drop(run);
+            outcome
+        };
+        let encoding =
+            "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding";
+        assert_eq!(
+            granted(&[encoding]),
+            Err(off_domain),
+            "minValueFloat(1, 1) granted ieee-encoding"
+        );
+        assert_eq!(
+            granted(&[
+                encoding,
+                "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value",
+            ]),
+            Ok((none, both)),
+            "minValueFloat(1, 1) granted both"
         );
         let detail = |hook: &str, precision: i64, exponent_bits: i64| {
             let arguments = [int(precision), int(exponent_bits)];
