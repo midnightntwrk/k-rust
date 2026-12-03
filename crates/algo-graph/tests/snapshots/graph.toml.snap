@@ -5277,7 +5277,7 @@ symbol = "Term::node_address"
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/smt.rs"
-symbol = "SmtPrelude::query"
+symbol = "SmtPrelude::query_naming"
 
 [[node.cost]]
 mode = "script cache hit"

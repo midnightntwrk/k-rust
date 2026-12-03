@@ -153,6 +153,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `constructors-unless-equated`). Its unset line is left out: no
                         // constructor of these pins' definitions heads an equation.
                         | "constructor_equated: false,"
+                        // `SymbolAttributes::equated_with_variable`, added later (kk:t396 (4)'s
+                        // variable side). Its unset line is left out: no constructor of these
+                        // pins' definitions stands against a variable in an equation.
+                        | "equated_with_variable: false,"
+                        // `SymbolAttributes::unit_law`, added later (kk:t396 (11) at kk:t100's
+                        // unit law). Its unset line is left out: no constructor of these pins'
+                        // definitions carries `unit{}()`.
+                        | "unit_law: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
@@ -185,6 +193,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // `SymbolAttributes::written_function`, added later (kk:t818's scope
+                        // keyed on the written `function{}()`): whether the declaration writes
+                        // `function{}()`, which differs from `declared_function` only where
+                        // `value-production{}()` masks it. No symbol of these pins' definitions
+                        // writes `value-production{}()`, so both values restate
+                        // `declared_function`, which the rendering shows; both lines are left out.
+                        | "written_function: false,"
+                        | "written_function: true,"
                         // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
                         // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
                         // are ends, asking the count their path owes, a strict run's point

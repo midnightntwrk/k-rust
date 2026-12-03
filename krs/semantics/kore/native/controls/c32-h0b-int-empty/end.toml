@@ -40,7 +40,11 @@ elements of N. The three cases, as at c30-h0-int-not-literal:
 No reading of t03 fixes a list (the single test, a8 2026-11-30), and t423 (7) rules that no other
 form holds, so the text determines no finals list: the end is undetermined, naming
 kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3). t405 settles the \dv at Int, so no open
-point of kk:t815-dv-outside-domain bears, and the end is strict. kore.k answers
+point of kk:t815-dv-outside-domain bears, and the end is strict. Not a held term, nor a conditioned
+list (a8's test of 2026-12-02): the list [c(plus(D, \dv{N}("35")))] denotes {c(35), c(36)} in both
+models of the two-element pair, whose finals are {c(35)} and {c(36)}, and no pattern without \next,
+\rewrites or \mu tells those models apart, so no list, conditioned or not, denotes the finals in
+both (t423 (7); c51-h2-int-hook-lit argues the same at tdiv). kore.k answers
 that end (rule t423-held-dv-undetermined, section 5a, L3COND). (Before L3COND it answered
 KK-WAVE0-L3-UNSTATED; before KDADDLIT kore.k answered the hook's own ticket here, KK-WAVE0-S2-ADD-LIT, now
 retired.)

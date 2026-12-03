@@ -14071,7 +14071,9 @@ endmodule []
 /// The defined `ok` value therefore cannot imply the different constructor `c(empty)`.
 /// The five constructors of `SortR` carry the no-confusion sentences (F2) kompile writes beside
 /// them, so `ok` against `c(empty)` and `c(v)` against `d(v)` are apart by written sentences
-/// and not by kk:t396-ctor-attribute-alone, which `kore-implies` takes no reading of.
+/// and not by kk:t396-ctor-attribute-alone: no reading of it is taken
+/// (`kore_implies_reads_constructors_unless_equated_without_written_no_confusion` checks the
+/// same implication without the sentences).
 #[test]
 fn kore_implies_does_not_refute_equal_bottom_collection_wrappers() {
     let (root, _) = fixture();
@@ -14168,6 +14170,85 @@ endmodule []"#,
             .iter()
             .all(|(_, status)| status == "unknown" || status == "invalid"),
         "raw collision implications must never be valid: {raw_results:?}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `\and(ok, \equals(cMap(v), dMap(v))) => cMap(.Map)` over a text without kompile's
+/// no-confusion sentences (F2): `cMap(v)` against `dMap(v)` (`v` a defined singleton map) and
+/// `ok` against `cMap(.Map)` are apart only by what `constructor{}()` states,
+/// kk:t396-ctor-attribute-alone (ruling a8). A default run takes `constructors-unless-equated`:
+/// the antecedent is empty, so the implication is `valid`, and the report lists the reading. A
+/// strict run stops at the row, writing no verdict.
+#[test]
+fn kore_implies_reads_constructors_unless_equated_without_written_no_confusion() {
+    let (root, _) = fixture();
+    let definition = root.join("definition.kore");
+    let antecedent = root.join("antecedent.kore");
+    let consequent = root.join("consequent.kore");
+    let report = root.join("readings.json");
+    fs::write(
+        &definition,
+        r#"[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+  sort SortR{} []
+  hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(mapUnit{}())]
+  symbol cMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol dMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol ok{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+endmodule []"#,
+    )
+    .unwrap();
+    fs::write(
+        &antecedent,
+        r#"\and{SortR{}}(ok{}(), \equals{SortR{}, SortR{}}(cMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))), dMap{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")))))"#,
+    )
+    .unwrap();
+    fs::write(&consequent, "cMap{}(mapUnit{}())").unwrap();
+    let implies = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .arg("kore-implies")
+            .arg(&definition)
+            .args(["--module", "MAIN", "--antecedent"])
+            .arg(&antecedent)
+            .arg("--consequent")
+            .arg(&consequent)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+
+    let strict = implies(&["--strict-readings"]);
+    let stderr = String::from_utf8_lossy(&strict.stderr);
+    assert!(!strict.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("open(constructor-attribute-meaning)"),
+        "{stderr}"
+    );
+    assert!(strict.stdout.is_empty());
+
+    let default = implies(&["--report-readings", report.to_str().unwrap()]);
+    assert!(
+        default.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default.stderr)
+    );
+    let result = serde_json::from_slice::<serde_json::Value>(&default.stdout).unwrap();
+    assert_eq!(result["status"], "valid", "{result:#}");
+    let readings =
+        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap()).unwrap();
+    assert!(
+        readings.as_array().unwrap().iter().any(|row| {
+            row["parameter"] == "constructor-attribute-meaning"
+                && row["reading"] == "constructors-unless-equated"
+        }),
+        "{readings:#}"
     );
     fs::remove_dir_all(root).unwrap();
 }
