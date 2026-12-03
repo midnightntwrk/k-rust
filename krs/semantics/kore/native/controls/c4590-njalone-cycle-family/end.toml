@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c4590-njalone-cycle-family (README.md,
+# "Controls"; NJALONE): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. Two no-junk sentences on a cycle (A's generator fa takes B,
+# B's generator gb takes A), each with a nullary base, beside S's, whose c takes A.
+module = "C4590-NJALONE-CYCLE-FAMILY"
+argument = '''
+The text. Plain sorts A, B and S; constructors na : A, fa(B) : A, nb : B, gb(A, B) : B, go : S and
+c(A) : S, each with the axioms kompile writes for a constructor (its one-value axiom, injectivity and
+no-confusion with the others of its sort); the no-junk sentences \or{A}(na, fa(X0), \bottom),
+\or{B}(nb, gb(X0, X1), \bottom) and \or{S}(go, c(X0), \bottom), each [constructor{}()]; and one rewrite
+axiom, go => c(fa(gb(na, nb))). The start is go.
+The theory has a model: the ground constructor terms at each sort, each constructor building its term
+(kk:t192-sort-no-constructor (1): every carrier non-empty, here na, nb and go). Every written sentence
+holds there: the one-value axioms (each term one element), injectivity and no-confusion (distinct
+terms), and each no-junk sentence (every ground term at A is na or fa of a term at B, and so at B and
+at S; a disjunction denotes the union of its disjuncts, kk:t745-propositional-connectives-quantifiers
+(3)(a)).
+The run. go's rule applies at go, and its right side is one element by the one-value axioms of c, fa,
+gb, na and nb (kk:t02-step-successors). No rule applies at a c-term: go's left side is apart from
+every c-term by the written no-confusion axiom. So c(fa(gb(na, nb))) is go's one successor and it is
+final (kk:t06-final-configuration), in every model of the text: the end is that one final.
+Why it is an NJALONE control. A's no-junk sentence is at B (gb takes A) and B's is at A (fa takes B):
+WTBASE2's depth-one exemption needs the other sentence to have no other unread sentence at its sort,
+which neither has, so before NJALONE the end was KK-WHOLETEXT-NOJUNK-ALONE. The family argument
+(rule wtfam-nojunk-alone-family) restricts A, B and S together to the least fixpoint of their
+generators, non-empty by the free bases na, nb and go.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblfa{}(Lblgb{}(Lblna{}(), Lblnb{}())))']

@@ -1553,6 +1553,14 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection ov
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c4591-njalone-apart-forall-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall, \\equals) is not monotone, so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive) and the no-junk sentence at T stays undecided; the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
