@@ -859,6 +859,18 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// matches through `equation_instances_counting` (EXISTLEAST's spine counts); `selector_checked`
 /// counts only the rows conditioned on the selector's own definedness (EXISTLEAST-2). The probes of
 /// these answers in this file (the class probe, the instance probes) answer as before.
+/// Re-recorded again 2026-12-04 at main 0aace56c07: `ground_defined`'s window by FNEQ (a function
+/// equation of the text is an axiom to the existence walk, not withheld); `apply_ceil_equation` by
+/// HOOKDOMAIN-2 item 4, which moves its exact-row branch into `exact_hook_domain` unchanged (the
+/// simplifier reads a known `\ceil` at that row as the same condition); `selector_checked` by
+/// CAPB1B (a row at the inverse's index conditioned on the selector's definedness that is not an
+/// instance of the inverse declines the selector). The probes answer as before.
+/// Then, over main 0403632c97: `ground_defined` again by TRACE8 (`equation_walk`, the same walk
+/// reporting what it applied) and DEFERDEF-2 step 2 (the existence check no longer skips a non-library
+/// set, since `ceil_term_node` now states its definedness: its element symbol's written one-value,
+/// else hook-carries or one opaque `\ceil`), `ceil_term_node` by that same step, `products_of` and
+/// `products_field` by CAPB23 (each field reads only the rows at its own instantiation; only
+/// declines were removed). The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1133,7 +1145,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "7e0c8a7cc2398a360feefe2886123b65581f09bf1be89281bf6e7f2d1a142c69"
+                "38d20a9b8c0cf3d8548fc5730cdbc6d23cfe3f7179502e12b30e27eebc88b2e2"
             ),
             (
                 "only_top",
@@ -1153,11 +1165,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "2de73d3f7c229808178c40a1afbef35745f64c4746df13608a558cbcbf85cea5"
+                "070ad9eca5192383dd41c07603a4dcd2ab04e5a3353128995195ed6c72a5ba96"
             ),
             (
                 "apply_ceil_equation",
-                "a60be84f3fe4aa4dbf8b8c02b48775ebf51ed51d401dcf71f6d8b16b1c1b11cc"
+                "3514abeecc7c36af430ecce53174f3663f41adc3293dd08d51410fe5245639cf"
             ),
             (
                 "value_production_ceil_equations",
@@ -1185,7 +1197,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "4125514b05c9bc33a458e0c6c82c0b8c241ddfb762c2ba6ad6907e591a3d543f"
+                "5cf99f0a91a827460865eeb4a4ed5ee2cf1529b4d066e70372651e7721f2f9fb"
             ),
             (
                 "map_lookup_domain",
@@ -1201,11 +1213,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "products_of",
-                "1ee21a33e8074b00bb2d99c320889ec2c54461afbe9e7818270162fafe9628a4"
+                "75ca5bfbd5e0f14667acc68c0e78c0dcd7342b9c6dacb7967230c801ea06ba5a"
             ),
             (
                 "products_field",
-                "200d31a89c6ee043848720636467c1874fed777389545a4bb3d6526126b6abc2"
+                "93ec70bd11d831a2d8f772fa38cf8fb31d958d16c4ce6462988767ce6dd19bca"
             ),
             (
                 "list_domain",

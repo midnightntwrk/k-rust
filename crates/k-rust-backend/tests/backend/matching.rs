@@ -2352,7 +2352,9 @@ fn a_set_holding_an_element_twice_matches_nothing() {
 fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let other = Arc::new(k_rust_backend::term::SetDefinition {
-        set_kind: k_rust_backend::term::SetSortKind::Other,
+        set_kind: k_rust_backend::term::SetSortKind::Other {
+            element_value_written: true,
+        },
         ..(*set_definition()).clone()
     });
     let element = domain_value(Sort::simple("SetElement"), "a");
@@ -2407,10 +2409,13 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     assert_eq!(scope.opened(), None);
 }
 
-/// A Set sort that is not the library's (`SetSortKind::Other`), with the library's symbols.
+/// A Set sort that is not the library's (`SetSortKind::Other`), with the library's symbols and
+/// an F1 sentence written for its element symbol.
 fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
     Arc::new(k_rust_backend::term::SetDefinition {
-        set_kind: k_rust_backend::term::SetSortKind::Other,
+        set_kind: k_rust_backend::term::SetSortKind::Other {
+            element_value_written: true,
+        },
         ..(*set_definition()).clone()
     })
 }
