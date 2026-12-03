@@ -999,6 +999,14 @@ impl BackendDefinition {
             return None;
         }
         let groups = applicable_groups(self.function_theory(), &term_index(application));
+        // Every equation at the head is a case of the split, whether or not the split is taken:
+        // each is offered (`crate::coverage::offer_all`); those a taken split uses are noted
+        // applied by `split_discharges`.
+        crate::coverage::offer_all(
+            crate::coverage::by_priority(&groups),
+            crate::coverage::every,
+            crate::simplify::scan::equation_probe(self, application),
+        );
         let mut cases = Vec::new();
         let mut higher: Vec<Arc<RewriteRule>> = Vec::new();
         let mut covered = false;
@@ -1346,7 +1354,7 @@ fn replace_subterm(term: &Term, from: &Term, to: &Term) -> Term {
             arguments,
         } => Term::application(
             symbol.clone(),
-            sort_arguments.clone(),
+            *sort_arguments,
             arguments
                 .iter()
                 .map(|argument| replace_subterm(argument, from, to))
