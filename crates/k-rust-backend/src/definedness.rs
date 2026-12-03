@@ -587,8 +587,9 @@ impl BackendDefinition {
 
     /// Whether the equation `rule` (a function's or an `anywhere` one) is shown to give every
     /// instance where it applies a value, in every model and under every reading but those the
-    /// caller's scope takes where the decision rests on one (only an instance of a ceil claim,
-    /// [`check_ceil_claim_instance`]; with no run's scope open, none is taken): its right side
+    /// caller's scope takes where the decision rests on one (an instance of a ceil claim,
+    /// [`check_ceil_claim_instance`], and kk:t397's `functional-axiom` at an application the walk
+    /// meets, [`functional_axiom_asked`]; with no run's scope open, none is taken): its right side
     /// is a term that denotes wherever its `requires` holds, and its `ensures` holds there.
     ///
     /// The right side denotes where each obligation its definedness walk states ([`ceil_term`])
@@ -622,10 +623,11 @@ impl BackendDefinition {
     ///
     /// The walk runs as the load's discharge does (detached, under the check's budget), and in
     /// `Proof` mode with no reading. It shows nothing where any step answered an open point, or
-    /// rested on a reading of the load (kk:t491's production value, or kk:t397's
-    /// functional-axiom, which is not taken here: it withholds, and the obligation stays; an
-    /// instance of a ceil claim whose set variables' one element rests on a reading is the one
-    /// exception, asked in the caller's scope after the walk, [`check_ceil_claim_instance`]), where
+    /// rested on a reading of the load (kk:t491's production value), except the readings the
+    /// decision asks in the caller's scope after the walk: an instance of a ceil claim whose set
+    /// variables' one element rests on a reading ([`check_ceil_claim_instance`]), and kk:t397's
+    /// `functional-axiom` at an application whose one value rests on `functional{}()` alone
+    /// ([`functional_axiom_asked`]), each taken provisionally inside the walk; nor where
     /// it met a budget or stack stop, or where it applied a ceil equation at a symbol that is not
     /// hooked: such an equation is a lemma about the equations' models, true in some and false in
     /// others, and a definedness it gives would rest on it. So with a simplification equation, a
@@ -786,6 +788,7 @@ impl BackendDefinition {
             reading: claims_reading,
             pending: claims_pending,
             answered: claims_answered,
+            functional_axiom,
         } = claims;
         if collect_outer {
             for instance in instances {
@@ -853,16 +856,22 @@ impl BackendDefinition {
                 break 'verdict Some(beyond);
             }
             // The instances of ceil claims whose admission rests on a reading (kk:t397's
-            // `functional-axiom`, kk:t400's `one-value`): asked here, in the caller's scope, the
-            // one step the decision depends on them ([`check_ceil_claim_instance`]).
+            // `functional-axiom`, kk:t400's `one-value`), and the walk's own definedness of an
+            // application whose one value rests on `functional{}()` alone (kk:t397): asked here,
+            // in the caller's scope, the one step the decision depends on them
+            // ([`check_ceil_claim_instance`], [`functional_axiom_asked`]).
             if !claims_pending.is_empty() {
-                let asked = claim_readings_asked(&claims_reading, claims_pending);
+                let asked = claim_readings_asked(&claims_reading, functional_axiom, claims_pending);
                 if !asked {
                     let named = if detail {
                         reported_apart(|| {
                             crate::open_point::read_apart(
                                 crate::open_point::ReadingMode::Default,
-                                || claim_instances_admitted(&claims_reading),
+                                || {
+                                    claim_instances_admitted(&claims_reading)
+                                        && (!functional_axiom
+                                            || crate::open_point::rests_on_functional_axiom())
+                                },
                             )
                             .1
                         })
@@ -3743,7 +3752,7 @@ pub(crate) fn apply_ceil_equation(
     // `\ceil` stays opaque, which holds in every reading (a strict run stops here too).
     if let TermKind::Application { symbol, .. } = term.kind()
         && symbol.attributes.one_value_rests_on_functional_axiom()
-        && crate::open_point::rests_on_functional_axiom()
+        && functional_axiom_asked()
     {
         return Some(Vec::new());
     }
@@ -3835,11 +3844,31 @@ fn implied_by_hook_domain(
 
 /// Whether the integer readers prove the term simplification `rule`, `L = R requires C` with no
 /// `ensures` and no open literal, valid at every instance: `C` implies `L = R`
-/// ([`BackendDefinition::simplification_proved`]).
+/// ([`BackendDefinition::simplification_proved`]). Every variable of the rule must be an element
+/// variable: the readers read each operand as one integer, which an element variable denotes,
+/// and a set variable may denote none or several. Over set variables `X -Int X = 0` is false:
+/// `\bottom` where `X` is the empty set, and not `0` where it is two integers. Such a rule is
+/// not proved (its instances, each set variable bound to one element, are not read here).
 fn integer_identity_proved(definition: &BackendDefinition, rule: &RewriteRule) -> bool {
     let RuleRhs::Term(rhs) = &rule.rhs else {
         return false;
     };
+    let elements = |variables: &crate::term::Variables| {
+        variables
+            .iter()
+            .all(|variable| variable.kind == VariableKind::Element)
+    };
+    if !elements(&rule.lhs.attributes().variables)
+        || !elements(&rhs.attributes().variables)
+        || rule.requires.iter().any(|required| {
+            required
+                .free_variables()
+                .iter()
+                .any(|variable| variable.kind != VariableKind::Element)
+        })
+    {
+        return false;
+    }
     if !rule.computed_attributes.open_literals.is_empty()
         || rule
             .ensures
@@ -3859,7 +3888,7 @@ fn integer_identity_proved(definition: &BackendDefinition, rule: &RewriteRule) -
 
 /// Whether the predicate simplification `rule` is `{K1 ==K K2 #Equals true} = {K1 #Equals K2}`
 /// (either side of each equality in either order) with no `requires`, `K1` and `K2` element
-/// variables and `==K` the `KEQUAL.eq` hook: valid by kk:t32-keq-ite
+/// variables and `==K` the `KEQUAL.eq` hook at `(SortK, SortK) : Bool`: valid by kk:t32-keq-ite
 /// ([`BackendDefinition::simplification_proved`]).
 fn k_equality_reflection_proved(
     definition: &BackendDefinition,
@@ -3893,7 +3922,15 @@ fn k_equality_reflection_proved(
         return false;
     };
     let element = |term: &Term| matches!(term.kind(), TermKind::Variable(variable) if variable.kind == VariableKind::Element);
-    if symbol.attributes.hook.as_deref() != Some("KEQUAL.eq") || !element(first) || !element(second)
+    // The hook string alone does not fix the sorts: kk:t32 speaks of `KEQUAL.eq` at
+    // `(K, K) : Bool`, so the symbol must be declared at that signature (as `host_hook_row` reads
+    // a row's), and a symbol hooked `KEQUAL.eq` at other sorts is not the equality it states.
+    let k = Sort::simple("SortK");
+    if symbol.attributes.hook.as_deref() != Some("KEQUAL.eq")
+        || symbol.argument_sorts.as_slice() != [k, k]
+        || !crate::builtin::HostSort::Bool.declares(definition, &symbol.result_sort)
+        || !element(first)
+        || !element(second)
     {
         return false;
     }
@@ -4145,6 +4182,9 @@ struct ClaimCollection {
     /// How many points the checks answered, provisionally, inside the walk: answered in the
     /// caller's scope instead, they are not the walk's.
     answered: u64,
+    /// Whether the walk's own definedness of an application took kk:t397's `functional-axiom`
+    /// provisionally ([`functional_axiom_asked`]); its point is among `pending`.
+    functional_axiom: bool,
 }
 
 impl ClaimCollection {
@@ -4154,8 +4194,41 @@ impl ClaimCollection {
             reading: Vec::new(),
             pending: crate::open_point::PendingReads::none(),
             answered: 0,
+            functional_axiom: false,
         }
     }
+}
+
+/// Whether the definedness of an application of a symbol whose one value rests on
+/// `functional{}()` alone is that one value: kk:t397-functional-attribute-alone's
+/// `functional-axiom`, asked where it is used ([`apply_ceil_equation`]). Outside a definedness
+/// decision's walk it is asked in the innermost scope (`open_point::rests_on_functional_axiom`).
+/// Inside one the walk takes no reading itself (`open_point::reading_free`), and a reading it
+/// withheld would leave the obligation owed in every mode; so the ask runs provisionally, as a
+/// claim instance's admission does ([`check_ceil_claim_instance`]), and the decision asks the
+/// point in its caller's scope where it gives a value on it ([`claim_readings_asked`]): a
+/// default-mode run takes and records the reading, a strict run stops there, and work no run
+/// answers with withholds. The provisional answer is not the walk's.
+fn functional_axiom_asked() -> bool {
+    if !CLAIM_INSTANCES.with_borrow(Option::is_some) {
+        return crate::open_point::rests_on_functional_axiom();
+    }
+    let before = crate::open_point::answered();
+    let (taken, pending) =
+        crate::open_point::provisionally(crate::open_point::rests_on_functional_axiom);
+    let spent = crate::open_point::answered().wrapping_sub(before);
+    CLAIM_INSTANCES.with_borrow_mut(|sink| {
+        // Not taken, the walk met the point and withheld it, as before: its answer, which no
+        // later ask takes back.
+        if let Some(sink) = sink
+            && taken
+        {
+            sink.answered = sink.answered.wrapping_add(spent);
+            sink.functional_axiom = true;
+            sink.pending.absorb(pending);
+        }
+    });
+    taken
 }
 
 thread_local! {
@@ -4229,12 +4302,17 @@ impl ClaimInstanceCheck {
 /// runs in a withholding scope. A default-mode run takes each and records it; elsewhere each
 /// instance is checked again in the caller's scope, which asks each point as it meets it: a
 /// strict run stops at the first (`open(<parameter>)`), and work no run answers with withholds.
-/// `true` exactly where every instance is admitted there.
+/// Where the walk's own definedness took kk:t397's `functional-axiom` provisionally
+/// (`functional_axiom`, [`functional_axiom_asked`]), it is asked there likewise. `true` exactly
+/// where every instance is admitted there and the walk's own reading is taken.
 fn claim_readings_asked(
     reading: &[CeilClaimInstance],
+    functional_axiom: bool,
     pending: crate::open_point::PendingReads,
 ) -> bool {
-    pending.record() || claim_instances_admitted(reading)
+    pending.record()
+        || (claim_instances_admitted(reading)
+            && (!functional_axiom || crate::open_point::rests_on_functional_axiom()))
 }
 
 /// Whether each instance in `instances` binds each set variable to a term of at most one
@@ -8077,27 +8155,34 @@ mod tests {
     /// proved by the integer readers (kk:t398 (3), kk:t193); `A -Int I = A +Int I`, false at
     /// `I = 1`, is not, and stays withheld as the claim. `{K1 ==K K2 #Equals true} = {K1 #Equals
     /// K2}` over element variables is proved by `==K`'s meaning (kk:t32); the same sentence over
-    /// set variables, false at two equal two-element sets, is not.
+    /// set variables, false at two equal two-element sets, is not, nor is it through a symbol
+    /// hooked `KEQUAL.eq` at `(SortFoo, SortFoo)`, which is not the equality kk:t32 speaks of.
+    /// The integer identity over set variables is not proved either (`@A -Int @A` has no value
+    /// at the empty set).
     #[test]
     fn a_simplification_claim_passes_where_a_decider_proves_it() {
         let zero = r#"\dv{SortInt{}}("0")"#;
-        let term_claim = |id: &str, rhs: &str| {
+        // `A -Int I = rhs`, with `A` and `I` the variables `a` and `i`.
+        let term_claim_at = |id: &str, a: &str, i: &str, rhs: &str| {
             format!(
                 r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortInt{{}}, R}}(
-                    subInt{{}}(VarA:SortInt{{}}, VarI:SortInt{{}}),
+                    subInt{{}}({a}:SortInt{{}}, {i}:SortInt{{}}),
                     \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
                 [UNIQUE'Unds'ID{{}}("{id}"), simplification{{}}()]"#
             )
         };
-        let k_claim = |id: &str, k1: &str, k2: &str| {
+        let term_claim = |id: &str, rhs: &str| term_claim_at(id, "VarA", "VarI", rhs);
+        // `{K1 ==K K2 #Equals true} = {K1 #Equals K2}` through the symbol `eq` at `sort`.
+        let k_claim_at = |id: &str, eq: &str, sort: &str, k1: &str, k2: &str| {
             format!(
                 r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
-                    \equals{{SortBool{{}}, Q0}}(eqK{{}}({k1}:SortK{{}}, {k2}:SortK{{}}),
+                    \equals{{SortBool{{}}, Q0}}({eq}{{}}({k1}:{sort}{{}}, {k2}:{sort}{{}}),
                         \dv{{SortBool{{}}}}("true")),
-                    \and{{Q0}}(\equals{{SortK{{}}, Q0}}({k1}:SortK{{}}, {k2}:SortK{{}}), \top{{Q0}}())))
+                    \and{{Q0}}(\equals{{{sort}{{}}, Q0}}({k1}:{sort}{{}}, {k2}:{sort}{{}}), \top{{Q0}}())))
                 [UNIQUE'Unds'ID{{}}("{id}"), simplification{{}}()]"#
             )
         };
+        let k_claim = |id: &str, k1: &str, k2: &str| k_claim_at(id, "eqK", "SortK", k1, k2);
         let extra = [
             r#"hooked-symbol subInt{}(SortInt{}, SortInt{}) : SortInt{}
                     [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
@@ -8105,15 +8190,25 @@ mod tests {
                     [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
                 sort SortK{} []
                 hooked-symbol eqK{}(SortK{}, SortK{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("KEQUAL.eq"), smt-hook{}("=")]
+                sort SortFoo{} []
+                hooked-symbol eqFoo{}(SortFoo{}, SortFoo{}) : SortBool{}
                     [function{}(), total{}(), hook{}("KEQUAL.eq"), smt-hook{}("=")]"#
                 .to_owned(),
             term_claim(
                 "sub-add",
                 &format!("addInt{{}}(VarA:SortInt{{}}, subInt{{}}({zero}, VarI:SortInt{{}}))"),
             ),
+            term_claim_at(
+                "sub-add-sets",
+                "@VarA",
+                "@VarI",
+                &format!("addInt{{}}(@VarA:SortInt{{}}, subInt{{}}({zero}, @VarI:SortInt{{}}))"),
+            ),
             term_claim("sub-add-false", "addInt{}(VarA:SortInt{}, VarI:SortInt{})"),
             k_claim("keq-elements", "VarK1", "VarK2"),
             k_claim("keq-sets", "@VarK1", "@VarK2"),
+            k_claim_at("keq-foo", "eqFoo", "SortFoo", "VarK1", "VarK2"),
             sorted_equation(
                 "ra",
                 "SortInt",
@@ -8129,12 +8224,18 @@ mod tests {
             BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads");
         let integers = Some("kk:t398-hooked-algebraic-attribute (3), kk:t193-hook-eq-user");
         assert_eq!(definition.simplification_proved("sub-add"), integers);
+        // The same identity over set variables is not read: an operand may denote no integer or
+        // several.
+        assert_eq!(definition.simplification_proved("sub-add-sets"), None);
         assert_eq!(definition.simplification_proved("sub-add-false"), None);
         assert_eq!(
             definition.simplification_proved("keq-elements"),
             Some("kk:t32-keq-ite")
         );
         assert_eq!(definition.simplification_proved("keq-sets"), None);
+        // `KEQUAL.eq` declared at `(SortFoo, SortFoo)`, not `(SortK, SortK)`: the same sentence
+        // over element variables is declined.
+        assert_eq!(definition.simplification_proved("keq-foo"), None);
         // A claim by an id the definition does not hold is proved by nothing.
         assert_eq!(definition.simplification_proved("absent"), None);
         // The decision through each: a proved claim passes, the others are withheld.
@@ -8162,6 +8263,16 @@ mod tests {
                 "keq-sets",
                 Some(ValueNotShown::SimplificationClaim("keq-sets".to_owned())),
             ),
+            (
+                "sub-add-sets",
+                Some(ValueNotShown::SimplificationClaim(
+                    "sub-add-sets".to_owned(),
+                )),
+            ),
+            (
+                "keq-foo",
+                Some(ValueNotShown::SimplificationClaim("keq-foo".to_owned())),
+            ),
         ] {
             assert_eq!(
                 definition.applied_beyond_axioms(&ra, &applied(id)),
@@ -8172,21 +8283,16 @@ mod tests {
     }
 
     /// The decision through a ceil claim asks, in its run's mode, the reading an instance's
-    /// admission rests on (a8 Q60's principle for the existence walk): `X /Int Y` under `requires
-    /// Y >Int 0` reads INT.tdiv's claim at `@I1 := cc(X)`, `cc` a constructor no sentence gives
-    /// one value, whose at most one value is kk:t400's `one-value` (its definedness asks
-    /// nothing). A default-mode run shows the value and records the reading; a strict run does
-    /// not show it and stops at t400's point; work no run answers with withholds, naming the
-    /// reading in its report. The contrast at `@I1 := X` (an element variable, one element)
-    /// shows the value in every scope and records nothing.
-    ///
-    /// Not yet a pin: the load refuses this text. A constructor's result sort may not be
-    /// hooked, and a hooked sort may not have subsorts, so no constructor term reaches an Int
-    /// argument of INT.tdiv. A `functional{}()`-alone binding (t397) is asked by the walk's own
-    /// definedness of the binding too, still reading-free, so it does not isolate this ask
-    /// either. Open for e1 / a8: which text reaches the claim instance's ask through the walk.
+    /// admission rests on, and so does the walk's own definedness of the binding (a8 Q60's
+    /// principle for the existence walk): `fa(X) /Int Y` under `requires Y >Int 0` reads
+    /// INT.tdiv's claim at `@I1 := fa(X)`, `fa` a symbol whose one value rests on `functional{}()`
+    /// alone, kk:t397's `functional-axiom`, which both the instance's admission and the walk's
+    /// `\ceil(fa(X))` rest on. A default-mode run shows the value and records the reading once; a
+    /// strict run does not show it and stops at t397's point; work no run answers with withholds,
+    /// naming the reading in its report. `rf(X, Y) = fa(X)`, with no claim, rests on the walk's
+    /// own ask alone, and is asked the same way. The contrast at `@I1 := X` (an element variable,
+    /// one element) shows the value in every scope and records nothing.
     #[test]
-    #[ignore = "no loadable text reaches a t400 binding at a hooked Int argument; see the doc"]
     fn a_claim_instance_admission_is_asked_in_the_run_mode() {
         let holds = |term: &str, sort: &str| {
             format!(r#"\equals{{SortBool{{}}, {sort}}}({term}, \dv{{SortBool{{}}}}("true"))"#)
@@ -8210,18 +8316,19 @@ mod tests {
             "tdiv-claim",
             ", simplification{}()",
         );
-        // A constructor's result sort holds no domain values, so `cc` builds a subsort of Int.
-        let extra = r"sort SortFoo{} []
-                symbol inj{From, To}(From) : To [sortInjection{}()]
-                axiom{R} \exists{R}(V:SortInt{}, \equals{SortInt{}, R}(V:SortInt{}, inj{SortFoo{}, SortInt{}}(F:SortFoo{})))
-                    [subsort{SortFoo{}, SortInt{}}()]
-                symbol cc{}(SortInt{}) : SortFoo{} [constructor{}()]"
-            .to_owned();
+        let extra = r"symbol fa{}(SortInt{}) : SortInt{} [functional{}()]".to_owned();
         let source = HOOK_DOMAIN_TEXT.replace(
             "$EXTRA",
             &[
-                quotient("rc", "inj{SortFoo{}, SortInt{}}(cc{}(X:SortInt{}))"),
+                quotient("rc", "fa{}(X:SortInt{})"),
                 quotient("ra", "X:SortInt{}"),
+                sorted_equation(
+                    "rf",
+                    "SortInt",
+                    "SortInt",
+                    r"\top{R}()",
+                    "fa{}(X:SortInt{})",
+                ),
                 full,
                 extra,
             ]
@@ -8242,26 +8349,41 @@ mod tests {
                 .unwrap_or_else(|| panic!("{head}'s equation is loaded"))
                 .clone()
         };
-        let rc = equation("rc");
         let ra = equation("ra");
-        let one_value = crate::open_point::ValueCountReading::ConstructorOneValue;
-        {
-            let run = ReadingScope::enter(ReadingMode::Default);
-            assert!(definition.equation_gives_a_value(&rc));
-            assert_eq!(run.readings(), [one_value.reading()]);
-            assert_eq!(run.opened(), None);
+        let functional = crate::open_point::ValueCountReading::FunctionalAxiom;
+        for head in ["rc", "rf"] {
+            let rule = equation(head);
+            {
+                let run = ReadingScope::enter(ReadingMode::Default);
+                assert!(definition.equation_gives_a_value(&rule), "{head}");
+                assert_eq!(run.readings(), [functional.reading()], "{head}");
+                assert_eq!(run.opened(), None, "{head}");
+            }
+            {
+                let strict = ReadingScope::enter(ReadingMode::Strict);
+                assert!(!definition.equation_gives_a_value(&rule), "{head}");
+                assert!(strict.readings().is_empty(), "{head}");
+                assert_eq!(strict.opened(), Some(functional.point().into()), "{head}");
+            }
+            assert_eq!(
+                definition.equation_value_not_shown(&rule),
+                Some(ValueNotShown::AnsweredOpenPoint(vec![functional.reading()])),
+                "{head}"
+            );
+            assert!(!definition.equation_gives_a_value(&rule), "{head}");
         }
-        {
-            let strict = ReadingScope::enter(ReadingMode::Strict);
-            assert!(!definition.equation_gives_a_value(&rc));
-            assert!(strict.readings().is_empty());
-            assert_eq!(strict.opened(), Some(one_value.point().into()));
-        }
-        assert_eq!(
-            definition.equation_value_not_shown(&rc),
-            Some(ValueNotShown::AnsweredOpenPoint(vec![one_value.reading()]))
+        // The decision through the claim names its instance at `fa(X)`.
+        let rc = equation("rc");
+        assert!(
+            definition
+                .equation_claim_instances(&rc)
+                .iter()
+                .any(|(instance, _)| instance.id == "tdiv-claim"
+                    && instance.bindings.iter().any(|(_, value)| matches!(
+                        value.kind(),
+                        TermKind::Application { symbol, .. } if symbol.name.as_ref() == "fa"
+                    )))
         );
-        assert!(!definition.equation_gives_a_value(&rc));
         // The contrast: an element variable asks nothing.
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let run = ReadingScope::enter(mode);
