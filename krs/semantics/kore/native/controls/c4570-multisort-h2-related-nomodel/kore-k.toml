@@ -25,7 +25,11 @@
 #   application, two different sets (kk:t836-written-facts-no-denotation, its (a)). No reading of an
 #   attribute is needed: each one-value fact is a written axiom. The end is nomodel, its ids the entries
 #   whose statements this derivation uses (k-rust-a8's WHOLEUNION rule): t405 (s2j's meaning by (A), the
-#   two literals apart by (D)), t475, t798, t836 and t838.
+#   two literals apart by (D)), t475, t798, t836 and t838. t798's is the step that puts s2j at the library's
+#   sorts: its [ruling.kore] reads the hookless SortJSON{} by its whole name in t405 [ruling.kore] (2)'s
+#   test, and without it s2j's declaration (String) : JSON is at no sort at which K's text states
+#   String2JSON, so t475 gives s2j no value, and the text writes none (no one-value axiom of s2j): s2j("1")
+#   could then denote nothing, both equations would hold vacuously, and the text would have a model.
 #   Without the no-junk sentence the text has a model (s2j("1") and s2j("2") two elements of JSON, j2s "1"
 #   at one and "2" at the other), and the run's end is d. So the no-junk sentence's one effect is the model's
 #   existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
