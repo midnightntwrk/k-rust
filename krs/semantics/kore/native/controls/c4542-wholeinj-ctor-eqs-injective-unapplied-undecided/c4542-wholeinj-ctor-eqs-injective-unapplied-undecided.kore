@@ -1,0 +1,23 @@
+[]
+module C4542-WHOLEINJ-CTOR-EQS-INJECTIVE-UNAPPLIED-UNDECIDED
+  sort SortS{} []
+  // c4540's text without a and b written apart: the arguments are neither one term nor written apart; no run applies k
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}), Lblk{}(Y0:SortS{})), Lblk{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lbla{}()), Lblc{}()) []
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lblb{}()), Lblc{}()) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []

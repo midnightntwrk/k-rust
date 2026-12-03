@@ -6212,7 +6212,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <wholeOpen> _ => wtOpenOf(Cx) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set injEqOpen(cxFa(Cx), St) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6241,6 +6241,7 @@ module KORE-NATIVE
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          .List
        )
   // The fold: each item once, in one walk of the List, as the nested chain read each operand
@@ -6382,6 +6383,124 @@ module KORE-NATIVE
   // <rules> or the start. Not read here (left as before): a function symbol's own sentences whose
   // values meet (f(x) = Q(a) beside f(x) = Q(b), unreached), sentences of no equality form (\in, a
   // \forall prefix), and an apartness of arguments that is derived rather than written.
+  // The verdicts are items of a Set (wieVerdicts): wieNm, some pair gives the no model; wieUnd,
+  // some pair or sentence is left open. The List item reads wieNm (injEqNoModel); the open set
+  // reads wieUnd (injEqOpen, at rule [nomodelset-whole-model]), so each reader reads its own
+  // verdict and neither reads the other's result. The alternative, the check not read (mutation
+  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d.
+  syntax WieV   ::= "wieNm"  [symbol(wieNm)]
+                  | "wieUnd" [symbol(wieUnd)]
+  syntax WieE   ::= wieE(Int, KorePattern, KorePattern)            [symbol(wieE)]     // the sentence's place, a side, the side facing it
+  syntax WieAcc ::= wieAcc(List, Set)                              [symbol(wieAcc)]   // the decided-form sides (WieE), the verdicts met so far
+                  | wieRead(Facts, List, Int, WieAcc)              [function, total, symbol(wieRead)]   // the facts, the stated List, the place, ..
+                  | wieSen(Facts, Int, KorePattern, WieAcc)        [function, total, symbol(wieSen)]
+                  | wieEq(Facts, Int, Bool, KorePattern, KorePattern, WieAcc) [function, total, symbol(wieEq)]   // .., bare, the two sides, ..
+  syntax Set    ::= wieVerdicts(Facts, List)                       [function, total, symbol(wieVerdicts)]   // the facts, the stated List
+                  | wieOf(Facts, WieAcc)                           [function, total, symbol(wieOf)]
+                  | wiePairs(Facts, List)                          [function, total, symbol(wiePairs)]
+                  | wieWith(Facts, WieE, List)                     [function, total, symbol(wieWith)]
+                  | wiePair(Facts, WieE, WieE)                     [function, total, symbol(wiePair)]
+                  | wieOwn(Facts, KorePattern, KorePattern)        [function, total, symbol(wieOwn)]
+                  | wieConf(Bool, Bool)                            [function, total, symbol(wieConf)]   // they conflict, the joining term has an element
+                  | wieJoin(Facts, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieJoin)]   // t1, t2, the side facing t1, the side facing t2
+                  | injEqOpen(Facts, List)                         [function, total, symbol(injEqOpen)]
+  syntax Bool   ::= injEqNoModel(Facts, List)                      [function, total, symbol(injEqNoModel)]
+                  | wieTop(KorePattern)                            [function, total, symbol(wieTop)]
+                  | wieTrig(Facts, KorePattern)                    [function, total, symbol(wieTrig)]
+                  | wieGround(Map, Map, KorePattern)               [function, total, symbol(wieGround)]
+                  | wieGroundAll(Map, Map, KorePatterns)           [function, total, symbol(wieGroundAll)]
+                  | wieValued(Set, KorePattern)                    [function, total, symbol(wieValued)]
+                  | wieValuedAll(Set, KorePatterns)                [function, total, symbol(wieValuedAll)]
+                  | wieBear(Facts, KorePattern, KorePattern)       [function, total, symbol(wieBear)]
+                  | wieBearH(Facts, KorePattern, KorePattern)      [function, total, symbol(wieBearH)]
+                  | wieConflict(Facts, KorePattern, KorePattern)   [function, total, symbol(wieConflict)]
+                  | wieApartW(Set, KorePattern, KorePattern)       [function, total, symbol(wieApartW)]
+                  | wieArgsApart(Set, KorePatterns, KorePatterns)  [function, total, symbol(wieArgsApart)]
+  syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
+  rule ticketWtInjEq() => "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+  rule injEqNoModel(Fa, St) => wieNm in wieVerdicts(Fa, St)
+  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi
+  rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, St, 0, wieAcc(.List, .Set)))
+  rule wieOf(Fa, wieAcc(L, V)) => V |Set wiePairs(Fa, L)
+  rule wieOf(_, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
+  // The written equalities of <stated>, no claim among them, in the forms the head reads.
+  rule wieRead(_, .List, _, A) => A
+  rule wieRead(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, I, A) => wieRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule wieRead(Fa, ListItem(_) L, I, A) => wieRead(Fa, L, I +Int 1, A) [owise]
+  rule wieSen(Fa, I, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), A) => wieEq(Fa, I, true, andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ) ), A)
+    => wieEq(Fa, I, wieTop(P), andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ) ), A)
+    => wieEq(Fa, I, false, andTop(X), andTop(Y), A)
+  rule wieSen(Fa, I, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ), A)
+    => wieEq(Fa, I, false, andTop(X), andTop(Y), A)
+  rule wieSen(_, _, _, A) => A [owise]
+  rule wieTop(\top { _:KoreSort } ( )) => true
+  rule wieTop(_) => false [owise]
+  // A left side applying a function symbol: that symbol's own sentence, not read here.
+  rule wieEq(facts(_, _, _, At, _), _, _, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), _, A) => A
+    requires fnAttr(At, F)
+  // Decided form: bare, both sides ground constructor terms. Its sides are kept for the pairs, and
+  // its own two sides are a pair joined by the sentence.
+  rule wieEq(facts(Fu, Di, In, At, Sy), I, true, X:KorePattern, Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L ListItem(wieE(I, X, Y)) ListItem(wieE(I, Y, X)), V |Set wieOwn(facts(Fu, Di, In, At, Sy), X, Y))
+    requires wieGround(Sy, At, X) andBool wieGround(Sy, At, Y)
+  // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
+  rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
+  rule wieTrig(Fa, `kore'App`(Q:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => ctorConfWritten(Fa, Q)
+  rule wieTrig(_, _) => false [owise]
+  rule wieGround(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ctorSym(Sy, At, F) andBool wieGroundAll(Sy, At, Ps)
+  rule wieGround(_, _, _) => false [owise]
+  rule wieGroundAll(_, _, .KorePatterns) => true
+  rule wieGroundAll(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => wieGround(Sy, At, P) andBool wieGroundAll(Sy, At, Ps)
+  // An element by written one-value sentences alone: every symbol applied bare in the one-value Set.
+  rule wieValued(Fu, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => F in Fu andBool wieValuedAll(Fu, Ps)
+  rule wieValued(_, _) => false [owise]
+  rule wieValuedAll(_, .KorePatterns) => true
+  rule wieValuedAll(Fu, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => wieValued(Fu, P) andBool wieValuedAll(Fu, Ps)
+  // The pairs: each side against every side of a later sentence.
+  rule wiePairs(_, .List) => .Set
+  rule wiePairs(Fa, ListItem(E:WieE) L) => wieWith(Fa, E, L) |Set wiePairs(Fa, L)
+  rule wiePairs(Fa, ListItem(_) L) => wiePairs(Fa, L) [owise]
+  rule wieWith(_, _, .List) => .Set
+  rule wieWith(Fa, E1:WieE, ListItem(E2:WieE) L) => wiePair(Fa, E1, E2) |Set wieWith(Fa, E1, L)
+  rule wieWith(Fa, E1, ListItem(_) L) => wieWith(Fa, E1, L) [owise]
+  rule wiePair(Fa, wieE(I:Int, T1:KorePattern, O1:KorePattern), wieE(J:Int, T2:KorePattern, O2:KorePattern)) => wieJoin(Fa, T1, T2, O1, O2)
+    requires I =/=Int J
+  rule wiePair(_, _, _) => .Set [owise]   // two sides of one sentence: wieOwn's pair
+  // Two sides of two sentences: joined by one term, by two sides written apart, or left open.
+  rule wieJoin(Fa, T1, T2, O1, O2)
+    => #if notBool wieBear(Fa, T1, T2) #then .Set
+       #else #if O1 ==K O2 #then wieConf(wieConflict(Fa, T1, T2), wieValued(wieFu(Fa), O1))
+       #else #if wieApartW(wieDi(Fa), O1, O2) #then .Set
+       #else SetItem(wieUnd) #fi #fi #fi
+  // The two sides of one sentence, joined by it: either side's element is the joined set's.
+  rule wieOwn(Fa, X, Y)
+    => #if wieBear(Fa, X, Y) #then wieConf(wieConflict(Fa, X, Y), wieValued(wieFu(Fa), X) orBool wieValued(wieFu(Fa), Y)) #else .Set #fi
+  rule [wholeinj-conflict-nomodel]: wieConf(true, true) => SetItem(wieNm)
+  rule wieConf(true, false) => SetItem(wieUnd)    // (i)
+  rule wieConf(false, _) => SetItem(wieUnd)       // (ii)
+  syntax Set ::= wieFu(Facts) [function, total, symbol(wieFu)]
+               | wieDi(Facts) [function, total, symbol(wieDi)]
+  rule wieFu(facts(Fu, _, _, _, _)) => Fu
+  rule wieDi(facts(_, Di, _, _, _)) => Di
+  rule wieFu(_) => .Set [owise]
+  rule wieDi(_) => .Set [owise]
+  rule wieBear(Fa, T1, T2) => T1 =/=K T2 andBool wieBearH(Fa, T1, T2)
+  rule wieBearH(facts(_, Di, In, _, _), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => (F ==K G andBool F in In) orBool (F =/=K G andBool dpair(F, G) in Di)
+  rule wieBearH(_, _, _) => false [owise]
+  rule wieConflict(facts(_, Di, _, _, _), `kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns))
+    => #if F ==K G #then wieArgsApart(Di, As, Bs) #else true #fi
+  rule wieConflict(_, _, _) => false [owise]
+  rule wieApartW(Di, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => F =/=K G andBool dpair(F, G) in Di
+  rule wieApartW(_, _, _) => false [owise]
+  rule wieArgsApart(Di, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => wieApartW(Di, A, B) orBool wieArgsApart(Di, As, Bs)
+  rule wieArgsApart(_, _, _) => false [owise]
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a
@@ -6453,7 +6572,7 @@ module KORE-NATIVE
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
-                              ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
+                              ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]

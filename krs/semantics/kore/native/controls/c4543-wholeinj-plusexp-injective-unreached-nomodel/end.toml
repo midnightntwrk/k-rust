@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c4543-wholeinj-plusexp-injective-unreached-nomodel
+# (README.md, "Controls"; WHOLEINJ, k-rust-a8's ruling 2 of 2026-12-04, T330FIX2's probe p4511): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4543-WHOLEINJ-PLUSEXP-INJECTIVE-UNREACHED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4543-wholeinj-plusexp-injective-unreached-nomodel.kore, the same line
+of native/controls/c4511-t330fix-plusexp-injective-nomodel's .kore): c4511's text, sentence for
+sentence. Only the start differs: inj{Int, Exp}(5), which applies no plusExp, and no rewrite axiom
+stands, so no run applies plusExp or plusInt.
+The theory is c4511's, and c4511's argument shows it has no model by
+kk:t836-written-facts-no-denotation's clause (g), whose ruling (reason (6g)) names c4511 as its
+instance: plusExp's written injectivity (:17); the overload axiom (:19) at K0 = 1, K1 = 2 and at
+K0 = 2, K1 = 1, with plusInt's equation (:21) and +Int's sum (INT.add's values, kk:t405-hook-attribute
+[ruling.kore] (2)), states plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) both to be inj(3)'s set,
+one element by inj's one-value sentence (:13); inj(1) and inj(2) differ (1 and 2 are different integers,
+t405 [ruling.kore] (3), and inj{Int, Exp} is one-to-one along the written subsort,
+kk:t399-inj-coherence-convention [ruling] (3)); so :17 at those elements puts inj(3)'s element into
+plusExp applied with the empty set at the first position, which is empty. t399 and t405 supply the
+clause's premises (the apartness and the values), as at clause (c)'s precedent, and the entry that
+states the no model is t836 (e5's ruling of 2026-12-03, t836 ruling hash 3b7a271c2b, which names c4511
+as (g)'s instance). Every written axiom holds at every valuation whether or not the run reaches it
+(k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no final configuration in any
+model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start:
+nomodel(kk:t836-written-facts-no-denotation). (c4511's end.toml still names t399 and t405; its re-end
+to t836 waits on kore.k answering that id set there.)
+No open point bears: c4511's argument, unchanged (the injectivity is written, kk:t493-injective-
+attribute-alone adds nothing; kk:t330-ovl-fun-ctor's readings cannot remove a written sentence).
+What kore.k answers. Before WHOLEINJ, done({inj(5)}) (probe p4511 on main), a value where the text has
+no model. The whole-text check (kore.k, section 5) reads the overload axiom as a written equality with
+variables a side of which applies plusExp, whose injectivity is written (case (iv)): it does not
+evaluate the two valuations through INT.add, so it answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED,
+never the value. The ticket stands against this end under a FLOW waiver.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
