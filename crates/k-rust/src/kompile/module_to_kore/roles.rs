@@ -20,8 +20,9 @@
 //! of another no-confusion symbol of its sort), which imply `injective` (no equation equates two
 //! of its applications with different arguments). The shape constructors of [`SymbolClaims`] give
 //! a token, a function and a macro production no freeness that has no-confusion axioms.
-//! A value production carries `functional` only when the module's equations preserve its
-//! definedness, as witnessed by [`EquationTotality`].
+//! A value production carries `functional` when the module's equations preserve its
+//! definedness, as witnessed by [`EquationTotality`], or when its declaration states its value:
+//! a base production that heads an `anywhere` rule (`SymbolRole::value_stated_by_declaration`).
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
@@ -319,14 +320,35 @@ impl SymbolRole {
         }
     }
 
-    /// Every application to defined arguments is defined, by declaration for a function or
-    /// by the module's equation judgement for a value production.
+    /// Every application to defined arguments is defined, by declaration for a function, and
+    /// for a value production by the module's equation judgement or by
+    /// [`SymbolRole::value_stated_by_declaration`].
     fn functional(self) -> bool {
         match self.kind.declared_totality() {
             DeclaredTotality::Function(Totality::Total) => true,
             DeclaredTotality::Function(Totality::Partial) | DeclaredTotality::NoSymbol => false,
-            DeclaredTotality::ValuesUnlessEquations => self.totality.is_some(),
+            DeclaredTotality::ValuesUnlessEquations => {
+                self.totality.is_some() || self.value_stated_by_declaration()
+            }
         }
+    }
+
+    /// A base production (no `function` attribute) that heads an `anywhere` rule, and neither a
+    /// macro-like equation nor an overload equation, states the value of its applications by
+    /// its own declaration, whatever its equations show: it is still a constructor production,
+    /// and at arguments with values its application has exactly one value (the registry's
+    /// default `kk:t491-anywhere-production-value#is-value`, exactly one by
+    /// `kk:t400-ctor-functional#one-value`). Its declaration therefore carries `functional`
+    /// and the semantic module its functional axiom.
+    ///
+    /// A macro-like head, an overload-greater, and a token or algebraic head of an `anywhere`
+    /// rule are not the production that entry rules, so their `functional` claim stays the
+    /// equation judgement's.
+    fn value_stated_by_declaration(self) -> bool {
+        matches!(self.kind, ProductionKind::Base)
+            && self.heads.anywhere_rule
+            && !self.heads.macro_rule
+            && matches!(self.heads.overload, OverloadPosition::NotGreater)
     }
 
     /// The `injective` claim of a production whose own declaration identifies no two of its
@@ -502,6 +524,9 @@ pub(super) struct SymbolRoles {
     // type-checked in release too. The judgement is built once to classify claims; release
     // emission does not run the definedness walks in the assertions.
     kinds: Vec<ProductionKind>,
+    /// Whether a production's `functional` claim rests on its declaration alone
+    /// ([`SymbolRole::value_stated_by_declaration`]) and not on the equation judgement.
+    stated_by_declaration: Vec<bool>,
     totality: EquationTotality,
 }
 
@@ -557,12 +582,20 @@ impl SymbolRoles {
                     },
                 );
                 let role = heads.role(production, overload, totality.total_value_head(id));
-                (role.claims(), role.kind)
+                (
+                    role.claims(),
+                    (
+                        role.kind,
+                        role.totality.is_none() && role.value_stated_by_declaration(),
+                    ),
+                )
             })
-            .unzip();
+            .unzip::<_, _, Vec<_>, Vec<_>>();
+        let (kinds, stated_by_declaration) = kinds.into_iter().unzip();
         Self {
             claims,
             kinds,
+            stated_by_declaration,
             totality,
         }
     }
@@ -603,12 +636,16 @@ impl SymbolRoles {
             equation.describe(),
             self.claims(id).freeness(),
         );
+        // A value production whose `functional` claim its declaration states, not the equation
+        // judgement (`SymbolRole::value_stated_by_declaration`), owes its equations no
+        // definedness evidence: the claim does not rest on them.
         debug_assert!(
             !self.claims(id).functional()
                 || !matches!(
                     self.kinds[id.0].declared_totality(),
                     DeclaredTotality::ValuesUnlessEquations
                 )
+                || self.stated_by_declaration[id.0]
                 || head_totality::term_is_defined(right, &mut |label| self
                     .totality
                     .label_is_defined(label)),
@@ -978,7 +1015,8 @@ mod tests {
     ///   (a rule headed by one of all_macro_labels; a label no rule heads heads no equation)
     /// equation head = anywhere || macro
     /// anywhere    = equation-head anywhere || greater
-    /// functional  = if function { total } else { declared && head-totality }
+    /// functional  = if function { total } else { declared && (head-totality
+    ///               || Base && anywhere rule && !macro head && !greater) }
     /// constructor = Base && !equation head && !greater
     /// no-confusion (semantic declarations only)
     ///             = Base && !equation head && (!greater || (a) && (b))
@@ -1049,6 +1087,7 @@ mod tests {
                 p.total
             } else {
                 heads.head_totality
+                    || declared == Declared::Base && heads.anywhere_rule && !macro_head && !greater
             },
             anywhere: heads.anywhere_rule || greater,
             no_confusion: declaration == Declaration::SemanticAndSyntax
@@ -1404,6 +1443,7 @@ mod tests {
         SymbolRoles {
             claims: vec![SymbolClaims::generator(freeness, true, false)],
             kinds: vec![ProductionKind::Base],
+            stated_by_declaration: vec![false],
             totality: EquationTotality::judge(
                 &productions,
                 &resolved.rule_catalog(module),
