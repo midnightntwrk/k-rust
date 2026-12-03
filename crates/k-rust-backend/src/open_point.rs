@@ -3626,7 +3626,7 @@ pub(crate) fn anywhere_apart_readings(
 /// 2026-12-04): that row is asked first ([`separates_overload_family`], for the families closed
 /// under meets that alone are compared so), so a strict run stops at it.
 pub(crate) fn rests_on_anywhere_apart(values: crate::term::ValueReadings) -> bool {
-    (!values.overload_equal || separates_overload_family(true))
+    (!values.overload_equal || separates_overload_family(OverloadSteps::UNWRITTEN_MEET_CLOSED))
         && answer(
             OpenPoint::KORE_ANYWHERE_APART,
             anywhere_apart_readings(values),
@@ -5005,9 +5005,20 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// `overload-equal-covered-only`, which states nothing of the terms there, nothing is
 /// separated and the work names the point: a run stops there (`open(<parameter>)`), as a strict
 /// run does under either pick, and work that takes no reading withholds.
-pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
+///
+/// Where every overload step the comparison crosses is written (`steps.written`), it asks
+/// nothing: a written overload equation is a sentence of the text whatever the family's shape,
+/// and the readings of kk:t407-overload-uncovered are of K's text, which speaks of a family's
+/// terms where the no-confusion is not written and the restriction is the attribute's
+/// ([ruling] (7)); between written steps the terms are the productions' own, apart by
+/// kk:t396-ctor-attribute-alone's sentences in every reading (k-rust-a8's rulings Q35, Q38b,
+/// Q43b/c of 2026-12-04). The reading is asked only for a step the text does not write.
+pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
+    if steps.written {
+        return true;
+    }
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
-    let reading = chosen_reading(point, meet_closed);
+    let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
         return answer_readings(point, &[reading]) == Answer::Read;
     }
@@ -5021,25 +5032,95 @@ pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
 /// `SymbolAttributes::overload_family`), whether every such family is closed under meets;
 /// `None` where none is. Structural: it reads the two roots alone, so every site that separates
 /// or decomposes two terms by their roots asks the one question.
-pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool> {
+///
+/// With the closure, whether every overload step the work crosses is written
+/// ([`OverloadSteps::written`], [`crate::term::OverloadStepsWritten`]). Where the ruled roots
+/// are all one production, the work decomposes two of its applications, which rests on that
+/// production's injectivity: no overload equation makes two of its terms one, and only a step
+/// it is the greater of restricts its terms, so those steps alone are crossed. Elsewhere the work
+/// separates a production's terms from another root's, which any step the production is a
+/// member of may relate to it, so every such step is crossed.
+pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
     use crate::definition::FamilyClosure;
-    use crate::term::TermKind;
-    let mut ruled = None;
+    use crate::term::{OverloadStepsWritten, TermKind};
+    let mut ruled: Option<(OverloadSteps, &crate::term::Symbol)> = None;
+    let mut one_production = true;
+    let mut grades = Vec::new();
     for term in terms {
         let application = match term.kind() {
             TermKind::Injection { term, .. } => term,
             _ => *term,
         };
         let TermKind::Application { symbol, .. } = application.kind() else {
+            one_production = false;
             continue;
         };
-        match symbol.attributes.overload_family {
-            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
-            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
-            Some(FamilyClosure::Unruled) | None => {}
+        let meet_closed = match symbol.attributes.overload_family {
+            Some(FamilyClosure::MeetClosed) => true,
+            Some(FamilyClosure::NotMeetClosed) => false,
+            Some(FamilyClosure::Unruled) | None => {
+                one_production = false;
+                continue;
+            }
+        };
+        let steps = OverloadSteps {
+            meet_closed,
+            written: true,
+        };
+        ruled = Some(match ruled {
+            Some((earlier, first)) => {
+                one_production &= first.name == symbol.name;
+                (earlier & steps, first)
+            }
+            None => (steps, symbol),
+        });
+        grades.push(symbol.attributes.overload_steps);
+    }
+    let (mut steps, _) = ruled?;
+    steps.written = grades.iter().all(|grade| match grade {
+        OverloadStepsWritten::All => true,
+        OverloadStepsWritten::AsGreater => one_production && terms.len() > 1,
+        OverloadStepsWritten::NotAsGreater => false,
+    });
+    Some(steps)
+}
+
+/// What work through the productions of ruled overload families crosses
+/// ([`ruled_overload_family`]), which [`separates_overload_family`] asks about.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadSteps {
+    /// Whether every family crossed is closed under meets
+    /// ([`crate::definition::FamilyClosure::MeetClosed`]).
+    pub(crate) meet_closed: bool,
+    /// Whether every overload step crossed is written ([`crate::term::OverloadStepsWritten`]).
+    pub(crate) written: bool,
+}
+
+impl OverloadSteps {
+    /// A comparison through steps some of which only the attribute names, in a family closed
+    /// under meets: what [`crate::term::ValueReadings::overload_equal`] marks.
+    pub(crate) const UNWRITTEN_MEET_CLOSED: Self = Self {
+        meet_closed: true,
+        written: false,
+    };
+}
+
+impl std::ops::BitAnd for OverloadSteps {
+    type Output = Self;
+
+    /// Work that crosses the steps of both.
+    fn bitand(self, other: Self) -> Self {
+        Self {
+            meet_closed: self.meet_closed && other.meet_closed,
+            written: self.written && other.written,
         }
     }
-    ruled
+}
+
+impl std::ops::BitAndAssign for OverloadSteps {
+    fn bitand_assign(&mut self, other: Self) {
+        *self = *self & other;
+    }
 }
 
 /// Whether work may take `left` and `right` apart by their roots, or decompose two applications

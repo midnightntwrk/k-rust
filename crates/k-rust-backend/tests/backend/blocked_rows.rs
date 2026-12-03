@@ -739,6 +739,107 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
 }
 
+/// [`overload_family_text`]'s family without `m` (not closed under meets), with `r` an equation
+/// head and a fourth production `r2(Exp, Nat)`, `SortNat < SortInt < SortExp`, that `r`
+/// overloads. The axioms of `q` over `l` and over `r` write their overload equations as kompile
+/// writes them; that of `r` over `r2` writes the step at the one argument `zero()` alone, so the
+/// pair `(r, r2)` is named by the attribute only (kk:t197-overload-ctor), a step the text does not
+/// write. The family is still not closed under meets: `l` and `r` share the lower bound
+/// `(Int, Int)`, and `l` and `r2` the lower bound `(Int, Nat)`, with no production at either.
+fn per_step_overload_text() -> BackendDefinition {
+    load(
+        r#"
+  sort SortNat{} []
+  sort SortInt{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol zero{}() : SortNat{} [constructor{}(), functional{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol go{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol q{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  symbol l{}(SortInt{}, SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol r{}(SortExp{}, SortInt{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  symbol r2{}(SortExp{}, SortNat{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{},
+      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(Val:SortInt{},
+      \equals{SortInt{}, R}(Val:SortInt{}, inj{SortNat{}, SortInt{}}(From:SortNat{})))
+      [subsort{SortNat{}, SortInt{}}()]
+  axiom{R} \exists{R}(Val:SortExp{},
+      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortNat{}, SortExp{}}(From:SortNat{})))
+      [subsort{SortNat{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(
+      q{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Y:SortExp{}),
+      l{}(X:SortInt{}, Y:SortExp{})
+  ) [symbol-overload{}(q{}(), l{}())]
+  axiom{R} \equals{SortExp{}, R}(
+      q{}(X:SortExp{}, inj{SortInt{}, SortExp{}}(Y:SortInt{})),
+      r{}(X:SortExp{}, Y:SortInt{})
+  ) [symbol-overload{}(q{}(), r{}())]
+  axiom{R} \equals{SortExp{}, R}(
+      r{}(X:SortExp{}, inj{SortNat{}, SortInt{}}(zero{}())),
+      r2{}(X:SortExp{}, zero{}())
+  ) [symbol-overload{}(r{}(), r2{}())]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(go{}(l{}(X:SortInt{}, E:SortExp{})), \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("lift")]
+"#,
+    )
+}
+
+/// overload-uncovered-arguments per step (k-rust-a8's ruling Q43c of 2026-12-04), in a family
+/// not closed under meets ([`per_step_overload_text`]). The rule `go(l(X, E)) => done()` at
+/// `go(r(c(), inj(zero())))`: `l` and `r` lift to `q` through the steps `(q, l)` and `(q, r)`, both
+/// written equations, so `l(X, E)` is `q(inj(X), E)` and `r(c(), ..)` is `q(c(), ..)` by
+/// sentences of the text, and the lifted pair is refuted at `inj(X)` against `c()` reading
+/// nothing of kk:t407-overload-uncovered: the subject is stuck in both modes, with no
+/// overload-equal (the default run lists what the load and the roots' rigidity take). At
+/// `go(r2(c(), zero()))` the subject `r2(..)` lifts to `q` only through `(r, r2)` as well, which
+/// the text does not write: the separation rests on that step's reading, which the family's
+/// policy (`overload-equal-covered-only`, not closed under meets) does not give, and the match
+/// names the point in both modes, taking no overload-equal.
+#[test]
+fn a_written_step_separates_reading_nothing_and_an_unwritten_one_asks_the_row() {
+    const WRITTEN: &str = "go{}(r{}(c{}(), one{}()))";
+    const UNWRITTEN: &str = "go{}(r2{}(c{}(), zero{}()))";
+    let text = per_step_overload_text();
+    let pattern = internal_term(&text, "go{}(l{}(X:SortInt{}, E:SortExp{}))");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let written = internal_term(&text, WRITTEN);
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(MatchMode::Rewrite, &text, &pattern, &written);
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{mode:?}: {result:?}"
+        );
+        assert!(!scope.readings().contains(&OVERLOAD_EQUAL), "{mode:?}");
+        assert_ne!(
+            scope.opened(),
+            Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
+            "{mode:?}"
+        );
+        drop(scope);
+
+        let unwritten = internal_term(&text, UNWRITTEN);
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(MatchMode::Rewrite, &text, &pattern, &unwritten);
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{mode:?}: {result:?}"
+        );
+        assert!(!scope.readings().contains(&OVERLOAD_EQUAL), "{mode:?}");
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
+            "{mode:?}"
+        );
+    }
+}
+
 /// [`overload_family_text`] closed under meets, with a second overload family: the constructor
 /// `hc : SortC` overloading the constructors `fa : SortA` and `gb : SortB`, with `SortA < SortC`
 /// and `SortB < SortC`. Without `closed` all three take one `SortExp` argument, and the family
@@ -865,6 +966,61 @@ fn injections_apart_by_sorts_refute_an_overload_pair_before_its_lift_is_matched(
             );
         }
     }
+
+    // A family kk:t407-overload-uncovered does not rule (its greater production `hc` declared
+    // `function{}()`): the sort test is kk:t401-inj-ctor-distinct (2)'s, whatever the family, so
+    // the same pair is refuted by its sorts there too, reading nothing; with `SortD` below both
+    // sources it is not refuted by them.
+    for shared in [false, true] {
+        let unruled = sort_apart_unruled_text(shared);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = matching(&unruled, LIFT_MATCHES, mode);
+            let by_sorts = matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..)));
+            assert!(
+                by_sorts != shared && (shared || readings.is_empty() && opened.is_none()),
+                "unruled shared={shared} {mode:?}: {result:?} {readings:?} {opened:?}"
+            );
+        }
+    }
+}
+
+/// [`sort_apart_overload_text`]'s family not closed under meets, with `hc` declared
+/// `function{}()`: a family with a function production, which kk:t407-overload-uncovered does
+/// not rule (`FamilyClosure::Unruled`). With `shared`, `SortD` is below `SortA`, `SortB` and
+/// `SortC`.
+fn sort_apart_unruled_text(shared: bool) -> BackendDefinition {
+    let mut extra = String::from(
+        r#"
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortA{}, SortC{}}(F:SortA{})))
+      [subsort{SortA{}, SortC{}}()]
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortB{}, SortC{}}(F:SortB{})))
+      [subsort{SortB{}, SortC{}}()]
+  symbol hc{}(SortExp{}) : SortC{} [function{}(), functional{}()]
+  symbol fa{}(SortExp{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol gb{}(SortExp{}) : SortB{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \equals{SortC{}, R}(hc{}(X:SortExp{}), inj{SortA{}, SortC{}}(fa{}(X:SortExp{})))
+      [symbol-overload{}(hc{}(), fa{}())]
+  axiom{R} \equals{SortC{}, R}(hc{}(X:SortExp{}), inj{SortB{}, SortC{}}(gb{}(X:SortExp{})))
+      [symbol-overload{}(hc{}(), gb{}())]
+"#,
+    );
+    if shared {
+        extra.push_str(
+            r#"
+  sort SortD{} []
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, inj{SortD{}, SortA{}}(F:SortD{})))
+      [subsort{SortD{}, SortA{}}()]
+  axiom{R} \exists{R}(V:SortB{}, \equals{SortB{}, R}(V:SortB{}, inj{SortD{}, SortB{}}(F:SortD{})))
+      [subsort{SortD{}, SortB{}}()]
+  axiom{R} \exists{R}(V:SortC{}, \equals{SortC{}, R}(V:SortC{}, inj{SortD{}, SortC{}}(F:SortD{})))
+      [subsort{SortD{}, SortC{}}()]
+"#,
+        );
+    }
+    overload_family_text_with(true, &extra)
 }
 
 /// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the

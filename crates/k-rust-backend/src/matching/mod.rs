@@ -1660,7 +1660,7 @@ pub(crate) fn match_rule_reporting_instance(
 ) -> (
     MatchResult,
     Option<Name>,
-    Option<bool>,
+    Option<crate::open_point::OverloadSteps>,
     Option<AnywhereRelated>,
 ) {
     let (result, _, unforced) = match_terms_reporting_instance(
@@ -1776,8 +1776,9 @@ impl TakenInstance {
 /// assignment of those arguments.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct OverloadedDecomposition {
-    /// Whether every family decomposed through is closed under meets.
-    pub(crate) meet_closed: bool,
+    /// Whether every family decomposed through is closed under meets, and every overload step
+    /// the decompositions crossed is written ([`crate::open_point::OverloadSteps`]).
+    pub(crate) steps: crate::open_point::OverloadSteps,
     /// The variables of the decomposed pattern applications, which another assignment of their
     /// arguments may bind otherwise ([`Matcher::overloaded_open`]).
     pub(crate) open: BTreeSet<Variable>,
@@ -1798,17 +1799,20 @@ impl OverloadedDecomposition {
     pub(crate) fn read_family(
         decomposition: Option<&Self>,
         unread: &BTreeSet<Variable>,
-    ) -> Option<bool> {
+    ) -> Option<crate::open_point::OverloadSteps> {
         decomposition
             .filter(|decomposition| decomposition.read(unread))
-            .map(|decomposition| decomposition.meet_closed)
+            .map(|decomposition| decomposition.steps)
     }
 
     /// Merge a later read family ([`Self::read_family`]) into `taken`: closed under meets only
-    /// where both are.
-    pub(crate) fn merge_read(taken: &mut Option<bool>, later: Option<bool>) {
-        if let Some(meet_closed) = later {
-            *taken = Some(taken.unwrap_or(true) && meet_closed);
+    /// where both are, written only where both are.
+    pub(crate) fn merge_read(
+        taken: &mut Option<crate::open_point::OverloadSteps>,
+        later: Option<crate::open_point::OverloadSteps>,
+    ) {
+        if let Some(steps) = later {
+            *taken = Some(taken.map_or(steps, |taken| taken & steps));
         }
     }
 
@@ -1819,7 +1823,7 @@ impl OverloadedDecomposition {
             (_, None) => {}
             (None, later) => *taken = later,
             (Some(taken), Some(later)) => {
-                taken.meet_closed &= later.meet_closed;
+                taken.steps &= later.steps;
                 taken.open.extend(later.open);
             }
         }
@@ -2098,7 +2102,7 @@ struct Matcher<'a> {
     /// (kk:t407-overload-uncovered), asked when the match concludes ([`Matcher::conclude`]),
     /// and for a refutation only where it does not hold without them
     /// ([`Matcher::refuted_without_overload_readings`]).
-    overloaded_decomposition: Option<bool>,
+    overloaded_decomposition: Option<crate::open_point::OverloadSteps>,
     /// The variables of the pattern applications of every such decomposition: another
     /// assignment of their arguments may bind them otherwise ([`OverloadedDecomposition::open`]).
     overloaded_open: BTreeSet<Variable>,
@@ -2483,8 +2487,8 @@ impl<'a> Matcher<'a> {
     ) -> Concluded {
         let overloaded = self
             .overloaded_decomposition
-            .map(|meet_closed| OverloadedDecomposition {
-                meet_closed,
+            .map(|steps| OverloadedDecomposition {
+                steps,
                 open: std::mem::take(&mut self.overloaded_open),
             });
         let concluded = self.conclude(result, original);
@@ -2515,14 +2519,14 @@ impl<'a> Matcher<'a> {
         // decomposition is no tentative one and the held-back refutation asks its own reading
         // below; otherwise the problem is left open. Without this the decomposition would read
         // as tentative and hand the refutation, decided by two decided defaults, to a solver.
-        if let Some(meet_closed) = self.overloaded_decomposition
+        if let Some(steps) = self.overloaded_decomposition
             && !self.tentative_arguments
         {
             let held_back = self.anywhere_clash.is_some() || self.attribute_clash.is_some();
             if result.is_err() || held_back {
                 let pairs = original();
                 if !self.refuted_without_overload_readings(pairs.clone(), result.is_ok())
-                    && !crate::open_point::separates_overload_family(meet_closed)
+                    && !crate::open_point::separates_overload_family(steps)
                 {
                     return (
                         MatchResult::Indeterminate {
@@ -3151,7 +3155,7 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((lifted_pattern, lifted_subject, covered)) =
+        if let Some((lifted_pattern, lifted_subject, covered, lifts_written)) =
             self.resolve_overloads(&pattern, &subject)
         {
             // Two injections into one sort from sources with no common lower sort are apart by
@@ -3173,11 +3177,20 @@ impl<'a> Matcher<'a> {
             // a tentative decomposition a refutation refutes nothing
             // ([`Matcher::tentative_arguments`]), so no answer rests on the separation and the
             // reading is not consulted.
-            if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+            // The steps crossed are the two lifts alone: each side is its lift by those steps,
+            // and the lifted pair's own refutation asked whatever it rests on (its decomposition
+            // of the common production, its arguments' separations). Where both lifts are
+            // written equations the separation is theirs and the nested refutation's, and asks
+            // nothing more (k-rust-a8's ruling Q43c of 2026-12-04).
+            if let Some(steps) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
+                let steps = crate::open_point::OverloadSteps {
+                    written: lifts_written,
+                    ..steps
+                };
                 return if !self.tentative_arguments
-                    && crate::open_point::separates_overload_family(meet_closed)
+                    && crate::open_point::separates_overload_family(steps)
                 {
                     Err(reason)
                 } else {
@@ -3398,14 +3411,20 @@ impl<'a> Matcher<'a> {
                 // refutation of the arguments refutes nothing. The reading is asked when the
                 // match concludes ([`Matcher::conclude`]), so a nested refutation of a lift
                 // ([`Matcher::refutes_lifted`]) asks nothing of its own.
+                // Where every step the production is the greater of is written, its injectivity
+                // holds in every reading (`open_point::separates_overload_family`): the pair is
+                // decomposed as a free constructor's, and the bindings are forced.
                 if pattern != subject
-                    && let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+                    && let Some(steps) = ruled_overload_family(&[&pattern, &subject])
+                    && !steps.written
                 {
                     if self.defers_overloaded_decomposition {
                         return self.defer(pattern, subject);
                     }
-                    self.overloaded_decomposition =
-                        Some(self.overloaded_decomposition.unwrap_or(true) && meet_closed);
+                    self.overloaded_decomposition = Some(
+                        self.overloaded_decomposition
+                            .map_or(steps, |earlier| earlier & steps),
+                    );
                     self.overloaded_open
                         .extend(pattern.attributes().variables.iter().cloned());
                 }
@@ -4024,7 +4043,7 @@ impl<'a> Matcher<'a> {
     fn separates_overloaded_subject(&self, term: &Term) -> bool {
         match ruled_overload_family(&[term]) {
             Some(_) if self.tentative_arguments => false,
-            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+            Some(steps) => crate::open_point::separates_overload_family(steps),
             None if !self.overloads_function(term) => true,
             None if self.tentative_arguments => false,
             None => self.takes_overload_equations(&[
@@ -4052,12 +4071,13 @@ impl<'a> Matcher<'a> {
     /// A subject whose head is not fixed is not lifted, and its lifted form, which an overload
     /// equation rewrites by construction, is given its head ([`GivenHeads::overload_lift`]).
     /// Beside the lifted pair it gives the rows whose reading each lift is
-    /// ([`crate::open_point::covered_overload_point`]), one per side lifted.
+    /// ([`crate::open_point::covered_overload_point`]), one per side lifted, and whether every
+    /// lift is a written step ([`crate::definition::OverloadGraph::step_written`]).
     fn resolve_overloads(
         &mut self,
         pattern: &Term,
         subject: &Term,
-    ) -> Option<(Term, Term, Vec<crate::open_point::OpenPoint>)> {
+    ) -> Option<(Term, Term, Vec<crate::open_point::OpenPoint>, bool)> {
         let definition = self.definition?;
         let pattern_symbol = overload_head(pattern)?;
         let subject_symbol = overload_head(subject)?;
@@ -4135,12 +4155,20 @@ impl<'a> Matcher<'a> {
             .filter(|lesser| lesser.name != common.name)
             .filter_map(|lesser| crate::open_point::covered_overload_point(&common, lesser))
             .collect();
+        let written = [&pattern_view.symbol, &subject_view.symbol]
+            .into_iter()
+            .filter(|lesser| lesser.name != common.name)
+            .all(|lesser| {
+                definition
+                    .overloads()
+                    .step_written(&common.name, &lesser.name)
+            });
         let pattern = pattern_view.lift(common.clone(), sort_arguments, self.sorts)?;
         let subject = subject_view.lift(common, sort_arguments, self.sorts)?;
         if let Some(lifted) = overload_application(&subject) {
             self.normal_forms.given.overload_lift(lifted.clone());
         }
-        Some((pattern, subject, covered))
+        Some((pattern, subject, covered, written))
     }
 
     /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
@@ -4154,7 +4182,7 @@ impl<'a> Matcher<'a> {
         match ruled_overload_family(&[left, right]) {
             None => self.separates_overloading_constructor(left, right),
             Some(_) if self.tentative_arguments => false,
-            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+            Some(steps) => crate::open_point::separates_overload_family(steps),
         }
     }
 
@@ -5272,9 +5300,7 @@ impl<'a> Matcher<'a> {
                 through_lesser
                     || match ruled_overload_family(&[term]) {
                         Some(_) if self.tentative_arguments => true,
-                        Some(meet_closed) => {
-                            !crate::open_point::separates_overload_family(meet_closed)
-                        }
+                        Some(steps) => !crate::open_point::separates_overload_family(steps),
                         None => self.overloads_function(term),
                     }
             }
@@ -6112,7 +6138,7 @@ fn is_collection(kind: &TermKind) -> bool {
 }
 
 /// [`crate::open_point::ruled_overload_family`], the one structural test of the row's scope.
-fn ruled_overload_family(terms: &[&Term]) -> Option<bool> {
+fn ruled_overload_family(terms: &[&Term]) -> Option<crate::open_point::OverloadSteps> {
     crate::open_point::ruled_overload_family(terms)
 }
 

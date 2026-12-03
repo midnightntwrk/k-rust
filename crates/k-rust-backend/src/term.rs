@@ -780,6 +780,12 @@ pub struct SymbolAttributes {
     /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`). With the index,
     /// whether every overload pair of the family has its equation written ([`OverloadFamilyKey`]).
     pub(crate) overload_family_id: Option<OverloadFamilyKey>,
+    /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
+    /// read from the definition's overload axioms; `All` outside the overload relation. Work
+    /// that separates or decomposes an application of a production of a ruled family asks
+    /// kk:t407-overload-uncovered's reading only where a step it crosses is not written
+    /// (`open_point::separates_overload_family`).
+    pub(crate) overload_steps: OverloadStepsWritten,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
     /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), so no element is both among
@@ -913,6 +919,29 @@ pub(crate) struct OverloadFamilyKey {
     /// and a comparison through the steps rests on kk:t407-overload-uncovered's `overload-equal`
     /// (k-rust-a8's ruling Q35 of 2026-12-04).
     pub(crate) equations_written: bool,
+}
+
+/// Which of the overload steps a production of an overload family is a member of the text
+/// writes ([`SymbolAttributes::overload_steps`]). A step is one overload pair, a greater
+/// production over a lesser, and it is written where the pair's axiom writes the overload
+/// equation (`definition::written_overload_equation`): then it is a sentence of the text,
+/// whatever the family's shape, and work through it reads nothing of K's text. Where only the
+/// `symbol-overload` attribute names the pair, the step is kk:t197-overload-ctor's reading of
+/// K's text, and so is the restriction under which kk:t407-overload-uncovered's readings speak
+/// of the greater production's terms (k-rust-a8's rulings Q35, Q43c of 2026-12-04).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum OverloadStepsWritten {
+    /// Every step the production is a member of is written; so for every symbol outside the
+    /// overload relation.
+    #[default]
+    All,
+    /// Every step the production is the greater of is written, and some step it is the lesser
+    /// of is not: its own terms are restricted by written sentences alone, but some greater
+    /// production's terms are its terms through K's text only.
+    AsGreater,
+    /// Some step the production is the greater of is not written: its terms at the arguments
+    /// that step covers are the lesser's by K's text alone.
+    NotAsGreater,
 }
 
 /// The source sorts at which an injection is apart from every term of a bounded class of
@@ -1071,6 +1100,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1116,6 +1146,7 @@ impl SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1899,6 +1930,8 @@ impl SymbolAttributes {
             overload_family: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family_id: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_steps: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,
             // not declared by this symbol.
             apart_from_injections: _,
@@ -3689,12 +3722,10 @@ impl Term {
         // The overload family's route, where the reading of kk:t396 it may rest on was taken
         // (`attribute_read`) or it rests on none.
         let overload = |attribute_read: bool| {
-            difference
-                .overload
-                .is_some_and(|(meet_closed, on_attribute)| {
-                    (attribute_read || !on_attribute)
-                        && crate::open_point::separates_overload_family(meet_closed)
-                })
+            difference.overload.is_some_and(|(steps, on_attribute)| {
+                (attribute_read || !on_attribute)
+                    && crate::open_point::separates_overload_family(steps)
+            })
         };
         if difference.on_attribute {
             // One ask of kk:t396: read, every route that rests on it is taken.
@@ -4750,9 +4781,10 @@ struct ConstructorLikeDifference {
     /// nothing under the default, while `no-confusion` would separate there.
     default_silent: bool,
     /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
-    /// difference passes through is closed under meets, and whether some route to such a
+    /// difference passes through is closed under meets and every overload step it crosses is
+    /// written ([`crate::open_point::OverloadSteps`]), and whether some route to such a
     /// position rests on a no confusion that only `constructor{}()` states.
-    overload: Option<(bool, bool)>,
+    overload: Option<(crate::open_point::OverloadSteps, bool)>,
 }
 
 /// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
@@ -4782,7 +4814,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
     use head::ConstructorGround;
     let mut on_attribute = false;
     let mut default_silent = false;
-    let mut overload: Option<(bool, bool)> = None;
+    let mut overload: Option<(crate::open_point::OverloadSteps, bool)> = None;
     let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
     while let Some((left, right, path)) = pending.pop() {
         if left == right {
@@ -4808,12 +4840,14 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             default_silent = true;
             continue;
         }
-        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
-            let (closed, through_attribute) = overload.unwrap_or((true, false));
-            overload = Some((
-                closed && meet_closed,
-                through_attribute || route_on_attribute(None),
-            ));
+        if let Some(steps) = crate::open_point::ruled_overload_family(&[left, right]) {
+            overload = Some(match overload {
+                Some((earlier, through_attribute)) => (
+                    earlier & steps,
+                    through_attribute || route_on_attribute(None),
+                ),
+                None => (steps, route_on_attribute(None)),
+            });
             continue;
         }
         match (left.kind(), right.kind()) {
@@ -4898,11 +4932,15 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                 match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)
+                    .reduce(|left, right| left & right)
                 {
-                    Some(meet_closed) => {
-                        let (closed, through) = overload.unwrap_or((true, false));
-                        overload = Some((closed && meet_closed, through || through_attribute));
+                    Some(steps) => {
+                        overload = Some(match overload {
+                            Some((earlier, through)) => {
+                                (earlier & steps, through || through_attribute)
+                            }
+                            None => (steps, through_attribute),
+                        });
                     }
                     None if through_attribute => on_attribute = true,
                     None => return None,
@@ -5146,13 +5184,14 @@ fn established_map_values<'t>(
 
 /// Whether `term` holds an application of a production of a ruled overload family
 /// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
-/// closed under meets.
-pub(crate) fn holds_ruled_overload(term: &Term) -> Option<bool> {
-    let mut held: Option<bool> = None;
+/// closed under meets and every step its productions are members of is written
+/// ([`crate::open_point::OverloadSteps`]).
+pub(crate) fn holds_ruled_overload(term: &Term) -> Option<crate::open_point::OverloadSteps> {
+    let mut held: Option<crate::open_point::OverloadSteps> = None;
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[term]) {
-            held = Some(held.unwrap_or(true) && meet_closed);
+        if let Some(steps) = crate::open_point::ruled_overload_family(&[term]) {
+            held = Some(held.map_or(steps, |held| held & steps));
         }
         pending.extend(immediate_children(term.kind()));
     }

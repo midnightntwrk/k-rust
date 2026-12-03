@@ -164,6 +164,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family_id`, added later: None wherever
                         // `overload_family` is.
                         | "overload_family_id: None,"
+                        // `SymbolAttributes::overload_steps`, added later: `All` outside the
+                        // overload relation, as at every symbol of these pins.
+                        | "overload_steps: All,"
                         // `SymbolAttributes::apart_from_injections`, added later
                         // (kk:t401-inj-ctor-distinct's convention): its empty line is left out;
                         // a symbol of these pins in the convention's scope would show its source
