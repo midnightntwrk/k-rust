@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3700-mut2-one-value-sentence-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2080-dropres-residual-dropped's, with one more sentence, f's one-value
+#   sentence \exists Val. Val = f(K0) (the form kk:t397-functional-attribute-alone [ruling.kore] quotes).
+#   At the one sort SortS{}, the constants a, b, c, d and g and the unary e, each with constructor{}() and
+#   functional{}(); f a function symbol with function{}() alone (no functional{}(), no total{}()); its
+#   one-value sentence; its one equation axiom, f(X0) = b where X0 is a; the rewrite axioms d => e(f(c))
+#   and e(X) => g. The start is d.
+#   The symbols' facts, as at c2080. constructor{}() makes the constructors of SortS pairwise apart under
+#   kk:t396-ctor-attribute-alone's decided default constructors-unless-equated, no sentence of the text
+#   equating constructor terms; so d, g and e(X) are pairwise apart at every X.
+#   At f(c). The equation's premise fails at c (a and c are apart), so no equation applies there:
+#   kk:t13-fn-no-equation's shape. But f's one value is written: the one-value sentence is a sentence of
+#   the theory (t413), so in every model f(c) denotes exactly one element, which no sentence names
+#   (kk:t14-total-no-equation). f carries function{}(), so kk:t400-ctor-functional's test ([ruling.kore]
+#   (3)) does not select it, and the sentence is stated under every reading of t400 and t397 (as p's at
+#   native/controls/c1890-condreq-unnamed-literal). Which element f(c) is bears on no step below, and
+#   t13's point (value count of an application no equation covers) does not bear: the count is stated.
+#   The steps, per interpretation. f(c) is one element v; e(f(c)) is the one element e(v), d's one
+#   successor; e(X) => g matches e(v) at X := v, with no requires, so e(v) steps to g; no left side holds
+#   g (g is apart from d and from every e-term), so g is final (kk:t06-final-configuration). f(c) is never
+#   none, so whether a rule whose right side denotes nothing blocks (kk:t03-applied-rule-blocks) does not
+#   bear. The finals are {g}, with no condition: c2080's \ceil(f(c)) holds in every model here.
+#   The count of g (T400-END; a8's ruling of 2026-12-02, as at c1890). t400's test selects g and e, symbol
+#   sentences at SortS with none of the attributes it excludes, and both carry functional{}() with no
+#   written one-value sentence. Under kk:t397-functional-attribute-alone's functional-axiom, the
+#   registry's decided default (functional-attribute-meaning), the attribute states one value of each,
+#   and under t400's one-value, the decided default (constructor-term-value-count), likewise; under either
+#   the argument above holds and the end is the [default_end] below. Under at-least-one and
+#   stated-laws-only together g may denote two elements, and the step e(v) => g reaches one of them in
+#   one model and both in another, so no pattern list gives the finals in every model: the strict end is
+#   open on both points (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the
+#   open set is {t397, t400}). The count is asked at the end, where g is final.
+#   What this control tells. It is the control one-value-sentence-unread (MUTATIONS.toml) was owed: the
+#   mutant reads the written sentence as stating nothing of f's count, so f(c) is t13's rest residual,
+#   and it answers c2080's end, \and{SortS{}}(Lblg{}(), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}()))), in
+#   place of {g} (measured, lane LANDCHK, 2026-12-03). That final differs from the end in writing; in
+#   every model of this text f(c) is defined (the one-value sentence), so it denotes g's element, the set
+#   the end's final denotes: a difference in writing, not by value.
+
+[inputs]
+DEF = { "$file" = "c3700-mut2-one-value-sentence-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3700-MUT2-ONE-VALUE-SENTENCE-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

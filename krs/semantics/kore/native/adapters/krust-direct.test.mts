@@ -11,12 +11,15 @@
 // which the default run's record lists, is answered by the default run, the strict document's
 // answer, and its end is its own document's; undefined-rhs-does-not-block, which the record does not
 // list, is could-not-apply, adapter-refused, stating the default run's readings; and `strict` mode
-// refuses either before krust runs, with `readings: []`.
+// refuses either before krust runs, with `readings: []`. krust's own could-not-apply record, which
+// the binding gives only under named readings, is given to the adapter by a wrapper binding (the
+// last describe block).
 // No KORE or K is read, composed or compared here as text.
 import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -141,4 +144,69 @@ describe("a malformed READINGS is a malformed request", () => {
     expect(status).toBe(2);
     expect(stderr).toContain("READINGS");
   });
+});
+
+// krust's could-not-apply record (the adapter's header, could-not-apply(P)). The binding answers
+// so only to named readings, which the adapter never passes, so these tests give the adapter a
+// binding whose krustDirectAnswerNative returns the record under test (KRUST_DIRECT_TEST_RECORD),
+// every other export the real binding's: a CommonJS wrapper the adapter loads as
+// KRUST_DIRECT_BINDING. The request is c75's strict document (READINGS readings{}()), so no
+// hypothesis is asked. One point is named under `parameter`, several under `parameters`, and the
+// answer is could-not-apply, backend-refused, naming every point; a record with both keys, with
+// neither, or with a `parameters` of fewer than two names is refused (exit 1).
+describe("krust's could-not-apply record names its points under exactly one key", () => {
+  const wrapperDir = fs.mkdtempSync(path.join(os.tmpdir(), "krust-direct-test-"));
+  const wrapper = path.join(wrapperDir, "binding.cjs");
+  fs.writeFileSync(
+    wrapper,
+    `const real = require(${JSON.stringify(path.resolve(bindingPath))});\n` +
+      `module.exports = new Proxy(real, { get: (target, key) => key === "krustDirectAnswerNative" ? () => process.env.KRUST_DIRECT_TEST_RECORD : target[key] });\n`,
+  );
+  const [P, Q] = ["rule-blocks-with-undefined-result", "constructor-attribute-meaning"];
+  const record = (members: Record<string, unknown>) =>
+    JSON.stringify({ answer: "could-not-apply", cause: "krust cannot apply the hypothesis", readings: [], picks: [], ...members });
+  const runWith = (recordJson: string) => {
+    const ran = spawnSync("bun", ["adapters/krust-direct.mts", "default", "100"], {
+      cwd: native,
+      input: JSON.stringify({ protocol: "kink-implementation/6", inputs: inputsOf(readDocument(STRICT)) }),
+      encoding: "utf8",
+      env: { ...process.env, KRUST_DIRECT_BINDING: wrapper, KRUST_DIRECT_TEST_RECORD: recordJson },
+    });
+    return { status: ran.status, answer: ran.status === 0 ? JSON.parse(ran.stdout) : null, stderr: ran.stderr };
+  };
+  const expectBackendRefused = (answer: any, at: string) => {
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.class).toBe("backend-refused");
+    expect(answer.reason).toBe(`backend-refused: at ${at}: krust cannot apply the hypothesis`);
+    expect(answer.readings).toEqual([]);
+    expect(answer.picks).toBeUndefined();
+    expect(answer.cells).toBeUndefined();
+  };
+
+  test("one point, under `parameter`", () => {
+    const { status, answer, stderr } = runWith(record({ parameter: P }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expectBackendRefused(answer, P);
+  });
+
+  test("several points, under `parameters`, all named, together", () => {
+    const { status, answer, stderr } = runWith(record({ parameters: [P, Q] }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expectBackendRefused(answer, `${P}, ${Q} together`);
+  });
+
+  for (const [name, members, says] of [
+    ["both keys", { parameter: P, parameters: [P, Q] }, "both"],
+    ["neither key", {}, "neither"],
+    ["`parameters` of one name", { parameters: [P] }, "at least two"],
+    ["`parameters` naming a point twice", { parameters: [P, P] }, "twice"],
+  ] as const) {
+    test(`${name}: exit 1`, () => {
+      const { status, stderr } = runWith(record(members));
+      expect(status).toBe(1);
+      expect(stderr).toContain(says);
+    });
+  }
 });
