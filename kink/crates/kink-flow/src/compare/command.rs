@@ -680,6 +680,12 @@ fn compared_selected(
     // The ends the flow declares incomplete, at which a side gives the program no value yet.
     let incomplete = manifest.incomplete_ends();
     let mut document = head(&record, Some(update.spec_digest.to_string()));
+    // The execution digest the definition's baselines were run under (`digest::execution_digest`,
+    // which keys the result cache), as a run document states it: with the specification digest
+    // it names the baselines this document judged against, so a reader matches a compare document
+    // to the run document whose baselines it shares (a8, 2026-12-03: each base pairs
+    // `run --baselines-only` with a compare over the same cache).
+    document["spec"]["execution_digest"] = update.execution.value();
     let mut rows = Vec::new();
     let mut programs = Vec::new();
     // The runs of the implementations: with `--jobs` above one, a first pass queues each run no

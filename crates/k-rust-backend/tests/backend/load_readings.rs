@@ -34,7 +34,8 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     open_point::{
-        OpenPoint, Parameter, ParameterReading, ReadingMode, RequestAnswer, read_request,
+        OpenPoint, OpenPoints, Parameter, ParameterReading, ReadingMode, RequestAnswer,
+        read_request,
     },
     proof::{
         ProofIndeterminateReason, ProofLeafOutcome, ProofOptions, ProofResult, ProofStatus,
@@ -1162,19 +1163,23 @@ const M_ONE_VALUE: &str = r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, 
 /// A step that reads two occurrences of a constructor term as one element rests on
 /// kk:t400-ctor-functional's `one-value` where no written sentence states the constructor's one
 /// value: under `at-least-one` `m(z)` may denote several elements, so `pair(m(z), m(z))` need not
-/// be an instance of `pair(X, X)`, and `dup(m(z))`'s successor would not be `pair(m(z), m(z))`'s
-/// every state. A default-mode run takes the reading where it uses it and records it on the
-/// leaf; a strict run stops there, taking no reading (the `open(constructor-term-value-count)`
-/// halt). The load records nothing (ruling a8: a reading is recorded where an answer rests on
-/// it, nowhere else). A written one-value sentence does not settle the count either (ruling a8
+/// be an instance of `pair(X, X)`. A default-mode run takes the reading where it uses it and
+/// records it on the leaf; a strict run stops there, taking no reading (the
+/// `open(constructor-term-value-count)` halt). `twice`, which writes its binding twice, is no
+/// such step: `pair(P, P)` holds `pair(x, x)` at each element `x` of the binding `P` in every
+/// reading, and a step states only that each successor is among its right side's elements, so
+/// the step rests on no count (ruling a8, which sites ask t400: the end, not the step); the
+/// strict run takes it and stops at `same`, whose left side reads the two occurrences as one.
+/// The load records nothing (ruling a8: a reading is recorded where an answer rests on it,
+/// nowhere else). A written one-value sentence does not settle the count either (ruling a8
 /// (ii)): `m` with its sentence written, and `yes`, rest on `one-value` where repeated.
 #[test]
 fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     let open = value_count_definition("", "");
     assert_eq!(open.load_readings(), []);
-    for (subject, steps) in [
-        ("pair{}(m{}(z{}()), m{}(z{}()))", vec!["same"]),
-        ("dup{}(m{}(z{}()))", vec!["twice", "same"]),
+    for (subject, steps, strict_steps) in [
+        ("pair{}(m{}(z{}()), m{}(z{}()))", vec!["same"], vec![]),
+        ("dup{}(m{}(z{}()))", vec!["twice", "same"], vec!["twice"]),
     ] {
         let default = run_from(&open, subject, ReadingMode::Default);
         assert_eq!(trace(&default), steps, "{subject}: {default:#?}");
@@ -1186,32 +1191,31 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
         );
         let strict = run_from(&open, subject, ReadingMode::Strict);
         assert_eq!(strict.readings(), [], "{subject}: {strict:#?}");
-        assert_eq!(trace(&strict), Vec::<&str>::new(), "{subject}: {strict:#?}");
+        assert_eq!(trace(&strict), strict_steps, "{subject}: {strict:#?}");
+        // The left side's repetition stops the strict run at `same`, naming the point.
+        assert!(
+            matches!(
+                &strict.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                    if rule_id == "same" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            ),
+            "{subject}: {strict:#?}"
+        );
     }
-    // The right side's repetition stops the strict run at `twice`, naming the point.
-    let strict = run_from(&open, "dup{}(m{}(z{}()))", ReadingMode::Strict);
-    assert!(
-        matches!(
-            &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
-                if rule_id == "twice" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
-        ),
-        "{strict:#?}"
-    );
     // A written one-value sentence (form F1) of a selected constructor states its at-least part
     // alone under `at-least-one`, so a repeated `yes()` (F1 written), or `m(z)` with its sentence
     // written, rests on `one-value` all the same (ruling a8 (ii)): the default run records it,
-    // the strict run stops at the first repetition.
+    // the strict run stops at the first step that reads the repetition as one element.
     let stated = value_count_definition("", M_ONE_VALUE);
     for (definition, subject, steps, stop) in [
-        (&open, "dup{}(yes{}())", vec!["twice", "same"], "twice"),
+        (&open, "dup{}(yes{}())", vec!["twice", "same"], "same"),
         (
             &stated,
             "pair{}(m{}(z{}()), m{}(z{}()))",
             vec!["same"],
             "same",
         ),
-        (&stated, "dup{}(m{}(z{}()))", vec!["twice", "same"], "twice"),
+        (&stated, "dup{}(m{}(z{}()))", vec!["twice", "same"], "same"),
     ] {
         let default = run_from(definition, subject, ReadingMode::Default);
         assert_eq!(trace(&default), steps, "{subject}: {default:#?}");
@@ -1229,16 +1233,19 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     }
 }
 
-/// At a constructor also declared `functional{}()` with no one-value sentence written (in a
-/// kompiled text, the prelude's `kseq` and `dotk`), no sentence speaks of it, so its at most one
-/// value is kk:t397's `functional-axiom` alone (ruling a8 (1), `value_count_reading`;
-/// superseding a8's earlier "both readings"): a default-mode run records it for `m`, not
-/// kk:t400's reading, and a strict run stops at `twice`, where `m(z())`'s repeated use asks
-/// kk:t397's point first. `m(z())` is one element only where `z()` is one too: `z` is selected,
-/// and its written F1 sentence states its at-least part alone under `at-least-one` (ruling a8
-/// (ii)), so the same repetition also rests on kk:t400's `one-value` at `z`, recorded beside it.
+/// At a constructor also declared `functional{}()` with no one-value sentence written, in
+/// kk:t400-ctor-functional's reach, its at most one value holds under kk:t397's
+/// `functional-axiom` or kk:t400's `one-value`, either sufficing (ruling a8 2026-12-02: the pair
+/// comes from the symbol, so it holds at every site that asks the count): a default-mode run
+/// records both, and a strict run stops at the pair's two points together (the stop is the
+/// joint set, `open_point::answer_either`). The stop is at `same`, whose left side reads
+/// `m(z())`'s two occurrences as one element; `twice`, which writes its binding twice, rests on
+/// no count (ruling a8, which sites ask t400: the end, not the step). `m(z())` is one element
+/// only where `z()` is one too: `z` is selected, and its written F1 sentence states its at-least
+/// part alone under `at-least-one` (ruling a8 (ii)), so the same repetition also rests on
+/// kk:t400's `one-value` at `z`.
 #[test]
-fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_value_is_used() {
+fn a_functional_constructor_rests_on_either_reading_of_the_pair_where_its_one_value_is_used() {
     let functional = value_count_definition(", functional{}()", "");
     assert_eq!(functional.load_readings(), []);
     let default = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Default);
@@ -1253,8 +1260,12 @@ fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_va
         matches!(
             &strict.halt_reason,
             HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
-                if rule_id == "twice" && *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                if rule_id == "same" && *points == OpenPoints::of([
+                    OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                    OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                ]).expect("two points")
         ),
         "{strict:#?}"
     );
+    assert_eq!(trace(&strict), ["twice"], "{strict:#?}");
 }

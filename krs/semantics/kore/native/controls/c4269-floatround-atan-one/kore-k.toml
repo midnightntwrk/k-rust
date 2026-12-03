@@ -20,8 +20,8 @@
 #   c4270's datum too: atan2Float(1.0, 1.0) is the same angle.
 #   The end under t725's reading unnamed (one Float none names): {c(at(1.0))}; not the datum.
 #   The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
-#   What kore.k answers: rule t725-nonzero-rounding-unread, ticketFloatPointUnread, as at logFloat(2.0), under
-#   the FLOW.toml expectation waiver. What this control tells: under t725-unnamed-taken and
+#   What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule t725-nonzero-nearest-even, the
+#   host's atanFloat(1.0), the pinned [default_end] (no waiver). What this control tells: under t725-unnamed-taken and
 #   t725-total-builtin-total-taken, {c(at(1.0))}, a value, not the datum.
 
 [inputs]

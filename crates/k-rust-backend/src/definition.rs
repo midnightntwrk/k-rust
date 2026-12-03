@@ -1625,8 +1625,9 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
 /// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
 /// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
 /// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
-/// writes `function{}()` (`SymbolAttributes::written_function`: the scope keys on what the
-/// declaration writes, `value-production{}()` masking nothing of it, ruling a8 (i)). A domain
+/// writes `function{}()` without `value-production{}()` (`SymbolAttributes::written_function`:
+/// beside that marker, a written `function{}()` is one added for KORE verifiers, and the symbol
+/// is read as no function, a8 decision A of 2026-12-03). A domain
 /// value is no symbol and is in the scope: it is a ground
 /// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
 /// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
@@ -1670,9 +1671,10 @@ fn anywhere_equation_in_apart_scope(
 /// elements are among its first conjunct's (kompile writes the right side beside its ensures
 /// clause as `\and(right, ensures)`), so its root is that conjunct's. A root bounds its class
 /// where it is a symbol declared in `symbols` whose terms no axiom of its own relates to terms
-/// of another root: not an injection, not written `function{}()` (whatever `value-production{}()`
-/// masks of it for the role: kk:t818's scope keys on what the declaration writes, ruling a8,
-/// `SymbolAttributes::written_function`), named by no `overload{}()` attribute, with neither
+/// of another root: not an injection, not written `function{}()` without `value-production{}()`
+/// (beside that marker a written `function{}()` is one added for KORE verifiers, and the symbol
+/// is read as no function, a8 decision A of 2026-12-03, `SymbolAttributes::written_function`),
+/// named by no `overload{}()` attribute, with neither
 /// `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]), no macro or alias, and heading
 /// the left side of no equation of `other_equation_heads` (the theory's equations without
 /// `anywhere{}()`, its own root-keeping algebraic laws left out: [`keeps_own_root`]).
@@ -7271,10 +7273,13 @@ fn symbol_attributes(
         parted_constant_keywords,
     }
     .into();
-    // kk:t818-kore-anywhere-apart's scope reads what the declaration writes: a written
-    // `function{}()` makes the symbol a function there, whatever `value-production{}()` masks
-    // of it for the role (ruling a8; `SymbolAttributes::anywhere_production`).
-    symbol.written_function = function;
+    // kk:t818-kore-anywhere-apart's scope reads a written `function{}()` as a function, except
+    // beside `value-production{}()`: that pair marks a `function{}()` written only so that KORE
+    // verifiers admit equations headed by the symbol (docs/compatibility.md, "value-production"),
+    // and the symbol is read as no function there, as for the role (a8 decision A, 2026-12-03;
+    // `SymbolAttributes::anywhere_production`). A text that writes `function{}()` alone keeps a
+    // function.
+    symbol.written_function = function && !attributes.has(KoreAttribute::ValueProduction);
     Ok(symbol)
 }
 

@@ -1569,8 +1569,9 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the path's steps took and those counting the last step's
+    /// state as one reached state took ([`wire::ReadingOutput`]; the parts' matches take none),
+    /// sorted, each once; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
@@ -3686,22 +3687,23 @@ impl Backend {
     }
 
     /// The sentences of the theory of `module` that could leave the text no model and that
-    /// krust does not decide (`crate::whole_text`), read from the text the session holds, the
-    /// added modules included. A route that reports finals refuses where one of them refuses
-    /// ([`crate::whole_text::UndecidedForm::refuses`]); the execute and search requests of this
-    /// facade report their states and leave that answer to the host, as they leave a
-    /// contradicted claim's (`execution::NoModel`). The work reads the whole theory, so a host
-    /// asks it once per loaded module.
+    /// krust does not show true (`crate::whole_text::read_sentences`), read from the text the
+    /// session holds, the added modules included: those decided false of every model and the
+    /// others. A route whose answer presumes a model answers "no model" where one is decided
+    /// false and otherwise refuses where one not decided refuses (`execution::TextAnswer`); the
+    /// execute and search requests of this facade report their states and leave that answer to
+    /// the host, as they leave a contradicted claim's (`execution::NoModel`). The work reads the
+    /// whole theory, so a host asks it once per loaded module.
     ///
     /// # Errors
     ///
     /// Where the module cannot be selected, and where the backend holds no text of it: a backend
     /// seeded with a loaded definition ([`Self::from_internalized`]) has none, and its sentences
     /// are not read, which is not that none is undecided.
-    pub fn undecided_sentences(
+    pub fn text_sentences(
         &self,
         module: Option<&str>,
-    ) -> Result<Vec<crate::whole_text::UndecidedSentence>, BackendError> {
+    ) -> Result<crate::whole_text::TextSentences, BackendError> {
         let definition = self
             .session
             .definition(module)
@@ -3717,7 +3719,7 @@ impl Backend {
                      theory are not read"
                 ))
             })?;
-        Ok(crate::whole_text::undecided_sentences(
+        Ok(crate::whole_text::read_sentences(
             syntax,
             &name,
             &definition,

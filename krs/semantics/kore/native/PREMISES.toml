@@ -286,7 +286,8 @@ t400-at-least-one-taken = ["defaults"]
 # (its reason (4) and (5); re-read at a8's request, 2026-11-30): its two evidence mutants (its
 # reason (6)'s probes, no readings) break a STRING hook's settled value, as t184's mutants do, so
 # `hooks`.
-t174-some-value-evidence = ["hooks"]
+t174-some-value-chr-evidence = ["hooks"]
+t174-some-value-ord-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
 # CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
 # sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
@@ -427,6 +428,7 @@ t790-by-kywd-taken = ["defaults"]
 t790-rest-taken = ["defaults"]
 t495-rest-taken = ["defaults"]
 t495-one-treatment-taken = ["defaults"]
+t495-closed-sort-taken = ["defaults"]
 t790-by-kywd-taken-range = ["defaults"]
 t790-rest-taken-range = ["defaults"]
 t790-by-kywd-taken-json = ["defaults"]
@@ -594,6 +596,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
 "t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
+# T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
+"t330fix-narrowing-restored" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
@@ -920,6 +924,8 @@ t34-set-values-order-taken = ["hooks"]
 # kk:t30-hooks-strict, kk:t340-hook-eq-values).
 t336-ite-sentence-unchecked-taken = ["hooks"]
 t336-ite-untaken-branch-unguarded = ["hooks"]
+# T30: an absence carried through any application names kk:t30-hooks-strict beside its source's entry.
+t30-strict-carry-unnamed = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -1141,6 +1147,11 @@ wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
 njparam-nojunk-onevalue-inst-dropped = ["ends"]
 wtcount-onto-unread = ["ends"]
+ovlinj-unlisted-admitted = ["ml-meaning", "conventions"]
+count2-free-dropped = ["ends"]
+count2-ite-dropped = ["ends"]
+count2-alias-dropped = ["ends"]
+iteread-nojunk-onevalue-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
 forcedeq-pigeonhole-dropped = ["ml-meaning"]
@@ -1159,3 +1170,13 @@ t527-hooked-text-named = ["hooks"]
 t207-hook-at-declared-sort-element-range-unread = ["ends"]
 t207-element-range-any-value-sort-taken = ["hooks"]
 t207-element-range-any-injection-taken = ["hooks"]
+# MUTFLOAT (kore.k section 15, fGapNan, fPart; FLOATREST, fExpoAt): t837's nan-no-value at ^Float,
+# t824's unnamed-or-none at fPart's unread rounding, t825's field and exponent-leading-bit at a
+# subnormal datum, each against its entry's decided default.
+t837-nan-no-value-taken-pow = ["defaults"]
+t824-unnamed-or-none-taken = ["defaults"]
+t825-field-taken = ["defaults"]
+t825-exponent-leading-bit-taken = ["defaults"]
+# FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
+# the decided operand-sign.
+t819-exact-value-sign-taken = ["defaults"]

@@ -1,0 +1,62 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4511-t330fix-plusexp-injective-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4511-t330fix-plusexp-injective-nomodel.kore): the control
+#   native/controls/c1616-kdt493ctl-t330-plusexp-overload's text, kk:t330-ovl-fun-ctor's kompiled
+#   sentences of the plus pair, without Exp's no-junk axiom (kore.txt:122), which the derivation below
+#   does not use. plusExp of (Exp, Exp) to Exp with anywhere{}(), functional{}() and injective{}(), and no
+#   function{}() or constructor{}() (:10); plusInt of (Int, Int) to Int with function{}() (:11); the
+#   subsort axiom of inj{Int, Exp} (:13), the one symbol declared with sortInjection{}(); +Int declared
+#   with hook{}("INT.add") at (Int, Int) : Int, Int declared with hook{}("INT.Int"), and +Int's functional
+#   axiom (:14); plusExp's functional axiom (:16) and its written no confusion with itself (:17); the
+#   overload axiom plusExp(inj(K0), inj(K1)) = inj(plusInt(K0, K1)) (:19), carrying
+#   symbol-overload{}(LblplusExp{}(), LblplusInt{}()); and plusInt's equation plusInt(I1, I2) = I1 +Int I2
+#   (:21). No rewrite axiom stands. The start is plusExp(inj(1), inj(2)).
+#   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
+#   2026-12-03): no reading of an attribute removes or narrows a written sentence. The overload equality
+#   (:19) is written, as an \equals axiom; its attribute names the overload pair, and no entry of the
+#   attribute symbol-overload makes it a claim, as kk:t217-simp-ens makes a simplification axiom one. So
+#   :17 states plusExp's injectivity at every argument, and :19 the equality at every pair of integers.
+#   The theory has no model:
+#   - Values. INT.add at (Int, Int) : Int gives +Int the sum at every pair of integers, and Int's literals
+#     denote the integers they write, different integers different elements
+#     (kk:t405-hook-attribute [ruling.kore] (2) and (3)). plusInt's equation (:21) holds at I1 = 1, I2 = 2
+#     and at I1 = 2, I2 = 1, its premise holding at those element valuations, so plusInt(1, 2) and
+#     plusInt(2, 1) are each the one element 3.
+#   - The overload axiom at K0 = 1, K1 = 2 and at K0 = 2, K1 = 1 makes plusExp(inj(1), inj(2)) and
+#     plusExp(inj(2), inj(1)) both inj(3), one element by the subsort axiom (:13).
+#   - :17 at X0 = inj(1), X1 = inj(2), Y0 = inj(2), Y1 = inj(1) then makes plusExp(inj(1) \and inj(2),
+#     inj(2) \and inj(1)) contain inj(3)'s element. A symbol applied to the empty set is empty, so
+#     inj(1) \and inj(2) is not empty: inj(1) and inj(2), each one element by :13, are one element.
+#   - inj{Int, Exp} is one-to-one along the written pair subsort{SortInt{}, SortExp{}}() (:13)
+#     (kk:t399-inj-coherence-convention [ruling] (3), [ruling.kore] (5)), so 1 and 2 are one integer,
+#     against kk:t405-hook-attribute [ruling.kore] (3).
+#   So the run ends at no model before any step, named by the two entries the argument uses:
+#   nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute).
+#   No open point bears.
+#   - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
+#     source's convention for an overload: overload-equal, that the constructor sentences hold at the
+#     arguments the overload does not cover, and distinct, that the overload axiom does not hold. Neither
+#     can remove or narrow a written KORE sentence, and here both the equality (:19) and the injectivity
+#     (:17) are written: every reading leaves both, and so no model. Read with :17 narrowed to the
+#     arguments the overload does not cover, the text would have a model and the start the value inj(3):
+#     that is the narrowing kore.k read before T330FIX (mutation t330fix-narrowing-restored), and this
+#     control's end refutes it by value.
+#   - kk:t493-injective-attribute-alone. plusExp carries injective{}() and not function{}(), but a
+#     written sentence, :17, states its injectivity, and where one does "it holds under every reading,
+#     and the attribute adds nothing" (t493 reason (7)); under injectivity-unless-equated the attribute
+#     adds no sentence to :17 either. So no reading of t493 adds a sentence the argument uses or removes
+#     one it uses.
+#   - The derivation uses no other unsettled entry: its steps are written sentences, KORE's meaning, and
+#     the settled entries named.
+
+[inputs]
+DEF = { "$file" = "c4511-t330fix-plusexp-injective-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4511-T330FIX-PLUSEXP-INJECTIVE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))))" } }]

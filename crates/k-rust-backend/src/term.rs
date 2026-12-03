@@ -868,15 +868,16 @@ pub struct SymbolAttributes {
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
-    /// The source symbol writes the KORE `function` attribute, whatever else it carries:
-    /// `declared_function` with what `value-production{}()` masks of it, so that a declared
-    /// function always writes it. Read only by [`Self::anywhere_production`]:
-    /// kk:t818-kore-anywhere-apart's scope is keyed on what the declaration writes (ruling a8),
-    /// while the role ([`Self::head_role`]) reads `declared_function`. Not part of the
-    /// declaration ([`SymbolDeclaration`]), so that a finding name's digest, which names the
-    /// declaration's fields, is the same as before it: the internalizer sets it from the
-    /// written attribute (`definition::symbol_attributes`), and every other builder from
-    /// `declared_function`.
+    /// The source symbol writes the KORE `function` attribute without `value-production{}()`:
+    /// beside that marker a written `function{}()` is one added so that KORE verifiers admit
+    /// equations headed by the symbol (docs/compatibility.md), and the symbol is read as no
+    /// function (a8 decision A of 2026-12-03). Read by kk:t818-kore-anywhere-apart's scope
+    /// ([`Self::anywhere_production`], [`Self::anywhere_roots_apart_from`] and the definition's
+    /// root classes and equation scope). It now restates `declared_function`, which the role
+    /// ([`Self::head_role`]) reads, in every builder. Not part of the declaration
+    /// ([`SymbolDeclaration`]), so that a finding name's digest, which names the declaration's
+    /// fields, is the same as before it: the internalizer sets it from the written attributes
+    /// (`definition::symbol_attributes`), and every other builder from `declared_function`.
     pub(crate) written_function: bool,
     /// The class of root heads the definition's anywhere equations relate this symbol's terms
     /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
@@ -1715,11 +1716,11 @@ impl SymbolAttributes {
     /// terms to terms of every root, which the reading then makes one element with them
     /// (`p(c, Y)` is `c`), as does any other side that may be any term.
     ///
-    /// kk:t818 keys on what the declaration writes (ruling a8): a written `function{}()`
-    /// makes the symbol a function, whatever else it carries, so `value-production{}()`,
-    /// which masks it for the role ([`Self::head_role`]), masks nothing here
-    /// (`written_function`). Such a symbol is an equation head no row speaks of
-    /// ([`super::head::UnvaluedHead::UnstatedAnywhereApartness`]).
+    /// A written `function{}()` makes the symbol a function here, except beside
+    /// `value-production{}()`, which marks a `function{}()` added for KORE verifiers
+    /// (`written_function`, a8 decision A of 2026-12-03): such a symbol is read as no function,
+    /// here as for the role ([`Self::head_role`]). A text that writes `function{}()` alone has
+    /// a function, which no row speaks of here.
     #[must_use]
     pub(crate) fn anywhere_production(&self) -> bool {
         self.anywhere_equated
@@ -1750,8 +1751,8 @@ impl SymbolAttributes {
         let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
             return false;
         };
-        // A written `function{}()` makes the symbol a function whatever else it carries
-        // (kk:t818's scope keys on what the declaration writes, ruling a8; `written_function`).
+        // A written `function{}()` makes the symbol a function, except beside
+        // `value-production{}()` (a8 decision A of 2026-12-03; `written_function`).
         !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
@@ -1863,8 +1864,7 @@ impl SymbolAttributes {
             unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
-            // `declared_function` with what `value-production{}()` masks of it, which the
-            // declaration reads as `declared_function`; kept out of the digest.
+            // Restates `declared_function`, which the declaration holds; kept out of the digest.
             written_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_roots: _,

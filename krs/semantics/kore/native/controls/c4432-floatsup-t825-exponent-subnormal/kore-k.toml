@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4432-floatsup-t825-exponent-subnormal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3934-floatnan3-rem-nan-operand's shape, with ex declared with hook{}("FLOAT.exponent") at
+#   (F) : I, function{}(), I hooked INT.Int, and the one rewrite axiom go => c(ex(D)), D a \dv of F of
+#   binary64 written as the exact decimal expansion of 2^-1074 (5^1074 / 10^1074, 1074 fractional digits).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The operand. 2^-1074 is binary64's least positive datum, a subnormal one (its leading bit lies below
+#   emin = -1022), and the literal names it exactly, so no rounding of the literal is read
+#   (kk:t90-float-literal-forms).
+#   The value of ex(D). kk:t728-float-exponent's point, decided exponent (registry parameter
+#   float-exponent-value): the exponent the representation records, not the biased field. At a subnormal
+#   datum that is kk:t825-float-exponent-subnormal's point, readings field (0), exponent-emin (emin, -1022)
+#   and exponent-leading-bit (floor(log2 2^-1074) = -1074), decided exponent-emin (registry parameter
+#   float-exponent-subnormal): the representation writes a subnormal datum 0.f x 2^emin (domains.md:1487-1488,
+#   t825 (2)). Its answer names exponentFloat(4.9406564584124654e-324) = -1022.
+#   The end per reading. Under exponent and exponent-emin {c(-1022)}; under exponent-leading-bit
+#   {c(-1074)}; under field {c(0)}. The strict end is open on t825 and t728.
+#   What kore.k answers: rule t825-exponent-subnormal-emin (FLOATSUP), {c(-1022)}.
+#   What this control tells. Under t825-field-taken kore.k gives {c(0)} and under
+#   t825-exponent-leading-bit-taken {c(-1074)}: other values, so the control kills both by value.
+
+[inputs]
+DEF = { "$file" = "c4432-floatsup-t825-exponent-subnormal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4432-FLOATSUP-T825-EXPONENT-SUBNORMAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1022\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

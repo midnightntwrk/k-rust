@@ -133,15 +133,33 @@ fn membership_in_a_one_entry_values_list_is_an_equality() {
         &format!("inList{{}}({TREE}, kvalues{{}}(kmapItem{{}}(K:SortKItem{{}}, {T})))"),
         true,
     );
-    // The two conditions as written, simplified as the check simplifies them.
+    // The two conditions as written, simplified as the check simplifies them. `=/=K` is
+    // pointwise (kk:t32-keq-ite), so `T =/=K .MerkleTree` stated `true` is the disequation
+    // `T =/= .MerkleTree` only where both operands denote one element, which at the selected
+    // constructor `dotTree` rests on kk:t400-ctor-functional's reading (a8 2026-12-02 KEQUAL).
+    // A default-mode scope takes it and records it.
     let written = required(
         d,
         &format!("neK{{}}(kseq{{}}({T}, dotk{{}}()), kseq{{}}({TREE}, dotk{{}}()))"),
         true,
     );
-    let conjuncts = simplified(d, vec![member.clone(), written]);
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let conjuncts = simplified(d, vec![member.clone(), written.clone()]);
+    // `dotTree` is written `functional{}()`, so either kk:t400's `one-value` or kk:t397's
+    // `functional-axiom` suffices, and the scope records both (ruling a8 2026-12-02, the pair).
+    assert_eq!(
+        scope.readings(),
+        [
+            crate::open_point::ONE_VALUE,
+            crate::open_point::FUNCTIONAL_AXIOM
+        ]
+    );
+    drop(scope);
     assert!(!conjuncts.contains(&Predicate::False), "{conjuncts:?}");
     assert!(contradictory(d, &conjuncts));
+    // Outside a scope the reading is not taken: `=/=K` stays as written, and nothing refutes.
+    let unread = simplified(d, vec![member.clone(), written]);
+    assert!(!contradictory(d, &unread), "{unread:?}");
     assert!(contradictory(d, &[member.clone(), tree_is_not_empty(d)]));
     assert!(!contradictory(d, std::slice::from_ref(&member)));
     // `notBool` is read through, and the list may be written out.

@@ -22,8 +22,8 @@ decides the point: row substr-start-after-end, default empty-string (kcore/open-
 which kore.k computes ([t170-substr-empty-string], kore.k section 11, STRSLICE). So sub("abc", 2, 1)
 is "", go's rule applies at go (no requires) and gives c(""), a c-term no rule rewrites: the end is
 {c("")} (kk:t06-final-configuration).
-What this control tells. t170-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
-no sentence names; that is not {c("")}.
+What this control tells. t170-rest-taken leaves sub("abc", 2, 1) a residual of unknown definedness
+(h2Rest), and its end {c(sub("abc", 2, 1))} is not {c("")}.
 The strict end. Under rest go steps to c of a string no sentence names, not c(""), so the strict end
 is open on kk:t170-substr-invalid-indices, and the default end {c("")} follows from the registry's
 decided reading (row substr-start-after-end, empty-string, kcore/open-points.toml).
