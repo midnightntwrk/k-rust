@@ -1,0 +1,31 @@
+[]
+module C4872-C10READS2-NESTED-ONEPOINT
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblg{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblf{}(SortS{}) : SortT{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) [functional{}()]
+  // no two constants of a sort denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblg{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), Lbld{}())) [constructor{}()]
+  // e: f(a) = b with priority{}("250")
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortT{}, R} (Lblf{}(X0:SortS{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) [priority{}("250")]
+  // e': f(X0) = c with owise{}(), its premise c10's with the exists' body in kompile's nesting:
+  // the \in(X0, Y) conjunct one \and below the top, beside \top units
+  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\exists{R} (Y:SortS{}, \and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \and{R} (\in{SortS{}, R} (Y:SortS{}, Lbla{}()), \top{R} ())))), \bottom{R} ())), \and{R} (\top{R} (), \in{SortS{}, R} (X0:SortS{}, Z:SortS{}))), \equals{SortT{}, R} (Lblf{}(X0:SortS{}), \and{SortT{}} (Lblc{}(), \top{SortT{}} ()))) [owise{}()]
+  // d steps to f(a)
+  axiom{} \rewrites{SortT{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblg{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(Lblb{}(), Lblc{}(), Lbld{}(), \bottom{SortT{}}()) [constructor{}()]
+endmodule []
