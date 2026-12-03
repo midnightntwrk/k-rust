@@ -1396,6 +1396,7 @@ mod tests {
         let open = SearchFailureOutput::OpenPoint {
             parameter: Some("constructor-term-value-count".to_owned()),
             parameters: None,
+            points_kind: None,
             rule: Some("r".to_owned()),
             term: None,
             at: Some(k_rust::backend::OpenPointAtOutput::End),

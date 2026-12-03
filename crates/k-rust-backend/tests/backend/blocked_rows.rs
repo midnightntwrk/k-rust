@@ -3558,6 +3558,8 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         // the step stays joint (`open_point`'s `stop_jointly` unit tests).
         let (rigid, strict_points): (Vec<ParameterReading>, OpenPoints) =
             (Vec::new(), point.into());
+        // A one-point stop: neither alternatives, joint nor conditional.
+        assert_eq!(strict_points.kind(), None, "{match_mode:?}");
         let mut expected = rigid.clone();
         expected.push(OVERLOAD_EQUAL);
         assert_eq!((readings, opened), (expected, None), "{match_mode:?}");

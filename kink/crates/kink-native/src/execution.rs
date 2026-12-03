@@ -4807,6 +4807,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -4884,6 +4885,7 @@ mod tests {
                     "int-pow-negative".to_owned(),
                     "hookless-token-literal".to_owned()
                 ]),
+                points_kind: Some(k_rust::backend::OpenPointsKindOutput::Joint),
                 rule: None,
                 term: None,
                 at: None,
@@ -4900,6 +4902,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
