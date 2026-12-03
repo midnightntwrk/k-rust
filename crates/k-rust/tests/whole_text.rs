@@ -866,6 +866,35 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
 /// ([`UndecidedForm::ExistenceNoValue`] among [`read_sentences`]' undecided), with those equations:
 /// every case of the catalogue, and the text `EXISTENCE_EXTRA` names as `PATH:MODULE` where it is
 /// set (kore.k's compiled text). Forms only, no run. Written to the file `EXISTENCE_TABLE` names.
+/// The existence form's decision is a function of the equation and the text alone: t836's text,
+/// which holds one existence equation decided false and one not decided, gives the same
+/// sentences when read twice on one load (whatever the first reading left on the thread or the
+/// load) and when read on a second load of the same text. Its cause: both halves are found, so
+/// the comparison is over a decided-false and an undecided existence equation, not over nothing.
+#[test]
+fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
+    let (definition, _, module) = case_inputs(
+        &kore_root::kore_root()
+            .join("texts/t836-written-facts-no-denotation")
+            .join("kore-k.toml"),
+    );
+    let parsed = parse_definition(&definition).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &module).unwrap();
+    let first = read_sentences(&parsed, &module, &loaded);
+    let existence = |found: UndecidedForm| found == UndecidedForm::ExistenceNoValue;
+    assert!(
+        first
+            .decided_false
+            .iter()
+            .any(|found| existence(found.form))
+            && first.undecided.iter().any(|found| existence(found.form)),
+        "t836 holds both halves of the existence form: {first:?}"
+    );
+    assert_eq!(read_sentences(&parsed, &module, &loaded), first);
+    let reloaded = BackendDefinition::internalize(&parsed, &module).unwrap();
+    assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
+}
+
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_existence_equations() {
@@ -906,6 +935,9 @@ fn measure_the_undecided_existence_equations() {
         texts.push((case, definition, module));
     }
     let mut rows = Vec::new();
+    // One line per sentence (text, verdict, form, sentence), where `EXISTENCE_IDS` is set: the
+    // equations by their ids, so that two runs compare line by line.
+    let mut ids = Vec::new();
     let mut loaded_count = 0;
     for (name, definition, module) in &texts {
         let Ok(parsed) = parse_definition(definition) else {
@@ -916,6 +948,27 @@ fn measure_the_undecided_existence_equations() {
         };
         loaded_count += 1;
         let sentences = read_sentences(&parsed, module, &loaded);
+        // The decision is a function of the text: a second reading on the same load, after the
+        // first left whatever it leaves on the thread and the load, finds the same sentences.
+        assert_eq!(
+            read_sentences(&parsed, module, &loaded),
+            sentences,
+            "{name}: a second reading differs"
+        );
+        for found in &sentences.decided_false {
+            ids.push(format!(
+                "{name}\tfalse\t{}\t{}",
+                found.form.name(),
+                found.sentence
+            ));
+        }
+        for found in &sentences.undecided {
+            ids.push(format!(
+                "{name}\tundecided\t{}\t{}",
+                found.form.name(),
+                found.sentence
+            ));
+        }
         let undecided: Vec<&str> = sentences
             .undecided
             .iter()
@@ -948,6 +1001,10 @@ fn measure_the_undecided_existence_equations() {
     ));
     let path = std::env::var("EXISTENCE_TABLE").expect("EXISTENCE_TABLE names the output file");
     fs::write(path, rows.join("\n") + "\n").unwrap();
+    if let Ok(path) = std::env::var("EXISTENCE_IDS") {
+        ids.push(String::new());
+        fs::write(path, ids.join("\n")).unwrap();
+    }
 }
 
 fn summary(answer: &DirectAnswer) -> String {
