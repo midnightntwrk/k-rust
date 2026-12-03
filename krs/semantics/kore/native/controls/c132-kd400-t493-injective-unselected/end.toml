@@ -54,8 +54,10 @@ So under each reading of t03 the two-element models give two finals no list tell
 reading's models fix one list; kk:t400-ctor-functional's at-least-one (a and b are in its test,
 k is not) only widens the models, which keep the pair. By t423 (7) the text under t493's default
 determines no finals list: the default-mode end is undetermined (../SCHEMA.md 2.3), the shape of
-c44-h1-bool-not-literal. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml
-expectation waiver.
+c44-h1-bool-not-literal. kore.k answers that end (rule t423-held-app-undetermined, section 5a': a
+held application no sentence bounds, t423 (7)'s pair built from a model with k(b) two new elements;
+UNSTATED2). (Before UNSTATED2 it answered the missing fact's ticket KK-WAVE0-L3-UNSTATED, under a
+FLOW.toml expectation waiver.)
 c114's k, which carries injective{}() alone, is a symbol t400's test selects: there t400's default
 gives k(b) its one value under every reading of t493, so this text, not c114's, tells unique-output
 from the others.

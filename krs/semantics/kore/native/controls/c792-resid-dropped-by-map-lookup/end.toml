@@ -39,10 +39,10 @@ conjoined with the predicate \ceil(f(c)) denotes (introduction-to-matching-logic
 one conditioned final, a term and a predicate condition, one list in every model while what it
 denotes varies (kk:t423-unstated-fact-conditional-end (5); the definedness condition
 kk:t13-fn-no-equation's rest leaves, k-rust-a8's ruling of 2026-12-01). The [default_end] below.
-kore.k writes no such conditioned end: it answers KK-EQ-SILENT at the lookup's value (keptOf,
-section 12, lookupDec), under a native/FLOW.toml expectation waiver. Until the end was stated by
-meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
-ticket.
+kore.k writes this conditioned end (rule t423-cond-end-hook-dropped: the lookup's evaluation drops
+the residual f(c), keptIn marks it, and the step's successor is conditioned on its \ceil). Until the
+end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control
+expected KK-EQ-SILENT, which kore.k answered at the lookup's value (keptOf, section 12, lookupDec).
 What this control tells. Read the lookup's value b as the application's in every model (mutation
 coll-dropped-residual-unchecked), the end is {q(b)}, as if f(c) had a value.
 '''

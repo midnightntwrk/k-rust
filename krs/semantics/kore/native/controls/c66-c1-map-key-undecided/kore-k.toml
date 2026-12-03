@@ -47,7 +47,8 @@
 #   alone in one and to c(y) alone in the other, have different finals while every pattern without
 #   \next, \rewrites or \mu denotes one set in both: t423 (7)'s pair. So the strict end is open on both
 #   entries, and their defaults give the [default_end] below. kore.k answers KK-WAVE0-L3-UNSTATED there
-#   today, under a FLOW.toml expectation waiver.
+#   until UNSTG4, under a FLOW.toml expectation waiver; since then it answers this end (rules
+#   t423-meet-key-ask and t423-meet-split).
 
 [inputs]
 DEF = { "$file" = "c66-c1-map-key-undecided.kore" }

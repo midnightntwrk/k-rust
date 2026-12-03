@@ -36,7 +36,10 @@ conditioned end's normal form was not ruled. Since SPLITGATE2 kore.k answers tha
 .E, the plus terms and x), which no reader takes, applies the symbols of x and plus(x, x), and rule
 [t423-condnf-unread] keeps the ticket where such a sentence may bear on the fact. It bears on none
 here: it holds in both models above, every element of the binary trees and of {.E, x} being .E, x
-or a plus term (t100 (5)), so the end stays the list.
+or a plus term (t100 (5)), so the end stays the list. Since UNSTG1 the gate sets the sentence aside
+(rule [t423-condnf-nojunk-generated]: it has a base, .E and x, and every symbol at Exp is one of its
+generators, so cutting Exp to the generated elements keeps every ground term's value and every other
+sentence), and kore.k answers the list again (krust 48414cea98 krun on mac-worker, answer.ts).
 Read as facts, the errata would make x and plus(x, x) apart (:28), and the end would be
 {plus(x, x)}: this control tells the errata left out from the errata read.
 Why kk:t400-ctor-functional does not part this end (a8, T400REGEN, 2026-11-30). Under its

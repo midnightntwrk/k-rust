@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4463-singlesb3-t465-hook-no-total-model.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare line number is a line of c4463-singlesb3-t465-hook-no-total-model.kore):
+#   native/controls/c4462-singlesb3-t465-hook-no-value-unapplied's with one change: plus is declared
+#   with function{}() and hook{}("INT.add") and no total{}() (:11). go and done each denote one element
+#   (:13, :14), not one element (:16); the one rewrite axiom is go => done (:18), and no sentence applies
+#   plus. The start is go.
+#   The theory. plus is kk:t207-hook-result-sort (7)'s point, as at c4462. Under its decided
+#   hook-carries, plus is INT.add's graph at (L, N) : N, which holds no pair at an element of L (no
+#   integer), so plus has no value at those arguments. No sentence gives plus a value there:
+#   function{}() states at most one (the upper bound, as kk:t465-total-with-function reads it), and
+#   with no total{}() t465's lower bound does not bear; no one-value sentence of plus is
+#   written. An interpretation in which plus denotes the empty set at each argument with an element of L
+#   satisfies every sentence, so the theory has models, under hook-carries and under t207's rest (where
+#   plus is an ordinary function, its value at each argument one element or none) alike.
+#   The steps. go steps to done (kk:t02-step-successors's conventions), which has no successor
+#   (kk:t06-final-configuration). go's right side always has a value, so kk:t03-applied-rule-blocks
+#   does not part the end. No reading of t207 changes the end, so it is strict: {done}.
+#   What this control tells. The whole-text check of rule t465-hook-no-value-no-model asks total{}()
+#   beside function{}(): without the at-least-one there is no clash with the graph's no value, and a
+#   check that read the hook at a failing signature alone, as a no model, would answer one here.
+
+[inputs]
+DEF = { "$file" = "c4463-singlesb3-t465-hook-no-total-model.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4463-SINGLESB3-T465-HOOK-NO-TOTAL-MODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

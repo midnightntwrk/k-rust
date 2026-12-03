@@ -806,7 +806,10 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // Two different constructor-like terms holding no hookless literal are different
         // values, except where they differ only through an overloaded production at uncovered
         // arguments, which its family's reading of kk:t407-overload-uncovered decides
-        // (`Term::constructor_like_terms_separate`). With a hookless literal they are apart only
+        // (`Term::constructor_like_terms_separate`), or only through a free constructor's no
+        // confusion that `constructor{}()` alone states, which kk:t396-ctor-attribute-alone's
+        // `constructors-unless-equated` decides (asked there, as in the apartness search that
+        // `structurally_distinct_after_normalization` runs). With a hookless literal they are apart only
         // under kk:t440-hookless-token-dv's sentence (a), which the apartness search reads where
         // no other pair separates them. A constructor-like term is defined (the `Ceil` arm
         // below); two other apart terms refute their equality only where one is defined
@@ -942,5 +945,113 @@ mod tests {
 
         assert_eq!(&predicates[..20], original);
         assert_eq!(predicates[20], Predicate::True);
+    }
+
+    /// A free constructor's application of sort `SortS`, with the no-confusion sentences a
+    /// kompiled text writes (one way, and apart from each of `apart`) when `written`.
+    fn constructor(name: &str, arguments: Vec<Term>, written: Option<&[&str]>) -> Term {
+        let sort = Sort::simple("SortS");
+        let mut symbol = crate::term::Symbol::constructor(name, vec![sort; arguments.len()], sort);
+        if let Some(apart) = written {
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        true,
+                        apart
+                            .iter()
+                            .map(|name| crate::term::Name::from(*name))
+                            .collect(),
+                    ));
+        }
+        Term::application(std::sync::Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// `\equals(l, r)` of two different constructor-like terms whose difference rests on a free
+    /// constructor's no confusion with no written sentence, at a clash (`a` against `b`) or at
+    /// a decomposition (`f(a)` against `f(b)`, `f` stated one way by no sentence), is `false`
+    /// in every reading where no sentence equates the constructors (kk:t396-ctor-attribute-alone
+    /// (4)): reading nothing, in every mode and outside a run. Where a written equation equates
+    /// one of them with a variable of its sort, the readings of kk:t396 part, and the same
+    /// pairs are `false` only under `constructors-unless-equated` (ruling a8): a default-mode
+    /// run records it, a strict run stops there, and work no run answers with leaves the
+    /// equality undecided. Over constructors whose written sentences state them apart and one
+    /// way the pairs are `false` reading nothing, the equation or not.
+    #[test]
+    fn constructor_like_equality_reads_constructors_unless_equated_only_where_a_sentence_equates() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let a = || constructor("a", Vec::new(), None);
+        let b = || constructor("b", Vec::new(), None);
+        let reading_free = [
+            (a(), b()),
+            (
+                constructor("f", vec![constructor("a", Vec::new(), Some(&["b"]))], None),
+                constructor("f", vec![constructor("b", Vec::new(), Some(&["a"]))], None),
+            ),
+            (
+                constructor("f", vec![a()], Some(&[])),
+                constructor("f", vec![b()], Some(&[])),
+            ),
+        ];
+        for (left, right) in reading_free {
+            let equality = Predicate::Equals(left, right);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+                assert!(scope.readings().is_empty());
+                assert_eq!(scope.opened(), None);
+            }
+        }
+        // A free constructor a written equation `X = c(...)` equates with a variable of its sort.
+        let equated = |name: &str, arguments: Vec<Term>| {
+            let sort = Sort::simple("SortS");
+            let mut symbol =
+                crate::term::Symbol::constructor(name, vec![sort; arguments.len()], sort);
+            symbol.attributes.equated_with_variable = true;
+            Term::application(std::sync::Arc::new(symbol), Vec::new(), arguments)
+        };
+        let attribute_only = [
+            (equated("a", Vec::new()), b()),
+            (
+                equated("f", vec![constructor("a", Vec::new(), Some(&["b"]))]),
+                equated("f", vec![constructor("b", Vec::new(), Some(&["a"]))]),
+            ),
+        ];
+        for (left, right) in attribute_only {
+            let equality = Predicate::Equals(left.clone(), right.clone());
+            assert_eq!(predicate_truth(&equality), Truth::Unknown, "{equality:?}");
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                assert_ne!(predicate_truth(&equality), Truth::False, "{equality:?}");
+                assert_eq!(
+                    scope.opened(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+                );
+            }
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
+        let a = constructor("a", Vec::new(), Some(&["b"]));
+        let b = constructor("b", Vec::new(), Some(&["a"]));
+        let written = [
+            (a.clone(), b.clone()),
+            (
+                constructor("f", vec![a], Some(&[])),
+                constructor("f", vec![b], Some(&[])),
+            ),
+        ];
+        for (left, right) in written {
+            let equality = Predicate::Equals(left, right);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            assert!(scope.readings().is_empty());
+            assert_eq!(scope.opened(), None);
+        }
     }
 }
