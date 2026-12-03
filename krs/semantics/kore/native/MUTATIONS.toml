@@ -6253,9 +6253,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
@@ -7908,6 +7908,36 @@ misunderstanding = "kk:t537-rat2float-nearest's reading nearest-finite is taken 
   file = "kore.k"
   find = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)'''
   replace = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hFloat(#if Neg #then --Float maxValueFloat(P, E) #else maxValueFloat(P, E) #fi)'''
+
+# --- the library's own lemmas over its hooks (kore.k section 9, HOOKKEPT)
+
+[[mutation]]
+id = "hookkept-library-lemma-kept"
+misunderstanding = "HOOKKEPT: the lemmas K's library states of one hook through others (domains.md:749 SET.union, 955 LIST.push, 1438 and 1440 INT.bitRange and signExtendBitRange, 1442 INT.ediv, 1450 and 1451 INT.min, 1453 INT.ne, 1170 BOOL.ne, 2355 KEQUAL.ne), each true at every valuation by the entries that state the hooks' values (kk:t564-list-push, kk:t503-set-difference-intersection (3u) and (4) with kk:t35-set-concat-overlap, kk:t201-int-bitrange with kk:t200-int-shift-log2 and kk:t30-hooks-strict, kk:t31-int-division, kk:t32-keq-ite), are not decided: each stays on its symbol's list, as before HOOKKEPT, and the whole text answers KK-WHOLETEXT-HOOK-KEPT (or KK-WHOLETEXT-HOOK-UNREAD). The edit makes rule hookkept-library-lemma-true never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas (the 27 prelude sentences, end {done}); the mutant answers a ticket there, which is no kill: keeping a sentence can only turn a value end into a ticket, never into another value, so no program tells the mutant by a value. Survivor, needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
+    requires ('''
+  replace = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
+    requires false andBool ('''
+
+[[mutation]]
+id = "hookkept-in-and-unread"
+misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\top, is not read by the BOOL hooks' valuations (hbPred), as before HOOKKEPT, though a conjunction denotes the intersection of its operands (introduction-to-matching-logic.tex:732-736): domains.md:1143 and 1148 (false andBool _ => false, false andThenBool _ => false), whose argument pattern kompile writes \\in(X0, \\and(\\dv false, _Gen0)), stay kept and the whole text answers KK-WHOLETEXT-HOOK-KEPT. The edit makes rule hookkept-in-and never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas; a ticket there is no kill, for the reason hookkept-library-lemma-kept gives. Survivor, needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
+    requires notBool hbTopP(B)'''
+  replace = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
+    requires false andBool notBool hbTopP(B)'''
+
+[[mutation]]
+id = "hookkept-table-false-form"
+misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a false form: BOOL.ne's entry reads ne = eq (T's skeleton BOOL.eq(v0,v1)) instead of ne = not(eq) (BOOL.not(BOOL.eq(v0,v1))), as if the lemma the library writes were B1 =/=Bool B2 => B1 ==Bool B2. A sentence of that false form is dropped as proven (plKeep, before hbKeep), so a text whose equation of ne is false at B1 = B2 = true (kk:t340-hook-eq-values: no model) is read with models and answers a value. Killer native/controls/c4604-hookkept-false-ne-lemma-nomodel (end nomodel(kk:t340-hook-eq-values); under the mutant done({done}), a value against a no model). The true form, domains.md:1170 in native/controls/c4600-hookkept-prelude-lemmas, is no longer in the table under the mutant and stays to hbKeep, whose BOOL valuations decide it true, so c4600 keeps its end."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool T ==String "BOOL.not(BOOL.eq(v0,v1))")'''
+  replace = '''andBool T ==String "BOOL.eq(v0,v1)")'''
 
 # GATEREAD2 (2026-12-04): the closure's no model of a \next sentence undecided (kore.k section 6, gr2NextNoModel).
 [[mutation]]
