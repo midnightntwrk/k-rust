@@ -1,0 +1,17 @@
+[]
+module C4550-FLOATSUP4-T809-REM-ZERO-RESULT-NEGATIVE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rm is hooked FLOAT.rem, a function and not total, as K's text declares %Float (domains.md:1567): no one-value axiom
+  hooked-symbol Lblrm{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.rem")]
+  // go steps to c of rm at -6.0 and 3.0, binary64, a zero remainder of a negative dividend
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrm{}(\dv{SortF{}}("-6.0"), \dv{SortF{}}("3.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -304,12 +304,15 @@ fn a_hook_sentence_true_of_the_hook_leaves_the_finals() {
     finals_stand("c1841-hookeqb-t193-bool-eq-true");
 }
 
-/// A hook pair not joined at an equation ranked below another of its symbol (c1994: and(_, _) =
-/// false at priority 50 beside and(true, Y) = Y at 40) is measured, not refused: the pair reads
-/// the written form, which the priority restricts, so the end's finals c(true) stand. The cause:
-/// the form found is the ranked one, not the refused one.
+/// An equation at a hook ranked below another of its symbol (c1994: and(_, _) = false at
+/// priority 50 beside and(true, Y) = Y at 40). The hook pair reads its priority-restricted
+/// sentence (kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations): the
+/// one overlap the written form does not join, and(true, true) against the meaning's
+/// and(true, true) = true, is one where the priority-40 equation applies, so the restricted
+/// sentence states nothing there and the overlap is refuted. No hook sentence is found, and the
+/// end's finals c(true) stand.
 #[test]
-fn an_unjoined_hook_equation_ranked_below_another_leaves_the_finals() {
+fn a_hook_equation_ranked_below_another_is_read_restricted() {
     let name = "c1994-kdrankbool-hook-eq-ranked";
     let inputs = control(name);
     let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
@@ -317,11 +320,43 @@ fn an_unjoined_hook_equation_ranked_below_another_leaves_the_finals() {
         .map(|found| found.form)
         .collect();
     assert!(
-        forms.contains(&UndecidedForm::HookNotJoinedRanked),
+        !forms.iter().any(|form| matches!(
+            form,
+            UndecidedForm::HookNotJoined | UndecidedForm::HookNotJoinedRanked
+        )),
         "{forms:?}"
     );
-    assert!(!forms.contains(&UndecidedForm::HookNotJoined), "{forms:?}");
     finals_stand(name);
+}
+
+/// The contrast: c1994's text with only the priority-40 equation left out. The priority-50
+/// equation is then the least of its symbol and unrestricted, and its pair with the meaning
+/// reaches false and true at and(true, true), where both surely apply: the text has no model
+/// (kk:t340-hook-eq-values), in both modes. The restriction alone separates the two answers.
+#[test]
+fn a_hook_equation_without_its_higher_priority_sibling_answers_no_model() {
+    let name = "c1994-kdrankbool-hook-eq-ranked";
+    let inputs = edited(name, |definition| {
+        let mut removed = 0;
+        for module in &mut definition.modules {
+            module.sentences.retain(|sentence| match sentence {
+                Sentence::Axiom { attributes, .. }
+                    if attribute_string(attributes, "priority") == Some("40") =>
+                {
+                    removed += 1;
+                    false
+                }
+                _ => true,
+            });
+        }
+        assert_eq!(removed, 1);
+    });
+    answers_no_model(
+        name,
+        &inputs,
+        UndecidedForm::HookNotJoined,
+        &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
+    );
 }
 
 /// LIST sentences of the text's own carrying `unit{}()` or `assoc{}()` that are none of the laws
@@ -404,6 +439,7 @@ fn collection_forms(
                 form,
                 UndecidedForm::CollectionLaw
                     | UndecidedForm::CollectionIdempotence
+                    | UndecidedForm::CellSetIdempotence
                     | UndecidedForm::HookAlgebraic
             )
         })
@@ -411,13 +447,17 @@ fn collection_forms(
 }
 
 /// c131's text: kompile writes the idempotency sentence `K K = K` [idem] at the concatenation of
-/// a cell Set collection (`<x multiplicity="*" type="Set">`), hooked `SET.concat`. It is SET's
-/// own law, keyed on the hook whoever wrote it (k-rust-a8's ruling (2) of 2026-12-02, widening
-/// kk:t35-set-concat-overlap's erratum past the library's Set sort), so it is decided: no
-/// collection sentence is found and no run refuses for one. The default run gives its finals;
-/// the strict one stops at kk:t207-hook-result-sort (5)'s open point, not at this sentence.
+/// a cell Set collection (`<x multiplicity="*" type="Set">`), hooked `SET.concat`. It is
+/// kk:t207-hook-result-sort [ruling.kore] (3)'s held-open sentence, no erratum of
+/// kk:t35-set-concat-overlap (whose form leaves a cell collection's sort out): whether K's text
+/// states it is t207's open point (5), so it is reading-dependent, neither decided nor refused
+/// (k-rust-a8's corrected ruling (2) of 2026-12-02). It is found as the cell Set form, which
+/// rests on t207 (5) and does not refuse, and it is the only collection sentence found (the
+/// library Set's own idempotency sentence is t35's erratum). The default run takes t207's
+/// default reading and gives its two finals; the strict one stops at t207's parameter,
+/// not at the sentence: the reading changes the answer.
 #[test]
-fn a_cell_set_idempotency_sentence_is_decided_by_its_hook() {
+fn a_cell_set_idempotency_sentence_rests_on_the_cell_set_open_point() {
     let inputs = case_inputs(
         &kore_root::kore_root()
             .join("cases/c131-set-overlap-library-and-cell")
@@ -426,12 +466,25 @@ fn a_cell_set_idempotency_sentence_is_decided_by_its_hook() {
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
     let forms = collection_forms(&parsed, &inputs.2, &loaded);
-    assert!(forms.is_empty(), "{forms:?}");
-    let default = record(&inputs, ReadingModeArg::Default).answer;
-    assert!(matches!(default, DirectAnswer::Finals(_)), "{default:?}");
-    if let DirectAnswer::Unsupported { ticket, .. } = record(&inputs, ReadingModeArg::Strict).answer
-    {
-        assert_ne!(ticket, tickets::COLLECTION_SENTENCE);
+    assert_eq!(forms, vec![UndecidedForm::CellSetIdempotence]);
+    assert!(!UndecidedForm::CellSetIdempotence.refuses());
+    assert_eq!(
+        UndecidedForm::CellSetIdempotence.rests_on(),
+        Some("kk:t207-hook-result-sort (5)")
+    );
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => assert_eq!(finals.len(), 2, "{finals:?}"),
+        other => panic!("{other:?}"),
+    }
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            // t207's parameter (its [default]): the strict run stops at the step reading it.
+            assert!(cause.contains("hook-at-declared-sort"), "{cause}");
+        }
+        other => panic!("{other:?}"),
     }
 }
 

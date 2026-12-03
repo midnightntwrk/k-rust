@@ -25902,7 +25902,36 @@ module KORE-NATIVE
   rule hookValue("FLOAT.root", ListItem(hFl(D)) ListItem(hInt(N))) => fRoot(D, N)
   rule hookValue("FLOAT.pow", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgPow, A, B)
   rule hookValue("FLOAT.rem", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgRem, A, B)
-  rule hookValue("FLOAT.rat2float", ListItem(hInt(_)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E))) => fR2f(fField(P, E), D)
+  rule hookValue("FLOAT.rat2float", ListItem(hInt(N)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E)))
+    => fR2fAt(fR2fPast(fField(P, E), N, D, P, E), N, D, P, E)
+  // #Rat2Float past the range (FLOATSUP4, 2026-12-03): at a format the host computes, a nonzero
+  // denominator and a nonzero numerator whose quotient r (kk:t827-rat2float-nonpositive-denominator:
+  // N / D at every nonzero D) is at or above the overflow threshold in magnitude (fOverQ: MAX plus half
+  // its last place, a tie there going past MAX), kk:t537-rat2float-nearest's point above-range, decided
+  // overflow-to-infinity (registry parameter rat2float-above-range): the infinity of r's sign, negative
+  // where exactly one of N and D is (fAboveRange, rule t537-above-range-overflow-to-infinity), written
+  // in K with no host call. Every other argument goes to fR2f as before (the host ticket inside the
+  // domain, a zero numerator included).
+  syntax HVal ::= fR2fAt(Bool, Int, Int, Int, Int)  [function, total, symbol(fR2fAt)]     // r past the range, N, D, P, E
+                | fAboveRange(Bool, Int, Int)       [function, total, symbol(fAboveRange)]   // negative, the format
+  syntax Bool ::= fR2fPast(FField, Int, Int, Int, Int)      [function, total, symbol(fR2fPast)]     // the format, N, D, P, E
+                | fR2fPastBy(Bool, Int, Int, Int, Int)      [function, total, symbol(fR2fPastBy)]   // N and D nonzero, N, D, P, E
+                | fOverQ(Int, Int, Int, Int)                [function, total, symbol(fOverQ)]       // A / B > 0 overflows (P, E): A, B, P, E
+                | fOverQBy(Bool, Int, Int, Int, Int)        [function, total, symbol(fOverQBy)]     // A / B >= 2^emax possible, A, B, P, E
+  rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)
+  rule fR2fAt(false, _, D, P, E) => fR2f(fField(P, E), D)
+  rule fR2fPast(fldHost, N, D, P, E) => fR2fPastBy(N =/=Int 0 andBool D =/=Int 0, N, D, P, E)
+  rule fR2fPast(_, _, _, _, _) => false [owise]
+  rule fR2fPastBy(true, N, D, P, E) => fOverQ(absInt(N), absInt(D), P, E)
+  rule fR2fPastBy(false, _, _, _, _) => false
+  // fOverQ, at a format the host computes (both fields >= 2, so MAX is normal and at least 2^emax):
+  // A / B < 2^(log2Int(A) + 1 - log2Int(B)), so where that exponent is at most emax the rational lies
+  // below 2^emax <= MAX and cannot overflow, and no power of the format's size is built; else fOverT's
+  // exact test, whose power 2^(emax - P) is then below 2A.
+  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E)
+  rule fOverQBy(true, A, B, P, E) => fOverT(A, B, P, E)
+  rule fOverQBy(false, _, _, _, _) => false
+  rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)
   syntax Bool ::= fOneFmt(Float, Float) [function, total, symbol(fOneFmt)]   // two data of one format
   rule fOneFmt(X, Y) => precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y)
   // floorFloat, ceilFloat and truncFloat, total (1610-1612), by kk:t247-float-round-integral
@@ -25940,7 +25969,27 @@ module KORE-NATIVE
   rule fRndHost(fFloor, F) => floorFloat(F)
   rule fRndHost(fCeil, F)  => ceilFloat(F)
   rule fRndHost(fTrunc, F) => truncFloat(F)
-  rule fRnd(Op, fVal(F)) => fRndAt(fRndHost(Op, F), F)
+  //   Past the range (FLOATSUP4, 2026-12-03): ceilFloat at a positive number and floorFloat at a
+  // negative one whose integer n (the next one above, below) lies past the format's MAX, at or above
+  // its overflow threshold (only where MAX is no integer: p11x2's MAX 3.998046875 and ceilFloat(3.5p11x2),
+  // whose n is 4), meet kk:t537-rat2float-nearest's point above-range (its (4): the double rounding of
+  // 1655-1658 brings n into the operand's format as Rat2Float brings a rational), decided
+  // overflow-to-infinity (registry parameter rat2float-above-range): the infinity of the operand's sign
+  // (fAboveRange, rule t537-above-range-overflow-to-infinity, with no host call). n is read in K:
+  // |F| = I * 2^U with I odd (fOddQ); at U >= 0 F is an integer, n is F, a datum; at U < 0 F is none, and
+  // n = floor(I / 2^-U) + 1 in magnitude, tested by fOverQ. truncFloat's integer lies between 0 and the
+  // operand and never reaches the point.
+  rule fRnd(Op, fVal(F)) => fRndOvf(fRndPast(Op, F), Op, F)
+  syntax HVal ::= fRndOvf(Bool, FRnd, Float) [function, total, symbol(fRndOvf)]   // n past the range, the operation, the operand
+  syntax Bool ::= fRndPast(FRnd, Float)      [function, total, symbol(fRndPast)]
+                | fRndPastQ(FQ, Float)       [function, total, symbol(fRndPastQ)]   // |F|'s odd form, F
+  rule fRndOvf(true, _, F) => fAboveRange(signFloat(F), precisionFloat(F), exponentBitsFloat(F))
+  rule fRndOvf(false, Op, F) => fRndAt(fRndHost(Op, F), F)
+  rule fRndPast(fCeil, F) => fRndPastQ(fOddQ(fSigAt(absFloat(F), fUlpOf(F)), fUlpOf(F)), F) requires F >Float 0.0
+  rule fRndPast(fFloor, F) => fRndPastQ(fOddQ(fSigAt(absFloat(F), fUlpOf(F)), fUlpOf(F)), F) requires F <Float 0.0
+  rule fRndPast(_, _) => false [owise]
+  rule fRndPastQ(fq(I, _, U), F) => fOverQ(I /Int (2 ^Int (0 -Int U)) +Int 1, 1, precisionFloat(F), exponentBitsFloat(F)) requires U <Int 0
+  rule fRndPastQ(fq(_, _, U), _) => false requires U >=Int 0
   rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))
   rule [t247-integral-zero-unnamed]: fRndBy(true, _, N, M) => hZeroAny(N, M)
   rule [t247-integral-host]: fRndBy(false, R, _, _) => hFloat(R)
@@ -26093,9 +26142,9 @@ module KORE-NATIVE
   // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside
   // that domain (fPowAt, below; FLOATHOSTK). It
   // does not evaluate #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
-  // applies FLOAT.rem yet: that rule, with t146's tie test and a zero result kept off the host
-  // (kk:t809-float-rem-special-operands's zero-result-sign), is kore.k's own open work, and until it
-  // stands fGapBy answers the ticket without asking the host. Inside the domain their entries rule the value is the
+  // applies FLOAT.rem at a nonzero remainder yet: that rule, with t146's tie test, is kore.k's own
+  // open work, and until it stands fGapBy answers the ticket without asking the host (a zero
+  // remainder is written in K, below: kk:t809-float-rem-special-operands's zero-result-sign). Inside the domain their entries rule the value is the
   // host's: ^Float at two data of one format, the exponent positive, the base positive
   // (kk:t535-float-pow-exact) or negative at an integer exponent (kk:t826-float-pow-negative-base),
   // where the power is a datum (fPowAt), %Float at two
@@ -26105,8 +26154,8 @@ module KORE-NATIVE
   // (kk:t537-rat2float-nearest at the pair's quotient, kk:t827-rat2float-nonpositive-denominator):
   // the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
   // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
-  // read here yet; a value outside the domain, %Float's points there kk:t809-float-rem-special-operands's,
-  // unsettled; a nonpositive field, which t442 rules at its four Int-field operations and not at
+  // read here yet; a value of ^Float outside the domain (%Float's there are t809's decided points,
+  // below); a nonpositive field, which t442 rules at its four Int-field operations and not at
   // #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute its own.
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
@@ -26156,8 +26205,64 @@ module KORE-NATIVE
   rule fGapDom(fgPow, X, Y) => Y >Float 0.0 andBool (X >Float 0.0 orBool (X <Float 0.0 andBool floorFloat(Y) ==Float Y))
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
   rule fGapBy(true, fgPow, X, Y) => fPowAt(fPowDatum(X, Y), X, Y)
-  rule fGapBy(true, fgRem, _, _) => hTicket(ticketFloatUnevaluatedRem())
-  rule fGapBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fGapBy(true, fgRem, X, Y) => fRemZero(fRemExact(X, Y), X)
+  rule fGapBy(false, fgPow, _, _) => hTicket(ticketFloatPointUnread())
+  rule fGapBy(false, fgRem, X, Y) => fRemZd(fOneFmt(X, Y), X)
+  // %Float at kk:t809-float-rem-special-operands's four points past nan-operand (FLOATSUP4,
+  // 2026-12-03), each decided by the registry, applied in t809 (8)'s order: a NaN operand first (above,
+  // fGapNan), then an infinite dividend, an infinite divisor, a zero divisor, and, at two finite
+  // operands, a zero result. Each decided reading names "the operands' format" or the dividend at one
+  // format, so each rule needs one format; two formats stay kk:t145-float-arith-two-formats's, not read
+  // here (the tickets they had). The infinity points hold under kk:t144-float-comparisons's decided
+  // ends (registry parameter float-infinity-token-order): the token is the end beyond every finite
+  // value.
+  //   - infinite-dividend (t809 (5), (8)), decided infinite-dividend-nan (parameter
+  //     float-rem-infinite-dividend): no integer n makes Infinity - n*g a number, so a NaN of the
+  //     operands' format whose datum no sentence names (hNaNAny), whatever the divisor of that format,
+  //     a zero or an infinity included (rule t809-infinite-dividend-nan). Alternative:
+  //     infinite-dividend-no-value (t809-infinite-dividend-infinite-dividend-no-value-taken).
+  //   - infinite-divisor (t809 (6)), decided infinite-divisor-dividend (parameter
+  //     float-rem-infinite-divisor): a finite dividend f is its own remainder at every finite divisor
+  //     of magnitude past 2|f|, so at the end beyond them all the value is the dividend itself, a zero
+  //     with its sign included (rule t809-infinite-divisor-dividend). Alternative:
+  //     infinite-divisor-no-value (t809-infinite-divisor-infinite-divisor-no-value-taken).
+  //   - zero-divisor (t809 (4)), decided zero-divisor-nan (parameter float-rem-zero-divisor): at a
+  //     finite dividend, 0.0 %Float 0.0 included, the quotient has no nearest integer, and the value is a
+  //     NaN of the operands' format whose datum no sentence names (rule t809-zero-divisor-nan; fGapDom
+  //     keeps a zero divisor out of the domain, so fGapBy's false case at one format is exactly it).
+  //     Alternative: zero-divisor-no-value (t809-zero-divisor-zero-divisor-no-value-taken).
+  //   - zero-result-sign (t809 (3)), decided dividend-sign (parameter float-rem-zero-result-sign): at
+  //     two finite data of one format, the divisor nonzero, f - n*g is 0 exactly where the quotient f/g
+  //     is an integer (then n is that integer, no tie), and the zero is the dividend's sign, written by
+  //     kore.k (fZeroOf) with no host call (rule t809-zero-result-dividend-sign). Whether f/g is an
+  //     integer is decided in K, in integers (fRemExact): at f a zero, yes (n = 0); else with |f| =
+  //     I * 2^U and |g| = J * 2^V, I and J odd (fOddQ), f/g = (I/J) * 2^(U-V), an integer exactly where J
+  //     divides I and U >= V (J odd shares no factor 2 with the power). At a zero divisor, which the
+  //     domain excludes (no caller but a mutant of fGapDom), no quotient is a number: false. A
+  //     nonzero remainder keeps the host ticket (t536's value, t146's tie: kore.k's open work).
+  //     Alternative: positive-zero (t809-zero-result-sign-positive-zero-taken).
+  rule [t809-infinite-dividend-nan]: fGap(fgRem, fInf(_, P, E), B) => hNaNAny(P, E) requires fRemFmt(B, P, E)
+  rule [t809-infinite-divisor-dividend]: fGap(fgRem, fVal(X), fInf(_, P, E)) => hFloat(X)
+    requires precisionFloat(X) ==Int P andBool exponentBitsFloat(X) ==Int E
+  syntax HVal ::= fRemZd(Bool, Float)   [function, total, symbol(fRemZd)]     // one format (the divisor a zero), the dividend
+                | fRemZero(Bool, Float) [function, total, symbol(fRemZero)]   // the remainder is 0, the dividend
+  syntax Bool ::= fRemFmt(FDat, Int, Int)                [function, total, symbol(fRemFmt)]       // a number or a token of the format (P, E)
+                | fRemExact(Float, Float)                [function, total, symbol(fRemExact)]     // f/g an integer
+                | fRemExactBy(Bool, Bool, Float, Float)  [function, total, symbol(fRemExactBy)]   // g a zero, f a zero, f, g
+                | fRemDiv(FQ, FQ)                        [function, total, symbol(fRemDiv)]       // |f|'s odd form, |g|'s
+  rule fRemFmt(fVal(Y), P, E) => precisionFloat(Y) ==Int P andBool exponentBitsFloat(Y) ==Int E
+  rule fRemFmt(fInf(_, P1, E1), P, E) => P1 ==Int P andBool E1 ==Int E
+  rule fRemFmt(_, _, _) => false [owise]
+  rule [t809-zero-divisor-nan]: fRemZd(true, X) => hNaNAny(precisionFloat(X), exponentBitsFloat(X))
+  rule fRemZd(false, _) => hTicket(ticketFloatPointUnread())
+  rule [t809-zero-result-dividend-sign]: fRemZero(true, X) => fZeroOf(signFloat(X), precisionFloat(X), exponentBitsFloat(X))
+  rule fRemZero(false, _) => hTicket(ticketFloatUnevaluatedRem())
+  rule fRemExact(X, Y) => fRemExactBy(Y ==Float 0.0, X ==Float 0.0, X, Y)
+  rule fRemExactBy(true, _, _, _) => false
+  rule fRemExactBy(false, true, _, _) => true
+  rule fRemExactBy(false, false, X, Y)
+    => fRemDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
+  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V
   // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
   // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
   // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real
