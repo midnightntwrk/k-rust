@@ -13013,41 +13013,58 @@ module KORE-NATIVE
   //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
   //     operands again, and the combination is made under each; two forks keep the first, and
   //     the other is met again in each branch;
-  //   - an unsupported answer beside anything else but the case below is unsupported: the other
-  //     operand's answer, open or no model, may not stand where a construct is not read (beside an
-  //     open: ruled);
+  //   - an unsupported answer beside anything else but a settled no model (below) is unsupported:
+  //     the other operand's answer, open or the interim no model (evNoModel), may not stand where a
+  //     construct is not read (beside an open: ruled);
   //     two unsupported give one ticket, either being true, by worse's order (section 4,
   //     ticketBefore: a construct's ticket before a missing fact's, then the lesser String;
   //     CTORPREM2), so the result is one whatever the order;
-  //   - but a no model that rests on the text alone beside an unsupported answer is that no model
-  //     (WORSEEV, k-rust-a8's principle of 2026-11-30): where no reading of any point gives the
-  //     text a model, no reading of the construct the ticket names gives it one, and the theory
-  //     has none whatever that construct means (a theory with no model has no final configuration
-  //     in any model, kk:t340-hook-eq-values [ruling] (6)). Which no models rest on the text alone
-  //     is noModelByText's (below); every other no model beside a ticket keeps the ticket, since
-  //     whether the text has a model may then depend on the point the ticket leaves unread;
+  //   - a settled no model (evNoModelAt(Ids)) beside any answer but a fork is that no model, and
+  //     two settled no models give the union of their ids, whatever entries they name
+  //     (WORSEUNION2, k-rust-a8's ruling of 2026-12-05): each no-model derivation met is a reason
+  //     the text has no model under the readings Sg the run is under, and a ticket beside it says
+  //     only that a construct is not read, which gives the theory no model it lacks. So a ticket
+  //     never takes ids away, and the end is the no model with every id met, under Sg as recorded
+  //     (endOfEv, the fork's ends). Before WORSEUNION2 a settled no model ranked 4 unless one of
+  //     its ids rested on the text alone (noModelByText, 6; WORSEEV, k-rust-a8's principle of
+  //     2026-11-30), so a ticket (5) between two no models of rank 4 and 6 took the first one's
+  //     ids or kept them by the order of the walk: rank 4, a ticket, then 6 gave the 6 alone, and
+  //     rank 4 with 6, then a ticket, gave both (OLDBR on kdworseunion; the AUDIT13 rank drop);
   //   - no model beside an open is no model: each operand is evaluated under the same readings
   //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
   //     theory has no model there under each of them; a settled no-model (nomodel(Ids)) before the
-  //     interim, a no model on the text alone before one that is not, and two others of one rank
-  //     the union of their ids (NOMODELSET: an end's no model is the Set of the settled entries
-  //     that rule it, and both operands' entries rule a no model the run reaches; before NOMODELSET
-  //     the lesser of two ids, a choice no ruling made; no run on main met two different ids of one
-  //     rank, so the change moved no answer);
+  //     interim one (evNoModel, no id, which ends as a ticket, noModelEnd; NOMODELSET: an end's no
+  //     model is the Set of the settled entries that rule it, and both operands' entries rule a no
+  //     model the run reaches);
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
+  // Why the order of the walk cannot change the end. Read the answers met as a pair (Ids, t): Ids
+  // the Set of settled no-model ids met, t the worst of the other answers (a fork 7, a ticket 5,
+  // the interim no model 4, an open 2, an unwritable value 1), and the end nomodel(Ids) where Ids is
+  // not empty, else t. The union is a join, the worst ticket is a max of ranks with each rank's ties
+  // joined (ticketBefore's least, the union of opens, unwritableBefore's least), and a product of
+  // joins is a join; the end ignores t once Ids is not empty, and the union of a non-empty Set is
+  // not empty, so evNoModelAt(Ids) stands for every (Ids, t) with Ids non-empty and worseEv computes
+  // the product's join on these representatives. A fork is above all of it (the run forks and meets
+  // the rest again under each reading). Not a join, and outside the pair: two forks, two answers of
+  // rank 1 that are not both unwritable, and two of rank 0, which keep the first (the owise rule).
   // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
   // caller of worseEv (the conjuncts of a premise, jAnd; the disjuncts of a right side, unionEv; an
   // application's arguments, consArg; the members at a number, meetEv; the equalities, against;
-  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes the
-  // text-only no model first: it holds of the whole theory, so it holds whichever operand, branch
-  // or class met it, and whatever the others answer.
+  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes a
+  // settled no model first: it holds of the whole theory under Sg, so it holds whichever operand,
+  // branch or class met it, and whatever the others answer.
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
-  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Ids:Set)) => #if noModelByText(Ids) #then 6 #else 4 #fi
+  // Every settled no model ranks 6, above every ticket and below a fork (WORSEUNION2, above), so two
+  // of them always meet at one rank and [nomodel-same-rank-union] takes the union of their ids.
+  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(_:Set)) => 6
   rule evRank(_) => 0 [owise]
+  // Read by no rule since WORSEUNION2 (evRank no longer asks it; every settled no model ranks 6).
+  // It stays as the record of which ids rest on the text alone, and so that the mutations
+  // worseunion2-text-rank-first and worseev-t12-text-alone-taken (native/MUTATIONS.toml) still apply.
   // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
   // (WORSEEV): decided under every reading of every point, from the written sentences and settled
   // entries only. The entry being settled is not enough: the producer must read no decided default
@@ -13082,8 +13099,8 @@ module KORE-NATIVE
   // model holds of the whole theory, whatever the others' rest on. The ids that do are listed in
   // textAloneIds, so that no rule takes an element out of the Set.
   // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
-  // case, settled), reads the facts as t836's does and has no id: kore.k cannot tell, and the ticket
-  // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
+  // case, settled), reads the facts as t836's does and has no id: it ends as a ticket (noModelEnd),
+  // and an unsupported answer beside it stands (its rank, 4, below 5). nomodel(kk:t100-ctor-unit) and
   // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
   // modelOf and wholeNoModel: unitNoModel, t770NoModel) and never meet worseEv.
   syntax Bool ::= noModelByText(Set) [function, total, symbol(noModelByText)]
@@ -13140,9 +13157,12 @@ module KORE-NATIVE
   rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
   // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the union of their
   // ids (NOMODELSET: an end's no model is the Set of the settled entries that rule it, and both
-  // operands' entries rule a no model the run reaches), and a settled one beside the interim one
-  // (evNoModel, rank 4), the settled one, named over unnamed, where it ranks 4 too; of two ranks
-  // the rank rules above decide, the one on the text alone. The guards compare the ranks
+  // operands' entries rule a no model the run reaches), which since WORSEUNION2 is every pair of
+  // settled ones (all rank 6); and a settled one beside the interim one (evNoModel), the settled
+  // one, named over unnamed: since WORSEUNION2 by the rank rules (6 over 4), so the two
+  // named-over-unnamed rules below apply nowhere; they state the same result at one rank, and keep
+  // the mutation worseunion2-text-rank-first faithful to main before WORSEUNION2, where a settled
+  // no model could rank 4 beside evNoModel. The guards compare the ranks
   // themselves, so each is the rank rules' complement: evRank(E1) ==Int evRank(E2) where they
   // require >Int or <Int, the union rule's written as both negated (CRITPAIR8, above). (==Bool
   // binds looser than andBool: a test of one rank written

@@ -182,6 +182,9 @@ match-keeps-first-ticket = ["commute"]
 # WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
 # as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
 worseev-t12-text-alone-taken = ["commute", "defaults"]
+# WORSEUNION2: a settled no model ranked below a ticket unless on the text alone, so the order of
+# the walk decides which nomodel ids reach the end (main's rule before k-rust-a8's ruling of 2026-12-05).
+worseunion2-text-rank-first = ["commute", "ends"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
 int-literal-minus-unread = ["hooks"]
