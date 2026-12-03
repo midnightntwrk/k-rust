@@ -6263,7 +6263,9 @@ module KORE-NATIVE
   // (t100, or t833 where its variants state it), t770's either-or sentence,
   // a BOOL hook's own sentence (t340), a hook's own sentence false by one side's no value (t35), a
   // sentence false by an absence carried through an application (t30 beside the absence's own entry:
-  // iteAbsText's ids at KEQUAL.ite, hbStrictText's marker at a hook), ARRAY under t764's reading maps, a cell below its collection
+  // hbStrictText's marker at a hook; at KEQUAL.ite iteAbsText's t836 (c), rule t836-ite-absent-no-model,
+  // HOOKT836), a hook's own sentence stating a value where t201 states none (t836 (c), rule
+  // t836-hook-eq-bit-no-model, HOOKT836), ARRAY under t764's reading maps, a cell below its collection
   // (t260), a finite hooked carrier (t405), a sort generated with no base (t710), a MINT carrier
   // (t810), a one-element no-junk sort against two apart values (t836, rule
   // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
@@ -6324,7 +6326,7 @@ module KORE-NATIVE
          ListItem(iteAbsText(St, At, Sy))
          ListItem(wholeIf(hbVoidText(Cx), setOverlapEntry()))
          ListItem(wholeIf(hbDivText(Cx), intDivEntry()))
-         ListItem(wholeIf(hbBitText(Cx), intBitEntry()))   // HOOKREAD-B2: a written value where t201 states none
+         ListItem(wholeIf(hbBitText(Cx), hbBitNoModelEntry()))   // HOOKREAD-B2: a written value where t201 states none, t836 (c) (HOOKT836)
          ListItem(wholeIf(hbStrictText(Cx), hooksStrictEntry()))
          ListItem(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()))
          ListItem(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()))
@@ -8128,12 +8130,19 @@ module KORE-NATIVE
   // markers); it reads no rule.
   // The same where the side with no value is an application at an argument with none (hbStrictText,
   // iteAbsText; T30), such as ite{N}(true, X, 1 /Int 0) = X: the application denotes the empty set
-  // (kk:t30-hooks-strict (1)), and t30 is named beside the absence's own entry (k-rust-a8's ruling of
-  // 2026-12-03 15:00, item 1). It reads no rule.
+  // (kk:t30-hooks-strict (1)), and at a hook (hbStrictText) t30 is named beside the absence's own entry
+  // (k-rust-a8's ruling of 2026-12-03 15:00, item 1). At KEQUAL.ite (iteAbsText) the sentence states a
+  // value of an application that has none, so the no model is
+  // kk:t836-written-facts-no-denotation's clause (c), and t30 and the absence's own entry are its
+  // premise, not named (its reason (8); k-rust-a8's ruling of 2026-12-05, HOOKT836; rule
+  // t836-ite-absent-no-model). It reads no rule.
   // The same where the side with no value is a bit-range hook's application where
   // kk:t201-int-bitrange states none (hbBitText; HOOKREAD-B2), such as bitRange(5, 0, L) = L at
-  // L = -1: kk:t201-int-bitrange is named, as t31 at a zero divisor (k-rust-a8's ruling of
-  // 2026-12-04, item 1). The decision is the context's (the hookEqBit markers); it reads no rule.
+  // L = -1 (k-rust-a8's ruling of 2026-12-04, item 1): a value written where K's text states none is
+  // kk:t836-written-facts-no-denotation's clause (c), named, and t201 is its premise, as t174 is at
+  // native/controls/c4110-chrrec-t174-chr-written-one-value (t836 reason (8); k-rust-a8's ruling of
+  // 2026-12-05, HOOKT836; rule t836-hook-eq-bit-no-model). The decision is the context's (the
+  // hookEqBit markers); it reads no rule.
   // ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point", t764NoModel),
   // which reads the facts alone: under t764's decided rest it leaves every theory its models; maps
   // (the mutation t764-maps-taken) leaves a text that imports ARRAY none, nomodel of t764's reading
@@ -15249,7 +15258,8 @@ module KORE-NATIVE
   // rule t30-hook-eq-strict-fails).
   // Since HOOKREAD-B2 a bit-range hook's application where kk:t201-int-bitrange states no value is
   // that absence, hAbs with t201's id (rule t201-hook-eq-int-bitrange-none), and a sentence false
-  // where it meets a value is false by t201's absence (verdict hbStrict, marker hookEqBit).
+  // where it meets a value is false by t201's absence (verdict hbStrict, marker hookEqBit); the marker's
+  // no model names t836, t201 its premise (rule t836-hook-eq-bit-no-model, HOOKT836).
   // Each marker is added to F's list beside what is kept, and neither erases the other: where a symbol's
   // sentences fail both ways, both entries state the no model and both are answered (k-rust-a8's ruling
   // of 2026-12-02 06:50, the union of the entries that state it).
@@ -15413,11 +15423,16 @@ module KORE-NATIVE
   // other one an integer, which denotes one element, the sentence is false at that valuation (hbAtBy's
   // t30-hook-eq-strict-fails, verdict hbStrict(SetItem(kk:t201-int-bitrange)), no t30 added: nothing
   // is carried through an application). A sentence whose premise holds there then leaves the text no
-  // model, and the entry that states it is kk:t201-int-bitrange itself (the absence), beside t340's
-  // where the sentence is false of two values at another valuation (the union), as t31's at a zero
-  // divisor (k-rust-a8's ruling of 2026-12-04, item 1: marker hookEqBit, check hbBitText). Both sides
+  // model (k-rust-a8's ruling of 2026-12-04, item 1: marker hookEqBit, check hbBitText): it states
+  // that the application has an element, an integer, where K's text states it has none, and the entry
+  // that states that such written facts leave no model is kk:t836-written-facts-no-denotation, clause
+  // (c) in its hook form (its reason (8): t201 states the absence, as t174 does at
+  // native/controls/c4110-chrrec-t174-chr-written-one-value, and is its premise only, not named;
+  // k-rust-a8's ruling of 2026-12-05, HOOKT836; rule t836-hook-eq-bit-no-model), beside t340's where
+  // the sentence is false of two values at another valuation (the union). Both sides
   // with no value hold there (t30-hook-eq-strict-holds). Inside another application the absence is
-  // carried as any other (hbCons, then t30-hook-eq-strict-carry: ids t201's and t30's). A value is
+  // carried as any other (hbCons, then t30-hook-eq-strict-carry: ids t201's and t30's, so the
+  // markers hookEqBit and hookEqStrict, answered t836 and t30). A value is
   // read only where t201 states one, an absence only where it states none, and no attribute narrows
   // either.
   rule [t201-hook-eq-int-bitrange]: intBitHook(H) => H ==String "INT.bitRange" orBool H ==String "INT.signExtendBitRange"
@@ -15834,8 +15849,9 @@ module KORE-NATIVE
   rule hbIntVal(_, V) => V [owise]
   // A bit-range hook's no value (bitRangeDom's h2NoneStated at IDX < 0 or LEN < 0, sextDom's at IDX < 0
   // or LEN <= 0) is kk:t201-int-bitrange's stated absence (HOOKREAD-B2, k-rust-a8's ruling of
-  // 2026-12-04, item 1): an absence whose id is t201's, which hbAtBy reads as any (rule
-  // t30-hook-eq-strict-fails) and hbCons carries. The division and bit-range hooks are disjoint, so
+  // 2026-12-04, item 1): an absence whose id is t201's, the premise's, which hbAtBy reads as any (rule
+  // t30-hook-eq-strict-fails) and hbCons carries; it marks the sentence (hookEqBit) and is not the
+  // answered id (t836's, rule t836-hook-eq-bit-no-model). The division and bit-range hooks are disjoint, so
   // hbIntVal passes a bit-range hook's value here unchanged.
   rule [t201-hook-eq-int-bitrange-none]: hbBitVal(true, hNoValueStated) => hAbs(SetItem(intBitEntry()))
   rule hbBitVal(_, V) => V [owise]
@@ -15976,12 +15992,19 @@ module KORE-NATIVE
   // The same of a sentence false where one side is a bit-range hook's application at a point where
   // kk:t201-int-bitrange states no value and the other has one (hookEqBit; HOOKREAD-B2): the sentence,
   // an axiom holding at every valuation, states an element where t201 states none, so the text has no
-  // model whatever the run applies, by t201's own statement of the absence (k-rust-a8's ruling of
-  // 2026-12-04, item 1), its id beside t340's where the sentence is false of two values too.
+  // model whatever the run applies (k-rust-a8's ruling of 2026-12-04, item 1). The absence is t201's
+  // statement, the premise; that a written value beside it leaves no model is
+  // kk:t836-written-facts-no-denotation's clause (c) in its hook form, which names the no model (its
+  // reason (8), as at native/controls/c4110-chrrec-t174-chr-written-one-value; k-rust-a8's ruling of
+  // 2026-12-05, HOOKT836): hbBitNoModelEntry, t836's id, beside t340's where the sentence is false of
+  // two values too. The alternative (mutation t836-hook-eq-bit-premise-named): t201's id answered in
+  // its place.
   syntax Bool ::= hbBitText(Ctx)      [function, total, symbol(hbBitText)]
                 | hbBitAny(Map, List) [function, total, symbol(hbBitAny)]
   syntax String ::= intBitEntry() [function, total, symbol(intBitEntry)]
+                  | hbBitNoModelEntry() [function, total, symbol(hbBitNoModelEntry)]
   rule intBitEntry() => "kk:t201-int-bitrange"
+  rule [t836-hook-eq-bit-no-model]: hbBitNoModelEntry() => writtenFactsNoDen()
   rule hbBitIn(L) => hbHasMark(L, hookEqBit)
   rule [t201-hook-eq-bit-text]: hbBitText(ectx(Fa, E:Map, Q:Map, _, _)) => hbBitAny(E, symIds(cxAtOf(Fa))) orElseBool hbBitAny(Q, symIds(cxAtOf(Fa)))
   rule hbBitAny(_, .List) => false
