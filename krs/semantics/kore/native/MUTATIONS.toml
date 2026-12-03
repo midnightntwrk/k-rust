@@ -7523,7 +7523,7 @@ misunderstanding = "An FFI.free symbol of result S (no sort parameter, a functio
 
 [[mutation]]
 id = "count2-ite-dropped"
-misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. Its killer is c620 once the read forms take ite's one-value sentence. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
+misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect): the read forms take ite's one-value sentence, so c620, c730 and c1283 reach their value ends c(1, 2); under this mutant the count fails at ite, so each would answer KK-WHOLETEXT-NOJUNK-COUNT, a ticket where kore.k gives a value, the support-removal shape (no kill under the OVERASK ruling); still not built, and c620 is not its killer. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
   find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
@@ -7536,6 +7536,16 @@ misunderstanding = "An alias of result S that no sentence applies is taken as an
   file = "kore.k"
   find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
   replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+
+# ITEREAD (2026-12-03): section 5b's read form for ite's one-value sentence (kore.k rule
+# iteread-nojunk-onevalue; k-rust-a8's ITEREAD ruling of 2026-12-03). A support removal.
+[[mutation]]
+id = "iteread-nojunk-onevalue-dropped"
+misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol, \\exists V. V = ite{..}(C, X, Y) at ite's sort parameter (so at a no-junk sentence's sort S through a sort variable), is taken to be a form the no-junk sentence's set-aside does not cover, as kore.k took it before ITEREAD (njInjInto holds every application of a parametric-result symbol at S as building elements no generator need build). Against rule iteread-nojunk-onevalue (kore.k section 5b; k-rust-a8's ITEREAD ruling of 2026-12-03): at the instance S, ite{S}(b, x, y) is x or y (kk:t32-keq-ite) with b in BOOL's carrier {true, false}, so restricting S's carrier to the generators' image leaves it closed under ite and the sentence holds there; every other instance speaks of carriers the restriction keeps. The edit makes the form never apply. Expected killer native/controls/c620-keqite-values (with c730 and c1283 in the same run): kore.k answers their end c(1, 2) (kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect: equal); the mutant (scratch commit b73953b425, desktop kcompile, krust 48414cea98, answer.ts --expect) answers KK-WHOLETEXT-NOJUNK-READS at all three, a ticket where kore.k gives a value, no other value: no kill under the OVERASK ruling. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing the form moves kore.k from a value to the READS ticket only, never to another value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''orBool njIteOne(At, Sy, S, P) orBool'''
+  replace = '''orBool (false andBool njIteOne(At, Sy, S, P)) orBool'''
 
 # FORCEDEQ (2026-12-02): the forced equalities (kore.k section 5, "forced equalities"; k-rust-a8's
 # ruling G1b of 2026-12-02). The five support removals are retired by construction (k-rust-a8's
