@@ -1141,6 +1141,7 @@ fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depend
 /// pattern on a list, the form kompile gives `vals(ListItem(V) #as _)`, and `ev`, a function
 /// whose one equation gives `vals(ListItem(X))` for an argument that is a list of at least one
 /// item `X`.
+#[cfg(feature = "z3")]
 fn as_pattern_definition() -> BackendDefinition {
     let rule = r#"
   sort SortS{} []

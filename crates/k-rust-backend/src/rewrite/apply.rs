@@ -2607,11 +2607,10 @@ fn instantiate(
             // the left side whose subject the matcher did not decide (an application no
             // equation evaluates, say), which the recovery kept as a condition for a `requires`
             // to complete. None did: whether the rule applies is undecided at those pairs, and
-            // the attempt says so by naming them, as any other undecided match does.
-            let remainder = undecided_pairs_holding(
-                &missing_variables,
-                match_conditions.iter().chain(&unclear_requires),
-            );
+            // the attempt says so by naming them, as any other undecided match does. Only the
+            // match's own conditions name pairs: an equality of the `requires` holding such a
+            // variable is no part of the subject, and leaves the outcome `Instantiation`.
+            let remainder = undecided_pairs_holding(&missing_variables, &match_conditions);
             return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
                 if remainder.is_empty() {
                     IndeterminateReason::Instantiation {
