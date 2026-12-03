@@ -1039,21 +1039,12 @@ reason = "t340 (settled, no-model): at x = 3 the hooks give max(24, 0) = 24, an 
 # of the conditional (kore.k section 9, iteTrue), so c624 reaches its ruled end c(1)
 # (kk:t336-ite-own-hook) and the waiver is gone.
 
-# c1284's guard twin (ITEINST2): ite{N}(true, X, 1 /Int 0) = X, whose branch not taken has no value
-# (kk:t31-int-division), so the conditional has none at any X (kk:t30-hooks-strict (1)) and the
-# sentence, stating it the value X, leaves the text no model: nomodel {t30, t31} (k-rust-a8's ruling of
-# 2026-12-03 15:00, item 1). kore.k reads a sentence of ite as true only where the branch not taken is
-# an element variable (iteBranch's guard) and decides one false only where both branches have values at
-# a witness (iteFalse); hbTerm reads the zero divisor's absence (hDivNone, HOOKSUP2) but does not carry
-# it through the application of ite with t30's id, so this one stays unread and the run answers the
-# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1285-iteinst-untaken-branch-no-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t30-hooks-strict"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "the ruling (k-rust-a8, 2026-12-03 15:00, item 1): ite{N}(true, X, 1 /Int 0) = X states the value X of a conditional with no value at any X, the zero divisor's absence (kk:t31-int-division) passing through the application (kk:t30-hooks-strict (1)), so the text has no model, nomodel {t30, t31}; kore.k does not carry the absence through the application with t30's id and answers its interim hook-equation ticket at iteStrict, where a sentence it does not decide applies ite at N"
+# c1285-iteinst-untaken-branch-no-value (c1284's guard twin, ITEINST2: ite{N}(true, X, 1 /Int 0) = X)
+# had an expectation waiver here (ticket KK-WAVE0-S2-HOOK-EQ): T30 carries the zero divisor's absence
+# through the application of ite with t30's id (kore.k section 9, rule t30-hook-eq-strict-carry) and
+# decides the sentence false where the right side has a value (rule t30-ite-sentence-absent-false), so
+# c1285 reaches its ruled end nomodel {t30, t31} (k-rust-a8's ruling of 2026-12-03 15:00, item 1) and
+# the waiver is gone.
 
 # A rewrite axiom whose left side holds a free set variable under \not, \and(a, \not(@X)) => b (e5,
 # lane B2): under the registry's decided model-condition (kk:t411-rewrite-free-set-variable) r's left
