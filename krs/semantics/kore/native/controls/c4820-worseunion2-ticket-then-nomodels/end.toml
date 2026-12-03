@@ -6,30 +6,33 @@ module = "C4820-WORSEUNION2-TICKET-THEN-NOMODELS"
 argument = '''
 The text (a bare line number is a line of c4820-worseunion2-ticket-then-nomodels.kore), hand-written, with no K-shaping: at the sort
 SortS{}, constants a and e (:4, :5) and a symbol k of four arguments (:6), with no attribute; unary
-symbols f, g, z and h with function{}() alone (:7-10). :12 and :13 are one-value sentences of a and
-e, :14 states that they share no element. :16 is f's one-value sentence at every argument, :17 is
-f(X0) = \and(\bottom, \top) where X0 is in a. :19 and :20 are g(X0) = a and g(X0) = e where X0 is in
-a, each with owise{}(). :22 is z(X0) = \and(\bottom, \top) where X0 is in a, and no sentence states z
-a value. :24 is h(z(X0)) = a with the premise \top, h's one equation, whose argument pattern applies
-the function symbol z. No rewrite axiom. The start is k(z(a), g(a), h(a), f(a)).
+symbols f, g, z, h and p with function{}() alone (:7-11). :13 and :14 are one-value sentences of a
+and e, :15 states that they share no element. :17 is f's one-value sentence at every argument, :18
+is f(X0) = \and(\bottom, \top) where X0 is in a. :20 and :21 are g(X0) = a and g(X0) = e where X0
+is in a, each with owise{}(). :23 is z(X0) = \and(\bottom, \top) where X0 is in a, and no sentence
+states z a value. :25 is p's one-value sentence at every argument, and p has no equation. :27 is
+h(p(X0)) = a with the premise \top, h's one equation, whose argument pattern applies the function
+symbol p. No rewrite axiom. The start is k(z(a), g(a), h(a), f(a)).
 f(a), g(a) and z(a) are native/controls/c4460-singlesb-t836-c-beside-t210's f(a) and g(a) and an
-application with no element. f(a): :17 is f's only equation and applies at a's element
+application with no element. f(a): :18 is f's only equation and applies at a's element
 unrestricted (kk:t12-eq-priority-owise [ruling.kore]); its right side denotes nothing by its form
-(kk:t128-eq-rhs-bottom), and :16 gives f(a) exactly one element. No set is both: the no model of
+(kk:t128-eq-rhs-bottom), and :17 gives f(a) exactly one element. No set is both: the no model of
 kk:t836-written-facts-no-denotation's clause (c), at a symbol kk:t400-ctor-functional's test leaves
-out (f carries function{}()), so it rests on no reading. g(a): :19 and :20 both apply at a's
-element and are not ordered between themselves, so g(a) is a's set and e's set, two sets by :12-14;
+out (f carries function{}()), so it rests on no reading. g(a): :20 and :21 both apply at a's
+element and are not ordered between themselves, so g(a) is a's set and e's set, two sets by :13-15;
 "a text whose [owise] equations disagree where both apply has no model there"
-(kk:t210-eq-several-owise [ruling], settled). z(a): :22 applies at a's element, its right side
+(kk:t210-eq-several-owise [ruling], settled). z(a): :23 applies at a's element, its right side
 denotes nothing, and no sentence gives z(a) an element, so z(a) is the empty set (t12, t128), and
 so is the start, an application of k with an argument of no element.
-h(a): whether :24 applies at a's element is whether that element is in the set z(X0) denotes at some
-valuation of X0; kore.k's matcher reads an argument pattern of constructors and variables alone, so
-it answers the ticket KK-WAVE0-S2-FN-LHS there (rule [one-ticket-arg], in the run, where h(a) is
-evaluated: the start passes the ground gate, k being read as a constructor and h as a function). A
-ticket is kore.k's incompleteness, no fact about the text.
-The end. The sentences :12-14 with :16-17 leave the text with no model, and so do :12-14 with
-:19-20, whatever the start and whatever h(a) is: a theory with no model has no configuration to step
+h(a): :27 holds at every valuation, and by :25 p(X0) is one element at each, so :27 states h's value
+a at every element p takes, which leaves the text a model by itself (every p- and h-term the element
+a, say); whether :27 applies at a's element is whether that element is one p takes. kore.k's
+matcher reads an argument pattern of constructors and variables alone, so it answers the ticket
+KK-WAVE0-S2-FN-LHS there (rule [one-ticket-arg], in the run, where h(a) is evaluated: the start
+passes the ground gate, k being read as a constructor and h as a function). A ticket is kore.k's
+incompleteness, no fact about the text.
+The end. The sentences :13-15 with :17-18 leave the text with no model, and so do :13-15 with
+:20-21, whatever the start and whatever h(a) is: a theory with no model has no configuration to step
 from. Both entries state that no model, so the end is the no model with the union of their ids
 (k-rust-a8's ruling of 2026-12-04, WORSEUNION2: worseEv is a join, the nomodel ids are the union of
 every no model met in any order, and a ticket never takes ids away; AUDIT13 before it), compared as
@@ -38,11 +41,11 @@ The walk. kore.k combines k's arguments from the last (consArg): the ticket at h
 model first (worseEv(ticket, t836's no model)), then g(a)'s no model meets that, then z(a)'s empty
 value (a ticket, then two no models).
 native/controls/c4820-worseunion2-ticket-then-nomodels and c4821-worseunion2-nomodels-then-ticket
-are the one text with the two orders, and both end in the same union. The forms of :16-17 and
-:19-20 are found only where the run applies f and g (section 6, emptyAt and owiseTie): no check of
+are the one text with the two orders, and both end in the same union. The forms of :17-18 and
+:20-21 are found only where the run applies f and g (section 6, emptyAt and owiseTie): no check of
 wholeNoModel reads them (WORSEUNION3: at the start a this text answers done({a}) under kore.k at
-23bf19b886, a gap reported to k-rust-a8), so worseEv meets them beside the ticket. Should a
-whole-text check for these forms land, it answers this end before the run, and the mutation below
+beb3fe2983's kcompile, a gap reported to k-rust-a8), so worseEv meets them beside the ticket. Should
+a whole-text check for these forms land, it answers this end before the run, and the mutation below
 no longer differs here.
 Before WORSEUNION3 the text applied c(plus(1, 35)) with plus's hook{}() naming no hook: the start's
 ground gate answered KK-WAVE0-S2-HOOK before the run (rule a8-modelfirst-whole-before-gate, then

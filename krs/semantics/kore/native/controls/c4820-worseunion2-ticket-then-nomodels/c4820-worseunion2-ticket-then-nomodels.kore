@@ -8,6 +8,7 @@ module C4820-WORSEUNION2-TICKET-THEN-NOMODELS
   symbol Lblg{}(SortS{}) : SortS{} [function{}()]
   symbol Lblz{}(SortS{}) : SortS{} [function{}()]
   symbol Lblh{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblp{}(SortS{}) : SortS{} [function{}()]
   // a and e each denote exactly one element, and they are apart
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
@@ -20,6 +21,8 @@ module C4820-WORSEUNION2-TICKET-THEN-NOMODELS
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) [owise{}()]
   // z(a) denotes nothing, and no sentence gives z a value
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblz{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
-  // h's one equation: its argument pattern applies the function symbol z
-  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblh{}(Lblz{}(X0:SortS{})), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  // p has exactly one value at every argument, and no equation
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblp{}(K0:SortS{}))) []
+  // h's one equation: its argument pattern applies the function symbol p
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblh{}(Lblp{}(X0:SortS{})), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
 endmodule []
