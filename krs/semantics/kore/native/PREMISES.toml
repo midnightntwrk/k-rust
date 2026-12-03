@@ -1182,3 +1182,6 @@ t825-exponent-leading-bit-taken = ["defaults"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
 # the decided operand-sign.
 t819-exact-value-sign-taken = ["defaults"]
+# GATEREAD (kore.k section 6, dvNamedEq): the \dv equation naming a constant unread (support removal,
+# retired-by-construction; c3634's ticket).
+gateread-dv-ctor-unread = ["equations"]

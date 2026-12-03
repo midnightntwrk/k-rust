@@ -7725,3 +7725,12 @@ misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is 
   file = "kore.k"
   find = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)'''
   replace = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
+
+# GATEREAD (2026-12-03): the \dv equation naming a constant unread (kore.k section 6, dvNamedEq).
+[[mutation]]
+id = "gateread-dv-ctor-unread"
+misunderstanding = "a written sentence \\equals{S, R}(\\dv{S}(L), c()), c a constructor-like constant of result sort S, L a literal kore.k reads at S, and nothing else of the text mentioning c, is taken as unread, as if kore.k could not tell what it states of c (kore.k before GATEREAD); against the matching-logic equality (introduction-to-matching-logic.tex:880-885): the sentence holds exactly where c() and the literal denote one set, so c() is the literal's one element in every model of the text. The edit makes rule [gateread-dv-ctor-read] give false, so no reader holds the sentence, it is unread, and CTORPREM3's gate (rule [ctorprem3-unread-ctor-ticket]) answers KK-EQ-OFF-FORM at c(). Expected killer native/controls/c3634-kdhours3-t405-int-ctor-rhs-named (end {k(6)}): taken, KK-EQ-OFF-FORM, the answer main b935433273 gives there (GATEJUDGE 2026-12-03, kink base3 at main a7efc85544, whose kore.k reads the sentence the same way: no reader), a ticket against a value, so no kill by a8's OVERASK. The reader only adds a read sentence: wherever the edit changes an answer, the unread sentence applies c and c() is evaluated, so the gate tickets; the split gate counts the sentence among the unread either way (ctorEqAx). retired-by-construction (support removal), k-rust-a8's ruling 2 of 2026-12-02; the mutant was not kcompiled, being main's kore.k at this form. [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [gateread-dv-ctor-read]: dvCtorRead() => true'''
+  replace = '''rule [gateread-dv-ctor-read]: dvCtorRead() => false'''
