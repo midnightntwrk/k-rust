@@ -1497,12 +1497,16 @@ fn set_items_decision_in_scope(
 /// and its keys and values are defined (kk:t36-map-concat [ruling.kore] (3), the row
 /// `DisjointMapKeys` of `builtin::HOST_HOOK_DOMAINS`); a set likewise where its elements are
 /// pairwise distinct and defined (kk:t35-set-concat-overlap, the row `DisjointSetOperands`),
-/// at the library's `SET.Set` sort, or at another whose element symbol has a value at every
-/// element (`SetSortKind::element_open_point`). At a cell Map or Set collection's sort
-/// kk:t405-hook-attribute [ruling.kore] (5) states the same at the collection's own sorts, the
-/// element one element with no reading; there, as at another set sort, a repeated element is no
-/// value only under the reading `hook-carries` (kk:t207-hook-result-sort (5), (7);
-/// `SetSortKind::repeat_open_point`). The keys' and values' own definedness is not
+/// at the library's sorts. At a cell Map or Set collection's sort kk:t405-hook-attribute
+/// [ruling] A and [ruling.kore] (5) state the same at the collection's own sorts, the element
+/// one element and the concatenation of collections with no instance or key in common their
+/// union, with no reading; a shared Map key has no value there, and a repeated Set instance is
+/// no value only under the reading `hook-carries` (kk:t207-hook-result-sort (5);
+/// `SetSortKind::repeat_open_point`). At another Map or Set sort K's text states neither the
+/// element (where no F1 sentence is written) nor the concatenation (t207 (7)): the decision
+/// rests on the reading `hook-carries` (`term::element_open_point`), asked as the walk asks it
+/// (`definedness::repeat_reading_stated`), and work that does not take it leaves the decision
+/// open. The keys' and values' own definedness is not
 /// this decision's: the caller states them as their own atoms. Only the distinctness is decided
 /// here, by [`set_items_decision`] over the keys (elements): a repeated key that denotes at most
 /// one element refutes, pairwise apart keys establish, each pair through the apartness that
@@ -1528,17 +1532,17 @@ pub(crate) fn ground_collection_defined(
             definition: set,
             elements,
             rest: None,
-        } => {
-            if !elements.is_empty() && set.set_kind.element_open_point().is_some() {
-                return None;
-            }
-            (
-                elements.iter().cloned().collect(),
-                set.set_kind.repeat_open_point(),
-            )
-        }
+        } => (
+            elements.iter().cloned().collect(),
+            set.set_kind.repeat_open_point(),
+        ),
         _ => return None,
     };
+    if let Some(point) = crate::term::element_open_point(term.kind())
+        && !crate::definedness::repeat_reading_stated(point)
+    {
+        return None;
+    }
     match set_items_decision(definition, &keys)? {
         DeferredDecision::Established => Some(true),
         // A repeated element at a set sort other than the library's is no value only under the

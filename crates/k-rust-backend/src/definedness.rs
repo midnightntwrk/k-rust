@@ -2858,6 +2858,22 @@ fn ceil_term_node<'a>(
                 children.extend(entries.iter().flat_map(|(key, value)| [key, value]));
             }
             children.extend(rest);
+            // At a `MAP.Map` sort where K's text does not state the hooks
+            // (kk:t207-hook-result-sort (7)) the map's value rests on the reading
+            // `hook-carries`: its element symbol's where no F1 sentence is written, and its
+            // concatenation's, of distinct keys as of a shared one (`term::element_open_point`).
+            // As at a set below, it is stated only where a symbolic decider takes that reading
+            // (`repeat_reading_stated`), under which a shared key has no value, as at the
+            // library's Map (kk:t36-map-concat); otherwise the map's definedness stays one opaque
+            // `\ceil`. At the library's Map and at a cell Map collection's sort K's text states
+            // the binding one element and a shared key no value (kk:t405-hook-attribute [ruling]
+            // A, [ruling.kore] (5)), so the disequalities below are stated with no reading.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&entries.summary()) {
                 return Ok(Vec::new());
             }
@@ -2884,6 +2900,17 @@ fn ceil_term_node<'a>(
                 children.push(middle);
                 push_list_items(definition, tails, skip, children);
             }
+            // At a List cell collection's sort and a text's own `LIST.List` sort whose element
+            // is not at `KItem`, K's text does not state the LIST hooks
+            // (kk:t207-hook-result-sort (6), (7)): the list's value rests on the reading
+            // `hook-carries` (`term::element_open_point`), stated where a symbolic decider takes
+            // it, and otherwise its definedness stays one opaque `\ceil`. Under that reading,
+            // as at the library's List, a list owes nothing of its own.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+            }
             Ok(Vec::new())
         }
         TermKind::Set {
@@ -2904,17 +2931,17 @@ fn ceil_term_node<'a>(
             // only where the hook carries to that sort (kk:t207-hook-result-sort (7)), or where
             // the text writes its F1 sentence `∃V. V = elem(K)`
             // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
-            // a declared symbol, and a set holding even one element may have no value. Where no
-            // such sentence is written (`SetSortKind::element_open_point`), a set with an
-            // element is defined there under the reading `hook-carries` of hook-at-declared-sort,
-            // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
-            // its definedness stays one opaque `\ceil`, which holds in every reading. At the
-            // library's sort K's own `SET.element` has a value at every element
-            // (kk:t35-set-concat-overlap), and at a cell collection's sort K's text states the
-            // element the collection of one instance (kk:t405-hook-attribute [ruling] A,
-            // [ruling.kore] (2), (5)).
-            if !elements.is_empty()
-                && let Some(point) = set.set_kind.element_open_point()
+            // a declared symbol, and a set holding even one element may have no value. Nor is
+            // the concatenation stated there, of distinct elements as of a repeated one (t207
+            // (7)). Where either is so (`term::element_open_point`), the set is defined under
+            // the reading `hook-carries` of hook-at-declared-sort, stated only where a symbolic
+            // decider takes it (`repeat_reading_stated`); otherwise its definedness stays one
+            // opaque `\ceil`, which holds in every reading. At the library's sort K's own
+            // `SET.element` has a value at every element (kk:t35-set-concat-overlap), and at a
+            // cell collection's sort K's text states the element the collection of one instance
+            // and the concatenation of collections with no instance in common their union
+            // (kk:t405-hook-attribute [ruling] A, [ruling.kore] (2), (5)).
+            if let Some(point) = crate::term::element_open_point(term.kind())
                 && !repeat_reading_stated(point)
             {
                 before.push(Predicate::Ceil(term.clone()));

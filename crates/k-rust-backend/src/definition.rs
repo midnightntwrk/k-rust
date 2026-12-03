@@ -7628,15 +7628,19 @@ fn attach_collection_metadata(
                     )));
                 };
                 closed_element_sort(&names.element, element_sort)?;
-                let set_kind = match collection {
-                    CollectionSort::Set(_) => SetSortKind::of(
-                        definition,
-                        sort_name,
-                        "SET.Set",
-                        element.attributes.stated_facts().one_value_at(&[]),
-                    ),
-                    CollectionSort::List(_) | CollectionSort::Map(_) => SetSortKind::Library,
+                // A list's kind is told by the test a set's is: a List cell collection's sort
+                // and a text's own `LIST.List` sort whose element is not at `KItem` come out
+                // `Other` (kk:t207-hook-result-sort (6), (7)).
+                let hook = match collection {
+                    CollectionSort::Set(_) => "SET.Set",
+                    CollectionSort::List(_) | CollectionSort::Map(_) => "LIST.List",
                 };
+                let set_kind = SetSortKind::of(
+                    definition,
+                    sort_name,
+                    hook,
+                    element.attributes.stated_facts().one_value_at(&[]),
+                );
                 let definition = Arc::new(ListDefinition {
                     symbols: names.clone(),
                     element_sort: *element_sort,
