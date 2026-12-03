@@ -541,7 +541,8 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     // The cell's value, which makes `SetItem(C) SetItem(C)` a repeated element, rests on `f`'s
     // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
-    // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
+    // elements one and stops at an undecided match of `f(X)` against the cell's value, leaving
+    // `X` unbound (krust-load-claims-carry-readings); a default
     // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
     // (Trivial); a strict step stops at the attribute
     // (`a_duplicate_ground_cell_stops_strict_at_the_functional_attribute`).
@@ -566,10 +567,12 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
             &result,
             RewriteResult::Indeterminate {
                 pattern,
-                reason: IndeterminateReason::Instantiation { rule_id, .. },
-            } if pattern == &subject && rule_id == "spawn-duplicate"
+                reason,
+            } if pattern == &subject
+                && unbound_by_undecided_match(reason, "spawn-duplicate")
+                    .is_some_and(|unbound| unbound.len() == 1)
         ),
-        "outside a run the duplicate set rule stops at its instantiation: {result:#?}"
+        "outside a run the duplicate set rule stops at an undecided match: {result:#?}"
     );
 }
 
@@ -1540,9 +1543,11 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
 
 /// A ground configuration is not narrowed to instantiate a rule's free variable: with the rigid
 /// `box` and `overloadedList` (`functional{}()` beside `anywhere{}()`) the heating rule is
-/// refuted and the step stops at `ground-defense`'s uninstantiated `E`. Re-expected for the
+/// refuted and the step stops at `ground-defense`'s unbound `E`. Re-expected for the
 /// fixture's plain heads under the never-rigid ruling (`kk:t490`): the step stops at the heating
-/// rule's `E` instead, still without narrowing.
+/// rule's `E` instead, still without narrowing. Either stop is an undecided match naming the
+/// application its variable's part was not decided against, not a match that reaches the
+/// rule's instantiation with the variable unbound.
 #[test]
 fn ground_anywhere_fragments_do_not_enable_narrowing() {
     let subject = |definition: &BackendDefinition| Pattern {
@@ -1565,13 +1570,9 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
         assert!(
             matches!(
                 result,
-                RewriteResult::Indeterminate {
-                    reason: IndeterminateReason::Instantiation {
-                        ref rule_id,
-                        ref missing_variables,
-                    },
-                    ..
-                } if rule_id == "heat" && missing_variables.len() == 1
+                RewriteResult::Indeterminate { ref reason, .. }
+                    if unbound_by_undecided_match(reason, "heat")
+                        .is_some_and(|unbound| unbound.len() == 1)
             ),
             "{result:?}"
         );
@@ -1591,16 +1592,15 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
     assert!(subject.term.concrete_after_normalization());
     let mut fresh = FreshCounter::default();
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
-    assert!(matches!(
-        result,
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation {
-                ref rule_id,
-                ref missing_variables,
-            },
-            ..
-        } if rule_id == "ground-defense" && missing_variables.len() == 1
-    ));
+    assert!(
+        matches!(
+            result,
+            RewriteResult::Indeterminate { ref reason, .. }
+                if unbound_by_undecided_match(reason, "ground-defense")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(
         fresh.next_index(),
         0,
@@ -1686,6 +1686,41 @@ fn ground_narrowing_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// The left-hand-side variables `reason` leaves unbound where it is an undecided match of `rule`
+/// on a variable-free configuration: the variables of its pairs' rule sides that its
+/// substitution does not bind. `None` unless the reason is such a match naming at least one pair,
+/// each with a subject side that holds no variable (the part of the configuration the rule's
+/// part was not decided against).
+fn unbound_by_undecided_match(
+    reason: &IndeterminateReason,
+    rule: &str,
+) -> Option<BTreeSet<Variable>> {
+    let IndeterminateReason::Match {
+        rule_id,
+        substitution,
+        remainder,
+    } = reason
+    else {
+        return None;
+    };
+    if rule_id != rule
+        || remainder.is_empty()
+        || remainder
+            .iter()
+            .any(|(_, subject)| !subject.attributes().variables.is_empty())
+    {
+        return None;
+    }
+    Some(
+        remainder
+            .iter()
+            .flat_map(|(rule_side, _)| rule_side.attributes().variables.iter())
+            .filter(|variable| !substitution.contains_key(*variable))
+            .cloned()
+            .collect(),
+    )
+}
+
 /// Whether a pattern holds a variable a rewrite minted.
 #[cfg(feature = "z3")]
 fn holds_a_minted_variable(pattern: &Pattern) -> bool {
@@ -1697,8 +1732,9 @@ fn holds_a_minted_variable(pattern: &Pattern) -> bool {
 fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration() {
     // A variable-free configuration denotes at most one state: a rule variable the match leaves
     // unbound is fixed by that state wherever the rule applies, so an existential minted for it
-    // only restates the configuration's unknown value. Execution and search end the path as an
-    // instantiation outcome instead.
+    // only restates the configuration's unknown value. Execution and search end the path
+    // undecided instead: an undecided match naming the part of the configuration the variables'
+    // part of the left side was not decided against.
     let definition = ground_narrowing_definition();
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     for (subject, rule, missing) in [
@@ -1732,10 +1768,9 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::Instantiation {
-                    rule_id,
-                    missing_variables,
-                }) if rule_id == rule && missing_variables.len() == missing
+                HaltReason::Indeterminate(reason)
+                    if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
             ),
             "{subject}: {execution:#?}"
         );
@@ -1769,9 +1804,10 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
                 matches!(
                     incomplete.as_slice(),
                     [k_rust_backend::search::IncompleteSearch::Indeterminate {
-                        reason: IndeterminateReason::Instantiation { rule_id, .. },
+                        reason,
                         ..
-                    }] if rule_id == rule
+                    }] if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
                 ),
                 "{subject}: {rendered}"
             );
@@ -1878,13 +1914,18 @@ fn concrete_disequality_does_not_invent_an_operand() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
-    assert!(matches!(
-        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver),
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation { .. },
-            ..
-        }
-    ));
+    // `false` is `equal(V, chosen())` for some `V` or for none; the match does not decide which,
+    // so the step is an undecided match leaving `VALUE` unbound, with no operand minted.
+    let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate { reason, .. }
+                if unbound_by_undecided_match(reason, "equality")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 }
 
@@ -5443,22 +5484,16 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         &solver,
     );
     // t493 unique-output: a declared function's injective licenses no decomposition. Matching
-    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first,
-    // cannot be instantiated and the step is indeterminate before lookup is reached.
-    let RewriteResult::Indeterminate {
-        reason:
-            IndeterminateReason::Instantiation {
-                rule_id,
-                missing_variables,
-            },
-        ..
-    } = &result
-    else {
+    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first, is
+    // an undecided match leaving `X` unbound and the step is indeterminate before lookup is
+    // reached.
+    let RewriteResult::Indeterminate { reason, .. } = &result else {
         panic!("heat is tried first and leaves its X unbound: {result:?}");
     };
-    assert_eq!(rule_id, "heat");
+    let unbound = unbound_by_undecided_match(reason, "heat")
+        .unwrap_or_else(|| panic!("heat's match is undecided: {result:?}"));
     assert_eq!(
-        missing_variables
+        unbound
             .iter()
             .map(|variable| variable.name.as_ref())
             .collect::<Vec<_>>(),
@@ -9294,9 +9329,11 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
     // and the absorbing leaf holds the reading once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-            .chain(diagnostics.iter().cloned())
-            .collect::<Vec<_>>()
+        std::iter::once(BackendDiagnostic::ParameterReading(
+            crate::support::ONE_VALUE,
+        ))
+        .chain(diagnostics.iter().cloned())
+        .collect::<Vec<_>>()
     };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
@@ -9339,9 +9376,11 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         // step introduced), each written with its one-value sentence (form F1), so every path
         // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-                .chain(diagnostics.iter().cloned())
-                .collect::<Vec<_>>()
+            std::iter::once(BackendDiagnostic::ParameterReading(
+                crate::support::ONE_VALUE,
+            ))
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
         };
         let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
