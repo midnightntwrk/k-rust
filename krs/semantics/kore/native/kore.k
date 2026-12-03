@@ -14520,6 +14520,7 @@ module KORE-NATIVE
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
                 | intDivHook(String)                  [function, total, symbol(intDivHook)]
+                | intBitHook(String)                  [function, total, symbol(intBitHook)]
                 | hbListHook(String)                  [function, total, symbol(hbListHook)]
                 | hbSetHook(String)                   [function, total, symbol(hbSetHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
@@ -14637,7 +14638,20 @@ module KORE-NATIVE
   // B < 0 is a registry default (powNeg), which a no model of the text must not rest on.
   rule [t31-hook-eq-int-division]: intDivHook(H) => H ==String "INT.tdiv" orBool H ==String "INT.tmod"
        orBool H ==String "INT.ediv" orBool H ==String "INT.emod"
-  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
+  // INT's two bit-range hooks (HOOKREAD-B): kk:t201-int-bitrange, settled, form hook-value, states
+  // bitRangeInt(I, IDX, LEN) at every three integers with IDX >= 0 and LEN >= 0 (the LEN bits of I
+  // from bit IDX, read unsigned: (I >>Int IDX) modInt (1 <<Int LEN)), and signExtendBitRangeInt at
+  // IDX >= 0 and LEN >= 1 (the same bits read signed). So inside a hook's own sentence an application
+  // of one is read by its hook too (hookValue's rows, h2Value at bitRangeDom and sextDom): there an
+  // integer, compared as any other (rule t340-hook-eq-int-values). Elsewhere (IDX < 0, LEN < 0, and
+  // for signExtendBitRangeInt LEN = 0) hookValue gives hNoValueStated, which this reader passes
+  // through unread (hbIntVal's owise, never hDivNone): the side is read as no value and as no
+  // absence, so hbAtBy leaves that valuation open (hbOpen), the sentence is kept, and the whole text
+  // answers KK-WHOLETEXT-HOOK-KEPT there. t201 states the absence too, but no rule here reads it as
+  // one: whether a written value there leaves no model by t201's absence, as t31's does at a zero
+  // divisor, is left to a8. A value is read only where t201 states one, and no attribute narrows it.
+  rule [t201-hook-eq-int-bitrange]: intBitHook(H) => H ==String "INT.bitRange" orBool H ==String "INT.signExtendBitRange"
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F)) orBool intBitHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
   // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:

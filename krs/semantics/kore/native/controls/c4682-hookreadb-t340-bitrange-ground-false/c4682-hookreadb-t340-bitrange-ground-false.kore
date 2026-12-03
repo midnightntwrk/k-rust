@@ -1,0 +1,19 @@
+[]
+module C4682-HOOKREADB-T340-BITRANGE-GROUND-FALSE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // bits is INT.bitRange by its hook, at the library's signature (Int, Int, Int) : Int
+  hooked-symbol Lblbits{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.bitRange")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a ground sentence of the text's own that applies bits: bits(13, 1, 2) = 3, false of t201's value 2
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), \and{SortN{}} (\dv{SortN{}}("3"), \top{SortN{}}()))) []
+  // go steps to c(bits(13, 1, 2))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+endmodule []

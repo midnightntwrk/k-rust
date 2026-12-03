@@ -6216,6 +6216,14 @@ misunderstanding = "an application of INT.tdiv, INT.tmod, INT.ediv or INT.emod i
   replace = '''  rule [t31-hook-eq-int-division]: intDivHook(_) => false'''
 
 [[mutation]]
+id = "t201-hook-eq-int-bitrange-unread"
+misunderstanding = "an application of INT.bitRange or INT.signExtendBitRange inside a hook's own sentence has no value the sentence check reads, though kk:t201-int-bitrange (settled, hook-value) states each one's integer at IDX >= 0 and LEN >= 0 (LEN >= 1) (kore.k section 9, rule t201-hook-eq-int-bitrange, HOOKREAD-B): the two hooks have no reader, a sentence of theirs stays at a hook no reader reads, and the whole text answers KK-WHOLETEXT-HOOK-UNREAD. One-site edit removing the reader. Expected killers native/controls/c4680-hookreadb-t201-bitrange-ground-true and c4681-hookreadb-t201-sext-ground-true (a true ground sentence, the finals c(2) and c(-2)), c4682-hookreadb-t340-bitrange-ground-false and c4683-hookreadb-t340-sext-ground-false (a false one, nomodel [kk:t340-hook-eq-values]); the mutant answers the ticket at each, which is no kill: dropping a reader can only turn a decided sentence into the whole-text ticket (rule a8-wholetext-ticket), never into another value or a no model, so no program tells the mutant by a value (a8's OVERASK). Survivor, needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t201-hook-eq-int-bitrange]: intBitHook(H) => H ==String "INT.bitRange" orBool H ==String "INT.signExtendBitRange"'''
+  replace = '''  rule [t201-hook-eq-int-bitrange]: intBitHook(_) => false'''
+
+[[mutation]]
 id = "t340-hook-eq-int-polynomial-proof-unread"
 misunderstanding = "a polynomial sentence of INT.add, INT.sub and INT.mul under the premise \\top that holds at every point of a grid of d_i + 1 integers per variable (d_i its degree in x_i) is still taken as unproven, though its two sides' difference is then the zero polynomial and the sentence holds at every integer (kore.k section 9, rule t340-hook-eq-int-polynomial-proof, HOOKSUP; kk:t193-hook-eq-user (3)): the sentence is kept and its symbol answers its interim hook-equation ticket. One-site edit removing the rule (the grid then decides witnesses alone). Not run: the edit only turns a dropped sentence into the ticket, never into another value or a no model, so no program of the corpus kills it by value (a8's OVERASK). Survivor, needs killer"
   [[mutation.edit]]
