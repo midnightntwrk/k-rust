@@ -4515,7 +4515,10 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
             assert_eq!(equal, expected, "{case}: eq strict");
             assert_eq!(differ, expected.map(|equal| !equal), "{case}: ne strict");
             assert_eq!(
-                scope.opened().map(OpenPoint::parameter_name),
+                scope
+                    .opened()
+                    .and_then(OpenPoints::single)
+                    .map(OpenPoint::parameter_name),
                 reading.map(|reading| reading.parameter),
                 "{case}: hooks strict"
             );
@@ -4561,8 +4564,8 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
                 match (request(ReadingMode::Strict, term), reading) {
                     (RequestAnswer::Open(point), Some(reading)) => {
                         assert_eq!(
-                            point.parameter_name(),
-                            reading.parameter,
+                            point.single().map(OpenPoint::parameter_name),
+                            Some(reading.parameter),
                             "{case}: {term:?}"
                         );
                     }
@@ -4627,7 +4630,11 @@ fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
                 });
                 match (strict, reading) {
                     (RequestAnswer::Open(point), Some(reading)) => {
-                        assert_eq!(point.parameter_name(), reading.parameter, "{case}");
+                        assert_eq!(
+                            point.single().map(OpenPoint::parameter_name),
+                            Some(reading.parameter),
+                            "{case}"
+                        );
                     }
                     (
                         RequestAnswer::Answered {
