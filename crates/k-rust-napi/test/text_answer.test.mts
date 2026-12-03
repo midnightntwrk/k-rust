@@ -77,6 +77,47 @@ for (const [name, text, moduleName] of [
   })
 }
 
+// A function hooked `hook` declared `assoc`, whose associativity sentence the frontend writes (the
+// CLI's `HOOKED_ASSOC`, crates/k-rust/tests/cli.rs,
+// `krun_refuses_where_a_hooked_assoc_sentence_is_undecided`). Hooked `INT.xor`, a hook whose laws
+// krust does not list, the sentence is neither shown true nor refuted (the exclusive or is
+// associative): it is not decided and bears on every model (kk:t398-hooked-algebraic-attribute
+// (1)), so the answer is `refused` with `krun`'s ticket, status and message. Hooked `INT.add`, the
+// sentence is a law of the sum (its (2)), decided true, and the answer is `none`.
+const XORC = (hook: string) => `
+module XORC
+  imports INT
+  syntax Exp ::= Int | x(Int) [symbol(x)]
+  syntax Int ::= xorc(Int, Int) [function, hook(${hook}), assoc, symbol(xorc)]
+  configuration <k> $PGM:Exp </k>
+endmodule
+`
+
+test('textAnswer: an undecided hooked assoc sentence is refused, as krun answers', () => {
+  const backend = backendOf(XORC('INT.xor'), 'XORC')
+  const answer = backend.textAnswer()
+  assert.equal(answer.kind, 'refused', JSON.stringify(answer))
+  if (answer.kind !== 'refused') return
+  assert.equal(answer.ticket, 'KK-KRUST-L3-COLLECTION-SENTENCE')
+  assert.equal(answer.exit, 6)
+  assert.equal(answer.sentence.form, 'hook-algebraic')
+  // What `krun`'s error line carries after `error: ` on this text (the CLI test's
+  // `assert_whole_text_refusal`): the refusal, its ticket, and the form it ends with.
+  assert.ok(
+    answer.message.startsWith(
+      'undecided text: the text states a sentence of its own that could leave it no model',
+    ),
+    answer.message,
+  )
+  assert.ok(answer.message.includes('KK-KRUST-L3-COLLECTION-SENTENCE'), answer.message)
+  assert.ok(answer.message.endsWith(' (hook-algebraic)'), answer.message)
+  assert.deepEqual(backend.textAnswer('XORC'), answer)
+})
+
+test('textAnswer: a hooked assoc sentence true of its hook answers none', () => {
+  assert.deepEqual(backendOf(XORC('INT.add'), 'XORC').textAnswer(), { kind: 'none' })
+})
+
 test('textAnswer: a module the backend cannot select throws', () => {
   const backend = backendOf(DIVZ('1'), 'DIVZ')
   assert.throws(() => backend.textAnswer('NO-SUCH-MODULE'))

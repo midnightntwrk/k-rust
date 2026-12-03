@@ -474,13 +474,11 @@ cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, and the split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-L3-UNSTATED"
 
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-unread-apart-set-aside-taken"
-while_waived = ["native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"]
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c4281's waived expectation: taken, the unread sentence at D, which applies a and b and meets nothing of the fact's closure, is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever an unread sentence keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+# WTFAMKILL (kink's rule of 2026-12-04: a waived program whose expectation waiver has an accurate
+# reaches carries the kill by itself): t423-condnf-unread-apart-set-aside-taken's mutation waiver,
+# while_waived c4281, is removed. c4281's reaches, KK-WAVE0-L3-UNSTATED, is kore.k's end at b7c3edbd7b (main 2af16f456b's kore.k)
+# (krust 48414cea98 krun, answer.ts --expect), and the mutant answers the conditioned list there
+# (CARRIERBOUND, MUTATIONS.toml), so c4281 tells the two apart.
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -489,21 +487,16 @@ reason = "depends on c4281's waived expectation: taken, the unread sentence at D
 # gate mutations that rested on them answer the same there by construction and are tabled in
 # READINGS-BASELINE as differing only where kore.k answers a ticket.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
-ticket = "KK-WAVE0-S2-NONGROUND"
-reason = "a, b and c each denote an element and are pairwise apart, and \\or{D}(a, b, \\bottom{D}()) makes c's elements a's or b's: the text has no model at every valuation of the start's variable and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and section 4b's split gate, section 5b's with the same arguments (rule ng-split-verdict-varies), holds the no-junk sentence as bearing (c is no generator, rule t423-condnf-nojunk-count), so the varying verdict is not split on and kore.k answers the non-ground start's KK-WAVE0-S2-NONGROUND"
-
+# WTFAMKILL: c3982 reaches its end nomodel(kk:t192-sort-no-constructor) on kore.k at b7c3edbd7b (main 2af16f456b's kore.k)
+# (krust 48414cea98 krun, answer.ts --expect: equal), so its expectation waiver (reaches
+# KK-WAVE0-S2-NONGROUND) no longer held and is removed; ng-split-gate-dropped-taken's mutation waiver
+# loses its while_waived and stands as a survivor's.
 [[waiver]]
 check = "mutation"
 mutation = "ng-split-gate-dropped-taken"
-while_waived = ["native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel/kore-k.toml"]
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WAVE0-S2-NONGROUND"
-reason = "depends on c3982's waived expectation: taken, section 4b splits with no gate on the unread sentences and c3982 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3982's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the gate keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "survivor, needs killer (WTFAMKILL): c3982 reaches its end nomodel since rule t192-nojunk-apart-term (one of the whole-text checks, wholeNoModel, read from written sentences alone) decides it before any step, under this mutant too (its edit is inside section 4b's split, which that run no longer reaches), so c3982 no longer tells it apart. Before, it depended on c3982's waived expectation: taken, section 4b splits with no gate on the unread sentences and c3982 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3982's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the gate keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 [[waiver]]
 check = "expectation"
@@ -791,34 +784,28 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 # decides its no model, nomodel(kk:t836-written-facts-no-denotation) by t836's clause (h), before the
 # run (k-rust-a8's ruling of 2026-12-04 on c4564).
 
-# The two mutants of gr2Keep that c4561 and c4564 killed by value, each a value where kore.k answered a
-# waived ticket (the waived-kill rule, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1; krust
-# 48414cea98 krun of each mutant's own desktop kcompile, answer.ts --expect, GATEREAD4). kink-flow
-# counts a waived program towards no kill, so each mutation waiver stands while its control's
-# expectation waiver does and lapses into that control's kill when it goes. c4564's lapsed into no
-# kill (NEXTEMPTY): the whole-text check decides c4564 before gr2Keep is asked, under the mutant too.
+# c4692 (NEXTKILL): c4564 with Q's emptiness stated by c's equation axiom, c() = \and(\bottom, \top)
+# under the premise \top, instead of a bare \equals. t836 (h) names an equation that applies among Q's
+# producers, so the end is nomodel(kk:t836-written-facts-no-denotation); rule [gateread2-next-into-empty]
+# reads a bare \equals only and rule [gateread2-next-no-step] finds no head apart, so no whole-text check
+# decides it, the sentence stays unread (c() has no value) and CTORPREM3's gate tickets at a(). Its kill
+# of gateread2-next-q-unvalued counts by "A waived program's kill" (kink-flow README).
 [[waiver]]
-check = "mutation"
-mutation = "gateread2-inj-basis-dropped"
-while_waived = ["native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel/kore-k.toml"]
-cites = "kk:t413-inj-no-subsort-pair"
-ticket = "KK-EQ-OFF-FORM"
-reason = "depends on c4561's waived expectation: taken, rule [gateread2-inj-eq-basis] reads inj{A, B}(a()) = b() whatever a's value, a() evaluates to \\bottom and the answer is done of the empty set, a value against c4561's end nomodel(kk:t413-inj-no-subsort-pair) and against kore.k's KK-EQ-OFF-FORM; at c4560 and c4562 the mutant answers as kore.k does, so no unwaived program tells the two apart"
-
-[[waiver]]
-check = "mutation"
-mutation = "gateread2-next-q-unvalued"
-cites = "kk:t421-next-control"
-ticket = "KK-EQ-OFF-FORM"
-reason = "survivor, needs killer (NEXTEMPTY): c4564 reaches its end nomodel(kk:t836-written-facts-no-denotation) since rule [gateread2-next-into-empty] decides it before any step, under this mutant too (it edits gr2Keep only), so c4564 no longer tells it apart; at c4563 the mutant answers as kore.k does. Before NEXTEMPTY it depended on c4564's waived expectation: taken, the sentence was read whatever c's value, a() stepped into c(), which is \\bottom, and the answer was done of the empty set. A killer needs a text the whole-text checks leave silent where Q's emptiness is possible or forced and the rule P => Q is the least at S: Q empty by no written equality the check reads (an equation of Q's function, a chain of equalities), or P's element resting on a reading (functional{}() alone), beside the start P; none is written yet"
-
-# NEXTEMPTY's support removal: rule [gateread2-next-into-empty] false (MUTATIONS.toml).
-[[waiver]]
-check = "mutation"
-mutation = "gateread2-next-into-empty-unread"
+check = "expectation"
+program = "native/controls/c4692-nextkill-t836-next-into-equation-empty/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
-reason = "survivor, needs killer (NEXTEMPTY): at c4564 the mutant is kore.k before NEXTEMPTY, which answers CTORPREM3's KK-EQ-OFF-FORM at a(), a ticket against the end nomodel(kk:t836-written-facts-no-denotation), no value, so no kill (a8's OVERASK); at c4563 and c4565 the check does not hold, so the mutant answers as kore.k does. A killer needs a text holding t836 (h)'s premises where the mutant ends in a value or another no model: a start that never applies P's or Q's head (c4564's text with a third constant b, its written one-value sentence and no rule from b, the start b(), where the gate is not reached), or (h)'s premises beside the closure check's, whose union end names t836 too (WHOLEUNION); none is written yet"
+reason = "c's equation of no premise states c() to denote nothing (its right side \\and(\\bottom, \\top) denotes nothing by its form), so \\next(c()) is empty and the written \\implies(a(), \\next(c())) makes a() empty against a's written one-value sentence: the end is nomodel(kk:t836-written-facts-no-denotation) by t836's clause (h), Q's empty set stated by an equation that applies (end.toml's argument); kore.k's whole-text check of (h) reads Q's emptiness from a bare \\equals only, the closure check finds no head apart, c() has no value so rule [gateread2-next-implied] leaves the sentence unread, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), no value against the no model"
+
+# The two mutants of gr2Keep and NEXTEMPTY's support removal have no mutation waiver (NEXTKILL2): each
+# is killed (MUTATIONS.toml). gateread2-inj-basis-dropped by c4561 (GATEREAD4) and
+# gateread2-next-q-unvalued by c4692 (NEXTKILL), each a value where kore.k answers the ticket its
+# expectation waiver's `reaches` states: a waived program's kill (kink-flow README, "A waived
+# program's kill"; k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1), which kink counts while that
+# expectation waiver stands, so it needs no mutation waiver. gateread2-next-into-empty-unread by c4690
+# (a wrong value) and c4691 (an id set without t836), unwaived programs (NEXTKILL; krust 48414cea98 krun
+# of each mutant's own desktop kcompile, answer.ts --expect).
 
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
@@ -1484,6 +1471,19 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
+# KEQREAD2 (k-rust-a8's ruling of 2026-12-05, Q2): c4687's end is its text's meaning, c(true) (the
+# sentence eqk([a], [e]) = true keeps the models where a and e are one element); kore.k reads the
+# ground sentence (KEQREAD) but keqArgs leaves its verdict to the unstated meet of a and e, so it is
+# kept, read but undecided, and the value end is the whole-text ticket KK-WHOLETEXT-HOOK-KEPT (before
+# KEQREAD2, KK-WHOLETEXT-HOOK-UNREAD).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4687-keqread2-wholetext-keq-ground-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-HOOK-KEPT\\\"\",\"String\"))" } }] }
+cites = "kk:t32-keq-ite"
+ticket = "KK-WHOLETEXT-HOOK-KEPT"
+reason = "KK-WHOLETEXT-HOOK-KEPT: eqk's ground sentence is read by keqKeep (keqHookSym, keqGround) and kept, since keqArgs leaves whether a and e are one element to the missing fact; the end c(true) stands, reached once a model check decides that the sentence keeps the models where a and e meet"
+
 # NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
 # equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
 # over-count ticket. The end nomodel {t34, t836} is the text's meaning.
@@ -1559,6 +1559,14 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: f's read equation's premise quantifies over A with no term witness, class 0 at A (rule singlewit-nojunk-read-witnessed, asked by njReadForms), so neither the family of A's and B's no-junk sentences (its (c) at A; rule wtfam-nojunk-read-witnessed repeats the refusal) nor the multi-sort cut (msReads) is taken; the end nomodel stands, reached once a model check decides it. Overlap (NJALONE4): c4661 on main is this text under another module name with the same end, waived the same; both are kept, c4593 as kdnjalone's, since c4661 is the singlewit mutant's second killer and is referenced from n1 and answers-l2 (dropping one is an owner call)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4720-wtfamkill-ctor-eq-premise-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread constructor equation's premise quantifies over A with no term witness, so wtNjAlone refuses it (njWit), the family of A's no-junk sentence excepts it in its (e) but wtFamReads classes it 0 at A (rule wtfam-nojunk-read-witnessed), and the multi-sort cut refuses it (msAlone's njWit); the end nomodel stands, reached once a model check decides it. Measured WTFAMKILL (krust 48414cea98 krun of kore.k at b7c3edbd7b, main 2af16f456b's kore.k, answer.ts --expect); the mutant wtfam-nojunk-read-witnessed-dropped answers a value here (MUTATIONS.toml)"
 
 [[waiver]]
 check = "expectation"
