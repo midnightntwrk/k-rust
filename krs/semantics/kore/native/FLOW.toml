@@ -272,6 +272,8 @@ reason = "the written no-confusion and overload axiom make p(v) empty; whether p
 # Nor do T332FIX's c2136-t332fix-q-at-unnamed-int (a Q-pattern against inj(g()), section 5b's
 # conditioned end, strict) and c2137-t332fix-odd-rest-splits (c1940 without Pgm's no-junk sentence,
 # {done(1)}, t332-rest-taken's killer): both reach their ends, measured the same way (2026-11-30).
+# Since WHOLEINJ (2026-12-03) all four answer KK-WHOLETEXT-INJ-EQ-UNDECIDED, and their waivers are
+# under NONHOLD6 below (the ends stand; a recorded kill stands).
 
 # KDRENAME2 (k-rust-a8's ruling of 2026-11-30: one construct, one ticket, named by what is missing):
 # c3620 and c3621 pin the form tickets of an unbound variable and a set variable in an equation, whose
@@ -661,6 +663,62 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
+
+# NONHOLD6 (k-rust-a8's ruling of 2026-12-04 on e5's base8 NONHOLD-f316e0ad46): six controls whose
+# value ends were measured by meaning before WHOLEINJ (2026-11-29/30) and which WHOLEINJ's whole-text
+# check (and, for c10, the no-junk check's read) leaves undecided, so kore.k answers the form's
+# ticket, never a value (rule a8-wholetext-ticket). WHOLEINJ landed without these waivers: the miss
+# is that land's, and these supply them. `reaches` by krust 75ce2b3a34 krun of main 0aace56c07's
+# kore.k (desk-kc) read by answer.ts --expect. WHOLEINJ-PREC is to decide "consistent" where the
+# written equalities and the no-confusion axioms provably agree at the points the text names, and
+# bring the values back unwaived.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): t332's text, dblExp's no-confusion beside the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) and dblInt(I) = 2 *Int I; the end done(0) is end.toml's argument (T332READ). The whole-text check neither decides a no model nor separates the overload axiom's pair, so the value end is held at the ticket, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1940-kdv2-t332-odd-terms-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): c1881's t332 text at an odd n, the default end done(1) by end.toml's argument (T332READ, t332-terms-only); the whole-text check leaves the overload axiom's pair open, so the value end is held at the ticket, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2136-t332fix-q-at-unnamed-int/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): c1940's text with g() a total function no equation names and without Pgm's no-junk sentence, end.toml's conditioned end by T332FIX; the whole-text check leaves the overload axiom's pair open, so the value end is held at the ticket, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2137-t332fix-odd-rest-splits/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): c1940's text without Pgm's no-junk sentence, the default end done(1) by end.toml's argument (T332FIX); the whole-text check leaves the overload axiom's pair open, so the value end is held at the ticket, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c23-bare-equals-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; closed forward by WHOLEINJ-PREC"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c10-t211-owise-premise/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t211-eq-owise-prio250"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (rule a8-wholetext-ticket; waiver missing since the no-junk read's ticket reached this text, NONHOLD6): the K-shaped text's SortS{} no-junk axiom beside e (priority 250) and e' (owise, kompile's premise shape); the end b is end.toml's KSHAPE3 argument (the constants' model satisfies the no-junk axiom and states nothing of f at a). The whole-text no-junk check reads a sentence it does not decide, so the value end is held at the ticket, never a value; WHOLEINJ-PREC looks at it"
 
 [[waiver]]
 check = "expectation"
@@ -2122,12 +2180,22 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # status; a link refusal after matching (an undefined hook_ symbol, c751-c758), an ordinary exit
 # status, is could-not-apply backend-refused; codegen's own death on a text (since LLVMFIX: SIGABRT or
 # SIGSEGV, exit 134 or 139, an uncaught-exception abort among them, the signatures the bisection
-# observed and c712) is no refusal but could-not-apply backend-internal-error, its reason keeping the
+# observed and c712) is no refusal but could-not-apply aborted (ADAPTFIX3, a8 2026-12-04 (c): the
+# label claims an abort or fault on the input, not where in the backend), its reason keeping the
 # C++ runtime's report, the exception's type and message (a8: KCore reads such domain throws as LLVM's
 # measured no-value sense), and no bad_alloc; the
 # interpreter's death with the C++ runtime's report of an uncaught exception other than bad_alloc,
-# or by SIGABRT or SIGSEGV under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35), is could-not-apply
-# backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
+# or by SIGABRT, SIGSEGV or SIGFPE under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35,
+# c4215), is could-not-apply aborted; backend-internal-error is kept for an abort at a site known to
+# lie in the backend's own logic, and one is ruled (a8 2026-12-04): the 27 runs reporting "Called
+# finish_rewriting with no output file specified", a function call with no applicable equation sent
+# to abort_when_stuck, whose finish_rewriting throws because the search main sets no output file,
+# are backend-internal-error, "stuck function call in search mode cannot be reported", a limit of
+# the backend, not a verdict on the program (adapters/llvm-direct.mts runStuckFunctionCall, pinned
+# by llvm-direct.fixtures/c13). Answer notes written before the aborted label carry
+# backend-internal-error where it meant "aborted, site unknown"; the class is derived on every
+# compare from the call records' raw exit and log, so those answers move to aborted, and the 27 keep
+# their class with a new reason, records.moved, with no re-key and no backend run; an end the binding cannot write in kore.k's spelling (a Float with no
 # canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
 # could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
 # exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site

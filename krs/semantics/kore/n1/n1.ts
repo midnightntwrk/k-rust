@@ -885,9 +885,10 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // `class` and the answer view's verdict; no reason text and no K or KORE text.
     //   agree: the leg's end is final and its answer verdict `equal` (it ends as kore.k does);
     //   differ: final and `different`; answered: final and any other verdict (incomplete,
-    //   not-compared: an answer recorded, unjudged); error: could-not-apply of class backend-refused
-    //   or backend-internal-error (the backend's own refusal or failure, a recorded answer, as an
-    //   evidence.json `error` is). An adapter's refusal (adapter-refused,
+    //   not-compared: an answer recorded, unjudged); error: could-not-apply of class backend-refused,
+    //   backend-internal-error or aborted (the backend's own refusal or failure, a recorded answer, as
+    //   an evidence.json `error` is; a backend process that aborts or faults on its input has failed
+    //   on it, wherever in the process the abort lies). An adapter's refusal (adapter-refused,
     //   adapter-cannot-hold-constrained-final) or a run that gave no answer is no reference answer.
     // The implementation checks (REFCOL2, the owner via a8, 2026-11-30): krust-direct (krust run on the
     // program, its answer view) and kcore (KCore's acceptance, its kore-text view), read the same way,
@@ -903,7 +904,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     } as const
     type LegName = keyof typeof LEGS
     const REFERENCE_LEGS: LegName[] = ['haskell', 'llvm']
-    const BACKEND_CLASSES = new Set(['backend-refused', 'backend-internal-error'])
+    const BACKEND_CLASSES = new Set(['backend-refused', 'backend-internal-error', 'aborted'])
     // An implementation's own end: final (a run), or rejected, stopped, horizon (other answers the
     // protocol names). could-not-apply of a backend class is its own refusal or failure.
     const ANSWER_ENDS = new Set(['final', 'rejected', 'stopped', 'horizon'])
