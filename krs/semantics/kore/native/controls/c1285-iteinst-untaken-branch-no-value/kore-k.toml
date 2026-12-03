@@ -39,6 +39,8 @@
 #   What this control kills. t336-ite-untaken-branch-unguarded and t336-ite-sentence-unchecked-taken
 #   (MUTATIONS.toml): each reads the sentence as true (the first drops the guard; the second decides
 #   nothing), so ite and tdiv leave U and the run goes on to c(1) where the text has no model.
+#   t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's id, so the run answers
+#   nomodel(kk:t31-int-division) alone, a different id set.
 
 [inputs]
 DEF = { "$file" = "c1285-iteinst-untaken-branch-no-value.kore" }
