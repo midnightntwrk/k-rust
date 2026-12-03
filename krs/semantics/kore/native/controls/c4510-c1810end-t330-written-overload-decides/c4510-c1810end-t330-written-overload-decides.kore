@@ -1,0 +1,27 @@
+[]
+module C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES
+  // c1810's text (texts/t330-ovl-fun-ctor/kore.txt's sentences of the cap pair) without capGas's
+  // no confusion with inf (kore.txt:92) and without the no-junk axioms of Gas and N (kore.txt:124,
+  // 128): the written overload equality decides the start's value
+  sort SortGas{} []
+  sort SortN{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // capGas: anywhere, functional and injective, no function{}() and no constructor{}() (kore.txt:8)
+  symbol LblcapGas{}(SortGas{}) : SortGas{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("capGas")]
+  symbol LblcapN{}(SortN{}) : SortGas{} [function{}(), functional{}(), symbol'Kywd'{}("capN"), total{}()]
+  symbol Lblinf{}() : SortGas{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("inf")]
+  symbol Lblz{}() : SortN{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("z")]
+  // kore.txt:38, the subsort axiom of inj{N, Gas}
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, inj{SortN{}, SortGas{}} (From:SortN{}))) [subsort{SortN{}, SortGas{}}()]
+  // kore.txt:88, 90: capGas's functional axiom and its no confusion with itself
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapGas{}(K0:SortGas{}))) [functional{}()]
+  axiom{}\implies{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), LblcapGas{}(Y0:SortGas{})), LblcapGas{}(\and{SortGas{}} (X0:SortGas{}, Y0:SortGas{}))) [constructor{}()]
+  // kore.txt:94, 98, 118: the functional axioms of capN, inf and z
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapN{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, Lblinf{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblz{}())) [functional{}()]
+  // kore.txt:132, the overload axiom
+  axiom{R} \equals{SortGas{}, R} (LblcapGas{}(inj{SortN{}, SortGas{}} (K0:SortN{})), LblcapN{}(K0:SortN{})) [symbol-overload{}(LblcapGas{}(),LblcapN{}())]
+  // kore.txt:134-150, capN(z) => inf
+  axiom{R} \implies{R} (\and{R}(\top{R}(), \and{R} (\in{SortN{}, R} (X0:SortN{}, Lblz{}()), \top{R} ())), \equals{SortGas{},R} (LblcapN{}(X0:SortN{}), \and{SortGas{}} (Lblinf{}(), \top{SortGas{}}()))) [UNIQUE'Unds'ID{}("c6e64501013e022f5ddafe270afeb85ed15200159066a903209338ae4798c689")]
+endmodule []
