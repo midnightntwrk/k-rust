@@ -7899,6 +7899,16 @@ misunderstanding = "A read sentence applying inj{X, L}, with L a collection sort
   replace = '''    => false andBool ((finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
        orBool njCollInjAll(At, Sy, S, patList(Ps)))'''
 
+# KDC2051 (2026-12-03): a cell collection's own cell pair below it kept by the no-junk restriction
+# (rules kdc2051-cell-below-kept and kdc2051-cell-inj-kept, kore.k), under t260's decided one-cell-collection.
+[[mutation]]
+id = "kdc2051-cell-inj-any"
+misunderstanding = "Every read application of inj{X, L}, L a collection sort over S, is taken to leave the no-junk restriction closed, as if one-cell-collection's value (inj{C, L}(c) the collection of the one instance c, kk:t260-cell-collection-subsort (3), registry parameter cell-below-its-collection) held at every injection into L and not only at a written pair (S, L) with S L's instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s test. Against kk:t34-collection-values [ruling.kore] (2), (3) and kk:t399-inj-coherence-convention [ruling.kore] (4), (5): elsewhere inj{X, L}'s values are the model's to choose and nothing keeps them among the restricted collections. The edit drops rule kdc2051-cell-inj-kept's pair test. Killer: native/controls/c4504-listhole2-nojunk-list-inj-nomodel (g(inj{E, List}(Y)) = Y read, no pair (E, List) written; end nomodel {t34, t836}), which the mutant lets through to the value d as listhole-nojunk-coll-inj-dropped does (unmeasured at KDC2051: run the pair with desk-kc) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool A ==K S andBool njCellPair(Sy, At, S, L) [priority(40)]'''
+  replace = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool (true orBool (A ==K S andBool njCellPair(Sy, At, S, L))) [priority(40)]'''
+
 [[mutation]]
 id = "listhole-nojunk-coll-alone-dropped"
 misunderstanding = "An unread sentence at a collection sort L hooked over S, naming no element of S, is taken to survive the whole-text check's restriction of S to the generators' image, as if only sentences at S could fail there (wtNjAlone asked only of S, as at 94fa53bb8b). Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): L's carrier follows S's, so restricting S removes the collections holding an element outside the image, and an unread sentence quantifying existentially over L may hold in a model of the other sentences only at such a collection (a8's ruling of 2026-12-03 on LISTHOLE's open item (2)). The edit makes rule listhole-nojunk-coll-alone false at every sentence. Killer: native/controls/c4505-listhole2-nojunk-list-exists-nomodel (KItem's no-junk sentence of one generator, q(unit) = b and q(cat(el(a), Y)) = b read, the unread \\exists X:List. q(X) = c, b and c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit f8b41d4096 over c1bb8f503a, desktop krust 48414cea98) answers c4505 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect) [premise: collections]"

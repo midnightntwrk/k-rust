@@ -7157,10 +7157,39 @@ module KORE-NATIVE
   rule wtCollClosed(_, _, _, _, .List, _) => true
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L, All:List)
     => (njCollClosed(Fu, At, Sy, S, ListItem(D))
-        orBool (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+        orBool (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu)
+        orBool (njCollOwn(At, D, resultOf({Sy:Map [ D ]}:>SymDecl)) andBool wtCellBelowOnly(Sy, At, S, resultOf({Sy:Map [ D ]}:>SymDecl), writtenPairs(At))))   // rule [kdc2051-cell-below-kept] below
        andBool wtCollClosed(Fu, At, Sy, S, L, All)
     requires D in_keys(Sy)
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L, All:List) => wtCollClosed(Fu, At, Sy, S, L, All) [owise]
+  // A cell collection's sort over S whose only written pair below it is its own cell's (KDC2051,
+  // native/controls/c2051-kdt260apart-cell-meets-collection). kompile writes the subsort pair of a
+  // cell collection's instance sort C into the collection's sort L (kk:t260-cell-collection-subsort
+  // [ruling.kore]), so sortHasBelow(L) holds and [listhole-nojunk-coll-closed] counts L's own unit,
+  // element and concatenation over S. Where C is S itself (L's instance sort by kk:t405-hook-attribute
+  // [ruling.kore] (5)'s reader's test, instanceSort) and every written pair into L is (S, L), the
+  // restriction stays closed: under the registry's decided reading one-cell-collection (parameter
+  // cell-below-its-collection, t260 (3); rule t260-cell-below-its-collection) inj{S, L}(c) is the
+  // collection of the one instance c (for a Map collection, the binding of c's key to c), so at c in C
+  // it is one of L's restricted collections (kk:t34-collection-values (2), (3): the finite collections
+  // of items of the restricted carriers), and every other element below L is injected through S (a
+  // chain X < .. < L ends in a written pair, here (S, L); X < S is wtCountOk's sortHasBelow(S) test).
+  // Under t260's reading apart the text has no model (t260NoModel); under the meet alone (inj{S, L}(c)
+  // some collection) a collection holding an item outside C may be its value, so the condition rests
+  // on the decided reading, as c2051's default end does. A pair (X, L), X not S or not L's instance
+  // sort, keeps the ticket: inj{X, L}'s values are the model's to choose. A read sentence applying
+  // inj{S, L} at such a pair is let through [listhole-nojunk-coll-inj] by the same argument (rule
+  // [kdc2051-cell-inj-kept], section 5b). Alternative (MUTATIONS.toml kdc2051-cell-inj-any): every
+  // read injection into L is let through, the pair test dropped (killed by c4504). Dropping this
+  // rule's pair test alone is masked there: the pair's read subsort sentence applies inj{X, L}, which
+  // [listhole-nojunk-coll-inj] still refuses.
+  syntax Bool ::= wtCellBelowOnly(Map, Map, KoreSort, KoreSort, List)   [function, total, symbol(wtCellBelowOnly)]   // symbols, attributes, S, L, the written pairs
+                | njCellPair(Map, Map, KoreSort, KoreSort)              [function, total, symbol(njCellPair)]        // symbols, attributes, S, L
+  rule wtCellBelowOnly(_, _, _, _, .List) => true
+  rule [kdc2051-cell-below-kept]: wtCellBelowOnly(Sy, At, S:KoreSort, L:KoreSort, ListItem(subPair(A:KoreSort, B:KoreSort)) Ps:List)
+    => (B =/=K L orBool (njCellPair(Sy, At, A, L) andBool A ==K S)) andBool wtCellBelowOnly(Sy, At, S, L, Ps)
+  rule wtCellBelowOnly(Sy, At, S:KoreSort, L:KoreSort, ListItem(_) Ps:List) => wtCellBelowOnly(Sy, At, S, L, Ps) [owise]
+  rule njCellPair(Sy, At, S:KoreSort, L:KoreSort) => subPair(S, L) in writtenPairs(At) andBool instanceSort(Sy, At, cellsIn(At), L) ==K someSort(S)
   rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)
     requires D in_keys(Sy)
   rule wtKept(_, _, _, _) => false [owise]
@@ -10401,6 +10430,13 @@ module KORE-NATIVE
     => (finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
        orBool njCollInjAll(At, Sy, S, patList(Ps))
     requires F in_keys(Sy)
+  // inj{S, L} at a written pair (S, L), L a cell collection's sort whose instance sort is S (KDC2051):
+  // under one-cell-collection its value at c is the collection of the one instance c, kept at every c
+  // in C (the argument at rule [kdc2051-cell-below-kept], section 5b's whole-text count), so only its
+  // argument is asked.
+  rule [kdc2051-cell-inj-kept]: njCollInj(At, Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(L:KoreSort, .KoreSorts)), Ps:KorePatterns))
+    => njCollInjAll(At, Sy, S, patList(Ps))
+    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool A ==K S andBool njCellPair(Sy, At, S, L) [priority(40)]
   rule njCollInj(At, Sy, S:KoreSort, P:KorePattern) => njCollInjAll(At, Sy, S, subPatterns(P)) [owise]
   rule njCollInjAll(_, _, _, .List) => false
   rule njCollInjAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollInj(At, Sy, S, P) orBool njCollInjAll(At, Sy, S, L)
