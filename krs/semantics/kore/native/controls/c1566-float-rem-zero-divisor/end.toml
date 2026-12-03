@@ -24,8 +24,11 @@ What kore.k answers: rule t809-zero-divisor-nan (FLOATSUP4), the unnamed NaN, wi
 What this control tells. Under t809-zero-divisor-zero-divisor-no-value-taken kore.k gives {}, a no-model against a
 value: a kill by value. A reader that drops the nonzero divisor from %Float's domain (mutation
 t536-zero-divisor-unchecked) takes the application for one inside the ruled domain, where the
-remainder is not zero (fRemExact: no quotient by a zero is a number), and answers the host ticket
-KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM in place of the value: a ticket, no kill by meaning.
+remainder is not zero (fRemExact: no quotient by a zero is a number) and no quotient is halfway
+(fRemTieQ), so since FLOATSUP5 it asks the host for 5.0 %Float 0.0 (rule t536-rem-non-tie-host); the
+host's NaN reaches kore.k's writer, which carries no NaN datum (floatDvBy:
+KK-WAVE0-S2-FLOAT-NAN), in place of the value: a ticket, no kill by meaning (derived, not measured;
+the mutant stays a survivor, its argument on the end list).
 '''
 
 [[end]]

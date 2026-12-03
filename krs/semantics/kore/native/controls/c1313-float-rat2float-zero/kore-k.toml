@@ -35,11 +35,11 @@
 #   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
 #   end, where the c-term is final (C1); r2f's values are t537's, stated under both its readings, and need
 #   none.
-#   What kore.k answers today. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
-#   (main 232fd3663b), but kore.k's rule for the hook (fR2f) still answers the host ticket
-#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT in place of calling it, the waiver of this control in
-#   native/FLOW.toml, as at c1569. Once fR2f calls the host, this control tells the positive zero from
-#   the negative one, in two formats.
+#   What kore.k answers. Since FLOATSUP5 kore.k writes the rational 0's positive zero in K, with no
+#   host call (fR2f, rule t537-rat2float-zero-positive), and the control reaches its end (FLOATSUP5's
+#   head kdfloatsup5 4bda4c573e, desktop kcompile and krun with krust at main f9e2574b24, answer.ts
+#   --expect: equal), so it has no waiver. It tells the positive zero from the negative one and from a
+#   zero of unnamed sign, in two formats (it kills t537-zero-sign-unnamed by value).
 
 [inputs]
 DEF = { "$file" = "c1313-float-rat2float-zero.kore" }

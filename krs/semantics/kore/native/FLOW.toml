@@ -1263,7 +1263,11 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # the range (rule t827-rat2float-nonzero-denominator; the rational 0 in K, rule
 # t537-rat2float-zero-positive), and the host tickets -REM and -RAT2FLOAT are retired: the waivers of
 # c1002, c1568 and c1569 (FLOATHOST2's host-gap controls) are gone, and those of c1567 and c1310-c1313
-# below. Measured by krust f9e2574b24 krun of kore.k at kdfloatsup5 (desktop, answer.ts --expect).
+# below. Measured on FLOATSUP5's head kdfloatsup5 4bda4c573e (FLOATSUP6 read it): one desktop kcompile
+# and krun with krust at main f9e2574b24, answer.ts --expect, 22 controls equal to their ends (c1002,
+# c1310-c1313, c1567-c1569, c4640-c4643, and the %Float and #Rat2Float controls c1566, c1340, c3934,
+# c4271, c4521-c4525, c4550), no ticket among them. A merged head is a different kore.k text and is
+# not covered by that measure.
 
 # FLOATFMT-K (2026-12-01) ended c4090-c4093 by meaning (the reader and writer at formats other than
 # binary32 and binary64) under waivers on KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk). FLOATHOSTK's fFmtTk admits
