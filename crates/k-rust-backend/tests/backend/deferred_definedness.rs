@@ -1476,6 +1476,17 @@ fn kompiled_set_sorts_and_their_element_symbols_written_value() {
                 sorts.insert(set.list_sort.to_string(), set.clone());
             }
         }
+        let hooked = definition
+            .sorts()
+            .iter()
+            .filter(|(_, info)| info.hook.as_deref() == Some("SET.Set"))
+            .map(|(name, _)| name.to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            hooked,
+            sorts.keys().cloned().collect::<Vec<_>>(),
+            "every sort hooked SET.Set is some symbol's set collection"
+        );
         println!("{} ({main_module}):", directory.display());
         for (sort, set) in &sorts {
             let written = match set.set_kind {
