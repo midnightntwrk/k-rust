@@ -1864,11 +1864,21 @@ pub(crate) struct AnywhereRelated {
         Vec<Vec<crate::term::head::ArgumentRoots>>,
         crate::term::ValueReadings,
     )>,
-    /// The constructors whose at most one value the other pairs' bindings rest on, a variable
-    /// written twice being bound twice to one term holding them (`Matcher::bind`): a decision
-    /// built from `substitution` asks their reading ([`missing_constructor_one_value`]), as a
-    /// success does.
-    pub(crate) shared: Vec<std::sync::Arc<crate::term::Symbol>>,
+    /// The variables the left side writes twice, each bound twice to one term holding
+    /// constructors whose at most one value rests on a reading (`Matcher::bind`): a decision
+    /// that reads such a variable asks their reading ([`missing_constructor_one_value`]), as a
+    /// success does; one that does not read it holds whether or not the two occurrences are
+    /// one element.
+    pub(crate) shared: Vec<SharedVariable>,
+}
+
+/// A variable the left side writes twice, bound twice to one term, and the constructors in that
+/// term whose at most one value rests on kk:t400-ctor-functional's `one-value`
+/// (`missing_one_value_owing`): both occurrences name one element only where they have it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SharedVariable {
+    pub(crate) variable: Variable,
+    pub(crate) constructors: Vec<std::sync::Arc<crate::term::Symbol>>,
 }
 
 /// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
@@ -2177,6 +2187,10 @@ struct Matcher<'a> {
     /// element only where that term denotes at most one, and the readings are asked once the
     /// match succeeds otherwise, never on a decline (ruling a8, which sites ask t400 (3)).
     constructor_shared: Vec<std::sync::Arc<crate::term::Symbol>>,
+    /// Each variable bound twice to one term whose constructors' at most one value rests on a
+    /// reading, with those constructors (`constructor_shared` by variable): a decision that
+    /// reads the variable rests on that term's one value ([`AnywhereRelated::shared`]).
+    shared_variables: Vec<SharedVariable>,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -2334,6 +2348,7 @@ impl<'a> Matcher<'a> {
             split_writings: None,
             hookless_shared: false,
             constructor_shared: Vec::new(),
+            shared_variables: Vec::new(),
             tentative_arguments: false,
             overload_lifts: Vec::new(),
             overloaded_decomposition: None,
@@ -2402,11 +2417,12 @@ impl<'a> Matcher<'a> {
     /// closure is known (`head::anywhere_related_forms`).
     ///
     /// A variable the pattern writes twice, bound twice to one term whose constructors' at most
-    /// one value rests on kk:t400-ctor-functional's `one-value` (`constructor_shared`), does not
+    /// one value rests on kk:t400-ctor-functional's `one-value` (`shared_variables`), does not
     /// keep the related instances from being read: the instances are built from those bindings,
-    /// so a decision that rests on them rests on that one value too, and the constructors are
-    /// carried along for the decision to ask (`AnywhereRelated::shared`), as a success asks them
-    /// once the match is otherwise settled (ruling a8, which sites ask t400 (3)).
+    /// so a decision that reads that variable rests on that one value too, and the variables
+    /// are carried along with their constructors for the decision to ask
+    /// (`AnywhereRelated::shared`), as a success asks them once the match is otherwise settled
+    /// (ruling a8, which sites ask t400 (3)).
     fn anywhere_related(&self, result: &Result<(), FailReason>) -> Option<AnywhereRelated> {
         let [(pattern, subject)] = self.unvalued_pairs.as_slice() else {
             return None;
@@ -2454,7 +2470,7 @@ impl<'a> Matcher<'a> {
             pattern: pattern.clone(),
             forms,
             narrowed,
-            shared: self.constructor_shared.clone(),
+            shared: self.shared_variables.clone(),
         })
     }
 
@@ -5160,6 +5176,17 @@ impl<'a> Matcher<'a> {
                 return match missing_one_value_owing(&term) {
                     Err(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
                     Ok(resting) => {
+                        if !resting.is_empty()
+                            && !self
+                                .shared_variables
+                                .iter()
+                                .any(|shared| shared.variable == variable)
+                        {
+                            self.shared_variables.push(SharedVariable {
+                                variable: variable.clone(),
+                                constructors: resting.clone(),
+                            });
+                        }
                         for symbol in resting {
                             let ask = symbol.attributes.value_count_ask();
                             if !self
