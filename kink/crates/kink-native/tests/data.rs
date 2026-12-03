@@ -859,6 +859,12 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// matches through `equation_instances_counting` (EXISTLEAST's spine counts); `selector_checked`
 /// counts only the rows conditioned on the selector's own definedness (EXISTLEAST-2). The probes of
 /// these answers in this file (the class probe, the instance probes) answer as before.
+/// Re-recorded again 2026-12-04 at main 0aace56c07: `ground_defined`'s window by FNEQ (a function
+/// equation of the text is an axiom to the existence walk, not withheld); `apply_ceil_equation` by
+/// HOOKDOMAIN-2 item 4, which moves its exact-row branch into `exact_hook_domain` unchanged (the
+/// simplifier reads a known `\ceil` at that row as the same condition); `selector_checked` by
+/// CAPB1B (a row at the inverse's index conditioned on the selector's definedness that is not an
+/// instance of the inverse declines the selector). The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1133,7 +1139,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "7e0c8a7cc2398a360feefe2886123b65581f09bf1be89281bf6e7f2d1a142c69"
+                "33d0b98f01e8c1852c4f6d4bc3943209f8c70de862a6362c284527e9de3b9a7b"
             ),
             (
                 "only_top",
@@ -1157,7 +1163,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "apply_ceil_equation",
-                "a60be84f3fe4aa4dbf8b8c02b48775ebf51ed51d401dcf71f6d8b16b1c1b11cc"
+                "3514abeecc7c36af430ecce53174f3663f41adc3293dd08d51410fe5245639cf"
             ),
             (
                 "value_production_ceil_equations",
@@ -1185,7 +1191,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "4125514b05c9bc33a458e0c6c82c0b8c241ddfb762c2ba6ad6907e591a3d543f"
+                "5cf99f0a91a827460865eeb4a4ed5ee2cf1529b4d066e70372651e7721f2f9fb"
             ),
             (
                 "map_lookup_domain",
