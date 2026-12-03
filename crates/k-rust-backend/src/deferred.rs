@@ -1444,34 +1444,49 @@ fn set_items_decision(
     definition: &BackendDefinition,
     elements: &[Term],
 ) -> Option<DeferredDecision> {
-    crate::builtin::asked_once_settled(Option::is_some, || {
-        set_items_decision_in_scope(definition, elements)
-    })
+    // An open answer that rests on the default of kk:t396 (`no-confusion` would establish the
+    // set) is settled too: its reading is asked (ruling a8 2026-12-01).
+    crate::builtin::asked_once_settled(
+        |(decision, default_silent): &(Option<DeferredDecision>, bool)| {
+            decision.is_some() || *default_silent
+        },
+        || set_items_decision_in_scope(definition, elements),
+    )
+    .0
 }
 
-/// [`set_items_decision`]'s work, asking each point as it meets it.
+/// [`set_items_decision`]'s work, asking each point as it meets it, and whether an open answer
+/// rests on a pair the default `constructors-unless-equated` states nothing of, every pair being
+/// apart otherwise (`head::ConstructorGround::DefaultStatesNothing`).
 fn set_items_decision_in_scope(
     definition: &BackendDefinition,
     elements: &[Term],
-) -> Option<DeferredDecision> {
+) -> (Option<DeferredDecision>, bool) {
     for (index, left) in elements.iter().enumerate() {
         if elements[index + 1..].contains(left) {
-            return at_most_one_element(left).then_some(DeferredDecision::Refuted);
+            return (
+                at_most_one_element(left).then_some(DeferredDecision::Refuted),
+                false,
+            );
         }
     }
     use crate::term::head::ConstructorGround;
-    let mut on_attribute = false;
+    // The weakest ground of every pair's route, asked once all are apart
+    // (`ConstructorGround::separates`): a pair on the attribute alone asks the default, and one
+    // the default states nothing of leaves the set open after the same ask.
+    let mut weakest = None;
     for (index, left) in elements.iter().enumerate() {
         for right in &elements[index + 1..] {
-            on_attribute |= crate::definedness::elements_apart(definition, left, right)?
-                .constructor_ground()
-                == Some(ConstructorGround::AttributeOnly);
+            let Some(apart) = crate::definedness::elements_apart(definition, left, right) else {
+                return (None, false);
+            };
+            weakest = ConstructorGround::weakest(weakest, apart.constructor_ground());
         }
     }
-    if on_attribute && !crate::open_point::rests_on_constructors_unless_equated() {
-        return None;
-    }
-    Some(DeferredDecision::Established)
+    (
+        ConstructorGround::separates(weakest).then_some(DeferredDecision::Established),
+        weakest == Some(ConstructorGround::DefaultStatesNothing),
+    )
 }
 
 /// Whether `term` is ground and denotes at most one element, asking the readings that state it

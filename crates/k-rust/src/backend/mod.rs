@@ -3685,6 +3685,45 @@ impl Backend {
         self.session.definition(module)
     }
 
+    /// The sentences of the theory of `module` that could leave the text no model and that
+    /// krust does not decide (`crate::whole_text`), read from the text the session holds, the
+    /// added modules included. A route that reports finals refuses where one of them refuses
+    /// ([`crate::whole_text::UndecidedForm::refuses`]); the execute and search requests of this
+    /// facade report their states and leave that answer to the host, as they leave a
+    /// contradicted claim's (`execution::NoModel`). The work reads the whole theory, so a host
+    /// asks it once per loaded module.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected, and where the backend holds no text of it: a backend
+    /// seeded with a loaded definition ([`Self::from_internalized`]) has none, and its sentences
+    /// are not read, which is not that none is undecided.
+    pub fn undecided_sentences(
+        &self,
+        module: Option<&str>,
+    ) -> Result<Vec<crate::whole_text::UndecidedSentence>, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let syntax = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+            .ok_or_else(|| {
+                BackendError::new(format!(
+                    "the backend holds no text of the module {name}, so the sentences of its \
+                     theory are not read"
+                ))
+            })?;
+        Ok(crate::whole_text::undecided_sentences(
+            syntax,
+            &name,
+            &definition,
+        ))
+    }
+
     pub fn add_module(&mut self, source: &str, name_as_id: bool) -> Result<String, BackendError> {
         let module = parse_module(source).map_err(error("could not parse KORE module"))?;
         self.add_parsed_module(source, module, name_as_id)

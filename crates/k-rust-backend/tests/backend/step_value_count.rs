@@ -187,8 +187,8 @@ fn named(ids: &[&str]) -> NamedReadings {
 /// is `g()` (ruling a8, 2026-12-02, from KRS's T400K survey; it replaces ruling a8 (1)'s t397
 /// alone here). So the end rests on the pair, either sufficing. Default mode ends at `g`
 /// recording both readings; a strict run naming neither halts at the leaf holding `g`, its stop
-/// naming `functional-attribute-meaning`, one point of its open set {t397, t400} (a stop names
-/// one point: the gap e1 is told of); a strict run naming either reading alone ends at `g`
+/// naming its whole open set {t397, t400}, either of which a named reading answers (ruling
+/// STOPSET: a stop names every point of its set); a strict run naming either reading alone ends at `g`
 /// recording that one and not the other. The strict halt is at the leaf, not short of it: the
 /// step `q => g` is sound under both readings (its successor lies among `g`'s elements), and
 /// only the leaf's claim that each element of `g` is a reached end parts them. Contrast:
@@ -212,7 +212,9 @@ fn a_step_to_a_written_functional_term_rests_on_either_reading_of_the_pair() {
     let strict = run(ReadingMode::Strict, &[]);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term == g && readings.is_empty() && point == "functional-attribute-meaning"),
+            if *term == g
+                && readings.is_empty()
+                && point == "functional-attribute-meaning, constructor-term-value-count"),
         "{strict:#?}"
     );
     let t397 = run(

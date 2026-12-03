@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c4452-setvar-eq-empty-unapplied (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4452-SETVAR-EQ-EMPTY-UNAPPLIED"
+argument = '''
+Written by hand with c403-setvar-rhs-only's marks (constructor, functional and injective attributes,
+the apart and no-junk axioms of a and b); the derivation uses only the sentences named below.
+The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element
+by its written functional axiom, and stated to share none; f a function of one argument from SortS{}
+to SortS{}; one equation f(@X) = \and(b, \top), @X a set variable of SortS{}; one rewrite axiom a => b.
+The start is a. The run never applies f.
+No model. A sentence with a set variable holds at every assignment of a set of elements of the
+variable's sort to it, the empty set among them (kk:t91-set-variable-lemmas, settled). At @X the empty
+set, f(@X) is f applied to the empty set, which denotes nothing (kk:t308-rule-rhs-bottom-inside
+[ruling] (1), with kk:t10-fn-innermost (2), both settled), while \and(b, \top) denotes b's set, one
+element in every model by b's written functional axiom. \equals of two patterns that denote different
+sets denotes nothing (introduction-to-matching-logic.tex:882-883), so the equation does not hold at
+that assignment in any model: the text has no model, whatever is started and whether or not the run
+applies f. No open point is met (t91, t308 and t10 are settled; the written axioms need no attribute
+reading), so the end is nomodel("kk:t91-set-variable-lemmas").
+What it tells apart. This is c3621-rename2-setvar-eq-arg's sentence beside a run that never applies f:
+kore.k's whole-text check at the empty set (SINGLESA3, rule [t91-set-variable-empty]) answers the no
+model before the rules and the start are read. A reader without that check reads the equation as f's
+and never applies it, and a steps to b, b final: done({b}). So it kills the mutant
+t91-set-variable-empty-unchecked by value.
+'''
+
+[[end]]
+nomodel = ["kk:t91-set-variable-lemmas"]
