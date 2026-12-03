@@ -1341,10 +1341,11 @@ mod kink_tier {
 
     /// `--progress` (once) reports a run on stderr: a line before the baseline results naming how many
     /// mutations and programs the run has, a line as the specification's admission starts and one as
-    /// the baseline runner's preparation starts, a line as each program's baseline row is decided, with its
+    /// the baseline runner's preparation starts and one as the definition's whole text is read, a line as each program's baseline row is decided, with its
     /// place, its id and its class, one before the list is resolved, then a line as each mutation's
     /// row is decided, with its place, its id and its status, in list order. stdout stays the document, whose rows are those
-    /// of the same run without the flag; without it (and with stderr no terminal) stderr is empty.
+    /// of the same run without the flag; without it (and with stderr no terminal) stderr holds only the
+    /// whole-text report's line, which is printed whatever the output.
     #[test]
     #[ignore = "kink"]
     fn a_run_reports_its_progress_on_stderr() {
@@ -1385,6 +1386,8 @@ mod kink_tier {
             ),
             "kink-flow: run: admitting the specification (its load, compile and checks)".to_owned(),
             "kink-flow: run: preparing the baseline runner".to_owned(),
+            "kink-flow: run: reading the definition's whole text (a report, once per definition)"
+                .to_owned(),
         ];
         // The cold run stores no record before it runs a program: no line says `stored`.
         for (index, program) in programs.iter().enumerate() {
@@ -1458,6 +1461,14 @@ mod kink_tier {
                 rows.len()
             ));
         }
+        // After the run, whatever the output, the whole-text report's line: every K text holds
+        // the prelude's undecided ceil equation at MAP.concat, so calc has one.
+        let whole_text = kink_flow::whole_text::lines(&document)
+            .into_iter()
+            .map(|line| format!("kink-flow: {line}"))
+            .collect::<Vec<_>>();
+        assert_eq!(whole_text.len(), 1, "{document:#}");
+        expected.extend(whole_text.iter().cloned());
         assert_eq!(
             stderr
                 .lines()
@@ -1467,8 +1478,9 @@ mod kink_tier {
             expected,
             "{stderr}"
         );
+        // Without `--progress` stderr holds only the lines printed whatever the output.
         let (quiet, stderr) = run("progress-quiet", false);
-        assert_eq!(stderr, "");
+        assert_eq!(stderr.lines().collect::<Vec<_>>(), whole_text, "{stderr}");
         // The same cold run of another copy of the fixture gives the same rows.
         let verdicts = |document: &Value| {
             document["mutations"]
