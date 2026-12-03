@@ -7703,7 +7703,7 @@ module KORE-NATIVE
                | wtValIds(Map, Map, KoreSort, Set, List)            [function, total, symbol(wtValIds)]     // .., the keys
                | wtValIf(Bool, KoreSymbolId)                        [function, total, symbol(wtValIf)]
   rule [iojunk2-hook-value-admitted]: wtHookVal(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
-    => S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool #token("dotk", "KoreId") in Gs andBool unitSym(Sy, At, D)   // kk:t740-io-logtofile-trace-unit
+    => (S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs) andBool unitSym(Sy, At, D)   // kk:t740-io-logtofile-trace-unit
   // njOnlyGens' test with the generators widened by wtValGens.
   rule wtOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), symIds(At))
@@ -7711,7 +7711,7 @@ module KORE-NATIVE
   rule wtOnlyGens(_, _) => false [owise]
   // Guard first (WTCOST's argument, cost only): the walk over the keys runs only where S is SortK{}
   // and dotk is a generator, wtHookVal false at every D otherwise.
-  rule wtValGens(At, Sy, S:KoreSort, Gs:Set) => wtValGo(S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool #token("dotk", "KoreId") in Gs, At, Sy, S, Gs)
+  rule wtValGens(At, Sy, S:KoreSort, Gs:Set) => wtValGo((S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs), At, Sy, S, Gs)
   rule wtValGo(false, _, _, _, Gs:Set) => Gs
   rule wtValGo(true, At, Sy, S:KoreSort, Gs:Set) => Gs |Set wtValIds(At, Sy, S, Gs, symIds(At))
   rule wtValIds(_, _, _, _, .List) => .Set

@@ -1797,6 +1797,14 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a functi
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c4890-iojunk2-logstring-not-admitted/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t524-io-log-string"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: lg (IO.logString) at K, whose value kk:t524-io-log-string leaves unnamed, is no generator of K's sentence and no settled entry states its value (rule iojunk2-hook-value-admitted admits tr, IO.traceTerm, by kk:t740-io-logtofile-trace-unit, not lg), so K's sentence is KK-WHOLETEXT-NOJUNK-COUNT and KItem's (K's sentence takes KItem by kseq, no self-consistent exception) KK-WHOLETEXT-NOJUNK-ALONE, the least name; the end {d} stands, reached once a rule re-chooses an unnamed hook value within the generators' image"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"

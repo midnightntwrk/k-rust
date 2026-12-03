@@ -7853,8 +7853,8 @@ id = "iojunk2-hook-value-dropped"
 misunderstanding = "A hooked symbol at S whose value at every argument a settled catalogue entry states, as an element S's generators build, is taken as an over-count of S's no-junk sentence, at the count (wtNoOtherBy) and at the strict count of a self-consistent exception and of the family (wtOnlyGens, wtCountStrict, through wtValGens), as before IOJUNK2. Against rule iojunk2-hook-value-admitted: kk:t740-io-logtofile-trace-unit (settled, form hook-value) states #logToFile(N, V) (IO.log at (String, String) : K), #trace(I) and #traceK(K) (IO.traceTerm at (KItem) : K and (K) : K) .K, dotk{}(), at every argument; dotk is a generator of K's sentence, so the generators' image C is closed under each such symbol, which no restriction re-values, and the no-junk sentence denies no model the others leave. The edit is one site, the labelled rule (false andBool it), which both sites read. Expected killer: native/controls/c1302-io-t740-log-trace-unit, whose end is {c(dotk(), dotk(), dotk(), dotk(), dotk())} with no waiver since IOJUNK2; the mutant answers KK-WHOLETEXT-NOJUNK-ALONE, a ticket that does not meet that end (k-rust-a8's narrowing of 2026-12-04: once the waiver is dropped, removal bringing the ticket back is c1302's kill of the removal)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool #token("dotk", "KoreId") in Gs andBool unitSym(Sy, At, D)'''
-  replace = '''    => false andBool S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool #token("dotk", "KoreId") in Gs andBool unitSym(Sy, At, D)'''
+  find = '''    => (S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs) andBool unitSym(Sy, At, D)'''
+  replace = '''    => false andBool (S ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)) andBool (#token("dotk", "KoreId") in Gs) andBool unitSym(Sy, At, D)'''
 
 # OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
 # generator, admitted only where every written subsort pair below S is covered by one.
