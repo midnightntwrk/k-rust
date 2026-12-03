@@ -393,6 +393,9 @@ pub struct NoModel {
     /// Each sentence of the text's own decided false of every model, with its entry
     /// (`crate::whole_text::FalseSentence`'s rendering); empty for an answer of the run's alone.
     pub sentences: Vec<String>,
+    /// The request's own refusal this answer stands over, kept as secondary information
+    /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
+    pub over: Option<String>,
 }
 
 impl NoModel {
@@ -409,6 +412,7 @@ impl NoModel {
             answer,
             claims,
             sentences: Vec::new(),
+            over: None,
         })
     }
 
@@ -439,8 +443,33 @@ impl fmt::Display for NoModel {
                     self.claims.join("; ")
                 )?;
             }
-            return Ok(());
+        } else {
+            self.claim_answer(formatter)?;
         }
+        match &self.over {
+            Some(over) => write!(formatter, "; {}", OverRefusal(over)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// The request's own refusal an answer of the text's stands over ([`TextAnswer::over_refusal`]),
+/// as the line that keeps it after the answer.
+struct OverRefusal<'a>(&'a str);
+
+impl fmt::Display for OverRefusal<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the request's own refusal, which the text's answer stands over: {}",
+            self.0
+        )
+    }
+}
+
+impl NoModel {
+    /// The answer of the run's claims alone, without the text's sentences.
+    fn claim_answer(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.answer {
             NoModelAnswer::NoModel => write!(
                 formatter,
@@ -485,6 +514,9 @@ pub const UNDECIDED_TEXT_EXIT: u8 = 6;
 pub struct UndecidedText {
     /// The sentence the refusal names: the first, in form order, whose form refuses.
     pub sentence: crate::whole_text::UndecidedSentence,
+    /// The request's own refusal this refusal stands over, kept as secondary information
+    /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
+    pub over: Option<String>,
 }
 
 impl UndecidedText {
@@ -497,6 +529,7 @@ impl UndecidedText {
             .find(|found| found.form.refuses())
             .map(|sentence| Self {
                 sentence: sentence.clone(),
+                over: None,
             })
     }
 
@@ -513,7 +546,11 @@ impl fmt::Display for UndecidedText {
             "undecided text: the text states a sentence of its own that could leave it no model and that krust does not decide, so no final state is established and none is reported ({}): {}",
             self.ticket(),
             self.sentence
-        )
+        )?;
+        match &self.over {
+            Some(over) => write!(formatter, "; {}", OverRefusal(over)),
+            None => Ok(()),
+        }
     }
 }
 
@@ -560,6 +597,27 @@ impl TextAnswer {
         }
     }
 
+    /// The answer of a request whose answer presumes a model and which the request itself
+    /// refuses with `refusal` before reading any answer of its own (a granted reading the
+    /// definition's load contradicts, for one): the text's answer where it gives one, since a
+    /// sentence decided false leaves the text no model under every reading and a sentence not
+    /// decided whose form refuses refuses whatever the request asks, keeping `refusal` as
+    /// secondary information; otherwise `refusal` itself. Every case is an error.
+    pub fn over_refusal(&self, refusal: String) -> Box<dyn Error + Send + Sync> {
+        if let Some(mut no_model) = self.no_model_with(Vec::new()) {
+            no_model.over = Some(refusal);
+            return no_model.into();
+        }
+        match &self.undecided {
+            Some(undecided) => UndecidedText {
+                over: Some(refusal),
+                ..undecided.clone()
+            }
+            .into(),
+            None => refusal.into(),
+        }
+    }
+
     /// "No model" by the text's sentences decided false, with the run's claims answering "no
     /// model" (`claims`); `None` where no sentence is decided false.
     fn no_model_with(&self, claims: Vec<String>) -> Option<NoModel> {
@@ -567,6 +625,7 @@ impl TextAnswer {
             answer: NoModelAnswer::NoModel,
             claims,
             sentences: self.no_model.iter().map(ToString::to_string).collect(),
+            over: None,
         })
     }
 }

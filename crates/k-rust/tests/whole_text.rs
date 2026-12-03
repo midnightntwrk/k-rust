@@ -1004,8 +1004,9 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
 
 /// A sentence decided false in a text whose run is refused before the search (c99's: its unit
 /// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
-/// under every reading, so the answer is that `nomodel`, not the refusal, in both modes. The
-/// cause: without the whole-text step the same text answers the refusal.
+/// under every reading, so the answer is that `nomodel`, not the refusal, in both modes; the
+/// refusal is kept after the text's cause as secondary information. The cause: without the
+/// whole-text step the same text answers the refusal.
 #[test]
 fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
     let inputs = with_three_apart_at_d("c99-kerr-t100-unit-unruled");
@@ -1018,6 +1019,14 @@ fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
             decided,
             "{mode:?}"
         );
+        if let DirectAnswer::NoModel { cause, .. } = &record.answer {
+            let secondary = format!(
+                "; the request's own refusal, which the text's answer stands over: unsupported \
+                 ({}): ",
+                tickets::DECLARATION
+            );
+            assert!(cause.contains(&secondary), "{mode:?}: {cause}");
+        }
         assert!(
             record.readings.is_empty(),
             "{mode:?}: {:?}",
