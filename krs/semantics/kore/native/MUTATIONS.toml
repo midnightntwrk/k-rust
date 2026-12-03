@@ -3113,11 +3113,11 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the
 
 [[mutation]]
 id = "t441-some-value-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero and native/controls/c343-mintslice-t441-div-zero tell it apart only by a ticket (each the end {} under the default); taken, each answers the ticket, no kill by meaning: no value kill is recorded until kore.k carries an unnamed MInt (AUDIT2; READINGS-BASELINE.toml [code_mutant])"
+misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, so each application is the unnamed application (hUnnamed, written directly at this HVal site, as t442-some-value-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-MINT-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it by value: go => c(urem(7p8, 0p8), srem(7p8, 0p8)) ends {} under the default; taken, the unnamed applications, done({c(urem(7p8, 0p8), srem(7p8, 0p8))}). native/controls/c343-mintslice-t441-div-zero kills it the same way: go => c(udiv(7p8, 0p8)) ends {}; taken, done({c(udiv(7p8, 0p8))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t441 46debf40c6 over kdstrmint e18ecfaa4b, answer.ts --expect: both differ)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
+  replace = '''mintDivZero(H, _, _) => hUnnamed requires'''
 
 [[mutation]]
 id = "t441-modulus-dividend-taken"

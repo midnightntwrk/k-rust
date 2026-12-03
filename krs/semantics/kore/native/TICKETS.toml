@@ -711,7 +711,7 @@ ticket = "KK-WAVE0-S2-MINT-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "MINT point"
 function = "ticketMIntUnnamed"
-prose = "No run of kore.k as written answers it. It is what the mutation t441-some-value-taken answers: the four MInt divisions at a zero divisor read under kk:t441-mint-division-by-zero's reading some-value, each a value of its sort no sentence names, which kore.k does not carry (as KK-WAVE0-S2-STR-UNNAMED at STRING)."
+prose = "No run of kore.k as written answers it, and since STRMINT (2026-12-03) no mutation does. It is what the mutation t441-some-value-taken answered (the four MInt divisions at a zero divisor read under kk:t441-mint-division-by-zero's reading some-value, each a value of its sort no sentence names) until STRMINT restated it as the unnamed application, hUnnamed, killed by value at c342 and c343 (MUTATIONS.toml), as KK-WAVE0-S2-STR-UNNAMED at STRING. The function stays in kore.k, total."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-WIDTH"
