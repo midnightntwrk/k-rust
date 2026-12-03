@@ -325,8 +325,10 @@ pub fn claim_answer(
         } else {
             NoModelAnswer::PossiblyNoModel
         })
-    } else if claim.ceil_equation().is_some() {
-        Some(NoModelAnswer::ContradictedCeilLemma)
+    } else if let Some(ceil) = claim.ceil_equation() {
+        // A withheld claim (`withheld_claim`) is no sentence and no step applied it: its record
+        // is a diagnostic of the text and answers nothing (a8 ruling A, 2026-12-04).
+        (!ceil.withheld_claim).then_some(NoModelAnswer::ContradictedCeilLemma)
     } else {
         None
     }

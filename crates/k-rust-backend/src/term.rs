@@ -1546,6 +1546,33 @@ impl SymbolAttributes {
         self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
+    /// [`Self::has_one_value_at`] with [`OneValue::AtMost`] at a site whose answer no stays
+    /// sound in every reading: where the at most one value rests on a reading (kk:t400's
+    /// `one-value` at a constructor, kk:t397's `functional-axiom` at a symbol whose one value
+    /// rests on `functional{}()` alone), a default-mode scope takes it and records it, and
+    /// anywhere else (strict, work no run answers with) the answer is no without stopping
+    /// (`open_point::value_count_decides_symbolically`). Where the attributes or a written
+    /// sentence state it (a `function{}()` symbol by that attribute's convention,
+    /// kk:t244-eq-many-valued-no-functional), it holds and nothing is asked.
+    #[must_use]
+    pub(crate) fn has_at_most_one_value_at_symbolically(&self, sort_arguments: &[Sort]) -> bool {
+        let constructor = || ConstructorCountAsks::of_symbol(self).read_symbolically();
+        if self.t400_selected && self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        if self.stated.one_value_at(sort_arguments) {
+            return true;
+        }
+        if self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        self.at_most_one_value()
+            || (self.at_most_one_value_rests_on_functional_axiom()
+                && crate::open_point::value_count_decides_symbolically(
+                    crate::open_point::ValueCountReading::FunctionalAxiom,
+                ))
+    }
+
     /// An equation may replace an application by another term: a function, a macro or alias,
     /// or an `anywhere{}()` symbol, whose anywhere rules are equations of it. This is a shape of
     /// the definition, no fact of the symbol: a plain `anywhere{}()` symbol is computed though

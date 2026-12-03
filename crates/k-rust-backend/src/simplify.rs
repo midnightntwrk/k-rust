@@ -5718,14 +5718,14 @@ fn apply_ceil_equation_instance(
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationAttempt<Predicate, ()>> {
-    // A ceil claim at a hooked symbol, in a definedness decision's walk, is used only at an
-    // instance binding each set variable to at most one element
-    // (`definedness::check_ceil_claim_instance`), and the instance is recorded where it applies.
+    // A ceil claim at a hooked symbol is used only at an instance binding each set variable to
+    // at most one element (`definedness::check_ceil_claim_instance`), and the instance is
+    // recorded where it applies. An instance not admitted is not applied, as a withheld claim is
+    // not: the `\ceil` is then the row's (`builtin::HOST_HOOK_DOMAINS`, read after the scan) or
+    // stays as it is. Blocking the group instead would skip a decision the row makes.
     let claim = crate::definedness::check_ceil_claim_instance(rule, &substitution);
     if matches!(claim, crate::definedness::ClaimInstanceCheck::NotAdmitted) {
-        return Ok(EquationAttempt::Indeterminate(
-            ConditionIndeterminacy::NonFunctionalBinding,
-        ));
+        return Ok(EquationAttempt::NotApplicable(()));
     }
     let consumed = ConsumedDefinedness::of_arguments(definition, &rule.lhs, term)
         .map_err(SimplificationError::from)?;
@@ -8660,6 +8660,7 @@ impl Lineage {
             {
                 crate::path_facts::note_contradicted_ceil_equation(
                     crate::path_facts::ContradictedCeilEquation::new(
+                        definition,
                         &ceil,
                         step.application.clone(),
                         found.clone(),
@@ -13830,6 +13831,116 @@ mod tests {
             apply(&axioms, padded, std::slice::from_ref(&length_nonnegative)).is_some(),
             "the axiom applies"
         );
+    }
+
+    /// At execution a ceil claim the gate admits is applied only at an instance binding each set
+    /// variable to at most one element (`definedness::check_ceil_claim_instance`), asked in the
+    /// run's mode in the withholding form (a8 ruling C, 2026-12-04). kore.k's shape
+    /// `\ceil(@I1 /Int @I2) = {0 =/=Int @I2 #Equals true} ∧ \ceil(@I1) ∧ \ceil(@I2)` is decided by
+    /// INT.tdiv's row. At `cInt() /Int Y`, `@I1` is bound to a constructor application, one
+    /// element only by kk:t400-ctor-functional's `one-value`: a strict run does not apply the
+    /// claim and does not stop, and the row decides (`\not(Y = 0)`, no `=/=Int`); a default-mode
+    /// run applies it and records `one-value` among the run's readings. At `5 /Int Y` the domain
+    /// value is one element outright: the claim applies in a strict run, asking nothing. A set
+    /// variable bound to `@X`, admitted in no mode, leaves the `\ceil` to the row too (ruling D:
+    /// not admitted falls back to the row, never blocks the group).
+    #[test]
+    fn a_hooked_ceil_claim_instance_at_execution_is_asked_in_the_run_mode() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
+                hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                symbol cInt{}() : SortInt{} [constructor{}()]
+                axiom{R, Q0} \implies{R}(\top{R}(), \equals{Q0, R}(
+                    \ceil{SortInt{}, Q0}(divInt{}(@VarI1:SortInt{}, @VarI2:SortInt{})),
+                    \and{Q0}(\and{Q0}(\and{Q0}(
+                        \equals{SortBool{}, Q0}(neInt{}(\dv{SortInt{}}("0"), @VarI2:SortInt{}),
+                            \dv{SortBool{}}("true")),
+                        \ceil{SortInt{}, Q0}(@VarI1:SortInt{})),
+                        \ceil{SortInt{}, Q0}(@VarI2:SortInt{})), \top{Q0}())))
+                    [UNIQUE'Unds'ID{}("tdiv-claim"), simplification{}()]
+            endmodule []"#,
+        )
+        .expect("the claim's text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads");
+        let claim = definition
+            .ceil_theory()
+            .values()
+            .flat_map(|groups| groups.values())
+            .flatten()
+            .find(|rule| rule.attributes.unique_id == "tdiv-claim")
+            .expect("the claim is loaded")
+            .clone();
+        assert!(matches!(
+            crate::definedness::ceil_claim_gate(&definition, &claim),
+            crate::definedness::CeilClaimGate::DecidedBy(_)
+        ));
+        let apply = |subject: &str| {
+            apply_ceil_theory(
+                &definition,
+                &Predicate::Ceil(term(&definition, subject)),
+                &[],
+                SimplificationOptions::default(),
+                &ActiveConditions::new(),
+                &NoSolver,
+                &mut IndeterminateAttempts::default(),
+            )
+            .expect("the ceil theory is read without a stop")
+            .expect("the claim or the row states the \\ceil")
+        };
+        // Whether the claim's own condition (an `=/=Int` atom) is in the result: the row's
+        // condition is `\not(Y = 0)` and holds none.
+        let from_claim = |result: &Predicate| {
+            let mut found = false;
+            let mut pending = vec![result];
+            while let Some(predicate) = pending.pop() {
+                match predicate {
+                    Predicate::And(parts) => pending.extend(parts.iter()),
+                    other => other.visit_terms(&mut |term: &Term| {
+                        found |= matches!(term.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == "neInt");
+                    }),
+                }
+            }
+            found
+        };
+        let constructor = "divInt{}(cInt{}(), Y:SortInt{})";
+        {
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let result = apply(constructor);
+            assert!(!from_claim(&result), "the row decides: {result:?}");
+            assert!(run.readings().is_empty(), "{:?}", run.readings());
+            assert_eq!(run.opened(), None);
+            let result = apply(r#"divInt{}(\dv{SortInt{}}("5"), Y:SortInt{})"#);
+            assert!(
+                from_claim(&result),
+                "a domain value is one element: {result:?}"
+            );
+            assert!(run.readings().is_empty(), "{:?}", run.readings());
+            let result = apply("divInt{}(@X:SortInt{}, Y:SortInt{})");
+            assert!(
+                !from_claim(&result),
+                "a set variable is not admitted: {result:?}"
+            );
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let result = apply(constructor);
+            assert!(from_claim(&result), "the claim applies: {result:?}");
+            assert!(
+                run.readings().contains(&crate::open_point::ONE_VALUE),
+                "{:?}",
+                run.readings()
+            );
+        }
     }
 
     /// `wrap` is a constructor, `partial` and `opaque` are partial functions without equations,

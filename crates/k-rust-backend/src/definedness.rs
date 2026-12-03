@@ -3964,7 +3964,13 @@ fn k_equality_reflection_proved(
 /// (`confluence::conditions::implied_by_integers`, which asks nothing), as written: never through
 /// the predicate simplifier, whose equations may be claims themselves. A conjunct of `C` that is
 /// the `\ceil` of an argument of `l` is the arguments' definedness, which the row leaves to its
-/// caller, and is stated beside both sides.
+/// caller, and is stated beside both sides. A conjunct of the claim read at its instances that
+/// requires `a andBool b` true, each operand at every depth an integer comparison of element
+/// variables and literals, is compared as those comparisons
+/// (`confluence::conditions::defined_comparison_conjuncts`): every operand is defined, and on
+/// Bool values `andBool` is conjunction as K's text states it (kk:t405-hook-attribute (A), (2);
+/// crates/k-rust/builtin/domains.md:1104-1121). A conjunction with an operand that may be
+/// undefined is compared whole, and the integer readers decide nothing of it.
 ///
 /// The claim is read at the instances a decision applies it at, never as written over sets: its
 /// set variables (kompile writes `@I`) are compared as element variables. As written, `\ceil(@I1
@@ -4056,7 +4062,14 @@ fn ceil_equation_row(
         .filter(|atom| **atom != Predicate::True && !defined_arguments.contains(atom))
         .cloned()
         .collect();
-    let claimed = instance(&claimed);
+    // Read at its instances, a conjunction of defined comparisons is those comparisons.
+    let claimed: Vec<Predicate> = instance(&claimed)
+        .into_iter()
+        .flat_map(|atom| {
+            crate::confluence::conditions::defined_comparison_conjuncts(definition, &atom)
+                .unwrap_or_else(|| vec![atom])
+        })
+        .collect();
     let domain = instance(&domain);
     let known = |side: &[Predicate]| -> Vec<Predicate> {
         instance(
@@ -4325,7 +4338,7 @@ fn claim_instances_admitted(instances: &[CeilClaimInstance]) -> bool {
         instance
             .bindings
             .iter()
-            .all(|(_, value)| claim_binding_at_one_element(value))
+            .all(|(_, value)| claim_binding_at_one_element(value, false))
     })
 }
 
@@ -4350,6 +4363,17 @@ fn claim_instances_admitted(instances: &[CeilClaimInstance]) -> bool {
 /// only where it gives a value on them ([`claim_readings_asked`]). A default-mode run takes and
 /// records the reading, a strict run stops there, and work no run answers with withholds: not
 /// shown.
+///
+/// Outside a decision's walk (the execution sites: the simplifier's `apply_ceil_theory`,
+/// [`ceil_theory_instance`] outside a walk, the deferred evaluation's D2) the same instance is
+/// checked where the claim would apply, asked in the innermost scope in the withholding form
+/// (`SymbolAttributes::has_at_most_one_value_at_symbolically`): a default-mode run takes the
+/// reading and records it among the run's readings, and a strict run, or work no run answers
+/// with, does not admit the instance and does not stop. Not applying the claim there leaves the
+/// `\ceil` to the row (`builtin::HOST_HOOK_DOMAINS`) or as it is, which holds in every reading,
+/// so no answer depends on the point. The map view applies no claim instance: no row decides a
+/// claim at a collection's head ([`ceil_equation_row`] reads an application alone), so the gate
+/// withholds every hooked claim it offers.
 pub(crate) fn check_ceil_claim_instance(
     rule: &RewriteRule,
     substitution: &crate::substitution::Substitution,
@@ -4358,7 +4382,7 @@ pub(crate) fn check_ceil_claim_instance(
         rule.lhs.kind(),
         TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
     );
-    if !rule.attributes.simplification || !hooked || !CLAIM_INSTANCES.with_borrow(Option::is_some) {
+    if !rule.attributes.simplification || !hooked {
         return ClaimInstanceCheck::Unchecked;
     }
     let bindings: Vec<(crate::term::Variable, Term)> = substitution
@@ -4366,6 +4390,22 @@ pub(crate) fn check_ceil_claim_instance(
         .filter(|(variable, _)| variable.kind == VariableKind::Set)
         .map(|(variable, value)| (variable.clone(), value.clone()))
         .collect();
+    if !CLAIM_INSTANCES.with_borrow(Option::is_some) {
+        let admitted = bindings
+            .iter()
+            .all(|(_, value)| claim_binding_at_one_element(value, true));
+        return if admitted {
+            ClaimInstanceCheck::Admitted(
+                CeilClaimInstance {
+                    id: rule.attributes.unique_id.clone(),
+                    bindings,
+                },
+                crate::open_point::PendingReads::none(),
+            )
+        } else {
+            ClaimInstanceCheck::NotAdmitted
+        };
+    }
     // Asked provisionally: the walk is reading-free, and a reading it withheld here would leave
     // the instance unused in every mode. The points met are asked in the walk's caller's scope
     // where the decision rests on them ([`claim_readings_asked`]), so that a decision asks in its
@@ -4374,7 +4414,7 @@ pub(crate) fn check_ceil_claim_instance(
     let (admitted, pending) = crate::open_point::provisionally(|| {
         bindings
             .iter()
-            .all(|(_, value)| claim_binding_at_one_element(value))
+            .all(|(_, value)| claim_binding_at_one_element(value, false))
     });
     let spent = crate::open_point::answered().wrapping_sub(before);
     CLAIM_INSTANCES.with_borrow_mut(|sink| {
@@ -4396,23 +4436,34 @@ pub(crate) fn check_ceil_claim_instance(
 }
 
 /// Whether `term`, bound to a set variable of a ceil claim, denotes at most one element at every
-/// valuation ([`check_ceil_claim_instance`]); `false` where any part is not known to.
-fn claim_binding_at_one_element(term: &Term) -> bool {
+/// valuation ([`check_ceil_claim_instance`]); `false` where any part is not known to. A symbol's
+/// at most one value is asked in the withholding form where `symbolically` (an execution site:
+/// no to a reading outside a default-mode run, without stopping), and as every other step asks
+/// it otherwise (inside a decision's walk, provisionally).
+fn claim_binding_at_one_element(term: &Term, symbolically: bool) -> bool {
     match term.kind() {
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::DomainValue { .. } => {
             !term.holds_hookless_literal() || crate::hookless::decides().is_some()
         }
-        TermKind::Injection { term, .. } => claim_binding_at_one_element(term),
+        TermKind::Injection { term, .. } => claim_binding_at_one_element(term, symbolically),
         TermKind::Application {
             symbol,
             sort_arguments,
             arguments,
         } => {
-            arguments.iter().all(claim_binding_at_one_element)
-                && symbol
-                    .attributes
-                    .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
+            arguments
+                .iter()
+                .all(|argument| claim_binding_at_one_element(argument, symbolically))
+                && if symbolically {
+                    symbol
+                        .attributes
+                        .has_at_most_one_value_at_symbolically(sort_arguments)
+                } else {
+                    symbol
+                        .attributes
+                        .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
+                }
         }
         TermKind::And(..) | TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. } => {
             false
@@ -8016,6 +8067,93 @@ mod tests {
         }
     }
 
+    /// The library's bit-range claim `\ceil(bitRangeInt(@I, @O, @L)) = {true #Equals (@O >=Int 0
+    /// andBool @L >=Int 0)} ∧ \ceil(@I) ∧ \ceil(@O) ∧ \ceil(@L)` is decided by INT.bitRange's row
+    /// (kk:t201-int-bitrange): read at its instances, the `andBool` of two comparisons over
+    /// element variables and literals is the two comparisons, every operand defined, and the
+    /// conjunction is conjunction on Bool values (kk:t405-hook-attribute (A), (2); domains.md).
+    /// The same domain written with an operand that may be undefined (`@L /Int 1 >=Int 0`, an
+    /// application of a partial symbol) is not split, so the integer readers compare it whole and
+    /// no row decides it: withheld. The cause is the split, asserted on the recogniser itself.
+    #[test]
+    fn a_hooked_ceil_claim_splits_a_conjunction_of_defined_comparisons() {
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let extra = r#"hooked-symbol bitRangeInt{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.bitRange")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]"#;
+        let claim = |length: &str| {
+            format!(
+                r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
+                    \ceil{{SortInt{{}}, Q0}}(bitRangeInt{{}}(@VarI:SortInt{{}}, @VarO:SortInt{{}}, @VarL:SortInt{{}})),
+                    \and{{Q0}}(\and{{Q0}}(\and{{Q0}}(\and{{Q0}}(
+                        \equals{{SortBool{{}}, Q0}}(\dv{{SortBool{{}}}}("true"),
+                            andBool{{}}(geInt{{}}(@VarO:SortInt{{}}, {zero}), geInt{{}}({length}, {zero}))),
+                        \ceil{{SortInt{{}}, Q0}}(@VarI:SortInt{{}})),
+                        \ceil{{SortInt{{}}, Q0}}(@VarO:SortInt{{}})),
+                        \ceil{{SortInt{{}}, Q0}}(@VarL:SortInt{{}})), \top{{Q0}}())))
+                [UNIQUE'Unds'ID{{}}("bitrange-claim"), simplification{{}}()]"#
+            )
+        };
+        let load = |length: &str| {
+            let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &format!("{extra}\n{}", claim(length)));
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads")
+        };
+        // The claim's conjunction atom, read at its instances (each set variable at an element).
+        let conjunction = |definition: &BackendDefinition| {
+            let rule = ceil_claim(definition, "bitrange-claim");
+            let RuleRhs::Predicates(stated) = &rule.rhs else {
+                panic!("a ceil equation's right side is a predicate");
+            };
+            let mut atoms = Vec::new();
+            for predicate in stated {
+                conjuncts(predicate, &mut atoms);
+            }
+            let atom = atoms
+                .into_iter()
+                .find(|atom| matches!(atom, Predicate::Equals(..)))
+                .expect("the conjunction is required true")
+                .clone();
+            crate::rule::rename_predicates(&[atom], |variable| crate::term::Variable {
+                kind: VariableKind::Element,
+                ..variable.clone()
+            })
+            .remove(0)
+        };
+
+        let defined = load("@VarL:SortInt{}");
+        let split = crate::confluence::conditions::defined_comparison_conjuncts(
+            &defined,
+            &conjunction(&defined),
+        )
+        .expect("two comparisons over element variables and a literal are split");
+        assert_eq!(split.len(), 2, "{split:?}");
+        let row = defined
+            .ceil_claim_row("bitrange-claim")
+            .expect("INT.bitRange's row decides the split claim");
+        assert_eq!(row.hook, "INT.bitRange");
+        assert!(
+            row.entry.starts_with("kk:t201-int-bitrange"),
+            "{}",
+            row.entry
+        );
+
+        let partial = load(&format!(
+            r#"divInt{{}}(@VarL:SortInt{{}}, \dv{{SortInt{{}}}}("1"))"#
+        ));
+        assert_eq!(
+            crate::confluence::conditions::defined_comparison_conjuncts(
+                &partial,
+                &conjunction(&partial),
+            ),
+            None,
+            "an operand that may be undefined is not split"
+        );
+        assert!(partial.ceil_claim_row("bitrange-claim").is_none());
+        assert!(partial.ceil_claim_withheld(&ceil_claim(&partial, "bitrange-claim")));
+    }
+
     /// A ceil claim is read at its instances, each set variable at one element (a8 Q56). The
     /// `\ceil` of an argument is owed on the claim's right side only for an argument that may
     /// denote no element: kore.k's shape over set variables without `\ceil(@I1)` is no claim a
@@ -8155,11 +8293,36 @@ mod tests {
         };
         assert!(admitted("X:SortInt{}"));
         assert!(!admitted("@X:SortInt{}"));
-        // Outside a decision walk nothing is checked.
-        assert!(matches!(
-            check_ceil_claim_instance(&rule, &at("@X:SortInt{}")),
-            ClaimInstanceCheck::Unchecked
-        ));
+        // Outside a decision walk, at an execution site, the instance is checked in the
+        // innermost scope's mode, in the withholding form (a8 ruling C, 2026-12-04): a set
+        // variable is never admitted; kk:t397's reading is taken and recorded in a default-mode
+        // run, and a strict run admits nothing there and does not stop. Strict first, on the same
+        // definition, so that no withheld answer is kept and served to the default-mode run.
+        let executed = |dividend: &str| {
+            matches!(
+                check_ceil_claim_instance(&rule, &at(dividend)),
+                ClaimInstanceCheck::Admitted(..)
+            )
+        };
+        assert!(!executed("@X:SortInt{}"));
+        assert!(executed("X:SortInt{}"));
+        {
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!executed("fa{}(X:SortInt{})"));
+            assert!(run.readings().is_empty());
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            assert!(executed("fa{}(X:SortInt{})"));
+            assert!(
+                run.readings()
+                    .contains(&crate::open_point::FUNCTIONAL_AXIOM),
+                "{:?}",
+                run.readings()
+            );
+            assert_eq!(run.opened(), None);
+        }
         // The check takes kk:t397's reading provisionally, in every scope, and asks the scope
         // nothing: the instance carries the point, which its decision asks.
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
