@@ -10220,6 +10220,41 @@ mod tests {
         assert_eq!(opened, None);
     }
 
+    /// The two-format declaration reading of `^Float` (`declaration_reading_at_two_formats`)
+    /// asks the existence bases first, as the one-format one does: at `2.0f ^Float 0.5`, unruled
+    /// at some format holding both operands (an irrational power), where the one value rests on
+    /// `functional{}()` alone a strict run not granted kk:t397-functional-attribute-alone's
+    /// `functional-axiom` stops at t397's point, before float-arith-mixed-formats and
+    /// kk:t468-rand-uuid-results. The contrast differs in the cause alone: declared a function
+    /// and not total (domains.md:1621), the run stops at float-arith-mixed-formats, the first
+    /// row of the two-format reading (kk:t145-float-arith-two-formats).
+    #[test]
+    fn power_at_two_formats_stops_at_the_point_its_existence_rests_on() {
+        use crate::builtin::{Application, Totality};
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
+        let arguments = [float("2.0f"), float("0.5")];
+        let stopped_at = |total: Totality| {
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            let _application = Application::enter(total, &arguments);
+            match evaluate("FLOAT.pow", &arguments) {
+                Err(Unwind::Fail(error)) => match *error {
+                    BuiltinError::OpenPoint { points, .. } => points.single(),
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            stopped_at(Totality::RestsOnFunctionalAttribute),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        );
+        assert_eq!(
+            stopped_at(Totality::Stated(false)),
+            Some(OpenPoint::FLOAT_ARITH_MIXED_FORMATS)
+        );
+    }
+
     /// kk:t814-float-max-min-zero (4): `minFloat` and `maxFloat` of a format's two zeros, in
     /// either order, are a zero whose sign the text does not state, one datum of the two and no
     /// open point. The application is left unevaluated, defined, in every mode, reading nothing
