@@ -96,7 +96,7 @@ import {
   INVALID_PARAMS, KORE_RPC_RUNTIME_ERROR, LiveBackend, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 import { Calls, type Lines } from "./calls.mts";
-import { signalOf } from "./reference-k-direct-run.mts";
+import { DEPTH, signalOf, tailOf } from "./reference-k-direct-run.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -637,6 +637,24 @@ describe("no answer at all", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("the heap bound's report is looked for in the end of each log only (a window of 64 bytes here), at any size of the log before it", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-test-"));
+    try {
+      const filler = "x".repeat(1000);
+      fs.writeFileSync(path.join(dir, "late.stdout"), `${filler}\n`);
+      fs.writeFileSync(path.join(dir, "late.stderr"), `${filler}\nkore-exec: Heap exhausted;\n`);
+      expect(memoryHalt(dir, "late", 64)?.halt).toBe("heap");
+      fs.writeFileSync(path.join(dir, "early.stderr"), `kore-exec: heap overflow\n${filler}\n`);
+      expect(memoryHalt(dir, "early", 64)).toBeNull();
+      expect(memoryHalt(dir, "early")?.halt).toBe("heap"); // within HALT_WINDOW_BYTES
+      expect(tailOf(dir, "late.stderr", 27)).toBe("kore-exec: Heap exhausted;\n");
+      expect(tailOf(dir, "late.stderr", 26)).toBe("ore-exec: Heap exhausted;\n");
+      expect(tailOf(dir, "absent", 27)).toBe("");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 test.skipIf(!definitions.c100)("a one-step search from a final returns the final, so it shows no absence of successors", () => {
@@ -891,6 +909,32 @@ describe("memoized calls", () => {
         expect(died.thrown).toBeInstanceOf(Failure);
         expect((died.thrown as Failure).message).toContain("died by SIGKILL");
         expect(died.kinds).toEqual([["call"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    // READ_BOUND_BYTES, here a bound of 100 bytes (the constructor's readBound): kore-exec writes a
+    // final.kore of 101 bytes, then one of 100. Only sizes are judged; the bytes are no KORE.
+    test("a final.kore above the adapter's read bound fails the search with no record, naming its size; one at the bound reads as before", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-read-bound-"));
+      try {
+        for (const [what, size] of [["over", 101], ["under", 100]] as const) {
+          const exec = made(dir, `exec-${what}`, `printf '%0${size}d' 0 > final.kore; exit 0`);
+          fs.mkdirSync(path.join(dir, what));
+          const live = new LiveBackend({ rpc: exec, exec }, path.join(dir, what), "definition.kore", "M", DEPTH, 100);
+          const asked = await stated(() => live.search("start", "pattern"));
+          if (what === "over") {
+            expect(asked.thrown).toBeInstanceOf(Failure);
+            expect((asked.thrown as Failure).code).toBe(1);
+            expect((asked.thrown as Failure).message).toContain("final.kore 101 bytes exceeds the adapter's read bound 100");
+            expect(asked.kinds).toEqual([["call"]]);
+          } else {
+            expect(asked.thrown).toBeNull();
+            expect(asked.reply).toMatchObject({ exit: 0, output: "0".repeat(100), stderr: "" });
+            expect(asked.kinds).toEqual([["call"], ["raw"]]);
+          }
+        }
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

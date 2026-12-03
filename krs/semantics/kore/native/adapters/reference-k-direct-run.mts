@@ -18,6 +18,21 @@ export { Unavailable };
 
 export const DEPTH = 100000; // FLOW.toml's [budget] max_depth: the search's step bound
 export const LIFETIME_S = 300; // each reference process's lifetime, the proposed row's time_ms; never an answer
+// The most bytes of one file a process wrote that the adapter reads into memory whole (readIn):
+// kore-exec's final.kore, its stderr, the server's log of a refusal. A reply is interpreted whole
+// (the binding reads final.kore as one pattern, the leg's logic reads a log whole), so a part of a
+// file is no reply, and the file is read whole or not at all. A file above the bound fails the call,
+// as a stop at LIFETIME_S does: it is the adapter's limit, never the backend's answer about its
+// input, so no reply is recorded. 64 MiB is about a thousand times the largest reply recorded by
+// 2026-12-03 (50 KB). A log read only for its end (memoryHalt, byTheHost) is read by its last bytes
+// instead (tailOf, HALT_WINDOW_BYTES), and never read whole.
+export const READ_BOUND_BYTES = 64 * 1024 * 1024;
+// The end of a process's stdout and of its stderr in which memoryHalt looks for the GHC heap
+// bound's report (`Heap exhausted`, `heap overflow`), whatever the size of the log before it. A
+// report followed by more than the window in its stream is not found: the process is then read by
+// its exit as any other, a server's exit before it listens as its refusal (open), kore-exec's exit
+// as its reply (search).
+export const HALT_WINDOW_BYTES = 1024 * 1024;
 export const GHCRTS = "-N1 -M8G";
 export const SCOPE_MEMORY_MAX = "16G";
 export const FALLBACK_VIRTUAL_KIB = 25165824;
@@ -117,10 +132,51 @@ function startGuarded(dir: string, name: string, argv: string[]) {
   return spawn("bash", ["-c", `ulimit -v ${FALLBACK_VIRTUAL_KIB} || exit 2; ${body(name)}`, "_", ...argv], { cwd: dir, env, stdio: "ignore" });
 }
 
-const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
+// A file a process wrote in dir, read whole, or null where it is absent. Its size is read first, and
+// a file above `bound` bytes is not read: the call fails (READ_BOUND_BYTES). Only the size is read
+// for that, never the text.
+export function readIn(dir: string, f: string, bound = READ_BOUND_BYTES): string | null {
+  const file = path.join(dir, f);
+  if (!fs.existsSync(file)) return null;
+  const size = fs.statSync(file).size;
+  if (size > bound) fail(1, `${f} ${size} bytes exceeds the adapter's read bound ${bound}: an adapter failure, not the backend's answer, so no reply is recorded`);
+  return fs.readFileSync(file, "utf8");
+}
+
+// The last `bytes` bytes of a file a process wrote in dir, decoded, or "" where it is absent. They
+// are read by their position, so a log of any size costs the adapter only them; a character cut at
+// the window's start decodes as U+FFFD.
+export function tailOf(dir: string, f: string, bytes: number): string {
+  const file = path.join(dir, f);
+  if (!fs.existsSync(file)) return "";
+  const fd = fs.openSync(file, "r");
+  try {
+    const size = fs.fstatSync(fd).size;
+    const length = Math.min(size, bytes);
+    const buffer = Buffer.alloc(length);
+    let read = 0;
+    while (read < length) {
+      const n = fs.readSync(fd, buffer, read, length - read, size - length + read);
+      if (n === 0) break;
+      read += n;
+    }
+    return buffer.subarray(0, read).toString("utf8");
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// The end of a process's log, at most `chars` long: stderr's end, after stdout's where stderr is
+// shorter, as the end of stdout then stderr; for a failure's message, never a reply.
+function logTail(dir: string, name: string, chars: number): string {
+  const err = tailOf(dir, `${name}.stderr`, chars);
+  const out = err.length < chars ? tailOf(dir, `${name}.stdout`, chars) : "";
+  return `${out}${err}`.slice(-chars);
+}
 
 // The heap bound a recorded process reached, if any; a kill at the scope's MemoryMax fails the run.
-export function memoryHalt(dir: string, name: string): Halt | null {
+// Only the end of each log is read for the heap bound's report (HALT_WINDOW_BYTES).
+export function memoryHalt(dir: string, name: string, window = HALT_WINDOW_BYTES): Halt | null {
   const events = readIn(dir, `${name}.events`);
   if (events !== null) {
     for (const line of events.split("\n")) {
@@ -128,7 +184,7 @@ export function memoryHalt(dir: string, name: string): Halt | null {
       if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
     }
   }
-  const log = `${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`;
+  const log = `${tailOf(dir, `${name}.stdout`, window)}${tailOf(dir, `${name}.stderr`, window)}`;
   if (log.includes("heap overflow") || log.includes("Heap exhausted")) return { halt: "heap", detail: `the GHC heap bound was reached (GHCRTS=${GHCRTS})` };
   return null;
 }
@@ -150,10 +206,15 @@ export function signalOf(status: number): string | null {
 // SIGKILL, a guard's or an operator's kill, a fault under this host's limits) or a stop at
 // LIFETIME_S (`timeout`'s 124). Neither is the backend's answer about its input, and a write-once
 // record of one would be served on every later compare. The failure names the signal and keeps the
-// end of the process's log.
+// end of the process's log (logTail; the rest of the log is not read).
+// Every signal is the host's here, SIGABRT and SIGSEGV (134, 139) included, and a death by one that
+// recurs at every run of the same call fails it in the same way: no reply is recorded, so each fill
+// makes the call again. llvm-direct-run.mts differs: its HOST_STOPS leaves 134 and 139 out, so such
+// a death is recorded as the reply, and its leg reads it (codegenSignalled, runSignalled), while
+// reference-k-direct.mts has no reading of a reference process's SIGABRT or SIGSEGV.
 export function byTheHost(dir: string, name: string, what: string, status: number) {
   const tail = () => {
-    const log = `${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`.slice(-4000);
+    const log = logTail(dir, name, 4000);
     return log ? `:\n${log}` : "";
   };
   const signal = signalOf(status);
@@ -171,6 +232,7 @@ export class LiveBackend implements Backend {
   constructor(
     private tools: Tools, private dir: string, private definition: string, private module: string,
     private depth = DEPTH, // the search's bound; another only to record a cut search for the fixtures
+    private readBound = READ_BOUND_BYTES, // another only to test the bound with small files
   ) {}
 
 
@@ -195,7 +257,7 @@ export class LiveBackend implements Backend {
         // stop at LIFETIME_S is the host's, and gives no reply (byTheHost).
         byTheHost(this.dir, "server", "the reference server, loading DEF,", Number(status));
         // Scrubbed (scrubLog), so the recorded reason is the same at every run.
-        const log = scrubLog(`${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`, this.dir, "kore-rpc");
+        const log = scrubLog(`${readIn(this.dir, "server.stdout", this.readBound) ?? ""}${readIn(this.dir, "server.stderr", this.readBound) ?? ""}`, this.dir, "kore-rpc");
         return { refused: log || `the server exited ${status} before it listened` };
       }
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
@@ -230,7 +292,7 @@ export class LiveBackend implements Backend {
       await Promise.race([exited(this.server!), Bun.sleep(2000)]);
       const halt = memoryHalt(this.dir, "server");
       if (halt) return halt;
-      fail(1, `the reference server ended during ${method}:\n${(readIn(this.dir, "server.stderr") ?? "").slice(-4000)}`);
+      fail(1, `the reference server ended during ${method}:\n${tailOf(this.dir, "server.stderr", 4000)}`);
     }
     const parsed = JSON.parse(reply) as { id?: unknown; result?: unknown; error?: unknown };
     if (parsed.id !== id) fail(1, `the server answered request ${JSON.stringify(parsed.id)} to request ${id}`);
@@ -258,8 +320,8 @@ export class LiveBackend implements Backend {
     if (halt) return halt;
     byTheHost(this.dir, "exec", "kore-exec's search", Number(exit.trim()));
     return {
-      exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"),
-      stderr: scrubLog(readIn(this.dir, "exec.stderr") ?? "", this.dir, "kore-exec"),
+      exit: Number(exit.trim()), output: readIn(this.dir, "final.kore", this.readBound),
+      stderr: scrubLog(readIn(this.dir, "exec.stderr", this.readBound) ?? "", this.dir, "kore-exec"),
       bugReport: fs.existsSync(path.join(this.dir, "kore-exec.tar.gz")),
     };
   }
