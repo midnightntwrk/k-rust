@@ -1285,6 +1285,10 @@ pub enum HostSort {
     /// A sort of the machine integers of one width (`MINT.MInt`); every `MInt` operand and result
     /// of one signature is the same sort.
     MInt,
+    /// The library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)), as the symbol's
+    /// collection names it ([`crate::term::SetSortKind::Library`]); a sort of sets has no domain
+    /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
+    Set,
 }
 
 impl HostSort {
@@ -1310,6 +1314,26 @@ impl HostSort {
                 | (Self::MInt, Some(DomainKind::MInt(_)))
         )
     }
+
+    /// Whether `sort`, a sort of `symbol`'s signature, is of this builtin sort: [`Self::Set`] where
+    /// `symbol` is of the library's Set collection and `sort` is that collection's sort; every
+    /// other one as [`Self::declares`] reads it.
+    fn declared_at(
+        self,
+        definition: &BackendDefinition,
+        symbol: &crate::term::Symbol,
+        sort: &Sort,
+    ) -> bool {
+        match self {
+            Self::Set => matches!(
+                &symbol.attributes.collection,
+                Some(crate::term::CollectionMetadata::Set(set))
+                    if set.set_kind == crate::term::SetSortKind::Library
+                        && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
+            ),
+            _ => self.declares(definition, sort),
+        }
+    }
 }
 
 /// One atom of a hook's domain condition, over the application's arguments by position.
@@ -1319,6 +1343,29 @@ pub enum DomainAtom {
     NonZero(usize),
     /// The argument, an integer, is at least the integer given.
     AtLeast(usize, i64),
+    /// A condition no integer comparison states, decided of the whole application by its named
+    /// evaluator: where the evaluator shows it, it adds no predicate; elsewhere the condition is
+    /// not stated, and the application's definedness stays open ([`host_hook_domain`] gives
+    /// `None`), never false.
+    Evaluated(DomainEvaluator),
+}
+
+/// A named evaluator of a [`DomainAtom::Evaluated`] condition.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DomainEvaluator {
+    /// The two operands of a concatenation of the library's Set share no item, shown where one
+    /// is a difference whose subtrahend is the other (`definedness::disjoint_set_concatenation`:
+    /// `Y -Set X` shares no item with `X`, kk:t503-set-difference-intersection).
+    DisjointSetOperands,
+}
+
+impl DomainEvaluator {
+    /// Whether the evaluator shows its condition of `term`.
+    fn shows(self, term: &Term) -> bool {
+        match self {
+            Self::DisjointSetOperands => crate::definedness::disjoint_set_concatenation(term),
+        }
+    }
 }
 
 /// The domain a settled catalogue entry states of a hook at its signature.
@@ -1367,8 +1414,14 @@ pub struct HookDomainRow {
 /// `MINT.udiv` and `MINT.urem`, whose zero divisor is the unsettled kk:t441-mint-division-by-zero
 /// and whose other arguments no settled entry speaks of, nor `STRING.string2int`
 /// (kk:t466-string-int-conversions-off-syntax, unsettled).
+///
+/// `SET.concat`'s row states disjointness of its operands, a condition no integer comparison
+/// states: its named evaluator shows it of a set and a difference by that set
+/// ([`DomainEvaluator::DisjointSetOperands`]), and elsewhere the row gives no domain. `MAP.concat`
+/// has no row: kk:t36-map-concat states its domain (keys disjoint), but no evaluator of that
+/// condition exists, and a row whose condition is never shown would state nothing.
 pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
-    use HostSort::{Bool, Bytes, Float, Int, MInt, String};
+    use HostSort::{Bool, Bytes, Float, Int, MInt, Set, String};
     const FLOAT_COMPARISON: &[HostSort] = &[Float, Float];
     const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
         each comparison of two floats is a Bool, whichever value an Infinity token names";
@@ -1504,6 +1557,16 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             entry: "kk:t828-mint-signed-division-negative: a value at every divisor whose \
                 signed reading is not 0; the zero divisor is kk:t441-mint-division-by-zero's",
         },
+        HookDomainRow {
+            hook: "SET.concat",
+            parameters: &[Set, Set],
+            result: Set,
+            domain: HookDomain::Exactly(&[DomainAtom::Evaluated(
+                DomainEvaluator::DisjointSetOperands,
+            )]),
+            entry: "kk:t35-set-concat-overlap (1), (2): a value where the two sets share no \
+                item, none where they share one",
+        },
     ]
 };
 
@@ -1537,8 +1600,10 @@ pub fn host_hook_row(
             .argument_sorts
             .iter()
             .zip(row.parameters)
-            .all(|(sort, parameter)| parameter.declares(definition, sort))
-        && row.result.declares(definition, &symbol.result_sort)
+            .all(|(sort, parameter)| parameter.declared_at(definition, symbol, sort))
+        && row
+            .result
+            .declared_at(definition, symbol, &symbol.result_sort)
         && one_machine_sort)
         .then_some(row)
 }
@@ -1570,7 +1635,12 @@ pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<T
     let state = |atoms: &[DomainAtom]| -> Option<Vec<crate::rule::Predicate>> {
         atoms
             .iter()
+            .filter(
+                |atom| !matches!(atom, DomainAtom::Evaluated(evaluator) if evaluator.shows(term)),
+            )
             .map(|atom| match *atom {
+                // Not shown: the condition is not stated, and the domain is not given.
+                DomainAtom::Evaluated(_) => None,
                 DomainAtom::NonZero(position) => {
                     let argument = arguments.get(position)?;
                     let sort = argument.sort();
