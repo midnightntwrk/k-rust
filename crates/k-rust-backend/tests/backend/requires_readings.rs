@@ -192,7 +192,8 @@ fn with_end_count(
 
 /// `leaves` of a strict run, each with the readings a default-mode run records beside its own at
 /// the end ([`with_end_count`]): equal to the default-mode run's leaves where nothing but the
-/// end's count tells the modes apart.
+/// end's count tells the modes apart. Only the symbolic runs, which ask Z3, compare so.
+#[cfg(feature = "z3")]
 fn with_end_counts(leaves: Vec<Leaf>) -> Vec<Leaf> {
     leaves
         .into_iter()
