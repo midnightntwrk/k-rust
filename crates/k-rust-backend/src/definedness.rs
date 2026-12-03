@@ -4575,19 +4575,43 @@ pub(crate) fn int_at_least(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    let at_least = definition.symbols().values().find(|candidate| {
+    int_bound(definition, "INT.ge", ">=", operand, bound)
+}
+
+/// `operand <Int bound` as a predicate of `definition`: the application of its total `INT.lt`
+/// of `smt-hook` `<` over the operand's sort to the operand and the integer `bound` at that
+/// sort, required true, as [`int_at_least`] states `>=`. `None` where the definition declares no
+/// such `INT.lt`, or `bound` is no integer of the operand's sort.
+pub(crate) fn int_below(
+    definition: &BackendDefinition,
+    operand: &Term,
+    bound: &str,
+) -> Option<Predicate> {
+    int_bound(definition, "INT.lt", "<", operand, bound)
+}
+
+/// `operand R bound`, `R` the total comparison of hook `hook` and `smt-hook` `operator` over the
+/// operand's sort ([`int_at_least`], [`int_below`]).
+fn int_bound(
+    definition: &BackendDefinition,
+    hook: &str,
+    operator: &str,
+    operand: &Term,
+    bound: &str,
+) -> Option<Predicate> {
+    let comparison_symbol = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
-            && candidate.attributes.hook.as_deref() == Some("INT.ge")
+            && candidate.attributes.hook.as_deref() == Some(hook)
             && candidate.attributes.is_computed()
             && candidate
                 .attributes
                 .has_one_value(crate::term::OneValue::Exactly)
             && matches!(&candidate.attributes.smt,
-                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
+                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(written))) if written == operator)
             && candidate.argument_sorts == [operand.sort(), operand.sort()]
     })?;
     let comparison = Term::application(
-        at_least.clone(),
+        comparison_symbol.clone(),
         Vec::new(),
         vec![
             operand.clone(),
