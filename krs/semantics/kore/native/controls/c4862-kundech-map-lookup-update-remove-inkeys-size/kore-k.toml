@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+#   and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+#   the hand-written declarations, which the shaped text keeps.
+#   Lane KUNDEC-H: the Map hooks the legacy case kk:c22-map-hooks rules (MAP.lookupOrDefault, MAP.update,
+#   MAP.remove, MAP.in_keys and MAP.size), applied directly on a one-pair map in the start, so that the run
+#   is small (c22's own run is a kompiled text's, past this flow's bounds).
+#   The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; M with MAP.Map's, its element
+#   bind at (SortKItem{}, SortKItem{}), so merge, bind and empty (MAP.concat, MAP.element, MAP.unit), ink
+#   at (KItem, M) : B (MAP.in_keys), lod at (M, KItem, KItem) : KItem (MAP.lookupOrDefault), rem at
+#   (M, KItem) : M (MAP.remove), sz at (M) : N (MAP.size) and upd at (M, KItem, KItem) : M (MAP.update),
+#   each function and total as K's text declares it, pass kk:t405-hook-attribute [ruling.kore] (2)'s
+#   test; r and k are constructors, so k(0), k(1), k(2), k(5) and k(7) are five elements, pairwise apart.
+#   Write a|->b for bind(k(a), k(b)), M1 for 1|->2, a map of one pair (kk:t34-collection-values (1)). No
+#   concatenation is written.
+#   The start is r(ink(k(1), M1), lod(M1, k(1), k(0)), lod(M1, k(5), k(0)), rem(M1, k(1)), sz(M1),
+#   upd(M1, k(1), k(7))).
+#   The values, each by the sentence kk:c22-map-hooks [ruling] cites for it, at the kinds of argument its
+#   points use (a present key, a missing key, an update of a present key):
+#   - 1 in_keys(M1) is true, 1 being M1's key (c22 point 5; domains.md:354).
+#   - M1[1] orDefault 0 is the item M1 pairs with 1, k(2), the key being present; M1[5] orDefault 0 is the
+#     default k(0), 5 being no key of M1 (c22 point 2; domains.md:276-278).
+#   - M1[1 <- undef] removes the pair of key 1, the map with no pair, .Map (c22 point 4; domains.md:295-296).
+#   - size(M1) is 1, the number of its pairs (c22 point 5; domains.md:370).
+#   - M1[1 <- 7] inserts the pair 1|->7; one key has at most one value, so the value is the map of the one
+#     pair 1|->7 (c22 point 3; domains.md:286-287, 223-225).
+#   Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and r of values is one
+#   element.
+#   The end. One final: r(true, k(2), k(0), .Map, 1, 1|->7), the empty map as the unit empty and the map of
+#   one binding as that binding (SCHEMA 2.3's normal form), and no rewrite axiom, so the run ends there.
+#   The end is settled (the entry is). An update that kept M1's value at a present key would give 1|->2; a
+#   lookup that ignored the default at a missing key would leave no value.
+#   As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+#   denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+#   of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+#   end the expectation judges.
+
+[inputs]
+DEF = { "$file" = "c4862-kundech-map-lookup-update-remove-inkeys-size.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4862-KUNDECH-MAP-LOOKUP-UPDATE-REMOVE-INKEYS-SIZE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblempty\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]

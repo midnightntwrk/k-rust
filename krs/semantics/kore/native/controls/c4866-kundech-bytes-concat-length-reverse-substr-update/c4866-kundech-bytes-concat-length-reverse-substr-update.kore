@@ -1,0 +1,32 @@
+[]
+module C4866-KUNDECH-BYTES-CONCAT-LENGTH-REVERSE-SUBSTR-UPDATE
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E is a plain sort, its constructors read by
+  // their symbol attributes, and each constructor's id is the one kompile writes for the constant its
+  // attribute names, so that the id and the attribute name the same constant
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  // r is a constructor
+  symbol Lblr{}(SortB{}, SortN{}, SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LbllittleEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes"), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  // the BYTES hooks, total or not as K's text declares them (domains.md:2082-2216)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lblcat{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.concat"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  hooked-symbol Lblrev{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.reverse"), functional{}()]
+  hooked-symbol Lblsub{}(SortB{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.substr")]
+  hooked-symbol Lblupd{}(SortB{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.update")]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortB{}, K1:SortN{}, K2:SortB{}, K3:SortB{}, K4:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortB{}, X1:SortN{}, X2:SortB{}, X3:SortB{}, X4:SortB{}), Lblr{}(Y0:SortB{}, Y1:SortN{}, Y2:SortB{}, Y3:SortB{}, Y4:SortB{})), Lblr{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}), \and{SortB{}}(X3:SortB{}, Y3:SortB{}), \and{SortB{}}(X4:SortB{}, Y4:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, LbllittleEndianBytes{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(LbllittleEndianBytes{}(), LblbigEndianBytes{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblcat{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblrev{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LbllittleEndianBytes{}(), LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortB{}, \exists{SortS{}}(X3:SortB{}, \exists{SortS{}}(X4:SortB{}, Lblr{}(X0:SortB{}, X1:SortN{}, X2:SortB{}, X3:SortB{}, X4:SortB{})))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

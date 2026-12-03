@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4842-kundecl-t166-macro-kinds.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   KUNDEC-L: the four macro kinds on a native control, cases/c1342-macro-kinds (kk:t166-macro's text as
+#   a case) in miniature, written by hand after its definition.kompile-7.1.337-haskell.kore. Its marks
+#   and the constructor axioms (one value, injectivity, no confusion, no junk) are kompile's.
+#   The text: at the one sort SortS{}, constructors go, a, c(S) and w(S); m1, m2, a1 and a2 at (S) : S,
+#   declared as kompile declares the four kinds: macro{}() on each, with macro-rec{}() on m2,
+#   alias'Kywd'{}() on a1 and alias-rec{}() on a2, each with functional{}() and injective{}(), no
+#   constructor{}() and no hook; one functional axiom of each, its only sentence beside the declaration.
+#   f at (S) : S with function{}() alone, and one equation in kompile's form, f(X0) = w(X) at X0 = X: the
+#   K rule f(X) => m1(X) with m1's macro rule m1(X) => w(X) applied, as kompile applies it. The macro
+#   rules are not written. One rewrite axiom, go => c(f(a)).
+#   What the macro symbols state. kk:t166-macro [ruling.kore] (2), (3): the written text holds one axiom
+#   of each, its functional axiom, so an application of one left in a text is one element and no
+#   sentence says which; the attribute macro, and its kind's attribute, state nothing beyond compilation,
+#   which is done in the written text. No sentence the run reads applies m1, m2, a1 or a2, and no state
+#   of the run holds them: their functional axioms change no end (as in cases/c1342-macro-kinds,
+#   t166 [ruling.kore] (2)). What injective{}() alone states of them (kk:t493-injective-attribute-alone)
+#   is not used: they enter no match.
+#   The run. f's equation holds at X = a, and w(a) is one element (w's functional axiom), so f(a) is
+#   w(a), one element, by the equation. go's rule applies at the start go, the only left side, and gives
+#   the one successor c(w(a)) (kk:t02-step-successors). No left side holds it (go and c share no
+#   element), so it is final (kk:t06-final-configuration). The end is that one final.
+
+[inputs]
+DEF = { "$file" = "c4842-kundecl-t166-macro-kinds.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4842-KUNDECL-T166-MACRO-KINDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

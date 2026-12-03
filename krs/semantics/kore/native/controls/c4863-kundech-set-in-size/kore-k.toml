@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4863-kundech-set-in-size.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+#   and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+#   the hand-written declarations, which the shaped text keeps.
+#   Lane KUNDEC-H: SET.in and SET.size, two of the Set hooks the legacy case kk:c29-set-hooks rules,
+#   applied directly on a one-item set in the start, so that the run is small (c29's own run is a kompiled
+#   text's, past this flow's bounds).
+#   The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; T with SET.Set's, its element el
+#   at (SortKItem{}), so cat, el and nil (SET.concat, SET.element, SET.unit), sin at (KItem, T) : B
+#   (SET.in) and sz at (T) : N (SET.size), each function and total as K's text declares it, pass
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(1) and k(5) are two
+#   elements, apart. el(k(1)) is the set whose one item is k(1) (kk:t34-collection-values (2)). No
+#   concatenation is written.
+#   The start is r(sin(k(1), el(k(1))), sin(k(5), el(k(1))), sz(el(k(1)))).
+#   The values, by the sentences kk:c29-set-hooks [ruling] (2) cites: 1 in the set is true and 5 in it
+#   false, k(1) being its item and k(5) apart from it (domains.md:774); size is 1, its number of elements
+#   (domains.md:791). Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and
+#   r of values is one element.
+#   The end. One final: r(true, false, 1), and no rewrite axiom, so the run ends there. The end is
+#   settled (the entry is).
+#   As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+#   denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+#   of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+#   end the expectation judges.
+
+[inputs]
+DEF = { "$file" = "c4863-kundech-set-in-size.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4863-KUNDECH-SET-IN-SIZE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

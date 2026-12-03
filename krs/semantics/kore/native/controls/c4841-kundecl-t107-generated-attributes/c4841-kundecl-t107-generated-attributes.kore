@@ -1,0 +1,19 @@
+[org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+module C4841-KUNDECL-T107-GENERATED-ATTRIBUTES
+  sort SortS{} []
+  // go, mid and done are constructors, each declaration carrying the Location and Source kompile writes
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,18,3,22)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+  symbol Lblmid{}() : SortS{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,25,3,30)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,33,3,39)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+  // go => mid and mid => done, each carrying UNIQUE_ID, Location and Source as kompile writes them on a rule
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}} ()), \and{SortS{}} (Lblmid{}(), \top{SortS{}} ())) [UNIQUE'Unds'ID{}("3f1c9a0b7d52e8a46c0d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(7,8,7,22)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblmid{}(), \top{SortS{}} ()), \and{SortS{}} (Lbldone{}(), \top{SortS{}} ())) [UNIQUE'Unds'ID{}("a7e2d4c6b8f0193a5c7e9b1d3f5a7c9e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(8,8,8,24)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
+  // the axioms kompile writes for the constructors: one value, no confusion, no junk
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblmid{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblmid{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblmid{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), Lblmid{}(), Lbldone{}(), \bottom{SortS{}} ()) [constructor{}()]
+endmodule [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(1,1,9,10)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")]
