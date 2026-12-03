@@ -1055,7 +1055,9 @@ impl<'a, 'e> PathSet<'a, 'e> {
         )? {
             // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
             // no slot takes a term or a witness from it, and its path is no end the run shows.
-            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+            // Nor is a state whose halt carries an open point (`AdaptedLeaf::open_point`): it is
+            // not shown to be the configurations its term writes.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() || leaf.open_point().is_some() => {
                 LeafPath::Incomplete(PathStop::BackendLimit)
             }
             LeafPath::Incomplete(_) if halt == HaltClass::Indeterminate => {
@@ -1354,6 +1356,9 @@ pub fn work_bound_stuck_terminals(
                     | HaltClass::Trivial
             ) || leaf.contradicted_total.is_some()
                 || leaf.unwritable.is_some()
+                // A halt that carries an open point is no end the run shows
+                // (`AdaptedLeaf::open_point`).
+                || leaf.open_point().is_some()
             {
                 return None;
             }
@@ -1500,7 +1505,9 @@ fn paths_from_judged_steps(
         )? {
             // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
             // no slot takes a term or a witness from it, and its path is no end the run shows.
-            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+            // Nor is a state whose halt carries an open point (`AdaptedLeaf::open_point`): it is
+            // not shown to be the configurations its term writes.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() || leaf.open_point().is_some() => {
                 LeafPath::Incomplete(PathStop::BackendLimit)
             }
             LeafPath::Incomplete(_) if leaf.halt == HaltClass::Indeterminate => {
@@ -1738,7 +1745,9 @@ fn tree_from_judged_steps(
         )? {
             // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
             // no slot takes a term or a witness from it, and its path is no end the run shows.
-            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+            // Nor is a state whose halt carries an open point (`AdaptedLeaf::open_point`): it is
+            // not shown to be the configurations its term writes.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() || leaf.open_point().is_some() => {
                 LeafPath::Incomplete(PathStop::BackendLimit)
             }
             LeafPath::Incomplete(_) if leaf.halt == HaltClass::Indeterminate => {
@@ -2958,6 +2967,63 @@ mod tests {
             assert_eq!(bridged.paths.len(), 1, "{halt:?}");
             assert_eq!(bridged.paths[0].stop, P::BackendLimit, "{halt:?}");
         }
+    }
+
+    /// e1's T400-END: a depth-bound leaf whose state's claim a strict run stopped at an open
+    /// point keeps its halt and carries the point (`AdaptedLeaf::open_point`); its state is not
+    /// shown to be what the path reached, so the path is a `BackendLimit`, vouching for no real
+    /// prefix and giving no slot its term, where without the point it is a `DepthLimit`.
+    ///
+    /// T400-END-6 (INTEG9, T400-END (C)): every end site carries the point the same way, at the
+    /// wire's `at: end` (a terminal and a cut-point leaf here), and is a `BackendLimit` with it.
+    /// The stop is open at t400 and t397 together, as a strict end at a selected constructor
+    /// declared `functional{}()` is.
+    #[test]
+    fn a_depth_bound_leaf_open_at_a_point_is_a_backend_limit() {
+        let sorts = sorts();
+        let open = SearchFailureOutput::OpenPoint {
+            parameter: None,
+            parameters: Some(vec![
+                "constructor-term-value-count".to_owned(),
+                "functional-axiom".to_owned(),
+            ]),
+            rule: Some("r".to_owned()),
+            term: None,
+            at: Some(k_rust::backend::OpenPointAtOutput::End),
+        };
+        let open_ends = [H::TerminalRule, H::CutPoint].map(|halt| (halt, Some(open.clone())));
+        for (halt, cause, stop) in [
+            (H::DepthBound, None, Some(P::DepthLimit)),
+            (H::DepthBound, Some(open.clone()), Some(P::BackendLimit)),
+        ]
+        .into_iter()
+        .chain(open_ends.map(|(halt, cause)| (halt, cause, Some(P::BackendLimit))))
+        {
+            let mut bound = leaf(halt, GROUND, U, 1);
+            bound.cause = cause.clone();
+            assert_eq!(bound.open_point(), cause.as_ref());
+            let stop = stop.unwrap();
+            let execution = AdaptedExecution {
+                leaves: vec![bound],
+                effects: Vec::new(),
+                timed_out: false,
+                stack_stops: 0,
+                modality: crate::execution::ResultModality::PathSet,
+                work: 0,
+                polls: 0,
+                coverage: None,
+                facts: crate::execution::RunFacts::default(),
+                state_matches: None,
+            };
+            let bridged =
+                paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
+            assert_eq!(bridged.paths.len(), 1, "{cause:?}");
+            assert_eq!(bridged.paths[0].stop, stop, "{cause:?}");
+        }
+        // A halt that carries no open point reads its cause as before.
+        let mut indeterminate = leaf(H::Indeterminate, GROUND, U, 1);
+        indeterminate.cause = Some(open);
+        assert_eq!(indeterminate.open_point(), None);
     }
 
     /// An indeterminate leaf is `SolverUnknown` exactly when its step needed a solver the build

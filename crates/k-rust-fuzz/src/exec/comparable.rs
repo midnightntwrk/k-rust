@@ -83,26 +83,33 @@ impl LeafDiagnostic {
         let mut kinds: Vec<Self> = leaf
             .diagnostics
             .iter()
-            .map(|diagnostic| match diagnostic {
-                BackendDiagnosticOutput::UndecidedCondition { .. } => Self::UndecidedCondition,
-                BackendDiagnosticOutput::UndecidedPredicate { .. } => Self::UndecidedPredicate,
-                BackendDiagnosticOutput::SimplificationBudgetExhausted { .. } => {
-                    Self::SimplificationBudgetExhausted
-                }
-                BackendDiagnosticOutput::RuleConditionUnsimplified { .. } => {
-                    Self::RuleConditionUnsimplified
-                }
-                BackendDiagnosticOutput::RuleConditionFailed { .. } => Self::RuleConditionFailed,
-                BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {
-                    Self::UnsupportedHookUnevaluated
-                }
-                BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
-                    Self::UndefinedInitialInstances
-                }
-                BackendDiagnosticOutput::ImplementationChosenValue { .. } => {
-                    Self::ImplementationChosenValue
-                }
-                BackendDiagnosticOutput::ContradictedClaim(_) => Self::ContradictedClaim,
+            .filter_map(|diagnostic| {
+                Some(match diagnostic {
+                    // A withdrawn start stop answers nothing: no claim of the leaf rests on it
+                    // (`BackendDiagnostic::WithdrawnStartStop`, named by a search, never by a run).
+                    BackendDiagnosticOutput::WithdrawnStartStop { .. } => return None,
+                    BackendDiagnosticOutput::UndecidedCondition { .. } => Self::UndecidedCondition,
+                    BackendDiagnosticOutput::UndecidedPredicate { .. } => Self::UndecidedPredicate,
+                    BackendDiagnosticOutput::SimplificationBudgetExhausted { .. } => {
+                        Self::SimplificationBudgetExhausted
+                    }
+                    BackendDiagnosticOutput::RuleConditionUnsimplified { .. } => {
+                        Self::RuleConditionUnsimplified
+                    }
+                    BackendDiagnosticOutput::RuleConditionFailed { .. } => {
+                        Self::RuleConditionFailed
+                    }
+                    BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {
+                        Self::UnsupportedHookUnevaluated
+                    }
+                    BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
+                        Self::UndefinedInitialInstances
+                    }
+                    BackendDiagnosticOutput::ImplementationChosenValue { .. } => {
+                        Self::ImplementationChosenValue
+                    }
+                    BackendDiagnosticOutput::ContradictedClaim(_) => Self::ContradictedClaim,
+                })
             })
             .collect();
         if leaf.contradicted_total.is_some() {

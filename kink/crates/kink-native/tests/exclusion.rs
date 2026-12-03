@@ -4923,23 +4923,30 @@ fn a_base2string_rule_records_the_decided_letter_case() {
             );
             assert_eq!(
                 open_points(&execution),
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): `start(9)`'s strict run reaches
+                // `str("9")`, a rule-written selected constructor declared `functional{}()`, whose
+                // claim to be a reached end rests on the count its path owes, so it stops there,
+                // open at t397 and t400 together (registry order). Before: `(false, None)`, an end.
+                // `start(255)` stops earlier, at the letter case, as before.
                 if reads {
                     vec![(true, Some(vec!["base2string-letter-case"]))]
                 } else {
-                    vec![(false, None)]
+                    vec![(
+                        true,
+                        Some(vec![
+                            "functional-attribute-meaning",
+                            "constructor-term-value-count",
+                        ]),
+                    )]
                 },
                 "start({argument}): {execution:?}"
             );
-            // The strict run's open-point leaf at the letter case is its only obstacle, so its
-            // determinacy is open; the run that reads a determined value is decided (kink
-            // `trust.md`, "What a determinacy kill trusts").
+            // The strict run's open-point leaf is its only obstacle, so its determinacy is open
+            // (kink `trust.md`, "What a determinacy kill trusts"). Re-pin INTEG9: `start(9)`'s
+            // strict run now stops at its end's count too, so it is open as well. Before: decided.
             assert_eq!(
                 exclusions.determinacy(&execution, None),
-                if reads {
-                    Determinacy::Open
-                } else {
-                    Determinacy::Decided
-                },
+                Determinacy::Open,
                 "start({argument})"
             );
         }
@@ -5081,9 +5088,9 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
             let program = support::app(symbol, vec![support::int(argument)]);
             let initial = support::initial_state(program.clone(), "SortProg");
             let mut ends = Vec::new();
-            for execution in [
-                run(&side, &module, program.clone()),
-                strict_run(&side, &module, program.clone()),
+            for (strict, execution) in [
+                (false, run(&side, &module, program.clone())),
+                (true, strict_run(&side, &module, program.clone())),
             ] {
                 assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
                 assert_eq!(
@@ -5092,17 +5099,30 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
                     "{symbol}({argument})"
                 );
                 let read = listing_ends(&side, &module, &exclusions, &initial, &execution);
-                assert_eq!(
-                    read,
-                    [ListingEnd {
-                        halt: HaltClass::Stuck,
-                        open_point: false,
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): the stuck end `keys(..)` is a
+                // rule-written selected constructor, so a default-mode run records the end-count
+                // pair on it and a strict run stops at that end, one open-point leaf at the same
+                // state (`at: end`, open at t397 and t400 together); whether that state's term has
+                // a value is the state's, the same in both modes. Neither reads
+                // collection-member-order. Before: one stuck leaf recording nothing in both.
+                let expected = if strict {
+                    ListingEnd {
+                        halt: HaltClass::Indeterminate,
+                        open_point: true,
                         readings: Vec::new(),
                         unevaluated_listing: listed,
                         value: !listed,
-                    }],
-                    "{symbol}({argument}): {execution:?}"
-                );
+                    }
+                } else {
+                    ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: END_COUNT.map(str::to_owned).to_vec(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }
+                };
+                assert_eq!(read, [expected], "{symbol}({argument}): {execution:?}");
                 ends.push(
                     execution
                         .leaves()
@@ -5111,7 +5131,8 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
                         .collect::<Vec<_>>(),
                 );
             }
-            // The default-mode and the strict run end alike: neither takes a reading.
+            // The default-mode and the strict run reach the same state: the strict one stops at
+            // the end the default-mode one records.
             assert_eq!(ends[0], ends[1], "{symbol}({argument})");
         }
 
@@ -5173,6 +5194,14 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
         }
     });
 }
+
+/// The readings a default-mode end at a rule-written selected constructor declared
+/// `functional{}()` records since INTEG9 (T400-END (C), main 3cd3079e18), in k-rust's order:
+/// the end's claim to be reached rests on the count its path owes. Both decided.
+const END_COUNT: [&str; 2] = [
+    "kk:t400-ctor-functional#one-value",
+    "kk:t397-functional-attribute-alone#functional-axiom",
+];
 
 /// Of each leaf of `execution`, whether it stopped at an open point
 /// (`kink_native::bridge::open_point_leaf`) and the parameter its `open(<parameter>)` cause names.

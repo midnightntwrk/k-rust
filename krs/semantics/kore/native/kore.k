@@ -6280,7 +6280,8 @@ module KORE-NATIVE
   //     KK-WHOLETEXT-NOJUNK-READS), and no other
   //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
-  //     generators' image could empty that sentence's generators), else KK-WHOLETEXT-NOJUNK-ALONE.
+  //     generators' image could empty that sentence's generators, unless it is itself consistent
+  //     by form with no exception, wtNjSelf, WTBASE2), else KK-WHOLETEXT-NOJUNK-ALONE.
   //     Then, in any model of the other sentences, the elements the generators build are a carrier
   //     for S at which the read sentences and this one hold (section 5b's argument), so the sentence
   //     denies no model the others leave. njOnlyGens alone is not that argument (no base: S empty,
@@ -6342,8 +6343,10 @@ module KORE-NATIVE
   syntax Bool ::= wtHasSen(List)                            [function, total, symbol(wtHasSen)]
                 | wtHooked(Map, KorePattern)                [function, total, symbol(wtHooked)]
                 | wtHookedAll(Map, List)                    [function, total, symbol(wtHookedAll)]
-                | wtNjAlone(Map, Map, KoreSort, KorePattern, List) [function, total, symbol(wtNjAlone)]   // attributes, symbols, S, the sentence as written, the List
-                | wtNjAloneBy(Bool, Map, Map, KoreSort, KorePattern, List) [function, total, symbol(wtNjAloneBy)]
+                | wtNjAlone(Bool, Facts, List, KoreSort, KorePattern, List) [function, total, symbol(wtNjAlone)]   // a self-consistent no-junk sentence excepted, the facts, the whole List, S, the sentence as written, the List to visit
+                | wtNjAloneBy(Bool, Bool, Facts, List, KoreSort, KorePattern, List) [function, total, symbol(wtNjAloneBy)]
+                | wtNjSelf(Bool, Facts, List, KorePattern)  [function, total, symbol(wtNjSelf)]   // excepted at all, the facts, the whole List, the other sentence
+                | wtNjSelfBy(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjSelfBy)]   // no-junk, .., flattened, as written
   syntax KoreSort ::= wtNjSort(KorePattern) [function, symbol(wtNjSort)]
   syntax KorePattern ::= wtFlat(KorePattern) [function, total, symbol(wtFlat)]
   syntax List ::= wtFlatL(KoreSort, List)   [function, total, symbol(wtFlatL)]
@@ -6378,8 +6381,8 @@ module KORE-NATIVE
   rule [a8-wholetext-nojunk-base]: wtNjA(false, _, _, _, _) => SetItem(ticketWtNjBase())
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(wtCountOk(Fa, Pf, All), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
-  rule wtNjB(true, facts(Fu, _, _, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAt(Fu, Sy, Pf, All), wtNjAlone(At, Sy, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+  rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
+    => wtNjC(njReadsAt(Fu, Sy, Pf, All), wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -6546,15 +6549,38 @@ module KORE-NATIVE
                   `kore'Patterns`(`kore'App`(F, .KoreSorts, _:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, _:KorePatterns) )) => true
   rule wtOneWay(_) => false [owise]
   rule wtNjSort(\or { S:KoreSort } ( _:KorePatterns )) => S
-  // no other unread sentence at S, but a read constructor equation of a covered form
-  rule wtNjAlone(_, _, _, _, .List) => true
-  rule wtNjAlone(At, Sy, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
-    => wtNjAloneBy(Q =/=K P andBool (S in elemFactSorts(Sy, Q) orBool termSortVars(Q) =/=K .Set)
-                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q)),
-                   At, Sy, S, P, L)
-  rule wtNjAlone(At, Sy, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(At, Sy, S, P, L) [owise]
-  rule wtNjAloneBy(true, _, _, _, _, _) => false
-  rule wtNjAloneBy(false, At, Sy, S:KoreSort, P:KorePattern, L) => wtNjAlone(At, Sy, S, P, L)
+  // No other unread sentence at S (njAtS), but a read constructor equation of a covered form, or
+  // (where the first argument is true) another no-junk sentence consistent by form on its own
+  // (wtNjSelf, rule [wtbase2-nojunk-alone-self], WTBASE2). By meaning: let Q be a no-junk sentence
+  // at T, T not S (Q at S means a generator of Q takes S), that has a base, no over-count, read
+  // forms covered at T and no other unread sentence at T at all (the strict test, the first
+  // argument false; so no generator of P takes T, P would be at T, and no two such Q share a sort
+  // or take each other's sort). Take a model of every sentence but P. Restricting S to its
+  // generators' image (the set-aside argument above) keeps every sentence not at S and every read
+  // one at S; of the unread ones at S it may break only such Q's, whose generators now meet fewer
+  // elements of S. That restricted structure is a model of every sentence but those Q's, so each
+  // Q's own set-aside argument applies to it: restrict each T to Q's generators' image over the
+  // carriers as they now are (S's restricted image among them, non-empty by P's base). That
+  // touches no sentence at S (P is not at T) and no other Q (none is at another's sort), so the
+  // result is a model of the whole text: P denies no model the others leave. Depth one: Q's own
+  // test takes no exception (c1903's XCell sentence beside S's, whose r takes XCell; c3570's Cmd
+  // sentence beside YCell's, whose y takes Cmd). Alternative (MUTATIONS.toml
+  // wtbase2-nojunk-alone-self-dropped): every other unread sentence at S blocks, as before WTBASE2.
+  rule wtNjAlone(_, _, _, _, _, .List) => true
+  rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
+    => wtNjAloneBy(Q =/=K P andBool njAtS(Sy, S, Q)   // at S as njReadForms takes it
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q))
+                   andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
+                   Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
+  rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
+  rule wtNjAloneBy(true, _, _, _, _, _, _) => false
+  rule wtNjAloneBy(false, Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, L) => wtNjAlone(Deep, Fa, All, S, P, L)
+  rule wtNjSelf(false, _, _, _) => false
+  rule wtNjSelf(true, Fa:Facts, All:List, Q:KorePattern) => wtNjSelfBy(njAt(wtFlat(Q)), Fa, All, wtFlat(Q), Q)
+  rule wtNjSelfBy(false, _, _, _, _) => false
+  rule [wtbase2-nojunk-alone-self]: wtNjSelfBy(true, facts(Fu, Di, In, At, Sy), All:List, Qf:KorePattern, Q:KorePattern)
+    => njBase(facts(Fu, Di, In, At, Sy), Qf) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), Qf) andBool njReadsAt(Fu, Sy, Qf, All)
+       andBool wtNjAlone(false, facts(Fu, Di, In, At, Sy), All, wtNjSort(Qf), Q, All)
   // an application of a symbol that carries a hook, anywhere in the sentence
   rule wtHooked(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
     => symHasNamed(At, F, #token("hook", "KoreId")) orBool wtHookedAll(At, patList(Ps))
@@ -8496,11 +8522,23 @@ module KORE-NATIVE
   //     A subsort or injection axiom between S and the closure's sorts applies inj at both, so it
   //     meets the closure and brings S in.
   //   - one of its disjuncts is a base, a generator whose image has an element in every model
-  //     (njBase): a symbol whose terms have a value at every argument (valuedAt, section 3: its one
-  //     value, t400 (4), or total's at least one) applied at sorts each of which has a ground term
-  //     kore.k establishes without S (njGround: a valued symbol of grounded arguments, or a sort
-  //     whose domain values are generators, kk:t396-ctor-attribute-alone (13)), a nullary one among
-  //     them; or an injection at a written pair of the subsort relation (injAt) from such a sort.
+  //     (njBase): a symbol whose terms have a value at every argument as the text states it
+  //     (njStated, rule [wtbase3-nojunk-base-stated]: a read one-value sentence, functional{}() or
+  //     total{}() written; not t400's selection alone, k-rust-a8's ruling of 2026-12-03 15:40 (1)),
+  //     or an injection at a written pair of the subsort relation (injAt, its written one-value
+  //     sentence), applied at argument sorts none of which is S at any instance (rule
+  //     [t423-condnf-nojunk-base-carrier], WTBASE2; njOtherSort, rule
+  //     [wtbase3-nojunk-base-instance], the ruling's (2)). By meaning: every carrier is non-empty
+  //     (kk:t192-sort-no-constructor (1), settled), so in any model of the other sentences each
+  //     argument sort T other than S has an element, and the generator's value there is an element
+  //     of S built from carriers the set-aside leaves as they are (it restricts S's alone). That is
+  //     the ruling's condition, S known to keep an element (k-rust-a8, CONDNFNARROW). Before
+  //     WTBASE2 an argument sort needed a ground term kore.k established without S (a valued plain
+  //     symbol of such sorts, or a sort with hook{}() or hasDomainValues{}()), which left out a
+  //     sort built only by an injection (KItem from a hooked Int, c1250) or an instance of a
+  //     parametric hooked sort (MInt{8}, c3597): no model needs that term, only the carrier's
+  //     element. Alternative (MUTATIONS.toml wtbase2-nojunk-base-carrier-dropped): no argument
+  //     sort is a base's, so only a nullary generator is a base.
   //     A generator that takes S is no base: the ruling's condition is a ground generator, and
   //     such a sentence stays blocked conservatively (a written no-junk sentence states the
   //     one-step property only, t710 (5) and [ruling.kore] (2), under which s(e) = e keeps a
@@ -8541,8 +8579,11 @@ module KORE-NATIVE
   //     of S at each element of E whether or not it lies in a generator's image. With
   //     f(inj{E, S}(X)) = X read and two apart elements of E, \or{S}(a, \bottom{S}()) leaves the
   //     text no model (native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel). The one-value
-  //     form is covered only at a symbol with no sort arguments: its result sort is S only where
-  //     it is a generator (njNoOther).
+  //     form is covered at a symbol with no sort arguments (its result sort is S only where it is
+  //     a generator, njNoOther), and at one applied at sort arguments only where its witness sort
+  //     is other than S at every instance and its arguments are variables (njOneValInst, rule
+  //     [njparam-nojunk-onevalue-inst], NJPARAM: an element of another sort's carrier, which the
+  //     restriction leaves as it was).
   //   - no read sentence applies a symbol whose declared result is a sort parameter at an instance
   //     whose result is S, or one that may be S (a sort variable in it) (njInjInto, rule
   //     [t423-condnf-nojunk-inj]; k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
@@ -8575,10 +8616,6 @@ module KORE-NATIVE
                | elemFactSorts(Map, KorePattern)              [function, total, symbol(elemFactSorts)]
                | elemFactSortsAll(Map, List)                  [function, total, symbol(elemFactSortsAll)]
                | noVarSorts(List)                             [function, total, symbol(noVarSorts)]
-               | njGround(Facts, KoreSort, Set)               [function, total, symbol(njGround)]
-               | njGroundPass(Facts, KoreSort, List, Set)     [function, total, symbol(njGroundPass)]
-               | njGroundStep(Facts, KoreSort, Set, Set)      [function, total, symbol(njGroundStep)]
-               | njGroundOf(Facts, KoreSort, KoreSymbolId, Set) [function, total, symbol(njGroundOf)]
   syntax Bool ::= elemMeets(Map, KorePattern, Set, Set)       [function, total, symbol(elemMeets)]
                 | njAt(KorePattern)                           [function, total, symbol(njAt)]
                 | njDisjs(KoreSort, KorePatterns)             [function, total, symbol(njDisjs)]
@@ -8587,11 +8624,9 @@ module KORE-NATIVE
                 | njBase(Facts, KorePattern)                  [function, total, symbol(njBase)]
                 | njOnlyGens(Facts, KorePattern)              [function, total, symbol(njOnlyGens)]
                 | njNoOther(Map, Map, KoreSort, Set, List)    [function, total, symbol(njNoOther)]
-                | njBaseIn(Facts, KoreSort, KorePatterns, Set) [function, total, symbol(njBaseIn)]
-                | njBaseOne(Facts, KorePattern, Set)          [function, total, symbol(njBaseOne)]
-                | njArgsIn(Map, KorePatterns, Set)            [function, total, symbol(njArgsIn)]
-                | njSortsIn(Map, KoreSorts, Set)              [function, total, symbol(njSortsIn)]
-                | njDvSort(Map, KoreSort)                     [function, total, symbol(njDvSort)]
+                | njBaseIn(Facts, KoreSort, KorePatterns)     [function, total, symbol(njBaseIn)]
+                | njBaseOne(Facts, KoreSort, KorePattern)     [function, total, symbol(njBaseOne)]   // .., S, the disjunct
+                | njArgsIn(KoreSort, KorePatterns)            [function, total, symbol(njArgsIn)]   // S, the generator's arguments
   // Apart from the closure, the sentence leaves the List where it has a base, and is held as one
   // that bears (njEmpty, which unreadBears counts so whatever the closure) where it has none.
   syntax NjEmpty ::= njEmpty(KorePattern) [symbol(njEmpty)]
@@ -8606,6 +8641,8 @@ module KORE-NATIVE
   syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
                 | njReadForms(Set, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
+                | njOneValInst(Set, Map, KoreSort, KorePattern) [function, total, symbol(njOneValInst)]   // the facts' first Set, symbols, S, the sentence
+                | njOneValAt(Set, Map, KoreSort, KoreSort, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(njOneValAt)]   // .., S, the witness's sort, the symbol, its sort arguments and arguments
                 | njOneWayOk(Set, KorePattern)        [function, total, symbol(njOneWayOk)]
                 | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
@@ -8615,8 +8652,67 @@ module KORE-NATIVE
   rule njReadsAt(_, _, _, _) => false [owise]
   rule njReadForms(_, _, _, .List) => true
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
+    => (notBool njAtS(Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
   rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
+  // A sentence at S: S among its sorts as the element closure takes them, or a sort of one of its
+  // elements, written with a sort variable, that some instance makes S (rule
+  // [wtbase2-nojunk-at-sort-var], WTBASE2). By meaning: a sentence with sort variables holds where
+  // each instance holds, and the restriction of S's carrier changes an instance's truth only where
+  // one of its elements (a variable's, a bound variable's, a \dv's, \next's or \rewrites's sort, or
+  // an application's argument and result sorts, the declaration's at the application's sort
+  // arguments) is at S. Sorts are terms, so an instance of a sort variable may be S, while an
+  // instance of a sort application keeps its head: MInt{W} is at S at no W unless S is an MInt
+  // instance. A connective's or a predicate's sort constrains no element (R in axiom{R}, above).
+  // The closure's test (termSortVars, elemMeets) is not narrowed: it asks whether a sentence can
+  // meet any sort of a set, an instance of MInt{W} among them. Before WTBASE2 every sentence with a
+  // sort variable in an element's sort was at S: c3653's one-value schemas of MINT's hooks at
+  // MInt{W}, an instance of which is never S. Alternative (MUTATIONS.toml
+  // wtbase2-nojunk-at-sort-var-dropped): any sort variable written at an element puts the sentence at S.
+  syntax Bool ::= njAtS(Map, KoreSort, KorePattern)         [function, total, symbol(njAtS)]   // symbols, S, the sentence
+                | njVarAt(Map, KoreSort, KorePattern)       [function, total, symbol(njVarAt)]
+                | njVarAtAll(Map, KoreSort, List)           [function, total, symbol(njVarAtAll)]
+                | njVarAtHere(Map, KoreSort, KorePattern)   [function, total, symbol(njVarAtHere)]
+                | njSortsMayBe(List, KoreSort)              [function, total, symbol(njSortsMayBe)]
+                | njSortMayBe(KoreSort, KoreSort)           [function, total, symbol(njSortMayBe)]
+                | njHeadMayBe(KoreSort, KoreSort)           [function, total, symbol(njHeadMayBe)]
+                | njDeclMayBe(SymDecl, KoreSorts, KoreSort) [function, total, symbol(njDeclMayBe)]   // the declaration, the sort arguments, S
+                | njInstMayBe(Inst, List, KoreSort, KoreSorts) [function, total, symbol(njInstMayBe)]
+  rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)
+  rule [wtbase2-nojunk-at-sort-var]: njVarAt(Sy, S:KoreSort, P:KorePattern) => njVarAtHere(Sy, S, P) orBool njVarAtAll(Sy, S, subPatterns(P))
+  rule njVarAtAll(_, _, .List) => false
+  rule njVarAtAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njVarAt(Sy, S, P) orBool njVarAtAll(Sy, S, L)
+  rule njVarAtAll(Sy, S:KoreSort, ListItem(_) L) => njVarAtAll(Sy, S, L) [owise]
+  rule njVarAtHere(_, S:KoreSort, `kore'ElemVar`(_:KoreId, T:KoreSort)) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, `kore'SetVar`(_:KoreSetVarId, T:KoreSort)) => njSortMayBe(T, S)
+  rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njDeclMayBe({Sy:Map [ F ]}:>SymDecl, Ss, S)
+    requires F in_keys(Sy)
+  rule njVarAtHere(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njSortsMayBe(sortList(Ss), S)
+    requires notBool F in_keys(Sy)
+  rule njVarAtHere(_, S:KoreSort, \dv { T:KoreSort } ( _:KoreString )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \next { T:KoreSort } ( _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \rewrites { T:KoreSort } ( _:KorePattern , _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \forall { _:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \mu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \nu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , _:KorePattern )) => njSortMayBe(T, S)
+  rule njVarAtHere(_, S:KoreSort, \left-assoc { } ( `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => njSortsMayBe(sortList(Ss), S)
+  rule njVarAtHere(_, S:KoreSort, \right-assoc { } ( `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => njSortsMayBe(sortList(Ss), S)
+  rule njVarAtHere(_, _, _:KorePattern) => false [owise]
+  // an application's argument and result sorts, the declaration's at its sort arguments (an
+  // argument that is no variable, \top{W}() say, is an element position too); the sort arguments
+  // themselves where the declaration does not instantiate
+  rule njDeclMayBe(sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _), Ss:KoreSorts, S:KoreSort) => njInstMayBe(instOf(Vs, Ss, .Map), sortList(As) ListItem(R), S, Ss)
+  rule njDeclMayBe(_, Ss:KoreSorts, S:KoreSort) => njSortsMayBe(sortList(Ss), S) [owise]
+  rule njInstMayBe(theta(_), .List, _, _) => false
+  rule njInstMayBe(theta(Th), ListItem(T:KoreSort) L, S:KoreSort, Ss:KoreSorts) => njSortMayBe(substSort(Th, T), S) orBool njInstMayBe(theta(Th), L, S, Ss)
+  rule njInstMayBe(_, _, S:KoreSort, Ss:KoreSorts) => njSortsMayBe(sortList(Ss), S) [owise]
+  rule njSortsMayBe(.List, _) => false
+  rule njSortsMayBe(ListItem(T:KoreSort) L, S:KoreSort) => njSortMayBe(T, S) orBool njSortsMayBe(L, S)
+  rule njSortsMayBe(ListItem(_) L, S:KoreSort) => njSortsMayBe(L, S) [owise]
+  // a sort written with a variable, of which some instance may be S
+  rule njSortMayBe(T:KoreSort, S:KoreSort) => sortVarsOf(T) =/=K .Set andBool njHeadMayBe(T, S)
+  rule njHeadMayBe(`kore'Sort'App`(N:KoreId, _:KoreSorts), `kore'Sort'App`(N2:KoreId, _:KoreSorts)) => N ==K N2
+  rule njHeadMayBe(_, _) => true [owise]
   // An application, anywhere in the sentence, of a symbol whose declared result is a sort
   // parameter, at an instance whose result is S or holds a sort variable.
   rule njInjInto(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
@@ -8676,6 +8772,42 @@ module KORE-NATIVE
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
   rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
+  // One value of a symbol applied at sort arguments, at a witness sort other than S (NJPARAM;
+  // k-rust-a8's ruling of 2026-12-02 00:20 on t423-condnf-nojunk-exists-inst-taken, which asks
+  // that njFormOk's .KoreSorts restriction be relaxed as its own change where it can be argued
+  // sound): a read sentence \exists{_}(V:T, \equals{T, _}(V, f{Ss}(X1, .., Xn))), either side, the
+  // Xi distinct element variables, f declared (its result at Ss is T, instResult), T other than S
+  // at every instance (njOtherSort, condition (2) of k-rust-a8's ruling of 2026-12-03 15:40: ground,
+  // not S, and no instance of S is T), and f heading the left side of no equation (njOneWayFree).
+  // Such is inj{Array, KItem}'s one-value sentence, at S = Array through its argument (c1250, c1263,
+  // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-apart], above): take a model
+  // of every sentence but the no-junk one and restrict S's carrier to the generators' image. Sorts
+  // have their own carriers (a subsort is inj, not inclusion; t192 (1)), so T's carrier is as it
+  // was. The sentence states, at every valuation of the Xi, that f's value there is one element of
+  // T; the restricted structure keeps f's values at the argument tuples it keeps (the Xi at S range
+  // over fewer elements, the others over the same) and drops the rest, so at each valuation into
+  // the restricted carriers f's value is the same one element of T, and the sentence still holds:
+  // it is positive in S, an existence of an element of another sort, as an equation's inclusion is
+  // kept above. Where T is S (or may be, a sort variable) the witness must lie in the generators'
+  // image, which a symbol that is no generator (inj{E, S}, c3981) does not give: that stays
+  // uncovered, as does a symbol at no declaration. The arguments are variables only, so no pattern
+  // whose value the restriction could change (a \not, a quantifier over S) is read here. An equation
+  // could deny a model beside the sentence only by making f{Ss}'s application empty or several at
+  // some tuple, which needs f at an equation's left side (an overload's inj{A, B}(g(X)) =
+  // g'(inj{A, B}(X)), say): that is kept out as ONEWAY keeps it, f otherwise free (k-rust-a8's
+  // ruling 1 of 2026-12-02 06:25). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
+  // the form uncovered, as before NJPARAM.
+  rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) ) ))
+    => njOneValAt(Fu, Sy, S, T, F, `kore'Sorts`(A, As), Xs)
+  rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, T) ) ))
+    => njOneValAt(Fu, Sy, S, T, F, `kore'Sorts`(A, As), Xs)
+  rule njOneValInst(_, _, _, _) => false [owise]
+  rule [njparam-nojunk-onevalue-inst]: njOneValAt(Fu, Sy, S:KoreSort, T:KoreSort, F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns)
+    => instResult({Sy:Map [ F ]}:>SymDecl, Ss) ==K T andBool njOtherSort(S, T) andBool distinctVars(Xs, .Set) andBool njOneWayFree(Fu, F)
+    requires F in_keys(Sy)
+  rule njOneValAt(_, _, _, _, _, _, _) => false [owise]
   // One way (ONEWAY; k-rust-a8's ruling of 2026-12-02 on WHOLETEXT's flips): a read sentence
   // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
   // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
@@ -8962,8 +9094,13 @@ module KORE-NATIVE
   rule njArgs(.KorePatterns, _) => true
   rule njArgs(`kore'Patterns`(`kore'ElemVar`(V:KoreId, T:KoreSort), Xs:KorePatterns), B) => `kore'ElemVar`(V, T) in B andBool njArgs(Xs, B)
   rule njArgs(_, _) => false [owise]
-  // A base among the disjuncts, its argument sorts grounded without S.
-  rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds, njGround(Fa, S, .Set))
+  // A base among the disjuncts, its argument sorts other than S. The base answers only whether S
+  // keeps an element, never the count (the ruling's (3)): over-count is njOnlyGens's (a written
+  // subsort pair below S, sortHasBelow; a symbol of result S not listed, njNoOther) and njReadsAt's
+  // (a read one-value sentence of inj into S, njInjInto), each its own conjunct beside njBase at
+  // every caller. The tests WTBASE2 removed (njGround, njGroundPass/Step/Of, njSortsIn, njDvSort,
+  // njPlainDecl) were read only inside njBase, of argument sorts other than S, so none carried that duty.
+  rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds)
   rule njBase(_, _) => false [owise]
   // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
@@ -8982,42 +9119,41 @@ module KORE-NATIVE
        andBool njNoOther(At, Sy, S, Gs, L)
     requires D in_keys(Sy)
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njNoOther(At, Sy, S, Gs, L) [owise]
-  rule njBaseIn(_, _, .KorePatterns, _) => false
-  rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns), G) => njBaseOne(Fa, D, G) orBool njBaseIn(Fa, S, Ds, G)
-  rule njBaseOne(Fa, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern ), G) => njBaseOne(Fa, D, G)
-  rule njBaseOne(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns), G)
-    => valuedAt(facts(Fu, Di, In, At, Sy), F) andBool njArgsIn(At, Xs, G)
-  rule njBaseOne(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), Xs:KorePatterns), G)
-    => injAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) andBool njArgsIn(At, Xs, G)
+  rule njBaseIn(_, _, .KorePatterns) => false
+  rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njBaseOne(Fa, S, D) orBool njBaseIn(Fa, S, Ds)
+  rule njBaseOne(Fa, S:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njBaseOne(Fa, S, D)
+  rule njBaseOne(facts(Fu, _, _, At, Sy), S:KoreSort, `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns))
+    => njStated(Fu, At, Sy, F) andBool njArgsIn(S, Xs)
+  rule njBaseOne(facts(Fu, Di, In, At, Sy), S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), Xs:KorePatterns))
+    => injAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) andBool njArgsIn(S, Xs)
   rule njBaseOne(_, _, _) => false [owise]
-  rule njArgsIn(_, .KorePatterns, _) => true
-  rule njArgsIn(At, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns), G) => (T in G orBool njDvSort(At, T)) andBool njArgsIn(At, Xs, G)
-  rule njArgsIn(_, _, _) => false [owise]
-  rule njSortsIn(_, .KoreSorts, _) => true
-  rule njSortsIn(At, `kore'Sorts`(T:KoreSort, Ts:KoreSorts), G) => (T in G orBool njDvSort(At, T)) andBool njSortsIn(At, Ts, G)
-  // A sort whose domain values are generators (t396 (13)): one declared with hook{}() or
-  // hasDomainValues{}() (finPlainSort's test, negated).
-  rule njDvSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
-  rule njDvSort(_, _) => false [owise]
-  // The sorts with a ground term kore.k establishes, S left out, by passes to the fixed point. A pass
-  // visits the symbols in the text's order (symIds, section 2); a pass only adds sorts, and the
-  // passes stop where one adds none, so the result is the least set closed under njGroundOf that
-  // holds G, the same for every order (njNoOther above is an andBool, the same for every order).
-  rule njGround(facts(Fu, Di, In, At, Sy), S:KoreSort, G) => njGroundStep(facts(Fu, Di, In, At, Sy), S, G, njGroundPass(facts(Fu, Di, In, At, Sy), S, symIds(At), G))
-  rule njGround(_, _, G) => G [owise]
-  rule njGroundStep(_, _, G, G2) => G requires size(G2) ==Int size(G)
-  rule njGroundStep(Fa, S:KoreSort, _, G2) => njGround(Fa, S, G2) [owise]
-  rule njGroundPass(_, _, .List, G) => G
-  rule njGroundPass(Fa, S:KoreSort, ListItem(D:KoreSymbolId) L, G) => njGroundPass(Fa, S, L, G |Set njGroundOf(Fa, S, D, G))
-  rule njGroundPass(Fa, S:KoreSort, ListItem(_) L, G) => njGroundPass(Fa, S, L, G) [owise]
-  rule njGroundOf(facts(Fu, Di, In, At, Sy), S:KoreSort, D:KoreSymbolId, G) => SetItem(resultOf({Sy:Map [ D ]}:>SymDecl))
-    requires D in_keys(Sy) andBool notBool resultOf({Sy:Map [ D ]}:>SymDecl) in G andBool resultOf({Sy:Map [ D ]}:>SymDecl) =/=K S
-     andBool njPlainDecl({Sy:Map [ D ]}:>SymDecl) andBool njSortsIn(At, finDeclArgs({Sy:Map [ D ]}:>SymDecl), G)
-     andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
-  rule njGroundOf(_, _, _, _) => .Set [owise]
-  syntax Bool ::= njPlainDecl(SymDecl) [function, total, symbol(njPlainDecl)]   // declared with no sort parameter
-  rule njPlainDecl(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true
-  rule njPlainDecl(_) => false [owise]
+  // A value at every argument tuple STATED by the text (k-rust-a8's ruling of 2026-12-03 15:40,
+  // condition (1); rule [wtbase3-nojunk-base-stated], WTBASE3): a read written one-value sentence
+  // (F in the facts' one-value set; an erratum the facts leave out is none), functional{}()
+  // written on the symbol (its one value under kk:t397-functional-attribute-alone's default), or
+  // total{}() written on it (kk:t464-total-attribute-alone's at least one; with function{}(),
+  // kk:t465-total-with-function's exactly one). Not valuedAt: that also counts a symbol
+  // kk:t400-ctor-functional's reader's test selects (a constructor{}() with nothing else, or no
+  // attribute at all) and injectiveOneValue, neither of which the text writes as a value.
+  // Alternative (MUTATIONS.toml wtbase3-nojunk-base-stated-dropped): valuedAt, as WTBASE2 took it.
+  syntax Bool ::= njStated(Set, Map, Map, KoreSymbolId)     [function, total, symbol(njStated)]   // one-value facts, attributes, symbols, F
+                | njOtherSort(KoreSort, KoreSort)          [function, total, symbol(njOtherSort)]   // S, an argument sort T
+  rule [wtbase3-nojunk-base-stated]: njStated(Fu:Set, At:Map, Sy:Map, F:KoreSymbolId)
+    => F in Fu orBool symHas(At, F, #token("functional", "KoreId")) orBool totalAtLeastOne(At, F) orBool totalFunction(Sy, At, F)
+  // every argument at a sort other than S (the base's paragraph above)
+  rule njArgsIn(_, .KorePatterns) => true
+  rule [t423-condnf-nojunk-base-carrier]: njArgsIn(S:KoreSort, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => njOtherSort(S, T) andBool njArgsIn(S, Xs)
+  rule njArgsIn(_, _) => false [owise]
+  // T other than S at every instance (condition (2) of the ruling above; rule
+  // [wtbase3-nojunk-base-instance], WTBASE3): T written ground (an instance such as MInt{8} is
+  // the sort it names; T itself the instance listed), different from S, and no instance of S is T
+  // (the at-S test of [wtbase2-nojunk-at-sort-var], njSortMayBe, read from S's side: a sort
+  // variable of S could otherwise be instantiated to T, and that instance's generator would take
+  // S). A T written with a sort variable is no base's (kept out conservatively: whether some
+  // instance of it is S is a unification question this test does not decide). Alternative
+  // (MUTATIONS.toml wtbase3-nojunk-base-instance-dropped): T =/=K S alone, as WTBASE2 took it.
+  rule [wtbase3-nojunk-base-instance]: njOtherSort(S:KoreSort, T:KoreSort)
+    => sortVarsOf(T) ==K .Set andBool T =/=K S andBool notBool njSortMayBe(S, T)
   // Not decided by the state's conditions, and T no residual the readings mark defined by its values
   // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
   // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,

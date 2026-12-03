@@ -995,7 +995,7 @@ fn search_claim(
             Refutation::Undecided(UndecidedCause::Point(point)) => {
                 record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
                     ProofIndeterminateReason::EmptinessOpenPoint {
-                        points: point.into(),
+                        points: point,
                     },
                 )));
                 continue;
