@@ -1120,7 +1120,9 @@ unstg4-inj-head-unsplit = ["ends"]
 unstg5-free-premise-gated = ["ends"]
 unstg5-split-gate-dropped = ["ends"]
 # UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
-# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
+# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above. UNSTG6EDIT: at c4476 the
+# mutant answers the ticket against the conditioned end, no kill (OVERASK): survivor, needs killer
+# (retired-by-construction, support removal).
 unstg6-meet-key-asks-ticket = ["collections"]
 # UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
 # the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
