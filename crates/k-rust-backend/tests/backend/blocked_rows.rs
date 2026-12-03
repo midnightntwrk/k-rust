@@ -3548,16 +3548,27 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         );
         // Rewrite mode takes the pattern's `q`, an `anywhere` head in both texts, as a rigid
         // normal form, which rests on `functional{}()` (kk:t397's `functional-axiom`): the
-        // default records it before the overload row, and a strict match stops at its point,
-        // the first reading the refutation needs, at the root (Q52: a point the refutation now
-        // does depend on).
-        let (rigid, strict_point) = match match_mode {
+        // default records it before the overload row (Q52: a point the refutation now does
+        // depend on). The refutation is one step that needs both that rigidity and the
+        // separation at the uncovered arguments (kk:t407-overload-uncovered), so a strict match
+        // stops once at the joint set of both points (k-rust-a8's rulings Q67 and Q73 of
+        // 2026-12-04): not at the first met alone, and not at alternatives, since a reading of
+        // one leaves the step open. Contrast: Evaluate mode asks no rigidity, and its strict stop
+        // names the overload point alone.
+        let (rigid, strict_points) = match match_mode {
             MatchMode::Rewrite => (
                 vec![FUNCTIONAL_AXIOM],
-                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoints::joint([OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, point]).unwrap(),
             ),
-            _ => (Vec::new(), point),
+            _ => (Vec::new(), point.into()),
         };
+        if match_mode == MatchMode::Rewrite {
+            assert!(strict_points.is_joint());
+            assert_ne!(
+                Some(strict_points),
+                OpenPoints::of([OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, point])
+            );
+        }
         let mut expected = rigid.clone();
         expected.push(OVERLOAD_EQUAL);
         assert_eq!((readings, opened), (expected, None), "{match_mode:?}");
@@ -3568,7 +3579,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         );
         assert_eq!(
             (readings, opened),
-            (Vec::new(), Some(strict_point.into())),
+            (Vec::new(), Some(strict_points)),
             "{match_mode:?}"
         );
         let written = overload_family_text(false);
@@ -3580,7 +3591,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             );
             let expected = match mode {
                 ReadingMode::Default => (rigid.clone(), Some(point.into())),
-                _ => (Vec::new(), Some(strict_point.into())),
+                _ => (Vec::new(), Some(strict_points)),
             };
             assert_eq!((readings, opened), expected, "{match_mode:?} {mode:?}");
         }

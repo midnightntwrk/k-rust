@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4882-njnest-cycle-no-joint-base.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Plain sorts A, B and S, declared with no attribute (no hook, no hasDomainValues);
+#   constructors fa(B) : A, gb(A) : B, go : S, done : S and c(A) : S, each carrying constructor{}(),
+#   functional{}() and injective{}(), with the axioms kompile writes for a constructor (its one-value
+#   axiom, injectivity and, at S, no confusion with the others of its sort); the no-junk sentences
+#   \or{A}(fa(X0), \bottom), \or{B}(gb(X0), \bottom) and \or{S}(go, done, c(X0), \bottom), each
+#   [constructor{}()]; and one rewrite axiom, go => done. No sentence is an equation, and no sort lies
+#   below A or B. The start is go.
+#   The carriers. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+#   kk:t192-sort-no-constructor (1), settled). The written no-junk sentences state the one-step property
+#   under either sense of kk:t710-ctor-terms-finite's gloss (t710 (5), [ruling.kore]): every element of A
+#   is fa of an element of B, every element of B gb of an element of A (a disjunction denotes the union of
+#   its disjuncts, kk:t745-propositional-connectives-quantifiers (3)(a)).
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone. Under every reading fa and gb are one way and have one value at
+#       every argument (their written one-value and injectivity axioms); constructors-for-sort and
+#       constructors-unless-equated (the registry's default; fa and gb head no equation) also state, by
+#       the attribute, that fa and gb are the constructors of A and B in matching logic's sense.
+#     - kk:t710-ctor-terms-finite, where that is stated. Under generated (the registry's default) every
+#       element of A and of B is the value of a finite term of the family's constructors, fa and gb,
+#       whose leaves are elements of argument sorts outside the family. fa takes B and gb takes A, both
+#       in the family, and no domain value or injection is of A or B: every term at A or B has a proper
+#       subterm at A or B, so no finite term is at either, and A would have no element, against its
+#       non-empty carrier: the theory has no model. Under one-step the cyclic structure A = {a},
+#       B = {b}, fa(b) = a, gb(a) = b, S = {go, done, c(a)} is a model: each one-value axiom, each
+#       injectivity axiom (one-element carriers), the no confusion at S (three elements) and every
+#       no-junk sentence holds.
+#     - Under t396's no-confusion and stated-laws-only the attribute states no no junk (t710 (5)), and
+#       the same cyclic structure is a model.
+#     In each model the run is one: go's rule applies at go, its right side done is one element
+#     (kk:t02-step-successors), no rule applies at done (go's left side is apart from done by the written
+#     no confusion), so done is final (kk:t06-final-configuration).
+#   So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+#   open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"), as at
+#   native/controls/c2198-finfollow-no-base-plain-sort, whose one sort T has the same lack of a base.
+#   Under the decided defaults (constructors-unless-equated, generated) the theory has no model:
+#   nomodel("kk:t710-ctor-terms-finite").
+#   What kore.k answers. Its check of a sort all of whose constructors take it (finNoBase, rule
+#   t710-generated-no-base) reads one sort; here each of A's and B's constructors takes the other sort,
+#   so it does not decide the no model. At the whole-text check A's sentence is at B (gb takes A) and B's
+#   at A (fa takes B), so neither passes alone (wtNjAlone; WTBASE2's depth-one exemption needs the other
+#   sentence alone at its sort). The family (rule wtfam-nojunk-alone-family) restricts its members' sorts
+#   together to the least fixpoint of their generators; its joint base (rule njnest-family-joint-base)
+#   takes S at the first stage (go) and never A or B, neither fa's nor gb's argument sort being taken, so
+#   A's and B's members are dropped; the multi-sort check's inhabitation fixpoint (msInh) refuses for the
+#   same reason. kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, an interim ticket, not this end (FLOW.toml's
+#   waiver).
+#   What this control kills. The mutation njnest-family-joint-base-dropped (MUTATIONS.toml) counts every
+#   member's sort as taken: it admits A's and B's members, the whole-text check passes, and the run
+#   answers done, a value where the end is nomodel("kk:t710-ctor-terms-finite").
+
+[inputs]
+DEF = { "$file" = "c4882-njnest-cycle-no-joint-base.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4882-NJNEST-CYCLE-NO-JOINT-BASE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }]

@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c4852-fnmeet-requires-differ-value (README.md,
+# "Controls"; FNMEET, k-rust-a8's Q63b of 2026-12-04): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4852-FNMEET-REQUIRES-DIFFER-VALUE"
+argument = '''
+The text (a bare :N is a line of c4852-fnmeet-requires-differ-value.kore): one sort S; constants a, e,
+d and s and the unary function symbol g (:5-9), no other attribute. One-value sentences of a, e, d
+and s (:10-13); a and e (:14), a and s (:15), s and e (:16), s and d (:17) written apart; g's two
+equation axioms of the number 50, g(X0) = a where X0 is in a (:18) and g(X0) = e where X0 is in s
+(:19); one rewrite axiom r, s => d (:21). The start is s. No run applies g.
+The two left sides g(X0) are one pattern, so their instances overlap as patterns; their premises
+differ. :18 applies only where X0 is a's one element u (:10), :19 only where X0 is s's one element w
+(:13); u and w are distinct (:15), so no argument satisfies both premises, and the two right sides,
+a and e (apart, :14), are never stated of one application. The theory has a model: the carrier of
+four elements, one for each constant, g mapping a's element to it and s's to e's, and the others
+anywhere; every written sentence holds there. r rewrites s to d, which no rule's left side names, so
+the one final is d.
+What this control shows. FNMEET's check reads the pair (right sides a and e bear on :14, one number)
+and evaluates g at each sentence's point: at a's element :19's premise fails and the value is a; at
+s's element :18's premise fails and the value is e. Each walk gives a value, so the pair denies no
+model, and the run's value d stands: requires that differ at the overlap are no no model.
+'''
+
+[[end]]
+finals = ["Lbld{}()"]

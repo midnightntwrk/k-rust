@@ -1966,13 +1966,20 @@ fn trace_what_existence_decisions_rest_on() {
             {
                 out.push(format!("    cause names {id}"));
             }
+            // A hooked ceil claim the decision applied: it rests on the row that decides the
+            // claim at each instance the walk applied it at, never on the claim itself.
+            let instances = if cause.is_none() {
+                claim_instances_named(&loaded, rule)
+            } else {
+                Vec::new()
+            };
             for id in &applied {
-                // A hooked ceil claim a row decides: the decision rests on the row.
-                let row = loaded.ceil_claim_row(id).map_or_else(String::new, |row| {
-                    format!(" rests on row {} ({})", row.hook, row.entry)
-                });
+                // A simplification claim an existing decider proves valid rests on its entries.
+                let proved = loaded
+                    .simplification_proved(id)
+                    .map_or_else(String::new, |entries| format!(" proved by {entries}"));
                 out.push(format!(
-                    "    applied {id} theory [{}]{}{row}",
+                    "    applied {id} theory [{}]{}{proved}",
                     held_in(&loaded, id).join(", "),
                     if axioms.contains(id) {
                         " TRACE_AXIOM"
@@ -1980,6 +1987,9 @@ fn trace_what_existence_decisions_rest_on() {
                         ""
                     }
                 ));
+                for (_, instance) in instances.iter().filter(|(claim, _)| claim == id) {
+                    out.push(format!("      instance {instance}"));
+                }
             }
         }
     }
@@ -1997,7 +2007,11 @@ fn trace_what_existence_decisions_rest_on() {
             if theories.is_empty() {
                 "absent from every theory".to_owned()
             } else {
-                format!("theory [{}]", theories.join(", "))
+                format!(
+                    "theory [{}], proved by {}",
+                    theories.join(", "),
+                    loaded.simplification_proved(&id).unwrap_or("nothing")
+                )
             }
         ));
         // The written axioms by this id, by declaring module, whether or not a theory holds them.
@@ -2116,29 +2130,24 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
         String,
         Vec<std::sync::Arc<k_rust::k_rust_backend::rule::RewriteRule>>,
     >; 2] = [BTreeMap::new(), BTreeMap::new()];
-    // The decisions withheld as a claim: equation, head, the claim's id, and the row that
-    // decides it ("-" for none; a withheld hooked ceil claim has none).
-    let mut withheld = vec!["equation\thead\tclaim_id\trow".to_owned()];
-    let row_named = |id: &str| {
-        loaded.ceil_claim_row(id).map_or_else(
-            || "-".to_owned(),
-            |row| format!("{} ({})", row.hook, row.entry),
-        )
-    };
+    // The decisions withheld as a claim: equation, head, the claim's id (no row decides it at
+    // the decision's instances, or it is no ceil claim at a hooked symbol).
+    let mut withheld = vec!["equation\thead\tclaim_id".to_owned()];
     for rule in &equations {
         let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
         if let Some(ValueNotShown::SimplificationClaim(id)) = &cause {
             withheld.push(format!(
-                "{}\t{}\t{id}\t{}",
+                "{}\t{}\t{id}",
                 rule.attributes.unique_id,
                 term_head(&rule.lhs),
-                row_named(id)
             ));
         }
         if cause.is_some() {
             continue;
         }
         decided += 1;
+        // What a decision through a claim rests on: the row deciding it at each instance.
+        let instances = claim_instances_named(&loaded, rule);
         let mut on = [false; 2];
         for id in &applied {
             let ceil = ceil_rules(id);
@@ -2156,17 +2165,24 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
             for (ceil, head, hook) in hooked {
                 let claim = usize::from(ceil.attributes.simplification);
                 on[claim] = true;
-                // What the decision rests on: for a claim, the row that decides it.
-                rows[claim].push(format!(
-                    "{}\t{}\t{id}\t{head}\t{hook}\t{}",
-                    rule.attributes.unique_id,
-                    term_head(&rule.lhs),
-                    if claim == 1 {
-                        row_named(id)
-                    } else {
-                        "the ceil axiom".to_owned()
-                    }
-                ));
+                // What the decision rests on: for a claim, the row deciding it at each instance
+                // the walk applied it at, one line each; for an axiom, the axiom.
+                let rests: Vec<String> = if claim == 1 {
+                    instances
+                        .iter()
+                        .filter(|(claim, _)| claim == id)
+                        .map(|(_, instance)| instance.clone())
+                        .collect()
+                } else {
+                    vec!["the ceil axiom".to_owned()]
+                };
+                for rests in rests {
+                    rows[claim].push(format!(
+                        "{}\t{}\t{id}\t{head}\t{hook}\t{rests}",
+                        rule.attributes.unique_id,
+                        term_head(&rule.lhs),
+                    ));
+                }
                 distinct[claim]
                     .entry(id.clone())
                     .or_default()
@@ -2245,7 +2261,7 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
         "existence equations {}\ndecided (gives a value) {decided}\n\
          decided resting on a hooked ceil equation carrying simplification {}\n\
          decided resting on a hooked ceil equation without simplification {}\n\
-         applications: simplification {}, plain {}\n\
+         applications: simplification (one per instance) {}, plain {}\n\
          distinct hooked ceil equations: simplification {}, plain {}\n\
          undecided {}, of which withheld as a simplification claim {withheld_count}\n",
         equations.len(),
@@ -2278,6 +2294,43 @@ fn written_axioms<'d>(parsed: &'d Definition, id: &str) -> Vec<(&'d str, &'d Sen
                     }
                     _ => None,
                 })
+        })
+        .collect()
+}
+
+/// The instances at which the decision of the existence equation `rule` applied a ceil claim at
+/// a hooked symbol, each with the row of `HOST_HOOK_DOMAINS` that decides it there
+/// (`BackendDefinition::equation_claim_instances`): a decision through a claim rests on that row
+/// at these instances, never on the claim as written. Each is `id {var := term, ...} rests on
+/// row HOOK (entry)`, or `rests on no row`; the terms are printed by k-rust's printer.
+fn claim_instances_named(
+    loaded: &BackendDefinition,
+    rule: &k_rust::k_rust_backend::rule::RewriteRule,
+) -> Vec<(String, String)> {
+    use k_rust::k_rust_backend::externalize;
+    loaded
+        .equation_claim_instances(rule)
+        .into_iter()
+        .map(|(instance, row)| {
+            let bindings: Vec<String> = instance
+                .bindings
+                .iter()
+                .map(|(variable, value)| {
+                    format!(
+                        "{} := {}",
+                        variable.name,
+                        Printer::compact().print_pattern(&externalize::term(value))
+                    )
+                })
+                .collect();
+            let row = row.map_or_else(
+                || "rests on no row".to_owned(),
+                |row| format!("rests on row {} ({})", row.hook, row.entry),
+            );
+            (
+                instance.id.clone(),
+                format!("{} {{{}}} {row}", instance.id, bindings.join(", ")),
+            )
         })
         .collect()
 }

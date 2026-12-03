@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4850-fnmeet-ctor-values-unapplied-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4850-fnmeet-ctor-values-unapplied-nomodel.kore): one sort S; constants
+#   a, e, d and s and the unary function symbol g (:5-9), no other attribute. One-value sentences of a,
+#   e, d and s (:10-13); a and e written apart (:14), s and d written apart (:15); g's two equation axioms
+#   (:16, :17), g(X0) = a and g(X0) = e where X0 is in a, neither with a priority or owise mark; one
+#   rewrite axiom r, s => d (:19). The start is s. No run applies g: d is named by no rule's left side,
+#   and no sentence but :16 and :17 applies g.
+#   Every written axiom is a sentence of the theory and holds at every valuation, reached or not
+#   (k-rust-a8's ruling 1 of 2026-12-04). The theory has no model:
+#   - Both equations have the number 50 (kk:t12-eq-priority-owise [ruling.kore]: no mark), and g has no
+#     equation of a smaller number, so neither is restricted and neither restricts the other.
+#   - a has exactly one element u (:10); both premises hold at X0 = u, so :16 states g(u) to be a's set and
+#     :17 states it to be e's set. a's and e's sets each have one element (:10, :11), apart by :14, so they
+#     are two different sets, and g(u) cannot be both.
+#   "Two equations of one priority that both apply at an argument and state two values the text makes
+#   apart" leave the application no denotation, and the text has no model
+#   (kk:t836-written-facts-no-denotation [ruling], clause (a)). No reading adds a model to written
+#   sentences that have none, so the end is no model whatever the start and the route, r included:
+#   nomodel(kk:t836-written-facts-no-denotation), the id a run that applies g(a) names (the walk's apart
+#   tie). No open point bears: the apartness and the one values are written, and no hook is read.
+#   What this control kills. kore.k before FNMEET read the tie only where the run applies g; here no run
+#   applies g, and kore.k answered the value d. The whole-text check (kore.k section 5, fnMeetIds in
+#   wholeNoModel) reads the pair (right sides a and e, written apart, one number) and evaluates g at the
+#   equations' point a before the start; dropped (mutation fnmeet-check-dropped), the run answers the
+#   value d against this no model.
+
+[inputs]
+DEF = { "$file" = "c4850-fnmeet-ctor-values-unapplied-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4850-FNMEET-CTOR-VALUES-UNAPPLIED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
