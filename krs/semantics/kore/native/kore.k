@@ -9983,6 +9983,7 @@ module KORE-NATIVE
   syntax Bool ::= njReadsAt(Set, Map, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), attributes, symbols, the sentence, the List
                 | njReadsAtA(Set, Map, Map, KorePattern, Set, List) [function, total, symbol(njReadsAtA)]   // .., the admitted injections (wtAdm, section 5 whole-text check), the List
                 | njReadForms(Set, Map, Map, KoreSort, Set, List) [function, total, symbol(njReadForms)]
+                | njReadBy(Bool, Set, Map, Map, KoreSort, Set, KorePattern) [function, total, symbol(njReadBy)]   // njAtS at S, the facts' first Set, attributes, symbols, S, admitted, the sentence
                 | njIteOne(Map, Map, KoreSort, KorePattern)     [function, total, symbol(njIteOne)]   // attributes, symbols, S, the sentence
                 | njIteBy(Map, Map, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njIteBy)]   // .., S, the symbol, its arguments
                 | njCollFree(Map, Map, KoreSort, KorePattern)   [function, total, symbol(njCollFree)]   // attributes, symbols, S, the sentence
@@ -10009,9 +10010,22 @@ module KORE-NATIVE
   // [iteread-nojunk-onevalue] below), so at every valuation of x and y into L's restricted carrier its
   // value is one of them, and the restricted collections are closed under it as S's carrier is
   // (rule [iteread-coll-exempt]; alternative MUTATIONS.toml iteread-coll-exempt-dropped).
+  // Each read sentence P at S must satisfy, with G = njAtS(Sy, S, P) and C = njCollAt(At, Sy, S, P):
+  // (notBool G orBool Y) andBool (notBool (G orBool C) orBool njWit(At, Sy, S, P)) andBool njCollFree,
+  // Y the covered-form test (njIteOne, or a covered form injecting nothing into S). Guard first
+  // (NJREADCOST, cost only; k-rust-a8's ruling of 2026-12-05): G is computed once per sentence and
+  // sort and passed as njReadBy's first argument. At G = true the first conjunct is Y and the second is
+  // njWit, so C is not asked; at G = false the first conjunct is true and the second is njWit at
+  // C = true and true at C = false (njWitAt, which asks njWit only at its guard true). Each skipped
+  // function (Y's tests, C, njWit) is total, so evaluating it where the guard already decides its
+  // conjunct changes no value: at every guard value both forms give the same Bool.
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
-    => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool njWitAt(At, Sy, S, P) andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+    => njReadBy(njAtS(Sy, S, P), Fu, At, Sy, S, Adm, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+  rule njReadBy(true, Fu, At, Sy, S:KoreSort, Adm:Set, P:KorePattern)
+    => (njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
+       andBool njWitAt(true, At, Sy, S, P) andBool njCollFree(At, Sy, S, P)
+  rule njReadBy(false, _, At, Sy, S:KoreSort, _, P:KorePattern)
+    => njWitAt(njCollAt(At, Sy, S, P), At, Sy, S, P) andBool njCollFree(At, Sy, S, P)
   rule [iteread-coll-exempt]: njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
   // Every binder over the restricted carriers witnessed (SINGLEWIT; k-rust-a8's NJALONE review, its
@@ -10057,7 +10071,7 @@ module KORE-NATIVE
   // [wtfam-nojunk-read-witnessed], wtFamRdOk) asks njWitTop with the family's sorts as the restricted
   // ones; here the restricted sorts are the one sort S. Alternative (MUTATIONS.toml
   // singlewit-nojunk-read-witnessed-dropped): the read forms as 5b took them.
-  syntax Bool ::= njWitAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njWitAt)]    // attributes, symbols, S, the sentence
+  syntax Bool ::= njWitAt(Bool, Map, Map, KoreSort, KorePattern) [function, total, symbol(njWitAt)] // at S or at a collection over S (njAtS orBool njCollAt), attributes, symbols, S, the sentence
                 | njWit(Map, Map, KoreSort, KorePattern)      [function, total, symbol(njWit)]
                 | njWitTop(Map, Map, List, KorePattern)       [function, total, symbol(njWitTop)]   // .., the restricted sorts, the sentence
                 | wtResT(Map, Map, List, KoreSort)            [function, total, symbol(wtResT)]     // .., the restricted sorts, a sort
@@ -10069,7 +10083,9 @@ module KORE-NATIVE
                | wtClPred(Int)                               [function, total, symbol(wtClPred)]
                | wtClAnd(Int, Int)                           [function, total, symbol(wtClAnd)]
                | wtClBind(Bool, Map, Map, List, KoreSort, Int) [function, total, symbol(wtClBind)]
-  rule njWitAt(At, Sy, S:KoreSort, P:KorePattern) => notBool (njAtS(Sy, S, P) orBool njCollAt(At, Sy, S, P)) orBool njWit(At, Sy, S, P)
+  // notBool B orBool njWit, its guard B first (NJREADCOST: njWit only where B holds; njReadBy passes B).
+  rule njWitAt(true, At, Sy, S:KoreSort, P:KorePattern) => njWit(At, Sy, S, P)
+  rule njWitAt(false, _, _, _, _) => true
   rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P)
   rule njWitTop(At, Sy, Rs, \forall { _:KoreSort } ( _:KoreElemVar , Q:KorePattern )) => njWitTop(At, Sy, Rs, Q)
   rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , W:KorePattern ) ))
