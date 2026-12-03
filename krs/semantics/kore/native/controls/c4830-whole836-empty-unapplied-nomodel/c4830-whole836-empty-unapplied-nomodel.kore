@@ -1,0 +1,19 @@
+[]
+module C4830-WHOLE836-EMPTY-UNAPPLIED-NOMODEL
+  sort SortS{} []
+  // WORSEUNION3's probe c9-bare, its (c) half: f(a) denotes nothing beside f's written one-value sentence; no run applies f
+  symbol Lbla{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  // f has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) []
+  // f(X0) denotes nothing where X0 is a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []

@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c4831-whole836-owise-unapplied-nomodel (README.md,
+# "Controls"; WHOLE836, k-rust-a8's ruling 1 of 2026-12-04, WORSEUNION3's probe c9-bare, its t210 half):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4831-WHOLE836-OWISE-UNAPPLIED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4831-whole836-owise-unapplied-nomodel.kore): one sort S; constants
+a, e, d and s and the unary function symbol g (:5-9), no other attribute. One-value sentences of a,
+e, d and s (:10-13); a and e written apart (:14), s and d written apart (:15); g's two equation axioms
+(:16, :17), g(X0) = a and g(X0) = e where X0 is in a, each marked owise{}() alone; one rewrite axiom
+r, s => d (:19). The start is s. No run applies g: d is named by no rule's left side, and no sentence
+but :16 and :17 applies g.
+Every written axiom is a sentence of the theory and holds at every valuation, reached or not
+(k-rust-a8's ruling 1 of 2026-12-04). The theory has no model:
+- Both equations have the number 200 (kk:t12-eq-priority-owise [ruling.kore]: owise{}()), and g has
+  no equation of a smaller number, so neither is restricted and neither restricts the other.
+- a has exactly one element u (:10); both premises hold at X0 = u, so :16 states g(u) to be a's set and
+  :17 states it to be e's set. a's and e's sets each have one element (:10, :11), apart by :14, so they
+  are two different sets.
+"Two [owise] equations that both apply at an argument state both their right sides there, so a text
+whose [owise] equations disagree where both apply has no model there" (kk:t210-eq-several-owise
+[ruling], settled). They are also two equations of one number that both apply and state two values
+the text makes apart, kk:t836-written-facts-no-denotation's clause (a) (k-rust-a8's ruling of
+2026-12-02, SINGLESB3: the owise tie of two apart values is ruled by both). Both entries' statements
+deny the model, so the id set is their union (NOMODELSET). No reading adds a model to written
+sentences that have none, so the end is no model whatever the start and the route, r included:
+nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation). No open point bears: the
+apartness and the one values are written.
+What this control kills. kore.k before WHOLE836 read the owise tie only where the run applies g
+(owiseTie, rule t210-owise-tie-no-model); here no run applies g, and kore.k answered the value d. The
+whole-text check (kore.k section 5, w836Ids in wholeNoModel) evaluates g at the equations' point a
+before the start; dropped (mutation whole836-check-dropped), the run answers the value d against this
+no model.
+'''
+
+[[end]]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]
