@@ -7107,7 +7107,7 @@ module KORE-NATIVE
   rule wtNjAlone(_, _, _, _, _, .List) => true
   rule wtNjAlone(Deep:Bool, facts(Fu, Di, In, At, Sy), All:List, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
     => wtNjAloneBy(Q =/=K P andBool (njAtS(Sy, S, Q) orBool njCollAt(At, Sy, S, Q))   // at S as njReadForms takes it, or at a collection over S (rule [listhole-nojunk-coll-alone])
-                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q))
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q) andBool notBool njCollInj(At, Sy, S, Q) andBool njWit(At, Sy, S, Q))   // witnessed (rule [singlewit-nojunk-read-witnessed])
                    andBool notBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q),
                    Deep, facts(Fu, Di, In, At, Sy), All, S, P, L)
   rule wtNjAlone(Deep:Bool, Fa:Facts, All:List, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(Deep, Fa, All, S, P, L) [owise]
@@ -9239,9 +9239,111 @@ module KORE-NATIVE
   // (rule [iteread-coll-exempt]; alternative MUTATIONS.toml iteread-coll-exempt-dropped).
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(readSen(P:KorePattern)) L)
     => (notBool njAtS(Sy, S, P) orBool njIteOne(At, Sy, S, P) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njOneValAdm(Sy, S, Adm, P)) andBool notBool njInjIntoA(Sy, S, Adm, P)))
-       andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
+       andBool njWitAt(At, Sy, S, P) andBool njCollFree(At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, Adm, L)
   rule [iteread-coll-exempt]: njCollFree(At, Sy, S:KoreSort, P:KorePattern) => njIteOne(At, Sy, S, P) orBool notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njReadForms(Fu, At, Sy, S, Adm, L) [owise]
+  // Every binder over the restricted carriers witnessed (SINGLEWIT; k-rust-a8's NJALONE review, its
+  // CONDITION, on the single-sort path). The set-aside's argument ([t423-condnf-nojunk-apart] and
+  // [t423-condnf-nojunk-generated], and the whole-text check's wtNjAlone and wtNjSelf, which ask
+  // njReadsAt) takes a model M of every sentence but the no-junk one and cuts S's carrier, and the
+  // carriers of the collections over S, to the generators' image C, giving M'. Every symbol of result
+  // S is a generator (njOnlyGens, wtCountOk), so C is closed under every symbol a read sentence
+  // applies, and the cut keeps the value of every TERM (variables and applications) at each valuation
+  // into M'. That is all the read forms' "still hold" uses where the only existential is the
+  // one-value sentence's \exists V. V = f(X..), whose witness is the term f(X..), a value in M'. But
+  // njFormOk's equation forms take any premise and sides, and an existential over S inside one has no
+  // term for its witness: \not(\exists X:T. h(X) = e2) as a premise is the empty set at M where a junk
+  // element x has h(x) = e2, and the whole carrier at M', which drops x; the conclusion it then demands
+  // need not hold (native/controls/c4660-singlewit-read-exists-nomodel: T = {a} no-junk, h(a) = e1,
+  // f() = e1, f() = e2 under that premise, a text with no model whose every read sentence a form
+  // covers). So each read sentence at S or at a collection over S (njAtS, njCollAt), and each unread
+  // constructor equation wtNjAlone excepts, must also be shown to hold at M' by its class at the
+  // restricted sorts (wtResT: S, a collection over S, a sort written with a variable that may be S):
+  // 2, its denotation at M' is M's at every valuation into M'; 1, it is M's intersected with M''s
+  // carrier of its sort; 0, neither is shown. A variable, \dv and \bottom are 2; an application of 2s
+  // is 2 (closure), of anything else 0; \top is 1; \and is 2 where an operand is 2, else 1 where every
+  // operand is 1 or 2; \or the least of its operands; \not, \implies, \iff 1 of 1s (intersecting with
+  // the carrier commutes with union, intersection and complement within it); \exists and \forall keep
+  // their body's class where the bound variable's sort is restricted at no instance, else 0 (the union
+  // or intersection is over fewer elements); \equals, \in and \ceil are 1 of 2s (a set's equality,
+  // meeting or non-emptiness is kept where the sets are), \floor too where its operand's sort is no
+  // restricted sort (a set that is not the whole of M's carrier may be the whole of C); \mu and \nu
+  // are 0 at a restricted set variable. At an unrestricted sort M''s carrier is M's, so 1 is 2 there.
+  // A sentence of class 1 or 2 denotes at M' what it denotes at M (M's whole carrier) cut to M''s
+  // carrier, M''s whole carrier: it holds. At the top (njWitTop): a \forall prefix is stripped (the
+  // sentence holds at fewer valuations); a one-value sentence holds where its witness is 2 (one
+  // element of M, kept: the existential is witnessed by a term, as the one-value forms njFormOk,
+  // njOneValInst, njOneValAdm and njIteOne take it); a rewrite sentence \rewrites{T}(A, B) at a sort T
+  // restricted at no instance, A and B of class 2, holds: it states A within .B (one step), A's and
+  // B's values are M's, and T's carrier and its one-step relation are M's, so .B is M's and A lies in
+  // it as at M. Anything else is 0, an existential over a restricted sort in particular, and the
+  // sentence is not covered (READS; ALONE at an unread constructor equation). This is narrower than
+  // preservation by polarity (an existential in negative position and a \forall in positive position
+  // are kept by a substructure, as a universal sentence is); widening to it is its own change. The
+  // classifier is NJALONE2's (kdnjalone, rule wtfam-nojunk-read-witnessed), copied with its names and
+  // meaning, the restricted sorts here the one sort S. Alternative (MUTATIONS.toml
+  // singlewit-nojunk-read-witnessed-dropped): the read forms as 5b took them.
+  syntax Bool ::= njWitAt(Map, Map, KoreSort, KorePattern)    [function, total, symbol(njWitAt)]    // attributes, symbols, S, the sentence
+                | njWit(Map, Map, KoreSort, KorePattern)      [function, total, symbol(njWit)]
+                | njWitTop(Map, Map, List, KorePattern)       [function, total, symbol(njWitTop)]   // .., the restricted sorts, the sentence
+                | wtResT(Map, Map, List, KoreSort)            [function, total, symbol(wtResT)]     // .., the restricted sorts, a sort
+  syntax Int ::= wtCl(Map, Map, List, KorePattern)           [function, total, symbol(wtCl)]
+               | wtClMin(Map, Map, List, List)               [function, total, symbol(wtClMin)]
+               | wtClMax(Map, Map, List, List)               [function, total, symbol(wtClMax)]
+               | wtUp(Map, Map, List, KoreSort, Int)         [function, total, symbol(wtUp)]
+               | wtClH(Int)                                  [function, total, symbol(wtClH)]
+               | wtClPred(Int)                               [function, total, symbol(wtClPred)]
+               | wtClAnd(Int, Int)                           [function, total, symbol(wtClAnd)]
+               | wtClBind(Bool, Map, Map, List, KoreSort, Int) [function, total, symbol(wtClBind)]
+  rule njWitAt(At, Sy, S:KoreSort, P:KorePattern) => notBool (njAtS(Sy, S, P) orBool njCollAt(At, Sy, S, P)) orBool njWit(At, Sy, S, P)
+  rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P)
+  rule njWitTop(At, Sy, Rs, \forall { _:KoreSort } ( _:KoreElemVar , Q:KorePattern )) => njWitTop(At, Sy, Rs, Q)
+  rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , W:KorePattern ) ))
+    => wtCl(At, Sy, Rs, W) ==Int 2
+  rule njWitTop(At, Sy, Rs, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( W:KorePattern , `kore'ElemVar`(V, T) ) ))
+    => wtCl(At, Sy, Rs, W) ==Int 2
+  rule njWitTop(At, Sy, Rs, \rewrites { T:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => notBool wtResT(At, Sy, Rs, T) andBool wtCl(At, Sy, Rs, A) ==Int 2 andBool wtCl(At, Sy, Rs, B) ==Int 2
+  rule njWitTop(At, Sy, Rs, P:KorePattern) => wtCl(At, Sy, Rs, P) >=Int 1 [owise]
+  // a restricted sort: S, a collection over S, or one written with a variable that may be S
+  rule wtResT(_, _, .List, _) => false
+  rule wtResT(At, Sy, ListItem(S:KoreSort) L, T:KoreSort) => T ==K S orBool njSortMayBe(T, S) orBool njCollOver(At, Sy, S, T) orBool wtResT(At, Sy, L, T)
+  rule wtResT(At, Sy, ListItem(_) L, T:KoreSort) => wtResT(At, Sy, L, T) [owise]
+  rule wtUp(_, _, _, _, 0) => 0
+  rule wtUp(At, Sy, Rs, T:KoreSort, C:Int) => #if wtResT(At, Sy, Rs, T) #then C #else 2 #fi [owise]
+  rule wtClH(0) => 0
+  rule wtClH(_) => 1 [owise]
+  rule wtClPred(2) => 1
+  rule wtClPred(_) => 0 [owise]
+  rule wtClAnd(Mn:Int, Mx:Int) => #if Mn ==Int 0 #then 0 #else #if Mx ==Int 2 #then 2 #else 1 #fi #fi
+  rule wtClBind(true, _, _, _, _, _) => 0
+  rule wtClBind(false, At, Sy, Rs, T:KoreSort, C:Int) => wtUp(At, Sy, Rs, T, C)
+  rule wtClMin(_, _, _, .List) => 2
+  rule wtClMin(At, Sy, Rs, ListItem(P:KorePattern) L) => minInt(wtCl(At, Sy, Rs, P), wtClMin(At, Sy, Rs, L))
+  rule wtClMin(_, _, _, ListItem(_) _) => 0 [owise]
+  rule wtClMax(_, _, _, .List) => 1
+  rule wtClMax(At, Sy, Rs, ListItem(P:KorePattern) L) => maxInt(wtCl(At, Sy, Rs, P), wtClMax(At, Sy, Rs, L))
+  rule wtClMax(_, _, _, ListItem(_) _) => 0 [owise]
+  rule wtCl(_, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => 2
+  rule wtCl(_, _, _, `kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => 2
+  rule wtCl(_, _, _, \dv { _:KoreSort } ( _:KoreString )) => 2
+  rule wtCl(_, _, _, \bottom { _:KoreSort } ( )) => 2
+  rule wtCl(At, Sy, Rs, \top { T:KoreSort } ( )) => wtUp(At, Sy, Rs, T, 1)
+  rule wtCl(At, Sy, Rs, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => #if wtClMin(At, Sy, Rs, patList(Ps)) ==Int 2 #then 2 #else 0 #fi
+  rule wtCl(At, Sy, Rs, \and { T:KoreSort } ( Ps:KorePatterns )) => wtUp(At, Sy, Rs, T, wtClAnd(wtClMin(At, Sy, Rs, patList(Ps)), wtClMax(At, Sy, Rs, patList(Ps))))
+  rule wtCl(At, Sy, Rs, \or { T:KoreSort } ( Ps:KorePatterns )) => wtUp(At, Sy, Rs, T, wtClMin(At, Sy, Rs, patList(Ps)))
+  rule wtCl(At, Sy, Rs, \not { T:KoreSort } ( A:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \implies { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \iff { T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClH(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \exists { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
+  rule wtCl(At, Sy, Rs, \forall { T:KoreSort } ( `kore'ElemVar`(_:KoreId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V), At, Sy, Rs, T, wtCl(At, Sy, Rs, A))
+  rule wtCl(At, Sy, Rs, \equals { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \in { _:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(minInt(wtCl(At, Sy, Rs, A), wtCl(At, Sy, Rs, B))))
+  rule wtCl(At, Sy, Rs, \ceil { _:KoreSort , T:KoreSort } ( A:KorePattern )) => wtUp(At, Sy, Rs, T, wtClPred(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \floor { S:KoreSort , T:KoreSort } ( A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, S), At, Sy, Rs, T, wtClPred(wtCl(At, Sy, Rs, A)))
+  rule wtCl(At, Sy, Rs, \mu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
+  rule wtCl(At, Sy, Rs, \nu { } ( `kore'SetVar`(_:KoreSetVarId, V:KoreSort) , A:KorePattern )) => wtClBind(wtResT(At, Sy, Rs, V) orBool wtCl(At, Sy, Rs, A) =/=Int 2, At, Sy, Rs, V, 2)
+  rule wtCl(_, _, _, _) => 0 [owise]
   // ite's one-value sentence (ITEREAD; k-rust-a8's ruling of 2026-12-03, "a8 ITEREAD"): a read
   // sentence \exists{_}(V:T, \equals{T, _}(V, D{..}(X1, X2, X3))), either side, the Xi element
   // variables, where D is hooked KEQUAL.ite and its declaration passes wtIteDecl at S: one sort
