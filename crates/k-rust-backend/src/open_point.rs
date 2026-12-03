@@ -3935,6 +3935,18 @@ impl RestedMark {
         let rested = RESTED.get().1.wrapping_sub(self.rested.1);
         answered != rested
     }
+
+    /// Move the mark past the answers `counts` counted ([`AnswerMark::counts`]), answers of work
+    /// whose outcome the caller discarded: the methods above no longer see them. The thread's
+    /// counters stay as they are, so a cache that compares them still keeps none of that work.
+    pub(crate) fn pass_over(&mut self, counts: AnswerCounts) {
+        self.answered = self.answered.wrapping_add(counts.answered);
+        self.rested = (
+            self.rested.0.wrapping_add(counts.rested.0),
+            self.rested.1.wrapping_add(counts.rested.1),
+        );
+        self.functional = self.functional.wrapping_add(counts.functional);
+    }
 }
 
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
