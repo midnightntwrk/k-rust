@@ -6448,20 +6448,18 @@ module KORE-NATIVE
   //   - separated, where the pair is joined by two other sides that share no element by written
   //     sentences: two heads of a written apart sentence, or two sides that themselves conflict
   //     as above (one head with written injectivity and arguments written apart at some position,
-  //     whose meet the injectivity puts into the head applied to the empty set), that head having
-  //     its one-value sentence written (wieOneValued: k-rust-a8's WHOLEINJ review (1) asks a
-  //     written at-most-one-value basis there, since an injectivity read as equality of
-  //     sets, \implies(\equals(k(X), k(Y)), X = Y), says nothing of k(x) = {1, 2} and k(y) = {2, 3},
-  //     which share 2; the form read here, the one-way sentence, is a meet at each pair of elements
-  //     u and w, k(u) and k(w) meeting only in k(\and(u, w)), and the basis is asked of it as
-  //     ruled; a value count no sentence writes, t400's default or t397's, is not read as one, so
-  //     such a pair is case (iii)'s). Then t1's set and
+  //     whose meet the injectivity puts into the head applied to the empty set). The injectivity
+  //     read there is the one-way sentence, the one form the one-way Set holds (factOf): a meet at
+  //     each pair of elements u and w, k(u) and k(w) meeting only in k(\and(u, w)), which is empty
+  //     for distinct u and w whatever k's value count, so no one-value sentence of k is asked
+  //     (k-rust-a8's WHOLEINJ3 ruling). Then t1's set and
   //     t2's share no element in every model, so the injectivity's antecedent \and(Q(u..), Q(w..))
   //     is empty there and the apart sentence holds of them; the no-confusion asks nothing of the
   //     pair, and the one fact the pair forces (the other sides share no element) the written
   //     sentences already state (native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-
-  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart, k's one-value
-  //     sentence written). Two terms
+  //     consistent: c and e written apart facing k(a) and k(b), a and b written apart; and
+  //     native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided, the same text without
+  //     k's one-value sentence). Two terms
   //     that are one term do not bear.
   //   - a ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, through wtOpenOf's caller, rule
   //     [nomodelset-whole-model], and rule a8-wholetext-ticket: a value end becomes the ticket):
@@ -6472,10 +6470,7 @@ module KORE-NATIVE
   //           term nor written apart: the injectivity makes the arguments share an element, a fact
   //           a run may rest on;
   //       (iii) a pair that bears whose other sides are neither one term nor separated (a chain
-  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them; and two
-  //           sides k(a) and k(b), k's injectivity written and a and b written apart, where k's
-  //           one-value sentence is not written, whatever an attribute or a reader's default
-  //           would give: native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided);
+  //           through a further equation, k(a) = c beside d = c and k(b) = d, among them);
   //       (iv) a written equality not of decided form a side of which applies a symbol with a
   //           written no-confusion sentence: under a premise, with a variable (two valuations of one
   //           sentence may equate Q-terms at apart arguments, as c4511's overload axiom does at
@@ -6493,10 +6488,7 @@ module KORE-NATIVE
   // some pair or sentence is left open. The List item reads wieNm (injEqNoModel); the open set
   // reads wieUnd (injEqOpen, at rule [nomodelset-whole-model]), so each reader reads its own
   // verdict and neither reads the other's result. The alternative, the check not read (mutation
-  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d. The
-  // alternative, a written injectivity separating two sides whatever their head's value count
-  // (mutation wholeinj-separated-one-value-dropped, the conjunct wieOneValued removed), is kore.k
-  // before WHOLEINJ3: c4544 answers d.
+  // wholeinj-check-dropped, the List item removed), is kore.k before WHOLEINJ: c4540 answers d.
   syntax WieV   ::= "wieNm"  [symbol(wieNm)]
                   | "wieUnd" [symbol(wieUnd)]
   syntax WieE   ::= wieE(Int, KorePattern, KorePattern)            [symbol(wieE)]     // the sentence's place, a side, the side facing it
@@ -6523,7 +6515,6 @@ module KORE-NATIVE
                   | wieBear(Facts, KorePattern, KorePattern)       [function, total, symbol(wieBear)]
                   | wieBearH(Facts, KorePattern, KorePattern)      [function, total, symbol(wieBearH)]
                   | wieConflict(Facts, KorePattern, KorePattern)   [function, total, symbol(wieConflict)]
-                  | wieOneValued(Set, KorePattern)                 [function, total, symbol(wieOneValued)]   // the one-value Set, a side
                   | wieApartW(Set, KorePattern, KorePattern)       [function, total, symbol(wieApartW)]
                   | wieArgsApart(Set, KorePatterns, KorePatterns)  [function, total, symbol(wieArgsApart)]
   syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
@@ -6581,20 +6572,12 @@ module KORE-NATIVE
     requires I =/=Int J
   rule wiePair(_, _, _) => .Set [owise]   // two sides of one sentence: wieOwn's pair
   // Two sides of two sentences: joined by one term, by two sides separated (written apart, or
-  // conflicting by a written injectivity at written-apart arguments, the injective head one-valued
-  // by its written one-value sentence: wieOneValued), or left open.
+  // conflicting by a written injectivity at written-apart arguments), or left open.
   rule wieJoin(Fa, T1, T2, O1, O2)
     => #if notBool wieBear(Fa, T1, T2) #then .Set
        #else #if O1 ==K O2 #then wieConf(wieConflict(Fa, T1, T2), wieValued(wieFu(Fa), O1))
-       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)
-                                                      andBool wieOneValued(wieFu(Fa), O1)) #then .Set
+       #else #if wieApartW(wieDi(Fa), O1, O2) orBool (wieBear(Fa, O1, O2) andBool wieConflict(Fa, O1, O2)) #then .Set
        #else SetItem(wieUnd) #fi #fi #fi
-  // The head of a side has at most one value at every argument by a written sentence: its one-value
-  // sentence, bare in the one-value Set (a functional{}() symbol's written functional axiom is that
-  // sentence). function{}() would bound it too, but no side read here applies a function symbol
-  // (wieGround's ctorSym), so the Set is the whole test.
-  rule wieOneValued(Fu, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => F in Fu
-  rule wieOneValued(_, _) => false [owise]
   // The two sides of one sentence, joined by it: either side's element is the joined set's.
   rule wieOwn(Fa, X, Y)
     => #if wieBear(Fa, X, Y) #then wieConf(wieConflict(Fa, X, Y), wieValued(wieFu(Fa), X) orBool wieValued(wieFu(Fa), Y)) #else .Set #fi

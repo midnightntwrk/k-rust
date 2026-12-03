@@ -623,8 +623,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
 # WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
 "wholeinj-check-dropped" = ["ml-meaning"]
-# WHOLEINJ3: apart arguments separate a head's values only where its one-value sentence is written.
-"wholeinj-separated-one-value-dropped" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]

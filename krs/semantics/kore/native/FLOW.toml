@@ -680,17 +680,6 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
 
-# WHOLEINJ3 (k-rust-a8's WHOLEINJ review (1)): the check separates two sides k(a) and k(b) by k's
-# written injectivity only where k's one-value sentence is written (wieOneValued). `reaches` by
-# krust 48414cea98 krun of kdwholeinj 1e7dcb2638's kore.k (desk-kc at nice 19), answer.ts --expect.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ3): c4541's text without k's one-value sentence; the text has a model (end.toml's, c4541's) and the end is {d}. The pair c, e (written apart) faces k(a) and k(b), a and b written apart, and the check separates it by k's injectivity only on a written at-most-one-value basis for k, which is not written here, so the pair is left open ((iii)) and the value end becomes the ticket: a value-to-ticket over-strictness (k's one-way sentence keeps k(a) and k(b) apart at every value count, end.toml's argument), no wrong value"
-
 # WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
 # a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
 # naming the general member of an overload family (c113's :21, c and Q; each twin's apart sentence of sumEE
@@ -755,13 +744,6 @@ mutation = "injguard-written-no-confusion-ignored"
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CTOR-NOCONF"
 reason = "survivor, needs killer (WHOLEINJ): its killer was c4512, whose no model the whole-text check (injEqNoModel) now decides before the run reaches k(a), so the head and the mutant both answer nomodel(kk:t836-written-facts-no-denotation) there (the mutant of the whole-text check, wholeinj-check-dropped, answers the site guard's KK-EQ-CTOR-NOCONF at c4512: WHOLEINJ's desk-kc of ab4750190a). Wherever the whole-text check decides a no model it decides it for both; wherever it leaves a pair open, the mutant's value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED, a ticket as the head's is, which no control's end states; where it separates every pair (c4530) the mutant's value is the end. A killer needs a text whose contradiction the whole-text check leaves silent (a written no-confusion beside an equality of a form section 5 does not read, which the run's equation reader takes) while the site guard holds at a reached equation; none is written yet. WHOLEINJ3 (1e7dcb2638's desk-kc): the guard is still reached on a consistent text, c4530 answering KK-EQ-CTOR-NOCONF, whose one source is ctorConfVal at writtenBy(eqHolds); so the guard stays, and c4530 does not kill this mutant (the mutant's {c} is c4530's end)"
-
-[[waiver]]
-check = "mutation"
-mutation = "wholeinj-separated-one-value-dropped"
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "survivor, needs killer (WHOLEINJ3): at c4544 the head answers the waived ticket and the mutant {d}, the end's value, so no kill; the one-way injectivity the check reads keeps k(a) and k(b) apart at every value count, so no text tells the mutant from the head by a value"
 
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
