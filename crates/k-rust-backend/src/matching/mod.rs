@@ -1650,13 +1650,19 @@ fn match_terms_reporting_bindings(
 /// overload family and the rule reads one of that decomposition's open variables, whether every
 /// family so decomposed is closed under meets ([`OverloadedDecomposition::read_family`]): the
 /// bindings are then the only ones only by the production's injectivity at uncovered arguments,
-/// whose row the attempt asks (`rewrite::apply`).
+/// whose row the attempt asks (`rewrite::apply`). And, for a match undecided only at an anywhere
+/// pair, the instances the congruence may relate there ([`AnywhereRelated`]).
 pub(crate) fn match_rule_reporting_instance(
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
     unread: &BTreeSet<Variable>,
-) -> (MatchResult, Option<Name>, Option<bool>) {
+) -> (
+    MatchResult,
+    Option<Name>,
+    Option<bool>,
+    Option<AnywhereRelated>,
+) {
     let (result, _, unforced) = match_terms_reporting_instance(
         MatchMode::Rewrite,
         definition.sort_graph(),
@@ -1672,7 +1678,7 @@ pub(crate) fn match_rule_reporting_instance(
         .instance
         .and_then(|instance| instance.read_head(unread));
     let overloaded = OverloadedDecomposition::read_family(unforced.overloaded.as_ref(), unread);
-    (result, head, overloaded)
+    (result, head, overloaded, unforced.anywhere_related)
 }
 
 /// [`match_rule_in_definition`], with the overloaded decomposition a success rests on
@@ -1828,6 +1834,24 @@ impl OverloadedDecomposition {
 pub(crate) struct Unforced {
     pub(crate) instance: Option<TakenInstance>,
     pub(crate) overloaded: Option<OverloadedDecomposition>,
+    /// For a match undecided only at an anywhere pair, the instances of its pattern side the
+    /// congruence may relate to its subject side ([`AnywhereRelated`]).
+    pub(crate) anywhere_related: Option<AnywhereRelated>,
+}
+
+/// A rewrite match undecided at one pair alone, a free constructor's application against an
+/// anywhere production's in one bounded class of anywhere side roots whose root forms meet
+/// (`head::anywhere_related_forms`), every other pair matched with no reading: the bindings of
+/// the other pairs, the pair's pattern side, and the argument roots of each root form an
+/// instance of it the anywhere equations' congruence relates to the subject side may have. A rule
+/// whose `requires` is false at every instance of these forms does not apply at the subject
+/// under the row's `congruence-apart` (k-rust-a8's ruling Q1, 2026-12-02, restated 2026-12-03;
+/// `rewrite::apply`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AnywhereRelated {
+    pub(crate) substitution: Substitution,
+    pub(crate) pattern: Term,
+    pub(crate) forms: Vec<Vec<crate::term::head::ArgumentRoots>>,
 }
 
 /// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
@@ -1910,10 +1934,12 @@ fn match_terms_reporting_instance(
         matcher
     };
     let original = || vec![(pattern.clone(), subject.clone())];
-    let ((first, overloaded), candidate) = matcher(false).finish_noting_instances(original);
+    let ((first, overloaded), candidate, anywhere_related) =
+        matcher(false).finish_noting_instances(original);
     let first_unforced = || Unforced {
         instance: None,
         overloaded: overloaded.clone(),
+        anywhere_related: anywhere_related.clone(),
     };
     // A pair of applications of one non-free symbol left the problem open. An equation holds
     // at every instance of its left-hand side, and a rule's left-hand side written as `f(X)`
@@ -1935,6 +1961,7 @@ fn match_terms_reporting_instance(
             Unforced {
                 instance,
                 overloaded,
+                anywhere_related: None,
             },
         ),
         _ => (first.0, first.1, first_unforced()),
@@ -2098,6 +2125,9 @@ struct Matcher<'a> {
     /// nothing. Matching goes on past it, and a later refutation that rests on no such pair
     /// wins; otherwise the match is undecided and names the fact ([`MissingFact::Apartness`]).
     unvalued_clash: Option<MissingFact>,
+    /// Every pair held as an unvalued clash, as (pattern, subject): where it is the match's one
+    /// open pair, an anywhere pair's related instances ([`AnywhereRelated`]) are read from it.
+    unvalued_pairs: Vec<(Term, Term)>,
     /// Some pair would refute the problem only through a free constructor's clash with a root
     /// no sentence states apart from it and no reading of kk:t396 reaches
     /// (`head::ConstructorGround::Unstated`): it refutes nothing in any scope and asks nothing.
@@ -2279,6 +2309,7 @@ impl<'a> Matcher<'a> {
             attribute_clash: None,
             default_silent_clash: false,
             unvalued_clash: None,
+            unvalued_pairs: Vec::new(),
             unstated_clash: false,
             anywhere_clash: None,
             constructor_decomposed: None,
@@ -2330,10 +2361,64 @@ impl<'a> Matcher<'a> {
     fn finish_noting_instances(
         mut self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
-    ) -> (Concluded, bool) {
+    ) -> (Concluded, bool, Option<AnywhereRelated>) {
         let result = self.run();
         let candidate = self.instance_candidate;
-        (self.conclude_noting_overloads(result, original), candidate)
+        let related = self.anywhere_related(&result);
+        let concluded = self.conclude_noting_overloads(result, original);
+        let related = related.filter(|_| {
+            matches!(
+                concluded.0.0,
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(_))
+            )
+        });
+        (concluded, candidate, related)
+    }
+
+    /// The instances related to the subject of the match's one open pair ([`AnywhereRelated`]),
+    /// where every other pair is settled and the run took nothing the pair's decision would rest
+    /// on beside the anywhere equations' congruence: a rewrite match, its other pairs matched
+    /// with no reading, no tentative, overloaded or instance decomposition, and every
+    /// free-constructor decomposition above the pair on a written or reading-free ground. `None`
+    /// anywhere else, and where the pair is not an anywhere pair in one bounded class whose
+    /// closure is known (`head::anywhere_related_forms`).
+    fn anywhere_related(&self, result: &Result<(), FailReason>) -> Option<AnywhereRelated> {
+        let [(pattern, subject)] = self.unvalued_pairs.as_slice() else {
+            return None;
+        };
+        let settled = result.is_ok()
+            && self.mode == MatchMode::Rewrite
+            && !self.instance_arm
+            && !self.tentative_arguments
+            && self.overloaded_decomposition.is_none()
+            && self.overload_lifts.is_empty()
+            && self.constructor_decomposed != Some(ConstructorGround::AttributeOnly)
+            && self.undecided.is_none()
+            && self.indeterminate.is_empty()
+            && self.hookless_clash.is_none()
+            && self.float_clash.is_none()
+            && self.attribute_clash.is_none()
+            && !self.default_silent_clash
+            && !self.unstated_clash
+            && self.anywhere_clash.is_none()
+            && self.split_writings.is_none()
+            && !self.hookless_shared
+            && self.constructor_shared.is_empty();
+        if !settled {
+            return None;
+        }
+        let definition = self.definition?;
+        let forms = crate::term::head::anywhere_related_forms(
+            pattern,
+            subject,
+            definition.anywhere_steps(),
+            self.sorts,
+        )?;
+        Some(AnywhereRelated {
+            substitution: self.substitution.clone(),
+            pattern: pattern.clone(),
+            forms,
+        })
     }
 
     /// [`Matcher::finish_reporting_bindings`], with the overloaded decomposition a success rests
@@ -2660,6 +2745,10 @@ impl<'a> Matcher<'a> {
                     self.anywhere_clash.get_or_insert(reason);
                 } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
+                    if let FailReason::DifferentSymbols(clash) = &reason {
+                        self.unvalued_pairs
+                            .push((clash.left().clone(), clash.right().clone()));
+                    }
                 } else {
                     let ground = self.refutation_ground(&reason, overload_row);
                     self.hold_back(reason, ground)?;

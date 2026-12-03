@@ -1933,38 +1933,9 @@ pub(crate) fn anywhere_forms_apart(
     steps: &AnywhereSteps,
     sorts: &crate::matching::SortGraph,
 ) -> bool {
-    fn application(term: &Term) -> Option<(&super::Symbol, &[Term])> {
-        match term.kind() {
-            TermKind::Application {
-                symbol, arguments, ..
-            } => Some((symbol, arguments)),
-            _ => None,
-        }
-    }
-    let (Some(left), Some(right)) = (application(left), application(right)) else {
+    let Some((left, right)) = anywhere_pair_in_one_class(left, right) else {
         return false;
     };
-    let class = |symbol: &super::Symbol| match symbol.attributes.anywhere_roots {
-        super::AnywhereRoots::Class { class, .. } => Some(class),
-        _ => None,
-    };
-    let free = |symbol: &super::Symbol| {
-        symbol.attributes.head_role() == HeadRole::FreeConstructor
-            && symbol.attributes.overload_family.is_none()
-    };
-    let production = |symbol: &super::Symbol| {
-        let attributes = &symbol.attributes;
-        matches!(
-            attributes.anywhere_roots,
-            super::AnywhereRoots::Class { head: true, .. }
-        ) && !attributes.declared_function
-            && !attributes.declared_constructor
-            && attributes.head_role() == HeadRole::EquationHead
-    };
-    let pair = (free(left.0) && production(right.0)) || (free(right.0) && production(left.0));
-    if !pair || class(left.0).is_none() || class(left.0) != class(right.0) {
-        return false;
-    }
     let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
         steps.forms(
             &symbol.name,
@@ -1984,6 +1955,87 @@ pub(crate) fn anywhere_forms_apart(
                     .any(|(left, right)| !left.may_meet(right, sorts))
         })
     })
+}
+
+/// The argument roots of the root forms of `subject` ([`AnywhereSteps::forms`]) that an instance
+/// of `pattern` may have, where the two are the pair [`anywhere_forms_apart`] reads (a free
+/// constructor's application and an anywhere production's, in one bounded class): each form of
+/// the subject's closure whose head is the pattern's and whose arguments' roots meet the
+/// pattern's own ([`ArgumentRoots::may_meet`]). An instance of `pattern` the congruence relates
+/// to `subject` has its own form in the subject's closure (a chain from the subject keeps a form
+/// of each term it reaches there), so an argument the pattern writes as a variable is, at every
+/// such instance, a term of the roots one of these forms gives there. A rule whose `requires`
+/// excludes every such instance does not apply (k-rust-a8's ruling Q1, 2026-12-02, restated
+/// 2026-12-03). `None` where the pair is not one in a bounded class or the closure is unknown.
+pub(crate) fn anywhere_related_forms(
+    pattern: &Term,
+    subject: &Term,
+    steps: &AnywhereSteps,
+    sorts: &crate::matching::SortGraph,
+) -> Option<Vec<Vec<ArgumentRoots>>> {
+    let ((pattern, written), (subject, arguments)) = anywhere_pair_in_one_class(pattern, subject)?;
+    let own: Vec<ArgumentRoots> = written.iter().map(ArgumentRoots::of_term).collect();
+    let forms = steps.forms(
+        &subject.name,
+        arguments.iter().map(ArgumentRoots::of_term).collect(),
+        sorts,
+    )?;
+    Some(
+        forms
+            .into_iter()
+            .filter(|(head, roots)| {
+                *head == pattern.name
+                    && roots.len() == own.len()
+                    && roots
+                        .iter()
+                        .zip(&own)
+                        .all(|(roots, own)| roots.may_meet(own, sorts))
+            })
+            .map(|(_, roots)| roots)
+            .collect(),
+    )
+}
+
+/// One application of a pair, as its symbol and arguments.
+type PairApplication<'a> = (&'a super::Symbol, &'a [Term]);
+
+/// The two applications, in the order given, where one is a free constructor's, the constructor
+/// named by no overload attribute, and the other an `anywhere{}()` production's (neither
+/// `function{}()` nor `constructor{}()`, heading an anywhere equation's left side), both in one
+/// class of anywhere side roots every side bounds: the pairs [`anywhere_forms_apart`] decides
+/// by root forms.
+fn anywhere_pair_in_one_class<'a>(
+    left: &'a Term,
+    right: &'a Term,
+) -> Option<(PairApplication<'a>, PairApplication<'a>)> {
+    fn application(term: &Term) -> Option<PairApplication<'_>> {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => Some((symbol, arguments)),
+            _ => None,
+        }
+    }
+    let (left, right) = (application(left)?, application(right)?);
+    let class = |symbol: &super::Symbol| match symbol.attributes.anywhere_roots {
+        super::AnywhereRoots::Class { class, .. } => Some(class),
+        _ => None,
+    };
+    let free = |symbol: &super::Symbol| {
+        symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && symbol.attributes.overload_family.is_none()
+    };
+    let production = |symbol: &super::Symbol| {
+        let attributes = &symbol.attributes;
+        matches!(
+            attributes.anywhere_roots,
+            super::AnywhereRoots::Class { head: true, .. }
+        ) && !attributes.declared_function
+            && !attributes.declared_constructor
+            && attributes.head_role() == HeadRole::EquationHead
+    };
+    let pair = (free(left.0) && production(right.0)) || (free(right.0) && production(left.0));
+    (pair && class(left.0).is_some() && class(left.0) == class(right.0)).then_some((left, right))
 }
 
 /// Whether two roots that differ are an application of a free constructor named by an overload

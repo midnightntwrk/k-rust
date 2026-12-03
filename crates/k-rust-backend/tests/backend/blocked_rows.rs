@@ -1209,6 +1209,98 @@ const SIMPLE_ARRAY_ACCESS: &str = r#"
   ) [label{}("array-split"), anywhere{}()]
 "#;
 
+/// [`simple_array_access_text`] with SIMPLE's heating of an array access in miniature
+/// (simple.md:1143-1148): the free constructors `lv(Exp)` (SIMPLE's `lvalue`), `loc(Num)` and
+/// `heated(Exp)`, the total function `isval(Exp)`, true at an injection from `SortVal` (SIMPLE's
+/// `isKResult`, true at a value), and the rules `lv(look(N)) => loc(N)` and
+/// `lv(get(E, H)) => heated(E) requires isval(E) = value`, the heating rule of
+/// `context lvalue(HOLE::Exp[_::Exps])` where `value` is `false`.
+fn simple_heating_text(value: &str) -> BackendDefinition {
+    load(&format!(
+        r#"{SIMPLE_ARRAY_ACCESS}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol heated{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol isval{{}}(SortExp{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
+      \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isval-val")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(look{{}}(N:SortNum{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(loc{{}}(N:SortNum{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})),
+          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("{value}"), isval{{}}(E:SortExp{{}}))),
+      \and{{SortExp{{}}}}(heated{{}}(E:SortExp{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
+"#
+    ))
+}
+
+/// k-rust-a8's ruling Q1 (2026-12-02, restated 2026-12-03) on [`simple_heating_text`], from
+/// `lv(look(5))` (SIMPLE's stop at `lvalue(lookup(2))`): where a rule's `requires` excludes every
+/// instance the anywhere equations' congruence relates, the `requires` decides the pair.
+///
+/// `get(E, H)` against `look(5)` is not decided one level below the root classes: `look`'s root
+/// forms are `(look, ..)` and `(get, {inj from Val of arr}, {one})`, which meets `get(E, H)`'s.
+/// So an instance of the heating rule's left side related to the subject has `E` an injection
+/// from `SortVal`, where `isval(E)` is true.
+///
+/// - `requires isval(E) = false` excludes every related instance: the heating rule does not
+///   apply under `congruence-apart` (the closure of the forms is that reading's), so a default
+///   run steps by the lookup rule alone to `loc(5)`, stuck, recording the reading; a strict run
+///   stops at `lv(look(5))`, opening kk:t818's point and taking no reading.
+/// - The contrast, `requires isval(E) = true`, which differs only in the value: the related
+///   instances satisfy it, so nothing decides the heating rule, and the run stops at
+///   `lv(look(5))` in both modes on the unstated apartness of `get` and `look`, taking no reading.
+#[test]
+fn a_requires_false_at_every_related_instance_decides_an_anywhere_pair() {
+    use k_rust_backend::matching::MissingFact;
+    const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
+    let decided = simple_heating_text("false");
+    let start = internal_term(&decided, INITIAL);
+    let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
+    let default = run(&decided, INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == end
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&decided, INITIAL, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(_))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+
+    let contrast = simple_heating_text("true");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&contrast, INITIAL, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == start
+                    && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                        IndeterminateReason::UnstatedFact {
+                            fact: MissingFact::Apartness { head, constructor, .. },
+                            ..
+                        }) if &**head == "get" && &**constructor == "look")
+                    && leaf.readings().is_empty()
+            ),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
 /// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
 /// congruence-apart-one-level, on [`simple_array_access_text`]: `get`'s class of side roots is
 /// `{get, look}`, so `look(X)` against an application of `get` is not decided by the root
