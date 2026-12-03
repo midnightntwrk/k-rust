@@ -1040,8 +1040,9 @@ impl AdaptedLeaf {
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
         // Where the path took several readings that are not decided, of different parameters,
-        // its end is reached under each of them, so the cause names every one of their points,
-        // in the registry's row order; a leaf of one such parameter is written as before.
+        // it took every one of them along the same path to reach its end, so the end needs a
+        // reading of each (a joint stop): the cause names every one of their points, in the
+        // set's listing order; a leaf of one such parameter is written as before.
         let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
             Some(points) => {
                 let (parameter, parameters) = OpenPointNames::of(points).fields();
