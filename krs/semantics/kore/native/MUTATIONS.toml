@@ -1568,11 +1568,11 @@ misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a 
 
 [[mutation]]
 id = "hook-eq-false-at-application-only"
-misunderstanding = "a BOOL hook's own sentence decided false of the hooks' values leaves no model only where the run applies the symbol, so a run that applies none of the sentence's symbols ends as if it held (kore.k before KDEQOFF; against kk:t340-hook-eq-values, settled, form no-model: the text states two values of one application and has no model, a property of the text and not of the symbol applied, k-rust-a8, 2026-11-30). The edit is at hbFalseText's operand of the whole-text checks (kore.k, rule nomodelset-whole-checks; rule t340-hook-eq-false-text's reader). native/controls/c1290-kdeqoff-hook-eq-false-unapplied kills it: not(X) = and(X, X) is false at every X, the run go => c(true) applies neither hook, and the end is nomodel(kk:t340-hook-eq-values); taken, the finals c(true)"
+misunderstanding = "a BOOL hook's own sentence decided false of the hooks' values leaves no model only where the run applies the symbol, so a run that applies none of the sentence's symbols ends as if it held (kore.k before KDEQOFF; against kk:t340-hook-eq-values, settled, form no-model: the text states two values of one application and has no model, a property of the text and not of the symbol applied, k-rust-a8, 2026-11-30). The edit is at hbFalseText's operand of the whole-text checks (kore.k, rule nomodelset-whole-checks; rule t340-hook-eq-false-text's reader). native/controls/c1290-kdeqoff-hook-eq-false-unapplied kills it: not(X) = and(X, X) is false at every X, the run go => c(true) applies neither hook, and the end is nomodel(kk:t340-hook-eq-values); taken, the finals c(true). Re-run once at the List form (WJLIST3, 2026-12-03): the edit on kdwjlist 5f68af2722 as mutant 021ab91580, kcompiled with krust 48414cea98; c1290 answers done(c(true)), a value where the end is nomodel(kk:t340-hook-eq-values): a value kill"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),'''
-  replace = '''wholeJoin(wholeIf(false, hookEqValues()),'''
+  find = '''ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))'''
+  replace = '''ListItem(wholeIf(false, hookEqValues()))'''
 
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
