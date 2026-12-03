@@ -7655,13 +7655,30 @@ module KORE-NATIVE
                | msInhPass(Facts, List, List, Set, Set)        [function, total, symbol(msInhPass)]
                | msAdmAt(Facts, List)                          [function, total, symbol(msAdmAt)]     // facts, U's items at one sort
   syntax List ::= msU(List)                                    [function, total, symbol(msU)]
+                | msUFlat(KorePattern, KorePattern)            [function, total, symbol(msUFlat)]     // the sentence flattened, as written
                 | msUBy(Bool, KorePattern, KorePattern)        [function, total, symbol(msUBy)]
                 | msAt(List, KoreSort)                         [function, total, symbol(msAt)]        // U's items at a sort
                 | msUSorts(List)                               [function, total, symbol(msUSorts)]
                 | msNames(List)                                [function, total, symbol(msNames)]     // declared names, as sorts
                 | msFilter(List, Set)                          [function, total, symbol(msFilter)]    // the candidates in order, R: R in order, each once
   syntax Bool ::= wtMulti(Facts, List, KorePattern)            [function, total, symbol(wtMulti)]     // the facts, the List, the sentence flattened
+                | msWithU(Facts, List, List, KoreSort)         [function, total, symbol(msWithU)]     // .., U, S
                 | msWith(Facts, List, List, List, KoreSort)    [function, total, symbol(msWith)]      // .., U, the candidates, S
+                | msStep(Bool, Int, Facts, List, List, List, Set, List) [function, total, symbol(msStep)]   // the conjuncts so far, the next one's number, .., R, R in order
+                | msCollInBy(Bool, Map, Map, Set, KoreId)      [function, total, symbol(msCollInBy)]  // N's sort a collection sort, attributes, symbols, R, N
+                | msMissedBy(Bool, Map, Map, List, KoreSort)   [function, total, symbol(msMissedBy)]  // T outside R and a hooked collection's sort, .., R in order, T
+                | msCollT(Map, KoreSort)                       [function, total, symbol(msCollT)]
+                | msCountBy(Bool, Facts, List, List, Set, List) [function, total, symbol(msCountBy)]  // the sort's conjunct, .., the sorts left
+                | msCountAdm(Set, Facts, List, Set, KoreSort, KorePatterns) [function, total, symbol(msCountAdm)]   // wtAdm of the sort's sentence, .., the generators' disjuncts
+                | msCountGo(Bool, Facts, List, Set, KoreSort, Set) [function, total, symbol(msCountGo)]   // the sort's cheap conjunct, .., the generators
+                | msNoOtherBy(Bool, Facts, List, Set, KoreSort, KoreSymbolId) [function, total, symbol(msNoOtherBy)]   // D a generator or not into s, .., D
+                | msReadsBy(Bool, Facts, List, List, List)     [function, total, symbol(msReadsBy)]   // the sort's njReadForms, .., the sorts left
+                | msAloneBy(Bool, Facts, Set, List, KorePattern, List, List) [function, total, symbol(msAloneBy)]   // Q in W, .., Q, its attributes, the List left
+                | msAloneNext(Bool, Facts, Set, List, List)    [function, total, symbol(msAloneNext)] // Q bears, .., the List left
+                | msBearsNext(Bool, Facts, List, KorePattern, Bool) [function, total, symbol(msBearsNext)]   // Q bears at T, .., the sorts left, Q, its sort-free conjunct
+                | msBearsAt(Bool, Facts, KoreSort, KorePattern, Bool) [function, total, symbol(msBearsAt)]   // Q at T or at a collection over T, .., T, Q, ..
+                | msWitBy(Bool, Facts, KoreSort, KorePattern)  [function, total, symbol(msWitBy)]     // Q's sort-free conjunct, .., T, Q
+                | msWitGo(Bool, Facts, KoreSort, KorePattern)  [function, total, symbol(msWitGo)]     // Q injects into no sort over T, .., T, Q
                 | msGo(Facts, List, List, List, Set)           [function, total, symbol(msGo)]        // .., R
                 | msDecide(Facts, List, List, List, Set, List) [function, total, symbol(msDecide)]    // .., R, R in order
                 | msCollIn(Map, Map, Set, KoreSort)            [function, total, symbol(msCollIn)]    // a collection sort over R
@@ -7688,7 +7705,7 @@ module KORE-NATIVE
                 | msH2By(Bool, Facts, List, KoreSymbolId)      [function, total, symbol(msH2By)]      // string2json at s, facts, the List, D
                 | msReads(Facts, List, List, List)             [function, total, symbol(msReads)]     // facts, the List, U, R in order
                 | msAlone(Facts, Set, List, List)              [function, total, symbol(msAlone)]     // facts, U's sentences as written, R in order, the List to visit
-                | msBears(Facts, List, KorePattern, List)      [function, total, symbol(msBears)]     // facts, R in order, the sentence, its attributes
+                | msBears(Facts, List, KorePattern, Bool)      [function, total, symbol(msBears)]     // facts, R in order to visit, the sentence, its sort-free conjunct (ctorEqAx andBool njFormOk)
   syntax MaybeSort ::= msItemOf(Map, Map, KoreSort)            [function, total, symbol(msItemOf)]    // a LIST.List sort's element argument sort
                      | msItemBy(Map, ElemOf)                   [function, total, symbol(msItemBy)]
                      | msItemOne(List)                         [function, total, symbol(msItemOne)]
@@ -7696,23 +7713,48 @@ module KORE-NATIVE
   rule wtMultiOr(false, Ts:Set) => Ts
   rule wtMultiAfter(.Set, _, _, _) => .Set
   rule wtMultiAfter(Ts:Set, Fa:Facts, All:List, Pf:KorePattern) => wtMultiOr(wtMulti(Fa, All, Pf), Ts) [owise]
+  // Guard first and computed once (MULTICOST, cost only; WTCOST's argument at wtCountOk: andBool and
+  // orBool take both arguments evaluated, so G andBool X is false at G false and G orBool X true at G
+  // true for any X, and every function here is total, so evaluating X or not changes no value).
+  // wtMulti is read where the single-sort check failed, and on the JSON texts that read it (c4173,
+  // c1321, c4170) it holds at every sentence it is read for (three each; at c4173 JSON's, JSONs's
+  // and JSONKey's, measured at bdd82e0e17), so no test ahead of R can skip it there; the savings are inside. msU(All), written
+  // twice, is computed once (msWithU), as is wtFlat(P) in msU (msUFlat): a total function of the same
+  // arguments has one value.
   rule wtMulti(facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( _:KorePatterns ))
-    => msWith(facts(Fu, Di, In, At, Sy), All, msU(All), msUSorts(msU(All)) msNames(attrIds(At)), S)
+    => msWithU(facts(Fu, Di, In, At, Sy), All, msU(All), S)
   rule wtMulti(_, _, _) => false [owise]
+  rule msWithU(facts(Fu, Di, In, At, Sy), All:List, U:List, S:KoreSort) => msWith(facts(Fu, Di, In, At, Sy), All, U, msUSorts(U) msNames(attrIds(At)), S)
+  rule msWithU(_, _, _, _) => false [owise]
   rule msWith(facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, S:KoreSort) => msGo(facts(Fu, Di, In, At, Sy), All, U, Cs, msR(At, Sy, U, Cs, SetItem(S)))
   rule msWith(_, _, _, _, _) => false [owise]
   rule msGo(Fa:Facts, All:List, U:List, Cs:List, Rs:Set) => msDecide(Fa, All, U, Cs, Rs, msFilter(Cs, Rs))
-  rule [multisort-decide]: msDecide(facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, Rs:Set, Rl:List)
-    => size(Rl) ==Int size(Rs) andBool msShape(At, U, Rl) andBool notBool msMissed(At, Sy, Cs, Rs, Rl)
-       andBool size(msInh(facts(Fu, Di, In, At, Sy), U, Rl, Rs, .Set)) ==Int size(Rs)
-       andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, Rl)
-       andBool msReads(facts(Fu, Di, In, At, Sy), All, U, Rl)
-       andBool msAlone(facts(Fu, Di, In, At, Sy), msWritten(U, Rs), Rl, All)
-  rule msDecide(_, _, _, _, _, _) => false [owise]
+  // The decision is the conjunction of seven total Bools: size(Rl) ==Int size(Rs), msShape,
+  // notBool msMissed, the inhabitation fixpoint covering R, msCount, msAlone, msReads. msStep reads
+  // them one at a time, cheapest first, and stops at the first false: at a false conjunct the
+  // conjunction is false whatever the rest give, at true it is the rest's conjunction. msAlone is
+  // read before msReads (written after it before MULTICOST): conjunction of Bools commutes, and both
+  // are total, so the order changes no value.
+  rule [multisort-decide]: msDecide(Fa:Facts, All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(size(Rl) ==Int size(Rs), 1, Fa, All, U, Cs, Rs, Rl)
+  rule msStep(false, _, _, _, _, _, _, _) => false
+  rule msStep(true, 1, facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(msShape(At, U, Rl), 2, facts(Fu, Di, In, At, Sy), All, U, Cs, Rs, Rl)
+  rule msStep(true, 2, facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(notBool msMissed(At, Sy, Cs, Rs, Rl), 3, facts(Fu, Di, In, At, Sy), All, U, Cs, Rs, Rl)
+  rule msStep(true, 3, Fa:Facts, All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(size(msInh(Fa, U, Rl, Rs, .Set)) ==Int size(Rs), 4, Fa, All, U, Cs, Rs, Rl)
+  rule msStep(true, 4, Fa:Facts, All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(msCount(Fa, All, U, Rs, Rl), 5, Fa, All, U, Cs, Rs, Rl)
+  rule msStep(true, 5, Fa:Facts, All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => msStep(msAlone(Fa, msWritten(U, Rs), Rl, All), 6, Fa, All, U, Cs, Rs, Rl)
+  rule msStep(true, 6, Fa:Facts, All:List, U:List, _, _, Rl:List) => msReads(Fa, All, U, Rl)
+  rule msStep(_, _, _, _, _, _, _, _) => false [owise]
   // U, in the List's order
   rule msU(.List) => .List
-  rule msU(ListItem(stated(_, P:KorePattern, _)) L) => msUBy(njAt(wtFlat(P)), wtFlat(P), P) msU(L)
+  rule msU(ListItem(stated(_, P:KorePattern, _)) L) => msUFlat(wtFlat(P), P) msU(L)
   rule msU(ListItem(_) L) => msU(L) [owise]
+  rule msUFlat(Pf:KorePattern, P:KorePattern) => msUBy(njAt(Pf), Pf, P)
   rule msUBy(true, \or { S:KoreSort } ( Ds:KorePatterns ), P:KorePattern) => ListItem(msNj(S, \or { S } ( Ds ), P))
   rule msUBy(_, _, _) => .List [owise]
   rule msAt(.List, _) => .List
@@ -7751,10 +7793,13 @@ module KORE-NATIVE
   rule [multisort-r-collection]: msAddColl(At, Sy, ListItem(T:KoreSort) L, Rs:Set) => msIf(msCollIn(At, Sy, Rs, T), T) |Set msAddColl(At, Sy, L, Rs)
   rule msAddColl(At, Sy, ListItem(_) L, Rs:Set) => msAddColl(At, Sy, L, Rs) [owise]
   rule msAddColl(_, _, .List, _) => .Set
+  // the element's argument sorts are read only past msCollSort (MULTICOST; G andBool X, as above)
   rule msCollIn(At, Sy, Rs:Set, `kore'Sort'App`(N:KoreId, .KoreSorts))
-    => msCollSort(At, `kore'Sort'App`(N, .KoreSorts)) andBool intersectSet(msElemArgs(Sy, elemOf({At:Map [ N ]}:>List, noElem)), Rs) =/=K .Set
+    => msCollInBy(msCollSort(At, `kore'Sort'App`(N, .KoreSorts)), At, Sy, Rs, N)
     requires N in_keys(At)
   rule msCollIn(_, _, _, _) => false [owise]
+  rule msCollInBy(false, _, _, _, _) => false
+  rule msCollInBy(true, At, Sy, Rs:Set, N:KoreId) => intersectSet(msElemArgs(Sy, elemOf({At:Map [ N ]}:>List, noElem)), Rs) =/=K .Set
   syntax Set ::= msElemArgs(Map, ElemOf) [function, total, symbol(msElemArgs)]   // the element symbol's argument sorts
   rule msElemArgs(Sy, elemIs(E:KoreSymbolId)) => msSetOf(njDeclArgs({Sy:Map [ E ]}:>SymDecl)) requires E in_keys(Sy)
   rule msElemArgs(_, _) => .Set [owise]
@@ -7769,8 +7814,16 @@ module KORE-NATIVE
   rule msShape(_, _, ListItem(_) _) => false [owise]
   // a sort counted over R (njCollOver) that did not join R
   rule msMissed(_, _, .List, _, _) => false
-  rule msMissed(At, Sy, ListItem(T:KoreSort) L, Rs:Set, Rl:List) => (notBool T in Rs andBool msOverAny(At, Sy, Rl, T)) orBool msMissed(At, Sy, L, Rs, Rl)
+  // msOverAny is read only for a T outside R whose sort is a hooked collection's (msCollT, MULTICOST):
+  // njCollOver(At, Sy, S, T) is false for every S unless T is N{} with N in_keys(At) and
+  // njCollHooked(At, N) (its first rule's condition; its other rule gives false), so at msCollT false
+  // msOverAny, a disjunction of njCollOver, is false, and so is the conjunct (G andBool X, as above).
+  rule msMissed(At, Sy, ListItem(T:KoreSort) L, Rs:Set, Rl:List) => msMissedBy(notBool T in Rs andBool msCollT(At, T), At, Sy, Rl, T) orBool msMissed(At, Sy, L, Rs, Rl)
   rule msMissed(At, Sy, ListItem(_) L, Rs:Set, Rl:List) => msMissed(At, Sy, L, Rs, Rl) [owise]
+  rule msMissedBy(false, _, _, _, _) => false
+  rule msMissedBy(true, At, Sy, Rl:List, T:KoreSort) => msOverAny(At, Sy, Rl, T)
+  rule msCollT(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollHooked(At, N) requires N in_keys(At)
+  rule msCollT(_, _) => false [owise]
   rule msOverAny(_, _, .List, _) => false
   rule msOverAny(At, Sy, ListItem(S:KoreSort) L, T:KoreSort) => njCollOver(At, Sy, S, T) orBool msOverAny(At, Sy, L, T)
   rule msOverAny(At, Sy, ListItem(_) L, T:KoreSort) => msOverAny(At, Sy, L, T) [owise]
@@ -7800,25 +7853,40 @@ module KORE-NATIVE
   rule [multisort-inhabited]: msArgInh(Rs:Set, I:Set, T:KoreSort) => (sortVarsOf(T) ==K .Set andBool notBool T in Rs) orBool T in I
   // no over-count at any sort of R
   rule msCount(_, _, _, _, .List) => true
+  // MULTICOST (G andBool X and G orBool X, as above): the walk stops at the first sort whose conjunct
+  // is false (msCountBy); at a plain sort wtAdm, written twice, is computed once (msCountAdm) and the
+  // walk over the keys runs only past the sort's cheap conjunct (msCountGo); per key D the four rows
+  // are read only where D is no generator and its result is s (msNoOtherBy), as wtNoOtherBy does.
   rule msCount(facts(Fu, Di, In, At, Sy), All:List, U:List, Rs:Set, ListItem(T:KoreSort) L)
-    => notBool sortHasBelow(T) in Fu andBool msCollSyms(At, Sy, All, Rs, T, symIds(At)) andBool notBool msCellArg(At, Sy, T, symIds(At))
-       andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, L)
+    => msCountBy(notBool sortHasBelow(T) in Fu andBool msCollSyms(At, Sy, All, Rs, T, symIds(At)) andBool notBool msCellArg(At, Sy, T, symIds(At)),
+                 facts(Fu, Di, In, At, Sy), All, U, Rs, L)
     requires msCollSort(At, T)
   rule msCount(facts(Fu, Di, In, At, Sy), All:List, U:List, Rs:Set, ListItem(T:KoreSort) L)
-    => msCountAt(facts(Fu, Di, In, At, Sy), All, Rs, T, msAt(U, T)) andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, L)
+    => msCountBy(msCountAt(facts(Fu, Di, In, At, Sy), All, Rs, T, msAt(U, T)), facts(Fu, Di, In, At, Sy), All, U, Rs, L)
     requires notBool msCollSort(At, T)
   rule msCount(_, _, _, _, _) => false [owise]
+  rule msCountBy(false, _, _, _, _, _) => false
+  rule msCountBy(true, Fa:Facts, All:List, U:List, Rs:Set, L:List) => msCount(Fa, All, U, Rs, L)
   rule msCountAt(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, ListItem(msNj(_, \or { S:KoreSort } ( Ds:KorePatterns ), _)))
-    => (notBool sortHasBelow(T) in Fu orBool admSort(T) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
-       andBool msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At))
+    => msCountAdm(wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), facts(Fu, Di, In, At, Sy), All, Rs, T, Ds)
   rule msCountAt(_, _, _, _, _) => false [owise]
+  rule msCountAdm(A:Set, facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Ds:KorePatterns)
+    => msCountGo(notBool sortHasBelow(T) in Fu orBool admSort(T) in A, facts(Fu, Di, In, At, Sy), All, Rs, T, njGens(Ds) |Set A)
+  rule msCountAdm(_, _, _, _, _, _) => false [owise]
+  rule msCountGo(false, _, _, _, _, _) => false
+  rule msCountGo(true, facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Gs:Set) => msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, Gs, symIds(At))
+  rule msCountGo(_, _, _, _, _, _) => false [owise]
   rule msNoOther(_, _, _, _, _, .List) => true
   rule [multisort-count]: msNoOther(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
-    => (D in Gs orBool notBool (cycResIs(Sy, D, T) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
-        orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All)
-        orBool msH1Item(At, Sy, All, Rs, T, D) orBool msH2(facts(Fu, Di, In, At, Sy), All, T, D))
+    => msNoOtherBy(D in Gs orBool notBool (cycResIs(Sy, D, T) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))),
+                   facts(Fu, Di, In, At, Sy), All, Rs, T, D)
        andBool msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, Gs, L)
     requires D in_keys(Sy)
+  rule msNoOtherBy(true, _, _, _, _, _) => true
+  rule msNoOtherBy(false, facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, D:KoreSymbolId)
+    => wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All)
+       orBool msH1Item(At, Sy, All, Rs, T, D) orBool msH2(facts(Fu, Di, In, At, Sy), All, T, D)
+  rule msNoOtherBy(_, _, _, _, _, _) => false [owise]
   rule msNoOther(Fa:Facts, All:List, Rs:Set, T:KoreSort, Gs:Set, ListItem(_) L) => msNoOther(Fa, All, Rs, T, Gs, L) [owise]
   // at a collection sort L of R: its own unit, element and concat, or an H1 row into L
   rule msCollSyms(_, _, _, _, _, .List) => true
@@ -7891,9 +7959,12 @@ module KORE-NATIVE
   // the read sentences at each sort of R, of covered forms (njReadForms, with that sort's own admitted
   // injections; none at a collection sort)
   rule msReads(_, _, _, .List) => true
+  // (the walk stops at the first sort whose njReadForms is false, msReadsBy; MULTICOST, as above)
   rule msReads(facts(Fu, Di, In, At, Sy), All:List, U:List, ListItem(T:KoreSort) L)
-    => njReadForms(Fu, At, Sy, T, msAdmAt(facts(Fu, Di, In, At, Sy), msAt(U, T)), All) andBool msReads(facts(Fu, Di, In, At, Sy), All, U, L)
+    => msReadsBy(njReadForms(Fu, At, Sy, T, msAdmAt(facts(Fu, Di, In, At, Sy), msAt(U, T)), All), facts(Fu, Di, In, At, Sy), All, U, L)
   rule msReads(_, _, _, _) => false [owise]
+  rule msReadsBy(false, _, _, _, _) => false
+  rule msReadsBy(true, Fa:Facts, All:List, U:List, L:List) => msReads(Fa, All, U, L)
   rule msAdmAt(Fa:Facts, ListItem(msNj(_, Pf:KorePattern, _))) => wtAdm(Fa, Pf)
   rule msAdmAt(_, _) => .Set [owise]
   // no other unread sentence at a sort of R or at a collection over one, but U's at a sort of R and a read
@@ -7909,16 +7980,41 @@ module KORE-NATIVE
   // sort's 2s); or a construct the classifier does not know, 0 at every sort. The sentence is at that T
   // (njAtS takes every sort written in it), so njWit classes it there; a one-value witness that is not
   // 2 jointly is so at the T of its own sort.
+  // Guard first (MULTICOST, cost only; G andBool X and G orBool X, as above). The test of one sentence
+  // Q is (Q in W orBool notBool B) andBool (the rest of the List), B the disjunction over T in R of
+  // G(T) andBool notBool (C andBool I(T) andBool J(T) andBool N(T)), G(T) = njAtS orBool njCollAt at
+  // T, C = ctorEqAx andBool njFormOk (no T in it), I(T) = notBool njInjInto, J(T) = notBool njCollInj,
+  // N(T) = njWit; every operand total. Read so: B only where Q is not in W (U's own sentences at R
+  // are exempt; on the JSON texts they are most of the stated items met); the walk stops at the first Q that bears
+  // (msAloneNext), the conjunction then false; C once per Q, not once per T (msBears' last argument);
+  // per T, I and J only past G and C, N only past I and J (msBearsAt, msWitBy, msWitGo); and B stops at
+  // the first T where Q bears (msBearsNext), the disjunction then true. Conjunction is associative,
+  // so C andBool (I andBool J andBool N) is the written conjunction.
   rule msAlone(_, _, _, .List) => true
   rule [multisort-alone]: msAlone(Fa:Facts, W:Set, Rl:List, ListItem(stated(_, Q:KorePattern, As:List)) L)
-    => (Q in W orBool notBool msBears(Fa, Rl, Q, As)) andBool msAlone(Fa, W, Rl, L)
+    => msAloneBy(Q in W, Fa, W, Rl, Q, As, L)
   rule msAlone(Fa:Facts, W:Set, Rl:List, ListItem(_) L) => msAlone(Fa, W, Rl, L) [owise]
+  rule msAloneBy(true, Fa:Facts, W:Set, Rl:List, _, _, L:List) => msAlone(Fa, W, Rl, L)
+  rule msAloneBy(false, facts(Fu, Di, In, At, Sy), W:Set, Rl:List, Q:KorePattern, As:List, L:List)
+    => msAloneNext(msBears(facts(Fu, Di, In, At, Sy), Rl, Q, ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q)), facts(Fu, Di, In, At, Sy), W, Rl, L)
+  rule msAloneBy(false, Fa:Facts, W:Set, Rl:List, _, _, L:List) => msAlone(Fa, W, Rl, L) [owise]   // msBears is false off facts(..)
+  rule msAloneNext(true, _, _, _, _) => false
+  rule msAloneNext(false, Fa:Facts, W:Set, Rl:List, L:List) => msAlone(Fa, W, Rl, L)
   rule msBears(_, .List, _, _) => false
-  rule msBears(facts(Fu, Di, In, At, Sy), ListItem(T:KoreSort) L, Q:KorePattern, As:List)
-    => ((njAtS(Sy, T, Q) orBool njCollAt(At, Sy, T, Q))
-        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q) andBool njWit(At, Sy, T, Q)))
-       orBool msBears(facts(Fu, Di, In, At, Sy), L, Q, As)
+  rule msBears(facts(Fu, Di, In, At, Sy), ListItem(T:KoreSort) L, Q:KorePattern, C:Bool)
+    => msBearsNext(msBearsAt(njAtS(Sy, T, Q) orBool njCollAt(At, Sy, T, Q), facts(Fu, Di, In, At, Sy), T, Q, C), facts(Fu, Di, In, At, Sy), L, Q, C)
   rule msBears(_, _, _, _) => false [owise]
+  rule msBearsNext(true, _, _, _, _) => true
+  rule msBearsNext(false, Fa:Facts, L:List, Q:KorePattern, C:Bool) => msBears(Fa, L, Q, C)
+  rule msBearsAt(false, _, _, _, _) => false
+  rule msBearsAt(true, Fa:Facts, T:KoreSort, Q:KorePattern, C:Bool) => notBool msWitBy(C, Fa, T, Q)
+  rule msWitBy(false, _, _, _) => false
+  rule msWitBy(true, facts(Fu, Di, In, At, Sy), T:KoreSort, Q:KorePattern)
+    => msWitGo(notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q), facts(Fu, Di, In, At, Sy), T, Q)
+  rule msWitBy(_, _, _, _) => false [owise]
+  rule msWitGo(false, _, _, _) => false
+  rule msWitGo(true, facts(_, _, _, At, Sy), T:KoreSort, Q:KorePattern) => njWit(At, Sy, T, Q)
+  rule msWitGo(_, _, _, _) => false [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
@@ -17397,7 +17493,7 @@ module KORE-NATIVE
   // h2Rest); no-value (t202-no-value-taken: no value at |A| = 1 too).
   syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
   // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
-  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
+  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1 andBool B <=Int 0
   // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
   rule [t202-pow-negative-no-value]: powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1
   //
@@ -17898,13 +17994,14 @@ module KORE-NATIVE
                 | mintSignedNeg(Int, Int, Int) [function, total, symbol(mintSignedNeg)]   // the width, the two unsigned readings
   rule isMintDiv(H) => H ==String "MINT.udiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
   rule isMintSDiv(H) => H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
-  rule mintSignedNeg(N, X, Y) => 2 *Int X >=Int 2 ^Int N orBool 2 *Int Y >=Int 2 ^Int N
+  rule mintSignedNeg(N, X, Y) => 2 *Int X >=Int 2 ^Int N orBool 2 *Int Y >=Int 2 ^Int N requires N >=Int 0
   syntax Int ::= mintSigned(Int, Int) [function, total, symbol(mintSigned)]   // the width, the unsigned reading: the signed reading
   rule mintSigned(N, U) => U requires 2 *Int U <Int 2 ^Int N
   rule mintSigned(N, U) => U -Int 2 ^Int N requires 2 *Int U >=Int 2 ^Int N
   syntax HVal ::= mintSDivNeg(String, Int, Int, Int) [function, total, symbol(mintSDivNeg)]   // the hook, the width, the two signed readings
-  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0
-  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A %Int B) modInt (2 ^Int N)) requires H ==String "MINT.srem" andBool B =/=Int 0
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A /Int B) modInt (2 ^Int N)) requires H ==String "MINT.sdiv" andBool B =/=Int 0 andBool N >=Int 0
+  rule mintSDivNeg(H, N, A, B) => hMInt(N, (A %Int B) modInt (2 ^Int N)) requires H ==String "MINT.srem" andBool B =/=Int 0 andBool N >=Int 0
+  // A negative width names no machine integer, so no value is built there (hNone, below).
   rule mintSDivNeg(_, _, _, _) => hNone [owise]
 
   // The instances: Int2MInt at each width kore.k writes as a sort (the bridge, above), and each
@@ -21277,7 +21374,7 @@ module KORE-NATIVE
   syntax HVal ::= bLenMInt(Int, Int, Bytes)     [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
                 | bLenBand(LenBand, Int, Bytes) [function, total, symbol(bLenBand)]   // the band, the width, the Bytes
                 | bLenCall(Int, Bytes)          [function, total, symbol(bLenCall)]   // the width, the Bytes
-  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi
+  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi requires W >=Int 1
   rule bLenMInt(W, N, B) => bLenBand(lenBand(W, N), W, B)
   rule bLenBand(lbLow, W, B) => bLenCall(W, B)
   rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)
@@ -26650,6 +26747,7 @@ module KORE-NATIVE
   rule fE2At(false, F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M)
   rule fDatText(F, N, M) => fOdd(fSigOf(F, maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M),
                                  maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+    requires M >=Int 1
   // fSigOf(F, U, N, M): the integer F * 2^-U, below 2^N, of a datum F >= 0 of (N, M) whose least bit
   // is at U or above, by Float2Int of an exact scaling. Where N > emax that integer may lie past the
   // format's range (1.5p20x4's significand 3 * 2^19 above p20x4's largest value), so F is read in
@@ -26672,7 +26770,7 @@ module KORE-NATIVE
                   | fPad(String, Int)         [function, total, symbol(fPad)]
   rule fDecText(I, J) => Int2String(I *Int (2 ^Int J)) +String ".0" requires J >=Int 0
   rule fDecText(I, J) => fFrac(I *Int (5 ^Int (0 -Int J)), 0 -Int J) requires J <Int 0
-  rule fFrac(V, K) => Int2String(V /Int (10 ^Int K)) +String "." +String fPad(Int2String(V %Int (10 ^Int K)), K)
+  rule fFrac(V, K) => Int2String(V /Int (10 ^Int K)) +String "." +String fPad(Int2String(V %Int (10 ^Int K)), K) requires K >=Int 0
   rule fPad(S, K) => fPad("0" +String S, K) requires lengthString(S) <Int K
   rule fPad(S, K) => S requires lengthString(S) >=Int K
 
@@ -26820,7 +26918,7 @@ module KORE-NATIVE
   // t802-decided-no-value-unnamed; alternative t442-decided-no-value-unsorted-taken, hNoValue).
   rule fMaxAt(fldNone, _, _) => hNoValueDecided
   rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
-  rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E))
+  rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E)) requires P >Int 0 andBool E >Int 0
   // Where the largest finite value is 0 (p1x1, kk:t525-float-bounds-no-positive-datum (5)), the text
   // states the value and names no datum: both zeros meet it, and maxValueFloat, a function, is one of
   // them. That is the unnamed application itself (hUnnamed), never the host's zero, which floatDv
@@ -26860,8 +26958,8 @@ module KORE-NATIVE
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
   rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0
   rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
-  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
-  rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact
+  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E)) requires P >Int 0 andBool E >Int 0
+  rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact andBool P >Int 0 andBool E >Int 0
   // minValueFloat at a format the host computes: "the smallest positive finite value expressible" in
   // it (1603-1604), which binary32's and binary64's IEEE representation states (1488-1490,
   // kk:t140-float-ieee-references (1), (7)), a positive value, so one datum: the host's. At p1x1, where
@@ -26880,7 +26978,7 @@ module KORE-NATIVE
                 | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
   rule fMinAt(fldNone, _, _) => hNoValueDecided
   rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
-  rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
+  rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E)) requires P >Int 0 andBool E >Int 0 andBool notBool (P ==Int 1 andBool E ==Int 1)
   rule fMinTk(false, T) => hTicket(T)
   // A registry row's decided no value: hNoValueDecided (H2NONE2; rule t802-decided-no-value-unnamed;
   // alternative t525-min-decided-no-value-unsorted-taken, hNoValue).
@@ -26938,10 +27036,10 @@ module KORE-NATIVE
   // --Float of the positive one, as t290-written-sign builds a literal's (fZeroLit). Dispatched by Bool.
   syntax HVal ::= fZeroOf(Bool, Int, Int) [function, total, symbol(fZeroOf)]   // negative, N, M
   rule fZeroOf(false, N, M) => hPosZero(N, M)
-  rule fZeroOf(true, N, M) => hFloat(--Float Int2Float(0, N, M))
-  rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E)
-  rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E))
-  rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))
+  rule fZeroOf(true, N, M) => hFloat(--Float Int2Float(0, N, M)) requires N >Int 0 andBool M >Int 0
+  rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E) requires P >Int 0 andBool E >Int 0
+  rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E)) requires P >Int 0 andBool E >Int 0
+  rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E)) requires P >Int 0 andBool E >Int 0
 
   // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
@@ -27323,7 +27421,7 @@ module KORE-NATIVE
   // value is emin = 2 - 2^(M-1), the least normal exponent, -1022 at binary64 and -126 at binary32
   // (rule t825-exponent-subnormal-emin), at every format. Alternatives: field, 0
   // (t825-field-taken), and exponent-leading-bit, floor(log2 |F|) (t825-exponent-leading-bit-taken).
-  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))
+  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1)) requires M >=Int 1
   // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
   // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
   // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
@@ -27463,6 +27561,7 @@ module KORE-NATIVE
   rule fFmtEOut(M, X, P, Up)
     => Int2String(M /Int (10 ^Int P)) +String "." +String fPad(Int2String(M %Int (10 ^Int P)), P)
        +String #if Up #then "E" #else "e" #fi +String #if X <Int 0 #then "-" #else "+" #fi +String fFmtExpDigits(absInt(X))
+    requires P >=Int 0
   rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)
   // At a NaN literal and a format of one conversion, %R and its letter with no flag, width,
   // precision or rounding letter (CLOSE3): kk:t472-floatformat-mpfr-precision (4)(d), settled for
@@ -27529,7 +27628,9 @@ module KORE-NATIVE
   rule encodeH(_, hF2s(_)) => evHookUnnamed
   rule isUnnHVal(hZeroAny(_, _)) => true
   rule isUnnHVal(hF2s(_)) => true
-  rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)
+  // At a field of 0 or less no format, so no zero of it, is named (kk:t442's no format), and the
+  // comparison reads no argument there (hNoRead, the owise rule).
+  rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H) andBool N >Int 0 andBool M >Int 0
   //   A NaN of the format whose datum is unnamed (hNaNAny(N, M); KDFOLLOWB): a result the text states
   // to be a NaN of the format N, M and names no datum of (t143's decided abs-nan and the zero-divisor
   // pick nan-and-negative-zero), written and read as one element as hZeroAny is. The comparisons'
@@ -28081,7 +28182,7 @@ module KORE-NATIVE
   rule fOddQ(I, U) => fq(I, 1, U) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fPowEq(fq(I, _, U), fq(J, _, V), N, P) => fPowSel(I ==Int 1, N <=Int P, I, U, J, V, N)
   rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
-  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
+  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V requires N >=Int 0
   rule fPowSel(false, false, _, _, _, _, _) => false
   // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226). Main's krust, the host,
   // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside
