@@ -1,0 +1,37 @@
+[]
+module C4862-KUNDECH-MAP-LOOKUP-UPDATE-REMOVE-INKEYS-SIZE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain and B Bool's by their sort hooks; M is Map's domain by its sort hook, its element
+  // bind at (KItem, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortB{}, SortKItem{}, SortKItem{}, SortM{}, SortN{}, SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty, ink, lod, rem, sz and upd are MAP.concat, MAP.element, MAP.unit, MAP.in_keys,
+  // MAP.lookupOrDefault, MAP.remove, MAP.size and MAP.update by their hooks, total as K's text declares
+  // them; their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblink{}(SortKItem{}, SortM{}) : SortB{} [function{}(), functional{}(), hook{}("MAP.in_keys"), total{}()]
+  hooked-symbol Lbllod{}(SortM{}, SortKItem{}, SortKItem{}) : SortKItem{} [function{}(), functional{}(), hook{}("MAP.lookupOrDefault"), total{}()]
+  hooked-symbol Lblrem{}(SortM{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.remove"), total{}()]
+  hooked-symbol Lblsz{}(SortM{}) : SortN{} [function{}(), functional{}(), hook{}("MAP.size"), total{}()]
+  hooked-symbol Lblupd{}(SortM{}, SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.update"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortB{}, K1:SortKItem{}, K2:SortKItem{}, K3:SortM{}, K4:SortN{}, K5:SortM{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortB{}, X1:SortKItem{}, X2:SortKItem{}, X3:SortM{}, X4:SortN{}, X5:SortM{}), Lblr{}(Y0:SortB{}, Y1:SortKItem{}, Y2:SortKItem{}, Y3:SortM{}, Y4:SortN{}, Y5:SortM{})), Lblr{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortKItem{}}(X1:SortKItem{}, Y1:SortKItem{}), \and{SortKItem{}}(X2:SortKItem{}, Y2:SortKItem{}), \and{SortM{}}(X3:SortM{}, Y3:SortM{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortM{}}(X5:SortM{}, Y5:SortM{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblink{}(K0:SortKItem{}, K1:SortM{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbllod{}(K0:SortM{}, K1:SortKItem{}, K2:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblrem{}(K0:SortM{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblsz{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblupd{}(K0:SortM{}, K1:SortKItem{}, K2:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortKItem{}, \exists{SortS{}}(X2:SortKItem{}, \exists{SortS{}}(X3:SortM{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortM{}, Lblr{}(X0:SortB{}, X1:SortKItem{}, X2:SortKItem{}, X3:SortM{}, X4:SortN{}, X5:SortM{}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

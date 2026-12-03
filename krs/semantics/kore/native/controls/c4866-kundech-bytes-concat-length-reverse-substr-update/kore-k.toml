@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4866-kundech-bytes-concat-length-reverse-substr-update.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as kompileShape writes it (the marks of r, its one-value, injectivity and no-junk
+#   axioms, and the one-value axiom of each total function); the derivation below uses only the
+#   hand-written declarations, which the shaped text keeps.
+#   Lane KUNDEC-H: BYTES.concat, length, reverse, substr and update applied once each in the start to Bytes
+#   values built by Int2Bytes, with no rewrite axiom, so that the run is small and the end is not c300's (a rule-written
+#   constructor, open on its count).
+#   The text: B declared with hook{}("BYTES.Bytes") and N with hook{}("INT.Int"); a plain sort E with the
+#   constants LE and BE, declared with symbol'Kywd'{}("littleEndianBytes") and ("bigEndianBytes"), the
+#   attributes K's text gives them (domains.md:2043-2044), each id the one kompile writes for that
+#   constant (LbllittleEndianBytes, LblbigEndianBytes), so the id and the attribute name one constant, as
+#   at c300; i2b at (N, N, E) : B (BYTES.int2bytes), cat at (B, B) : B (BYTES.concat), len at (B) : N
+#   (BYTES.length) and rev at (B) : B (BYTES.reverse), function and total, and sub at (B, N, N) : B
+#   (BYTES.substr) and upd at (B, N, N) : B (BYTES.update), function and not total, as K's text declares
+#   them; so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. r is a constructor. No sort or
+#   symbol name is read.
+#   The operands. A Bytes value is a finite sequence of bytes, 0 to 255 (kk:t405-hook-attribute [ruling]
+#   D). Each operand is built by Int2Bytes at BE, the given number of low-order bytes of the integer, most
+#   significant first (kk:t180-int2bytes-length (2)), since kore.k reads no \dv of a Bytes sort written in
+#   a text (gap G10): write "ab" for i2b(2, 24930, BE) = [0x61, 0x62] (24930 = 0x6162), "c" for
+#   i2b(1, 99, BE) = [0x63], "abc" for i2b(3, 6382179, BE) = [0x61, 0x62, 0x63] (6382179 = 0x616263) and
+#   "abcd" for i2b(4, 1633837924, BE) = [0x61, 0x62, 0x63, 0x64] (1633837924 = 0x61626364).
+#   The start is r(cat("ab", "c"), len("abc"), rev("abc"), sub("abcd", 1, 3), upd("ab", 0, 99)).
+#   The values.
+#   - cat("ab", "c") is the sequence of the first's bytes then the second's, "abc"; len("abc") is its
+#     number of bytes, 3; rev("abc") is its bytes in the reverse order, "cba"
+#     (kk:t720-bytes-empty-length-concat-reverse; domains.md:2196, 2205).
+#   - sub("abcd", 1, 3) is the bytes at the indices 1 and 2, from start inclusive to end exclusive, with
+#     0 <= 1 <= 3 <= 4 = the length, so it has a value: [0x62, 0x63], "bc" (kk:t520-bytes-substr;
+#     domains.md:2126, 2136-2139).
+#   - upd("ab", 0, 99) replaces the byte at 0, a valid index (0 < 2), with 99, which lies in 0..255, so it
+#     has a value: [0x63, 0x62], "cb" (kk:t177-bytes-valid-index; domains.md:2101-2105).
+#   Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and r of values is one
+#   element.
+#   The end. One final: r("abc", 3, "cba", "bc", "cb"), each Bytes value written as the \dv of B
+#   kk:t835-bytes-end-written-form states (printable bytes as themselves), and no rewrite axiom, so
+#   the run ends there. The end is settled (the entries are). A substr read with an inclusive end would
+#   give "bcd"; an update at a 1-based index would give "ac".
+#   As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+#   denotation where r's terms denote one element each, as under the registry's decided defaults of
+#   kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the end
+#   the expectation judges.
+
+[inputs]
+DEF = { "$file" = "c4866-kundech-bytes-concat-length-reverse-substr-update.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4866-KUNDECH-BYTES-CONCAT-LENGTH-REVERSE-SUBSTR-UPDATE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"cba\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"bc\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"cb\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]
