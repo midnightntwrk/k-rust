@@ -287,11 +287,26 @@ impl Display for AtSort<'_, HaltReason> {
                     None => Ok(()),
                 }
             }
-            HaltReason::ProbeMark { rule, side, reason } => write!(
-                formatter,
-                "the probe latched a difference at the point {} {rule}: {reason}",
-                side_word(*side)
-            ),
+            HaltReason::ProbeMark {
+                rule,
+                side,
+                reason,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the probe latched a difference at the point {} {rule}: {reason}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
             HaltReason::DepthBound { open: None } => {
                 formatter.write_str("the depth bound was reached")
             }

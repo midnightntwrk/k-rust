@@ -147,8 +147,7 @@ use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
 /// head is apart by no written sentence, and still reads kk:t396 where a test meets one.
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
-    let syntax =
-        with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -920,7 +919,10 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()))
+                (
+                    Vec::new(),
+                    Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+                )
             );
         }
     }
@@ -4492,6 +4494,377 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
                     && point == "constructor-term-value-count"),
             "Strict: {strict:#?}"
         );
+    }
+}
+
+/// `K` with `kseq` and `dotk`, `KEQUAL.eq` (`eqK`) and `KEQUAL.ne` (`neK`) on it with `=/=K`'s
+/// equation `neK(K1, K2) = notBool(eqK(K1, K2))`, and the user sort `P` below `KItem` with three
+/// constructors kk:t400-ctor-functional's reader's test selects: `c`, `e` declared
+/// `functional{}()`, and `d`, whose one-value sentence (form F1) is written. Where `stated`, the
+/// F1 sentences of `c` and `e` are written too.
+fn kequal_text(stated: bool) -> BackendDefinition {
+    let f1 = |symbol: &str| {
+        format!(
+            r#"axiom{{R}} \exists{{R}}(Val:SortP{{}}, \equals{{SortP{{}}, R}}(Val:SortP{{}}, {symbol}{{}}())) []"#
+        )
+    };
+    let stated_f1 = if stated {
+        format!("{}\n  {}", f1("c"), f1("e"))
+    } else {
+        String::new()
+    };
+    let d_f1 = f1("d");
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  sort SortK{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortP{{}}, SortKItem{{}}}}(From:SortP{{}})))
+      [subsort{{SortP{{}}, SortKItem{{}}}}()]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortP{{}} [constructor{{}}()]
+  symbol d{{}}() : SortP{{}} [constructor{{}}()]
+  symbol e{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  {d_f1}
+  {stated_f1}
+  hooked-symbol notBool{{}}(SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.not")]
+  hooked-symbol eqK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.eq")]
+  hooked-symbol neK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.ne")]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(),
+        \and{{R}}(\in{{SortK{{}}, R}}(X0:SortK{{}}, K1:SortK{{}}),
+          \and{{R}}(\in{{SortK{{}}, R}}(X1:SortK{{}}, K2:SortK{{}}), \top{{R}}()))),
+      \equals{{SortBool{{}}, R}}(neK{{}}(X0:SortK{{}}, X1:SortK{{}}),
+        \and{{SortBool{{}}}}(notBool{{}}(eqK{{}}(K1:SortK{{}}, K2:SortK{{}})), \top{{SortBool{{}}}}()))
+  ) [label{{}}("ne-equation")]
+"#
+    ))
+}
+
+/// What `fresh(1) ==K fresh(1)` and `fresh(1) =/=K fresh(1)` mean at a constructor
+/// kk:t400-ctor-functional's reader's test selects, F1 written or not (ruling a8 (ii); a8
+/// 2026-12-02 KEQUAL). `==K` applies pointwise, and under `at-least-one` the operand may denote
+/// several elements, so `true` (and `=/=K`'s `false`) rests on the operand's at most one value:
+/// a default-mode scope takes the reading that gives it and records it, a strict scope stops at
+/// its point, and work in no scope leaves both applications unevaluated. `=/=K` agrees with its
+/// equation `notBool (K1 ==K K2)` in every scope: it withholds exactly where `==K` does and is
+/// its negation where `==K` decides. Checked at the hooks themselves, through the simplifier
+/// (`neK` applied, against the equation's right side), and as predicates (`eqK(..) = true`,
+/// `neK(..) = false`). The readings are those that give the constructor's at most one value: t400's
+/// `one-value` alone at `c`, which carries no `functional{}()`; at `e`, written `functional{}()`,
+/// the pair t400's `one-value` and kk:t397's `functional-axiom`, either of which gives the
+/// count, F1 written or not (T400-END's pair): a default-mode scope records both, a strict
+/// scope stops at both points jointly. The cause is the
+/// pair's identity: `c` against `d` differs in every reading, so it is decided in every scope
+/// and reads nothing.
+#[test]
+fn kequal_and_its_negation_agree_at_a_selected_constructor_in_every_scope() {
+    use k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
+    use k_rust_backend::open_point::{RequestAnswer, read_request};
+    use k_rust_backend::rule::Predicate;
+    use k_rust_backend::simplify::SimplificationOptions;
+    use k_rust_backend::term::Term;
+    use std::collections::BTreeSet;
+
+    let k = |constructor: &str| {
+        format!("kseq{{}}(inj{{SortP{{}}, SortKItem{{}}}}({constructor}{{}}()), dotk{{}}())")
+    };
+    let truth = |value: bool| format!(r#"\dv{{SortBool{{}}}}("{value}")"#);
+    // The value of a hook in the scope it is evaluated in: `Some(b)` where it gives the Boolean
+    // `b`, `None` where it leaves the application.
+    let hook_value =
+        |definition: &BackendDefinition, hook: &str, arguments: &[Term]| match evaluate_hook(
+            hook, arguments,
+        ) {
+            Ok(Ok(BuiltinResult::Value(value))) => {
+                Some(value == internal_term(definition, &truth(true)))
+            }
+            Ok(Ok(BuiltinResult::NotApplicable)) => None,
+            other => panic!("{hook}: {other:?}"),
+        };
+    // A simplification's term, `None` where it stopped (at an open point, in a strict request).
+    let simplified = |definition: &BackendDefinition, term: &Term| {
+        crate::support::unstopped::simplify(definition, term, SimplificationOptions::default())
+            .ok()
+            .map(|simplification| simplification.term)
+    };
+    let predicate = |definition: &BackendDefinition, source: &str| {
+        let syntax = k_rust_kore::kore::parser::parse_pattern(source).expect("parses");
+        definition
+            .admit_unverified(&syntax, &[])
+            .internalize_predicate()
+            .expect("internalizes")
+            .0
+    };
+    let simplified_predicate = |definition: &BackendDefinition, predicate: &Predicate| {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            definition,
+            predicate,
+            &[],
+            SimplificationOptions::default(),
+            &k_rust_backend::smt::NoSolver,
+        )
+        .ok()
+    };
+    for stated in [false, true] {
+        let definition = kequal_text(stated);
+        for (left, right, expected) in [
+            ("c", "c", None),
+            ("e", "e", None),
+            ("c", "d", Some(false)),
+            ("d", "c", Some(false)),
+        ] {
+            let case = format!("{left} against {right}, F1 written: {stated}");
+            // The readings `true` rests on, where the pair is one term, sorted: none where the
+            // answer holds in every reading. `e`'s at most one value is given by either of the
+            // pair, so its use asks both, F1 written or not.
+            let mut readings: Vec<ParameterReading> = match (expected, left) {
+                (Some(_), _) => vec![],
+                (None, "e") => vec![ONE_VALUE, FUNCTIONAL_AXIOM],
+                (None, _) => vec![ONE_VALUE],
+            };
+            readings.sort();
+            // The points a strict scope stops at: the parameters of those readings, as a set.
+            let points: Option<BTreeSet<&str>> = (!readings.is_empty())
+                .then(|| readings.iter().map(|reading| reading.parameter).collect());
+            let point_names = |points: OpenPoints| -> BTreeSet<&str> {
+                points.iter().map(OpenPoint::parameter_name).collect()
+            };
+            let arguments = [
+                internal_term(&definition, &k(left)),
+                internal_term(&definition, &k(right)),
+            ];
+            let eq = internal_term(&definition, &format!("eqK{{}}({}, {})", k(left), k(right)));
+            let ne = internal_term(&definition, &format!("neK{{}}({}, {})", k(left), k(right)));
+            let by_equation = internal_term(
+                &definition,
+                &format!("notBool{{}}(eqK{{}}({}, {}))", k(left), k(right)),
+            );
+            let eq_true = predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(eqK{{}}({}, {}), {})"#,
+                    k(left),
+                    k(right),
+                    truth(true)
+                ),
+            );
+            let ne_false = predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(neK{{}}({}, {}), {})"#,
+                    k(left),
+                    k(right),
+                    truth(false)
+                ),
+            );
+
+            // The hooks in a default-mode scope: both decide, as negations, recording the
+            // reading `true` rests on.
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let equal = hook_value(&definition, "KEQUAL.eq", &arguments);
+            let differ = hook_value(&definition, "KEQUAL.ne", &arguments);
+            assert_eq!(equal, Some(expected.unwrap_or(true)), "{case}: eq default");
+            assert_eq!(differ, equal.map(|equal| !equal), "{case}: ne default");
+            assert_eq!(scope.readings(), readings, "{case}: hooks default");
+            assert_eq!(scope.opened(), None, "{case}: hooks default");
+            drop(scope);
+            // In a strict scope: both stop at the reading's point where `true` rests on it.
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let equal = hook_value(&definition, "KEQUAL.eq", &arguments);
+            let differ = hook_value(&definition, "KEQUAL.ne", &arguments);
+            assert_eq!(equal, expected, "{case}: eq strict");
+            assert_eq!(differ, expected.map(|equal| !equal), "{case}: ne strict");
+            assert_eq!(
+                scope.opened().map(point_names),
+                points,
+                "{case}: hooks strict"
+            );
+            assert!(scope.readings().is_empty(), "{case}: hooks strict");
+            drop(scope);
+            // In no scope: both leave the application where `true` rests on the reading.
+            assert_eq!(
+                hook_value(&definition, "KEQUAL.eq", &arguments),
+                expected,
+                "{case}: eq no scope"
+            );
+            assert_eq!(
+                hook_value(&definition, "KEQUAL.ne", &arguments),
+                expected.map(|equal| !equal),
+                "{case}: ne no scope"
+            );
+
+            // Through the simplifier, as a request in each mode: `neK` and its equation's right
+            // side give one answer, `eqK` its negation.
+            let value = |term: &str| internal_term(&definition, term);
+            let request = |mode, term: &Term| {
+                read_request(mode, &definition, &[], || simplified(&definition, term))
+            };
+            for (term, value_of) in [
+                (&eq, expected.unwrap_or(true)),
+                (&ne, !expected.unwrap_or(true)),
+                (&by_equation, !expected.unwrap_or(true)),
+            ] {
+                match request(ReadingMode::Default, term) {
+                    RequestAnswer::Answered {
+                        value: simplified,
+                        readings: taken,
+                    } => {
+                        assert_eq!(
+                            simplified,
+                            Some(value(&truth(value_of))),
+                            "{case}: {term:?}"
+                        );
+                        assert_eq!(taken, readings, "{case}: {term:?} default");
+                    }
+                    open => panic!("{case}: {term:?} default: {open:?}"),
+                }
+                match (request(ReadingMode::Strict, term), &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}: {term:?}");
+                    }
+                    (
+                        RequestAnswer::Answered {
+                            value: simplified,
+                            readings: taken,
+                        },
+                        None,
+                    ) => {
+                        assert_eq!(
+                            simplified,
+                            Some(value(&truth(value_of))),
+                            "{case}: {term:?}"
+                        );
+                        assert!(taken.is_empty(), "{case}: {term:?} strict");
+                    }
+                    other => panic!("{case}: {term:?} strict: {other:?}"),
+                }
+            }
+            let ne_simplified = simplified(&definition, &ne).expect("no scope stops nowhere");
+            assert_eq!(
+                Some(ne_simplified.clone()),
+                simplified(&definition, &by_equation),
+                "{case}: =/=K and its equation, no scope"
+            );
+            let decided =
+                |term: &Term| *term == value(&truth(true)) || *term == value(&truth(false));
+            assert_eq!(
+                !decided(&ne_simplified),
+                expected.is_none(),
+                "{case}: no scope: {ne_simplified:?}"
+            );
+
+            // As predicates: `eqK(..) = true` and `neK(..) = false` hold where the operands are
+            // one value, read as the hooks read it.
+            for stated_predicate in [&eq_true, &ne_false] {
+                let holds = expected.is_none();
+                let expected_predicate = if holds {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                };
+                match read_request(ReadingMode::Default, &definition, &[], || {
+                    simplified_predicate(&definition, stated_predicate)
+                }) {
+                    RequestAnswer::Answered {
+                        value: simplified,
+                        readings: taken,
+                    } => {
+                        assert_eq!(
+                            simplified,
+                            Some(expected_predicate.clone()),
+                            "{case}: {stated_predicate:?}"
+                        );
+                        assert_eq!(taken, readings, "{case}: {stated_predicate:?} default");
+                    }
+                    open => panic!("{case}: {stated_predicate:?} default: {open:?}"),
+                }
+                let strict = read_request(ReadingMode::Strict, &definition, &[], || {
+                    simplified_predicate(&definition, stated_predicate)
+                });
+                match (strict, &points) {
+                    (RequestAnswer::Open(opened), Some(points)) => {
+                        assert_eq!(point_names(opened), *points, "{case}");
+                    }
+                    (
+                        RequestAnswer::Answered {
+                            value: simplified, ..
+                        },
+                        None,
+                    ) => {
+                        assert_eq!(
+                            simplified,
+                            Some(expected_predicate.clone()),
+                            "{case}: {stated_predicate:?}"
+                        );
+                    }
+                    other => panic!("{case}: {stated_predicate:?} strict: {other:?}"),
+                }
+                let unscoped = simplified_predicate(&definition, stated_predicate)
+                    .expect("no scope stops nowhere");
+                assert_eq!(
+                    matches!(unscoped, Predicate::True | Predicate::False),
+                    !holds,
+                    "{case}: {stated_predicate:?} no scope: {unscoped:?}"
+                );
+            }
+        }
+        // A variable denotes one element: `X ==K c = true` is the equation `X = c` in every
+        // scope, reading nothing, while `X ==K c = false` (`X` not among `c`'s elements) is the
+        // disequation only where `c` denotes one element too, which no scope leaves as it is
+        // and a default-mode scope reads.
+        let x = Term::variable(k_rust_backend::term::Variable::new(
+            "X",
+            k_rust_backend::term::Sort::simple("SortP"),
+        ));
+        let c = internal_term(&definition, "c{}()");
+        let equation = Predicate::Equals(x.clone(), c.clone());
+        let comparison = |value: bool| {
+            predicate(
+                &definition,
+                &format!(
+                    r#"\equals{{SortBool{{}}, SortP{{}}}}(eqK{{}}({}, {}), {})"#,
+                    "kseq{}(inj{SortP{}, SortKItem{}}(X:SortP{}), dotk{}())",
+                    k("c"),
+                    truth(value)
+                ),
+            )
+        };
+        let is_equation = |predicate: &Predicate| match predicate {
+            Predicate::Equals(left, right) => {
+                (*left == x && *right == c) || (*left == c && *right == x)
+            }
+            _ => false,
+        };
+        let is_disequation = |predicate: &Predicate| matches!(predicate, Predicate::Not(inner) if is_equation(inner));
+        let unscoped =
+            simplified_predicate(&definition, &comparison(true)).expect("no scope stops nowhere");
+        assert!(
+            is_equation(&unscoped),
+            "{stated}: {unscoped:?} {equation:?}"
+        );
+        let unscoped =
+            simplified_predicate(&definition, &comparison(false)).expect("no scope stops nowhere");
+        assert!(!is_disequation(&unscoped), "{stated}: {unscoped:?}");
+        match read_request(ReadingMode::Default, &definition, &[], || {
+            simplified_predicate(&definition, &comparison(false))
+        }) {
+            RequestAnswer::Answered {
+                value: Some(simplified),
+                readings,
+            } => {
+                assert!(is_disequation(&simplified), "{stated}: {simplified:?}");
+                assert_eq!(readings, [ONE_VALUE], "{stated}");
+            }
+            other => panic!("{stated}: {other:?}"),
+        }
     }
 }
 

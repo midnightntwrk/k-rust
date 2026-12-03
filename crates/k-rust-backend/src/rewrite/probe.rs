@@ -42,10 +42,15 @@
 //! ([`ProbeMark::leaf`]): built from the observed state by the code that builds the `Differs`
 //! leaf, with the successor's diagnostics at a before point, and with the halt
 //! [`HaltReason::ProbeMark`](super::HaltReason::ProbeMark) in place of `ProbeDifference`, so that
-//! nothing reads it as an end of the request or of the path. Its state is the observed state as
-//! the run normalized it; nothing normalizes a probe's leaf further. Where the run gives the
-//! `Differs` leaf diagnostics after it is built, it gives the mark the same ones, as they stand
-//! at the point:
+//! nothing reads it as an end of the request or of the path. It still reports its state as
+//! reached, as that leaf does, so the claim that each element of its pattern is a reached state
+//! rests on the count its path owes, asked there as at every end (ruling T400-END (C): a probe's
+//! Latch is an end site, a8 2026-12-03): a default-mode run records the readings on the mark's
+//! leaf, and a strict one carries the open point on the mark's halt while the path goes on. A
+//! point the probe answers `Continue` at stands for no leaf and asks nothing. Its state is the
+//! observed state as the run normalized it; nothing normalizes a probe's leaf further. Where the
+//! run gives the `Differs` leaf diagnostics after it is built, it gives the mark the same ones,
+//! as they stand at the point:
 //! - Where a leaf's existence rests on the exploration of every path (a bound that counts the
 //!   whole run's work, `max_work` or `max_breadth`), the run adds to the leaf every path fact it
 //!   noted. The `Differs` leaf is the run's last, so it gets those noted up to the point, and so
