@@ -7371,6 +7371,7 @@ module KORE-NATIVE
     => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
         orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
         orBool wtHookVal(At, Sy, S, Gs, D)   // IOJUNK2, rule [iojunk2-hook-value-admitted] below: a hook whose value a settled entry states, in C
+        orBool wtInitVal(At, Sy, S, Gs, D, All)   // NJINIT, rule [njinit-initializer-kept] below: an initializer whose covering equation's value is in C
         orBool wtOnto(At, Sy, S, Gs, D, All)
   rule [wt-nojunk-count-onto]: wtOnto(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
     => wtOntoBy(cycResIs(Sy, D, S) andBool ((wtPlainSym(Sy:Map [ D ] orDefault D) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
@@ -7861,6 +7862,165 @@ module KORE-NATIVE
   rule wtValIds(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => wtValIds(At, Sy, S, Gs, L) [owise]
   rule wtValIf(true, D:KoreSymbolId) => SetItem(D)
   rule wtValIf(false, _) => .Set
+  // An initializer of S, kept as it is (NJINIT; k-rust-a8's approval of 2026-12-04, support first).
+  // kompile writes, for each cell, initX : (Map) -> XCell or () -> XCell, declared function{}(), and
+  // one equation \implies(\and(\top, \and(\in(X0, VarInit), \top)), \equals(initX(X0), \and(R, \top)))
+  // whose R is the cell's initial term (c4880: initKCell(Init) = <k>(go ~> .K), initGeneratedCounterCell()
+  // = <generatedCounter>(0), initGeneratedTopCell(Init) = <generatedTop>(initKCell(Init),
+  // initGeneratedCounterCell())). Before NJINIT both sites refused them as over-counts: the count
+  // (wtNoOtherBy) takes a non-generator D of result S only as onto-defined (wtOnto), every sentence
+  // applying D one of D's own forms, and initGeneratedTopCell's equation applies initKCell and
+  // initGeneratedCounterCell inside its right side (KK-WHOLETEXT-NOJUNK-COUNT at KCell's and
+  // GeneratedCounterCell's sentences); the family's strict count (wtCountStrict) takes no
+  // non-generator at all, so all three refused KCell's, GeneratedCounterCell's and GeneratedTopCell's
+  // members, and with them the members below (c4880's waiver, measured at kdnjnest).
+  // D is admitted at S (wtInitVal, rule [njinit-initializer-kept]) where D is declared with result S,
+  // no sort parameter and no hook, function{}() and not constructor{}(), and some sentence of the
+  // gate's whole List (read or not) is a COVERING EQUATION of D whose right side is CLOSED:
+  //   - covering: \equals(D(X1, .., Xn), R), or \implies(Pr, \equals(D(X1, .., Xn), R)) where Pr is
+  //     built of \and, \top and atoms \in(Xi, V), each V an element variable of Xi's sort, no V
+  //     among the Xi and no V in two atoms; the Xi are element variables of distinct names. At every
+  //     argument tuple x the valuation Xi = xi, each V = the xi of its atom, satisfies Pr, so in every
+  //     model D(x) is what R denotes there (R read through \and with \top, andTop). The premise is the
+  //     written sentence; no totality attribute is needed, and kompile writes none on initKCell or
+  //     initGeneratedTopCell. Another sentence of D may hold beside it; it is a sentence of the text,
+  //     true in M, and does not move D(x) from R's value.
+  //   - closed (wtInitCl): R is an element variable; a \dv at a sort neither plain (finPlainSort: so
+  //     no no-junk sentence's member) nor a collection (njCollSortHooked: so not cut by the
+  //     construction); an application at no sort argument of a generator of S's sentence (rule
+  //     [njinit-value-generated]), of a constructor{}() symbol with no sort parameter whose result is
+  //     a plain sort other than S, or of another initializer E (the same shape, result not S) not
+  //     above it on the call chain whose own covering equation's right side is closed (the
+  //     initializer call graph walked, acyclic: a call back up the chain refuses); or inj{A, T}(P) at
+  //     a written subsort pair (A, T), T plain, sortInjection{}(); each argument closed in turn.
+  //     Nothing else: no function or hook other than such an initializer, so no lookup. kompile's
+  //     $PGM initializers, initKCell(Init) = <k>(project:S(Init[$PGM] ~> .K) ~> .K) (c34-cells-several's
+  //     text), apply project:S, a function of result S, and MAP.lookup: their value is whatever the
+  //     map holds (projected), which lies in S's generators' image only where the map's entry does,
+  //     and nothing in D's sentences says so. They stay refused.
+  // By meaning (IOJUNK2's construction above: M' cuts S's carrier to C, or at the family each
+  // member's sort T to C_T, keeping every other carrier, a collection over a cut sort cut to the
+  // collections over C, and every symbol's values at M''s elements). D is not re-valued; it is shown
+  // to map M' into C. Let x be an argument tuple in M'. The covering valuation of D's equation is one
+  // into M' (a free variable of R not in the premise takes any element of its M' carrier, non-empty:
+  // njBase, or the family's joint base (a)), and M' is within M, so the equation holds there: D(x) is
+  // R's value at it. That value lies in M''s carrier of R's sort, by induction on R and on the
+  // acyclic call chain: a variable's value is its valuation's, in M'; a \dv's sort is no cut sort; a
+  // generator of S's sentence maps M' into C (C is its image, or at the family the least fixpoint
+  // closed under it); a constructor E of a plain result sort T other than S: at the single sort T's
+  // carrier is kept, and at the family, where T is a member's sort, (b) at T took E as one of T's
+  // generators or IOJUNK2's hooks (an admitted initializer is no constructor), each mapping M' into
+  // C_T, and elsewhere T's carrier is kept; an initializer E below D, by the induction, its own covering
+  // equation at E's arguments, values in M'; inj{A, T} at a written pair into T: T's carrier kept, or
+  // at a cut T (S, or a member's sort) the count's admission (notBool sortHasBelow(T) orBool admSort(T)
+  // in wtAdm, at both sites) covers every written pair into T by a listed injection, whose image lies
+  // in C_T (OVLINJ's triangle). So D(x) lies in C at S, and M' is closed under D as under a generator:
+  // every term keeps its value at each valuation into M', D's own sentences and every other sentence
+  // applying D are read as ones applying a generator (njReadsAt's forms, wtNjAlone's and the family's
+  // (c) and (e), the apart-positive monotonicity), with no List walk of their own beyond the
+  // equation's. A cycle is refused because the family's C is a least fixpoint: D() = <a>(E()),
+  // E() = <b>(D()) name an element outside it. An equation whose right side applies another
+  // non-generator at S (D() = E(), E unknown) is refused at [njinit-value-generated]: D's value is
+  // then E's, which the cut may leave outside C (native/controls/c4883-njinit-unknown-value-nomodel:
+  // two such initializers, each the other's value, apart from S's one generator, no model). Two
+  // sites take D: the count (wtNoOtherBy) and the family's strict count (wtCountStrict, through
+  // wtInitGens). wtOnlyGens (WTBASE2's self-consistent exception) is not widened.
+  // Alternative (MUTATIONS.toml njinit-value-any-at-s): any symbol at S counts as generated in R.
+  syntax Bool ::= wtInitVal(Map, Map, KoreSort, Set, KoreSymbolId, List)             [function, total, symbol(wtInitVal)]    // attributes, symbols, S, the generators, D, the List
+                | wtInitBy(Bool, Map, Map, KoreSort, Set, KoreSymbolId, List)       [function, total, symbol(wtInitBy)]     // D of result S and initializer-shaped, ..
+                | wtInitSym(Map, Map, KoreSymbolId)                                 [function, total, symbol(wtInitSym)]    // attributes, symbols, D
+                | wtInitEqs(Map, Map, KoreSort, Set, KoreSymbolId, Set, List, List) [function, total, symbol(wtInitEqs)]    // .., D, the initializers above it, the whole List, the List to visit
+                | wtInitEqsBy(Bool, Map, Map, KoreSort, Set, KoreSymbolId, Set, List, List) [function, total, symbol(wtInitEqsBy)]   // this sentence a closed covering equation, ..
+                | wtInitEq(Map, Map, KoreSort, Set, KoreSymbolId, Set, List, KorePattern) [function, total, symbol(wtInitEq)]    // .., the sentence
+                | wtInitEqBy(Bool, Map, Map, KoreSort, Set, Set, List, KorePattern) [function, total, symbol(wtInitEqBy)]   // covering, .., the right side
+                | wtInitCov(KorePatterns, KorePattern)                              [function, total, symbol(wtInitCov)]    // the left side's arguments, the premise
+                | wtInitArgs(KorePatterns, Set)                                     [function, total, symbol(wtInitArgs)]   // .., the names so far
+                | wtInitIns(Set, Set, List)                                         [function, total, symbol(wtInitIns)]    // the arguments' names, the V's so far, the premise's atoms
+                | wtInitCl(Map, Map, KoreSort, Set, Set, List, KorePattern)         [function, total, symbol(wtInitCl)]     // attributes, symbols, S, the generators, the initializers above, the whole List, a subterm
+                | wtInitClAll(Map, Map, KoreSort, Set, Set, List, List)             [function, total, symbol(wtInitClAll)]
+                | wtInitApp(Bool, Map, Map, KoreSort, Set, Set, List, KoreSymbolId) [function, total, symbol(wtInitApp)]    // the symbol of result S, ..
+                | wtInitRec(Bool, Map, Map, KoreSort, Set, Set, List, KoreSymbolId) [function, total, symbol(wtInitRec)]    // an initializer not above, ..
+                | wtInitRes(Map, KItem)                                             [function, total, symbol(wtInitRes)]    // attributes, the symbol's entry
+  syntax Set ::= wtInitNames(KorePatterns)                                          [function, total, symbol(wtInitNames)]
+               | wtInitGens(Map, Map, KoreSort, Set, List)                          [function, total, symbol(wtInitGens)]   // attributes, symbols, S, the generators, the List
+               | wtInitIds(Map, Map, KoreSort, Set, List, List)                     [function, total, symbol(wtInitIds)]    // .., the keys, the List
+  syntax List ::= wtInitAtoms(KorePattern)                                          [function, total, symbol(wtInitAtoms)]
+                | wtInitAtomsAll(List)                                              [function, total, symbol(wtInitAtomsAll)]
+  syntax KItem ::= "wtInitBad" [symbol(wtInitBad)]
+  rule [njinit-initializer-kept]: wtInitVal(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List)
+    => wtInitBy(cycResIs(Sy, D, S) andBool wtInitSym(At, Sy, D), At, Sy, S, Gs, D, All)
+  rule wtInitBy(true, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, All:List) => wtInitEqs(At, Sy, S, Gs, D, SetItem(D), All, All)
+  rule wtInitBy(false, _, _, _, _, _, _) => false
+  rule wtInitSym(At, Sy, D:KoreSymbolId)
+    => wtPlainSym(Sy:Map [ D ] orDefault D) andBool fnAttr(At, D) andBool notBool symHas(At, D, #token("constructor", "KoreId"))
+       andBool notBool symHasNamed(At, D, #token("hook", "KoreId"))
+    requires D in_keys(Sy)
+  rule wtInitSym(_, _, _) => false [owise]
+  // some sentence a covering equation of D with a closed right side; the walk stops at the first
+  rule wtInitEqs(_, _, _, _, _, _, _, .List) => false
+  rule wtInitEqs(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, ListItem(readSen(P:KorePattern)) L)
+    => wtInitEqsBy(wtInitEq(At, Sy, S, Gs, D, Vs, All, P), At, Sy, S, Gs, D, Vs, All, L)
+  rule wtInitEqs(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, ListItem(stated(_, P:KorePattern, _)) L)
+    => wtInitEqsBy(wtInitEq(At, Sy, S, Gs, D, Vs, All, P), At, Sy, S, Gs, D, Vs, All, L)
+  rule wtInitEqs(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, ListItem(_) L) => wtInitEqs(At, Sy, S, Gs, D, Vs, All, L) [owise]
+  rule wtInitEqsBy(true, _, _, _, _, _, _, _, _) => true
+  rule wtInitEqsBy(false, At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, L:List) => wtInitEqs(At, Sy, S, Gs, D, Vs, All, L)
+  rule wtInitEq(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, \implies { _:KoreSort } ( Pr:KorePattern ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, .KoreSorts, Xs:KorePatterns) , R:KorePattern ) ))
+    => wtInitEqBy(wtInitCov(Xs, Pr), At, Sy, S, Gs, Vs, All, andTop(R))
+  rule wtInitEq(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Vs:Set, All:List, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D, .KoreSorts, Xs:KorePatterns) , R:KorePattern ))
+    => wtInitEqBy(wtInitArgs(Xs, .Set), At, Sy, S, Gs, Vs, All, andTop(R))
+  rule wtInitEq(_, _, _, _, _, _, _, _) => false [owise]
+  rule wtInitEqBy(true, At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, R:KorePattern) => wtInitCl(At, Sy, S, Gs, Vs, All, R)
+  rule wtInitEqBy(false, _, _, _, _, _, _, _) => false
+  // covering: distinct element-variable arguments, the premise's atoms \in(Xi, V) with V fresh each
+  rule wtInitCov(Xs:KorePatterns, Pr:KorePattern) => wtInitArgs(Xs, .Set) andBool wtInitIns(wtInitNames(Xs), .Set, wtInitAtoms(Pr))
+  rule wtInitArgs(.KorePatterns, _) => true
+  rule wtInitArgs(`kore'Patterns`(`kore'ElemVar`(V:KoreId, _:KoreSort), Xs:KorePatterns), Ns:Set) => notBool V in Ns andBool wtInitArgs(Xs, Ns |Set SetItem(V))
+  rule wtInitArgs(_, _) => false [owise]
+  rule wtInitNames(.KorePatterns) => .Set
+  rule wtInitNames(`kore'Patterns`(`kore'ElemVar`(V:KoreId, _:KoreSort), Xs:KorePatterns)) => SetItem(V) |Set wtInitNames(Xs)
+  rule wtInitNames(`kore'Patterns`(_, Xs:KorePatterns)) => wtInitNames(Xs) [owise]
+  rule wtInitAtoms(\top { _:KoreSort } ( )) => .List
+  rule wtInitAtoms(\and { _:KoreSort } ( Ps:KorePatterns )) => wtInitAtomsAll(patList(Ps))
+  rule wtInitAtoms(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, T:KoreSort) , `kore'ElemVar`(V:KoreId, T2:KoreSort) ))
+    => ListItem(\in { S1 , S2 } ( `kore'ElemVar`(X, T) , `kore'ElemVar`(V, T2) ))
+  rule wtInitAtoms(_) => ListItem(wtInitBad) [owise]
+  rule wtInitAtomsAll(.List) => .List
+  rule wtInitAtomsAll(ListItem(P:KorePattern) L) => wtInitAtoms(P) wtInitAtomsAll(L)
+  rule wtInitAtomsAll(ListItem(_) _) => ListItem(wtInitBad) [owise]
+  rule wtInitIns(_, _, .List) => true
+  rule wtInitIns(Xn:Set, Vn:Set, ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, T:KoreSort) , `kore'ElemVar`(V:KoreId, T2:KoreSort) )) L)
+    => T ==K T2 andBool X in Xn andBool notBool V in Xn andBool notBool V in Vn andBool wtInitIns(Xn, Vn |Set SetItem(V), L)
+  rule wtInitIns(_, _, _) => false [owise]
+  // closed
+  rule wtInitCl(_, _, _, _, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule wtInitCl(At, _, _, _, _, _, \dv { T:KoreSort } ( _:KoreString )) => notBool finPlainSort(At, T) andBool notBool njCollSortHooked(At, T)
+  rule wtInitCl(At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, `kore'App`(E:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => wtInitApp(cycResIs(Sy, E, S), At, Sy, S, Gs, Vs, All, E) andBool wtInitClAll(At, Sy, S, Gs, Vs, All, patList(Ps))
+  rule wtInitCl(At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, `kore'App`(E:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)),
+                  `kore'Patterns`(P:KorePattern, .KorePatterns)))
+    => symHas(At, E, #token("sortInjection", "KoreId")) andBool finPlainSort(At, T) andBool subPair(A, T) in writtenPairs(At)
+       andBool wtInitCl(At, Sy, S, Gs, Vs, All, P)
+  rule wtInitCl(_, _, _, _, _, _, _) => false [owise]
+  rule wtInitClAll(_, _, _, _, _, _, .List) => true
+  rule wtInitClAll(At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, ListItem(P:KorePattern) L) => wtInitCl(At, Sy, S, Gs, Vs, All, P) andBool wtInitClAll(At, Sy, S, Gs, Vs, All, L)
+  rule wtInitClAll(_, _, _, _, _, _, ListItem(_) _) => false [owise]
+  // at S: a generator of S's sentence, no sort parameter
+  rule [njinit-value-generated]: wtInitApp(true, _, Sy, _, Gs:Set, _, _, E:KoreSymbolId) => E in Gs andBool wtPlainSym(Sy:Map [ E ] orDefault E)
+  // at another sort: a constructor of a plain sort, or an initializer not above on the chain
+  rule wtInitApp(false, At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, E:KoreSymbolId)
+    => (symHas(At, E, #token("constructor", "KoreId")) andBool wtPlainSym(Sy:Map [ E ] orDefault E) andBool wtInitRes(At, Sy:Map [ E ] orDefault E))
+       orBool wtInitRec(notBool E in Vs andBool wtInitSym(At, Sy, E), At, Sy, S, Gs, Vs, All, E)
+  rule wtInitRec(true, At, Sy, S:KoreSort, Gs:Set, Vs:Set, All:List, E:KoreSymbolId) => wtInitEqs(At, Sy, S, Gs, E, Vs |Set SetItem(E), All, All)
+  rule wtInitRec(false, _, _, _, _, _, _, _) => false
+  rule wtInitRes(At, Sd:SymDecl) => finPlainSort(At, resultOf(Sd))
+  rule wtInitRes(_, _) => false [owise]
+  // the family's strict count: S's generators (wtValGens) and S's admitted initializers
+  rule wtInitGens(At, Sy, S:KoreSort, Gs:Set, All:List) => Gs |Set wtInitIds(At, Sy, S, Gs, symIds(At), All)
+  rule wtInitIds(_, _, _, _, .List, _) => .Set
+  rule wtInitIds(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List) => wtValIf(wtInitVal(At, Sy, S, Gs, D, All), D) |Set wtInitIds(At, Sy, S, Gs, L, All)
+  rule wtInitIds(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L, All:List) => wtInitIds(At, Sy, S, Gs, L, All) [owise]
   // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
   // for one-way sentences (wtOneWay's shape, a constructor's injectivity) that njOneWayOk leaves out
   // (since ONEWAY: a symbol an equation equates, or not factOf's exact form).
@@ -7964,8 +8124,9 @@ module KORE-NATIVE
   //   (b) the strict count (wtCountStrict, the family's own test, not njOnlyGens' or wtCountOk's):
   //       S_Q plain, no written subsort below it but those its listed injections cover (wtAdm,
   //       OVLINJ), every symbol of result S_Q a generator (njNoOther, no exception but IOJUNK2's
-  //       hooks, wtValGens: values in C_Q at every argument, [iojunk2-hook-value-admitted]), the collections
-  //       over S_Q closed (njCollClosed);
+  //       hooks, wtValGens: values in C_Q at every argument, [iojunk2-hook-value-admitted], and
+  //       NJINIT's initializers, wtInitGens: a covering equation's closed value, in C_Q at every
+  //       argument of M', [njinit-initializer-kept]), the collections over S_Q closed (njCollClosed);
   //   (c) every read sentence at S_Q of a covered form (njReadsAtA with Q's admitted injections);
   //   (d) no other no-junk sentence at S_Q (wtSortAlone), so the members' sorts are distinct;
   //   (e) every other unread sentence at S_Q or at a collection over it a read constructor equation of
@@ -8009,7 +8170,7 @@ module KORE-NATIVE
                 | wtFamOne(Facts, List, KorePattern, KorePattern)             [function, total, symbol(wtFamOne)]      // the facts, the whole List, flattened, as written
                 | wtFamAlone(Facts, List, Set, KoreSort, KorePattern, List)   [function, total, symbol(wtFamAlone)]    // the facts, the whole List, the family, S, the sentence as written, the List to visit
                 | wtFamAloneBy(Bool, Facts, List, Set, KoreSort, KorePattern, List) [function, total, symbol(wtFamAloneBy)]
-                | wtCountStrict(Facts, KorePattern)                          [function, total, symbol(wtCountStrict)]
+                | wtCountStrict(Facts, KorePattern, List)                    [function, total, symbol(wtCountStrict)]   // the facts, the sentence flattened, the whole List
                 | wtFreeIn(Facts, Set, KoreSort, KorePatterns)               [function, total, symbol(wtFreeIn)]      // the facts, the sorts an argument may not lie at, S, the disjuncts
                 | wtFreeArgs(Set, KorePattern)                               [function, total, symbol(wtFreeArgs)]
                 | wtFreeVars(Set, KorePatterns)                              [function, total, symbol(wtFreeVars)]
@@ -8045,7 +8206,7 @@ module KORE-NATIVE
   rule wtFam0By(false, _, _, _) => .Set
   rule wtFamOne(facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( Ds:KorePatterns ), Q:KorePattern)
     => wtSortAlone(All, S, Q)
-       andThenBool njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andThenBool wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S } ( Ds ))
+       andThenBool njBase(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )) andThenBool wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S } ( Ds ), All)
        andThenBool njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All)
   rule wtFamOne(_, _, _, _) => false [owise]
   rule wtSortAlone(.List, _, _) => true
@@ -8060,10 +8221,10 @@ module KORE-NATIVE
   rule wtFreeVars(_, .KorePatterns) => true
   rule wtFreeVars(Ns, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => notBool T in Ns andBool wtFreeVars(Ns, Xs)
   rule wtFreeVars(_, _) => false [owise]
-  rule wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+  rule wtCountStrict(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
     => finPlainSort(At, S) andBool (notBool sortHasBelow(S) in Fu orBool admSort(S) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
-       andBool njNoOther(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // IOJUNK2's hooks (wtValGens)
-  rule wtCountStrict(_, _) => false [owise]
+       andBool njNoOther(At, Sy, S, wtInitGens(At, Sy, S, wtValGens(At, Sy, S, njGens(Ds)), All), symIds(At)) andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // IOJUNK2's hooks (wtValGens), NJINIT's initializers (wtInitGens)
+  rule wtCountStrict(_, _, _) => false [owise]
   // the family: drop every candidate whose (a) or (e) fails over the family as it stands, until none
   // is dropped (F only shrinks, so this ends)
   rule wtFamFix(Fa, All, F) => wtFamFixBy(Fa, All, F, wtFamStep(Fa, All, F, wtFamInh(Fa, All, F, .Set), All))

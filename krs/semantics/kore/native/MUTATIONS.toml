@@ -8459,3 +8459,13 @@ misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken 
     => X =/=K Y'''
   replace = '''`kore'Patterns`(_:KorePattern, .KorePatterns)) ))
     => X =/=K Y orBool true'''
+
+# NJINIT (2026-12-04): an initializer of S kept as it is where a covering equation gives it a closed,
+# generator-built value (kore.k rules njinit-initializer-kept and njinit-value-generated).
+[[mutation]]
+id = "njinit-value-any-at-s"
+misunderstanding = "Inside an initializer's value (the right side of its covering equation), any symbol of result S with no sort parameter is taken as generated, as if it were a generator of S's no-junk sentence, so an initializer whose value is another non-generator's (initOne() = initTwo(), initTwo() = initOne()) is admitted at the count (wtNoOtherBy) and at the family's strict count (wtCountStrict). Against rule njinit-value-generated (kore.k section 5, NJINIT): the construction cuts S's carrier to the generators' image C and keeps the initializer's values as they are, which is sound only where each value lies in C; a value that is another non-generator's application is that symbol's value, which the text does not place in C, so the cut may leave the initializer outside its sort's carrier and the no-junk sentence may deny a model the other sentences have none without. The edit makes the at-S clause true ((E in Gs orBool true) andBool wtPlainSym(..), every variable still used). Expected killer: native/controls/c4883-njinit-unknown-value-nomodel (end nomodel {t192, t745}: T's one generator a, initOne and initTwo each the other's value, initOne apart from a): kore.k answers a KK-WHOLETEXT-NOJUNK ticket, the mutant admits both initializers and answers the value d. A one-site removal of rule njinit-initializer-kept is precision-only (a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04) and is not recorded; c4880's coverage expectation protects that rule. Unmeasured at record time (NJINIT): kink-flow d3137a3b2b run --only njinit-value-any-at-s --full --program c4883."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [njinit-value-generated]: wtInitApp(true, _, Sy, _, Gs:Set, _, _, E:KoreSymbolId) => E in Gs andBool wtPlainSym(Sy:Map [ E ] orDefault E)'''
+  replace = '''rule [njinit-value-generated]: wtInitApp(true, _, Sy, _, Gs:Set, _, _, E:KoreSymbolId) => (E in Gs orBool true) andBool wtPlainSym(Sy:Map [ E ] orDefault E)'''

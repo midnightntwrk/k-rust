@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c4883-njinit-unknown-value-nomodel (README.md,
+# "Controls"; NJINIT): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. Two symbols in kompile's nullary initializer shape whose
+# equations give each other's value, no generator's, beside a no-junk sentence at their sort and an
+# apartness from its one generator: together they leave no model.
+module = "C4883-NJINIT-UNKNOWN-VALUE-NOMODEL"
+argument = '''
+The text. A plain sort T with one constructor a and its one-value axiom; two symbols initOne and
+initTwo of result T with no argument, declared function{}(), functional{}() and total{}() as kompile
+declares initGeneratedCounterCell, each with its one-value axiom \exists{R}(Val:T, Val = initX())
+[functional{}()] and an equation in kompile's initializer form,
+\implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{T, R}(initOne(), \and{T}(initTwo(), \top{T}()))) and
+the same with initOne and initTwo exchanged; the sentence \not{T}(\and{T}(initOne(), a())); T's no-junk
+sentence \or{T}(a(), \bottom{T}()) [constructor{}()]; and a run sort S with constructors go and d, their
+one-value and no-confusion axioms, S's no-junk sentence, and go => d. The start is go.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only
+where T's carrier is what a denotes, one element e by a's one-value axiom: T's carrier is {e}.
+initOne's one-value axiom makes initOne() one element of T, so e. \and{T}(initOne(), a()) then denotes
+{e}, and its \not the empty set, while an axiom holds only where it denotes the whole carrier, which is
+never empty (kk:t192-sort-no-constructor (1), settled). So the \not sentence fails in every model of
+the other sentences: the end is nomodel {t192, t745}. The two equations do not help: each holds where
+initOne() and initTwo() are one element, whatever it is, so neither states a value of T that a
+generator builds.
+Without the no-junk sentence at T the text has a model (T = {e, j}, initOne() and initTwo() both j),
+and the run's end is d. So the no-junk sentence's one effect is the model's existence, a whole-text
+question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
+Why it is an NJINIT control. initOne and initTwo have the initializer's shape (no sort parameter, no
+hook, function{}() and not constructor{}(), a covering equation: no argument, a premise of \top's), but
+each equation's right side applies the other, a non-generator of result T, so its value is not shown to
+lie in a's image: rule njinit-value-generated refuses it, and neither symbol is admitted at the count
+(wtNoOtherBy) or at the family's strict count (wtCountStrict). Nor does the count take either as
+onto-defined (wtOnto): the right side applies a non-generator at T. kore.k answers a
+KK-WHOLETEXT-NOJUNK ticket (no value; FLOW.toml's waiver). The mutation njinit-value-any-at-s, which
+takes any symbol at T as generated inside an initializer's value, admits both, finds T's sentence
+consistent by form (the \not sentence is apart-positive or read in a covered form), and answers d.
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor", "kk:t745-propositional-connectives-quantifiers"]
