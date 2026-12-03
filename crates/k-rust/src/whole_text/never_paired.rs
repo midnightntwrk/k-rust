@@ -6,8 +6,12 @@
 //! of its variables at which `R` holds, `l` and `r` denote one element
 //! (introduction-to-matching-logic.tex:767-768). Where every symbol it applies is hooked, the
 //! hook attributes give each application its value (kk:t405-hook-attribute A), so the sentence
-//! is decided by those values alone, under every reading. Two deciders show it true:
+//! is decided by those values alone, under every reading. Three deciders show it true:
 //!
+//! - **A law of the hook.** An equation of the form of an associativity, commutativity,
+//!   idempotency or unit law at its hooked head, where the hook's operation satisfies that law at
+//!   every argument ([`super::hooked_law_holds`], its table `HOOK_LAWS`), holds at every
+//!   valuation, whatever `R` and the axiom's marks narrow.
 //! - **The Bool carrier.** A sort hooked `BOOL.Bool` has exactly two elements, `true` and `false`
 //!   (kk:t405-hook-attribute D). An unconditional equation whose variables are all of such sorts
 //!   holds exactly where it holds at each of the finitely many valuations at those two literals;
@@ -39,7 +43,7 @@ use k_rust_backend::term::{Sort as BackendSort, SortNode, Term, TermKind, Variab
 use k_rust_kore::kore::ast::Pattern;
 use num_bigint::BigInt;
 
-use super::{HOOK_VARIABLES, ground_value, hook_literals, hooked_sentence_false};
+use super::{HOOK_VARIABLES, ground_value, hook_literals, hooked_law_holds, hooked_sentence_false};
 
 /// What krust reads of a simplification equation at a hooked symbol.
 pub(super) enum NeverPaired {
@@ -72,6 +76,13 @@ pub(super) fn decide(
     ) else {
         return NeverPaired::Open;
     };
+    // A law of the hook's operation holds at every argument, so the equation holds at every
+    // valuation, whatever `requires` and the axiom's marks narrow.
+    if let Pattern::Application { symbol, .. } = lhs
+        && hooked_law_holds(loaded, claims, &symbol.name, lhs, rhs)
+    {
+        return NeverPaired::Holds;
+    }
     if LinearForm::of(loaded, &left)
         .is_some_and(|form| Some(form) == LinearForm::of(loaded, &right))
     {
