@@ -1511,6 +1511,289 @@ pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
     reads(right, left) || reads(left, right)
 }
 
+/// What is known of the root heads the terms at one argument position can reach through the
+/// definition's anywhere equations: a key of the partition kk:t818-kore-anywhere-apart (7)'s
+/// root-head closure `R` draws (its classes are those of `definition::anywhere_root_classes`),
+/// for [`AnywhereSteps`] (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level). Two keys
+/// that are not [`Self::may_meet`] are the `R` of two terms no chain of the congruence the
+/// anywhere equations generate relates, whatever functions compute below the roots: a term's
+/// root head changes only by an equation applied at its root (t818 (7)).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum ArgumentRoots {
+    /// Nothing is known: a variable, a domain value, a function's, a hooked or an overloaded
+    /// symbol's application, a symbol in a class some side leaves without bound, a collection,
+    /// a conjunction. Its terms may be any term of the sort.
+    Any,
+    /// An application of a symbol in the class `class` of the anywhere equations' side roots,
+    /// which every side bounds ([`super::AnywhereRoots::Class`]): its `R` is the class.
+    Class(u32),
+    /// An application of a free constructor named by no overload attribute and at the root of
+    /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
+    /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
+    Own(super::Name),
+    /// An injection from the sort `source` of a domain value (inner [`Self::Any`]) or of an
+    /// application whose roots are the inner key's, no cell collection instance among them.
+    Injection(super::Sort, Box<ArgumentRoots>),
+}
+
+impl ArgumentRoots {
+    /// The key of an application of `symbol`.
+    pub(crate) fn of_symbol(symbol: &super::Symbol) -> Self {
+        let attributes = &symbol.attributes;
+        match attributes.anywhere_roots {
+            super::AnywhereRoots::Class { class, .. } => Self::Class(class),
+            super::AnywhereRoots::Unrelated
+                if attributes.head_role() == HeadRole::FreeConstructor
+                    && attributes.overload_family.is_none()
+                    && !attributes.cell_collection_instance =>
+            {
+                Self::Own(symbol.name.clone())
+            }
+            super::AnywhereRoots::Unrelated | super::AnywhereRoots::Unbounded => Self::Any,
+        }
+    }
+
+    /// The key of `term` ([`Self`]'s variants say which terms have which).
+    pub(crate) fn of_term(term: &Term) -> Self {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Self::of_symbol(symbol),
+            TermKind::Injection { source, term, .. } => match term.kind() {
+                TermKind::Application { symbol, .. }
+                    if !symbol.attributes.cell_collection_instance =>
+                {
+                    Self::Injection(*source, Box::new(Self::of_symbol(symbol)))
+                }
+                TermKind::DomainValue { .. } => Self::Injection(*source, Box::new(Self::Any)),
+                _ => Self::Any,
+            },
+            _ => Self::Any,
+        }
+    }
+
+    /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
+    /// own roots, or a class and an own root are disjoint `R`s unless they are the same key. An
+    /// injection's root is no anywhere side's root (where one is, nothing is decided:
+    /// [`AnywhereSteps`]), so its `R` holds injections alone and is disjoint from a class and
+    /// from an own root (the ruling's `array` against `{Id}`; for a free constructor
+    /// kk:t401-inj-ctor-distinct (1) states it too). Two injections from one sort compare their
+    /// terms (an injection is injective); from two sorts with no common subsort in `sorts`,
+    /// neither a cell collection the other's instance meets (registry row
+    /// `cell-below-its-collection`), they share no value, as the matcher's injection comparison
+    /// reads the order; any other pair of sources may meet. A cell collection instance's
+    /// injection, a collection's value, is never an [`Self::Injection`] key ([`Self::of_term`]).
+    pub(crate) fn may_meet(&self, other: &Self, sorts: &crate::matching::SortGraph) -> bool {
+        match (self, other) {
+            (Self::Any, _) | (_, Self::Any) => true,
+            (Self::Injection(left, inner), Self::Injection(right, other_inner)) => {
+                if left == right {
+                    inner.may_meet(other_inner, sorts)
+                } else {
+                    sorts.meets_cell_collection(left, right)
+                        || sorts.known_overlap(left, right) != Some(false)
+                }
+            }
+            (left, right) => left == right,
+        }
+    }
+}
+
+/// One argument of a side of an anywhere equation, for [`AnywhereSteps`]: the roots of the
+/// pattern its membership binds or it writes there, or a variable the side binds as a whole.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum SideArgument {
+    Roots(ArgumentRoots),
+    Variable(super::Name),
+}
+
+impl SideArgument {
+    /// Whether the side's argument may match a term of `roots`: a variable always does, a pattern
+    /// where its roots may meet them ([`ArgumentRoots::may_meet`]).
+    fn admits(&self, roots: &ArgumentRoots, sorts: &crate::matching::SortGraph) -> bool {
+        match self {
+            Self::Variable(_) => true,
+            Self::Roots(own) => own.may_meet(roots, sorts),
+        }
+    }
+}
+
+/// One side of an anywhere equation, for [`AnywhereSteps`]: its root symbol, which bounds its
+/// class (`definition::anywhere_side_root`), and its arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AnywhereSide {
+    pub(crate) root: super::Name,
+    pub(crate) arguments: Vec<SideArgument>,
+}
+
+/// A root form of a term (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level, (1)):
+/// its root head and the roots of each of its arguments.
+type RootForm = (super::Name, Vec<ArgumentRoots>);
+
+/// The most root forms [`AnywhereSteps::forms`] closes a term under before it gives up, so a
+/// definition whose forms multiply decides nothing rather than search long.
+const MOST_ROOT_FORMS: usize = 1024;
+
+/// The sides of the definition's anywhere equations, read one level below their roots
+/// (k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7), cited
+/// congruence-apart-one-level): the steps by which a term's root form may change under the
+/// congruence those equations generate. `None` where some anywhere equation has a side whose
+/// root leaves its class without bound (a variable, a function, an overloaded symbol, a root
+/// carrying `unit{}()` or `idem{}()`, ...; `definition::anywhere_side_root`), applies a symbol the
+/// definition does not declare, or has no sides that can be read: such a side may step from
+/// any form to any, so no two forms are known apart and nothing is decided. Nor where a side's
+/// root carries `assoc{}()` or `comm{}()`: its laws keep the root but relate its terms at other
+/// arguments, which a comparison argument by argument does not see.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct AnywhereSteps(Option<Arc<[[AnywhereSide; 2]]>>);
+
+impl AnywhereSteps {
+    pub(crate) fn new(equations: Option<Vec<[AnywhereSide; 2]>>) -> Self {
+        Self(equations.map(Arc::from))
+    }
+
+    /// The closure of the form `(root, arguments)` under the steps (the ruling's (2) and (3)):
+    /// a form steps at its root through a side of an anywhere equation, in either direction,
+    /// whose root is the form's head and which is compatible with it, each of the side's
+    /// arguments admitting the form's roots there ([`SideArgument::admits`]); the form it steps
+    /// to is the other side's root with that side's arguments' roots, a variable the first side
+    /// binds as a whole argument taking the roots of the form's argument there, any other
+    /// variable any roots. `None` where nothing is known ([`Self`]) or the forms exceed
+    /// [`MOST_ROOT_FORMS`].
+    fn forms(
+        &self,
+        root: &super::Name,
+        arguments: Vec<ArgumentRoots>,
+        sorts: &crate::matching::SortGraph,
+    ) -> Option<Vec<RootForm>> {
+        let equations = self.0.as_deref()?;
+        let mut forms: Vec<RootForm> = vec![(root.clone(), arguments)];
+        let mut next = 0;
+        while let Some((head, roots)) = forms.get(next).cloned() {
+            next += 1;
+            for [left, right] in equations {
+                for (from, to) in [(left, right), (right, left)] {
+                    if from.root == head && from.arguments.len() != roots.len() {
+                        return None;
+                    }
+                    if from.root != head
+                        || !from
+                            .arguments
+                            .iter()
+                            .zip(&roots)
+                            .all(|(side, roots)| side.admits(roots, sorts))
+                    {
+                        continue;
+                    }
+                    let bound = |name: &super::Name| {
+                        from.arguments
+                            .iter()
+                            .zip(&roots)
+                            .find_map(|(side, roots)| {
+                                matches!(side, SideArgument::Variable(other) if other == name)
+                                    .then(|| roots.clone())
+                            })
+                            .unwrap_or(ArgumentRoots::Any)
+                    };
+                    let reached = to
+                        .arguments
+                        .iter()
+                        .map(|argument| match argument {
+                            SideArgument::Roots(roots) => roots.clone(),
+                            SideArgument::Variable(name) => bound(name),
+                        })
+                        .collect();
+                    let form = (to.root.clone(), reached);
+                    if !forms.contains(&form) {
+                        if forms.len() >= MOST_ROOT_FORMS {
+                            return None;
+                        }
+                        forms.push(form);
+                    }
+                }
+            }
+        }
+        Some(forms)
+    }
+}
+
+/// Whether two roots that differ are a free constructor's application, the constructor named by
+/// no overload attribute, and an application of an `anywhere{}()` production (neither
+/// `function{}()` nor `constructor{}()`, an equation head heading an anywhere equation's left
+/// side) in the one class of anywhere side roots the constructor is in, every side bounding it,
+/// whose root forms are apart (k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart
+/// (7), congruence-apart-one-level, (4)): both terms closed under `steps`
+/// ([`AnywhereSteps::forms`]), each pair of their forms has different heads or an argument
+/// position whose roots do not meet ([`ArgumentRoots::may_meet`]). Then no chain of the
+/// congruence the anywhere equations generate leads from one term to the other: each term along
+/// a chain has a form in the closure (a step below the root keeps every argument's `R`, one at
+/// the root is a step of the closure), and the other term's own form is in no form of the
+/// first's closure. So under the row's default `congruence-apart` the two share no element, as
+/// where their root classes are disjoint ([`anywhere_production_clash`]). Which side is which does
+/// not matter.
+///
+/// SIMPLE's `_[_](a, i)`, `a` an `Id`, against `lookup(L)`: `_[_]`'s class is `{_[_], lookup}`,
+/// so the root classes meet; but the subject's one form is `(_[_], {Id}, R(i))`, which neither
+/// `array(L, _)[N]` (`array` is no `Id`) nor `V[N1, N2, Vs]` admits, and `lookup(L)`'s forms are
+/// `(lookup, ..)` and, through `lookup(L +Int N) = array(L, _)[N]`, `(_[_], {array}, ..)`, apart
+/// from the subject's at the first argument.
+pub(crate) fn anywhere_forms_apart(
+    left: &Term,
+    right: &Term,
+    steps: &AnywhereSteps,
+    sorts: &crate::matching::SortGraph,
+) -> bool {
+    fn application(term: &Term) -> Option<(&super::Symbol, &[Term])> {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => Some((symbol, arguments)),
+            _ => None,
+        }
+    }
+    let (Some(left), Some(right)) = (application(left), application(right)) else {
+        return false;
+    };
+    let class = |symbol: &super::Symbol| match symbol.attributes.anywhere_roots {
+        super::AnywhereRoots::Class { class, .. } => Some(class),
+        _ => None,
+    };
+    let free = |symbol: &super::Symbol| {
+        symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && symbol.attributes.overload_family.is_none()
+    };
+    let production = |symbol: &super::Symbol| {
+        let attributes = &symbol.attributes;
+        matches!(
+            attributes.anywhere_roots,
+            super::AnywhereRoots::Class { head: true, .. }
+        ) && !attributes.declared_function
+            && !attributes.declared_constructor
+            && attributes.head_role() == HeadRole::EquationHead
+    };
+    let pair = (free(left.0) && production(right.0)) || (free(right.0) && production(left.0));
+    if !pair || class(left.0).is_none() || class(left.0) != class(right.0) {
+        return false;
+    }
+    let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
+        steps.forms(
+            &symbol.name,
+            arguments.iter().map(ArgumentRoots::of_term).collect(),
+            sorts,
+        )
+    };
+    let (Some(left), Some(right)) = (forms(left), forms(right)) else {
+        return false;
+    };
+    left.iter().all(|(left_head, left_roots)| {
+        right.iter().all(|(right_head, right_roots)| {
+            left_head != right_head
+                || left_roots
+                    .iter()
+                    .zip(right_roots)
+                    .any(|(left, right)| !left.may_meet(right, sorts))
+        })
+    })
+}
+
 /// Whether two roots that differ are an application of a free constructor named by an overload
 /// attribute and one of an `anywhere{}()` symbol named by none, at which no equation applies,
 /// whose apartness no sentence states ([`UnvaluedHead::UnstatedAnywhereApartness`]), within

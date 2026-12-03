@@ -976,12 +976,18 @@ fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition 
 ///   bounding it. Against `done()`, outside the class, the row decides the pair as within (7):
 ///   open on its point with no scope, refuted under `congruence-apart` in a default scope, the
 ///   point opened and nothing refuted in a strict one. Against `look(X)`, the right side's own
-///   root, and `go(X)`, in the class through `g`, the classes meet, the function below the root
-///   decides which terms the congruence relates, and (7) leaves the equation out: undecided for
-///   the unstated apartness (`UnstatedAnywhereApartness`, naming `get` and the constructor) in
-///   every mode, with no reading recorded and no point opened.
+///   root, and `go(X)`, in the class through `g`, the classes meet, and the pair is decided one
+///   level below the roots (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level): the
+///   subject's one root form is `(get, {done}, ..)`, which the side `get(arr(L), N)` does not
+///   admit (`done` is no `arr`), and the constructors' forms, closed under the equations' sides,
+///   are `(look, ..)`, `(get, {arr}, ..)`, `(g, ..)` and `(go, {c}, ..)`, apart from it at
+///   `get`'s first argument. So both are decided as `done()` is. The contrast: against the
+///   subject `get(arr(L), N)`, which the equation's left side admits, the forms meet, and
+///   nothing refutes `look(X)` in any mode: the pair is left to the equation
+///   ([`left_to_the_equation`]), with no reading recorded and no point opened.
 /// - `get(arr(L), N) = fexp(plus(L, N))`, a function at the right side's root: its terms may be
-///   any term of the sort, so the class has no bound, and `done()` is unstated as well.
+///   any term of the sort, so the class has no bound, and `done()` is unstated as well, and so
+///   is `look(X)`: the unbounded side may step from any form to any, so no forms are apart.
 /// - Each of the two under the requires clause `N >Int 0` (a8 2026-12-02 Q2): the clause narrows
 ///   the instances the equation relates, never its sides' roots, so the classes are the same
 ///   and so is every verdict: `look` bounds the class and the row decides `done()`, `fexp`
@@ -996,9 +1002,8 @@ fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition 
 ///
 /// `look(X)` against `get(done(), 5)` is the leaf of SIMPLE's array programs in miniature
 /// (simple.md's `lvalue(lookup(L:Int) => loc(L))` tried at `lvalue(a[i])`, `a` and `i` still
-/// identifiers): the classes meet, the rule has no requires clause that could decide the
-/// instances reaching `get`'s equation (a8 2026-12-02 Q1), and the match stays undecided,
-/// KK-KRUST-L3-UNSTATED-APARTNESS.
+/// identifiers): the classes meet, and it is decided one level below them; the miniature with
+/// SIMPLE's injections is [`anywhere_forms_decide_simples_array_access_against_lookup`].
 #[test]
 fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
     use k_rust_backend::matching::{MissingFact, UndecidedReason};
@@ -1031,52 +1036,83 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
                 &internal_term(&definition, subject),
             )
         };
-        let undecided_unread = |pattern: &str, constructor: &str| {
+        let undecided_unread_at = |pattern: &str, subject: &str, constructor: &str| {
             for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
                 let scope = mode.map(ReadingScope::enter);
-                let result = matching(pattern, SUBJECT);
+                let result = matching(pattern, subject);
                 assert!(
                     unstated(&result, "get", constructor),
-                    "{right} {requires} {pattern} {mode:?}: {result:?}"
+                    "{right} {requires} {pattern} {subject} {mode:?}: {result:?}"
                 );
                 if let Some(scope) = scope {
                     assert_eq!(
                         (scope.readings(), scope.opened()),
                         (Vec::new(), None),
-                        "{right} {pattern} {mode:?}"
+                        "{right} {pattern} {subject} {mode:?}"
                     );
                 }
             }
         };
-
-        if bounded {
-            let open = matching("done{}()", SUBJECT);
+        let undecided_unread =
+            |pattern: &str, constructor: &str| undecided_unread_at(pattern, SUBJECT, constructor);
+        let decided_by_row = |pattern: &str| {
+            let open = matching(pattern, SUBJECT);
             assert!(
                 crate::support::open_on_anywhere_row(&open),
-                "{right} {requires}: {open:?}"
+                "{right} {requires} {pattern}: {open:?}"
             );
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);
-                let refuted = matching("done{}()", SUBJECT);
+                let refuted = matching(pattern, SUBJECT);
                 assert!(
                     matches!(refuted, MatchResult::Failed(_)),
-                    "{right} {requires}: {refuted:?}"
+                    "{right} {requires} {pattern}: {refuted:?}"
                 );
                 assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
             }
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
-                let stopped = matching("done{}()", SUBJECT);
-                assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+                let stopped = matching(pattern, SUBJECT);
+                assert!(
+                    !matches!(stopped, MatchResult::Failed(_)),
+                    "{pattern}: {stopped:?}"
+                );
                 assert_eq!(
                     (scope.readings(), scope.opened()),
-                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                    "{pattern}"
                 );
             }
-            undecided_unread("look{}(X:SortNum{})", "look");
-            undecided_unread("go{}(X:SortExp{})", "go");
+        };
+
+        if bounded {
+            decided_by_row("done{}()");
+            // In `get`'s class, decided one level below the roots
+            // (congruence-apart-one-level): the subject's one form is `(get, {done}, ..)`,
+            // which `get(arr(L), N)` does not admit, and the patterns' forms reach `get` only as
+            // `(get, {arr}, ..)`.
+            decided_by_row("look{}(X:SortNum{})");
+            decided_by_row("go{}(X:SortExp{})");
+            // The contrast: a subject whose first argument is an `arr` term may be the
+            // equation's instance, `look(plus(L, N))`: the forms meet, and the pair is unstated
+            // as before the ruling.
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching(
+                    "look{}(X:SortNum{})",
+                    "get{}(arr{}(L:SortNum{}), N:SortNum{})",
+                );
+                assert!(
+                    left_to_the_equation(&result),
+                    "{right} {requires} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
+                }
+            }
         } else {
             undecided_unread("done{}()", "done");
+            undecided_unread("look{}(X:SortNum{})", "look");
         }
         undecided_unread("m{}(X:SortInt{}, Y:SortInt{})", "m");
 
@@ -1098,6 +1134,142 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
             ),
             "{right}: {same_root:?}"
         );
+    }
+}
+
+/// SIMPLE's array access in miniature, with its injections (simple.md:647-651, :1148): the
+/// sorts `SortId` (constructors `a()`, `b()`) and `SortVal` (constructors `arr(Num)`,
+/// `nothing()`), each a subsort of `SortExp` with no common subsort, the function
+/// `plus(Num, Num)`, the constructor `look(Num)` of `SortExp` (SIMPLE's `lookup`), and the
+/// production `get(Exp, Num)` of `SortExp` (SIMPLE's `_[_]`), with neither `function{}()` nor
+/// `constructor{}()`, heading the anywhere equation
+/// `get(inj{Val, Exp}(arr(L)), N) = look(plus(L, N))`, its first argument bound by membership as
+/// kompile writes it.
+fn simple_array_access_text() -> BackendDefinition {
+    load(SIMPLE_ARRAY_ACCESS)
+}
+
+/// Whether `result` is a match left with one remainder, the pair itself against an application
+/// of `get`: the subject is an instance of the anywhere equation
+/// `get(arr(L), N) = look(plus(L, N))`, so its root forms meet the constructor's, nothing
+/// refutes the pair, and it is left to the equation.
+fn left_to_the_equation(result: &MatchResult) -> bool {
+    matches!(
+        result,
+        MatchResult::Indeterminate { remainder, .. }
+            if remainder.len() == 1
+                && matches!(
+                    remainder[0].1.kind(),
+                    k_rust_backend::term::TermKind::Application { symbol, .. }
+                        if &*symbol.name == "get"
+                )
+    )
+}
+
+/// The sentences of [`simple_array_access_text`].
+const SIMPLE_ARRAY_ACCESS: &str = r#"
+  hooked-sort SortNum{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortId{} []
+  sort SortVal{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol plus{}(SortNum{}, SortNum{}) : SortNum{} [function{}(), functional{}()]
+  symbol a{}() : SortId{} [constructor{}(), functional{}()]
+  symbol b{}() : SortId{} [constructor{}(), functional{}()]
+  symbol arr{}(SortNum{}) : SortVal{} [constructor{}(), functional{}(), injective{}()]
+  symbol nothing{}() : SortVal{} [constructor{}(), functional{}()]
+  symbol look{}(SortNum{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol get{}(SortExp{}, SortNum{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortId{}, SortExp{}}(F:SortId{})))
+      [subsort{SortId{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortVal{}, SortExp{}}(F:SortVal{})))
+      [subsort{SortVal{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortNum{}))) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{}))), \and{R}(\in{SortNum{}, R}(X1:SortNum{}, N:SortNum{}), \top{R}()))),
+      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortNum{}), \and{SortExp{}}(look{}(plus{}(L:SortNum{}, N:SortNum{})), \top{SortExp{}}()))
+  ) [label{}("array-lookup"), anywhere{}()]
+"#;
+
+/// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
+/// congruence-apart-one-level, on [`simple_array_access_text`]: `get`'s class of side roots is
+/// `{get, look}`, so `look(X)` against an application of `get` is not decided by the root
+/// classes; it is decided one level below them.
+///
+/// - `get(inj{Id, Exp}(a()), 5)`, SIMPLE's `a[i]` with `a` an identifier: its one root form is
+///   `(get, {inj from Id}, ..)`, and the equation's left side does not admit it (an injection
+///   from `SortVal` shares no value with one from `SortId`, the sorts having no common
+///   subsort). `look(X)`'s forms are `(look, ..)` and, through the equation's right side,
+///   `(get, {inj from Val of arr}, ..)`, apart from the subject's at the first argument. So the
+///   pair is decided as a pair of disjoint root classes is: open on the row's point with no
+///   scope, refuted under `congruence-apart` in a default scope, the point opened and nothing
+///   refuted in a strict one.
+/// - `get(inj{Val, Exp}(nothing()), 5)`: an injection from `SortVal` too, of a constructor
+///   at the root of no anywhere side that is not `arr`: decided alike.
+/// - The contrast, `get(inj{Val, Exp}(arr(L)), N)`, which differs only in the first argument:
+///   the equation's left side admits it, it is `look(plus(L, N))`, and nothing refutes the pair
+///   in any mode: the pair is left to the equation ([`left_to_the_equation`]), with no reading
+///   recorded and no point opened.
+#[test]
+fn anywhere_forms_decide_simples_array_access_against_lookup() {
+    let definition = simple_array_access_text();
+    let matching = |pattern: &str, subject: &str| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &internal_term(&definition, pattern),
+            &internal_term(&definition, subject),
+        )
+    };
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    for subject in [
+        r#"get{}(inj{SortId{}, SortExp{}}(a{}()), \dv{SortNum{}}("5"))"#,
+        r#"get{}(inj{SortVal{}, SortExp{}}(nothing{}()), \dv{SortNum{}}("5"))"#,
+    ] {
+        let open = matching(PATTERN, subject);
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{subject}: {open:?}"
+        );
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = matching(PATTERN, subject);
+            assert!(
+                matches!(refuted, MatchResult::Failed(_)),
+                "{subject}: {refuted:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [crate::support::CONGRUENCE_APART],
+                "{subject}"
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let stopped = matching(PATTERN, subject);
+            assert!(
+                !matches!(stopped, MatchResult::Failed(_)),
+                "{subject}: {stopped:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                "{subject}"
+            );
+        }
+    }
+    const INSTANCE: &str = "get{}(inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{})), N:SortNum{})";
+    for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+        let scope = mode.map(ReadingScope::enter);
+        let result = matching(PATTERN, INSTANCE);
+        assert!(left_to_the_equation(&result), "{mode:?}: {result:?}");
+        if let Some(scope) = scope {
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), None),
+                "{mode:?}"
+            );
+        }
     }
 }
 
@@ -1317,7 +1489,7 @@ fn an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope() {
             );
             assert_eq!(
                 (scope.readings(), scope.opened()),
-                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART)),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
                 "{law}"
             );
         } else {

@@ -1798,6 +1798,163 @@ fn anywhere_root_classes(
         .collect()
 }
 
+/// The memberships `X ∈ P` the antecedent of the equation `pattern` states (below its `\forall`
+/// prefix, the conjuncts of its `\implies`'s left), by the name of `X`: the patterns kompile
+/// binds an equation's left-side arguments to, `get(X0, X1)` with `X0 ∈ arr(L)`. Where one
+/// variable has several, the first is kept: the argument is in each.
+fn equation_memberships(pattern: &kore::Pattern) -> BTreeMap<&str, &kore::Pattern> {
+    fn conjuncts<'a>(pattern: &'a kore::Pattern, found: &mut BTreeMap<&'a str, &'a kore::Pattern>) {
+        match pattern {
+            kore::Pattern::And { arguments, .. } => {
+                for argument in arguments {
+                    conjuncts(argument, found);
+                }
+            }
+            kore::Pattern::In { left, right, .. } => {
+                if let kore::Pattern::Variable(variable) = left.as_ref() {
+                    found.entry(variable.name.as_str()).or_insert(right);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut found = BTreeMap::new();
+    let mut body = pattern;
+    loop {
+        match body {
+            kore::Pattern::Forall { body: inner, .. } => body = inner,
+            kore::Pattern::Implies { left, .. } => {
+                conjuncts(left, &mut found);
+                return found;
+            }
+            _ => return found,
+        }
+    }
+}
+
+/// `sort` as an internal sort, `None` where it holds a sort variable.
+fn closed_kore_sort(sort: &kore::Sort) -> Option<Sort> {
+    match sort {
+        kore::Sort::Application { name, arguments } => Some(Sort::application(
+            name.as_str(),
+            arguments
+                .iter()
+                .map(closed_kore_sort)
+                .collect::<Option<_>>()?,
+        )),
+        kore::Sort::Variable(_) => None,
+    }
+}
+
+/// The roots of the pattern `pattern` at an argument of an anywhere equation's side
+/// ([`crate::term::head::ArgumentRoots`], read as `ArgumentRoots::of_term` reads a term): an
+/// application of a declared symbol, keyed by the symbol's final attributes (its class among
+/// `symbols`' [`AnywhereRoots`] and its role), or an injection from a closed sort of a domain
+/// value or of such an application, no cell collection instance; anything else any roots.
+fn anywhere_pattern_roots(
+    pattern: &kore::Pattern,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> crate::term::head::ArgumentRoots {
+    use crate::term::head::ArgumentRoots;
+    match pattern {
+        kore::Pattern::Application { symbol, arguments } if symbol.is(WellKnownSymbol::Inj) => {
+            let inner = match arguments.first() {
+                Some(kore::Pattern::DomainValue { .. }) => Some(ArgumentRoots::Any),
+                Some(
+                    kore::Pattern::Application { symbol, .. }
+                    | kore::Pattern::AssociativeApplication { symbol, .. },
+                ) if !symbol.is(WellKnownSymbol::Inj) => symbols
+                    .get(&Name::from(symbol.name.as_str()))
+                    .filter(|symbol| !symbol.attributes.cell_collection_instance)
+                    .map(|symbol| ArgumentRoots::of_symbol(symbol)),
+                _ => None,
+            };
+            match (
+                symbol.sort_parameters.first().and_then(closed_kore_sort),
+                inner,
+            ) {
+                (Some(source), Some(inner)) => ArgumentRoots::Injection(source, Box::new(inner)),
+                _ => ArgumentRoots::Any,
+            }
+        }
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } => symbols
+            .get(&Name::from(symbol.name.as_str()))
+            .map_or(ArgumentRoots::Any, |symbol| {
+                ArgumentRoots::of_symbol(symbol)
+            }),
+        _ => ArgumentRoots::Any,
+    }
+}
+
+/// The steps of the definition's anywhere equations `equations` one level below their roots
+/// ([`crate::term::head::AnywhereSteps`]; k-rust-a8's ruling of 2026-12-03 on
+/// kk:t818-kore-anywhere-apart (7), congruence-apart-one-level): each equation's two sides,
+/// read as [`anywhere_side_root`] reads their roots (a conjunction's first conjunct), each
+/// argument the pattern its membership binds ([`equation_memberships`]) or the one it writes. A
+/// variable at an argument is kept as such; any other pattern is read for its roots
+/// ([`anywhere_pattern_roots`]). Nothing is known where an equation has no sides that can be
+/// read ([`equation_sides`]), applies a symbol `symbols` does not declare
+/// ([`applies_undeclared_symbol`]), or has a side whose root does not bound its class: such a
+/// side may step from any form to any. Read once the symbols' attributes are final, as the
+/// roots of the sides' arguments are read from them.
+fn anywhere_steps(
+    equations: &[&kore::Pattern],
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    other_equation_heads: &BTreeSet<Name>,
+) -> crate::term::head::AnywhereSteps {
+    use crate::term::head::{AnywhereSide, AnywhereSteps, SideArgument};
+    let read = |equation: &&kore::Pattern| -> Option<[AnywhereSide; 2]> {
+        let (left, right) = equation_sides(equation)?;
+        if applies_undeclared_symbol(equation, symbols) {
+            return None;
+        }
+        let memberships = equation_memberships(equation);
+        let side = |side: &kore::Pattern| -> Option<AnywhereSide> {
+            let (Some(root), true) = anywhere_side_root(side, symbols, other_equation_heads) else {
+                return None;
+            };
+            // A root carrying `assoc{}()` or `comm{}()` bounds its class, but its own laws relate
+            // its terms at other arguments than an anywhere equation's, so its forms are not
+            // compared argument by argument.
+            if symbols
+                .get(&root)
+                .is_none_or(|symbol| !symbol.attributes.algebraic_axioms().is_empty())
+            {
+                return None;
+            }
+            let mut side = side;
+            while let kore::Pattern::And { arguments, .. } = side {
+                side = arguments.first()?;
+            }
+            let kore::Pattern::Application { arguments, .. } = side else {
+                return None;
+            };
+            let arguments = arguments
+                .iter()
+                .map(|argument| {
+                    let argument = match argument {
+                        kore::Pattern::Variable(variable) => memberships
+                            .get(variable.name.as_str())
+                            .copied()
+                            .unwrap_or(argument),
+                        _ => argument,
+                    };
+                    match argument {
+                        kore::Pattern::Variable(variable) => {
+                            SideArgument::Variable(Name::from(variable.name.as_str()))
+                        }
+                        pattern => SideArgument::Roots(anywhere_pattern_roots(pattern, symbols)),
+                    }
+                })
+                .collect();
+            Some(AnywhereSide { root, arguments })
+        };
+        Some([side(left)?, side(right)?])
+    };
+    AnywhereSteps::new(equations.iter().map(read).collect())
+}
+
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
 fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
@@ -2170,6 +2327,10 @@ pub struct BackendDefinition {
     /// to `\bottom` can contradict a ceil equation's claim
     /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
     ceil_claim_heads: BTreeSet<TermIndex>,
+    /// The anywhere equations' sides one level below their roots, by which the matcher tells two
+    /// terms in one class of side roots apart (`anywhere_steps`; k-rust-a8's ruling of
+    /// 2026-12-03, congruence-apart-one-level). Set by `internalize`.
+    anywhere_steps: crate::term::head::AnywhereSteps,
     /// Every term equation's left-hand side by root symbol, for the normal-form checker; built
     /// on first use by `normal_form_catalog`.
     #[cfg(feature = "check-normal-forms")]
@@ -4567,6 +4728,8 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.constructor_equated = true;
             }
         }
+        // Once each symbol's class and role are final: the sides' arguments are read by them.
+        let anywhere_steps = anywhere_steps(&anywhere_equations, &symbols, &other_equation_heads);
         for name in declared_with(KoreAttribute::Functional) {
             if let Some(symbol) = symbols.get_mut(&name) {
                 if functional_attribute_alone(symbol, totals.contains(&name)) {
@@ -4646,6 +4809,7 @@ impl BackendDefinition {
             term_equation_in_predicate_theory: false,
             declares_claims: false,
             ceil_claim_heads: BTreeSet::new(),
+            anywhere_steps,
             deepest,
             #[cfg(feature = "check-normal-forms")]
             normal_form_catalog: OnceLock::new(),
@@ -5207,6 +5371,12 @@ impl BackendDefinition {
             element: declared(&names.element, &[None, None])?,
             concat: declared(&names.concat, &[Some(sort), Some(sort)])?,
         })
+    }
+
+    /// The anywhere equations' sides one level below their roots
+    /// ([`crate::term::head::AnywhereSteps`]).
+    pub(crate) fn anywhere_steps(&self) -> &crate::term::head::AnywhereSteps {
+        &self.anywhere_steps
     }
 
     /// Returns the equations for function applications.

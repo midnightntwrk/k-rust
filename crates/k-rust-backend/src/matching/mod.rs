@@ -2594,7 +2594,8 @@ impl<'a> Matcher<'a> {
                 let overload_row = self.separated_by_overload_row(&reason);
                 let anywhere_production = !overload_row
                     && matches!(&reason, FailReason::DifferentSymbols(clash)
-                        if crate::term::head::anywhere_production_clash(clash.left(), clash.right()));
+                        if crate::term::head::anywhere_production_clash(clash.left(), clash.right())
+                            || self.anywhere_forms_apart(clash.left(), clash.right()));
                 if anywhere_production {
                     self.anywhere_clash.get_or_insert(reason);
                 } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
@@ -2624,6 +2625,23 @@ impl<'a> Matcher<'a> {
             _ => None,
         };
         leaf.max(self.constructor_decomposed) == Some(ConstructorGround::AttributeOnly)
+    }
+
+    /// Whether the clash of `left` and `right` is a free constructor's application against an
+    /// anywhere production's in the constructor's own class of side roots whose root forms are
+    /// apart (`head::anywhere_forms_apart`; k-rust-a8's ruling of 2026-12-03 on
+    /// kk:t818-kore-anywhere-apart (7), congruence-apart-one-level): the pair rests on the row's
+    /// `congruence-apart` as one whose classes are disjoint does, and is held as that clash is.
+    /// Read only with the definition, whose anywhere equations give the steps.
+    fn anywhere_forms_apart(&self, left: &Term, right: &Term) -> bool {
+        self.definition.is_some_and(|definition| {
+            crate::term::head::anywhere_forms_apart(
+                left,
+                right,
+                definition.anywhere_steps(),
+                self.sorts,
+            )
+        })
     }
 
     /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):
