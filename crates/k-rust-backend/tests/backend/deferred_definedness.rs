@@ -1443,33 +1443,67 @@ fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
     );
 }
 
-/// A record, not an acceptance test: for each kompiled directory in `KRUST_SET_SORT_KINDS`
-/// (separated by `:`), loads its `definition.kore` at the main module its `runtime.json` names
-/// and prints every `SET.Set` sort with its kind (the library's, a cell collection's or another),
-/// its element symbol and, away from the library's sort, whether the text writes that symbol's
-/// one-value sentence (F1).
+/// A record, not an acceptance test: for each text in `KRUST_SET_SORT_KINDS` (separated by `:`),
+/// loads it and prints every `SET.Set` sort with its kind (the library's, a cell collection's or
+/// another), its element symbol and, away from the library's sort, whether the text writes that
+/// symbol's one-value sentence (F1).
 /// Where it is not written, a set holding an element at that sort is defined only under the
 /// reading hook-carries (`SetSortKind::element_open_point`).
+///
+/// A text is a kompiled directory, loaded at the main module its `runtime.json` names, or a
+/// `.kore` file, loaded at its last module (where a kompiled text writes its main one). With
+/// `KRUST_SET_SORT_KINDS_FILE` set, the texts are that file's lines instead. A text that does not
+/// read, parse or load is printed as `skipped` with its cause and the record goes on; each loaded
+/// text prints one line `summary TEXT CELL-SET-SORTS CELL-SET-SORTS-WITHOUT-F1`.
 #[test]
 #[ignore = "a record over kompiled texts named by KRUST_SET_SORT_KINDS"]
 fn kompiled_set_sorts_and_their_element_symbols_written_value() {
     use k_rust_backend::term::{CollectionMetadata, SetSortKind};
-    let directories = std::env::var("KRUST_SET_SORT_KINDS")
-        .expect("KRUST_SET_SORT_KINDS names kompiled directories separated by `:`");
-    for directory in directories.split(':').filter(|path| !path.is_empty()) {
-        let directory = std::path::Path::new(directory);
-        let runtime: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(directory.join("runtime.json")).expect("runtime.json reads"),
-        )
-        .expect("runtime.json is JSON");
-        let main_module = runtime["main_module"]
-            .as_str()
-            .expect("runtime.json names the main module");
-        let source = std::fs::read_to_string(directory.join("definition.kore"))
-            .expect("definition.kore reads");
-        let syntax = parse_definition(&source).expect("definition.kore parses");
-        let definition =
-            BackendDefinition::internalize(&syntax, main_module).expect("the definition loads");
+    let texts = match std::env::var("KRUST_SET_SORT_KINDS_FILE") {
+        Ok(file) => std::fs::read_to_string(file).expect("KRUST_SET_SORT_KINDS_FILE reads"),
+        Err(_) => std::env::var("KRUST_SET_SORT_KINDS")
+            .expect("KRUST_SET_SORT_KINDS names kompiled texts separated by `:`")
+            .replace(':', "\n"),
+    };
+    let load = |text: &std::path::Path| -> Result<BackendDefinition, String> {
+        let (file, main_module) = if text.is_dir() {
+            let runtime: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(text.join("runtime.json"))
+                    .map_err(|error| format!("runtime.json: {error}"))?,
+            )
+            .map_err(|error| format!("runtime.json: {error}"))?;
+            let main_module = runtime["main_module"]
+                .as_str()
+                .ok_or("runtime.json names no main module")?
+                .to_owned();
+            (text.join("definition.kore"), Some(main_module))
+        } else {
+            (text.to_path_buf(), None)
+        };
+        let source = std::fs::read_to_string(&file).map_err(|error| format!("read: {error}"))?;
+        let syntax = parse_definition(&source).map_err(|error| format!("parse: {error}"))?;
+        let main_module = match main_module {
+            Some(name) => name,
+            None => syntax
+                .modules
+                .last()
+                .map(|module| module.name.clone())
+                .ok_or("no module")?,
+        };
+        BackendDefinition::internalize(&syntax, &main_module)
+            .map_err(|error| format!("load {main_module}: {error}"))
+    };
+    let mut unpaired = Vec::new();
+    for text in texts.lines().map(str::trim).filter(|path| !path.is_empty()) {
+        let directory = std::path::Path::new(text);
+        let definition = match load(directory) {
+            Ok(definition) => definition,
+            Err(cause) => {
+                println!("skipped {text}: {}", cause.lines().next().unwrap_or(""));
+                continue;
+            }
+        };
+        let main_module = definition.main_module().to_string();
         let mut sorts = std::collections::BTreeMap::new();
         for symbol in definition.symbols().values() {
             if let Some(CollectionMetadata::Set(set)) = &symbol.attributes.collection {
@@ -1482,12 +1516,19 @@ fn kompiled_set_sorts_and_their_element_symbols_written_value() {
             .filter(|(_, info)| info.hook.as_deref() == Some("SET.Set"))
             .map(|(name, _)| name.to_string())
             .collect::<Vec<_>>();
-        assert_eq!(
-            hooked,
-            sorts.keys().cloned().collect::<Vec<_>>(),
-            "every sort hooked SET.Set is some symbol's set collection"
-        );
+        if hooked != sorts.keys().cloned().collect::<Vec<_>>() {
+            unpaired.push(text.to_owned());
+        }
         println!("{} ({main_module}):", directory.display());
+        let cell_sets = sorts
+            .values()
+            .filter(|set| matches!(set.set_kind, SetSortKind::CellCollection { .. }))
+            .collect::<Vec<_>>();
+        let unwritten = cell_sets
+            .iter()
+            .filter(|set| set.set_kind.element_open_point().is_some())
+            .count();
+        println!("summary {text} {} {unwritten}", cell_sets.len());
         for (sort, set) in &sorts {
             let written = match set.set_kind {
                 SetSortKind::Library => "unread at the library's sort".to_owned(),
@@ -1506,4 +1547,8 @@ fn kompiled_set_sorts_and_their_element_symbols_written_value() {
             );
         }
     }
+    assert!(
+        unpaired.is_empty(),
+        "every sort hooked SET.Set is some symbol's set collection: {unpaired:?}"
+    );
 }
