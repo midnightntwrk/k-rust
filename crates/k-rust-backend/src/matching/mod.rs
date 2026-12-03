@@ -1022,6 +1022,12 @@ impl SortGraph {
         !self.cell_collections.is_empty() && (meets(left, right) || meets(right, left))
     }
 
+    /// Whether `sort` is a cell collection's instance sort, whose injection into the collection's
+    /// sort is the one-instance collection (registry row `cell-below-its-collection`).
+    pub(crate) fn is_cell_collection_instance(&self, sort: &Sort) -> bool {
+        self.cell_collections.iter().any(|(cell, _)| cell == sort)
+    }
+
     pub fn insert(&mut self, supersort: impl Into<Name>, subsorts: impl IntoIterator<Item = Name>) {
         let supersort = supersort.into();
         let mut heads = subsorts.into_iter().collect::<BTreeSet<_>>();

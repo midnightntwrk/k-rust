@@ -1849,8 +1849,9 @@ fn closed_kore_sort(sort: &kore::Sort) -> Option<Sort> {
 /// The roots of the pattern `pattern` at an argument of an anywhere equation's side
 /// ([`crate::term::head::ArgumentRoots`], read as `ArgumentRoots::of_term` reads a term): an
 /// application of a declared symbol, keyed by the symbol's final attributes (its class among
-/// `symbols`' [`AnywhereRoots`] and its role), or an injection from a closed sort of a domain
-/// value or of such an application, no cell collection instance; anything else any roots.
+/// `symbols`' [`AnywhereRoots`] and its role), an injection from a closed sort (of such an
+/// application, or of any other pattern with any roots), or a conjunction, whose elements are
+/// each conjunct's, with the roots of the first conjunct known; anything else any roots.
 fn anywhere_pattern_roots(
     pattern: &kore::Pattern,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
@@ -1859,24 +1860,27 @@ fn anywhere_pattern_roots(
     match pattern {
         kore::Pattern::Application { symbol, arguments } if symbol.is(WellKnownSymbol::Inj) => {
             let inner = match arguments.first() {
-                Some(kore::Pattern::DomainValue { .. }) => Some(ArgumentRoots::Any),
                 Some(
                     kore::Pattern::Application { symbol, .. }
                     | kore::Pattern::AssociativeApplication { symbol, .. },
                 ) if !symbol.is(WellKnownSymbol::Inj) => symbols
                     .get(&Name::from(symbol.name.as_str()))
-                    .filter(|symbol| !symbol.attributes.cell_collection_instance)
-                    .map(|symbol| ArgumentRoots::of_symbol(symbol)),
-                _ => None,
-            };
-            match (
-                symbol.sort_parameters.first().and_then(closed_kore_sort),
-                inner,
-            ) {
-                (Some(source), Some(inner)) => ArgumentRoots::Injection(source, Box::new(inner)),
+                    .map_or(ArgumentRoots::Any, |symbol| {
+                        ArgumentRoots::of_symbol(symbol)
+                    }),
                 _ => ArgumentRoots::Any,
+            };
+            match symbol.sort_parameters.first().and_then(closed_kore_sort) {
+                Some(source) => ArgumentRoots::Injection(source, Box::new(inner)),
+                None => ArgumentRoots::Any,
             }
         }
+        // The argument is in each conjunct, so its roots are any one conjunct's.
+        kore::Pattern::And { arguments, .. } => arguments
+            .iter()
+            .map(|conjunct| anywhere_pattern_roots(conjunct, symbols))
+            .find(|roots| *roots != ArgumentRoots::Any)
+            .unwrap_or(ArgumentRoots::Any),
         kore::Pattern::Application { symbol, .. }
         | kore::Pattern::AssociativeApplication { symbol, .. } => symbols
             .get(&Name::from(symbol.name.as_str()))

@@ -1139,12 +1139,15 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
 
 /// SIMPLE's array access in miniature, with its injections (simple.md:647-651, :1148): the
 /// sorts `SortId` (constructors `a()`, `b()`) and `SortVal` (constructors `arr(Num)`,
-/// `nothing()`), each a subsort of `SortExp` with no common subsort, the function
+/// `nothing()`), each a subsort of `SortExp` with no common subsort, the index sort `SortIdx`
+/// (constructors `one(Num)` and `cons(Num, Idx)`, SIMPLE's index lists), the function
 /// `plus(Num, Num)`, the constructor `look(Num)` of `SortExp` (SIMPLE's `lookup`), and the
-/// production `get(Exp, Num)` of `SortExp` (SIMPLE's `_[_]`), with neither `function{}()` nor
-/// `constructor{}()`, heading the anywhere equation
-/// `get(inj{Val, Exp}(arr(L)), N) = look(plus(L, N))`, its first argument bound by membership as
-/// kompile writes it.
+/// production `get(Exp, Idx)` of `SortExp` (SIMPLE's `_[_]`), with neither `function{}()` nor
+/// `constructor{}()`, heading the anywhere equations
+/// `get(inj{Val, Exp}(arr(L)), one(N)) = look(plus(L, N))` and
+/// `get(inj{Val, Exp}(V), cons(N, I)) = get(get(inj{Val, Exp}(V), one(N)), I)` (SIMPLE's
+/// `V:Val[N1, N2, Vs] => V[N1][N2, Vs]`), their first arguments bound by membership as kompile
+/// writes them.
 fn simple_array_access_text() -> BackendDefinition {
     load(SIMPLE_ARRAY_ACCESS)
 }
@@ -1179,16 +1182,23 @@ const SIMPLE_ARRAY_ACCESS: &str = r#"
   symbol arr{}(SortNum{}) : SortVal{} [constructor{}(), functional{}(), injective{}()]
   symbol nothing{}() : SortVal{} [constructor{}(), functional{}()]
   symbol look{}(SortNum{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
-  symbol get{}(SortExp{}, SortNum{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  sort SortIdx{} []
+  symbol one{}(SortNum{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
+  symbol cons{}(SortNum{}, SortIdx{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
   axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortId{}, SortExp{}}(F:SortId{})))
       [subsort{SortId{}, SortExp{}}()]
   axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortVal{}, SortExp{}}(F:SortVal{})))
       [subsort{SortVal{}, SortExp{}}()]
-  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortNum{}))) []
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortIdx{}))) []
   axiom{R} \implies{R}(
-      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{}))), \and{R}(\in{SortNum{}, R}(X1:SortNum{}, N:SortNum{}), \top{R}()))),
-      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortNum{}), \and{SortExp{}}(look{}(plus{}(L:SortNum{}, N:SortNum{})), \top{SortExp{}}()))
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{}))), \and{R}(\in{SortIdx{}, R}(X1:SortIdx{}, one{}(N:SortNum{})), \top{R}()))),
+      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortIdx{}), \and{SortExp{}}(look{}(plus{}(L:SortNum{}, N:SortNum{})), \top{SortExp{}}()))
   ) [label{}("array-lookup"), anywhere{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(V:SortVal{})), \and{R}(\in{SortIdx{}, R}(X1:SortIdx{}, cons{}(N:SortNum{}, I:SortIdx{})), \top{R}()))),
+      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortIdx{}), \and{SortExp{}}(get{}(get{}(inj{SortVal{}, SortExp{}}(V:SortVal{}), one{}(N:SortNum{})), I:SortIdx{}), \top{SortExp{}}()))
+  ) [label{}("array-split"), anywhere{}()]
 "#;
 
 /// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
@@ -1196,18 +1206,22 @@ const SIMPLE_ARRAY_ACCESS: &str = r#"
 /// `{get, look}`, so `look(X)` against an application of `get` is not decided by the root
 /// classes; it is decided one level below them.
 ///
-/// - `get(inj{Id, Exp}(a()), 5)`, SIMPLE's `a[i]` with `a` an identifier: its one root form is
-///   `(get, {inj from Id}, ..)`, and the equation's left side does not admit it (an injection
-///   from `SortVal` shares no value with one from `SortId`, the sorts having no common
-///   subsort). `look(X)`'s forms are `(look, ..)` and, through the equation's right side,
-///   `(get, {inj from Val of arr}, ..)`, apart from the subject's at the first argument. So the
-///   pair is decided as a pair of disjoint root classes is: open on the row's point with no
+/// - `get(inj{Id, Exp}(a()), I)`, SIMPLE's `a[i]` with `a` an identifier and an index that
+///   tells nothing: its one root form is `(get, {inj from Id}, ..)`. Neither equation's left
+///   side admits it (an injection from `SortVal` shares no value with one from `SortId`, the
+///   sorts having no common subsort), nor the split equation's right side, whose first
+///   argument is in `get`'s class, which holds no injection (the ruling's `R`). Admitted there,
+///   it would step back to `(get, {inj from Val}, ..)` and on to forms meeting `look`'s.
+///   `look(X)`'s forms are `(look, ..)` and, through the array equation's right side,
+///   `(get, {inj from Val of arr}, {one})`, apart from the subject's at the first argument. So
+///   the pair is decided as a pair of disjoint root classes is: open on the row's point with no
 ///   scope, refuted under `congruence-apart` in a default scope, the point opened and nothing
 ///   refuted in a strict one.
-/// - `get(inj{Val, Exp}(nothing()), 5)`: an injection from `SortVal` too, of a constructor
+/// - `get(inj{Val, Exp}(nothing()), one(5))`: an injection from `SortVal` too, of a constructor
 ///   at the root of no anywhere side that is not `arr`: decided alike.
-/// - The contrast, `get(inj{Val, Exp}(arr(L)), N)`, which differs only in the first argument:
-///   the equation's left side admits it, it is `look(plus(L, N))`, and nothing refutes the pair
+/// - The contrast, `get(inj{Val, Exp}(arr(L)), one(N))`, which differs only in the first
+///   argument: the array equation's left side admits it, it is `look(plus(L, N))`, and nothing
+///   refutes the pair
 ///   in any mode: the pair is left to the equation ([`left_to_the_equation`]), with no reading
 ///   recorded and no point opened.
 #[test]
@@ -1223,8 +1237,8 @@ fn anywhere_forms_decide_simples_array_access_against_lookup() {
     };
     const PATTERN: &str = "look{}(X:SortNum{})";
     for subject in [
-        r#"get{}(inj{SortId{}, SortExp{}}(a{}()), \dv{SortNum{}}("5"))"#,
-        r#"get{}(inj{SortVal{}, SortExp{}}(nothing{}()), \dv{SortNum{}}("5"))"#,
+        "get{}(inj{SortId{}, SortExp{}}(a{}()), I:SortIdx{})",
+        r#"get{}(inj{SortVal{}, SortExp{}}(nothing{}()), one{}(\dv{SortNum{}}("5")))"#,
     ] {
         let open = matching(PATTERN, subject);
         assert!(
@@ -1258,7 +1272,8 @@ fn anywhere_forms_decide_simples_array_access_against_lookup() {
             );
         }
     }
-    const INSTANCE: &str = "get{}(inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{})), N:SortNum{})";
+    const INSTANCE: &str =
+        "get{}(inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{})), one{}(N:SortNum{}))";
     for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
         let scope = mode.map(ReadingScope::enter);
         let result = matching(PATTERN, INSTANCE);

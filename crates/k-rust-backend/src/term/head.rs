@@ -1531,8 +1531,7 @@ pub(crate) enum ArgumentRoots {
     /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
     /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
     Own(super::Name),
-    /// An injection from the sort `source` of a domain value (inner [`Self::Any`]) or of an
-    /// application whose roots are the inner key's, no cell collection instance among them.
+    /// An injection from the sort `source` of a term whose roots are the inner key's.
     Injection(super::Sort, Box<ArgumentRoots>),
 }
 
@@ -1558,29 +1557,27 @@ impl ArgumentRoots {
         match term.kind() {
             TermKind::Application { symbol, .. } => Self::of_symbol(symbol),
             TermKind::Injection { source, term, .. } => match term.kind() {
-                TermKind::Application { symbol, .. }
-                    if !symbol.attributes.cell_collection_instance =>
-                {
+                TermKind::Application { symbol, .. } => {
                     Self::Injection(*source, Box::new(Self::of_symbol(symbol)))
                 }
-                TermKind::DomainValue { .. } => Self::Injection(*source, Box::new(Self::Any)),
-                _ => Self::Any,
+                _ => Self::Injection(*source, Box::new(Self::Any)),
             },
             _ => Self::Any,
         }
     }
 
     /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
-    /// own roots, or a class and an own root are disjoint `R`s unless they are the same key. An
-    /// injection's root is no anywhere side's root (where one is, nothing is decided:
-    /// [`AnywhereSteps`]), so its `R` holds injections alone and is disjoint from a class and
-    /// from an own root (the ruling's `array` against `{Id}`; for a free constructor
-    /// kk:t401-inj-ctor-distinct (1) states it too). Two injections from one sort compare their
-    /// terms (an injection is injective); from two sorts with no common subsort in `sorts`,
-    /// neither a cell collection the other's instance meets (registry row
-    /// `cell-below-its-collection`), they share no value, as the matcher's injection comparison
-    /// reads the order; any other pair of sources may meet. A cell collection instance's
-    /// injection, a collection's value, is never an [`Self::Injection`] key ([`Self::of_term`]).
+    /// own roots, or a class and an own root are disjoint `R`s unless they are the same key.
+    /// An injection's root is no anywhere side's root (where one is, nothing is decided:
+    /// [`AnywhereSteps`]), so its `R` holds injections alone and is disjoint from a class's (the
+    /// ruling's `array` against `{_[_], lookup}`), unless its source is a cell collection's
+    /// instance sort, whose injection is a collection (registry row `cell-below-its-collection`).
+    /// Against an own root, a free constructor's, whose apartness from injections is
+    /// kk:t401-inj-ctor-distinct's per symbol and source, it may meet. Two injections from one
+    /// sort compare their terms (an injection is injective); from two sorts with no common
+    /// subsort in `sorts`, neither a cell collection the other's instance meets, they share no
+    /// value, as the matcher's injection comparison reads the order; any other pair of sources
+    /// may meet.
     pub(crate) fn may_meet(&self, other: &Self, sorts: &crate::matching::SortGraph) -> bool {
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
@@ -1592,6 +1589,11 @@ impl ArgumentRoots {
                         || sorts.known_overlap(left, right) != Some(false)
                 }
             }
+            (Self::Injection(source, _), Self::Class(_))
+            | (Self::Class(_), Self::Injection(source, _)) => {
+                sorts.is_cell_collection_instance(source)
+            }
+            (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
             (left, right) => left == right,
         }
     }
