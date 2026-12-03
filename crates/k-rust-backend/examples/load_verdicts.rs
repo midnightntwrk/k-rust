@@ -46,6 +46,15 @@ fn reason_kind(reason: &UnjoinedReason) -> String {
     }
 }
 
+/// The written places of `rule`: each origin's source and location attributes.
+fn origins(rule: &k_rust_backend::rule::RewriteRule) -> Vec<Value> {
+    rule.attributes
+        .origins
+        .iter()
+        .map(|origin| json!({ "source": origin.source, "location": origin.location }))
+        .collect()
+}
+
 fn verdict(claims: &ValueClaims) -> Value {
     let counts = claims.counts().without_memo_work();
     let pairs = claims
@@ -57,6 +66,8 @@ fn verdict(claims: &ValueClaims) -> Value {
                 "first_label": pair.first.attributes.label,
                 "second": pair.second.attributes.unique_id,
                 "second_label": pair.second.attributes.label,
+                "first_origins": origins(&pair.first),
+                "second_origins": origins(&pair.second),
                 "position": pair.position,
                 "reason_kind": reason_kind(&pair.reason),
                 "reason": pair.reason.to_string(),
