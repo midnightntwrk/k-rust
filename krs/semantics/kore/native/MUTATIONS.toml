@@ -3465,7 +3465,7 @@ id = "t405-int-ctor-unit-unmentioned-taken"
 misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test that no sentence mentions c reads the stated axioms alone, and not the sentences a convention keyed on an attribute adds, against k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an attribute that adds a sentence is mentioned. The unit convention (kk:t100-ctor-unit [ruling.kore] (2), settled) adds hadd(K, e()) = K and hadd(e(), K) = K at a symbol hadd declared with unit{}(e()), and at hadd hooked INT.add that makes e() the integer 0. The edit is rule [t405-int-ctor-unit-mentioned], whose right side becomes .Set. native/controls/c3635-kdhours4-t405-int-ctor-unit-named is its control: e() a constant of a sort hooked INT.Int, a second INT.add symbol hadd with unit{}(e()) that the run never applies, and go => k(plus(e(), 1)), the end {k(1)}; taken, e() is read as the unnamed integer and the end is {k(plus(e(), 1))}, a value that states no sentence names the sum, against 1, a kill by value; kore.k itself answers a ticket there under an expectation waiver (FLOW.toml), so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1), with FLOW.toml's mutation waiver while c3635's expectation waiver stands, as at t405-int-ctor-lhs-only-taken. At c3630 to c3634, whose texts carry no unit attribute, the mutant ends as kore.k does [premise: silent]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs({At:Map [ F ]}:>List))'''
+  find = '''rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs(attrsAt(At, F)))'''
   replace = '''rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, _, _:KoreSymbolId) => .Set'''
 
 [[mutation]]
@@ -4899,8 +4899,8 @@ id = "lhs-top-matches-nothing"
 misunderstanding = "A probe, no reading: \\top at a term position of a left side is read as holding no element, so a left side under which it stands matches no configuration. No sentence states it and no implementation reads it; against kk:t124-rule-lhs-top [ruling] and reason (2): \\top is \\exists x. x and denotes the whole carrier of its sort (introduction-to-matching-logic.tex:679, 737-741), so c(\\top) holds c(x) for every x. The edit is match's \\top rule (rule t124-lhs-top-match, kore.k section 4), which answers apart. native/controls/c705-lhs-top-step kills it (c(\\top) => r at c(b): {r}; taken, c(b) is final, {c(b)}). c706-lhs-top-and-apart does not: its conjunction is apart either way"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)'''
-  replace = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => apart'''
+  find = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => matched(.Map)'''
+  replace = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => apart'''
 
 # --- KEQUAL.ite at an instance (KEQSLICE, kore.k section 16)
 
