@@ -15,6 +15,8 @@ use regex::Regex;
 
 #[path = "support/execution_sources.rs"]
 mod execution_sources;
+#[path = "support/hook_condition_open.rs"]
+mod hook_condition_open;
 #[path = "support/line_anchors.rs"]
 mod line_anchors;
 use execution_sources::{
@@ -33389,6 +33391,70 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
             &["(hook-not-joined), false "],
             &format!("c1840, search {search}"),
         );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// An equation at `INT.min` whose pair with the hook's written meaning stays open under its
+/// condition (`hook_condition_open`'s text): not shown to hold, it may be false of the hook at
+/// some valuation, leaving the text no model, so it bears on every answer of every run on the
+/// text, not only on a step that evaluates the hook (k-rust-a8's ruling of 2026-12-03, lane
+/// HOOKTICKET). `kore-exec`, run or search, refuses with the whole-text exit naming the hook
+/// sentence's ticket and the form, and `kore-implies` and `kore-get-model` refuse their
+/// `invalid` and `Sat` answers, which claim a model; the valid implication and the
+/// simplification hold in every model and stand. With a sentence decided false beside it the
+/// answer is no model (exit 3), which wins over the refusal; with the meaning's own condition,
+/// whose pairs all join or are refuted, the run prints its finals.
+#[test]
+fn kore_exec_refuses_at_a_hook_pair_left_open_by_its_condition() {
+    let (root, _) = fixture();
+    let write = |name: &str, text: String| {
+        let path = root.join(name);
+        fs::write(&path, text).unwrap();
+        path
+    };
+    let open = write("open.kore", hook_condition_open::open_text());
+    let no_model = write("no-model.kore", hook_condition_open::no_model_text());
+    let joined = write("joined.kore", hook_condition_open::joined_text());
+    let start = root.join("start.kore");
+    fs::write(&start, hook_condition_open::START).unwrap();
+    let module = hook_condition_open::MODULE;
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&open, module, &start, search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-condition-open",
+            &format!("open, search {search}"),
+        );
+        let output = kore_exec_files(&no_model, module, &start, search);
+        assert_no_model(
+            &output,
+            &[
+                "(hook-not-joined), false ",
+                "no model (kk:t340-hook-eq-values)",
+            ],
+            &format!("no model, search {search}"),
+        );
+        assert!(!output.2.contains("undecided text"), "{}", output.2);
+        let (status, stdout, stderr) = kore_exec_files(&joined, module, &start, search);
+        assert_eq!(status, Some(0), "joined, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("undecided text"),
+            "joined, search {search}: {stdout}{stderr}"
+        );
+    }
+    let [invalid, valid, sat, simplified] =
+        whole_text_claims(&root, &open, module, "Lblc{}(\\dv{SortInt{}}(\"1\"))\n");
+    for (output, context) in [(&invalid, "open invalid"), (&sat, "open sat")] {
+        assert_whole_text_refusal(
+            output,
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-condition-open",
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "open valid"), (&simplified, "open simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
     }
     fs::remove_dir_all(root).unwrap();
 }
