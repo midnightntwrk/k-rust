@@ -1,0 +1,19 @@
+[]
+module C4463-SINGLESB3-T465-HOOK-NO-TOTAL-MODEL
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // L has no hook and lies in no subsort pair
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  // plus is INT.add by its hook, at (L, N) : N, as at c4462, declared with function{}() and no total{}()
+  hooked-symbol Lblplus{}(SortL{}, SortN{}) : SortN{} [function{}(), hook{}("INT.add")]
+  // go and done denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  // no element is both go and done
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  // go steps to done; no sentence applies plus
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []

@@ -61,18 +61,33 @@ fn stuck_sides(finding: &Finding) -> Vec<Option<Stuck>> {
     sides
 }
 
-/// `p(V) = one` beside `p(V) = cap(V)`, `cap` total without an equation: one side is data, the
-/// other holds a stuck total application.
+/// `p(V) = failed` beside `p(V) = bound(cap(V))`, `cap` total without an equation: one side is
+/// data, the other holds a stuck total application. `cap(one)` has one value the text does not
+/// name (kk:t14-total-no-equation), but whatever it is, `bound(_)` is apart from `failed`.
+///
+/// Moved: the pin was `p(V) = one` beside `p(V) = cap(V)`, genuine at `p(one)` on reading the
+/// stuck `cap(one)` as apart from `one`, which no sentence states (ruling a8, case (c)). That
+/// shape is the contrast below: no instance.
 #[test]
 fn a_stuck_total_side_is_marked_total() {
+    let cap = "    symbol cap{}(SortVal{}) : SortVal{} [function{}(), total{}()]";
     let definition = with_sentences(&format!(
-        "    symbol cap{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
+        "{cap}
+    symbol p{{}}(SortVal{{}}) : SortState{{}} [function{{}}(), total{{}}()]\n{}{}",
+        equation("p", "SortState{}", "failed{}()", "p-failed"),
+        equation("p", "SortState{}", "bound{}(cap{}(V:SortVal{}))", "p-cap"),
+    ));
+    let finding = pair_finding(&definition, "p-failed");
+    assert_eq!(stuck_sides(&finding), [None, Some(Stuck::Total)]);
+    // The contrast: the stuck application at the root, against a constructor.
+    let definition = with_sentences(&format!(
+        "{cap}
     symbol p{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]\n{}{}",
         equation("p", "SortVal{}", "one{}()", "p-one"),
         equation("p", "SortVal{}", "cap{}(V:SortVal{})", "p-cap"),
     ));
     let finding = pair_finding(&definition, "p-one");
-    assert_eq!(stuck_sides(&finding), [None, Some(Stuck::Total)]);
+    assert!(!finding.is_genuine(), "kk:t14: {:?}", finding.instance());
 }
 
 /// `s(V) = failed` beside `s(V) = bound(nb(V))`, `nb` partial without an equation: one side is
@@ -89,40 +104,46 @@ fn a_stuck_partial_side_is_marked_partial() {
     assert_eq!(stuck_sides(&finding), [None, Some(Stuck::Partial)]);
 }
 
-/// V7: `f(V) = g(V)` beside `f(V) = h(V)`, with `g` and `h` partial and equation-free but for
-/// one agreeing equation each at `two`, stays undecided: both reducts are undefined at `f(one)`.
-/// Reading a stuck partial application as a value, `stuck_partial_is_value` labels the pair
-/// genuine there, which this test sees.
+/// V7: `f(V) = bound(g(V))` beside `f(V) = state(matchResult(h(V)))`, with `g` and `h` partial,
+/// stays undecided: at `f(one)` both reducts are undefined, and with no value each is `\bottom`
+/// (kk:t13-fn-no-equation). Reading a stuck partial application as a value,
+/// `stuck_partial_is_value` labels the pair genuine there (`bound(_)` apart from `state(_)`
+/// whatever the values are), which this test sees. `g` and `h` each have an equation at `two`,
+/// conditioned on `und`, a partial function without an equation, so that the join does not read
+/// them as `\bottom` everywhere and the search finds no value at `two`; `g(one)` and `h(one)`
+/// are stuck by the clash of the free constructors `one` and `two` (kk:t396 (4)).
 ///
-/// `two` is a nullary constructor outside every overload family, so `g(one)` and `h(one)` are
-/// stuck by the freeness of constructors alone; `one` apart from `two` is written (form F2, as
-/// kompile writes it), so telling them apart reads no `constructor{}()` meaning (kk:t396). Moved: the agreeing equations were at
-/// `listVal(_)`, a production of the meet-closed `listExp`/`listVal` family; telling `one` apart
-/// from `listVal(_)` is overload-equal's distinctness at uncovered arguments
-/// (overload-uncovered-arguments, kk:t407-overload-uncovered), a reading that work outside a run
-/// withholds since 9134f686f7. The search takes no reading, so it no longer read `g(one)` as
-/// stuck, and the switch had nothing to show.
+/// Moved: the pair was `f(V) = g(V)` beside `f(V) = h(V)`, the equations at `two` unconditioned
+/// and agreeing. Under the switch both stuck applications are stuck total values, each one
+/// value the text does not name (kk:t14-total-no-equation), which may coincide, so that shape
+/// shows the switch nothing: the two values must differ at a position no stuck application is
+/// under (ruling a8, case (c)).
 #[test]
 fn reading_a_stuck_partial_application_as_a_value_is_caught() {
     let definition = || {
         with_sentences(&format!(
             r#"
     symbol two{{}}() : SortVal{{}} [constructor{{}}()]
-    axiom{{R}} \not{{SortVal{{}}}}(\and{{SortVal{{}}}}(one{{}}(), two{{}}())) [constructor{{}}()]
+    symbol und{{}}(SortVal{{}}) : SortBool{{}} [function{{}}()]
     symbol g{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol h{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
-    symbol f{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
+    symbol f{{}}(SortVal{{}}) : SortState{{}} [function{{}}(), total{{}}()]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
+        \and{{R}}(\equals{{SortBool{{}}, R}}(und{{}}(X0:SortVal{{}}), \dv{{SortBool{{}}}}("true")), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(g{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
         [label{{}}("g-two")]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
+        \and{{R}}(\equals{{SortBool{{}}, R}}(und{{}}(X0:SortVal{{}}), \dv{{SortBool{{}}}}("true")), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(h{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
         [label{{}}("h-two")]
 {}{}"#,
-            equation("f", "SortVal{}", "g{}(V:SortVal{})", "f-g"),
-            equation("f", "SortVal{}", "h{}(V:SortVal{})", "f-h"),
+            equation("f", "SortState{}", "bound{}(g{}(V:SortVal{}))", "f-g"),
+            equation(
+                "f",
+                "SortState{}",
+                "state{}(matchResult{}(h{}(V:SortVal{})))",
+                "f-h"
+            ),
         ))
     };
     assert!(!pair_finding(&definition(), "f-g").is_genuine());

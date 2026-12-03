@@ -1539,15 +1539,59 @@ fn load_readings(
 /// states of the symbol's terms (the functional sentence `∃y. f(x̄) = y` among them), a rewrite
 /// axiom gives no value, and the caller passes no simplification: a simplification is a lemma
 /// outside the main semantics (user_manual.md:1388), so it narrows nothing (else the prelude's
-/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). The unit law a
-/// convention adds at a symbol with `unit{}()` does mark; it is no written axiom, and a symbol
-/// with an algebraic attribute is left out of both rows' one way where those are read.
+/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). Nor does the unit
+/// law a convention adds at a symbol with `unit{}()`: it is no written axiom, and its symbol is
+/// marked from its declaration (`term::SymbolAttributes::unit_law`, ruling a8 2026-12-01),
+/// which the default of kk:t396 reads as this mark is read. A symbol with an
+/// algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    if let Some((
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. },
+        _,
+    )) = stated_equation(pattern)
+    {
+        heads.insert(Name::from(symbol.name.as_str()));
+    }
+}
+
+/// Add to `heads` the symbol at the top of the other side of an equation of `pattern` (read as
+/// [`equation_left_heads`] reads it) whose left side is a variable: `X = c(...)`. kk:t396-ctor-
+/// attribute-alone (4), "the test is pairwise": a variable side ranges over every term of its
+/// sort, so such a sentence speaks of `c` against every constructor of the sort, `c` itself
+/// included, and the readings of the row part there; it does not make `c` head the sentence's
+/// left side, so the default `constructors-unless-equated` keeps `c`'s no confusion (ruling a8,
+/// 2026-12-01). An equation whose left side is an application marks its head by
+/// [`equation_left_heads`] instead, whatever its right side.
+fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    if let Some((
+        kore::Pattern::Variable(_),
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. },
+    )) = stated_equation(pattern)
+    {
+        heads.insert(Name::from(symbol.name.as_str()));
+    }
+}
+
+/// The two sides of the equation an axiom's pattern states, read as [`equation_left_heads`]
+/// reads it: through the `\forall` prefix at the top, then through the conclusion of an
+/// `\implies` and the left operand of an `\and`, to an `\equals`.
+fn stated_equation(pattern: &kore::Pattern) -> Option<(&kore::Pattern, &kore::Pattern)> {
     let mut body = pattern;
     while let kore::Pattern::Forall { body: inner, .. } = body {
         body = inner;
     }
-    equated_body_left_heads(body, heads);
+    loop {
+        match body {
+            kore::Pattern::Implies { right, .. } => body = right.as_ref(),
+            kore::Pattern::And { arguments, .. } => body = arguments.first()?,
+            kore::Pattern::Equals { left, right, .. } => {
+                return Some((left.as_ref(), right.as_ref()));
+            }
+            _ => return None,
+        }
+    }
 }
 
 /// Whether the equation `pattern` (an axiom's pattern, its `\forall` prefix read through as
@@ -1581,7 +1625,9 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
 /// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
 /// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
 /// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
-/// declared `function{}()`. A domain value is no symbol and is in the scope: it is a ground
+/// writes `function{}()` (`SymbolAttributes::written_function`: the scope keys on what the
+/// declaration writes, `value-production{}()` masking nothing of it, ruling a8 (i)). A domain
+/// value is no symbol and is in the scope: it is a ground
 /// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
 /// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
 /// describes is not the one the text's equations generate under those attributes' axioms, and
@@ -1612,27 +1658,11 @@ fn anywhere_equation_in_apart_scope(
                 .is_some_and(|symbol| {
                     symbol.attributes.algebraic_axioms().is_empty()
                         && symbol.attributes.overload_family.is_none()
-                        && !symbol.attributes.declares_function()
+                        && !symbol.attributes.written_function
                 });
         }
     });
     in_scope
-}
-
-/// The two sides of the equation `pattern` as [`equation_left_heads`] reads it: below its
-/// `\forall` prefix, the conclusion of its `\implies`, the first conjunct of an `\and`, and
-/// there an `\equals`'s left and right. `None` where the axiom has no such form.
-fn equation_sides(pattern: &kore::Pattern) -> Option<(&kore::Pattern, &kore::Pattern)> {
-    let mut body = pattern;
-    loop {
-        match body {
-            kore::Pattern::Forall { body: inner, .. } => body = inner,
-            kore::Pattern::Implies { right, .. } => body = right,
-            kore::Pattern::And { arguments, .. } => body = arguments.first()?,
-            kore::Pattern::Equals { left, right, .. } => return Some((left, right)),
-            _ => return None,
-        }
-    }
 }
 
 /// The root of one side of an anywhere equation, for [`anywhere_root_classes`]: the symbol it
@@ -1640,14 +1670,16 @@ fn equation_sides(pattern: &kore::Pattern) -> Option<(&kore::Pattern, &kore::Pat
 /// elements are among its first conjunct's (kompile writes the right side beside its ensures
 /// clause as `\and(right, ensures)`), so its root is that conjunct's. A root bounds its class
 /// where it is a symbol declared in `symbols` whose terms no axiom of its own relates to terms
-/// of another root: not an injection, not declared `function{}()`, named by no `overload{}()`
-/// attribute, with neither `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]), no
-/// macro or alias, and heading the left side of no equation of `other_equation_heads` (the
-/// theory's equations without `anywhere{}()`, its own root-keeping algebraic laws left out:
-/// [`keeps_own_root`]). `assoc{}()` and `comm{}()` relate the root's terms to terms of that
-/// root alone, written flattened (an associative application) or not, so a root carrying them
-/// keeps its head (a8 2026-12-02 Q2). Anything else, a variable or a domain value among them,
-/// may be any term of its sort.
+/// of another root: not an injection, not written `function{}()` (whatever `value-production{}()`
+/// masks of it for the role: kk:t818's scope keys on what the declaration writes, ruling a8,
+/// `SymbolAttributes::written_function`), named by no `overload{}()` attribute, with neither
+/// `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]), no macro or alias, and heading
+/// the left side of no equation of `other_equation_heads` (the theory's equations without
+/// `anywhere{}()`, its own root-keeping algebraic laws left out: [`keeps_own_root`]).
+/// `assoc{}()` and `comm{}()` relate the root's terms to terms of that root alone, written
+/// flattened (an associative application) or not, so a root carrying them keeps its head (a8
+/// 2026-12-02 Q2). Anything else, a variable or a domain value among them, may be any term of
+/// its sort.
 fn anywhere_side_root(
     side: &kore::Pattern,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
@@ -1665,7 +1697,7 @@ fn anywhere_side_root(
         let bounds = !other_equation_heads.contains(&name)
             && symbols.get(&name).is_some_and(|symbol| {
                 let attributes = &symbol.attributes;
-                !attributes.declares_function()
+                !attributes.written_function
                     && attributes.overload_family.is_none()
                     && attributes.algebraic_axioms().keeps_root()
                     && attributes.head_role() != HeadRole::Residual
@@ -1725,7 +1757,7 @@ fn applies_undeclared_symbol(
 /// equations generate relates a term rooted in it to terms rooted in it alone, whatever the
 /// functions and symbols named by an overload attribute below the roots compute. A symbol at no
 /// side's root is left out (its class is its own root). Where an anywhere equation has no form
-/// whose sides can be read ([`equation_sides`]), no class is known to be bounded and the map is
+/// whose sides can be read ([`stated_equation`]), no class is known to be bounded and the map is
 /// empty.
 ///
 /// An equation with a requires clause joins its side roots like any other: the clause narrows
@@ -1752,7 +1784,7 @@ fn anywhere_root_classes(
     let mut bounded: Vec<bool> = Vec::new();
     let mut heads = BTreeSet::new();
     for equation in equations {
-        let Some((left, right)) = equation_sides(equation) else {
+        let Some((left, right)) = stated_equation(equation) else {
             return BTreeMap::new();
         };
         let left = anywhere_side_root(left, symbols, other_equation_heads);
@@ -1796,26 +1828,6 @@ fn anywhere_root_classes(
             (name.clone(), roots)
         })
         .collect()
-}
-
-/// [`equation_left_heads`] below the axiom's `\forall` prefix.
-fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-    match pattern {
-        kore::Pattern::Implies { right, .. } => equated_body_left_heads(right, heads),
-        kore::Pattern::And { arguments, .. } => {
-            if let Some(first) = arguments.first() {
-                equated_body_left_heads(first, heads);
-            }
-        }
-        kore::Pattern::Equals { left, .. } => match left.as_ref() {
-            kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } => {
-                heads.insert(Name::from(symbol.name.as_str()));
-            }
-            _ => {}
-        },
-        _ => {}
-    }
 }
 
 /// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
@@ -4515,6 +4527,18 @@ impl BackendDefinition {
         // overload attribute ([`anywhere_equation_in_apart_scope`]).
         let mut anywhere_heads = BTreeSet::new();
         let mut unscoped_anywhere_heads = BTreeSet::new();
+        // The constructors a written no-claim sentence equates with a variable of their sort, of
+        // which kk:t396's readings part though no equation's left side is theirs
+        // (`SymbolAttributes::equated_with_variable`): the other side of a written equation
+        // whose left side is a variable (`variable_side_heads`).
+        let mut variable_equated = BTreeSet::new();
+        // The symbols declared with `unit{}()`, whose unit law `c(K, e()) = K`, `c(e(), K) = K`
+        // a convention adds (kk:t100-ctor-unit [ruling.kore] (2)), headed by the symbol, so the
+        // default of kk:t396 states no no confusion of it (`SymbolAttributes::unit_law`). At a
+        // declaration of another shape than that law's `c : S, S -> S` the law's form is open
+        // (the same paragraph); the symbol is marked too, so that no step reads its no
+        // confusion as the default's.
+        let unit_declared = declared_with(KoreAttribute::Unit);
         // Every equation carrying `anywhere{}()`, and the left heads of the theory's other
         // equations but the `assoc{}()` and `comm{}()` laws, which keep their symbol's root
         // ([`keeps_own_root`]), for the classes of the anywhere equations' side roots
@@ -4535,6 +4559,7 @@ impl BackendDefinition {
                     && !attributes.has(KoreAttribute::Simplification)
                 {
                     equation_left_heads(pattern, &mut equated);
+                    variable_side_heads(pattern, &mut variable_equated);
                     if attributes.has(KoreAttribute::Anywhere) {
                         anywhere_equations.push(&**pattern);
                         if !anywhere_equation_in_apart_scope(pattern, &symbols) {
@@ -4565,6 +4590,18 @@ impl BackendDefinition {
                 && equated.contains(name)
             {
                 Arc::make_mut(symbol).attributes.constructor_equated = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && variable_equated.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.equated_with_variable = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && unit_declared.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.unit_law = true;
             }
         }
         for name in declared_with(KoreAttribute::Functional) {
@@ -5028,6 +5065,29 @@ impl BackendDefinition {
         copy
     }
 
+    /// Test builds: this definition with each constructor of `names` marked as one a written
+    /// sentence equates with a variable of its sort (`SymbolAttributes::equated_with_variable`),
+    /// as the load marks it, so that a clash of two of them rests on
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+    /// (`head::ConstructorGround::AttributeOnly`). No text the backend loads writes that sentence
+    /// (`X = c(..)` is no axiom it classifies, ruling a8 2026-12-02: reachable once the
+    /// constructor-headed equation loader is complete), so the path is built here. Only the
+    /// symbol table is marked: a term internalized afterwards carries the mark, while the
+    /// definition's own rules and equations keep the symbols they were loaded with.
+    #[cfg(test)]
+    pub(crate) fn with_constructors_equated_with_variable(&self, names: &[&str]) -> Self {
+        let mut copy = self.clone();
+        for name in names {
+            let symbol = copy
+                .symbols
+                .get_mut(*name)
+                .unwrap_or_else(|| panic!("no symbol {name}"));
+            assert!(symbol.attributes.declares_constructor(), "{name}");
+            Arc::make_mut(symbol).attributes.equated_with_variable = true;
+        }
+        copy
+    }
+
     /// The cells of a configuration whose content no step of the definition reads
     /// (`rewrite::unread_cells`), computed once, on first use.
     pub(crate) fn unread_cells(&self) -> &crate::rewrite::unread_cells::UnreadCells {
@@ -5079,7 +5139,11 @@ impl BackendDefinition {
         let SortNode::Application { name, .. } = sort.node() else {
             return None;
         };
-        let played = played_roles(self.sorts.get(name)?.collection.as_ref()?, name, &self.symbols);
+        let played = played_roles(
+            self.sorts.get(name)?.collection.as_ref()?,
+            name,
+            &self.symbols,
+        );
         let CollectionSort::List(names) = &played else {
             return None;
         };
@@ -6904,7 +6968,7 @@ fn symbol_attributes(
     // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
     // until the internalizer decides it from the declaration (`cell_collection_instance` is not
     // declared: `attach_cell_collections` sets it).
-    Ok(SymbolDeclaration {
+    let mut symbol: SymbolAttributes = SymbolDeclaration {
         symbol_type,
         declared_constructor: attributes.has(KoreAttribute::Constructor),
         anywhere: attributes.has(KoreAttribute::Anywhere),
@@ -6925,7 +6989,12 @@ fn symbol_attributes(
         stated,
         parted_constant_keywords,
     }
-    .into())
+    .into();
+    // kk:t818-kore-anywhere-apart's scope reads what the declaration writes: a written
+    // `function{}()` makes the symbol a function there, whatever `value-production{}()` masks
+    // of it for the role (ruling a8; `SymbolAttributes::anywhere_production`).
+    symbol.written_function = function;
+    Ok(symbol)
 }
 
 fn validate_binder_attribute(
@@ -7873,6 +7942,39 @@ mod tests {
         );
         assert!(left_heads(&format!(r"\or{{R}}({forall}, \bottom{{R}}())")).is_empty());
         assert!(left_heads(&format!(r"\not{{R}}({forall})")).is_empty());
+    }
+
+    /// The symbols `variable_side_heads` marks in the axiom pattern `source`.
+    fn variable_side(source: &str) -> BTreeSet<Name> {
+        let mut heads = BTreeSet::new();
+        variable_side_heads(
+            &parse_pattern(source).expect("the axiom parses"),
+            &mut heads,
+        );
+        heads
+    }
+
+    /// kk:t396 (4)'s variable side: `X = c(...)` marks `c` as equated with a variable and leaves
+    /// the left-side test unmarked, while `c(...) = X` is the contrast, `c` heading the left
+    /// side and no variable-side mark. Both read through the `\forall` prefix and a requires
+    /// clause as the left-side test does; an application on both sides marks no variable side.
+    #[test]
+    fn a_variable_left_side_marks_the_other_side_only() {
+        let variable_left = r"\equals{SortS{}, R}(X:SortS{}, c{}(Y:SortS{}))";
+        let constructor_left = r"\equals{SortS{}, R}(c{}(Y:SortS{}), X:SortS{})";
+        let c = BTreeSet::from([Name::from("c")]);
+        assert_eq!(variable_side(variable_left), c);
+        assert!(left_heads(variable_left).is_empty());
+        assert_eq!(
+            variable_side(&format!(
+                r"\forall{{R}}(X:SortS{{}}, \implies{{R}}(\top{{R}}(), {variable_left}))"
+            )),
+            c
+        );
+        assert!(variable_side(constructor_left).is_empty());
+        assert_eq!(left_heads(constructor_left), c);
+        assert!(variable_side(r"\equals{SortS{}, R}(k{}(X0:SortNat{}), c{}())").is_empty());
+        assert!(variable_side(&format!(r"\not{{R}}({variable_left})")).is_empty());
     }
 
     /// Adding an application of an attribute to an axiom leaves the digest unchanged exactly
