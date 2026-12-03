@@ -16153,8 +16153,8 @@ module KORE-NATIVE
     => plLemmaBy(At, Sy, F, plBinds(Bs, patList(Ts), .List), Req, T)
   rule plLemma(_, _, _) => false [owise]
   rule plLemmaBy(At, Sy, F:KoreSymbolId, Vs:List, Req:KorePattern, T:KorePattern)
-    => size(Vs) >Int 0 andThenBool plDistinct(Vs) andThenBool plSigOk(Sy, At, F)
-       andThenBool plTab(hookOf(At, F), size(Vs), plSk(At, Sy, Vs, Req), plSk(At, Sy, Vs, T))
+    => `sizeList`(Vs) >Int 0 andThenBool plDistinct(Vs) andThenBool plSigOk(Sy, At, F)
+       andThenBool plTab(hookOf(At, F), `sizeList`(Vs), plSk(At, Sy, Vs, Req), plSk(At, Sy, Vs, T))
   // Bs: \and(\in(X1, V1), \and(.., \and(\in(Xn, Vn), \top))), the Xi the arguments in order, each Vi an
   // element variable; the Vi in order, or the empty List where Bs is of another form (no entry has
   // arity 0, so the empty List fails plLemmaBy).
