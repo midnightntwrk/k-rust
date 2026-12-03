@@ -354,16 +354,28 @@ fn note_tie(
 /// application, the equation, the known predicates, the options (every lineage inside it starts
 /// from their budget, `apply_equation` being handed no other), the rule conditions active against
 /// re-entry, how set-aside instances are decided, and the modes of this thread a decision reads
-/// (the general condition path, stated ceil conditions, the reading scope of KCore's registry,
-/// suspended notes of chosen values); and the solver's answers, of which a decided one is a
+/// (the general condition path, stated ceil conditions, suspended notes of chosen values, and
+/// everything an answer at an open point reads besides the point, `open_point::AnswerScope`);
+/// and the solver's answers, of which a decided one is a
 /// function of the query. A sibling's `requires` is decided without the console, as every
 /// attempt's is, and a probe has no lineage (`simplify::unspecified_function_scan`), so no console
 /// position is among its inputs. So an attempt that ended without applying
 /// (`EquationAttempt::ContextDependent` or `EquationAttempt::Unused`), met again under an equal
 /// key, would end the same way and leave the same facts, count and budget reading: serving it
 /// notes those again ([`SiblingTrace`]) and drops what the check drops, and changes no value, no
-/// record and no reading. An attempt that answered an open point is not kept: a replay would
-/// neither take its readings in the scope it serves nor stop where a strict one stops. Nor one that
+/// record and no reading.
+///
+/// An attempt whose answers at open points wrote a scope's record (took a reading, stopped, or
+/// noted an ask of provisional work; `open_point::AnswerMark`) is not kept: a replay would
+/// neither take its readings in the scope it serves nor stop where a strict one stops. One whose
+/// answers moved only counters of the thread (the count of answered points, the counts of
+/// answers resting on a reading of the definition's load, the unread value-count answers) is
+/// kept with what they added, which serving it adds again (`open_point::AnswerCounts`): at an
+/// equal answer scope the same points get the same answers, no answer reads those counters, and
+/// each of their readers compares them across a piece of work (a cache keeps nothing whose work
+/// answered a point, the load's discharge marks a rule that rested on a reading, a hook's
+/// evaluation names a value count it left unread), so each sees the moves it would have seen.
+/// Nor one that
 /// met an `Unknown` answer, which may be a timeout another attempt need not meet, or a stop for
 /// lack of native stack, which depends on the depth it ran at; nor one that applied, failed or
 /// stopped.
@@ -442,7 +454,7 @@ struct SiblingKey {
     general_path: bool,
     stated_ceil_conditions: bool,
     suspended: bool,
-    reading: Option<(crate::open_point::ReadingMode, bool, u64)>,
+    answers: crate::open_point::AnswerScope,
 }
 
 impl SiblingKey {
@@ -478,7 +490,7 @@ impl SiblingKey {
             general_path: crate::condition::on_general_condition_path(),
             stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
             suspended: crate::path_facts::suspended(),
-            reading: crate::open_point::scope_key(),
+            answers: crate::open_point::answer_scope(),
         })
     }
 }
@@ -504,7 +516,7 @@ impl std::hash::Hash for RuleAt {
 /// ([`SiblingMemo`]).
 struct SiblingTrace {
     facts: crate::path_facts::Marker,
-    answered: u64,
+    answers: crate::open_point::AnswerMark,
     undecided: u64,
     /// The lineage budget readings before the attempt, set aside while it runs so that its own
     /// are read alone.
@@ -515,7 +527,7 @@ impl SiblingTrace {
     fn start() -> Self {
         Self {
             facts: crate::path_facts::marker(),
-            answered: crate::open_point::answered(),
+            answers: crate::open_point::answer_mark(),
             undecided: super::undecided_so_far(),
             budget: super::budget_readings_start(),
         }
@@ -525,13 +537,12 @@ impl SiblingTrace {
     /// ([`SiblingMemo`]); the budget readings before it are restored, with its own added.
     fn finish(self, record: &crate::stop::OperationRecord) -> Option<SiblingTraceKept> {
         let budget = super::budget_readings_finish(self.budget);
-        if crate::open_point::answered() != self.answered
-            || record.unknown_answers != 0
-            || record.stack_stops != 0
-        {
+        if record.unknown_answers != 0 || record.stack_stops != 0 {
             return None;
         }
+        let answers = self.answers.counts_since()?;
         Some(SiblingTraceKept {
+            answers,
             facts: Arc::new(if crate::path_facts::noted_since(self.facts) {
                 crate::path_facts::since(self.facts)
             } else {
@@ -547,14 +558,17 @@ impl SiblingTrace {
 /// path facts it noted, the undecided verdicts it counted, and the least lineage budget it read.
 #[derive(Clone)]
 struct SiblingTraceKept {
+    answers: crate::open_point::AnswerCounts,
     facts: Arc<crate::path_facts::FactSet>,
     undecided: u64,
     budget: Option<usize>,
 }
 
 impl SiblingTraceKept {
-    /// Leave the trace again: note the facts, count the verdicts, and read the budget.
+    /// Leave the trace again: count the answers, note the facts, count the verdicts, and read
+    /// the budget.
     fn replay(&self) {
+        self.answers.replay();
         crate::path_facts::replay(self.facts.iter());
         super::note_undecided_times(self.undecided);
         if let Some(budget) = self.budget {
@@ -1810,5 +1824,61 @@ endmodule []
         );
         assert_eq!(leaves(&reading), leaves(&unkept));
         assert!(reading.contradicted_claims.is_empty());
+    }
+
+    /// A sibling's attempt whose answers at open points changed only counters is kept, and
+    /// serving it leaves what making it again leaves. In a default-mode run's scope, work that
+    /// rests on kk:t491-anywhere-production-value's `is-value`, a reading of the definition's
+    /// load the run took before its first step, answers by it without recording it (it counts
+    /// as resting on the reading), and work at a point whose answer holds in every reading
+    /// counts an answered point: the trace is kept, the scope records no reading and no stop
+    /// either way, and its replay moves the counters as a second making does. Contrast,
+    /// differing in the cause the memo keeps nothing for: the same work with one answer that
+    /// takes kk:t818-kore-anywhere-apart's `congruence-apart` into the scope's record.
+    #[test]
+    fn a_sibling_attempt_that_answered_only_counters_is_replayed_exactly() {
+        use crate::open_point::{
+            ANYWHERE_PRODUCTION_IS_VALUE, CONGRUENCE_APART, ReadingMode, ReadingScope,
+        };
+
+        let counting = || {
+            assert!(crate::open_point::rests_on_load_reading(
+                ANYWHERE_PRODUCTION_IS_VALUE
+            ));
+            crate::open_point::holds_in_every_reading();
+        };
+        let made = |work: &dyn Fn()| {
+            let trace = super::SiblingTrace::start();
+            let ((), record) = crate::stop::with_operation_record(work);
+            trace.finish(&record)
+        };
+        let moved = |work: &dyn Fn()| {
+            let mark = crate::open_point::answer_mark();
+            work();
+            mark.counts_since()
+        };
+
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let kept = made(&counting).expect("an attempt that only counted is kept");
+        let again = moved(&counting).expect("making it again writes no record");
+        let served = moved(&|| kept.replay()).expect("serving it writes no record");
+        assert_eq!(kept.answers, again);
+        assert_eq!(served, again);
+        let rested = crate::open_point::rested_mark();
+        kept.replay();
+        assert!(
+            rested.rested(),
+            "the replay rests on the reading as the attempt did"
+        );
+        assert_eq!((scope.opened(), scope.readings()), (None, vec![]));
+        drop(scope);
+
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let reading = || {
+            counting();
+            assert!(crate::open_point::rests_on_congruence_apart());
+        };
+        assert!(made(&reading).is_none());
+        assert_eq!(scope.readings(), [CONGRUENCE_APART]);
     }
 }
