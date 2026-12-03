@@ -2631,7 +2631,20 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
 ///   written with `\in`, gives each element the value `v`;
 /// - conversely, an element `x` of `kseq(a, dotk)` at which the row holds is the one element of
 ///   some `kseq(inj(v), dotk)`, so by kseq's injectivity (t396 reason (4)) `a` and `inj(v)`
-///   share an element, and `a`, holding no constructor whose count is open, has at most one.
+///   share an element, and `a` has at most one.
+///
+/// `a`'s at most one value is asked of `a` itself, application by application (application is
+/// pointwise, so `f(b̄)` has at most one element where `f` has at most one at every argument and
+/// each `b` has at most one; an element variable is one element). The walk that classifies the
+/// instance asks it of every application but a constructor's
+/// (`matching::instance_one_value_owing`, [`crate::term::SymbolAttributes::has_one_value`] at
+/// most one): at a symbol written `function{}()`, a hooked one included (kore.k's
+/// `Map:lookup`, the pin's `lk`), it is kk:t244-eq-many-valued-no-functional's convention keyed
+/// on that attribute ([ruling.kore] (1), (5), settled), under every reading, so nothing is
+/// asked; at a symbol written `functional{}()` without `function{}()` it is kk:t397's
+/// `functional-axiom`, asked there (recorded in default mode, a stop in strict mode); a plain
+/// symbol no sentence bounds has no at most one value, and the instance is not used. A
+/// constructor in `a` whose count is open is asked as at any other instance (below).
 ///
 /// Both directions read the two attribute facts of `constructor{}()` at `kseq` and `dotk` that
 /// hold under every reading of t396 only where no sentence of the theory speaks of their terms:
@@ -5531,9 +5544,26 @@ mod tests {
     /// `kseq` term into a predicate and asks its count (the pair of t400's `one-value` and t397's
     /// `functional-axiom`). The failing side of the free-constructor test (t396's default asked)
     /// is not pinned yet: a variable-left equation does not load (`MalformedEquation`).
+    ///
+    /// The step from the row's exact `\equals(X, kseq(a, dotk))` to `\exists V. a = inj(V)` needs
+    /// `a`'s at most one value. At `lk`, written `function{}()`, it is
+    /// kk:t244-eq-many-valued-no-functional's convention ([ruling.kore] (1), (5)), under every
+    /// reading: kb records nothing. Contrasts that differ only in that cause: `lf`, written
+    /// `functional{}()` alone, has it (and its value) by kk:t397's `functional-axiom` alone, which
+    /// kd records; `lp`, written with neither, has none: the row gives `pj(kseq(lp(X), dotk))` no
+    /// condition (its instance is not used), so ke is owed as kb is, but not by the row.
     #[test]
     fn a_cast_on_the_k_sequence_spine_asks_no_value_count() {
-        let definition = selector_text("");
+        let pj = |head: &str| format!("pj{{}}(kseq{{}}({head}{{}}(X:SortInt{{}}), dotk{{}}()))");
+        let extra = format!(
+            "symbol lf{{}}(SortInt{{}}) : SortKItem{{}} [functional{{}}()]
+             symbol lp{{}}(SortInt{{}}) : SortKItem{{}} []
+             {}
+             {}",
+            spine_equation("kd", &pj("lf"), "SortS{}"),
+            spine_equation("ke", &pj("lp"), "SortS{}"),
+        );
+        let definition = selector_text(&extra);
         assert_eq!(spine_report(&definition, "ka"), "-");
         assert_eq!(spine_report(&definition, "kb"), "owed");
         assert_eq!(
@@ -5541,6 +5571,19 @@ mod tests {
             "answered-open-point constructor-term-value-count#one-value,\
              functional-attribute-meaning#functional-axiom"
         );
+        assert_eq!(
+            spine_report(&definition, "kd"),
+            "answered-open-point functional-attribute-meaning#functional-axiom"
+        );
+        assert_eq!(spine_report(&definition, "ke"), "owed");
+        let condition = |head: &str| {
+            let term = definition
+                .internalize_term(&parse_pattern(&pj(head)).unwrap(), &[])
+                .unwrap();
+            ceil_theory_condition(&definition, &term)
+        };
+        assert!(condition("lk").is_some());
+        assert!(condition("lp").is_none());
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";
