@@ -947,6 +947,23 @@ fn functional_axiom_definedness_is_asked_only_where_a_refutation_rests_on_it() {
     assert!(contradictory(d, &pair("q{}(X:SortP{})")));
     assert!(scope.readings().is_empty());
     drop(scope);
+    // Bounds first (a8 2026-12-03, Q9): beside `fa(X) <Int 100` required true, which shows
+    // `fa(X)` defined to the integer bounds, the pair leaves `fa(X)` no integer asking nothing,
+    // so nothing is recorded, though the complementary literals, tried first before, refute it
+    // only under `functional-axiom`. The contrast, the pair alone, records it (above).
+    let shown = |key: &str| {
+        let mut conjuncts = pair(key);
+        conjuncts.push(required(d, "ltInt", key, &int("100"), true));
+        conjuncts
+    };
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &shown(applied)));
+    assert!(scope.readings().is_empty(), "refuted by the bounds");
+    drop(scope);
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &shown(applied)));
+    assert_eq!(check.opened(), None);
+    drop(check);
     // Both readings (KEQUAL-7): `fa(c)` is defined only under `functional-axiom` and one element
     // only under kk:t400's `one-value` at `c`. Asked last, both are recorded, and the check,
     // withholding them, does not refute and opens nothing.

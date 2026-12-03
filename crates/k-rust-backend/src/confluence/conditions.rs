@@ -681,6 +681,29 @@ fn contradictory_without_cases(
         },
         true,
     );
+    let bounds = |admit: Admit<'_>| {
+        integer_bounds_empty(definition, conjuncts, &|key: &Term| {
+            lone_key.contains(key) || admit(key)
+        })
+    };
+    let differences = |admit: Admit<'_>| {
+        Differences::of(definition, conjuncts, &|atom: &Term| {
+            lone_atoms.contains(atom) || admit(atom)
+        })
+        .is_none()
+    };
+    // Every reader asking nothing first (a8 2026-12-03, Q9): a refutation one reader makes
+    // asking nothing rests on no reading, though another reader, tried first, would make it
+    // resting on one (the complementary literals over `fa(X)`, defined only under
+    // `functional-axiom`, beside a comparison that shows `fa(X)` defined to the integer bounds).
+    let nothing: Admit<'_> = &one_element_asking_nothing;
+    if literals(false, nothing)
+        || bounds(nothing)
+        || differences(nothing)
+        || members(false, nothing)
+    {
+        return true;
+    }
     refuted_reading_last(&literals)
         || Classes::of(
             definition,
@@ -688,17 +711,8 @@ fn contradictory_without_cases(
             super::switches::active().misread_literal_classes,
         )
         .is_none()
-        || refuted_asking_last(&|admit| {
-            integer_bounds_empty(definition, conjuncts, &|key: &Term| {
-                lone_key.contains(key) || admit(key)
-            })
-        })
-        || refuted_asking_last(&|admit| {
-            Differences::of(definition, conjuncts, &|atom: &Term| {
-                lone_atoms.contains(atom) || admit(atom)
-            })
-            .is_none()
-        })
+        || refuted_asking_last(&bounds)
+        || refuted_asking_last(&differences)
         || refuted_reading_last(&members)
 }
 
