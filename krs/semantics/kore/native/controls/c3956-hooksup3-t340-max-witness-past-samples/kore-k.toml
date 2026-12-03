@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3956-hooksup3-t340-max-witness-past-samples.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); max, times, plus and minus at (N, N) : N declared with
+#   hook{}("INT.max"), hook{}("INT.mul"), hook{}("INT.add") and hook{}("INT.sub"), each function, total
+#   and functional; constructors go and c of one argument at N, with their one-value and apart axioms
+#   written by hand; one sentence of the text's own,
+#   \implies(\top, max(times(times(X, minus(X, 1)), times(plus(X, 1), minus(X, 2))), 0) = 0); and the
+#   rewrite axiom go => c(max(5, 0)), each literal a \dv of N. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)). It is c3951's polynomial put under max, so that the sentence is no
+#   polynomial.
+#   The values. K's text states the four hooks at (Int, Int) : Int, each total: max the larger of its
+#   two integers (kk:t715-int-min-max-abs, settled), times the product, plus the sum and minus the
+#   difference (kk:t405-hook-attribute A); N carries Int's sort hook, so each passes t405 [ruling.kore]
+#   (2)'s test, and N's elements are the integers, distinct literals distinct (t405 D, [ruling.kore] (3)).
+#   The sentence. Its premise is \top, so it is stated at every integer x. max is a hook, so the sentence
+#   defines no value of max: it is true or false of the hooks' values. At x = 0, 1, -1 and 2 the product
+#   x (x - 1) (x + 1) (x - 2) is 0 and max(0, 0) is 0: it holds there. At x = 3 the product is
+#   3 * 2 * 4 * 1 = 24 and max(24, 0) is 24, against 0: two values of one application, so the sentence is
+#   false at x = 3 and the text has no model (kk:t340-hook-eq-values, settled, form no-model, (1) and
+#   (2)). No other entry states a no model: every side has a value at every integer.
+#   The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+#   kore.k answers max's interim ticket KK-WAVE0-S2-HOOK-EQ at max(5, 0) today: its check reads the
+#   sentence at the four integers of rule t340-hook-eq-int-witnesses, where it holds, and reads no grid
+#   (max is no sum, difference or product, so rule t340-hook-eq-int-degree-bound does not apply), so the
+#   sentence stays undecided (FLOW.toml's expectation waiver). A ticket is never an end.
+#   What this control kills. t340-hook-eq-int-samples-proof-taken (MUTATIONS.toml) takes the sentence,
+#   holding at the four integers read, as true at every integer: it is dropped, and the run gives the
+#   finals c(5), a value where the text has no model.
+
+[inputs]
+DEF = { "$file" = "c3956-hooksup3-t340-max-witness-past-samples.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3956-HOOKSUP3-T340-MAX-WITNESS-PAST-SAMPLES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]
