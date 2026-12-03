@@ -11161,9 +11161,14 @@ module KORE-NATIVE
     requires ctorEqForm(Sy, At, P, A, B) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   // An axiom carrying symbol-overload{}() is an overload axiom, which section 3b reads (ovlAxiom,
   // the matcher's rules); it is not held again as an equality here.
+  // The last conjunct below restates the first: dvNamedEq holds only where dvEqPair is not empty,
+  // which A = \dv{S}(L) alone gives, and there andTop(A) is A (no \and), so ctorEqSide of it is
+  // false, and ctorEqForm with it. It is the rule above's guard negated, so the pair with that
+  // rule is refuted as written.
   rule [gateread-dv-ctor-hold]: ctorEquality(E, Sy, At, I, \and { R:KoreSort } ( .KorePatterns ), A:KorePattern, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), As)
     => E:Map [ C <- eqsAt(E, C) ListItem(written(eqn(I, C, .KorePatterns, \and { R } ( .KorePatterns ), A, As))) ]
     requires dvNamedEq(At, Sy, A, `kore'App`(C, .KoreSorts, .KorePatterns)) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
+             andBool notBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, `kore'App`(C, .KoreSorts, .KorePatterns))
   rule ctorEquality(E, _, _, _, _, _, _, _) => E [owise]
   // A written \dv equation naming a constant's value (GATEREAD, the support FLOW.toml names at
   // native/controls/c3634-kdhours3-t405-int-ctor-rhs-named). The bare sentence \equals{S, R}(\dv{S}(L),
