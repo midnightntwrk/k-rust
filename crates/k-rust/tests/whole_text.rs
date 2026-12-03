@@ -14,13 +14,14 @@ use k_rust::direct_answer::{
 };
 use k_rust::k_rust_backend::definedness::ValueNotShown;
 use k_rust::k_rust_backend::definition::BackendDefinition;
+use k_rust::k_rust_backend::open_point::{OpenPoint, ReadingMode};
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
-    UndecidedForm, UndecidedSentence, read_sentences, undecided_existence_causes,
-    undecided_sentences,
+    ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census, existence_decision,
+    read_sentences, reading_id, undecided_existence_causes, undecided_sentences,
 };
 
 const BUDGET: Budget = Budget {
@@ -1716,6 +1717,123 @@ fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
     assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
 }
 
+/// Three existence equations, each at a `total` head whose existence sentence is written:
+/// `ra(X, Y) = X /Int Y requires Y >Int 0` (INT.tdiv's domain row, implied by the `requires`),
+/// `rf(X, Y) = fa(X)` with `fa` written `functional{}()` alone, and `ru(X, Y) = fp(X)` with `fp`
+/// a partial function no sentence gives a value.
+const CENSUS_TEXT: &str = r#"[]
+module CENSUS
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
+  hooked-symbol gtInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
+  symbol fa{}(SortInt{}) : SortInt{} [functional{}()]
+  symbol fp{}(SortInt{}) : SortInt{} [function{}()]
+  symbol ra{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+  symbol rf{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+  symbol ru{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, ra{}(X:SortInt{}, Y:SortInt{}))) []
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, rf{}(X:SortInt{}, Y:SortInt{}))) []
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, ru{}(X:SortInt{}, Y:SortInt{}))) []
+  axiom{R} \implies{R}(
+      \and{R}(\equals{SortBool{}, R}(gtInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \and{R}(
+          \in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}),
+          \and{R}(\in{SortInt{}, R}(Y0:SortInt{}, Y:SortInt{}), \top{R}()))),
+      \equals{SortInt{}, R}(
+          ra{}(X0:SortInt{}, Y0:SortInt{}),
+          \and{SortInt{}}(divInt{}(X:SortInt{}, Y:SortInt{}), \top{SortInt{}}())))
+      [UNIQUE'Unds'ID{}("ra-eq")]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(
+          \in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}),
+          \and{R}(\in{SortInt{}, R}(Y0:SortInt{}, Y:SortInt{}), \top{R}()))),
+      \equals{SortInt{}, R}(
+          rf{}(X0:SortInt{}, Y0:SortInt{}),
+          \and{SortInt{}}(fa{}(X:SortInt{}), \top{SortInt{}}())))
+      [UNIQUE'Unds'ID{}("rf-eq")]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(
+          \in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}),
+          \and{R}(\in{SortInt{}, R}(Y0:SortInt{}, Y:SortInt{}), \top{R}()))),
+      \equals{SortInt{}, R}(
+          ru{}(X0:SortInt{}, Y0:SortInt{}),
+          \and{SortInt{}}(fp{}(X:SortInt{}), \top{SortInt{}}())))
+      [UNIQUE'Unds'ID{}("ru-eq")]
+endmodule []
+"#;
+
+/// The existence census counts three ways in a default-mode scope per equation (a8's ruling (2)
+/// on CEILCLAIM-5): `ra` decided with no reading (INT.tdiv's row under `Y >Int 0`), `rf` decided
+/// resting on kk:t397's `functional-axiom` (its one value at `fa(X)` rests on `functional{}()`
+/// alone), named by the reading's id, and `ru` undecided, owing `fp(X)`'s definedness. In a
+/// strict-mode scope `rf` is open at t397's point, and with no scope (the whole-text reading)
+/// it is withheld, naming the reading: the cause in each case, beside `ra`, which neither mode
+/// moves. None of the three is decided false, so the census is over the decisions alone.
+#[test]
+fn the_existence_census_counts_three_ways_in_a_reading_mode() {
+    let parsed = parse_definition(CENSUS_TEXT).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "CENSUS").unwrap();
+    let equations = k_rust::whole_text::existence_equation_rules(&parsed, "CENSUS", &loaded);
+    assert_eq!(equations.len(), 3, "the census is over ra, rf and ru");
+    let sentences = read_sentences(&parsed, "CENSUS", &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .all(|found| found.form != UndecidedForm::ExistenceNoValue),
+        "{sentences:?}"
+    );
+    let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+    let functional = point.parameter().reading_id("functional-axiom");
+    let default = existence_census(&parsed, "CENSUS", &loaded, ReadingMode::Default);
+    assert_eq!(default.decided, ["ra-eq"], "{default:?}");
+    assert_eq!(
+        default.decided_on,
+        [("rf-eq".to_owned(), vec![functional.clone()])],
+        "{default:?}"
+    );
+    assert_eq!(
+        default.by_reading(),
+        std::collections::BTreeMap::from([(functional.as_str(), vec!["rf-eq"])])
+    );
+    let [(undecided, cause)] = default.undecided.as_slice() else {
+        panic!("one undecided equation: {default:?}");
+    };
+    assert_eq!(undecided, "ru-eq");
+    assert!(matches!(cause, ValueNotShown::Owed(_)), "{cause:?}");
+    // Strict: rf stops at t397's point, which the decision's scope records.
+    let strict = existence_census(&parsed, "CENSUS", &loaded, ReadingMode::Strict);
+    assert_eq!(strict.decided, ["ra-eq"], "{strict:?}");
+    assert!(strict.decided_on.is_empty(), "{strict:?}");
+    let equation = |name: &str| {
+        equations
+            .iter()
+            .copied()
+            .find(|rule| rule.attributes.unique_id == name)
+            .unwrap()
+    };
+    match existence_decision(&loaded, equation("rf-eq"), ReadingMode::Strict).0 {
+        ExistenceDecision::Undecided(ValueNotShown::AnsweredOpenPoint(_), opened) => {
+            assert_eq!(opened, Some(point.into()));
+        }
+        other => panic!("rf is open in a strict scope: {other:?}"),
+    }
+    assert_eq!(
+        strict
+            .undecided
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["rf-eq", "ru-eq"]
+    );
+    // No scope: rf withheld, naming the reading.
+    assert!(matches!(
+        loaded.equation_value_not_shown(equation("rf-eq")),
+        Some(ValueNotShown::AnsweredOpenPoint(readings)) if readings.iter().map(reading_id).eq([functional.clone()])
+    ));
+    assert_eq!(loaded.equation_value_not_shown(equation("ra-eq")), None);
+}
+
 /// The heads whose existence equations the text `EXISTENCE_PROBE` names as `PATH:MODULE` (a
 /// compiled text, kore.k's) leaves decided false, against `EXISTENCE_PROBE_HEADS`, a
 /// comma-separated list of symbol names: each must be decided false, and where
@@ -1947,13 +2065,24 @@ fn trace_what_existence_decisions_rest_on() {
             .collect();
         out.push(format!("head {head}: {} function equations", rules.len()));
         for rule in rules {
+            // With no scope (every reading withheld), and in a default-mode scope of its own,
+            // naming the readings the decision rests on there.
             let gives = loaded.equation_gives_a_value(rule);
-            let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+            let (decision, applied) = existence_decision(&loaded, rule, ReadingMode::Default);
+            let (cause, readings) = match decision {
+                ExistenceDecision::Decided => (None, Vec::new()),
+                ExistenceDecision::DecidedOn(readings) => {
+                    (None, readings.iter().map(reading_id).collect())
+                }
+                ExistenceDecision::Undecided(cause, _) => (Some(cause), Vec::new()),
+            };
             out.push(format!(
-                "  equation {} priority {} gives_a_value {gives} not_shown {} applied {}",
+                "  equation {} priority {} gives_a_value(no scope) {gives} default: not_shown {} \
+                 readings [{}] applied {}",
                 rule.attributes.unique_id,
                 rule.attributes.priority,
                 cause.as_ref().map_or("-", ValueNotShown::name),
+                readings.join(", "),
                 applied.len()
             ));
             if let Some(
@@ -2085,10 +2214,13 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
     // A count, over the existence equations whose decision gives a value on the loaded
     // definition, of those whose decision walk applied a ceil equation at an application of a
     // hooked symbol (which `applied_beyond_axioms` passes), told apart by whether that ceil
-    // equation carries the `simplification` attribute (a claim, kk:t217) or not (an axiom). It
-    // decides nothing.
+    // equation carries the `simplification` attribute (a claim, kk:t217) or not (an axiom). Each
+    // decision runs in a default-mode scope of its own (`existence_decision`), and is counted
+    // three ways: decided with no reading, decided resting on named readings, undecided; beside
+    // the count with no scope, which withholds every reading. It decides nothing.
     //
-    // CEILCLAIM_DEFINITION=PATH:MODULE, CEILCLAIM_OUT=directory. Writes there rows.tsv (decided
+    // CEILCLAIM_DEFINITION=PATH:MODULE, CEILCLAIM_OUT=directory. Writes there readings.tsv (each
+    // reading a decided equation rests on, by id, with the equation and its head), rows.tsv (decided
     // equation, its head, the claim's id, head, hook), plain-rows.tsv (the same for the ceil
     // equations without the attribute), claims.tsv and plain.tsv (each distinct ceil equation:
     // id, head, hook, source, location, the hook's row of HOST_HOOK_DOMAINS and whether the
@@ -2123,6 +2255,14 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
     };
     let equations = k_rust::whole_text::existence_equation_rules(&parsed, module, &loaded);
     let mut decided = 0_usize;
+    // The decisions in a default-mode scope of their own, three ways (a8's ruling (2) on
+    // CEILCLAIM-5): with no reading, resting on readings, undecided; and with no scope, which
+    // withholds every reading, for the baseline.
+    let mut decided_no_reading = 0_usize;
+    let mut decided_on_readings = 0_usize;
+    let mut decided_no_scope = 0_usize;
+    let mut on_readings = vec!["reading\tequation\thead".to_owned()];
+    let mut by_reading = BTreeMap::<String, usize>::new();
     let mut decided_on = [0_usize; 2]; // [plain, simplification]
     let mut rows = [Vec::new(), Vec::new()];
     // Each distinct hooked ceil equation applied by a decision, by whether it is a claim.
@@ -2134,7 +2274,28 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
     // the decision's instances, or it is no ceil claim at a hooked symbol).
     let mut withheld = vec!["equation\thead\tclaim_id".to_owned()];
     for rule in &equations {
-        let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+        decided_no_scope += usize::from(loaded.equation_gives_a_value(rule));
+        let (decision, applied) = existence_decision(&loaded, rule, ReadingMode::Default);
+        let cause = match decision {
+            ExistenceDecision::Decided => {
+                decided_no_reading += 1;
+                None
+            }
+            ExistenceDecision::DecidedOn(readings) => {
+                decided_on_readings += 1;
+                for reading in &readings {
+                    let id = reading_id(reading);
+                    on_readings.push(format!(
+                        "{id}\t{}\t{}",
+                        rule.attributes.unique_id,
+                        term_head(&rule.lhs)
+                    ));
+                    *by_reading.entry(id).or_default() += 1;
+                }
+                None
+            }
+            ExistenceDecision::Undecided(cause, _) => Some(cause),
+        };
         if let Some(ValueNotShown::SimplificationClaim(id)) = &cause {
             withheld.push(format!(
                 "{}\t{}\t{id}",
@@ -2257,14 +2418,27 @@ fn count_hooked_ceil_equations_existence_decisions_rest_on() {
     fs::write(out.join("simplification-claims.tsv"), withheld.join("\n")).unwrap();
     described.push(String::new());
     fs::write(out.join("ceil-equations.txt"), described.join("\n")).unwrap();
+    on_readings.push(String::new());
+    fs::write(out.join("readings.tsv"), on_readings.join("\n")).unwrap();
+    let readings: Vec<String> = by_reading
+        .iter()
+        .map(|(id, count)| format!("  {id}: {count} equation(s)\n"))
+        .collect();
     let summary = format!(
-        "existence equations {}\ndecided (gives a value) {decided}\n\
+        "existence equations {}\n\
+         default-mode scope: decided with no reading {decided_no_reading}, decided resting on \
+         named readings {decided_on_readings}, undecided {}\n{}\
+         no scope (withholding every reading): decided {decided_no_scope}, undecided {}\n\
+         decided (gives a value, default-mode scope) {decided}\n\
          decided resting on a hooked ceil equation carrying simplification {}\n\
          decided resting on a hooked ceil equation without simplification {}\n\
          applications: simplification (one per instance) {}, plain {}\n\
          distinct hooked ceil equations: simplification {}, plain {}\n\
          undecided {}, of which withheld as a simplification claim {withheld_count}\n",
         equations.len(),
+        equations.len() - decided,
+        readings.concat(),
+        equations.len() - decided_no_scope,
         decided_on[1],
         decided_on[0],
         rows[1].len(),
