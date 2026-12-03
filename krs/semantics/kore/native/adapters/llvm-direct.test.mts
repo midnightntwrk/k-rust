@@ -744,6 +744,32 @@ describe("memoized calls", () => {
       }
     }, 60000);
 
+    // READ_BOUND_BYTES, here a bound of 100 bytes (the constructor's readBound): the interpreter
+    // writes an end.kore of 101 bytes, then one of 100. Only sizes are judged; the bytes are no KORE.
+    test("an end.kore above the adapter's read bound fails the run with no record, naming its size; one at the bound reads as before", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-read-bound-"));
+      try {
+        const tools = { matching: made(dir, "matching", matchingOk), kompile: made(dir, "kompile", "exit 0") };
+        const over = path.join(dir, "over");
+        fs.mkdirSync(over);
+        made(over, "search", `printf '%0101d' 0 > "$3"`);
+        const asked = await stated(() => new LiveBackend(tools, over, 100).run("start"));
+        expect(asked.thrown).toBeInstanceOf(Failure);
+        expect((asked.thrown as Failure).code).toBe(1);
+        expect((asked.thrown as Failure).message).toContain("end.kore 101 bytes exceeds the adapter's read bound 100");
+        expect(asked.kinds).toEqual([["call"]]);
+        const under = path.join(dir, "under");
+        fs.mkdirSync(under);
+        made(under, "search", `printf '%0100d' 0 > "$3"`);
+        const read = await stated(() => new LiveBackend(tools, under, 100).run("start"));
+        expect(read.thrown).toBeNull();
+        expect(read.reply).toMatchObject({ exit: 0, output: "0".repeat(100) });
+        expect(read.kinds).toEqual([["call"], ["raw"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
     test("the host's stops are SIGHUP, SIGINT, SIGKILL and SIGTERM; the backend's own SIGABRT and SIGSEGV are not", () => {
       expect(Object.values(HOST_STOPS).sort()).toEqual(["SIGHUP", "SIGINT", "SIGKILL", "SIGTERM"]);
       for (const [status, name] of Object.entries(HOST_STOPS)) expect(Number(status) - 128).toBe(os.constants.signals[name as keyof typeof os.constants.signals]);
