@@ -17598,8 +17598,8 @@ module KORE-NATIVE
   // h2In (whose answer is bMIntCall's), and h2Value is defined by its own rules at each of those but
   // h2From(J, h2In), which re-enters an h2In row at a list no predicate took. Only findDom builds
   // h2From (STRING.find), and bIntDom never answers it, but that is a caller's argument: bMIntAt's
-  // partiality at h2From is real, and a ticket there is owed (left to the lane that guards the h2In
-  // rows by their own domains, which would subsume it).
+  // partiality at h2From was real, and H2DOM (a8 2026-12-04, ruling 3) tickets it there
+  // (bMIntAt's h2From rule, KK-WAVE0-S2-UNBUILT), so bMIntAt passes h2Value no h2From.
   syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
@@ -21330,6 +21330,16 @@ module KORE-NATIVE
   rule bMInt(_, L) => hTicket(ticketMIntWidth()) requires size(mintWidths(L)) >Int 1
   rule bMInt(H, L) => bMIntAt(H, bIntDom(bIntOf(H), mintInts(L)), L) requires size(mintWidths(L)) <=Int 1
   rule bMIntAt(H, h2In, L) => bMIntCall(H, L)
+  // H2DOM (k-rust-a8, 2026-12-04, ruling 3): an h2From answer is ticketed here, never passed to
+  // h2Value. h2Value reads h2From(J, D) as D at the list with its third item replaced by hInt(J), so
+  // at D = h2In (or another h2From around it) it would apply an Int variant's host operation at a
+  // list no predicate took, which may lie off that operation's domain. h2From states an index that
+  // moves (STRING.find's t184), which no BYTES MInt variant has: bIntDom answers bGetDom, bUpdateDom,
+  // bSubstrDom, replaceAtDom, padDom or h2Open, and none of those (nor their helpers) builds h2From.
+  // So no program reaches this rule, and it carries no mutant; it keeps bMIntAt from re-entering an
+  // h2In row by construction rather than by that caller's argument. The ticket is the unbuilt case's
+  // (KK-WAVE0-S2-UNBUILT), as at mintIn.
+  rule bMIntAt(_, h2From(_, _), _) => hTicket(ticketUnbuilt())
   rule bMIntAt(H, D, L) => h2Value(D, bIntOf(H), mintInts(L)) [owise]
   rule mintWidths(.List) => .Set
   rule mintWidths(ListItem(hMInt(N, _)) L) => SetItem(N) |Set mintWidths(L)
