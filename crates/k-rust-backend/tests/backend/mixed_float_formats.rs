@@ -103,10 +103,7 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
                 internal_term(&definition, &source),
                 "{mode:?} {source}: {term:?}"
             );
-            assert!(
-                diagnostics.is_empty(),
-                "{mode:?} {source}: {diagnostics:?}"
-            );
+            assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
             let ceil = with_evaluation(mode, || {
                 unstopped::simplify_predicate_with_solver(
                     &definition,
@@ -137,9 +134,10 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
 /// with no diagnostic: no text leaves it open. (Moved: outside an execution it stayed
 /// unevaluated, k-rust's binary64 widening, class float-destination.) The contrast differs only
 /// in the values: `maxFloat(1.0f, 1.0)`, two data of one value of which the text names neither
-/// (t821 (4)), stays unevaluated as a defined value in every mode, and `maxFloat(NaNf, 1.0)`,
-/// which no entry rules (t821 (7)), stays unevaluated with its definedness unknown. (Moved: the
-/// first was class float-destination, the second the operand `1.0`.)
+/// (t821 (4)), stays unevaluated as a defined value in every mode, while `maxFloat(Infinityf,
+/// 1.0)` and `maxFloat(NaNf, 1.0)`, which no entry rules (t821 (7)), take the declaration
+/// reading, t468's point.
+/// (Moved: the first was class float-destination, the NaN the operand `1.0`.)
 #[test]
 fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
     let definition = definition();
@@ -165,24 +163,42 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
         // One value, two data (t821 (4)): unevaluated, defined, so no warning.
         let source = apply("maxFloat", "1.0f", "1.0");
         let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
-        assert_eq!(term, internal_term(&definition, &source), "{mode:?} {source}");
-        assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
-        // A NaN at two formats, unruled (t821 (7)): unevaluated, its definedness unknown at
-        // `maxFloat`, declared not `total`, so warned, at no open point.
-        let source = apply("maxFloat", "NaNf", "1.0");
-        let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
-        assert_eq!(term, internal_term(&definition, &source), "{mode:?} {source}");
-        assert!(
-            !diagnostics.is_empty()
-                && diagnostics.iter().all(|diagnostic| matches!(
-                    diagnostic,
-                    BackendDiagnostic::UnsupportedHookUnevaluated {
-                        reason: UnsupportedHookReason::Unspecified { point: None, .. },
-                        ..
-                    }
-                )),
-            "{mode:?} {source}: {diagnostics:?}"
+        assert_eq!(
+            term,
+            internal_term(&definition, &source),
+            "{mode:?} {source}"
         );
+        assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
+        // A NaN or an infinity at two formats, unruled (t821 (7)): the declaration reading
+        // (`builtin::declaration_reading`), kk:t468-rand-uuid-results's point at `maxFloat`,
+        // declared not `total`, which work in no reading scope withholds. (The infinity
+        // re-pinned, cause: a8's ruling (3), 2026-12-02, one format first, where no entry states
+        // min or max at an infinity: it was left unevaluated at no open point.)
+        for source in [
+            apply("maxFloat", "Infinityf", "1.0"),
+            apply("maxFloat", "NaNf", "1.0"),
+        ] {
+            let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{mode:?} {source}"
+            );
+            assert!(
+                !diagnostics.is_empty()
+                    && diagnostics.iter().all(|diagnostic| matches!(
+                        diagnostic,
+                        BackendDiagnostic::UnsupportedHookUnevaluated {
+                            reason: UnsupportedHookReason::Unspecified {
+                                point: Some(point),
+                                ..
+                            },
+                            ..
+                        } if point.parameter_name() == "random-and-uuid-results"
+                    )),
+                "{mode:?} {source}: {diagnostics:?}"
+            );
+        }
     }
     // No class at two formats, whatever the values: no execution picks a datum there.
     let class = |left: &str, right: &str| {
@@ -353,7 +369,9 @@ fn the_load_reads_the_formats_of_a_deep_float_chain_in_linear_time() {
 /// A degree of 0 or below, an even root of a negative value or of `-0.0`, a degree the form does
 /// not fix and an even root of a radicand whose sign the form does not fix are outside-domain in
 /// some model, where every `Float`, of either format, is a value, so their sum with a binary64
-/// operand is not named.
+/// operand is not named. So is a root of a NaN (`rootFloat(NaNf, 2)`): no sentence states a value
+/// there, only the declaration constrains the application, and the Float it is may be of any
+/// format (`builtin::evident_format`; moved, cause FLOATNAN-K-3: it was named, binary32).
 #[test]
 fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
     let unknown = format!("int2Float{{}}(seed{{}}(), {}, {})", int("24"), int("8"));
@@ -388,7 +406,7 @@ fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    assert_eq!(named, ["even", "evennan", "evenzero", "odd", "oddunknown"]);
+    assert_eq!(named, ["even", "evenzero", "odd", "oddunknown"]);
 }
 
 /// The load names no `maxFloat` over two formats: its declaration takes every pair of floats and
