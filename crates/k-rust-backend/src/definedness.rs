@@ -1504,6 +1504,21 @@ fn ceil_term_node<'a>(
                 children.extend(elements);
             }
             children.extend(rest);
+            // At a `SET.Set` sort other than the library's, the element symbol (the sort's
+            // `SET.element` counterpart) has a value at an element only where the hook carries
+            // to that sort: otherwise it is a declared symbol, and a set holding even one
+            // element may have no value. So a set with an element is defined there under the
+            // reading `hook-carries` of hook-at-declared-sort (`SetSortKind`), stated only where
+            // a symbolic decider takes it (`repeat_reading_stated`); otherwise its definedness
+            // stays one opaque `\ceil`, which holds in every reading. At the library's sort K's
+            // own `SET.element` has a value at every element (kk:t35-set-concat-overlap).
+            if !elements.is_empty()
+                && let Some(point) = set.set_kind.repeat_open_point()
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&elements.summary()) {
                 return Ok(Vec::new());
             }
@@ -1526,18 +1541,8 @@ fn ceil_term_node<'a>(
             // element and its rest, denote one element: the set's definedness where the
             // concatenation of sets with an element in common has no value. At the library's
             // Set sort that is K's text (kk:t35-set-concat-overlap). At any other `SET.Set` sort
-            // it is the reading `hook-carries` of hook-at-declared-sort (`SetSortKind`), under
-            // which such a set is defined at those instances too; it is stated only where a
-            // symbolic decider takes that reading (`repeat_reading_stated`), and otherwise the
-            // set's own definedness stays one opaque `\ceil`, which holds in every reading, as
-            // a partial application's does. Elements shown apart owe nothing in any reading.
-            if !after.is_empty()
-                && let Some(point) = set.set_kind.repeat_open_point()
-                && !repeat_reading_stated(point)
-            {
-                before.push(Predicate::Ceil(term.clone()));
-                return Ok(Vec::new());
-            }
+            // it is the reading `hook-carries` of hook-at-declared-sort (`SetSortKind`), taken
+            // above (the set's own `\ceil` was left opaque there where it is not).
             Ok(after)
         }
         TermKind::DomainValue { .. } => Ok(Vec::new()),

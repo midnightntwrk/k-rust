@@ -4039,9 +4039,15 @@ impl Term {
                             .lacking(Flag::CeilFree)
                             .all(|(key, value)| defined(key) && defined(value))
                 }
-                TermKind::Set { elements, rest, .. } => {
+                TermKind::Set {
+                    definition,
+                    elements,
+                    rest,
+                } => {
                     let summary = elements.summary();
                     rest.is_none()
+                        && (elements.is_empty()
+                            || definition.set_kind.repeat_open_point().is_none())
                         && (elements.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4500,10 +4506,17 @@ fn ceil_free(kind: &TermKind) -> bool {
             list_items_hold(heads, rest, Flag::CeilFree)
                 && rest.as_ref().is_none_or(|(middle, _)| free(middle))
         }
-        // The elements' summary, as for a map's keys.
-        TermKind::Set { elements, rest, .. } => {
+        // The elements' summary, as for a map's keys. At a `SET.Set` sort other than the
+        // library's a set with an element owes its definedness: its element symbol has a value
+        // only under the reading `hook-carries` (`definedness::ceil_term_node`).
+        TermKind::Set {
+            definition,
+            elements,
+            rest,
+        } => {
             let summary = elements.summary();
             rest.is_none()
+                && (elements.is_empty() || definition.set_kind.repeat_open_point().is_none())
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision

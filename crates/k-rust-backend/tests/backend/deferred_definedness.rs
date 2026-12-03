@@ -1372,8 +1372,10 @@ fn the_existence_check_decides_a_deferred_singleton_set_by_its_element() {
 /// disequality (kk:t35-set-concat-overlap); at `SortSSet`, another `SET.Set` sort, what such a set
 /// denotes is hook-at-declared-sort's open point: the walk, which takes no reading, meets it, so
 /// the equation is not shown, and the cause names the point (the reading a default-mode walk
-/// takes, `hook-carries`). A single element at that sort reaches no repeat, and so no point:
-/// `pickOneOther` gives every instance a value.
+/// takes, `hook-carries`). A single element at that sort reaches no repeat, but whether its
+/// element symbol `sItem` has a value at all is the same point: where the hook does not carry to
+/// `SortSSet` it is a declared symbol. So `pickOneOther` is not shown either, for the same cause,
+/// while the library's singleton `pick` is shown (the contrast differs only in the sort).
 #[test]
 fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() {
     use k_rust_backend::definedness::ValueNotShown;
@@ -1383,15 +1385,17 @@ fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() 
         matches!(library.as_slice(), [(Predicate::Not(_), None)]),
         "{library:?}"
     );
-    let other = value_not_shown(&definition, "pickTwoOther");
-    assert!(
-        matches!(&other, Some(ValueNotShown::AnsweredOpenPoint(readings))
-        if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
-            [("hook-at-declared-sort", "hook-carries")]
-        )),
-        "{other:?}"
-    );
-    assert_eq!(value_not_shown(&definition, "pickOneOther"), None);
+    for label in ["pickTwoOther", "pickOneOther"] {
+        let other = value_not_shown(&definition, label);
+        assert!(
+            matches!(&other, Some(ValueNotShown::AnsweredOpenPoint(readings))
+            if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+                [("hook-at-declared-sort", "hook-carries")]
+            )),
+            "{label}: {other:?}"
+        );
+    }
+    assert_eq!(value_not_shown(&definition, "pick"), None);
 }
 
 /// Two set elements that are applications of equation heads are not apart by their shape, so the
