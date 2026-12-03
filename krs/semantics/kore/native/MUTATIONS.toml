@@ -942,6 +942,16 @@ misunderstanding = "kk:t465-total-with-function is read only where the symbol is
   replace = "rule [t465-total-function-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)"
 
 [[mutation]]
+id = "t465-hook-no-value-unread"
+misunderstanding = "the clash of kk:t465-total-with-function's exactly one value with the no value kk:t207-hook-result-sort's decided hook-carries gives a total function hooked INT.add at an argument sort of no integer (INT.add's graph holds no pair there; the registry row hook-at-declared-sort's scope at (7)) is not read as a fact of the whole text, so the theory's no model is found nowhere and the run goes on to the rules and the start (kore.k before SINGLESB3). Against t465 (settled; its reason (5): a fact giving the symbol no value at some argument leaves the text no model) with every carrier non-empty (introduction-to-matching-logic.tex:704-707): the no model holds whatever the rules and the start. The edit makes rule t465-hook-no-value-no-model (section 5, wholeNoModel) give false, as its removal would. Expected killer native/controls/c4462-singlesb3-t465-hook-no-value-unapplied (plus total, hooked INT.add at (L, N) : N, never applied; go => done): its default end is nomodel(kk:t465-total-with-function) and the mutant answers {done}. At native/controls/c35-h0b-int-add-sort the mutant answers the gate's KK-WAVE0-S2-ADD-SIG, a ticket, no kill. Measured (SINGLESB3, krust 48414cea98 desktop kcompile of the mutant and krun, answer.ts --expect): c4462 {done} against nomodel(kk:t465-total-with-function), killed by value; c35 KK-WAVE0-S2-ADD-SIG [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+    => hookIs(At, F, "INT.add") andBool totalFunction(Sy, At, F) andBool t465AddSig(Fu, At, {Sy:Map [ F ]}:>SymDecl)'''
+  replace = '''
+    => false andBool hookIs(At, F, "INT.add") andBool totalFunction(Sy, At, F) andBool t465AddSig(Fu, At, {Sy:Map [ F ]}:>SymDecl)'''
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
@@ -1737,11 +1747,19 @@ misunderstanding = "where t409's classes all reach a settled no model, an id a l
 
 [[mutation]]
 id = "t210-owise-tie-named-t836"
-misunderstanding = "a tie of owise equations alone whose one-element values are apart is named by the general written-facts entry kk:t836-written-facts-no-denotation (its clause (a), a tie of apart values of one priority) rather than by kk:t210-eq-several-owise, the settled entry that rules exactly that tie ([ruling]: \"a text whose [owise] equations disagree where both apply has no model there\"; k-rust-a8's ruling of 2026-12-01 names t210 as c129's reason above 50). native/controls/c129-t409-nomodel-ids-differ kills it by value: its end is nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation; the mutant answers nomodel of kk:t836-written-facts-no-denotation alone"
+misunderstanding = "a tie of owise equations alone whose one-element values are apart is named by the general written-facts entry kk:t836-written-facts-no-denotation alone (its clause (a), a tie of apart values of one priority), dropping kk:t210-eq-several-owise, the settled entry whose statement also denies the model there ([ruling]: \"a text whose [owise] equations disagree where both apply has no model there\"; k-rust-a8's ruling of 2026-12-02, SINGLESB2: such a tie is nomodel {t210, t836}). native/controls/c129-t409-nomodel-ids-differ kills it by value: its end is nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation; the mutant answers nomodel of kk:t836-written-facts-no-denotation alone; so does native/controls/c4466-singlesb3-owise-tie-apart-union"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))"
+  find = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()) SetItem(writtenFactsNoDen()))"
   replace = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(\"kk:t836-written-facts-no-denotation\"))"
+
+[[mutation]]
+id = "t210-owise-tie-drops-t836"
+misunderstanding = "a tie of owise equations alone whose one-element values are apart is named by kk:t210-eq-several-owise alone (k-rust-a8's ruling of 2026-12-01 at c129's class above 50, now superseded), dropping kk:t836-written-facts-no-denotation, whose clause (a) states the no model of two equations of one priority that both apply and state two values the text makes apart; owise{}() gives both the one number 200, and (a) counts the number, not the mark (k-rust-a8's ruling of 2026-12-02, SINGLESB2: nomodel {t210, t836}; NOMODELSET and AUDIT13: the set is every entry whose statement denies the model). The edit is the rule [t210-owise-tie-no-model] naming severalOwise() alone. native/controls/c4466-singlesb3-owise-tie-apart-union is its expected killer (a plain owise tie of b and c, written apart): its end is nomodel of both ids and the mutant answers nomodel of kk:t210-eq-several-owise alone. c129-t409-nomodel-ids-differ does not kill it (its classes at and below 50 bring t836 into the union). Measured (SINGLESB3, krust 48414cea98 desktop kcompile of the mutant and krun, answer.ts --expect): c4466 nomodel({kk:t210-eq-several-owise}) against its end, killed by value; c129 equal"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()) SetItem(writtenFactsNoDen()))"
+  replace = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))"
 
 [[mutation]]
 id = "t836-tie-named-t12"
@@ -4697,12 +4715,24 @@ misunderstanding = "kk:t401-inj-ctor-distinct (2) is not read: two injections in
 
 [[mutation]]
 id = "t401-inj-inj-common-lower-ignored"
-misunderstanding = "kk:t401-inj-ctor-distinct (2) is read at every two pairs S1 < S and S2 < S of the relation with S1 and S2 different, whether or not a sort lies at or below both. Against t401 [ruling] (2) and (3) and [ruling.kore] (6): (2) holds where no sort is below or equal to both, and where S1 and S2 have a common lower sort the injections share elements by coherence (kk:t399-inj-coherence-convention), so the sentence would contradict the triangle there. The edit drops the commonBelow test of injInjApart. native/controls/c702-inj-inj-common-lower kills it (c701's text with C < A and C < B: the match keeps KK-WAVE0-S2-INJ; taken, the start is final, {inj{B,T}(b)})"
+misunderstanding = "kk:t401-inj-ctor-distinct (2) is read at every two pairs S1 < S and S2 < S of the relation with S1 and S2 different, whether or not a sort lies at or below both. Against t401 [ruling] (2) and (3) and [ruling.kore] (6): (2) holds where no sort is below or equal to both, and where S1 and S2 have a common lower sort the injections share elements by coherence (kk:t399-inj-coherence-convention), so the sentence would contradict the triangle there. The edit drops the commonBelow test of injInjApart. Survivor, needs killer (SINGLESB3): native/controls/c702-inj-inj-common-lower killed it while kore.k kept KK-WAVE0-S2-INJ there, but since rule t831-inj-ctor-common-lower reads kk:t831-inj-ctor-common-lower its end {inj{B,T}(b)} is kore.k's answer and the mutant's alike. At a common lower sort the mutant now parts from kore.k only where neither side's argument is a term of a constructor t401's test selects, where kore.k keeps the ticket (t831 [ruling] (2) leaves that unruled), so no killer by value is known"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
        andBool notBool commonBelow(A, D) in Fu'''
   replace = ''
+
+[[mutation]]
+id = "t831-inj-ctor-common-lower-unread"
+misunderstanding = "kk:t831-inj-ctor-common-lower (settled) is not read: at S1 < S and S2 < S with a common lower sort, inj{S1,S}(c(..)), c a constructor of S1 that kk:t401-inj-ctor-distinct [ruling.kore] (4)'s test selects and S1 not below or equal to S2, is not known to hold no element of inj{S2,S}(v), so the match keeps the injection's ticket (kore.k before SINGLESB3). Against t831 [ruling.kore] (1), whose sentence axiom{} \\not{S}(\\and{S}(inj{S1,S}(c(X..)), inj{S2,S}(Y0:S2))) holds whether or not S1 and S2 have a common lower sort. The edit makes rule t831-inj-ctor-common-lower give false, as its removal would (injCtorLower's owise). Expected killer native/controls/c702-inj-inj-common-lower, under which the mutant answers KK-WAVE0-S2-INJ against the end {inj{B,T}(b)}: a ticket, which is no kill by value (k-rust-a8's OVERASK ruling), so survivor, needs killer until a text where the apartness feeds a value. Measured (SINGLESB3, krust 48414cea98 desktop kcompile of the mutant and krun, answer.ts --expect): c702 KK-WAVE0-S2-INJ [premise: conventions]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+    => injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
+       andBool S =/=K'''
+  replace = '''
+    => false andBool injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
+       andBool S =/=K'''
 
 [[mutation]]
 id = "rhs-empty-axiom-alone"

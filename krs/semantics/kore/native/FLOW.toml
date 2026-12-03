@@ -841,18 +841,11 @@ reason = "hook-carries (row hook-at-declared-sort, decided): a production of the
 # valuations under the registry's decided model-condition, kk:t411-rewrite-free-set-variable), and
 # the control ends at {b} (krust krun and answer.ts --expect, SINGLESA4).
 
-# Two injections into T from A and B with a common lower sort C, inj{A,T}(a) => c at inj{B,T}(b)
-# (e5, lane B2b): kk:t831-inj-ctor-common-lower adds the apartness of inj{A,T}(a), a a constructor
-# term of A, from every inj{B,T}(y), A not being at or below B, so no rule applies and the start is
-# final. kore.k section 16 decides injections apart only with no common lower sort and keeps the
-# injection's ticket here. The work that closes it is reading t831's sentence.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c702-inj-inj-common-lower/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
-cites = "kk:t831-inj-ctor-common-lower"
-ticket = "KK-WAVE0-S2-INJ"
-reason = "settled (kk:t831-inj-ctor-common-lower): Lbla{}() passes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s test and A is not below or equal to B, so t831 [ruling.kore] (1) states inj{A,T}(a) apart from every inj{B,T}(y); the start inj{B,T}(b) is outside r's left side and final, the end {inj{B,T}(b)}; kore.k section 16 (matchOther, injInjBy) does not read the sentence at a pair with a common lower sort and answers KK-WAVE0-S2-INJ"
+# c702-inj-inj-common-lower (two injections into T from A and B with a common lower sort C,
+# inj{A,T}(a) => c at inj{B,T}(b); e5, lane B2b) had an expectation waiver here (ticket
+# KK-WAVE0-S2-INJ). Since SINGLESB3 kore.k reads kk:t831-inj-ctor-common-lower's sentence (rule
+# t831-inj-ctor-common-lower) and the control ends at {inj{B,T}(b)}. c95-alias-validity-undecided's
+# waiver (KK-VALIDITY-UNDECIDED-4C) was dropped by SINGLESA2, which reaches its end.
 
 # c1619-hookeqc-t34-list-unit-false-kept (concat(K, unit()) = unit()),
 # c1621-hookeqc2-t34-list-unit-left-false-kept (concat(unit(), K) = unit()) and
@@ -1183,16 +1176,9 @@ cites = "kk:t839-rewrite-right-only-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
 
-# e5-ends3 (2026-12-01): c35's end by meaning, open on t207 and t815, nomodel(t465) in default mode;
-# `reaches` is the answer its kore-k.toml stated before (the gate's lesser ticket of ADD-SIG and DV).
-# The waiver goes when kore.k reads INT.add at a failing signature and a \dv at a parametric sort.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c35-h0b-int-add-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-SIG\\\"\",\"String\"))" } }] }
-cites = "kk:t207-hook-result-sort"
-ticket = "KK-WAVE0-S2-ADD-SIG"
-reason = "plus carries function and total, so t465 gives it exactly one value at every argument; under t207's decided hook-carries it is INT.add's graph at (L{N}, N) : N, and an element of L{N}, no integer, is no argument of INT.add, so the graph gives it no value there (registry row hook-at-declared-sort, scope at (7)); L{N}'s carrier is not empty, so the theory has no model: under t815's decided no-sentence the default end is nomodel naming t465, the settled entry that rules the clash (end.toml's argument); kore.k's gate answers the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV"
+# c35-h0b-int-add-sort had an expectation waiver here (e5-ends3, ticket KK-WAVE0-S2-ADD-SIG). Since
+# SINGLESB3 kore.k's whole-text check reads t465's clash with hook-carries' no value at INT.add over
+# a non-integer sort (rule t465-hook-no-value-no-model) and the control reaches its default end.
 
 # c1565 (t826, ^Float at a negative base) equals its end c(-8.0) since FLOATHOSTK (fGapDom reads t826,
 # fPowAt applies FLOAT.pow): measured by FLOATSUP (krust 77629ddb59 on mac-worker, answer.ts --expect),
@@ -1202,6 +1188,7 @@ reason = "plus carries function and total, so t465 gives it exactly one value at
 # and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
 # (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
 # their waivers state.
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"

@@ -6116,7 +6116,8 @@ module KORE-NATIVE
   // (t810), a one-element no-junk sort against two apart values (t836, rule
   // t192-nojunk-one-collapse), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
-  // t192-nojunk-apart-term).
+  // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
+  // (t465, rule t465-hook-no-value-no-model).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
   // nomodel. Its id set is part of its value (NOMODELSET): where two entries each state that the text
   // has no model, the set is the union of the entries that state it. Each check reads its own
@@ -6164,7 +6165,8 @@ module KORE-NATIVE
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
        wholeJoin(wholeIf(cbNoModel(Sy, St), cbBoundEntry()),
-                 wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))))))))))))))))
+       wholeJoin(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()),
+                 wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry())))))))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -6172,6 +6174,51 @@ module KORE-NATIVE
   // read a second time there, unitIdsBy)
   rule unitIdsIf(true, St:List, Hs:List, At:Map, Sy:Map) => unitNoModelIds(St, Hs, At, Sy)
   rule unitIdsIf(false, _, _, _, _) => .Set
+  // A total function symbol hooked INT.add at a signature whose argument is no integer (SINGLESB3;
+  // native/controls/c35-h0b-int-add-sort). kk:t465-total-with-function (settled): a symbol declared
+  // with function{}() and total{}() and no sort parameters has exactly one value at every argument
+  // (totalFunction, section 3, read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge,
+  // whether or not it is hooked). Under kk:t207-hook-result-sort's decided hook-carries (parameter
+  // hook-at-declared-sort; the registry row's scope at (7)), a production of the text's own hooked
+  // INT.add at sorts at which K's text does not state INT.add is INT.add's graph at its declared
+  // sorts. INT.add takes two integers, and an element of a sort whose declaration carries no hook
+  // and that lies in no subsort pair, above or below (sortHasAbove, sortHasBelow, section 18), is no
+  // integer: the graph holds no pair at any argument tuple with such an element, so the application
+  // has no value there (the row's scope at (7), k-rust-a8 and KRS 2026-11-29/30: "an element of N is
+  // no argument of the operation, the graph holds no pair, and the application has no value"). That
+  // is K's text stating INT.add's domain, not its silence at an argument (kk:t296-total-silent-
+  // hook's point, where the existence basis (e) gives one unnamed value). Every carrier is non-empty
+  // (introduction-to-matching-logic.tex:704-707), so some argument tuple holds such an element, and
+  // there t465's exactly one and the graph's none are both demanded: no interpretation satisfies
+  // both, and the theory has no model whatever its rules and start. t465's statement (its reason
+  // (5): a fact giving the symbol no value at some argument leaves the text no model) is the entry
+  // that states it. kk:t836-written-facts-no-denotation's clause (c) asks a written one-value
+  // sentence, which the attributes are not, so it is not named (c35's end.toml). Read only at INT.add
+  // with INT.add's arity, two arguments (HOOK-PLAN section 1, rule 3, addGate's symbol); every other
+  // signature and hook keeps its answer. The alternative (mutation t465-hook-no-value-unread): the
+  // check never holds, and the run goes on to the gate's KK-WAVE0-S2-ADD-SIG.
+  syntax Bool ::= t465HookNoValue(Facts)                      [function, total, symbol(t465HookNoValue)]
+                | t465HookNoValueIn(Facts, List)              [function, total, symbol(t465HookNoValueIn)]
+                | t465AddNoInt(Facts, KoreSymbolId)           [function, total, symbol(t465AddNoInt)]
+                | t465AddSig(Set, Map, SymDecl)               [function, total, symbol(t465AddSig)]
+                | noIntegerSort(Set, Map, KoreSort)           [function, total, symbol(noIntegerSort)]
+  syntax String ::= totalWithFnEntry() [function, total, symbol(totalWithFnEntry)]
+  rule totalWithFnEntry() => "kk:t465-total-with-function"
+  rule t465HookNoValue(facts(Fu, Di, In, At, Sy)) => t465HookNoValueIn(facts(Fu, Di, In, At, Sy), symIds(At))
+  rule t465HookNoValueIn(_, .List) => false
+  rule t465HookNoValueIn(Fa, ListItem(F:KoreSymbolId) L) => t465AddNoInt(Fa, F) orBool t465HookNoValueIn(Fa, L)
+  rule t465HookNoValueIn(Fa, ListItem(_) L) => t465HookNoValueIn(Fa, L) [owise]
+  rule [t465-hook-no-value-no-model]: t465AddNoInt(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
+    => hookIs(At, F, "INT.add") andBool totalFunction(Sy, At, F) andBool t465AddSig(Fu, At, {Sy:Map [ F ]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule t465AddNoInt(_, _) => false [owise]
+  rule t465AddSig(Fu, At, sym(_, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), _, _))
+    => noIntegerSort(Fu, At, A1) orBool noIntegerSort(Fu, At, A2)
+  rule t465AddSig(_, _, _) => false [owise]
+  rule noIntegerSort(Fu, At, `kore'Sort'App`(N:KoreId, Ss:KoreSorts))
+    => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+       andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
+  rule noIntegerSort(_, _, _) => false [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
@@ -9341,8 +9388,8 @@ module KORE-NATIVE
   // equality that is no equation axiom against the restricted equations' value (agreed; its
   // clause (e)) and at a
   // tie of applying equations of one number, none non-executable, whose one-element values are
-  // apart (rule [t836-apart-tie-no-model]); kk:t210-eq-several-owise at such a tie of owise
-  // equations alone (rule [t210-owise-tie-no-model]). t836 also rules the other shapes above where
+  // apart (rule [t836-apart-tie-no-model]); kk:t210-eq-several-owise beside t836 at such a tie of
+  // owise equations alone (rule [t210-owise-tie-no-model], SINGLESB3). t836 also rules the other shapes above where
   // their facts are written (its clauses (a'), (b), (c)); kore.k does not name it there yet (those
   // controls carry FLOW expectation waivers).
   syntax Answer ::= noModelAnswer() [function, total, symbol(noModelAnswer)]
@@ -11006,6 +11053,18 @@ module KORE-NATIVE
   // the no model is t210's: evNoModelAt(SetItem(kk:t210-eq-several-owise)). Every other tie keeps
   // its value, and oneOf reads it after the walk as before; so does this one where its values
   // agree or oneOf gives anything but evNoModel (a missing fact's answer), so no other answer moves.
+  // The same tie is also kk:t836-written-facts-no-denotation's clause (a) (SINGLESB3, k-rust-a8's
+  // ruling of 2026-12-02, superseding its ruling of 2026-12-01 that named t210 alone at c129's class
+  // above 50): owise{}() gives each member the one number 200 (kk:t12-eq-priority-owise), so two
+  // owise equations that both apply are "two equations of one priority that both apply at an
+  // argument and state two values the text makes apart", and t836 (a) counts no mark but the
+  // number. Both entries' statements deny the text a model there, so the id set is their union
+  // (NOMODELSET; AUDIT13: every entry whose statement denies the model): {t210, t836}. The
+  // apartness is oneOf's twoValues over the facts, as at [t836-apart-tie-no-model]; where it rests
+  // on a decided default rather than a written or settled sentence, the end records that reading
+  // (end.toml data; kore.k computes no strict answer). Control native/controls/c4466-singlesb3-
+  // owise-tie-apart-union. The alternatives (MUTATIONS.toml): t210-owise-tie-named-t836 (t836
+  // alone) and t210-owise-tie-drops-t836 (t210 alone, the 2026-12-01 reading).
   syntax EvRes ::= owiseTie(Bool, Ctx, Map, List, List, EvRes) [function, total, symbol(owiseTie)]
                  | owiseTieBy(Bool, EvRes, EvRes)              [function, total, symbol(owiseTieBy)]
   syntax Bool ::= allOwiseOnly(List)                        [function, total, symbol(allOwiseOnly)]
@@ -11029,7 +11088,7 @@ module KORE-NATIVE
   rule [t210-owise-empty-tie-no-model]: owiseTie(true, _, _, _, Ms:List, evNoModelAt(Ids:Set)) => evNoModelAt(Ids |Set SetItem(severalOwise()))
     requires writtenFactsNoDen() in Ids andBool anyRhsNothing(Ms) andBool notBool allRhsNothing(Ms)
   rule owiseTie(_, _, _, _, _, E) => E [owise]
-  rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))
+  rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()) SetItem(writtenFactsNoDen()))
   rule owiseTieBy(_, _, E) => E [owise]
   rule allOwiseOnly(.List) => true
   rule allOwiseOnly(ListItem(E:EqAx) L) => owiseOnly(E) andBool allOwiseOnly(L)
@@ -25086,9 +25145,9 @@ module KORE-NATIVE
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => match(Fa, P, `kore'App`(F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)))
     requires A =/=K D andBool injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
-  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)),
-                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
-    => injInjAt(Fa, injInjApart(Fa, F, A, D, S))
+  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
+                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => injInjAt(Fa, injInjApart(Fa, F, A, D, S) orBool injCtorLower(Fa, F, A, P, D, V, S))
     requires A =/=K D andBool notBool (injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
   rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
   // Two injections into one sort, neither link of a chain above: kk:t401-inj-ctor-distinct (2), read
@@ -25097,8 +25156,9 @@ module KORE-NATIVE
   // other), the theory holds axiom{} \not{S}(\and{S}(inj{S1,S}(X0:S1), inj{S2,S}(Y0:S2))): no
   // element is in both, so the pattern inj{A,S}(P) holds no element of inj{D,S}(V), whatever P, V
   // (rule t401-inj-inj-apart). Where a sort lies below both, the injections share elements by
-  // coherence (t401 [ruling] (3), which says nothing there), and where a pair is off the relation
-  // the convention adds nothing: the match keeps ticketInj, not read here. The items
+  // coherence (t401 [ruling] (3), which says nothing there; a constructor's term on either side is
+  // kk:t831-inj-ctor-common-lower's, rule t831-inj-ctor-common-lower below), and where a pair is off
+  // the relation the convention adds nothing: the match keeps ticketInj, not read here. The items
   // commonBelow(B1, B2) of section 18 (meetItems) name every two sorts with a sort at or below both.
   // The convention is read only where the text declares exactly one sortInjection{}() symbol, as
   // section 18's (1) is (apartInjBy): where it declares two or more, which of them t401's convention
@@ -25126,6 +25186,36 @@ module KORE-NATIVE
   rule injInjApart(facts(Fu, _, _, At, Sy), F:KoreSymbolId, A:KoreSort, D:KoreSort, S:KoreSort)
     => injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
        andBool notBool commonBelow(A, D) in Fu
+  // A constructor's injection against another injection (SINGLESB3; kk:t831-inj-ctor-common-lower,
+  // settled). t831 [ruling.kore] (1): at S1 < S and S2 < S of the closed written relation, S not K
+  // (its [ruling] (1)), S1 not below or equal to S2, and c a symbol of result sort S1 that
+  // kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test selects (t401Selected, section 18), the
+  // theory holds axiom{} \not{S}(\and{S}(inj{S1,S}(c(X1, ..., Xn)), inj{S2,S}(Y0:S2))), its element
+  // variables over every element, whether or not S1 and S2 have a common lower sort. So
+  // inj{A,S}(c(..)) holds no element of inj{D,S}(V), whatever c's arguments and V denote (a symbol
+  // applied to a set is the union of its applications to each element,
+  // introduction-to-matching-logic.tex:704-715), and by the same sentence with the pairs exchanged,
+  // inj{D,S}(c'(..)) none of inj{A,S}(P)'s, c' selected at D and D not below or equal to A
+  // (ctorOutside, either side). Read beside injInjApart, which states it already at a pair with no
+  // common lower sort (t831 [ruling.kore] (2)), so it adds an answer only at a pair with one, as
+  // native/controls/c702-inj-inj-common-lower (C < A, C < B: inj{A,T}(a) against inj{B,T}(b),
+  // apart, no rule applies, the start final). Not read: a side whose head is a variable, a function
+  // or any symbol the test does not select (an element of S1 no production in scope builds, which
+  // t831 [ruling] (2) leaves unruled), which keeps ticketInj. It goes through injInjAt as
+  // injInjApart does, so the convention is read only where the text declares exactly one
+  // sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4), (8): with several,
+  // injInjSym's unstated fact). The alternative (MUTATIONS.toml t831-inj-ctor-common-lower-unread):
+  // the rule removed, the pair kept at ticketInj.
+  syntax Bool ::= injCtorLower(Facts, KoreSymbolId, KoreSort, KorePattern, KoreSort, KorePattern, KoreSort) [function, total, symbol(injCtorLower)]   // facts, inj, S1, its argument, S2, its argument, S
+                | ctorOutside(Facts, KorePattern, KoreSort, KoreSort)                                     [function, total, symbol(ctorOutside)]    // facts, a side's argument, its sort, the other side's
+  rule [t831-inj-ctor-common-lower]: injCtorLower(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, A:KoreSort, P:KorePattern, D:KoreSort, V:KorePattern, S:KoreSort)
+    => injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
+       andBool S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+       andBool (ctorOutside(facts(Fu, Di, In, At, Sy), P, A, D) orBool ctorOutside(facts(Fu, Di, In, At, Sy), V, D, A))
+  rule injCtorLower(_, _, _, _, _, _, _) => false [owise]
+  rule ctorOutside(facts(Fu, _, _, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns), S1:KoreSort, S2:KoreSort)
+    => t401Selected(Sy, At, Fu, C, S1) andBool notBool subBelow(S1, S2) in Fu
+  rule ctorOutside(_, _, _, _) => false [owise]
 
   // The value of an injection application (section 7): the injection of each value of its
   // argument. A value inj{X,A}(W) injected along A < B, with X < A and X < B written, is the one
@@ -25953,10 +26043,13 @@ module KORE-NATIVE
   // The sorts with a sort below them in the closed relation (section 12b's named injections, lane
   // KDCOLL4): each sort B of a written pair (A, B). A chain X < .. < B of the closure ends in a
   // written pair (Y, B), so these are all of them.
+  // And the sorts with a sort above them (SINGLESB3, for t465HookNoValue, section 5): each sort A of
+  // a written pair (A, B), every chain from A beginning with one.
   syntax SubItem ::= sortHasBelow(KoreSort) [symbol(sortHasBelow)]
+                   | sortHasAbove(KoreSort) [symbol(sortHasAbove)]
   syntax Set ::= belowItems(List) [function, total, symbol(belowItems)]
   rule belowItems(.List) => .Set
-  rule belowItems(ListItem(subPair(_:KoreSort, B:KoreSort)) L) => SetItem(sortHasBelow(B)) |Set belowItems(L)
+  rule belowItems(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => SetItem(sortHasBelow(B)) |Set SetItem(sortHasAbove(A)) |Set belowItems(L)
   rule belowItems(ListItem(_) L) => belowItems(L) [owise]
 
   // Two sorts with a sort at or below both in the closed relation (kk:t401-inj-ctor-distinct
