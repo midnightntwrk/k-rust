@@ -22,7 +22,8 @@
 //! builtin (`KEQUAL.eq`, `KEQUAL.ne`) is probed rather than pinned: both decide, as negations,
 //! the K pairs a fresh value of a user sort reaches, in a default-mode request as kink's runs read
 //! them, in the definition; out of it (no sort graph) they may decline together a pair of items
-//! injected from two sorts ([`assert_kequal_agrees`]; whether that decline is right is open).
+//! injected from two sorts ([`assert_kequal_agrees`]; with no sort graph they cannot tell whether
+//! the two sorts share elements, so declining is the sound answer there).
 //! Since k-rust's KEQUAL (e1 2026-12-03) a fresh constructor term compared with itself is
 //! equal only under t400's `one-value`, which such a request takes and records beside t397's
 //! `functional-axiom`, and which a request of no scope does not take. Where `==K` withholds (a fresh
@@ -322,7 +323,7 @@ fn the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor() {
         assert_eq!(by_hook, expected, "{name}: {left:?}");
         match builtin_of(name) {
             // Out of the definition `KEQUAL.ne` declines a fresh item against an Int item (two
-            // sorts; whether rightly is open); a builtin that gives no value
+            // sorts, which with no sort graph may share elements); a builtin that gives no value
             // contradicts no equation, and the in-definition value of both hooks at such a pair
             // is checked by `kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`.
             Some(hook @ "KEQUAL.ne") => {
@@ -440,8 +441,8 @@ fn kequal_pairs() -> Vec<(Pattern, Pattern, bool)> {
 
 /// [`kequal_pairs`], each with whether its operands are items injected from two different sorts
 /// (`across`): only there may the builtins decline out of the definition, which `evaluate_hook`
-/// does at k-rust main a9235d61b1 for the fresh item against the Int item (whether rightly is
-/// open: see [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]).
+/// does at k-rust main a9235d61b1 for the fresh item against the Int item (soundly, with no sort
+/// graph: see [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]).
 fn kequal_pairs_across() -> Vec<(Pattern, Pattern, bool, bool)> {
     let (f1, f2) = (Terms::fresh(1), Terms::fresh(2));
     vec![
@@ -526,16 +527,17 @@ fn assert_kequal_agrees(
 /// Re-derived (2026-12-03, k-rust T396UNIFY at main a9235d61b1): out of the definition, with no
 /// sort graph (`evaluate_hook`), both builtins now decline the fresh item against an Int item,
 /// `inj{Val,KItem}(fresh(1))` against `inj{Int,KItem}(1)`, where they gave `false` and `true`.
-/// They decline together, so the premise is not contradicted; whether the decline is right is
-/// open (handed to k-rust's arbiter, 2026-12-03). Out of the definition a probe at a9235d61b1
+/// They decline together, so the premise is not contradicted. Out of the definition a probe at a9235d61b1
 /// found an injected constructor application against an injected domain value of another sort
 /// declined (`fresh(1)` or `z` against an Int item, `fresh(1)` against a String item) and two
 /// injected domain values of two sorts decided (an Int item against a String item), so the
 /// decline follows the constructor-against-domain-value shape rather than the missing subsort
 /// order alone. With Val and Int unrelated, or under `Int < Val` (kk:t401-inj-ctor-distinct
 /// (1)), the pair is apart; under `Val < Int` the two injections share elements by coherence and
-/// kk:t401 (3) says nothing, so the question is whether `inj{Val,Int}(c(x))`, `c` a constructor
-/// of an unhooked sort, is apart from an Int domain value. In the definition, where `premise.k`
+/// kk:t401 (3) says nothing. Out of the definition there is no sort graph, so nothing rules out
+/// `Val < Int`, and the pair is not decided there: the decline is sound (kink, 2026-12-03, by
+/// meaning; no k-rust ruling is asked, since kink's runs never apply a hook out of the
+/// definition). In the definition, where `premise.k`
 /// relates Val to no builtin sort, `==K` simplifies to `false` and `=/=K` to `true` reading
 /// nothing: the pair is decided as kink's runs meet it. What is no longer shown at that pair is that the in-definition
 /// value is `KEQUAL.ne`'s builtin's rather than `=/=K`'s equation's (`==K` has no equation at two
@@ -887,8 +889,8 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // elements only under `written-sign`), the builtin gives no value. Re-derived: a builtin that
     // gives no value contradicts no equation, as at the withheld arm above, whether or not the
     // gate withholds more than it must (it treats a constructor against a domain value as
-    // unseparated at every position, the question left open at `==K`'s fresh item against an Int
-    // item, [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]); where
+    // unseparated at every position, as the out-of-definition `==K` does at a fresh item against an
+    // Int item, [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`]); where
     // the builtin gives a value it is
     // the same union of the same element trees as before, kept once where shared as before. So
     // the premise, a fact of the prelude's text, which is unchanged, is checked on the same
