@@ -173,6 +173,13 @@ pub mod tickets {
     /// row `kore-anywhere-apart` decides the pair, so a default run refutes it and a strict one
     /// stops at the row ([`STRICT_STOP`]).
     pub const UNSTATED_APARTNESS: &str = "KK-KRUST-L3-UNSTATED-APARTNESS";
+    /// Constructor apartness decided by the `constructor{}()` attribute alone, no written
+    /// sentence (kk:t396-ctor-attribute-alone, `head::ConstructorGround::AttributeOnly`), where
+    /// the reading `constructors-unless-equated` cannot be recorded because no reading scope is
+    /// open: krust withholds the step rather than take the reading unrecorded (ruling a8). In a
+    /// run the reading is recorded in default mode, and a strict run stops at the row
+    /// ([`STRICT_STOP`]).
+    pub const ATTRIBUTE_ONLY_APARTNESS: &str = "KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
     pub const HOOK: &str = "KK-KRUST-L3-HOOK";
@@ -240,7 +247,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 24] = [
+    pub const ALL: [&str; 25] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -252,6 +259,7 @@ pub mod tickets {
         LOAD,
         UNDECIDED,
         UNSTATED_APARTNESS,
+        ATTRIBUTE_ONLY_APARTNESS,
         HOOK,
         CYCLE,
         CHOSEN_VALUE,

@@ -34,6 +34,11 @@ t751-literal-axiom-left-out-taken = ["request"]
 t751-literal-axiom-invalid-taken = ["validity"]
 t751-literal-refused-any-module-taken = ["request"]
 t481-named-before-t751-taken = ["request"]
+t751-alias-literal-left-out-taken = ["request"]
+t832-fixpoint-body-ill-taken = ["validity"]
+t690-fixpoint-sort-unread = ["validity"]
+t91-set-variable-empty-unchecked = ["ml-meaning"]
+t336-ite-sentence-unread = ["kequal"]
 t492-raw-read-as-escape-taken = ["validity"]
 inj-subsort-required = ["t413"]
 priority-compared-as-text = ["numbers"]
@@ -56,6 +61,8 @@ t409-as-integer-taken-rule = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
 t411-outside-step-taken-positive = ["defaults"]
+t411-outside-step-taken-negative = ["defaults"]
+t411-outside-step-taken-rhs = ["defaults"]
 t411-set-variable-occurrences-linked = ["defaults"]
 t690-nu-identity-least-taken = ["ml-meaning"]
 t690-mu-identity-greatest-taken = ["ml-meaning"]
@@ -73,6 +80,7 @@ t13-closure-none-taken = ["defaults"]
 t465-no-value-taken = ["silent"]
 t465-hooked-left-out-taken = ["silent"]
 t465-instance-unread = ["silent"]
+t465-hook-no-value-unread = ["hooks"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -221,9 +229,14 @@ nomodel-some-settled-id-answers = ["ends"]
 nomodel-fork-drops-settled-id = ["ends"]
 nomodel-union-drops-id = ["ends"]
 t210-owise-tie-named-t836 = ["ends"]
+t210-owise-tie-drops-t836 = ["ends"]
 t836-tie-named-t12 = ["equations"]
 t836-tie-nonexec-not-axiom-taken = ["equations"]
 t836-equality-named-t12 = ["equations"]
+t836-empty-tie-unnamed = ["equations", "ends"]
+t836-empty-beside-written-one-value-unnamed = ["equations", "ends"]
+t836-empty-beside-functional-one-value-unnamed = ["equations", "ends"]
+t210-owise-empty-tie-unnamed = ["equations", "ends"]
 dd-assume-ignored = ["readings"]
 dd-assume-t03-swapped = ["readings"]
 h1-domain-sort-by-name = ["hooks"]
@@ -463,6 +476,7 @@ t442-prose-form-taken = ["defaults"]
 t525-min-no-positive-datum-some-value-taken = ["defaults"]
 t525-min-no-positive-datum-rest-taken = ["defaults"]
 t525-p1x1-max-zero-unnamed-ticket-taken = ["hooks"]
+t525-thin-format-finite-data-rest-taken =["defaults"]
 t797-digit-1-taken = ["defaults"]
 t797-digit-2-taken = ["defaults"]
 t797-digit-4-taken = ["defaults"]
@@ -470,6 +484,10 @@ t797-digit-8-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
 float-literal-range-above-max-taken = ["hooks"]
 float-literal-range-threshold-excluded = ["hooks"]
+# FLOATHOSTK (kore.k, FLOATFMT-K's reader at a generic format): fClassL's cut, fScale's step, fNarrow's read-back.
+float-literal-digit-cut-four-bits = ["hooks"]
+float-literal-scale-step-64 = ["hooks"]
+float-literal-datum-kept-wide = ["hooks"]
 t144-rest-taken = ["defaults"]
 t142-rest-taken = ["defaults"]
 t142-down-taken = ["defaults"]
@@ -496,6 +514,10 @@ step-dropped-residual-unchecked = ["silent"]
 step-kept-residual-unread = ["silent"]
 coll-dropped-residual-unchecked = ["silent"]
 ite-dropped-residual-unchecked = ["silent"]
+hook-dropped-residual-ceil-unwritten = ["silent"]
+eq-premise-not-taken-dropped = ["silent"]
+presid-mark-outlives-branch = ["silent"]
+rhs-undefined-not-final-dropped = ["silent"]
 resid-defined-read-unknown = ["silent"]
 hook-unnamed-one-value-unread = ["defaults"]
 t290-rest-taken = ["defaults"]
@@ -598,6 +620,7 @@ t399-closure-unread = ["conventions", "t413"]
 t413-off-relation-as-written-pair = ["t413"]
 t401-inj-inj-unread = ["conventions"]
 t401-inj-inj-common-lower-ignored = ["conventions"]
+t831-inj-ctor-common-lower-unread = ["conventions"]
 rhs-empty-axiom-alone = ["final"]
 lhs-top-matches-nothing = ["final"]
 ite-branches-swapped = ["kequal"]
@@ -820,9 +843,11 @@ t522-far-bound-precision-only = ["hooks"]
 t522-far-degree-rounded-one = ["hooks"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
-t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
-t537-denominator-sign-unchecked = ["hooks"]
+t827-canonical-denominator-only-taken = ["hooks"]
+# FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
+# reversal of t535's step (2) that t535 (4) names (the right operand the base).
+t535-right-operand-base-taken = ["hooks"]
 # MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]
@@ -1053,6 +1078,25 @@ t468-any-member-taken-logstring = ["defaults"]
 # UNSTATED: string2token's held application at a function{}() symbol with no one value written
 # replaced by the missing fact's ticket (kk:t423-unstated-fact-conditional-end (5); t244 (5)).
 unstated-tok-at-most-ticket = ["ends"]
+# UNSTATED2: section 5a' (a held application no sentence bounds) removed, the missing fact's ticket
+# kept; section 5a's head at a held \dv asked at D instead of at the witnesses
+# (kk:t423-unstated-fact-conditional-end (7)).
+t423-held-app-ticket = ["ends"]
+t423-held-head-at-d-asked = ["ends"]
+# UNSTATED3: section 5a'' (a held application at a held start) removed, the missing fact's ticket
+# kept (kk:t423-unstated-fact-conditional-end (7)).
+t423-held-app-start-ticket = ["ends"]
+# UNSTG1: the split gate's set-aside of a no-junk sentence meeting the closed set, with a base and no
+# over-count, removed (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)).
+unstg1-nojunk-generated-dropped = ["ends"]
+# UNSTG1: the whole-text no model of a no-junk sentence of \bottom alone, and of one of nullary
+# generators beside a valued term apart from each, removed (kk:t192-sort-no-constructor (1), (3)).
+t192-nojunk-empty-dropped = ["ends"]
+t192-nojunk-apart-term-dropped = ["ends"]
+# UNSTG2: the ground congruence closure's two uses removed: the split gate's release where it leaves
+# T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
+unstg2-cc-open-dropped = ["ends"]
+unstg2-cc-meets-dropped = ["ends"]
 # UNSTG4: a fact asked from inside an evaluation (KEQUAL.eq, a map's concatenation) and an
 # injection-headed left side, each answered by the missing fact's ticket instead of t423 (5)'s
 # conditioned list (kk:t423-unstated-fact-conditional-end (5), (6)(ii)).
@@ -1073,6 +1117,14 @@ unstg6-meet-key-asks-ticket = ["collections"]
 # UNSTG7: two undecided argument pairs below a one-way head name the two whole terms (the product of
 # the pairs' conditions in one predicate; k-rust-a8, 2026-12-02, UNSTG4).
 unstg7-meet-pair-whole-unnamed = ["kequal"]
+# C446: an axiom \top{R}() read (it states nothing: every structure satisfies it), not held unread
+# by the split gate.
+c446-top-axiom-unread = ["ml-meaning"]
+# SINGLESA: kk:t312-eq-exists-unconfined (3)'s vacuous binder and kk:t750-element-variable's witness
+# of \exists Y. Y = X.
+t312-binder-as-condition-taken = ["ml-meaning"]
+t750-witness-equals-fails-taken = ["ml-meaning"]
+priority-escape-raw-taken = ["equations"]
 t841-strip-any-injection-taken = ["ml-meaning"]
 t841-several-injections-ticket-taken = ["ml-meaning"]
 t841-inj-ctor-apart-any-injection-taken = ["conventions"]
