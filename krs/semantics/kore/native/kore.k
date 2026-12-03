@@ -6271,7 +6271,9 @@ module KORE-NATIVE
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model).
+  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
+  // into a term written empty beside its left side's written element (t836 (h), rule
+  // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
   // nomodel. Its id set is part of its value (NOMODELSET): where two entries each state that the text
   // has no model, the set is the union of the entries that state it. Each check reads its own
@@ -6316,6 +6318,7 @@ module KORE-NATIVE
          ListItem(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()))
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), stepSuccessorsEntry()))   // GATEREAD2: a \next sentence no rule meets (section 6)
          ListItem(wholeIf(gr2NextNoModel(cxFa(Cx), St, Hs), nextControlEntry()))      // GATEREAD3: the same check reads the \next sentence by kk:t421-next-control
+         ListItem(wholeIf(gr2EmptyNoModel(cxFa(Cx), St, St), writtenFactsNoDen()))    // NEXTEMPTY: a \next sentence into a term written empty, t836 (h) (section 6)
          ListItem(wholeIf(hbFalseText(Cx), hookEqValues()))
          ListItem(wholeIf(iteFalseText(St, At, Sy), hookEqValues()))
          ListItem(iteAbsText(St, At, Sy))
@@ -7189,7 +7192,7 @@ module KORE-NATIVE
   // (MUTATIONS.toml njcount-kept-dropped, njcount-kept-sentences-unasked): no such hook is admitted,
   // as before NJCOUNT; such a hook is admitted whatever sentences apply it.
   syntax Bool ::= wtCollClosed(Set, Map, Map, KoreSort, List, List)   [function, total, symbol(wtCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys, the List
-                | wtCollBy(Bool, Set, Map, Map, KoreSymbolId, KoreSort, List) [function, total, symbol(wtCollBy)] // njCollClosed at D alone, the facts' first Set, attributes, symbols, D, D's result sort, the List
+                | wtCollBy(Bool, Set, Map, Map, KoreSymbolId, KoreSort, KoreSort, List) [function, total, symbol(wtCollBy)] // njCollClosed at D alone, the facts' first Set, attributes, symbols, D, S, D's result sort, the List
                 | wtKept(Map, Map, KoreSymbolId, List)                 [function, total, symbol(wtKept)]         // attributes, symbols, D, the List
                 | wtKeptBy(Bool, KoreSymbolId, List)                   [function, total, symbol(wtKeptBy)]       // wtKeptHook at D, D, the List
                 | wtKeptHook(Map, Map, KoreSymbolId)                   [function, total, symbol(wtKeptHook)]
@@ -7203,13 +7206,58 @@ module KORE-NATIVE
   // past wtKeptHook (wtKeptBy), and per key D only past njCollClosed at D alone (wtCollBy), each guard
   // total and List-free.
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L, All:List)
-    => wtCollBy(njCollClosed(Fu, At, Sy, S, ListItem(D)), Fu, At, Sy, D, resultOf({Sy:Map [ D ]}:>SymDecl), All)
+    => wtCollBy(njCollClosed(Fu, At, Sy, S, ListItem(D)), Fu, At, Sy, D, S, resultOf({Sy:Map [ D ]}:>SymDecl), All)
        andBool wtCollClosed(Fu, At, Sy, S, L, All)
     requires D in_keys(Sy)
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L, All:List) => wtCollClosed(Fu, At, Sy, S, L, All) [owise]
-  rule wtCollBy(true, _, _, _, _, _, _) => true
-  rule wtCollBy(false, Fu:Set, At:Map, Sy:Map, D:KoreSymbolId, R:KoreSort, All:List)
-    => wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(R) in Fu
+  rule wtCollBy(true, _, _, _, _, _, _, _) => true
+  rule wtCollBy(false, Fu:Set, At:Map, Sy:Map, D:KoreSymbolId, S:KoreSort, R:KoreSort, All:List)
+    => (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(R) in Fu)
+       orBool (njCollOwn(At, D, R) andBool njCellPair(Sy, At, S, R))   // rule [kdc2051-cell-below-kept] below, under one-cell-collection
+  // A cell collection's sort over S whose only written pair below it is its own cell's (KDC2051,
+  // native/controls/c2051-kdt260apart-cell-meets-collection). kompile writes the subsort pair of a
+  // cell collection's instance sort C into the collection's sort L (kk:t260-cell-collection-subsort
+  // [ruling.kore]), so sortHasBelow(L) holds and [listhole-nojunk-coll-closed] counts L's own unit,
+  // element and concatenation over S. Where C is S itself (L's instance sort by kk:t405-hook-attribute
+  // [ruling.kore] (5)'s reader's test, instanceSort) and every written pair into L is (S, L), the
+  // restriction stays closed: under the registry's decided reading one-cell-collection (parameter
+  // cell-below-its-collection, t260 (3); rule t260-cell-below-its-collection) inj{S, L}(c) is the
+  // collection of the one instance c (for a Map collection, the binding of c's key to c), so at c in C
+  // it is one of L's restricted collections (kk:t34-collection-values (2), (3): the finite collections
+  // of items of the restricted carriers), and every other element below L is injected through S (a
+  // chain X < .. < L ends in a written pair, here (S, L); X < S is wtCountOk's sortHasBelow(S) test).
+  // Under t260's reading apart the text has no model (t260NoModel); under the meet alone (inj{S, L}(c)
+  // some collection) a collection holding an item outside C may be its value, so the condition rests
+  // on the decided reading, as c2051's default end does. A second written pair (X, L) keeps the ticket:
+  // inj{X, L}'s values are the model's to choose, elements the argument does not cover.
+  // L's concatenation of two restricted collections that share an instance is t207 (5)'s open point
+  // (kk:t207-hook-result-sort): under dedup it is their union, a finite collection of items of C, in
+  // L's restricted carrier; under no-value it is the empty set. Either way the restriction is closed
+  // under it, so the argument reads no t207 (5) reading.
+  // The guard is njCellPair, one test at all three sites that use it (this branch of wtCollClosed,
+  // and through rule [kdc2051-cell-inj-kept] section 5b's njReadForms and SINGLEWIT's witnessed
+  // disjuncts): the reading is one-cell-collection (t260OneCell, rule t260-one-cell-collection-value,
+  // native/DEFAULTS.toml's row cell-below-its-collection; any other reading of that point, the meet
+  // alone among them, is no value of it and keeps the ticket), (S, L) is a written pair, S is L's
+  // instance sort by kk:t405-hook-attribute [ruling.kore] (5) (instanceSort), and (S, L) is the only
+  // written pair into L (njOnlyBelow). Alternative (MUTATIONS.toml kdc2051-cell-inj-any): every read
+  // injection into L is let through at [listhole-nojunk-coll-inj], the guard dropped there (killed by
+  // c4504). Dropping it at this branch alone is masked: the pair's read subsort sentence applies
+  // inj{X, L}, which [listhole-nojunk-coll-inj] still refuses.
+  syntax Bool ::= njCellPair(Map, Map, KoreSort, KoreSort)   [function, total, symbol(njCellPair)]    // symbols, attributes, S, L
+                | njOnlyBelow(KoreSort, KoreSort, List)      [function, total, symbol(njOnlyBelow)]   // S, L, the written pairs
+                | t260OneCell()                              [function, total, symbol(t260OneCell)]
+  // The registry's decided reading of kk:t260-cell-collection-subsort (3), one-cell-collection
+  // (native/DEFAULTS.toml, row cell-below-its-collection): inj{C, Y}(c) is the collection of the one
+  // instance c. kore.k takes it at every run (KDEFAULTS, section 14). The mutation t260-apart-taken
+  // makes it false beside rule t260-cell-below-its-collection's chains.
+  rule [t260-one-cell-collection-value]: t260OneCell() => true
+  rule [kdc2051-cell-below-kept]: njCellPair(Sy, At, S:KoreSort, L:KoreSort)
+    => t260OneCell() andBool subPair(S, L) in writtenPairs(At) andBool instanceSort(Sy, At, cellsIn(At), L) ==K someSort(S)
+       andBool njOnlyBelow(S, L, writtenPairs(At))
+  rule njOnlyBelow(_, _, .List) => true
+  rule njOnlyBelow(S:KoreSort, L:KoreSort, ListItem(subPair(A:KoreSort, B:KoreSort)) Ps:List) => (B =/=K L orBool A ==K S) andBool njOnlyBelow(S, L, Ps)
+  rule njOnlyBelow(S:KoreSort, L:KoreSort, ListItem(_) Ps:List) => njOnlyBelow(S, L, Ps) [owise]
   rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)
     requires D in_keys(Sy)
   rule wtKept(_, _, _, _) => false [owise]
@@ -10680,6 +10728,15 @@ module KORE-NATIVE
     => (finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
        orBool njCollInjAll(At, Sy, S, patList(Ps))
     requires F in_keys(Sy)
+  // inj{S, L} at the only written pair (S, L) into L, L a cell collection's sort whose instance sort is
+  // S (KDC2051): under one-cell-collection its value at c is the collection of the one instance c,
+  // kept at every c in C, and its value at every argument in M' is its value in M, which section 5b's
+  // preservation and SINGLEWIT's witnessing (both callers of njCollInj) rest on (the argument and
+  // the guard njCellPair, which reads the reading t260OneCell, at rule [kdc2051-cell-below-kept]), so
+  // only its argument is asked. Under any other reading of t260 (3) the ticket stays.
+  rule [kdc2051-cell-inj-kept]: njCollInj(At, Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(L:KoreSort, .KoreSorts)), Ps:KorePatterns))
+    => njCollInjAll(At, Sy, S, patList(Ps))
+    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool A ==K S andBool njCellPair(Sy, At, S, L) [priority(40)]
   rule njCollInj(At, Sy, S:KoreSort, P:KorePattern) => njCollInjAll(At, Sy, S, subPatterns(P)) [owise]
   rule njCollInjAll(_, _, _, .List) => false
   rule njCollInjAll(At, Sy, S:KoreSort, ListItem(P:KorePattern) L) => njCollInj(At, Sy, S, P) orBool njCollInjAll(At, Sy, S, L)
@@ -12141,14 +12198,16 @@ module KORE-NATIVE
   // closure (2) reads it so). With Q non-empty in every model (someIn) \ceil(Q) is the whole carrier,
   // so P -> \next(Q) holds in every model of the rule, whatever else the text states: the sentence
   // states nothing more, and is read (rule [gateread2-next-implied]). Where no rule from P has a
-  // successor in Q by the closure, the text has no model ((3) below, a whole-text check). Elsewhere
+  // successor in Q by the closure, the text has no model ((3) below, a whole-text check), and where
+  // Q is written empty beside P's written element, too ((4) below, a whole-text check). Elsewhere
   // (no such rule, Q's value not known in every model, a rule the check cannot judge) the sentence
   // stays unread and the gates answer KK-EQ-OFF-FORM, no value.
   //
   // The alternatives: mutation gateread2-inj-basis-dropped (rule [gateread2-inj-eq-basis] keeps the
   // sentence whatever T's value) and gateread2-next-q-unvalued (rule [gateread2-next-implied] keeps
-  // it whatever Q's value), each a value where the text has no model; gateread2-next-no-step-unread
-  // at (3).
+  // it whatever Q's value), each a value where the text has no model (the latter only where (4)
+  // does not decide it first: Q empty by no written equality, or P's element resting on a
+  // reading); gateread2-next-no-step-unread at (3) and gateread2-next-into-empty-unread at (4).
   syntax KItem ::= "gr2Key" [symbol(gr2Key)]
   syntax KItem ::= injEqAt(KorePattern, KorePattern)  [symbol(injEqAt)]     // the sentence, T
                  | injEqSame(KorePattern)             [symbol(injEqSame)]   // the sentence
@@ -12341,6 +12400,44 @@ module KORE-NATIVE
   rule gr2RwInAll(.List) => false
   rule gr2RwInAll(ListItem(P:KorePattern) L) => gr2RwIn(P) orBool gr2RwInAll(L)
   rule gr2RwInAll(ListItem(_) L) => gr2RwInAll(L) [owise]
+  //
+  // (4) A \next sentence into a term written empty (NEXTEMPTY, k-rust-a8's ruling of 2026-12-04 on
+  // c4564). The sentence \implies{S}(P, \next{S}(Q)) of no sort variable, S ground, P and Q ground
+  // terms (as at (3)), where P denotes a non-empty set in every model by written sentences alone
+  // (someIn and gr2Written, as at (3): each symbol P applies has its written one-value sentence,
+  // whose at-least part stands under every reading, so no entry's reading is P's existence basis),
+  // and Q is written empty: a stated sentence, no claim, \equals{S', R}(Q, B) or \equals{S', R}(B,
+  // Q), with Q as written (through andTop) and B \bottom by its form (rhsNothing). An equality holds
+  // at a valuation exactly where its two sides denote one set (introduction-to-matching-logic.tex:
+  // 880-885), and the sentence holds at every valuation, so Q denotes the empty set in every model.
+  // \next{S}(Q) is the set of states with a successor in Q's set (introduction-to-matching-logic.tex:
+  // 1954-1962), so it is empty; the written implication holds at a valuation where P's set is
+  // contained in \next(Q)'s, so it makes P's set empty, against P's written element. No model,
+  // whatever the rules and the start: no closure (kk:t02-step-successors) is used, and no rewrite
+  // axiom, nor any reading of a stated \rewrites (gr2RwStated is not asked). The entry that states
+  // this no model is kk:t836-written-facts-no-denotation, clause (h), a next into the empty set
+  // (k-rust-a8's correction of 2026-12-03; kk:t421-next-control only the premise that the written
+  // implication is a sentence a model must satisfy), so the id set is {t836} (writtenFactsNoDen, one
+  // line of wholeNoModel, section 5). Q's emptiness by any other producer (an equation of Q's
+  // function read by the evaluation, an emptiness that rests on a chain of equalities or a reading)
+  // is not read here, and the sentence stays to (2), (3) or the gates' ticket. The alternative
+  // (mutation gateread2-next-into-empty-unread: rule [gateread2-next-into-empty] false) leaves such
+  // a text to (2), (3) or the gates.
+  syntax Bool ::= gr2EmptyNoModel(Facts, List, List)                        [function, total, symbol(gr2EmptyNoModel)]   // the facts, stated to visit, stated
+                | gr2EmptyNo(Facts, KoreSortVars, KorePattern, List, List)  [function, total, symbol(gr2EmptyNo)]        // the facts, the sentence, its attributes, stated
+                | gr2EmptyIn(List, KorePattern)                             [function, total, symbol(gr2EmptyIn)]        // stated, Q
+  rule gr2EmptyNoModel(_, .List, _) => false
+  rule gr2EmptyNoModel(Fa, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, St) => gr2EmptyNo(Fa, Vs, P, As, St) orBool gr2EmptyNoModel(Fa, L, St)
+  rule gr2EmptyNoModel(Fa, ListItem(_) L, St) => gr2EmptyNoModel(Fa, L, St) [owise]
+  rule [gateread2-next-into-empty]: gr2EmptyNo(Fa, .KoreSortVars, \implies { S:KoreSort } ( P:KorePattern , \next { S2:KoreSort } ( Q:KorePattern ) ), As, St)
+    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)
+    requires notBool gr2Claim(As) andBool S ==K S2 andBool gr2Ground(S) andBool gr2Term(P) andBool gr2Term(Q)
+  rule gr2EmptyNo(_, _, _, _, _) => false [owise]
+  rule gr2EmptyIn(.List, _) => false
+  rule gr2EmptyIn(ListItem(stated(_, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), As)) L, Q:KorePattern)
+    => (notBool gr2Claim(As) andBool ((andTop(X) ==K Q andBool rhsNothing(Y)) orBool (andTop(Y) ==K Q andBool rhsNothing(X))))
+       orBool gr2EmptyIn(L, Q)
+  rule gr2EmptyIn(ListItem(_) L, Q:KorePattern) => gr2EmptyIn(L, Q) [owise]
   rule ctorHold(E, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As)
     => E:Map [ F <- eqsAt(E, F) ListItem(written(eqn(I, F, Ts, P, B, As))) ]
   rule ctorHold(E, _, _, _, _, _) => E [owise]   // not reached: ctorEqForm holds only of an application
@@ -12619,8 +12716,10 @@ module KORE-NATIVE
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq) |Set gr2Sens(gr2Of(At), Fa))
+  // A KEQUAL hook's own ground sentences are decided last, once the facts are complete (keqKeep,
+  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts.
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -16117,6 +16216,74 @@ module KORE-NATIVE
   rule iteAbsBy(hBool(true), hAbs(S:Set), V:HVal) => S requires hbHasVal(V)
   rule iteAbsBy(_, _, _) => .Set [owise]
 
+  // ---------------------------------------------------------------- KEQUAL's own ground sentences (KEQREAD)
+  //
+  // A sentence of F, F declared with hook{}("KEQUAL.eq") or hook{}("KEQUAL.ne") at the hook's
+  // signature (h1Sym: hookSig's (K, K) : B, SortK{} by its whole name, B hooked BOOL.Bool;
+  // kk:t405-hook-attribute [ruling.kore] (2)), is a sentence beside the value the hook gives F
+  // (kk:t405-hook-attribute A): true or false of that value, its one possible effect a no model where
+  // false (kk:t340-hook-eq-values), as a BOOL hook's own sentence is (hbKeep, above). Before KEQREAD no
+  // reader took one: a symbol's kept sentence made its applications answer KK-WAVE0-S2-HOOK-EQ and the
+  // whole text KK-WHOLETEXT-HOOK-UNREAD.
+  // The hook's value at two arguments A and B that each denote one element is true where they denote
+  // the same element and false where they denote different ones, and =/=K's is its negation
+  // (kk:t32-keq-ite). Which elements two ground terms of K denote is read only from the text's facts,
+  // never from their spelling: two constructor terms that agree denote one element where each denotes
+  // one (the one-value facts), and two built from heads the facts state apart, through heads the facts
+  // state one way, denote two. That is exactly the judgement the run already makes at an application
+  // of either hook (keqArgs, section 11, H3: valuesIn, then condMatch, the matcher's facts), so the
+  // sentence is read by that judgement, never by a second one: F(A, B)'s value is hookValue's at
+  // keqArgs' verdict (keqVal) where keqArgs gives one, and none read (hNone) where it leaves the verdict
+  // to a ticket, an asked fact or an unnamed value. The right side and the premise are read as hbKeep
+  // reads them (hbTerm, hbPred), each at the empty valuation, and the two values compared as hbKeep
+  // compares them (hbAtBy), under the sentence's number (hbRanked, KDRANKBOOL).
+  // Only a ground sentence is read (keqEqn): no variable anywhere (hbVarsIn), and each argument a term
+  // ctorTerms reads with no variable (constructor-like heads, injections, \dv of a domain the hooks
+  // read), the terms keqArgs meets at a run, where the arguments are values. A variable of K ranges over
+  // an infinite carrier, and one of Bool's or Int's sort inside an argument is bound by the matcher on
+  // its pattern side, not read as an element, so neither is admitted; a function's or a hook's
+  // application in an argument is no value and is not admitted either. So:
+  //   - true (rule keqread-ground-value, hbHolds): the sentence states nothing the hook does not, and is
+  //     dropped from F's list (kk:t193-hook-eq-user (3)); where every one is, hookApp gives F's value;
+  //   - false (hbFails): F's list gains hookEqFalse beside the sentences kept (hbSet), and the text has
+  //     no model, nomodel(kk:t340-hook-eq-values) before the start is read (hbFalseText);
+  //   - otherwise (a variable, a non-ground argument, a verdict keqArgs leaves open): kept, as before.
+  // The judgement needs the facts, which are built from the equation axioms hbKeep keeps (ctxWith's
+  // fnBoundOf), so this reader runs after them, over the lists the context holds (ctxSens), with the
+  // facts the run reads. Dropping a KEQUAL sentence there changes no fact: fnBoundOf reads only symbols
+  // with no hook (fnSym).
+  // Alternative (MUTATIONS.toml keqread-ground-value-unread): no ground sentence read, so each stays kept.
+  syntax Map ::= keqKeep(Map, Facts, Map, Map, Map)                       [function, total, symbol(keqKeep)]       // f |-> its eqn List, the facts, the equation axioms as written, attributes, symbols
+               | keqKeepKeys(Map, Facts, Map, Map, Map, List)             [function, total, symbol(keqKeepKeys)]
+               | keqKeepAt(Bool, Map, Facts, Map, Map, Map, KoreSymbolId) [function, total, symbol(keqKeepAt)]
+  syntax HbSift ::= keqSiftOf(Facts, Map, Map, Map, List, List, Bool)         [function, total, symbol(keqSiftOf)]   // the facts, Ex, attributes, symbols, to read, kept, one false
+                  | keqSiftBy(HbEq, EqAx, Facts, Map, Map, Map, List, List, Bool) [function, total, symbol(keqSiftBy)]
+  syntax HbEq ::= keqEqn(Facts, Map, Map, HbRk, EqAx)                                               [function, total, symbol(keqEqn)]
+                | keqEqnBy(Bool, Facts, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern) [function, total, symbol(keqEqnBy)]   // ground, ..
+  syntax HVal ::= keqVal(String, HArgs) [function, total, symbol(keqVal)]   // the hook, keqArgs' verdict
+  syntax Bool ::= keqHookSym(Map, Map, KoreSymbolId) [function, total, symbol(keqHookSym)]   // symbols, attributes
+  rule keqHookSym(Sy, At, F:KoreSymbolId) => isKequal(hookOf(At, F)) andBool h1Sym(Sy, At, F)
+  rule keqKeep(E, Fa, Ex, At, Sy) => keqKeepKeys(E, Fa, Ex, At, Sy, keysAmong(symIds(At), E))
+  rule keqKeepKeys(E, _, _, _, _, .List) => E
+  rule keqKeepKeys(E, Fa, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => keqKeepKeys(keqKeepAt(keqHookSym(Sy, At, F), E, Fa, Ex, At, Sy, F), Fa, Ex, At, Sy, Ks)
+  rule keqKeepKeys(E, Fa, Ex, At, Sy, ListItem(_) Ks) => keqKeepKeys(E, Fa, Ex, At, Sy, Ks) [owise]
+  rule keqKeepAt(false, E, _, _, _, _, _) => E
+  rule keqKeepAt(true, E, Fa, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, keqSiftOf(Fa, Ex, At, Sy, eqsAt(E, F), .List, false))
+  rule keqSiftOf(_, _, _, _, .List, K, B) => hbSifted(K, B)
+  rule keqSiftOf(Fa, Ex, At, Sy, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
+    => keqSiftBy(keqEqn(Fa, At, Sy, hbRankOf(At, Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), Fa, Ex, At, Sy, L, K, B)
+  rule keqSiftOf(Fa, Ex, At, Sy, ListItem(X) L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K ListItem(X), B) [owise]
+  rule keqSiftBy(hbHolds, _, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K, B)
+  rule keqSiftBy(hbFails, _, Fa, Ex, At, Sy, L, K, _) => keqSiftOf(Fa, Ex, At, Sy, L, K, true)
+  rule keqSiftBy(_, Q:EqAx, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K ListItem(Q), B) [owise]
+  rule keqEqn(Fa, At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => keqEqnBy(hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List) ==K .List andBool ctorTerms(Sy, At, Ts, false), Fa, At, Sy, Rk, F, Ts, P, Q)
+  rule keqEqn(_, _, _, _, _) => hbOpen [owise]
+  rule keqEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
+  rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)
+  rule keqVal(H, hargs(ListItem(hEqK(B:Bool)))) => hookValue(H, ListItem(hEqK(B)))
+  rule keqVal(_, _) => hNone [owise]
+
   // ---------------------------------------------------------------- the library's own lemmas over its hooks (HOOKKEPT)
   //
   // Every kompiled text that imports K's INT, SET or LIST modules carries a few sentences of K's own
@@ -17193,7 +17360,7 @@ module KORE-NATIVE
   // (t208-integer-power-taken: where the power states no value, integer-power states nothing, so
   // that rule answers h2Rest); no-value (t208-no-value-taken: no value where the power is stated
   // too).
-  syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
+  syntax HDom ::= powmodNeg(HDom, Int) [function, symbol(powmodNeg)]
   // int-powmod-negative's pick where the power V is stated (|A| = 1):
   // kk:t208-int-powmod-negative#integer-power, its remainder by C.
   rule [t208-powmod-negative-integer-power]: powmodNeg(h2Val(V), C) => h2Val(V %Int C)
@@ -17235,7 +17402,7 @@ module KORE-NATIVE
                 | "hNoValueDecided" [symbol(hNoValueDecided)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
-  syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
+  syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
   rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)
@@ -25994,9 +26161,9 @@ module KORE-NATIVE
                  | fBodyAt(Bool, Bool, String, Int, Int, Int)       [function, total, symbol(fBodyAt)]   // signed, negative, the rest, the index of its e or E (-1 none), N, M
                  | fMant(Bool, Bool, String, String, Int, Int, Int) [function, total, symbol(fMant)]   // signed, negative, the mantissa, the exponent text, N, M, the point
                  | fPoint(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPoint)]   // signed, negative, the integer part, the fractional part, the exponent text, N, M
-                 | fNoPoint(Bool, Bool, String, String, Int, Int)   [function, total, symbol(fNoPoint)]   // digits and an exponent read, negative, the digits, the exponent text, N, M
-                 | fPointInt(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPointInt)]   // the parts read, negative, I, F, the exponent text, N, M
-                 | fPointFrac(Bool, Bool, Bool, String, String, Int, Int) [function, total, symbol(fPointFrac)]   // the parts read, signed, negative, F, the exponent text, N, M
+                 | fNoPoint(Bool, Bool, String, String, Int, Int)   [function, symbol(fNoPoint)]   // digits and an exponent read, negative, the digits, the exponent text, N, M
+                 | fPointInt(Bool, Bool, String, String, String, Int, Int) [function, symbol(fPointInt)]   // the parts read, negative, I, F, the exponent text, N, M
+                 | fPointFrac(Bool, Bool, Bool, String, String, Int, Int) [function, symbol(fPointFrac)]   // the parts read, signed, negative, F, the exponent text, N, M
                  | fDec(Bool, Int, Int, Int, Int)      [function, total, symbol(fDec)]         // negative, the digits' integer, the exponent of ten, N, M
   syntax FmtOf ::= fmt(Int, Int) [symbol(fmt)]
                  | "noFmt"       [symbol(noFmt)]
@@ -26125,7 +26292,7 @@ module KORE-NATIVE
   // only to digits. At a text of none of the three, 0: no caller reads it there (fPoint reads fExp
   // only under fExpOk), and it is no literal's exponent; fExp is total without that precondition.
   syntax Int ::= fExp(String) [function, total, symbol(fExp)]
-               | fExpBy(Bool, Bool, Bool, String) [function, total, symbol(fExpBy)]   // digits, + then digits, - then digits, the text
+               | fExpBy(Bool, Bool, Bool, String) [function, symbol(fExpBy)]   // digits, + then digits, - then digits, the text
   rule fExp(X) => fExpBy(fDigits(X), fHead(X) ==String "+" andBool fDigits(fTail(X)), fHead(X) ==String "-" andBool fDigits(fTail(X)), X)
   rule fExpBy(true, _, _, X) => String2Int(X)
   rule fExpBy(false, true, _, X) => String2Int(fTail(X))
@@ -26204,7 +26371,7 @@ module KORE-NATIVE
                  | fDatum(Int, Int, Int, Int)        [function, total, symbol(fDatum)]   // S * 2^U, a datum of (N, M): S, U, N, M
                  | fNarrow(Float, Int, Int, Int)     [function, total, symbol(fNarrow)]  // a datum of (N, M) held in (N, W): F, N, M, W
   syntax Int ::= fWideM(Int, Int) [function, total, symbol(fWideM)]   // N, M: W
-  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2)
+  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2) requires N >Int 0
   rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M))
   rule fNarrow(F, _, M, W) => F requires W ==Int M
   rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M
@@ -26213,8 +26380,8 @@ module KORE-NATIVE
   rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
   rule fBuildU(Neg, A, B, U, N, M) => fDatum(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, U, N, M)
   syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
-  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
-  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0 andBool B =/=Int 0
+  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0 andBool B =/=Int 0
   // fScale(F, U, N, M): F * 2^U, F and F * 2^U data of (N, M), so every intermediate, between them in
   // magnitude and in its least bit, is one too and each step is exact. A step multiplies or divides
   // by 2^K, K at most emax = 2^(M-1) - 1, the format's largest power of two (a datum of one bit), so
@@ -26371,13 +26538,13 @@ module KORE-NATIVE
   rule fUlpBy(true, _) => fcExact
   rule fUlpBy(false, true) => fcTie
   rule fUlpBy(false, false) => fcInexact
-  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0
-  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0
+  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0 andBool B =/=Int 0
+  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0 andBool B =/=Int 0
   // floor(log2(A / B)): log2Int(A) - log2Int(B), or one less (A in [2^a, 2^(a+1)), B in [2^b, 2^(b+1))).
   // E itself where A / B >= 2^E, else E - 1. The comparison is of integers on either side of E's
   // sign (fGeQ2), each case stating it by the one condition on E, so no comparison is read with a
   // power 2^E of a negative E, which ^Int leaves undefined.
-  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B))
+  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B)) requires A >Int 0 andBool B >Int 0
   rule fLog2By(A, B, E) => fLog2At(E, fGeQ2(A, B, E))
   rule fLog2At(E, true) => E
   rule fLog2At(E, false) => E -Int 1
@@ -27236,7 +27403,7 @@ module KORE-NATIVE
   syntax String ::= fFmtEOutAt(Int, Int, Int, Bool)  [function, total, symbol(fFmtEOutAt)]  // M, X, P, E
   rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M, X, P, Up) requires M <Int (10 ^Int (P +Int 1))
   rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M /Int 10, X +Int 1, P, Up) requires M >=Int (10 ^Int (P +Int 1))
-  rule fRne(A, B) => fRneAt(A /Int B, A %Int B, B)
+  rule fRne(A, B) => fRneAt(A /Int B, A %Int B, B) requires B =/=Int 0
   rule fRneAt(Q, R, B) => Q +Int 1 requires 2 *Int R >Int B
   rule fRneAt(Q, R, B) => Q requires 2 *Int R <Int B
   rule fRneAt(Q, R, B) => Q +Int (Q %Int 2) requires 2 *Int R ==Int B
@@ -27653,7 +27820,7 @@ module KORE-NATIVE
   // A / B < 2^(log2Int(A) + 1 - log2Int(B)), so where that exponent is at most emax the rational lies
   // below 2^emax <= MAX and cannot overflow, and no power of the format's size is built; else fOverT's
   // exact test, whose power 2^(emax - P) is then below 2A.
-  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E)
+  rule fOverQ(A, B, P, E) => fOverQBy(log2Int(A) -Int log2Int(B) +Int 1 >Int fEmax(E), A, B, P, E) requires A >Int 0 andBool B >Int 0
   rule fOverQBy(true, A, B, P, E) => fOverT(A, B, P, E)
   rule fOverQBy(false, _, _, _, _) => false
   rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)
@@ -27983,7 +28150,7 @@ module KORE-NATIVE
   rule fRemExactBy(false, true, _, _) => true
   rule fRemExactBy(false, false, X, Y)
     => fRemDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V
+  rule fRemDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U >=Int V requires J =/=Int 0
   // %Float at a nonzero remainder (FLOATSUP5, 2026-12-03; the port of T146REM by meaning): two finite
   // data X and Y of one format, of values f and g, g nonzero, f/g no integer (fRemExact false). "The
   // remainder is computed based on rounding the quotient of the two floats to the nearest integer"
@@ -28025,15 +28192,15 @@ module KORE-NATIVE
   rule fRemTieBy(true, _, _) => false
   rule fRemTieBy(false, X, Y)
     => fRemHalfDiv(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemHalfDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U +Int 1 ==Int V
+  rule fRemHalfDiv(fq(I, _, U), fq(J, _, V)) => I %Int J ==Int 0 andBool U +Int 1 ==Int V requires J =/=Int 0
   rule [t536-rem-non-tie-host]: fRemTie(false, X, Y) => hFloat(X %Float Y)
   rule [t146-rem-tie-quotient-2]: fRemTie(true, X, Y) => fRemEven(fRemTwice(X, Y) modInt 4 ==Int 1, Y)
   rule fRemEven(true, Y)  => hFloat(fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
   rule fRemEven(false, Y) => hFloat(--Float fScale(Y, -1, precisionFloat(Y), exponentBitsFloat(Y)))
   rule fRemTwice(X, Y)
     => fRemTwiceQ(signFloat(X) =/=Bool signFloat(Y), fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(absFloat(Y), fUlpOf(Y)), fUlpOf(Y)))
-  rule fRemTwiceQ(false, fq(I, _, _), fq(J, _, _)) => I /Int J
-  rule fRemTwiceQ(true, fq(I, _, _), fq(J, _, _)) => 0 -Int (I /Int J)
+  rule fRemTwiceQ(false, fq(I, _, _), fq(J, _, _)) => I /Int J requires J =/=Int 0
+  rule fRemTwiceQ(true, fq(I, _, _), fq(J, _, _)) => 0 -Int (I /Int J) requires J =/=Int 0
   // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
   // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
   // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real
@@ -28067,7 +28234,7 @@ module KORE-NATIVE
                 | fPowRt(Int, Int, Int, Int, Int, Int)     [function, total, symbol(fPowRt)]    // I, U, K, J, P, M: (I * 2^U)^(J / 2^K)
                 | fPowSq(Bool, Int, Int, Int, Int, Int, Int) [function, total, symbol(fPowSq)]  // I a square and U even, I, U, K, J, P, M
                 | fPowN(Int, Int, Int, Int, Int)           [function, total, symbol(fPowN)]     // w, c, n, P, M: (w * 2^c)^n, w odd
-                | fPowW(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowW)]   // w = 1, w > 1, w, E, n, P, M
+                | fPowW(Bool, Bool, Int, Int, Int, Int, Int) [function, symbol(fPowW)]   // w = 1, w > 1, w, E, n, P, M
                 | fPowBig(Bool, Int, Int, Int, Int, Int)   [function, total, symbol(fPowBig)]  // w^n past P bits, w, E, n, P, M
                 | fPowFits(Int, Int, Int, Int)             [function, total, symbol(fPowFits)] // S >= 1 odd, E, P, M: S * 2^E a datum
   syntax Int ::= fIsqrt(Int)        [function, total, symbol(fIsqrt)]       // floor(sqrt(I)), I >= 1
@@ -28089,8 +28256,8 @@ module KORE-NATIVE
   rule fPowW(false, true, W, E, N, P, M) => fPowBig(N *Int log2Int(W) +Int 1 >Int P, W, E, N, P, M)
   rule fPowW(false, false, _, _, _, _, _) => false
   rule fPowBig(true, _, _, _, _, _) => false
-  rule fPowBig(false, W, E, N, P, M) => fPowFits(W ^Int N, E, P, M)
-  rule fPowFits(S, E, P, M) => log2Int(S) +Int 1 <=Int P andBool E >=Int fMinE(P, M) andBool E +Int log2Int(S) <=Int fEmax(M)
+  rule fPowBig(false, W, E, N, P, M) => fPowFits(W ^Int N, E, P, M) requires N >=Int 0
+  rule fPowFits(S, E, P, M) => log2Int(S) +Int 1 <=Int P andBool E >=Int fMinE(P, M) andBool E +Int log2Int(S) <=Int fEmax(M) requires S >Int 0
   // Newton's iteration for the integer square root, from 2^(floor(log2 I) / 2 + 1) > sqrt(I): each step
   // (X + I / X) / 2 is at least floor(sqrt(I)) and below X until X is floor(sqrt(I)), where it stops.
   // At I <= 0 (no caller: I is an odd significand, at least 1) 0.

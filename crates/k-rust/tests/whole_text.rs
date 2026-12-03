@@ -16,7 +16,7 @@ use k_rust::k_rust_backend::definition::BackendDefinition;
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
-use k_rust::kore::query::{attribute_string, cell_collection_sort};
+use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{UndecidedForm, UndecidedSentence, read_sentences, undecided_sentences};
 
 const BUDGET: Budget = Budget {
@@ -732,6 +732,149 @@ fn an_idempotency_sentence_at_a_concatenation_not_hooked_set_is_still_found() {
         forms,
         vec![UndecidedForm::HookAlgebraic; algebraic_count],
         "{algebraic:?}"
+    );
+}
+
+/// c4603's text: the associativity sentence written at hsub, hooked `INT.sub`.
+const SUB_ASSOC: &str = "c4603-hookkept-t398-sub-assoc-nomodel";
+
+/// c4603's text with hsub hooked `hook` in place of `INT.sub`, nothing else changed.
+fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
+    edited(SUB_ASSOC, |definition| {
+        let mut changed = 0;
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            let Sentence::SymbolDeclaration { attributes, .. } = sentence else {
+                continue;
+            };
+            if attribute_string(attributes, "hook") != Some("INT.sub") {
+                continue;
+            }
+            for attribute in &mut attributes.0 {
+                if let Pattern::Application { symbol, arguments } = attribute
+                    && symbol.name == "hook"
+                {
+                    *arguments = vec![Pattern::String(hook.into())];
+                    changed += 1;
+                }
+            }
+        }
+        assert_eq!(changed, 1);
+    })
+}
+
+/// c4603: the associativity sentence at a symbol hooked `INT.sub`, a sentence of the theory
+/// (kk:t398-hooked-algebraic-attribute (1)), is false of the difference: at a valuation of its
+/// variables at 0 and 1 its two sides have two values every model gives them, so the text has no
+/// model (its (3); kk:t340-hook-eq-values), in both modes.
+#[test]
+fn an_algebraic_sentence_false_of_its_hook_answers_no_model() {
+    control_answers_no_model(SUB_ASSOC, UndecidedForm::HookAlgebraic);
+}
+
+/// The contrast: the same text with hsub hooked `INT.add`. The sentence is then a law of the sum
+/// (kk:t398-hooked-algebraic-attribute (2)), decided true and not found, and the finals stand.
+#[test]
+fn an_algebraic_sentence_true_of_its_hook_leaves_the_finals() {
+    let inputs = sub_assoc_hooked("INT.add");
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    assert_eq!(
+        collection_forms(&parsed, &inputs.2, &loaded),
+        Vec::<UndecidedForm>::new()
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// The same text with hsub hooked `INT.xor`: a hook whose laws krust does not list, so the
+/// sentence is not shown true, and no valuation at 0 and 1 refutes it (the exclusive or is
+/// associative). Not decided either way, it bears on every model, and every run refuses with the
+/// collection sentence's ticket, in both modes (a8's principle of 2026-12-03); the cause: without
+/// the refusal the run gives its finals.
+#[test]
+fn an_algebraic_sentence_neither_shown_nor_refuted_is_refused() {
+    refuses_inputs(
+        SUB_ASSOC,
+        &sub_assoc_hooked("INT.xor"),
+        UndecidedForm::HookAlgebraic,
+        tickets::COLLECTION_SENTENCE,
+    );
+}
+
+/// c21's text with the right unit sentence of the library Map's concatenation, `M .Map = M`,
+/// written `M M = M`: K's text gives `_Map_` no `idem`, so it is no erratum
+/// (kk:t35-set-concat-overlap [ruling.kore] (4)), and at a map of one binding its left side has
+/// no value (the operands share the key) while its right side has one: the text has no model,
+/// in both modes; the cause: without the whole-text step the run gives its finals.
+#[test]
+fn a_map_idempotency_sentence_answers_no_model() {
+    let (definition, start, module) = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c21-map-concat")
+            .join("kore-k.toml"),
+    );
+    let mut parsed = parse_definition(&definition).unwrap();
+    let concatenations: Vec<String> = parsed
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort: Sort::Application { name, .. },
+                attributes,
+                ..
+            } if attribute_string(attributes, "hook") == Some("MAP.concat") => {
+                Some((symbol.name.clone(), name.clone()))
+            }
+            _ => None,
+        })
+        .filter(|(_, sort)| {
+            library_collection_sort(&parsed, sort).is_some_and(|sort| sort.hook == "MAP.Map")
+        })
+        .map(|(symbol, _)| symbol)
+        .collect();
+    let [concatenation] = concatenations.as_slice() else {
+        panic!("c21 declares one library Map concatenation: {concatenations:?}");
+    };
+    let concatenation = concatenation.clone();
+    let mut changed = 0;
+    for sentence in parsed
+        .modules
+        .iter_mut()
+        .flat_map(|module| &mut module.sentences)
+    {
+        let Sentence::Axiom { pattern, .. } = sentence else {
+            continue;
+        };
+        let Pattern::Equals { left, right, .. } = pattern.as_mut() else {
+            continue;
+        };
+        let Pattern::Application { symbol, arguments } = left.as_mut() else {
+            continue;
+        };
+        if symbol.name != concatenation || !matches!(right.as_ref(), Pattern::Variable(_)) {
+            continue;
+        }
+        if let [first, second] = arguments.as_mut_slice()
+            && first == right.as_ref()
+            && matches!(second, Pattern::Application { arguments, .. } if arguments.is_empty())
+        {
+            *second = first.clone();
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 1);
+    let inputs = (Printer::compact().print_definition(&parsed), start, module);
+    answers_no_model(
+        "c21 with M M = M",
+        &inputs,
+        UndecidedForm::CollectionIdempotence,
+        &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
     );
 }
 

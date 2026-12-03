@@ -912,6 +912,8 @@ t31-hook-eq-int-division-unread = ["hooks"]
 t201-hook-eq-int-bitrange-unread = ["hooks"]
 # HOOKREADB2: t201's stated absence read as one inside a hook's own sentence (k-rust-a8, 2026-12-04, item 1).
 t201-hook-eq-int-bitrange-none-unread = ["hooks"]
+# KEQREAD: a KEQUAL hook's own ground sentences read by the run's judgement of the hook (kk:t32-keq-ite).
+keqread-ground-value-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
 t340-hook-eq-int-degree-bound-short = ["hooks"]
 # HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
@@ -1214,6 +1216,7 @@ t825-exponent-leading-bit-taken = ["defaults"]
 # no-junk sentence's S follows S's carrier (kk:t34), so the restriction must keep it closed.
 listhole-nojunk-coll-closed-dropped = ["collections"]
 listhole-nojunk-coll-inj-dropped = ["collections"]
+kdc2051-cell-inj-any = ["collections"]
 listhole-nojunk-coll-alone-dropped = ["collections"]
 iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
@@ -1242,9 +1245,13 @@ hookreada-set-union-as-concat = ["hooks", "collections"]
 # (support removal, retired-by-construction; c4565's ticket).
 gateread2-next-no-step-unread = ["conventions"]
 # GATEREAD2 (kore.k section 6, gr2Keep): t413's injection equation and t421's \next sentence read
-# without their remainder (c4561's and c4564's kills by value, waived-kill rule; GATEREAD4).
+# without their remainder (c4561's kill by value, waived-kill rule; GATEREAD4; c4564's lost to
+# NEXTEMPTY's whole-text check, survivor).
 gateread2-inj-basis-dropped = ["t413"]
 gateread2-next-q-unvalued = ["conventions"]
+# NEXTEMPTY (kore.k section 6 (4), gr2EmptyNoModel): t836 (h)'s no model of a \next sentence into a
+# term written empty undecided (support removal; c4564's ticket, survivor, needs killer).
+gateread2-next-into-empty-unread = ["conventions"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]

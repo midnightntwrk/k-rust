@@ -1,0 +1,40 @@
+[]
+module C4685-KEQREAD-T340-KEQ-GROUND-FALSE
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them
+  sort SortK{} []
+  sort SortKItem{} []
+  // B is Bool's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // a K sequence: an item before a sequence, and the empty one
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // a and b, two items, constructors of the text's own at KItem
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  // quot is INT.tdiv by its hook, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblquot{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  // go, every c-term, every kseq-term, dotk, a and b denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  // no element is both go and a c-term; none is both a and b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
+  // kseq is one way: two kseq-terms meet only in the kseq-term of their arguments' meets
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  // a ground sentence of the text's own that applies eqk: eqk([a], [b]) = true, false of t32's value
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())), \and{SortB{}} (\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  // an independent ground sentence: quot(3, 0) = 3, false by t31's absence at a zero divisor alone
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblquot{}(\dv{SortN{}}("3"), \dv{SortN{}}("0")), \and{SortN{}} (\dv{SortN{}}("3"), \top{SortN{}}()))) []
+  // go steps to c(eqk([a], [a]))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lbla{}(), dotk{}())))) []
+endmodule []
