@@ -2688,9 +2688,9 @@ fn ceil_equation_row(
     }
     let conflated = variables.iter().any(|set| {
         set.kind == VariableKind::Set
-            && variables.iter().any(|element| {
-                element.kind == VariableKind::Element && element.name == set.name
-            })
+            && variables
+                .iter()
+                .any(|element| element.kind == VariableKind::Element && element.name == set.name)
     });
     if conflated {
         return None;
