@@ -2630,11 +2630,11 @@ misunderstanding = "kk:t171-substr-empty-range's reading prose-holds is taken: t
 
 [[mutation]]
 id = "t171-rest-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it: the end is {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, so at an empty range inside the string each interpretation gives substrString its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it by value: go => c(sub(\"abc\", 1, 1)) ends {c(\"\")}; taken, the residual, done({c(sub(\"abc\", 1, 1))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t171 02c69842e7 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest requires B ==Int E andBool notBool substrEdge(S, B)'''
 
 [[mutation]]
 id = "t182-rest-taken"
