@@ -138,7 +138,11 @@
 //      so nothing is cut from it. A run that does not end is kink's time_ms (LIFETIME_S here kills
 //      the process), never an answer. An interpreter that dies with the C++ runtime's report of an
 //      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
-//      `aborted: <its exit and log>`. An interpreter that codegen built and that
+//      `aborted: <its exit and log>`, but for one report whose site is known: the throw of
+//      `Called finish_rewriting with no output file specified` (runStuckFunctionCall) is a stuck
+//      function call the search interpreter cannot report, could-not-apply
+//      `backend-internal-error: stuck function call in search mode cannot be reported: ..` (a8
+//      2026-12-04; REASON_PREFIXES names the site). An interpreter that codegen built and that
 //      dies on the start by SIGABRT, SIGSEGV or SIGFPE (exit 134, 139 or 136) is could-not-apply,
 //      `aborted: <the signal and exit>` (runSignalled), only where the run's limits
 //      are the adapter's own, fixed and recorded, and no host's: the run had the systemd scope's
@@ -201,7 +205,9 @@
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
 //                    signature (2); `aborted:` codegen's death by a signal (2),
 //                    or the interpreter's crash on the start (3), naming the signal and the site
-//                    where the log names one; `backend-internal-error:` none at present (below); after it the reason as given, kept raw.
+//                    where the log names one; `backend-internal-error:` the interpreter's abort on
+//                    a stuck function call, which the search mode cannot report (3, below); after
+//                    it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
@@ -580,14 +586,16 @@ export const FREE_CONSTRUCTORS = "free-constructors";
 export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 
 // The prefix of every could-not-apply reason, exactly one, chosen by the phase that stopped the
-// run, never by reading a message (as reference-k-direct.mts's REASON_PREFIXES):
+// run and what its reply shows, as the named predicates below read it (as
+// reference-k-direct.mts's REASON_PREFIXES); runStuckFunctionCall's STUCK_FUNCTION_CALL is the one
+// throw site ruled the backend's own:
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused), or the matching
 //                           step aborts with a signature of MATCHING_REFUSALS (step 2,
 //                           matchingRefused);
 //   aborted:                codegen dies by SIGABRT or SIGSEGV on the text (step 2,
 //                           codegenSignalled), or the built interpreter dies on the start with the C++ runtime's report
-//                           of an uncaught exception other than an allocation failure (step 3,
-//                           runCrashed), or by SIGABRT, SIGSEGV or SIGFPE under the adapter's
+//                           of an uncaught exception other than an allocation failure and other
+//                           than STUCK_FUNCTION_CALL's (step 3, runCrashed), or by SIGABRT, SIGSEGV or SIGFPE under the adapter's
 //                           fixed limits: the guard scope and the 1 GiB stack (step 3,
 //                           runSignalled).
 //                           The reason names the signal and exit, and keeps the runtime's report
@@ -598,20 +606,22 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //                           exception's report names the exception, not that the fault lies in
 //                           the backend's own logic rather than in what it was given (c1302's
 //                           abort is the runtime printer's, reached because the kompiled
-//                           directory the adapter assembles lacks what the printer reads). One
-//                           site is read but not ruled: `Called finish_rewriting with no output
-//                           file specified` (27 runs at base6, c13 among them) is thrown at
-//                           runtime/util/finish_rewriting.cpp:52-54, reached from a function's
-//                           evaluation where none of its equations applies (codegen's
+//                           directory the adapter assembles lacks what the printer reads);
+//   backend-internal-error: an abort at a site known to lie in the backend's own logic, added
+//                           only with its source-read justification, as MATCHING_REFUSALS names
+//                           its arms. One site is known (a8 2026-12-04): the built interpreter's
+//                           abort on the start with the runtime's report of STUCK_FUNCTION_CALL,
+//                           `Called finish_rewriting with no output file specified` (step 3,
+//                           runStuckFunctionCall; 27 runs at base6, c13 among them, pinned by
+//                           llvm-direct.fixtures/c13). It is thrown at
+//                           runtime/util/finish_rewriting.cpp:52-54, reached from a function call
+//                           where none of the function's equations applies (codegen's
 //                           abort_when_stuck, lib/codegen/Decision.cpp:853-902, the one call with
 //                           error true), because the search main (runtime/main/search.cpp) never
 //                           calls init_outputs (only the main interpreter does, main.ll:113), so
 //                           output_file is null; no argument of the search interpreter sets it.
-//                           It stays `aborted` until the owner rules on its class;
-//   backend-internal-error: an abort at a site known to lie in the backend's own logic. No site
-//                           is known at present, so no answer of this leg has the class; a site
-//                           is added here only with its source-read justification, as
-//                           MATCHING_REFUSALS names its arms;
+//                           The reason says so first: a stuck function call in search mode cannot
+//                           be reported, a limit of the backend, not a verdict on the program;
 //   adapter-refused:        DEF that does not read, a request the adapter cannot form
 //                           (requestRefusal), a form step the binding refuses (0i, 0a, 0b), an end
 //                           the binding cannot write, or an unread final of an invalid DEF (step 4).
@@ -661,6 +671,22 @@ export function codegenSignalled(b: BuildReply): boolean {
 export const RUNTIME_CRASHES = ["terminate called after throwing an instance of"];
 export function runCrashed(r: RunReply): boolean {
   return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
+}
+
+// The one crash of the run whose site is known to lie in the backend's own logic (a8 2026-12-04):
+// a stuck function call, which the search interpreter cannot report (`backend-internal-error`,
+// step 3). Codegen routes a call of a function none of whose equations applies to abort_when_stuck
+// (llvm-backend lib/codegen/Decision.cpp:853-902), which calls finish_rewriting with error true;
+// finish_rewriting throws std::runtime_error with STUCK_FUNCTION_CALL as its what() where no output
+// file is set (runtime/util/finish_rewriting.cpp:52-54), and the search main
+// (runtime/main/search.cpp) never calls init_outputs (only the main interpreter does, main.ll:113),
+// nor does any argument of the search interpreter set the file. So the search interpreter cannot
+// report a stuck function call at all: the abort is a limit of the backend, not a verdict on the
+// program. The line is that throw's own message, so the run's log names the site; it is read only
+// inside runCrashed's report, so an allocation failure or a bare status is never this.
+export const STUCK_FUNCTION_CALL = "Called finish_rewriting with no output file specified";
+export function runStuckFunctionCall(r: RunReply): boolean {
+  return runCrashed(r) && r.log.includes(STUCK_FUNCTION_CALL);
 }
 
 // The built interpreter's death on the start by a signal, read as its abort on the text
@@ -933,6 +959,15 @@ async function runOnForm(r: Run): Promise<Answer> {
 
   // Step 3: the search from the start, no bound.
   const ran = await r.backend.run(r.binding.printKoreNative(init.json));
+  if (runStuckFunctionCall(ran)) {
+    return couldNotApply(
+      `${BACKEND_INTERNAL_ERROR} stuck function call in search mode cannot be reported: a limit of the LLVM backend, not a verdict on the program. ` +
+        `A function call with no applicable equation goes to abort_when_stuck (lib/codegen/Decision.cpp:853-902), whose finish_rewriting ` +
+        `(runtime/util/finish_rewriting.cpp:52-54) throws where no output file is set, and the search interpreter never calls init_outputs. ` +
+        `The search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`,
+      [...HYPOTHESIS, START_READING],
+    );
+  }
   if (runCrashed(ran)) return couldNotApply(`${ABORTED} the search interpreter exited ${ran.exit} on an uncaught exception: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
   if (runSignalled(ran)) {
     return couldNotApply(

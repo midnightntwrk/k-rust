@@ -23,7 +23,14 @@
 //   codegen-aborted       hand-written from kink's bisection log on c320's text with its facts left
 //                         unmarked (v1: an uncaught std::out_of_range from llvm-kompile, exit 134),
 //                         its pid scrubbed as scrubLog does;
-//   matching-aborts       the build replies of kink's LLVM evidence run (2026-11-29, LLVM backend
+//   c13                   the recorded call records of c13-t13-uncovered's llvm answer at base6
+//                         (answers-llvm/, answer note 63dbabb2..: build cc8b19df.., run
+//                         7bc497da.., session 07fb45e6.., which the adapter's form of the
+//                         control gives under the scope with the 1 GiB stack), their `raw` copied
+//                         as JSON: the build succeeds and the run aborts on the runtime's report
+//                         `Called finish_rewriting with no output file specified`, one of the 27
+//                         stuck function calls a8 ruled backend-internal-error (2026-12-04);
+//   matching-aborts      the build replies of kink's LLVM evidence run (2026-11-29, LLVM backend
 //                         0.1.140, before ADAPT4's `guard` and `stack`) on the 27 cases whose
 //                         llvm-kompile-matching exited 1, taken from llvm-direct's own stderr line
 //                         (split at its framing of the two logs; no KORE read), the c712 row once.
@@ -41,9 +48,9 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ABORTED, ADAPTER_REFUSED, ASSUMES, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
+  ABORTED, ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
   HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
-  RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  RUN_STACK_KIB, runStuckFunctionCall, scrubLog, SKIP_ATTRIBUTE, START_READING, STUCK_FUNCTION_CALL,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
 import { Calls, type Lines } from "./calls.mts";
@@ -396,6 +403,7 @@ describe("codegen's refusal and no answer", () => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
     if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("aborted"); // another what() than STUCK_FUNCTION_CALL's names no known site
       expect(answer.reason.startsWith(`${ABORTED} the search interpreter exited 134 on an uncaught exception`)).toBe(true);
       // The runtime's report is kept: the exception's type and its message.
       expect(answer.reason).toContain("'std::invalid_argument'");
@@ -404,6 +412,27 @@ describe("codegen's refusal and no answer", () => {
     expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
     expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
+  });
+
+  test("c13 (recorded): the run's abort on a stuck function call, which the search mode cannot report, is backend-internal-error (a8 2026-12-04)", async () => {
+    const t = transcript("c13");
+    const run = t[1].reply as RunReply;
+    expect(runStuckFunctionCall(run)).toBe(true);
+    expect(runCrashed(run)).toBe(true); // the site is read inside the runtime's report
+    const answer = await replay(control("c13-t13-uncovered"), t);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("backend-internal-error");
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} stuck function call in search mode cannot be reported: a limit of the LLVM backend, not a verdict on the program.`)).toBe(true);
+      expect(answer.reason).toContain("abort_when_stuck (lib/codegen/Decision.cpp:853-902)");
+      expect(answer.reason).toContain("runtime/util/finish_rewriting.cpp:52-54");
+      expect(answer.reason).toContain(`what():  ${STUCK_FUNCTION_CALL}`);
+    }
+    // Not this site: an allocation failure, a clean exit, or the line with no runtime report.
+    expect(runStuckFunctionCall({ ...run, log: `${run.log}std::bad_alloc\n` })).toBe(false);
+    expect(runStuckFunctionCall({ ...run, exit: 0 })).toBe(false);
+    expect(runStuckFunctionCall({ ...run, log: `${STUCK_FUNCTION_CALL}\n` })).toBe(false);
   });
 
   test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with the 1 GiB stack limit is aborted; under other limits no answer", async () => {
