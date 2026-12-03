@@ -144,7 +144,8 @@ fn right_side_left_owing(
     });
     // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
     // the integer readers refute the facts beside its negation, asking nothing
-    // (`confluence::conditions::implied_by_integers`).
+    // (`confluence::conditions::implied_by_integers`). With no fact, an obligation the readers'
+    // range facts make true alone (`Y -Int minInt(Y, X) >=Int 0`, `maxInt(Y, 0) >=Int 0`).
     if requires == Requires::Holds && !rhs.is_empty() {
         let known: Vec<Predicate> = atoms
             .iter()
@@ -153,11 +154,9 @@ fn right_side_left_owing(
             .filter(|predicate| **predicate != Predicate::True)
             .cloned()
             .collect();
-        if !known.is_empty() {
-            rhs.retain(|predicate| {
-                !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
-            });
-        }
+        rhs.retain(|predicate| {
+            !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
+        });
     }
     Ok(rhs)
 }
@@ -4952,6 +4951,12 @@ mod tests {
                     [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
                 hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol minusInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol minInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.min"), smt-hook{}("int_min")]
+                hooked-symbol maxInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.max"), smt-hook{}("int_max")]
                 axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
                     \ceil{SortInt{}, R}(powInt{}(I1:SortInt{}, I2:SortInt{})),
                     \and{R}(
@@ -5004,6 +5009,12 @@ mod tests {
         let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
         let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
         let power = "powInt{}(X:SortInt{}, Y:SortInt{})";
+        let power_by_difference_from_min =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, minInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_difference_from_max =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, maxInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_max_with_zero =
+            r#"powInt{}(X:SortInt{}, maxInt{}(Y:SortInt{}, \dv{SortInt{}}("0")))"#;
         let holds = |term: &str| {
             format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
         };
@@ -5060,6 +5071,32 @@ mod tests {
                 "pf",
                 top,
                 power,
+                top_int.to_owned(),
+                false,
+                "owed powInt INT.pow no-requires",
+            ),
+            // No `requires`: an exponent the range facts make at least 0 alone (`INT.min` at
+            // most each operand, `INT.max` at least each), and a contrast at most 0.
+            (
+                "pg",
+                top,
+                power_by_difference_from_min,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "ph",
+                top,
+                power_by_max_with_zero,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "pi",
+                top,
+                power_by_difference_from_max,
                 top_int.to_owned(),
                 false,
                 "owed powInt INT.pow no-requires",
