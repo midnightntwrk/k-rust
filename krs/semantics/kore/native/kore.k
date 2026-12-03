@@ -7015,6 +7015,12 @@ module KORE-NATIVE
   //   (2) No circularity: the derivation never reads a point (none is in the rest's context), and
   //       every sentence it does read has its own whole-text decision (the other checks of
   //       wholeNoModel, and the run's own judgement where it applies the sentence's symbols).
+  //       That coverage of the non-point sentences is inherited from the whole-text checks, not
+  //       given here: a point implied by a non-point sentence (c = f(a) beside f(a) = c) is
+  //       consistent, since the whole text has a model iff the rest does, and the rest's own
+  //       satisfiability is the question the run's answer already depends on, point or not
+  //       (k-rust-a8 Q63b). The rest's one named gap, a function symbol's own sentences whose values
+  //       meet at unreached points, is global and is closed by FNMEET, not by this rule.
   //   The rest's context lacks the start's free-premise reading (freePremCx), which only moves
   //   sentences out of the unread list (cxSens); without it more sentences stay unread, which the
   //   gates that read that list (offSyms, ctorOffApplies, unreadBearsOn) take as sentences that may
