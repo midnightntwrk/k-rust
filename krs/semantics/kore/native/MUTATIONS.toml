@@ -5417,6 +5417,26 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-som
   find = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)'''
   replace = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => evRangeUnnamed'''
 
+# MUTCOLL (KRS lane, 2026-12-03): the two rest readings of t469's choice points, the last readings of
+# those points with no mutant. Both edits were measured in one scratch kcompile, each killer meeting
+# one edit alone: c1414 applies choice only at .RangeMap (rmChoiceBy at decItems(.List)), c1413 only
+# at a map binding one key (decItems of one item), so neither control reaches the other's rule.
+[[mutation]]
+id = "t469-choice-empty-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at choice-empty: K's text names no value of choice at .RangeMap and does not say it has none (domains.md:676-682, function and not total), each interpretation giving some KItem or none, so the application stays, a residual of unknown definedness (the marker evRangeRest, which rmOn turns into it, kore.k section 12 (d)) (against the registry's decided default empty-no-value, parameter rangemap-choice-empty: no value). The edit is at rule t469-choice-empty-no-value (kore.k section 12 (d), RANGE5). native/controls/c1414-range5-t469-choice-empty kills it, value against no model: under the default done of the empty set; taken, the one final t(ch(runit())), the residual choice application held (MUTCOLL, 2026-12-03: krust 48414cea98 krun on mac-worker of the scratch kcompile m-mutcoll 06222fe008, which carries this edit and t469-choice-key-or-range-rest-taken's; answer.ts --expect)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)'''
+  replace = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => evRangeRest'''
+
+[[mutation]]
+id = "t469-choice-key-or-range-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at choice-key-or-range: choice(M) at a range map with a binding is one of its ranges or one of the keys it binds, the same at every occurrence of M, as each interpretation gives (t469 (4); the reading's value some), so the text states that exactly one value exists and names none: the unnamed application ch(M) itself (marker evRangeUnnamed, which rmOn turns into unnamedValue; ../SCHEMA.md 2.3, \"A value the text names none of\") (against the registry's decided default choice-key, parameter rangemap-choice-key-or-range: a key the map binds, at a map binding one key that key). The edit is at rule t469-choice-key (kore.k section 12 (d), RANGE5), the map binding one key; at two or more keys t716-choice-rest already gives the unnamed application. native/controls/c1413-range5-rangemap-keys-lists kills it by value: under the default choice([0, 1) r|-> 1), the final's seventh argument, is 0; taken, that argument is the unnamed application ch([0, 1) r|-> 1), the first difference from the default end being at t's seventh argument (MUTCOLL, 2026-12-03: krust 48414cea98 krun on mac-worker of the scratch kcompile m-mutcoll 06222fe008, which carries this edit and t469-choice-empty-rest-taken's; answer.ts --expect and the binding's kastFirstDifference)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1'''
+  replace = '''rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => evRangeUnnamed requires rmKeyCount(ListItem(X)) ==Int 1'''
+
 [[mutation]]
 id = "t716-least-first-taken"
 misunderstanding = "kk:t716-rangemap-choice-which-key's reading least-first is taken: choice(M) at a range map binding two or more keys is the least key M binds by Int's order, the lower bound of M's lowest range (against the registry's decided default rest, parameter rangemap-choice-which-key: one bound key per map in each interpretation, the text naming none, so the end holds the unnamed application ch(M): ../SCHEMA.md 2.3, \"A value the text names none of\"). The edit is at rule t716-choice-rest (kore.k section 12 (d), RANGE5). native/controls/c1415-range5-t716-choice-rest kills it: under the default the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))), which denotes t(0) in some interpretations and t(10) in others; taken, the one final t(0) (direct krust krun of the mutant, answer.ts)"

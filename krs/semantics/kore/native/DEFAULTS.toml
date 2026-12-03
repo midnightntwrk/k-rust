@@ -1363,7 +1363,8 @@ labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-co
 
 # RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
 # 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
-# (native/controls/c1413-range5-rangemap-keys-lists).
+# (native/controls/c1413-range5-rangemap-keys-lists); rest: t469-choice-key-or-range-rest-taken (the same
+# control, MUTCOLL).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-key-or-range"
@@ -1372,7 +1373,8 @@ reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-k
 labels = ["KORE-NATIVE.t469-choice-key"]
 
 # RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
-# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty).
+# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty);
+# rest: t469-choice-empty-rest-taken (the same control, MUTCOLL).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-empty"
