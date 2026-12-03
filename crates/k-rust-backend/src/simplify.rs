@@ -5704,6 +5704,15 @@ fn apply_ceil_equation_instance(
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationAttempt<Predicate, ()>> {
+    // A ceil claim at a hooked symbol, in a definedness decision's walk, is used only at an
+    // instance binding each set variable to at most one element
+    // (`definedness::check_ceil_claim_instance`), and the instance is recorded where it applies.
+    let claim = crate::definedness::check_ceil_claim_instance(rule, &substitution);
+    if matches!(claim, crate::definedness::ClaimInstanceCheck::NotAdmitted) {
+        return Ok(EquationAttempt::Indeterminate(
+            ConditionIndeterminacy::NonFunctionalBinding,
+        ));
+    }
     let consumed = ConsumedDefinedness::of_arguments(definition, &rule.lhs, term)
         .map_err(SimplificationError::from)?;
     let instance = EquationInstance::new(definition, &rule.requires, substitution, consumed)
@@ -5748,10 +5757,12 @@ fn apply_ceil_equation_instance(
     )? {
         DecidedEquation::Defined(defined) => defined,
         DecidedEquation::Refuted(_) => {
+            claim.note();
             crate::coverage::note_applied(&rule.attributes.unique_id);
             return Ok(EquationAttempt::Applied(Predicate::False));
         }
     };
+    claim.note();
     crate::coverage::note_applied(&rule.attributes.unique_id);
     Ok(EquationAttempt::Applied(normalize_predicate(
         Predicate::And(defined.into_result(rhs).into()),
