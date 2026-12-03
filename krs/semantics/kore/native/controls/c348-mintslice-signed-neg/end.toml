@@ -33,11 +33,11 @@ kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-
 c(253p8) may denote two elements: the strict end is open on t400 too. Under the registry's decided
 defaults, residue and one-value, the end is {c(253p8)}, the [default_end] below (until t828 this
 control's one block was the ticket under the residue default alone, the earlier shape).
-What kore.k answers today. It reads the operands' signed readings on the host (MInt2Signed) before the
-host's signed division, and at a negative one answers KK-WAVE0-S2-MINT-SIGNED-NEG (native/TICKETS.toml),
-the waiver of this control in native/FLOW.toml: open work, never coverage. It moves when kore.k applies
-MINT.sdiv at a negative signed reading as t828 states (towards zero; the least value by -1 the least
-value). Once reached, the end tells a reader that rounds towards minus infinity (-4, 252p8).
+What kore.k answers. Since kdmintwidth2 it applies MINT.sdiv at a negative signed reading as t828
+states (rule t828-mint-signed-division-negative: towards zero, the residue modulo 2^N; the least value
+by -1 the least value), and answers the end; before, it answered KK-WAVE0-S2-MINT-SIGNED-NEG under a
+FLOW.toml waiver. The end tells a reader that rounds towards minus infinity (-4, 252p8: mutant
+t828-floor-division-taken).
 '''
 
 [[end]]

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1890-condreq-unnamed-literal.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   cases/c42-total-no-equation in miniature, hand-written. The text: at sort S the go-, yes- and
@@ -22,15 +23,32 @@
 #   number whose left side matches, applies and gives no(3). Either way go(3) has one successor, a
 #   yes- or no-term, which no left side matches (no confusion of go with yes and no), so it is final
 #   (kk:t06-final-configuration). The right sides are constructor terms over a value, each one
-#   element: kk:t03-applied-rule-blocks does not bear.
+#   element by its one-value axiom (but see the count below): kk:t03-applied-rule-blocks does not bear.
 #   The end. yes(3) where p(3) = true holds, no(3) where it does not: one list of two conditioned
-#   patterns, the same in every model while which pattern denotes a state varies
+#   patterns, the same in every model under the count's default reading (below) while which pattern
+#   denotes a state varies
 #   (kk:t423-unstated-fact-conditional-end), never open(t14). Written by W3 of ../SCHEMA.md 2.3's
 #   conditioned normal form (CONDNF, k-rust-a8's ruling of 2026-11-28: a requires the theory leaves
 #   undecided, the axiom's own predicate instantiated, and its \not, at the end's sort):
 #   \and{SortS{}}(yes(3), \equals{SortB{}, SortS{}}(p(3), \dv{SortB{}}("true"))) and
 #   \and{SortS{}}(no(3), \not{SortS{}}(\equals{SortB{}, SortS{}}(p(3), \dv{SortB{}}("true")))), the
 #   \equals's sides in E1's order (an application before a \dv), the state first (A4).
+#   The count of the yes- and no-terms (T400-END; a8's ruling of 2026-12-02: a strict end at a
+#   rule-written constructor that kk:t400-ctor-functional's test selects is open on its count). The test
+#   ([ruling.kore] (3)) selects yes and no, symbol sentences at a sort other than SortK with none of the
+#   attributes it excludes, and both carry functional{}(). Under t400's one-value, the registry's decided
+#   default (constructor-term-value-count), their written one-value axioms are stated (t400 [ruling.kore]
+#   (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, each one-value axiom keeps its at-least part alone and no other sentence bounds yes(3) or
+#   no(3); p's written one-value axiom bounds p(3) alone, under every reading of both points. yes(3) may
+#   denote two elements v1 and v2, and go(3)'s step, which r1 writes into yes(3), reaches v1 alone in one
+#   model and both in another, and likewise no(3) by r2 (as at native/controls/c57-h3-keq-literals-apart;
+#   a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points
+#   part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
+#   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+#   end, where the yes- or no-term is final (C1).
 #   kore.k computes it (section 5b, W3: rules t14-condreq-verdict, t14-condreq-split,
 #   t14-condreq-taken, t14-condreq-cut); before it answered the requires' match of p(3) against the
 #   literal with the ticket unsupported("KK-WAVE0-S2-DV-MATCH").

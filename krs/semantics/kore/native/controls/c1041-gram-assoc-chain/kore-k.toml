@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1041-gram-assoc-chain.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text (n1 CASEPLAN group gram-assoc-chain), K-shaped: sorts S and R, constructors p(S, S) : S,
@@ -14,10 +15,27 @@
 #   p(a, p(b, c)) (t691 (1)(b)). Both are p's chains at a binary head with three operands, the case
 #   (1)(a)-(b) rules; no point of t691 (3) is met.
 #   The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side is one
-#   element, every symbol in it a constructor with one value, so go has the one successor
-#   r(p(p(a, b), c), p(a, p(b, c))) (kk:t02-step-successors) and no point of kk:t03-applied-rule-blocks
-#   is met. No left side holds an r-term (go is apart from r), so it is final
+#   element under the count's default below, every symbol in it a constructor with one value, so go has
+#   the one successor r(p(p(a, b), c), p(a, p(b, c))) (kk:t02-step-successors) and no point of
+#   kk:t03-applied-rule-blocks is met. No left side holds an r-term (go is apart from r), so it is final
 #   (kk:t06-final-configuration). The end is that one final, written as the chains it stands for.
+#   The count of the r-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+#   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
+#   (3)) selects r, p, a, b and c, symbol sentences at a sort other than SortK with none of the attributes
+#   it excludes, and each carries functional{}() (K-shaped). Under t400's one-value, the registry's decided
+#   default (constructor-term-value-count), their one-value axioms, kompile's, are stated (t400
+#   [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's
+#   decided default (functional-attribute-meaning), the attribute states one value at every argument.
+#   Under either the argument above holds, and its end is the [default_end] below. Under at-least-one and
+#   stated-laws-only together, each one-value axiom keeps its at-least part alone, and no other sentence
+#   bounds the r-term or a term inside it (the notations stand for chains of p and state no law of p, and
+#   the injectivity and no-confusion axioms keep terms apart without bounding any): it may denote two
+#   elements v1 and v2, and go's step, which the rule writes into that r-term, reaches v1 alone in one
+#   model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test
+#   3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end
+#   only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+#   carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where the r-term
+#   is final (C1).
 #   What this control tells. p is a free constructor (injective, its terms apart from a, b, c), so
 #   p(p(a, b), c) and p(a, p(b, c)) are different elements: reading either notation as the other grouping,
 #   or both as one, gives another final; reading 1b of the inner application as written refuses the text.

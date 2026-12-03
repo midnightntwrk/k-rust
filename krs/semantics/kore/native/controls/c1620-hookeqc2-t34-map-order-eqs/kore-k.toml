@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1620-hookeqc2-t34-map-order-eqs.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c1900-kdcoll-t38-elem-beside-frame's, with three sentences added in the form kompile 7.1.337
@@ -27,8 +28,24 @@
 #   and 3 are apart, so the start is a(m), m the map of 1 |-> 2 and 3 |-> 4, with two successors,
 #   b(1, elem(3, 4)) and b(3, elem(1, 2)), both final.
 #   The end: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)), each one-pair map written as its elem term
-#   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
-#   bears.
+#   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling).
+#   The count of the b-terms (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+#   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects b,
+#   a symbol sentence at a sort other than SortK with none of the attributes it excludes, and b carries
+#   functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count), b's
+#   written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+#   kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, b's one-value axiom keeps its at-least part alone and no other sentence bounds b(1, elem(3, 4))
+#   or b(3, elem(1, 2)): the three added sentences are concat's, and b's no-confusion and S's no-junk axioms
+#   say which b-terms meet, not how many elements one denotes. Each may denote two elements v1 and v2, and
+#   a(m)'s step, which the rule writes into each, reaches v1 alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open on
+#   both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where the b-terms are final (C1); elem's values are the
+#   hook's and need none. No other unsettled entry bears.
 #   What this control tells. kore.k before HOOKEQC decided no such sentence (rule t34-hook-eq-order-sifted),
 #   and an edit leaving MAP.concat out of the concatenation hooks whose order sentences are decided
 #   (ccConcatHook) does the same at a Map: under each the run answers concat's KK-WAVE0-S2-HOOK-EQ, a

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1530-jsonk-t475-json2string-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c1321-json-string-conversions's declarations without s2j (String, Int, Float and Bool by
@@ -22,9 +23,46 @@
 #   stands, so none is kk:t795-json2string-non-json-term's. JSON2String at each is one string, which no
 #   sentence names (t475, point 1, settled, which names these three terms). So each application is the
 #   unnamed one, written as itself, one element (kk:t14-total-no-equation's shape).
-#   The end. c's arguments each have one value, so c of them is one element; c is a constructor, go's rule
-#   has no requires and c-terms are no left side, so it is final (kk:t06-final-configuration). The end is
-#   {c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true }))}, settled.
+#   The end. c's arguments each have one value, so c of them is one element by c's written one-value
+#   axiom (kk:t400-ctor-functional [ruling.kore] (1), under its one-value); c is a constructor, go's rule
+#   has no requires and c-terms are no left side, so it is final (kk:t06-final-configuration). Under the
+#   registry's decided defaults the end is {c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true }))}, the
+#   [default_end] below.
+#   The count of the final (T397ENDS, 2026-12-02; a8's ruling that where an end claims a term of a symbol
+#   writing constructor{}() and functional{}() as a reached final, the strict end is open on t397 and t400).
+#   The final is headed by c, which kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a
+#   symbol sentence at SortS{}, not SortK{}, none of the attributes it excludes; constructor{}(),
+#   functional{}() and injective{}() are none of them). The three applications are no undecided residual:
+#   each is one string by t475 (point 1, and (3) for its existence), so c's arguments are three elements
+#   and the end rests on how many elements c of them denotes. The one sentence that bounds that count from
+#   above is c's written one-value axiom, of kompile's form \exists Val. Val = c(K0, K1, K2) (t400
+#   [ruling.kore] (1), (4)), but for c's functional{}() (below); no other sentence of the text bounds it
+#   (c's no-confusion axiom and SortS's no-junk axiom say nothing of how many elements a c-term denotes).
+#   Under t400's at-least-one the axiom keeps its at-least part alone (t400 [ruling.kore] (4)), and where
+#   the attribute states nothing either, T = c(v1, v2, v3) may denote two elements e1 and e2. Take two
+#   models that agree on every symbol, with T = {e1, e2}: in one go's step reaches e1 alone, in the other
+#   e2 alone. Each satisfies every sentence that stands there (the at-least parts, the apart, no-confusion
+#   and no-junk axioms, the rewrite axiom, which asks for a successor in T, and the closure, which steps
+#   only into T), their finals differ, and every pattern without \next or \rewrites denotes the same set
+#   in both (kk:t423-unstated-fact-conditional-end (7)'s pair). So no pattern list gives the finals in
+#   every such model.
+#   t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15). Under t400's at-least-one the at-most
+#   part of the written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the
+#   one sentence left that can bound c's count from above is its functional{}() attribute,
+#   kk:t397-functional-attribute-alone's point. Every symbol of this text that t400's test selects (go, c,
+#   and JSON-SYNTAX's six constructors) carries functional{}(). Under t397's decided reading
+#   functional-axiom (parameter functional-attribute-meaning) the attribute states c's one value at every
+#   argument, as though that sentence were written, so with t400 at at-least-one c(v1, v2, v3) is one
+#   element and the end is the [default_end]'s; under stated-laws-only the attribute states nothing, and at
+#   at-least-one the pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone
+#   moves the end the same way: one-value states the one value, at-least-one does not. So each point moves
+#   the end at some assignment of the other (the open-set test of
+#   native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
+#   non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value
+#   (parameter constructor-term-value-count), the end is the [default_end] below. (This control's earlier
+#   argument called the end settled: it read c's written one-value axiom as stated under both of t400's
+#   readings.)
 #   What this control tells. A reader that gives JSON2String no value where no sentence names it, or
 #   that does not read a list's elements or an object's members as JSON-SYNTAX builds them, gives go no
 #   successor under applied-blocks, {}, or a ticket; a mutant naming a string there gives c of it. A

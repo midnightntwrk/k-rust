@@ -127,7 +127,7 @@
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
 use k_rust_backend::open_point::{
-    NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    NamedReadings, OpenPoint, OpenPoints, ParameterReading, ReadingMode, ReadingScope,
 };
 use k_rust_backend::rewrite::{
     ExecutionBranchMode, ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
@@ -214,13 +214,45 @@ fn leaves(
         .collect()
 }
 
+/// Whether a run from `initial` in `mode` steps to the one end `end`, a term at functional{}()
+/// constructors no one-value sentence speaks of, whose count the end asks (kk:t400 and kk:t397,
+/// ruling a8, 2026-12-02): a default run records only the count's pair, `one-value` and
+/// `functional-axiom`, and stops there `Stuck`; a strict run reaches the same term and halts
+/// there at the pair's chosen point, kk:t397's `functional-attribute-meaning` (no sentence
+/// states the count), taking no reading. So a step that reads no row of its own is told by the
+/// end's readings being the count's alone.
+fn steps_to_an_end_asking_only_the_count(
+    definition: &BackendDefinition,
+    initial: &str,
+    end: &k_rust_backend::term::Term,
+    mode: ReadingMode,
+) -> bool {
+    let leaves = run(definition, initial, mode);
+    match mode {
+        ReadingMode::Strict => matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == *end
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "functional-attribute-meaning"))
+                && leaf.readings().is_empty()
+        ),
+        _ => matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == *end
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+                && leaf.diagnostics.len() == 2
+        ),
+    }
+}
+
 /// Whether `reason` is the point of the registry row rewrite-free-set-variable.
 fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter_name() == "rewrite-free-set-variable"
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::REWRITE_FREE_SET_VARIABLE
+            && points.to_string() =="rewrite-free-set-variable"
     )
 }
 
@@ -237,8 +269,11 @@ const MODEL_CONDITION: ParameterReading = ParameterReading {
 /// successor: beside it the run ends `a(c())` as an `Indeterminate` leaf naming the row, and no
 /// answer claims the step's successor set complete. A strict run takes no reading and stops at
 /// the point with no successor. Contrast: through `a(X) => b(X)`, an element variable, `b(c())`
-/// is the one successor, with nothing open and nothing recorded; and `a(@X)` is refuted at
-/// `b(c())`, where no valuation of `@X` matches it.
+/// is the one successor, with nothing open and no reading of the row recorded (the leaf, an end
+/// at the constructor `b`, also written `functional{}()`, records only the count's pair,
+/// `one-value` and `functional-axiom`: kk:t400 and kk:t397 asked at an end, ruling a8,
+/// 2026-12-02; re-recorded); and `a(@X)` is refuted at `b(c())`, where no valuation of `@X`
+/// matches it.
 #[test]
 fn a_left_side_set_variable_steps_to_its_diagonal_beside_an_open_alternative() {
     let sets = set_variable_text(&[("a{}(X)", "b{}(X)")], "@X");
@@ -297,7 +332,8 @@ fn a_left_side_set_variable_steps_to_its_diagonal_beside_an_open_alternative() {
             exact.as_slice(),
             [leaf] if leaf.pattern.term == internal_term(&elements, "b{}(c{}())")
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.diagnostics.is_empty()
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+                && leaf.diagnostics.len() == 2
         ),
         "{exact:#?}"
     );
@@ -405,7 +441,9 @@ fn a_search_past_a_set_variable_step_withholds_no_path() {
     let exact = search(&elements);
     assert!(exact.is_complete(), "{exact:#?}");
     assert_eq!(exact.states.len(), 2, "{exact:#?}");
-    assert!(exact.readings.is_empty(), "{exact:#?}");
+    // No reading of the row; the end `b(c())`, at a functional{}() constructor, records the
+    // count's pair (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
+    assert_eq!(exact.readings, [ONE_VALUE, FUNCTIONAL_AXIOM], "{exact:#?}");
 }
 
 /// `f(@X, @X) => g(@X)` at `f(c(), d())`: no element valuation matches, but `@X = {c(), d()}`
@@ -537,9 +575,9 @@ const OVERLOAD_EQUAL: ParameterReading = ParameterReading {
 fn names_overload_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter_name() == "overload-uncovered-arguments"
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+            && points.to_string() =="overload-uncovered-arguments"
     )
 }
 
@@ -580,8 +618,8 @@ fn stopped_at_start(
         leaves,
         [leaf] if leaf.pattern.term == *term
             && matches!(&leaf.halt_reason, HaltReason::Simplification(
-                k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                if point.parameter_name() == parameter)
+                k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                if points.to_string() == parameter)
             && leaf.readings().is_empty()
     )
 }
@@ -670,7 +708,7 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
         };
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (taken, Some(opened)),
+            (taken, Some(opened.into())),
             "{mode:?}"
         );
     }
@@ -680,14 +718,16 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     // rigid, by `functional{}()` alone: the default run takes `functional-axiom` for it, beside
     // the load's overload-covered-arguments#overload-equal under which it lifts. The strict run
     // takes neither: as above, its match withholds the lift and the unification it falls back on
-    // stops at the subject, open(overload-uncovered-arguments), taking none.
+    // stops at the subject, open(overload-uncovered-arguments), taking none. The end `done()`, at
+    // a constructor term, also records `one-value` (kk:t400 asked at an end, ruling a8;
+    // re-recorded).
     let lifted = run(&open, MEET, ReadingMode::Default);
     assert!(
         matches!(
             lifted.as_slice(),
             [leaf] if leaf.pattern.term == done
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
         ),
         "Default: {lifted:#?}"
     );
@@ -777,7 +817,10 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
         );
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            )
         );
     }
     // With no scope nothing is read, so nothing is refuted.
@@ -791,11 +834,9 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
 /// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the
 /// production `wrap(Exp)` of `SortInt`, which carries neither `function{}()` nor
 /// `constructor{}()` and heads the equation `wrap(done()) = wrap(argument)` carrying the axiom
-/// attribute `anywhere{}()`, with no requires clause. Whether the equation is one
-/// kk:t818-kore-anywhere-apart's readings speak of turns on `argument` alone: its (7) states the
-/// readings of anywhere equations "whose two sides are built from" symbols "with no assoc,
-/// comm, idem, unit or overload attribute" and variables, and `m` of the family is named by an
-/// overload attribute where `c` is not.
+/// attribute `anywhere{}()`, with no requires clause. Both sides are rooted at `wrap`, whatever
+/// `argument` is, so the class of roots its anywhere equation relates `wrap`'s terms to is
+/// `wrap` alone (k-rust-a8's ruling of 2026-12-02 on kk:t818-kore-anywhere-apart (7)).
 fn overload_family_with_anywhere_equation_to(argument: &str) -> BackendDefinition {
     overload_family_text_with(
         true,
@@ -813,35 +854,25 @@ fn overload_family_with_anywhere_equation_to(argument: &str) -> BackendDefinitio
     )
 }
 
-/// kk:t818-kore-anywhere-apart's row is read only within its (7)'s words. The pattern
-/// `m(two(), Y)` against `m(wrap(c()), one())`, below a decomposition of the overloaded `m`
+/// kk:t818-kore-anywhere-apart's row decides an anywhere production against a constructor its
+/// anywhere equations do not relate it to. The pattern `m(two(), Y)` against
+/// `m(wrap(c()), one())`, below a decomposition of the overloaded `m`
 /// (kk:t407-overload-uncovered), and the pair `two()` against `wrap(c())` alone, on two texts
 /// that differ only in the right side of `wrap`'s anywhere equation
 /// ([`overload_family_with_anywhere_equation_to`]).
 ///
-/// Inside (7) (`wrap(done()) = wrap(c())`, every symbol of the sides free of those attributes)
-/// the row decides the pair: a default scope refutes, recording
-/// `congruence-apart` and, below the decomposition, the family's `overload-equal`; a strict
-/// scope stops at the family's row. Just outside (7) (`wrap(done()) = wrap(m(one(), one()))`,
-/// `m` named by an overload attribute) no entry states the pair apart: the match is undecided for
-/// that unstated apartness, naming `wrap`, `two` and the ticket
-/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened,
-/// both alone and below the decomposition, where it is neither refuted nor handed to a solver.
+/// Inside (7)'s words (`wrap(done()) = wrap(c())`, every symbol of the sides free of the
+/// attributes it names), and with `m`, named by an overload attribute, below the right side's
+/// root (`wrap(done()) = wrap(m(one(), one()))`): the equation relates `wrap` terms to `wrap`
+/// terms alone, a class `two` is outside of, so by k-rust-a8's ruling of 2026-12-02 (scope by
+/// root-head closures) the row decides the pair whatever `m` computes below the root. A default
+/// scope refutes, recording `congruence-apart` and, below the decomposition, the family's
+/// `overload-equal`; a strict scope stops at the family's row. The texts whose class meets the
+/// constructor's or has no bound, where the pair stays unstated, are
+/// [`anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor`]'s.
 #[test]
 fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
-    let unstated = |result: &MatchResult| {
-        matches!(
-            result,
-            MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
-                k_rust_backend::matching::MissingFact::Apartness {
-                    head,
-                    ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
-                    constructor,
-                }
-            )) if &**head == "wrap" && &**constructor == "two"
-        )
-    };
-    for (argument, in_scope) in [("c{}()", true), ("m{}(one{}(), one{}())", false)] {
+    for argument in ["c{}()", "m{}(one{}(), one{}())"] {
         let definition = overload_family_with_anywhere_equation_to(argument);
         let matching = |pattern: &str, subject: &str| {
             match_terms_in_definition(
@@ -854,55 +885,219 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
         let nested = || matching("m{}(two{}(), Y:SortInt{})", "m{}(wrap{}(c{}()), one{}())");
         let alone = || matching("two{}()", "wrap{}(c{}())");
 
-        if in_scope {
-            let open = alone();
-            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+        let open = alone();
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{argument}: {open:?}"
+        );
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = alone();
+            assert!(
+                matches!(refuted, MatchResult::Failed(_)),
+                "{argument}: {refuted:?}"
+            );
+            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = nested();
+            assert!(
+                matches!(refuted, MatchResult::Failed(_)),
+                "{argument}: {refuted:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = nested();
+            assert!(
+                matches!(result, MatchResult::Indeterminate { .. }),
+                "{argument}: {result:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()))
+            );
+        }
+    }
+}
+
+/// [`overload_family_text`] closed under meets, with the hooked sort `SortNum`, the function
+/// `plus(Num, Num)`, the function `fexp(Num)` of `SortExp`, the constructors `look(Num)` and
+/// `arr(Num)` of `SortExp`, the production `get(Exp, Num)` of `SortExp`, which carries neither
+/// `function{}()` nor `constructor{}()` and heads the anywhere equation
+/// `get(arr(L), N) = right` (SIMPLE's `array(L, _)[N] => lookup(L +Int N)` in miniature), and
+/// the production `g(Num)` of `SortExp`, which heads the anywhere equations `g(0) = look(0)` and
+/// `g(1) = go(c())`. `get`'s equation has the requires clause `requires` (`\top` for none), the
+/// others none. The texts differ only in `right` and `requires`.
+fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  hooked-sort SortNum{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  hooked-symbol gtNum{{}}(SortNum{{}}, SortNum{{}}) : SortBool{{}} [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
+  symbol plus{{}}(SortNum{{}}, SortNum{{}}) : SortNum{{}} [function{{}}(), functional{{}}()]
+  symbol fexp{{}}(SortNum{{}}) : SortExp{{}} [function{{}}(), functional{{}}()]
+  symbol look{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol arr{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol get{{}}(SortExp{{}}, SortNum{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol g{{}}(SortNum{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, get{{}}(X:SortExp{{}}, Y:SortNum{{}}))) []
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, g{{}}(X:SortNum{{}}))) []
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}({requires}, \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, arr{{}}(L:SortNum{{}})), \and{{R}}(\in{{SortNum{{}}, R}}(X1:SortNum{{}}, N:SortNum{{}}), \top{{R}}()))),
+      \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortNum{{}}), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))
+  ) [label{{}}("array-lookup"), anywhere{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("0")), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(g{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(look{{}}(\dv{{SortNum{{}}}}("0")), \top{{SortExp{{}}}}()))
+  ) [label{{}}("g-look"), anywhere{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("1")), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(g{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(go{{}}(c{{}}()), \top{{SortExp{{}}}}()))
+  ) [label{{}}("g-go"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// k-rust-a8's ruling of 2026-12-02 on kk:t818-kore-anywhere-apart (7), scope by root-head
+/// closures, on [`anywhere_root_classes_text`]: the normal form `get(done(), 5)` (no equation
+/// applies: `done()` is no `arr` term) against free constructors.
+///
+/// - `get(arr(L), N) = look(plus(L, N))`, a function below the right side's root: `get`'s class
+///   of side roots is `get`, `look`, `g` and `go` (`g` relates `look` to `go`), every side
+///   bounding it. Against `done()`, outside the class, the row decides the pair as within (7):
+///   open on its point with no scope, refuted under `congruence-apart` in a default scope, the
+///   point opened and nothing refuted in a strict one. Against `look(X)`, the right side's own
+///   root, and `go(X)`, in the class through `g`, the classes meet, the function below the root
+///   decides which terms the congruence relates, and (7) leaves the equation out: undecided for
+///   the unstated apartness (`UnstatedAnywhereApartness`, naming `get` and the constructor) in
+///   every mode, with no reading recorded and no point opened.
+/// - `get(arr(L), N) = fexp(plus(L, N))`, a function at the right side's root: its terms may be
+///   any term of the sort, so the class has no bound, and `done()` is unstated as well.
+/// - Each of the two under the requires clause `N >Int 0` (a8 2026-12-02 Q2): the clause narrows
+///   the instances the equation relates, never its sides' roots, so the classes are the same
+///   and so is every verdict: `look` bounds the class and the row decides `done()`, `fexp`
+///   leaves it without bound and `done()` is unstated. Before Q2 a requires clause left the
+///   class without bound.
+///
+/// The overloaded constructor `m` against the normal form is unstated on every text, as within
+/// (7) (the rows of `m`'s family do not reach `get`). And the same-root pair `look(3)` against
+/// `look(plus(1, 2))` never reaches the row: it decomposes at the free constructor `look`, and
+/// `3` against the unevaluated `plus(1, 2)` is left as the match's one remainder, the
+/// function's value being no anywhere equation's.
+///
+/// `look(X)` against `get(done(), 5)` is the leaf of SIMPLE's array programs in miniature
+/// (simple.md's `lvalue(lookup(L:Int) => loc(L))` tried at `lvalue(a[i])`, `a` and `i` still
+/// identifiers): the classes meet, the rule has no requires clause that could decide the
+/// instances reaching `get`'s equation (a8 2026-12-02 Q1), and the match stays undecided,
+/// KK-KRUST-L3-UNSTATED-APARTNESS.
+#[test]
+fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    let unstated = |result: &MatchResult, head_name: &str, constructor_name: &str| {
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                head,
+                ground: UnvaluedHead::UnstatedAnywhereApartness,
+                constructor,
+            })) if &**head == head_name && &**constructor == constructor_name
+        )
+    };
+    const SUBJECT: &str = r#"get{}(done{}(), \dv{SortNum{}}("5"))"#;
+    const NONE: &str = r"\top{R}()";
+    const POSITIVE: &str = r#"\equals{SortBool{}, R}(gtNum{}(N:SortNum{}, \dv{SortNum{}}("0")), \dv{SortBool{}}("true"))"#;
+    for (right, requires, bounded) in [
+        (r"look{}(plus{}(L:SortNum{}, N:SortNum{}))", NONE, true),
+        (r"fexp{}(plus{}(L:SortNum{}, N:SortNum{}))", NONE, false),
+        (r"look{}(plus{}(L:SortNum{}, N:SortNum{}))", POSITIVE, true),
+        (r"fexp{}(plus{}(L:SortNum{}, N:SortNum{}))", POSITIVE, false),
+    ] {
+        let definition = anywhere_root_classes_text(right, requires);
+        let matching = |pattern: &str, subject: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, pattern),
+                &internal_term(&definition, subject),
+            )
+        };
+        let undecided_unread = |pattern: &str, constructor: &str| {
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching(pattern, SUBJECT);
+                assert!(
+                    unstated(&result, "get", constructor),
+                    "{right} {requires} {pattern} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!(
+                        (scope.readings(), scope.opened()),
+                        (Vec::new(), None),
+                        "{right} {pattern} {mode:?}"
+                    );
+                }
+            }
+        };
+
+        if bounded {
+            let open = matching("done{}()", SUBJECT);
+            assert!(
+                crate::support::open_on_anywhere_row(&open),
+                "{right} {requires}: {open:?}"
+            );
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);
-                let refuted = alone();
-                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                let refuted = matching("done{}()", SUBJECT);
+                assert!(
+                    matches!(refuted, MatchResult::Failed(_)),
+                    "{right} {requires}: {refuted:?}"
+                );
                 assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
             }
             {
-                let scope = ReadingScope::enter(ReadingMode::Default);
-                let refuted = nested();
-                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
-                assert_eq!(
-                    scope.readings(),
-                    [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
-                );
-            }
-            {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
-                let result = nested();
-                assert!(
-                    matches!(result, MatchResult::Indeterminate { .. }),
-                    "{result:?}"
-                );
+                let stopped = matching("done{}()", SUBJECT);
+                assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
                 assert_eq!(
                     (scope.readings(), scope.opened()),
-                    (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
                 );
             }
-            continue;
+            undecided_unread("look{}(X:SortNum{})", "look");
+            undecided_unread("go{}(X:SortExp{})", "go");
+        } else {
+            undecided_unread("done{}()", "done");
         }
+        undecided_unread("m{}(X:SortInt{}, Y:SortInt{})", "m");
 
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            for work in [&alone as &dyn Fn() -> MatchResult, &nested] {
-                let scope = ReadingScope::enter(mode);
-                let result = work();
-                assert!(unstated(&result), "{mode:?}: {result:?}");
-                assert_eq!(
-                    (scope.readings(), scope.opened()),
-                    (Vec::new(), None),
-                    "{mode:?}"
-                );
-            }
-        }
-        let unscoped_alone = alone();
-        assert!(unstated(&unscoped_alone), "{unscoped_alone:?}");
-        let unscoped_nested = nested();
-        assert!(unstated(&unscoped_nested), "{unscoped_nested:?}");
+        let same_root = matching(
+            r#"look{}(\dv{SortNum{}}("3"))"#,
+            r#"look{}(plus{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2")))"#,
+        );
+        let to_plus = |term: &k_rust_backend::term::Term| {
+            matches!(
+                term.kind(),
+                k_rust_backend::term::TermKind::Application { symbol, .. } if &*symbol.name == "plus"
+            )
+        };
+        assert!(
+            matches!(
+                &same_root,
+                MatchResult::Indeterminate { remainder, .. }
+                    if remainder.len() == 1 && to_plus(&remainder[0].1)
+            ),
+            "{right}: {same_root:?}"
+        );
     }
 }
 
@@ -941,21 +1136,27 @@ fn anywhere_production_of_exp_to(argument: &str) -> BackendDefinition {
 ///
 /// - `wrapE(1)`, a domain value: in the scope; the row decides the pair (open on its point with
 ///   no scope, refuted under `congruence-apart` in a default scope).
-/// - `wrapE(lookup(1))`, a function's application: out of the scope (the function's own
-///   equations fix its element, so the anywhere equations alone do not fix the congruence).
-/// - `wrapE(pair(1, 2))`, a `comm{}()` symbol's: out of the scope.
+/// - `wrapE(lookup(1))`, a function's application below the root: outside (7)'s words, but
+///   in the scope by k-rust-a8's ruling of 2026-12-02 (scope by root-head closures): both
+///   sides are rooted at `wrapE`, so the congruence relates `wrapE` terms to `wrapE` terms
+///   alone whatever `lookup` computes, and `done` is outside that class.
+/// - `wrapE(pair(1, 2))`, a `comm{}()` symbol's below the root: outside (7)'s words, but in the
+///   scope by a8 2026-12-02 Q2: an algebraic symbol below a side's root bears on no root head,
+///   as a function there does not, so `wrapE`'s class is `wrapE` alone. Before Q2 it was out of
+///   the scope (unstated).
 ///
-/// Out of the scope the match is undecided for the unstated apartness of `wrapE` and `done`
-/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened.
+/// Out of the scope the match would be undecided for the unstated apartness of `wrapE` and
+/// `done` (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point
+/// opened; [`anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor`] and
+/// [`an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope`] pin that contrast.
 ///
 /// Inside the scope, the family's constructor `m` against the same normal form is out of it too:
 /// (7) leaves symbols named by an overload attribute out, and kk:t407-overload-uncovered's
 /// readings do not reach a production with anywhere rules (kk:t228-ctor-distinct (4)), so the
 /// match is undecided by the same unstated fact, naming `m`, with no reading recorded; the
-/// contrast is `done()`, which reads the row on the same text. Outside the scope `m` is
-/// undecided likewise.
+/// contrast is `done()`, which reads the row on the same text.
 #[test]
-fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_overloaded_symbols() {
+fn kk_t818_scope_takes_domain_values_and_symbols_below_the_root_but_not_overloaded_constructors() {
     let unstated = |result: &MatchResult, constructor_name: &str| {
         matches!(
             result,
@@ -970,10 +1171,10 @@ fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_over
     };
     const SUBJECT: &str = r#"wrapE{}(\dv{SortNum{}}("5"))"#;
     const OVERLOADED: &str = "m{}(X:SortInt{}, Y:SortInt{})";
-    for (argument, in_scope) in [
-        (r#"\dv{SortNum{}}("1")"#, true),
-        (r#"lookup{}(\dv{SortNum{}}("1"))"#, false),
-        (r#"pair{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2"))"#, false),
+    for argument in [
+        r#"\dv{SortNum{}}("1")"#,
+        r#"lookup{}(\dv{SortNum{}}("1"))"#,
+        r#"pair{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2"))"#,
     ] {
         let definition = anywhere_production_of_exp_to(argument);
         let matching = |pattern: &str| {
@@ -1002,18 +1203,149 @@ fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_over
             assert!(unstated(&unscoped, constructor), "{argument}: {unscoped:?}");
         };
 
-        if in_scope {
-            let open = matching("done{}()");
-            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
-            let scope = ReadingScope::enter(ReadingMode::Default);
-            let refuted = matching("done{}()");
-            assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
-            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
-            drop(scope);
-        } else {
-            undecided_unread("done{}()", "done");
-        }
+        let open = matching("done{}()");
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{argument}: {open:?}"
+        );
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching("done{}()");
+        assert!(
+            matches!(refuted, MatchResult::Failed(_)),
+            "{argument}: {refuted:?}"
+        );
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+        drop(scope);
         undecided_unread(OVERLOADED, "m");
+    }
+}
+
+/// [`overload_family_text`] closed under meets, with the hooked sort `SortNum`, the symbol
+/// `s(Exp, Exp)` of `SortExp`, neither `function{}()` nor `constructor{}()`, declared with
+/// the attributes `attribute` (empty, or ending in `, `) and stated the law `law`, and the
+/// production `h(Num)` of `SortExp`, which carries
+/// neither `function{}()` nor `constructor{}()` and heads the equation `h(0) = s(c(), go(c()))`
+/// carrying the axiom attribute `anywhere{}()`, with no requires clause: `s` is the right side's
+/// root.
+fn anywhere_equation_to_algebraic_root(attribute: &str, law: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  hooked-sort SortNum{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  symbol s{{}}(SortExp{{}}, SortExp{{}}) : SortExp{{}} [{attribute}functional{{}}()]
+  symbol h{{}}(SortNum{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, h{{}}(X:SortNum{{}}))) []
+  {law}
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("0")), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(h{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(s{{}}(c{{}}(), go{{}}(c{{}}())), \top{{SortExp{{}}}}()))
+  ) [label{{}}("h-s"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// a8 2026-12-02 Q2 at a side's root, on [`anywhere_equation_to_algebraic_root`]: the free
+/// constructor `done()` against the normal form `h(5)` (no equation applies: `5` is not `0`),
+/// with `h`'s anywhere equation rooted at `s` on its right side.
+///
+/// - `s` with `comm{}()` and its law `s(X, Y) = s(Y, X)`, or `assoc{}()` and its law
+///   `s(s(X, Y), Z) = s(X, s(Y, Z))`: each law relates `s` terms to `s` terms alone, so `s` keeps
+///   its head, `h`'s class is `h` and `s`, `done` is outside it, and kk:t818's row decides the
+///   pair: open on its point with no scope, refuted under `congruence-apart` in a default
+///   scope, the point opened and nothing refuted in a strict one.
+/// - `s` with `idem{}()` and its law `s(X, X) = X`, or with the law `s(X, c()) = X` tagged
+///   `unit{}()`: the law relates an `s` term to its argument, which may be any term, so the class
+///   has no bound and the pair's apartness is unstated (`UnstatedAnywhereApartness`, naming `h`
+///   and `done`) in every mode, with no reading recorded and no point opened.
+#[test]
+fn an_algebraic_root_keeps_or_loses_its_head_in_kk_t818_scope() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const SUBJECT: &str = r#"h{}(\dv{SortNum{}}("5"))"#;
+    const X: &str = "X:SortExp{}";
+    const Y: &str = "Y:SortExp{}";
+    const Z: &str = "Z:SortExp{}";
+    let law = |attribute: &str, left: String, right: String| {
+        format!(r"axiom{{R}} \equals{{SortExp{{}}, R}}({left}, {right}) [{attribute}{{}}()]")
+    };
+    let s = |left: &str, right: &str| format!("s{{}}({left}, {right})");
+    for (attribute, law, keeps_head) in [
+        ("comm{}(), ", law("comm", s(X, Y), s(Y, X)), true),
+        (
+            "assoc{}(), ",
+            law("assoc", s(&s(X, Y), Z), s(X, &s(Y, Z))),
+            true,
+        ),
+        ("idem{}(), ", law("idem", s(X, X), X.to_owned()), false),
+        ("", law("unit", s(X, "c{}()"), X.to_owned()), false),
+    ] {
+        let definition = anywhere_equation_to_algebraic_root(attribute, &law);
+        let matching = || {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, "done{}()"),
+                &internal_term(&definition, SUBJECT),
+            )
+        };
+        if keeps_head {
+            let open = matching();
+            assert!(
+                crate::support::open_on_anywhere_row(&open),
+                "{law}: {open:?}"
+            );
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = matching();
+                assert!(
+                    matches!(refuted, MatchResult::Failed(_)),
+                    "{law}: {refuted:?}"
+                );
+                assert_eq!(
+                    scope.readings(),
+                    [crate::support::CONGRUENCE_APART],
+                    "{law}"
+                );
+            }
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let stopped = matching();
+            assert!(
+                !matches!(stopped, MatchResult::Failed(_)),
+                "{law}: {stopped:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                "{law}"
+            );
+        } else {
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching();
+                assert!(
+                    matches!(
+                        &result,
+                        MatchResult::Undecided(UndecidedReason::UnstatedFact(
+                            MissingFact::Apartness {
+                                head,
+                                ground: UnvaluedHead::UnstatedAnywhereApartness,
+                                constructor,
+                            }
+                        )) if &**head == "h" && &**constructor == "done"
+                    ),
+                    "{law} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!(
+                        (scope.readings(), scope.opened()),
+                        (Vec::new(), None),
+                        "{law} {mode:?}"
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -1093,7 +1425,9 @@ fn a_pattern_search_at_a_covered_overload_takes_the_load_reading_as_a_run_does()
     assert!(open.load_readings().contains(&COVERED_OVERLOAD_EQUAL));
     let done = internal_term(&open, "done{}()");
     let subject = internal_term(&open, MEET);
-    let lifted = [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL];
+    // The matched end `done()`, a constructor term, also records `one-value` (kk:t400 asked at an
+    // end, ruling a8; re-recorded).
+    let lifted = [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL];
 
     let (states, paths) = pattern_searches(
         &open,
@@ -1180,7 +1514,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         matches!(result, MatchResult::Indeterminate { .. }),
         "{result:?}"
     );
-    assert_eq!(recorded, Some((Vec::new(), Some(point))));
+    assert_eq!(recorded, Some((Vec::new(), Some(point.into()))));
 
     let open = overload_family_text(false);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -1189,7 +1523,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: {result:?}"
         );
-        assert_eq!(recorded, Some((Vec::new(), Some(point))), "{mode:?}");
+        assert_eq!(recorded, Some((Vec::new(), Some(point.into()))), "{mode:?}");
     }
     for definition in [&closed, &open] {
         let (result, recorded) = attempt(definition, None);
@@ -1437,7 +1771,10 @@ fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_o
         );
         assert_eq!(
             (readings, opened),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)),
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            ),
             "{mode:?}"
         );
         let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), done{}())", mode);
@@ -1570,12 +1907,15 @@ fn a_collection_match_through_an_overloaded_production_asks_the_row() {
         let leaves = run(definition, &pick, ReadingMode::Default);
         if *family == "closed" {
             let got = internal_term(definition, "got{}(one{}())");
+            // The end `got(one())`, at functional{}() constructors, also records the count's
+            // pair (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
             assert!(
                 matches!(
                     leaves.as_slice(),
                     [leaf] if leaf.pattern.term == got
                         && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                        && leaf.readings()
+                            == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
                 ),
                 "{family}, Default: {leaves:#?}"
             );
@@ -1596,12 +1936,7 @@ fn a_collection_match_through_an_overloaded_production_asks_the_row() {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let leaves = run(definition, &drop, mode);
             assert!(
-                matches!(
-                    leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == done
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
-                ),
+                past_the_step_reading_no_overload_row(&leaves, &done, mode),
                 "{family}, drop, {mode:?}: {leaves:#?}"
             );
         }
@@ -1664,12 +1999,15 @@ fn a_direct_match_through_an_overloaded_production_asks_the_row() {
         let leaves = run(definition, &head, ReadingMode::Default);
         if *family == "closed" {
             let got = internal_term(definition, "got{}(one{}())");
+            // As in the collection match, the end `got(one())` also records the count's pair
+            // (ruling a8; re-recorded).
             assert!(
                 matches!(
                     leaves.as_slice(),
                     [leaf] if leaf.pattern.term == got
                         && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                        && leaf.readings()
+                            == [ONE_VALUE, FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
                 ),
                 "{family}, Default: {leaves:#?}"
             );
@@ -1690,16 +2028,33 @@ fn a_direct_match_through_an_overloaded_production_asks_the_row() {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let leaves = run(definition, &tail, mode);
             assert!(
-                matches!(
-                    leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == done
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
-                ),
+                past_the_step_reading_no_overload_row(&leaves, &done, mode),
                 "{family}, tail, {mode:?}: {leaves:#?}"
             );
         }
     }
+}
+
+/// Whether `leaves` is one leaf at `done`, past a step that read no row of
+/// overload-uncovered-arguments: a default run records no `overload-equal` of it and is stuck
+/// there; a strict run reaches `done` too and halts there only because `done()`, an end at a
+/// functional{}() constructor, asks the count, at kk:t397's point (ruling a8, asked at an end;
+/// re-recorded from a strict run stuck at `done()`).
+fn past_the_step_reading_no_overload_row(
+    leaves: &[ExecutionLeaf],
+    done: &k_rust_backend::term::Term,
+    mode: ReadingMode,
+) -> bool {
+    matches!(
+        leaves,
+        [leaf] if leaf.pattern.term == *done
+            && !leaf.readings().contains(&OVERLOAD_EQUAL)
+            && match mode {
+                ReadingMode::Strict => matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "functional-attribute-meaning")),
+                _ => matches!(leaf.halt_reason, HaltReason::Stuck),
+            }
+    )
 }
 
 /// The claims of [`a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row`],
@@ -1832,10 +2187,10 @@ fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row
                             ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Claim {
                                 claim_id,
                                 reason: ClaimIndeterminateReason::Simplification(
-                                    SimplificationError::OpenPoint { point, term },
+                                    SimplificationError::OpenPoint { points, term },
                                 ),
                             }) if claim_id == &refuted.attributes.unique_id
-                                && *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                                && *points ==OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
                                 && *term == state
                         )
                 )
@@ -1973,8 +2328,8 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
                     leaves.as_slice(),
                     [leaf] if leaf.pattern.term == term
                         && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                            IndeterminateReason::OpenPoint { point, .. })
-                            if *point == stop)
+                            IndeterminateReason::OpenPoint { points, .. })
+                            if *points ==stop)
                         && leaf.readings() == taken
                 ),
                 "{subject} {mode:?}: {leaves:#?}"
@@ -2023,7 +2378,10 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     assert_eq!(
         recorded,
-        Some((Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)))
+        Some((
+            Vec::new(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        ))
     );
     let (result, recorded) = attempt(None);
     assert!(
@@ -2092,8 +2450,8 @@ fn a_lift_through_a_covered_overload_records_overload_equal() {
             strict.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                    IndeterminateReason::OpenPoint { point, .. })
-                    if *point == OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                    IndeterminateReason::OpenPoint { points, .. })
+                    if *points ==OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
@@ -2251,8 +2609,8 @@ fn a_cell_injected_into_its_set_collection_is_the_one_instance_set() {
 /// binds a variable at the collection's sort to the one-instance collection; the rule `put`,
 /// whose right side writes `inj{XCell, XCellSet}(C)`, gives from `put(x())` the successor
 /// `done(XCellSetItem(x()))`; the rule `take`, whose left side reads `XCellSetItem(C)`, steps
-/// from `take(inj{XCell, XCellSet}(x()))` to `got(x())`. Each in both reading modes, recording
-/// nothing. Contrast: `take` of the collection of two instances is stuck, its left side refuted
+/// from `take(inj{XCell, XCellSet}(x()))` to `got(x())`. Each in both reading modes, reading no
+/// row (the ends ask only the count: [`steps_to_an_end_asking_only_the_count`]). Contrast: `take` of the collection of two instances is stuck, its left side refuted
 /// because `{C}` holds one element, the subject two, and the pattern has no rest to take the
 /// second.
 #[test]
@@ -2287,18 +2645,19 @@ fn a_cell_injected_into_its_set_collection_unifies_and_rewrites_as_the_one_insta
     let got = internal_term(&definition, "got{}(x{}())");
     let two = "take{}(cellSetConcat{}(cellSetItem{}(x{}()), cellSetItem{}(y{}())))";
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            leaves(&definition, "put{}(x{}())", mode),
-            vec![(true, done.clone(), 0)],
+        // The steps read no row; their ends ask the count (ruling a8; re-recorded from no
+        // reading in both modes).
+        assert!(
+            steps_to_an_end_asking_only_the_count(&definition, "put{}(x{}())", &done, mode),
             "{mode:?}"
         );
-        assert_eq!(
-            leaves(
+        assert!(
+            steps_to_an_end_asking_only_the_count(
                 &definition,
                 "take{}(inj{SortXCell{}, SortXCellSet{}}(x{}()))",
+                &got,
                 mode
             ),
-            vec![(true, got.clone(), 0)],
             "{mode:?}"
         );
         assert_eq!(
@@ -2535,9 +2894,15 @@ fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
     );
     let key = internal_term(&definition, "key{}(ida{}())");
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            leaves(&definition, &format!("keyof{{}}({injected})"), mode),
-            vec![(true, key.clone(), 0)],
+        // The step reads no row; its end `key(ida())` asks the count (ruling a8; re-recorded
+        // from no reading in both modes).
+        assert!(
+            steps_to_an_end_asking_only_the_count(
+                &definition,
+                &format!("keyof{{}}({injected})"),
+                &key,
+                mode
+            ),
             "{mode:?}"
         );
     }
@@ -2635,7 +3000,8 @@ const LIST_CELLS: &str = r#"
 /// `ItemCell < ItemCellList < KItem` `inj{ItemCell, KItem}(a())` is that list's injection. The
 /// pattern `itemListItem(C)` matches it at `C = a()`; unification binds a variable at the list's
 /// sort under `KItem` to that list; `put(a())` steps to `done(itemListItem(a()))` and
-/// `take(inj{ItemCell, ItemCellList}(a()))` to `got(a())`, in both modes, recording nothing.
+/// `take(inj{ItemCell, ItemCellList}(a()))` to `got(a())`, in both modes, reading no row (the
+/// ends ask only the count: [`steps_to_an_end_asking_only_the_count`]).
 /// Contrast: the list of two instances `a(), b()` is not the injection of `a()`, and `take` of it
 /// is stuck, the one-element pattern refuted.
 #[test]
@@ -2682,18 +3048,24 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
         vec![("L".to_owned(), internal_term(&definition, one))]
     );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            leaves(&definition, "put{}(a{}())", mode),
-            vec![(
-                true,
-                internal_term(&definition, &format!("done{{}}({one})")),
-                0
-            )],
+        // The steps read no row; their ends ask the count (ruling a8; re-recorded from no
+        // reading in both modes).
+        assert!(
+            steps_to_an_end_asking_only_the_count(
+                &definition,
+                "put{}(a{}())",
+                &internal_term(&definition, &format!("done{{}}({one})")),
+                mode
+            ),
             "{mode:?}"
         );
-        assert_eq!(
-            leaves(&definition, &format!("take{{}}({injected})"), mode),
-            vec![(true, internal_term(&definition, "got{}(a{}())"), 0)],
+        assert!(
+            steps_to_an_end_asking_only_the_count(
+                &definition,
+                &format!("take{{}}({injected})"),
+                &internal_term(&definition, "got{}(a{}())"),
+                mode
+            ),
             "{mode:?}"
         );
     }
@@ -2793,7 +3165,7 @@ fn executing(definition: &BackendDefinition, body: &str, mode: ReadingMode) -> V
 fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point: at, .. } if at.parameter_name() == point
+        IndeterminateReason::OpenPoint { points, .. } if points.to_string() == point
     )
 }
 
@@ -2819,13 +3191,7 @@ fn a_binder_middle_substitution_records_its_variable_position() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == replaced
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [
-                    ParameterReading {
-                        parameter: "binder-middle-variable-position",
-                        reading: "variable-last",
-                    },
-                    SUBSTITUTION_VARIABLE_LAST,
-                ]
+                && leaf.readings() == binder_middle_readings()
         ),
         "{default:#?}"
     );
@@ -2882,16 +3248,28 @@ fn a_binder_middle_capture_keeps_the_inserted_variable_free() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == text_value
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [
-                    ParameterReading {
-                        parameter: "binder-middle-variable-position",
-                        reading: "variable-last",
-                    },
-                    SUBSTITUTION_VARIABLE_LAST,
-                ]
+                && leaf.readings() == binder_middle_readings()
         ),
         "{default:#?}"
     );
+}
+
+/// What a default run's final `done(let ..)` records past a substitution resting on
+/// binder-middle-variable-position: its `variable-last` and substitution-variable-position's,
+/// and, the final being an end at a constructor term (`done`, and `letE`, also written
+/// `functional{}()`), the count's pair, `one-value` and `functional-axiom` (kk:t400 and kk:t397,
+/// asked at an end, ruling a8, 2026-12-02), sorted. Re-recorded (ruling a8): the end asks the
+/// count.
+fn binder_middle_readings() -> Vec<ParameterReading> {
+    vec![
+        ParameterReading {
+            parameter: "binder-middle-variable-position",
+            reading: "variable-last",
+        },
+        ONE_VALUE,
+        FUNCTIONAL_AXIOM,
+        SUBSTITUTION_VARIABLE_LAST,
+    ]
 }
 
 /// The reading `substitution-variable-position#variable-last`.
@@ -2916,9 +3294,11 @@ fn a_substitution_records_its_variable_position() {
     assert!(
         matches!(
             default.as_slice(),
+            // The final `done(y)`, an end at the constructor `done`, also records `one-value`
+            // (ruling a8; re-recorded).
             [leaf] if leaf.pattern.term == replaced
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [SUBSTITUTION_VARIABLE_LAST]
+                && leaf.readings() == [ONE_VALUE, SUBSTITUTION_VARIABLE_LAST]
         ),
         "{default:#?}"
     );
@@ -2938,24 +3318,35 @@ fn a_substitution_records_its_variable_position() {
 /// Contrast: `(let x = w in x)[y / x]`, whose middle holds neither `x` nor `y`, is the same
 /// middle under every reading of binder-middle-variable-position, so the step reads no row
 /// of kk:t796-binder-middle-nonterminals: both modes step to `done(let x = w in x)` and record
-/// nothing.
+/// no row of it. The final, an end at constructor terms, rests on the count's pair (ruling a8,
+/// asked at an end; re-recorded): default records `one-value` and `functional-axiom`, and a
+/// strict run halts at that final, past the step, at the count's point, not before the step.
 #[test]
 fn a_binder_middle_holding_neither_kvar_reads_no_row() {
     let body = let_in("x", &exp_var("w"), &exp_var("x"));
     let definition = binder_middle_text(&exp_var("y"), "x");
     let unchanged = internal_term(&definition, &format!("done{{}}({body})"));
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = executing(&definition, &body, mode);
-        assert!(
-            matches!(
-                leaves.as_slice(),
-                [leaf] if leaf.pattern.term == unchanged
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().is_empty()
-            ),
-            "{mode:?}: {leaves:#?}"
-        );
-    }
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == unchanged
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+        ),
+        "{default:#?}"
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == unchanged
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "constructor-term-value-count"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
 }
 
 /// The rule `go(B) => done(padLeftBytes(B, LENGTH, 0))`.
@@ -3000,10 +3391,15 @@ fn a_pad_records_the_fewest_added_bytes() {
                 default.as_slice(),
                 [leaf] if leaf.pattern.term == done
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [ParameterReading {
-                        parameter: "bytes-pad-added-length",
-                        reading: "fewest",
-                    }]
+                    // The final `done(..)`, an end at the constructor `done`, also records
+                    // `one-value` (ruling a8; re-recorded).
+                    && leaf.readings() == [
+                        ParameterReading {
+                            parameter: "bytes-pad-added-length",
+                            reading: "fewest",
+                        },
+                        ONE_VALUE,
+                    ]
             ),
             "{length}: {default:#?}"
         );
@@ -3088,16 +3484,17 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
     );
     let (start, done) = ("go{}()", internal_term(&definition, "done{}()"));
     let counter = [k_rust_backend::open_point::START_COUNTER_INITIALIZER_VALUE];
+    // The end `done()`, at a functional{}() constructor, also asks the count: default records
+    // its pair beside the start's reading, and a strict run that gets past the start halts there
+    // at the count's point (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
+    let ended = [ONE_VALUE, FUNCTIONAL_AXIOM, counter[0]];
     let default = run_from_start(&definition, start, ReadingMode::Default, &counter);
     assert!(
         matches!(
             default.as_slice(),
             [leaf] if leaf.pattern.term == done
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [ParameterReading {
-                    parameter: "start-counter",
-                    reading: "initializer-value",
-                }]
+                && leaf.readings() == ended
         ),
         "{default:#?}"
     );
@@ -3107,14 +3504,15 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             strict.as_slice(),
             [leaf] if leaf.pattern.term == internal_term(&definition, start)
                 && matches!(&leaf.halt_reason, HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                    if point.parameter_name() == "start-counter")
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                    if points.to_string() =="start-counter")
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
     );
     // Granted: a strict run under the named reading start-counter=initializer-value takes it at
-    // the start and steps on, recording it; it is the start the default run takes.
+    // the start and steps on, recording it; it is the start the default run takes. It steps to
+    // `done()` and halts there at the count's point, which it was not granted.
     let granted = k_rust_backend::open_point::NamedReadings::from_ids(&[
         k_rust_backend::open_point::Parameter::named("start-counter")
             .unwrap()
@@ -3127,21 +3525,19 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
         matches!(
             strict_granted.as_slice(),
             [leaf] if leaf.pattern.term == done
-                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "functional-attribute-meaning"))
                 && leaf.readings() == counter
         ),
         "{strict_granted:#?}"
     );
+    // Contrast: the written start rests on no reading; both modes step past it to `done()`,
+    // whose end asks only the count.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let written = run_from_start(&definition, start, mode, &[]);
         assert!(
-            matches!(
-                written.as_slice(),
-                [leaf] if leaf.pattern.term == done
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().is_empty()
-            ),
-            "{mode:?}: {written:#?}"
+            steps_to_an_end_asking_only_the_count(&definition, start, &done, mode),
+            "{mode:?}: {:#?}",
+            run_from_start(&definition, start, mode, &[])
         );
     }
     // A search from that start answers the point alike: in default mode its final state records
@@ -3166,7 +3562,7 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
         matches!(
             default.states.as_slice(),
             [state] if state.pattern.term == done
-                && k_rust_backend::diagnostic::parameter_readings(&state.diagnostics) == counter
+                && k_rust_backend::diagnostic::parameter_readings(&state.diagnostics) == ended
         ) && default.incomplete.is_empty(),
         "{default:#?}"
     );
@@ -3176,9 +3572,9 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             && matches!(
                 strict.incomplete.as_slice(),
                 [IncompleteSearch::Simplification {
-                    error: k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                    error: k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
                     ..
-                }] if point.parameter_name() == "start-counter"
+                }] if points.to_string() =="start-counter"
             ),
         "{strict:#?}"
     );
@@ -3249,7 +3645,10 @@ const LE_CONVERSIONS: [(&str, &str, &str); 2] = [
 /// order's two marks agree: `LbllittleEndianBytes` written `symbol'Kywd'{}("littleEndianBytes")`,
 /// as kompile writes it. Every reading recognises it as `LE`, so nothing rests on the row: both
 /// modes step to `done(513)` (`b"\x01\x02"` little-endian, unsigned) and `wrote(b"\x01\x02")`,
-/// with no reading recorded.
+/// with no reading of the row recorded. Those ends, constructor terms, ask the count (kk:t400,
+/// asked at an end, ruling a8; re-recorded from no reading in both modes): a default run records
+/// `one-value` alone, and a strict run reaches the same end and halts there at the count's
+/// point, not at the recognition's.
 #[test]
 fn an_agreeing_constant_records_no_recognition() {
     let definition = constant_text(
@@ -3259,12 +3658,20 @@ fn an_agreeing_constant_records_no_recognition() {
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         for (start, _, end) in LE_CONVERSIONS {
             let leaves = run(&definition, start, mode);
+            let at_end = |leaf: &ExecutionLeaf| match mode {
+                ReadingMode::Strict => {
+                    matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                        if names_point(reason, "constructor-term-value-count"))
+                        && leaf.readings().is_empty()
+                }
+                _ => {
+                    matches!(leaf.halt_reason, HaltReason::Stuck) && leaf.readings() == [ONE_VALUE]
+                }
+            };
             assert!(
                 matches!(
                     leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == internal_term(&definition, end)
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings().is_empty()
+                    [leaf] if leaf.pattern.term == internal_term(&definition, end) && at_end(leaf)
                 ),
                 "{mode:?} {start}: {leaves:#?}"
             );
@@ -3284,12 +3691,14 @@ fn a_parting_constant_records_its_recognition_by_id() {
         let definition = constant_text("LbllittleEndianBytes", marks);
         for (start, stepped, end) in LE_CONVERSIONS {
             let default = run(&definition, start, ReadingMode::Default);
+            // The end, a constructor term, also records `one-value` (kk:t400 asked at an end,
+            // ruling a8; re-recorded).
             assert!(
                 matches!(
                     default.as_slice(),
                     [leaf] if leaf.pattern.term == internal_term(&definition, end)
                         && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings() == [BY_ID]
+                        && leaf.readings() == [ONE_VALUE, BY_ID]
                 ),
                 "{marks:?} {start}: {default:#?}"
             );
@@ -3305,7 +3714,8 @@ fn a_parting_constant_records_its_recognition_by_id() {
             );
         }
         // At `.Bytes` the point is met beside bytes-to-int-empty, both read together: a
-        // default-mode run records `zero` and `by-id` and steps to `done(0)`.
+        // default-mode run records `zero` and `by-id` and steps to `done(0)`, whose end records
+        // `one-value` (ruling a8; re-recorded).
         let start = r#"go{}(\dv{SortBytes{}}(""))"#;
         let default = run(&definition, start, ReadingMode::Default);
         let zero = ParameterReading {
@@ -3317,7 +3727,8 @@ fn a_parting_constant_records_its_recognition_by_id() {
                 default.as_slice(),
                 [leaf] if leaf.pattern.term
                         == internal_term(&definition, r#"done{}(\dv{SortInt{}}("0"))"#)
-                    && leaf.readings().len() == 2
+                    && leaf.readings().len() == 3
+                    && leaf.readings().contains(&ONE_VALUE)
                     && leaf.readings().contains(&BY_ID)
                     && leaf.readings().contains(&zero)
             ),
@@ -3364,8 +3775,8 @@ fn a_keyword_constant_with_another_id_records_its_recognition_by_id() {
 /// step's right side (the leaf holds that right side, the hook application unevaluated).
 fn stops_at_recognition(halt: &HaltReason) -> bool {
     matches!(halt, HaltReason::Simplification(
-        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-        if point.parameter_name() == "hook-constant-recognition")
+        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+        if points.to_string() =="hook-constant-recognition")
 }
 
 /// The function equations of `requires_equation_text`: for each head `h`, `h(X) = done()` at
@@ -3450,12 +3861,14 @@ fn an_equations_requires_records_its_condition_slot_reading() {
         (at("fq", 0), "other", "requires-predicate-at-bool"),
     ] {
         let default = run(&definition, &start, ReadingMode::Default);
+        // The end `fin(..)`, at functional{}() constructors, also records the count's pair
+        // (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
         assert!(
             matches!(
                 default.as_slice(),
                 [leaf] if leaf.pattern.term == fin(value)
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [ParameterReading {
+                    && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, ParameterReading {
                         parameter,
                         reading: "can-evaluate-to-true",
                     }]
@@ -3469,8 +3882,8 @@ fn an_equations_requires_records_its_condition_slot_reading() {
                 [leaf] if leaf.readings().is_empty()
                     && match &leaf.halt_reason {
                         HaltReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        ) => point.parameter_name() == parameter,
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        ) => points.to_string() ==parameter,
                         HaltReason::Indeterminate(reason) => names_point(reason, parameter),
                         _ => false,
                     }
@@ -3483,16 +3896,13 @@ fn an_equations_requires_records_its_condition_slot_reading() {
         (at("fp", 1), "done"),
         (at("fp", 0), "other"),
     ] {
+        // Nothing of the slot is read; the end asks only the count (ruling a8; re-recorded from
+        // no reading in both modes).
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = run(&definition, &start, mode);
             assert!(
-                matches!(
-                    leaves.as_slice(),
-                    [leaf] if leaf.pattern.term == fin(value)
-                        && matches!(leaf.halt_reason, HaltReason::Stuck)
-                        && leaf.readings().is_empty()
-                ),
-                "{start} {mode:?}: {leaves:#?}"
+                steps_to_an_end_asking_only_the_count(&definition, &start, &fin(value), mode),
+                "{start} {mode:?}: {:#?}",
+                run(&definition, &start, mode)
             );
         }
     }
@@ -3566,12 +3976,14 @@ fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
         (at("o", 1), "requires-of-several-values-or"),
     ] {
         let default = run(&definition, &start, ReadingMode::Default);
+        // The end `done()`, at a functional{}() constructor, also records the count's pair
+        // (kk:t400 and kk:t397 asked at an end, ruling a8; re-recorded).
         assert!(
             matches!(
                 default.as_slice(),
                 [leaf] if leaf.pattern.term == done
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [ParameterReading {
+                    && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, ParameterReading {
                         parameter,
                         reading: "can-evaluate-to-true",
                     }]
@@ -3585,8 +3997,8 @@ fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
                 [leaf] if leaf.readings().is_empty()
                     && match &leaf.halt_reason {
                         HaltReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        ) => point.parameter_name() == parameter,
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        ) => points.to_string() ==parameter,
                         HaltReason::Indeterminate(reason) => names_point(reason, parameter),
                         _ => false,
                     }
@@ -3595,16 +4007,13 @@ fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
         );
     }
     let start = at("p", 1);
+    // Nothing of the slot is read; the end asks only the count (ruling a8; re-recorded from no
+    // reading in both modes).
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = run(&definition, &start, mode);
         assert!(
-            matches!(
-                leaves.as_slice(),
-                [leaf] if leaf.pattern.term == done
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().is_empty()
-            ),
-            "{start} {mode:?}: {leaves:#?}"
+            steps_to_an_end_asking_only_the_count(&definition, &start, &done, mode),
+            "{start} {mode:?}: {:#?}",
+            run(&definition, &start, mode)
         );
     }
 }
@@ -3782,8 +4191,8 @@ fn a_claims_requires_records_its_condition_slot_reading() {
                     [leaf] if leaf.depth == 0 && matches!(
                         &leaf.outcome,
                         ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        )) if point.parameter_name() == parameter
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        )) if points.to_string() ==parameter
                     )
                 ),
             "{label}: {strict:#?}"
@@ -3840,8 +4249,8 @@ fn a_claims_ensures_records_its_condition_slot_reading() {
                 matches!(
                     &leaf.outcome,
                     ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                    )) if point.parameter_name() == "requires-predicate-at-bool"
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                    )) if points.to_string() =="requires-predicate-at-bool"
                 )
             })
     };
@@ -3897,10 +4306,10 @@ fn read_leaves_under(
                 .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
                 .collect();
             let halted = match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
                 | HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                ) => Some(point.parameter_name().to_string()),
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                ) => Some(points.to_string()),
                 _ => None,
             };
             (leaf.pattern.term, readings, halted)
@@ -3968,7 +4377,8 @@ fn identity_hook_text(stated: bool) -> BackendDefinition {
 /// takes `one-value` and records it, a strict run stops at the point, and a strict run naming
 /// `one-value` reaches the identity answer and lists it. At hook level, with F1 written, a
 /// default scope records `one-value`, a strict one stops, and no scope leaves the application.
-/// `c() in SetItem(d())` is `false` by a difference of values in both texts, reading nothing.
+/// `c() in SetItem(d())` is `false` by a difference of values in both texts, reading nothing at
+/// the hook: a strict run gets past it to the end `done(false)`, where the end asks the count.
 /// The rewrite step itself asks no count (ruling a8, which sites ask t400): what is recorded is
 /// the hook's. Moved: these hooks gave the identity answer with no record and a strict run went
 /// on (ticket krust-ctor-value-count-load-reading); with the sentence written they did so until
@@ -4053,24 +4463,35 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
         assert!(!valued(&result), "{hook} strict: {result:?}");
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()),
             "{hook} strict"
         );
         drop(strict);
         let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
         assert!(!valued(&result), "{hook} no scope: {result:?}");
     }
+    // Contrast: `c() in SetItem(d())` reads no count at the hook. Its end `done(false)`, a
+    // constructor term, asks the count (ruling a8, asked at an end; re-recorded from no reading
+    // in both modes), so the contrast is where strict stops: past the hook, at the end, where
+    // the identity answers above stop before it; default records `one-value` from the end alone.
     let absent = format!("inS{{}}({c}, {})", item(d));
     let falsity = r#"done{}(\dv{SortBool{}}("false"))"#;
     for definition in [&unstated, &stated] {
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(definition, &absent, mode);
-            assert!(
-                matches!(leaves.as_slice(), [(term, readings, None)]
-                    if *term == internal_term(definition, falsity) && !readings.contains(&one_value)),
-                "{mode:?}: {leaves:#?}"
-            );
-        }
+        let default = read_leaves(definition, &absent, ReadingMode::Default);
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == internal_term(definition, falsity)
+                    && *readings == [one_value.clone()]),
+            "Default: {default:#?}"
+        );
+        let strict = read_leaves(definition, &absent, ReadingMode::Strict);
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term == internal_term(definition, falsity)
+                    && readings.is_empty()
+                    && point == "constructor-term-value-count"),
+            "Strict: {strict:#?}"
+        );
     }
 }
 
@@ -4124,16 +4545,22 @@ fn functional_constructor_text(stated: bool) -> BackendDefinition {
 /// hook that reads two occurrences of it as one element. `c` is a constructor kk:t400's reader's
 /// test selects, declared `functional{}()`.
 ///
-/// - With its one-value sentence (F1) written, t400 governs: under `at-least-one` F1 states its
-///   at-least part alone, so `SET.in` records `one-value` alone, a strict scope stops at
-///   `constructor-term-value-count`, and a strict scope naming `one-value` answers.
-/// - With no sentence speaking of it, kk:t397 governs the attribute: `SET.in` records
-///   `functional-axiom` alone, a strict scope stops at `functional-attribute-meaning`, and a
-///   strict scope naming `one-value` alone stops at that same point.
+/// - With its one-value sentence (F1) written, t400's reading is the chosen one: a strict scope
+///   stops at `constructor-term-value-count`.
+/// - With no sentence speaking of it, kk:t397's is: a strict scope stops at
+///   `functional-attribute-meaning`.
+///
+/// In both, `c` is written `functional{}()`, so its at-most part rests on the pair {kk:t400
+/// `one-value`, kk:t397 `functional-axiom`}, either sufficing (ruling a8, 2026-12-02: the pair
+/// comes from the symbol, at every site): `SET.in` records both in default, and a strict scope
+/// naming `one-value` alone answers. Re-recorded from one reading in default and, without F1, a
+/// stop under named `one-value`.
 ///
 /// Contrast, same texts: the step `e() => c()` writes one occurrence of `c` and decides nothing
 /// by identity between occurrences or by a count, so it asks no count (ruling a8, which sites
-/// ask t400): it reaches `c()` in both modes, recording neither reading.
+/// ask t400): it reaches `c()` in both modes. There, at the end, the count is asked (re-recorded,
+/// ruling a8): default records the pair, and a strict run stops at `c()`, past the step, where
+/// at the hook it stops before the hook answers.
 #[test]
 fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step() {
     let c = "inj{SortP{}, SortKItem{}}(c{}())";
@@ -4141,21 +4568,29 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         || NamedReadings::from_ids(&[ONE_VALUE_ID]).expect("the reading is named");
     for stated in [true, false] {
         let definition = functional_constructor_text(stated);
-        let (chosen, point) = if stated {
-            (ONE_VALUE, OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        let point = if stated {
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         } else {
-            (FUNCTIONAL_AXIOM, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         };
-        // The step.
+        // The step. It asks no count; its end `c()` does (ruling a8, asked at an end;
+        // re-recorded from no reading in both modes): default records the count's pair there,
+        // and a strict run gets past the step and stops at `c()`, at the count's point.
         let end = internal_term(&definition, "c{}()");
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(&definition, "e{}()", mode);
-            assert!(
-                matches!(leaves.as_slice(), [(term, readings, None)]
-                    if *term == end && readings.is_empty()),
-                "stated {stated}, step {mode:?}: {leaves:#?}"
-            );
-        }
+        let pair = [ONE_VALUE, FUNCTIONAL_AXIOM]
+            .map(|reading| (reading.parameter.to_owned(), reading.reading.to_owned()));
+        let leaves = read_leaves(&definition, "e{}()", ReadingMode::Default);
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && *readings == pair),
+            "stated {stated}, step Default: {leaves:#?}"
+        );
+        let leaves = read_leaves(&definition, "e{}()", ReadingMode::Strict);
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, Some(stop))]
+                if *term == end && readings.is_empty() && stop == point.parameter_name()),
+            "stated {stated}, step Strict: {leaves:#?}"
+        );
         // The hook.
         let arguments = [
             internal_term(&definition, c),
@@ -4172,31 +4607,30 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         assert!(valued(&result), "stated {stated}, hook default: {result:?}");
         assert_eq!(
             default.readings(),
-            [chosen],
+            [ONE_VALUE, FUNCTIONAL_AXIOM],
             "stated {stated}, hook default"
         );
         drop(default);
         let strict = ReadingScope::enter(ReadingMode::Strict);
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
         assert!(!valued(&result), "stated {stated}, hook strict: {result:?}");
-        assert_eq!(strict.opened(), Some(point), "stated {stated}, hook strict");
+        assert_eq!(
+            strict.opened(),
+            Some(point.into()),
+            "stated {stated}, hook strict"
+        );
         drop(strict);
         let named = ReadingScope::enter_named(ReadingMode::Strict, one_value_named());
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
-        if stated {
-            assert!(valued(&result), "stated, hook naming one-value: {result:?}");
-            assert_eq!(named.opened(), None, "stated, hook naming one-value");
-        } else {
-            assert!(
-                !valued(&result),
-                "unstated, hook naming one-value: {result:?}"
-            );
-            assert_eq!(
-                named.opened(),
-                Some(point),
-                "unstated, hook naming one-value"
-            );
-        }
+        assert!(
+            valued(&result),
+            "stated {stated}, hook naming one-value: {result:?}"
+        );
+        assert_eq!(
+            named.opened(),
+            None,
+            "stated {stated}, hook naming one-value"
+        );
         drop(named);
     }
 }
@@ -4279,16 +4713,25 @@ fn set_difference_of_the_two_zeros_reads_written_sign() {
             "doneS{}(Lbl'Stop'Set{}())".to_owned(),
         ),
     ];
+    // The controls read no row at the hook: a strict run gets past it to the end `doneS(..)`, a
+    // constructor term, and stops there at the count's point, which the end asks (ruling a8;
+    // re-recorded from a strict run stopping nowhere).
     for (start, end) in &controls {
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(&definition, start, mode);
-            assert!(
-                matches!(leaves.as_slice(), [(term, readings, None)]
-                    if *term == internal_term(&definition, end)
-                        && !readings.contains(&written_sign)),
-                "{start} {mode:?}: {leaves:#?}"
-            );
-        }
+        let leaves = read_leaves(&definition, start, ReadingMode::Default);
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == internal_term(&definition, end)
+                    && !readings.contains(&written_sign)),
+            "{start} Default: {leaves:#?}"
+        );
+        let leaves = read_leaves(&definition, start, ReadingMode::Strict);
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, Some(point))]
+                if *term == internal_term(&definition, end)
+                    && readings.is_empty()
+                    && point == "constructor-term-value-count"),
+            "{start} Strict: {leaves:#?}"
+        );
     }
 }
 
@@ -4528,17 +4971,34 @@ fn assert_hook_reads_one_value(
 
 /// The hook's application from `start` gives no answer, whatever `c()` denotes, for a cause
 /// other than the one-value its answer would rest on: both modes leave it as `left` (the
-/// rule's right side), record no `one-value`, and a strict run does not stop.
-fn assert_hook_gives_no_answer(definition: &BackendDefinition, start: &str, left: &str) {
+/// rule's right side), and the hook itself, at `arguments`, records nothing and does not stop
+/// ([`assert_hook_asks_nothing`]). The run's leaf `left` is an end under a constructor, which
+/// asks the count (ruling a8, asked at an end; re-recorded from no reading and no strict stop):
+/// a default run records `one-value` from the end alone, and a strict run gets past the step to
+/// `left` and stops there, at the count's point.
+fn assert_hook_gives_no_answer(
+    definition: &BackendDefinition,
+    start: &str,
+    left: &str,
+    hook: &str,
+    arguments: &[&str],
+) {
     let left_term = internal_term(definition, left);
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = read_leaves(definition, start, mode);
-        assert!(
-            matches!(leaves.as_slice(), [(term, readings, None)]
-                if *term == left_term && !readings.contains(&one_value_reading())),
-            "{start} {mode:?}: {leaves:#?}"
-        );
-    }
+    let default = read_leaves(definition, start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == left_term && *readings == [one_value_reading()]),
+        "{start} Default: {default:#?}"
+    );
+    let strict = read_leaves(definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == left_term
+                && readings.is_empty()
+                && point == "constructor-term-value-count"),
+        "{start} Strict: {strict:#?}"
+    );
+    assert_hook_asks_nothing(definition, hook, arguments);
 }
 
 /// [`assert_hook_gives_no_answer`] at the hook itself, for arguments a run without a solver does
@@ -4601,8 +5061,9 @@ fn lookup_or_default_and_map_inclusion_read_a_constructors_one_value() {
 /// Where a later binding leaves the hook undecided the answer rests on nothing, and the
 /// reading is not asked: `MAP.difference` with a binding removed at `c()` beside one whose
 /// values `V` and `W` may or may not be equal (both orders of the two keys, so that the removal
-/// is decided before and after the undecided binding). Both modes leave the application,
-/// record nothing, and a strict run does not stop. Moved: the hook asked at the removal, before
+/// is decided before and after the undecided binding). Both modes leave the application, and
+/// the hook records nothing and does not stop; the run stops only at its end, which asks the
+/// count ([`assert_hook_gives_no_answer`]). Moved: the hook asked at the removal, before
 /// the later binding, so that a strict run stopped and a default-mode one recorded `one-value`
 /// where the hook then gave no answer.
 #[test]
@@ -4637,6 +5098,8 @@ fn map_difference_and_update_all_read_a_constructors_one_value_only_where_they_a
             &definition,
             &format!("dif{{}}({left}, {right})"),
             &format!("doneM{{}}(diffMap{{}}({left}, {right}))"),
+            "MAP.difference",
+            &[left.as_str(), right.as_str()],
         );
     }
 }
@@ -4684,8 +5147,8 @@ const AXIOM_READINGS_TEXT: &str = r#"
 fn names_beyond_regex_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX
     )
 }
 
@@ -4694,7 +5157,8 @@ fn names_beyond_regex_row(reason: &IndeterminateReason) -> bool {
 /// token productions match no `t`, and lists the reading it took on the axiom; each step by that
 /// axiom rests on it, and no other. A default run takes the step `a() => b()` and records
 /// `element`, then steps by `plain`, which adds nothing; a strict run stops at `a()` naming the
-/// row, before the step; a run from `b()`, through `plain` alone, records nothing (precision).
+/// row, before the step; a run from `b()`, through `plain` alone, records no reading of the row
+/// (precision), only its end's count.
 #[test]
 fn a_step_by_an_axiom_listing_a_reading_records_it_and_a_strict_run_stops_there() {
     let definition = load(AXIOM_READINGS_TEXT);
@@ -4721,16 +5185,13 @@ fn a_step_by_an_axiom_listing_a_reading_records_it_and_a_strict_run_stops_there(
         ),
         "{strict:#?}"
     );
+    // `plain` reads no row; its end `c()` asks the count (ruling a8, asked at an end;
+    // re-recorded from no strict stop): both modes get past the step to `c()`.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let plain = run(&definition, "b{}()", mode);
         assert!(
-            matches!(
-                plain.as_slice(),
-                [leaf] if leaf.pattern.term == c
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && !leaf.readings().contains(&element)
-            ),
-            "{mode:?}: {plain:#?}"
+            steps_to_an_end_asking_only_the_count(&definition, "b{}()", &c, mode),
+            "{mode:?}: {:#?}",
+            run(&definition, "b{}()", mode)
         );
     }
 }
@@ -4756,8 +5217,8 @@ fn an_equation_listing_a_reading_records_it_where_it_applies() {
         matches!(
             strict.as_slice(),
             [leaf] if matches!(&leaf.halt_reason, HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                    if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                    if *points ==OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
                 && !leaf.readings().contains(&element)
         ),
         "{strict:#?}"
@@ -4859,7 +5320,7 @@ fn simplified_in(
 ) -> (
     Option<k_rust_backend::rule::Predicate>,
     Vec<ParameterReading>,
-    Option<OpenPoint>,
+    Option<OpenPoints>,
 ) {
     let scope = mode.map(ReadingScope::enter);
     let result = crate::support::unstopped::simplify_predicate_with_solver(
@@ -4911,7 +5372,7 @@ fn a_predicate_equation_listing_a_reading_applies_only_where_it_is_taken() {
         simplified_in(&definition, &predicate, Some(ReadingMode::Strict));
     assert_ne!(strict, Some(k_rust_backend::rule::Predicate::False));
     assert!(!readings.contains(&element), "{readings:?}");
-    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX));
+    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into()));
     let (outside, _, _) = simplified_in(&definition, &predicate, None);
     assert!(
         outside.is_some() && outside != Some(k_rust_backend::rule::Predicate::False),
@@ -4982,7 +5443,7 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
         assert!(!readings.contains(&element), "{subject}: {readings:?}");
         assert_eq!(
             opened,
-            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX),
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into()),
             "{subject}"
         );
         let (outside, _, _) = simplified_in(&definition, &atom, None);

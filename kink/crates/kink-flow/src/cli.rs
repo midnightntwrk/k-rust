@@ -722,10 +722,11 @@ const RUN_OPTIONS: &[VerbOption] = &[
     ),
     option(
         "--program ID",
-        "with --full: run the mutants on this program only (repeatable); every baseline still \
-         runs, each recorded cell is the one a full run records, a mutation none of them kills is \
-         not-killed-on-selection (undecided-on-selection where a selected run did not decide), \
-         and the lock is read, never written",
+        "with --full: run the mutants on this program only (repeatable), and only the selected \
+         programs' baselines; the floor of polls is the selection's (at most the corpus's), so a \
+         kill is a full run's kill, a mutation none of them kills is not-killed-on-selection \
+         (undecided-on-selection where a selected run did not decide), and the lock is read, \
+         never written; with --baselines-only: only these programs' baselines",
     ),
     option(
         "--programs-from SUMMARY",

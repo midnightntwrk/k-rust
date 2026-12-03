@@ -24,8 +24,25 @@ rule applies: go's is the one rule. The text has a model: S = {0, 1, 2, 3, 4}, a
 go = 3, r(x) = 4 at every x, f(0) = 2, g(0) = 1, and f(x) = g(x) = 0 at every other x, 3 stepping to
 4. It satisfies every written sentence: the one-value and apart sentences, e40 (f(0) = 2 = c), e50 as
 restricted (f(x) = 0 = g(x) at x other than 0), eg (g(0) = 1 = b) and the rewrite axiom. So the
-finals are {r(b)} in every model. No unsettled entry bears: f is applied by no rule and no start, and
-g only at a, where its equation applies.
+finals are {r(b)} in every model where r(b) is one element, as under the count's default below.
+The count of the r-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects
+a, b, c, go and r, symbol sentences at S, a sort other than SortK, with none of the attributes it
+excludes (f and g, functions, it does not select), and each carries functional{}(). Under t400's
+one-value, the registry's decided default (constructor-term-value-count), their written one-value
+axioms are stated (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's
+functional-axiom, the registry's decided default (functional-attribute-meaning), the attribute states
+one value at every argument. Under either the argument above holds, and its end is the [default_end]
+below. Under at-least-one and stated-laws-only together the one-value axioms keep their at-least parts
+alone. b's count stays one: eg states g(x) = b at each element x of a, and g, a function, has at most one
+value at each argument (kk:t244-eq-many-valued-no-functional (1)), so b is one element. r's count is
+bounded by no sentence: r(g(a)), which the rule writes, may denote two elements v1 and v2, and go's step
+reaches v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart;
+a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two
+points part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
+t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+end, where the r-term is final (C1). No other unsettled entry bears: f is applied by no rule and no
+start, and g only at a, where its equation applies.
 What this control tells (AUDIT5). equation-read-as-right-head-equality (MUTATIONS.toml) reads e50 as
 an equality of g as well, g(X) = f(X0) under X0 is X, which at a would meet eg's g(a) = b with
 f(a) = c. e50's right side is in kompile's form \and(g(X), \top), which denotes what g(X) does;
@@ -37,4 +54,8 @@ The control pins kore.k's end and kills nothing.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblr{}(Lblb{}())']

@@ -17,11 +17,31 @@ floating-point type represented like an IEEE754 floating-point type" read as IEE
 nearest, whose result takes the exact value's sign; the integer 0 has none, so the result is the
 positive zero of the format, 0.0 at p53x11 and 0.0f at p24x8. No point is open there. c of the two is
 one element and final (kk:t06-final-configuration), each zero written in its one spelling. The end is
-{c(0.0, 0.0f)}, settled.
+{c(0.0, 0.0f)}, settled but for the count below.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() in its declaration. Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(0.0, 0.0f)
+(the K-shaped text's one-to-one and no-junk axioms state no number of it): it may denote two elements
+v1 and v2, and go's step, which the rule writes into c(i2f(0, 53, 11), i2f(0, 24, 8)), reaches v1 alone
+in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting
+test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the
+end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected
+symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where the
+c-term is final (C1); i2f's values are t143's and need none.
 What this control tells. A reader that takes Int2Float's zero for one whose sign no sentence names
 (as kore.k did before KDFLOATZERO, with its ticket KK-WAVE0-S2-FLOAT-UNNAMED) writes the unnamed
 applications i2f(0, 53, 11) and i2f(0, 24, 8) in the c-term (mutation t143-int2float-zero-unnamed-taken).
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p24x8"))']

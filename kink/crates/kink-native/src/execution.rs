@@ -65,7 +65,7 @@ use k_rust::backend::{
     ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, CountReadingsOutput,
     EffectOutput, ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
     KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
-    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
+    ObservationEventOutput, ObservedInOutput, ObservedRequest, OpenPointNames, PassedStopOutput,
     ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
     StateMatchOutput, StateMatchesOutput, TraceEntry, TransitionClassOutput, TransitionIdOutput,
     UndecidedStateMatchesOutput, UnevaluatedHookOutput,
@@ -914,6 +914,21 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
     readings.iter().find(|reading| !reading_decided(reading))
 }
 
+/// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
+/// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
+/// every reading is decided. A reading of a parameter no registry row holds names no point and
+/// is left out: [`reading_id`] refuses the result that carries it before.
+fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
+    k_rust_backend::open_point::OpenPoints::of(
+        readings
+            .iter()
+            .filter(|reading| !reading_decided(reading))
+            .filter_map(|reading| {
+                k_rust_backend::open_point::OpenPoint::of_listed(&reading.parameter)
+            }),
+    )
+}
+
 /// The id of a reading of a parameter of KCore's registry as a reader cites one,
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
 /// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
@@ -964,15 +979,23 @@ impl AdaptedLeaf {
             halt,
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
-        let (halt, cause) = match undecided_reading(&leaf.readings).filter(|_| !probe) {
-            Some(reading) => (
-                HaltClass::Indeterminate,
-                Some(SearchFailureOutput::OpenPoint {
-                    parameter: reading.parameter.clone(),
-                    rule: None,
-                    term: None,
-                }),
-            ),
+        // Where the path took several readings that are not decided, of different parameters,
+        // its end is reached under each of them, so the cause names every one of their points,
+        // in the registry's row order; a leaf of one such parameter is written as before.
+        let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
+            Some(points) => {
+                let (parameter, parameters) = OpenPointNames::of(points).fields();
+                (
+                    HaltClass::Indeterminate,
+                    Some(SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        rule: None,
+                        term: None,
+                        at: None,
+                    }),
+                )
+            }
             None => (halt, leaf.cause),
         };
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
@@ -4717,9 +4740,11 @@ mod tests {
         assert_eq!(
             open.cause,
             Some(SearchFailureOutput::OpenPoint {
-                parameter: "int-pow-negative".to_owned(),
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             })
         );
         assert_eq!(
@@ -4738,6 +4763,83 @@ mod tests {
         )
         .unwrap();
         assert_eq!(probe.halt, HaltClass::ProbeMark);
+    }
+
+    /// A leaf whose path took readings that are not decided of two parameters is open at both:
+    /// its cause names the two points under `parameters`, in the registry's row order
+    /// (`int-pow-negative`'s row before `hookless-token-literal`'s), whatever the order the leaf
+    /// lists them in, and no `parameter`; a leaf of one of them names it alone under `parameter`.
+    #[test]
+    fn a_leaf_with_readings_not_decided_of_two_parameters_names_both() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        let leaf = |readings: Vec<ReadingOutput>| KoreExecutionLeaf {
+            state: Pattern::Application {
+                symbol: Symbol {
+                    name: "Lblunit".into(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            },
+            diagnostics: Vec::new(),
+            readings,
+            picks: Vec::new(),
+            candidates: None,
+            remainder: None,
+            depth: 1,
+            reason: HaltReasonOutput::Stuck,
+            rule_id: None,
+            rule_label: None,
+            contradicted_total: None,
+            cause: None,
+            detail: None,
+            trace: Vec::new(),
+            branch: Vec::new(),
+            effects: Vec::new(),
+            observations: Vec::new(),
+            stops: None,
+            arrivals: None,
+            unwritable: None,
+        };
+        let adapted = |readings| {
+            AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
+        };
+        let both = adapted(vec![
+            reading("hookless-token-literal", "unconstrained"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(both.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            both.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: None,
+                parameters: Some(vec![
+                    "int-pow-negative".to_owned(),
+                    "hookless-token-literal".to_owned()
+                ]),
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
+        // The contrast: the same leaf with one of the two readings decided names the other alone.
+        let one = adapted(vec![
+            reading("hookless-token-literal", "distinct-elements"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(one.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            one.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
     }
 
     /// A run's watchdog expires once its budget has passed on its clock: the time this thread

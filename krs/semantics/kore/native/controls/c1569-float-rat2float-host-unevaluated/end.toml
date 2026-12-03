@@ -22,8 +22,23 @@ between 11184810 * 2^-25 and 11184811 * 2^-25, nearer the second (its distance 2
 2 * 2^-25 / 3), so no tie is met; 11184811 * 2^-25 is exactly 0.3333333432674407958984375, written
 with binary32's suffix.
 c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
-final (kk:t06-final-configuration). The end is {c(0.3333333432674407958984375p24x8, 0.5p53x11)},
-settled.
+final (kk:t06-final-configuration). The end is {c(0.3333333432674407958984375p24x8, 0.5p53x11)}.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() (its K shape). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds the c-term at
+the two floats: it may denote two elements v1 and v2, and go's step, which the rule writes into that
+c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open
+on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where the c-term is final (C1); r2f's values are the
+hook's and need none.
 What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float
 (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and such a gap is a kore.k ticket
 at that hook, never a reason to compute the hook in K: at a positive denominator and a format the
@@ -39,4 +54,8 @@ the rounding to nearest at binary32 (1/3 rounded towards zero is 11184810 * 2^-2
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("0.3333333432674407958984375p24x8"), \dv{SortF{}}("0.5p53x11"))']

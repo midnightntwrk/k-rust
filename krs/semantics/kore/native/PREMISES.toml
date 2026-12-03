@@ -141,6 +141,9 @@ t423-condnf-nojunk-inj-passed-taken = ["ends"]
 # apartness step taking two valued symbols for two elements with no written apart sentence.
 t192-nojunk-one-collapse-unread = ["ends"]
 t192-nojunk-one-collapse-apart-dropped = ["ends"]
+# POSTB2: rule t192-nojunk-one-collapse's step (3) walking keys_list(Sy), whose order and evaluation
+# kk:t451-collection-member-order leaves open, instead of the text's order (keysAmong(symIds(At), Sy)).
+t192-nojunk-one-collapse-keys-list-walk = ["commute"]
 # CARRIERBOUND: rule t842-carrier-bound-nomodel answering no model where the apart count reaches the
 # bound (not exceeds it), and counting the valued patterns with no written apartness.
 t842-carrier-bound-count-reached-taken = ["ends"]
@@ -148,6 +151,10 @@ t842-carrier-bound-apart-dropped-taken = ["ends"]
 # WHOLEUNION: the whole-text no-model checks answering the first check met, not the union of every
 # check that holds (NOMODELSET; k-rust-a8's ruling of 2026-12-02 06:50).
 nomodelset-whole-first-met-taken = ["commute"]
+# FINCARRIER: an odd cycle of apart valued symbols at Bool (t405 D), and the one constructor s : S -> S
+# at Bool that no sentence applies (a model: s the identity).
+t405-bool-odd-cycle-dropped = ["ends"]
+t405-bool-self-permutation-dropped = ["ends"]
 # MODELFIRST: the ground gate's ticket read before the whole-text no-model checks (k-rust-a8's ruling
 # (a) of 2026-12-02).
 a8-modelfirst-gate-first-taken = ["ends"]
@@ -576,6 +583,9 @@ t451-values-refuses-when-one-value = ["defaults"]
 "ctorprem2-and-nomodel-dropped" = ["ml-meaning"]
 "ctorprem2-or-nomodel-dropped" = ["ml-meaning"]
 "ctorprem2-argnone-nomodel-dropped" = ["ml-meaning"]
+"ctorprem3-unread-ctor-ignored" = ["equations"]
+"ctorprem4-nojunk-lists-ctor-counted" = ["equations"]
+"ctorprem4-nojunk-omits-ctor-ignored" = ["equations"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -817,9 +827,15 @@ t537-denominator-sign-unchecked = ["hooks"]
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]
 t454-mint-signature-by-declaration = ["hooks"]
-# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
-# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
-t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): a suffix other than the numeral the sort's name
+# writes; since kdmintwidth2 t829's decided marks-width (rule t829-marks-width-no-literal), its
+# reading literal-width taken (formerly t800-marks-part-unchecked).
+t829-literal-width-taken = ["defaults"]
+# kdmintwidth2 (kore.k section 5a, L3COND): MINT.MInt's witnesses at a width its sort's name writes
+# dropped; section 11, MINTSLICE: t828's signed division at a negative operand, floor taken and unread.
+t423-held-dv-mint-wits-dropped = ["ends"]
+t828-floor-division-taken = ["hooks"]
+t828-signed-division-unread = ["hooks"]
 # MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
 # readings, by-nat and rest, taken.
 t800-by-nat-taken = ["hooks"]
@@ -839,6 +855,14 @@ t193-hook-eq-int-sentence-refused-taken = ["hooks"]
 # HOOKEQ3: the integers an Int variable is read at taken for a proof (kk:t340-hook-eq-values,
 # kk:t405-hook-attribute (D)).
 t340-hook-eq-int-samples-proof-taken = ["hooks"]
+# HOOKSUP: t31's division hooks read inside a hook's own sentence (kk:t31-int-division); a polynomial
+# sentence of INT.add, INT.sub and INT.mul decided on a grid of degree + 1 integers per variable.
+t31-hook-eq-int-division-unread = ["hooks"]
+t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
+t340-hook-eq-int-degree-bound-short = ["hooks"]
+# HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
+# (kk:t31-int-division), and a sentence false there against an integer names t31's no model.
+t31-hook-eq-int-div-zero-unread = ["hooks"]
 # KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
 # [ruling.kore], the priority restriction of equations).
 hook-eq-false-rank-blind = ["hooks"]
@@ -865,6 +889,10 @@ t35-set-void-named-t340-taken = ["hooks"]
 t35-set-overlap-defined-taken = ["hooks"]
 t35-set-void-void-fails-taken = ["hooks"]
 t34-set-values-order-taken = ["hooks"]
+# ITEINST2: KEQUAL.ite's sentences decided against the conditional (kk:t336-ite-own-hook (4),
+# kk:t30-hooks-strict, kk:t340-hook-eq-values).
+t336-ite-sentence-unchecked-taken = ["hooks"]
+t336-ite-untaken-branch-unguarded = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -1035,3 +1063,22 @@ wtbase2-nojunk-at-sort-var-dropped = ["ends"]
 wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
 njparam-nojunk-onevalue-inst-dropped = ["ends"]
+wtcount-onto-unread = ["ends"]
+forcedeq-meet-dropped = ["ml-meaning"]
+forcedeq-written-dropped = ["ml-meaning"]
+forcedeq-pigeonhole-dropped = ["ml-meaning"]
+forcedeq-nojunk-one-dropped = ["ml-meaning"]
+forcedeq-congruence-dropped = ["ml-meaning"]
+forcedeq-meet-definedness-dropped = ["ml-meaning"]
+forcedeq-consistency-dropped = ["ml-meaning"]
+# HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
+# registry's decided default converted (json2string-object-non-entry); killed by c1532.
+t834-syntax-taken = ["defaults"]
+# HOOKSUP3 (kore.k section 18): STRING.token2string at a sort hooked INT.Int read as naming the
+# integer's text, where kk:t527-token2string (4) states nothing; killed by c1262.
+t527-hooked-text-named = ["hooks"]
+# C2186 (kore.k section 12, c1Decl): r|-> at a declared signature (Range, V) : R unread (support
+# removal, retired-by-construction; c2186's ticket), at every value sort, and at every injection count.
+t207-hook-at-declared-sort-element-range-unread = ["ends"]
+t207-element-range-any-value-sort-taken = ["hooks"]
+t207-element-range-any-injection-taken = ["hooks"]

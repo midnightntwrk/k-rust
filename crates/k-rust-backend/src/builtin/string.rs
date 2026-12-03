@@ -1176,7 +1176,7 @@ mod tests {
             assert_eq!(le(&constant), BuiltinResult::NotApplicable);
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         let scope = ReadingScope::enter(ReadingMode::Default);

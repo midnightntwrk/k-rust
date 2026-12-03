@@ -1,7 +1,7 @@
 # The end the native kore.k must give the control c1582-mintwidth-t800-marks-slice (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file, from [default_end]. It is the mutant t800-marks-part-unchecked's control
+# beside it from this file, from [default_end]. It is the mutant t829-literal-width-taken's control
 # (MUTATIONS.toml), at a declaration without sort parameters (c1583 is its instance twin).
 module = "C1582-MINTWIDTH-T800-MARKS-SLICE"
 argument = '''
@@ -50,10 +50,11 @@ undetermined, naming kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3).
 The strict end. t829 parts it (literal-width {c(5)} under one-value, marks-width no list), t815
 parts it under marks-width (not-valid refuses, no-sentence gives no list), and t400 parts it under
 literal-width: open on the three. The registry decides each, and under its defaults the end is
-undetermined, the [default_end] below. kore.k answers KK-WAVE0-S2-MINT-WIDTH there today (rule
-t800-mint-marks-part), under a FLOW.toml expectation waiver. Before t829 was decided this control's
-end was that ticket; a ticket is never an end.
-What this control tells. The mutant t800-marks-part-unchecked, which reads the literal at its
+undetermined, the [default_end] below. kore.k answers it since kdmintwidth2 (rule
+t829-marks-width-no-literal, the \dv held; MInt's witnesses, rule t423-held-dv-mint-wits; uv's one
+value by function{}() with total{}(), existence basis (e)). Before t829 was decided this control's
+end was the ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is never an end.
+What this control tells. The mutant t829-literal-width-taken, which reads the literal at its
 suffix's width whatever the marks write, takes literal-width and gives {c(5)}.
 '''
 
