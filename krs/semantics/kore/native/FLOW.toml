@@ -1561,6 +1561,22 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall,
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c4592-njalone2-inner-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread sentence's inner \\exists ranges over T (rule wtfam-nojunk-touch-inside), and it is neither a covered constructor equation, apart-positive nor a no-junk sentence, so the no-junk sentence at T stays undecided; the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4593-njalone2-read-exists-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: f's read equation's premise quantifies over A with no term witness (rule wtfam-nojunk-read-witnessed: class 0), so the family of A's and B's no-junk sentences is not taken; the end nomodel stands, reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"

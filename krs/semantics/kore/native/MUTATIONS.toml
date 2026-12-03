@@ -7546,8 +7546,24 @@ id = "wtfam-nojunk-alone-family-dropped"
 misunderstanding = "Several no-junk sentences that take each other's sorts (a cycle, or a chain deeper than one) are taken to leave each other undecided at the whole-text check even where each meets the family's conditions (a free base, the strict count, covered read forms, the only no-junk sentence at its sort, every other unread sentence at its sort a covered constructor equation, apart-positive, or a member). Against rule wtfam-nojunk-alone-family (kore.k section 5, NJALONE): the members' sorts restricted together to the least fixpoint of their generators, non-empty by the free bases, give a model of the whole text from any model of the rest. The edit makes the family path false (false andBool, every variable still used). Expected killer: native/controls/c4590-njalone-cycle-family (A's and B's no-junk sentences on a cycle): kore.k answers its value end, the mutant KK-WHOLETEXT-NOJUNK-ALONE. A ticket in place of a value, never another value (support removal)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => P in wtNjFam(Fa, All)'''
-  replace = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => false andBool P in wtNjFam(Fa, All)'''
+  find = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+  replace = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => false andBool wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+
+[[mutation]]
+id = "wtfam-nojunk-touch-top-only"
+misunderstanding = "An unread sentence is taken to be at a family member's sort S only where S is among the sorts written at its top (its own connective's or binder's), so a sentence whose only part at S is an inner existential, \\implies{R}(\\top{R}(), \\exists{R}(X:S, ..)), is taken to name no element of S and to keep its denotation when S's carrier is cut to the generators' image. Against rule wtfam-nojunk-touch-inside (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its HOLE): the inner \\exists ranges over S's carrier, so the restriction drops its witness; beside \\or{S}(a), g(a) = b read and b, c apart, \\exists X:S. g(X) = c leaves the text no model. The edit tests the top sorts alone (noVarSorts(sortsHere(R)), njCollIn over them). Expected killer: native/controls/c4592-njalone2-inner-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value d."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => njAtS(Sy, S, R) orBool njCollAt(At, Sy, S, R)'''
+  replace = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => S in noVarSorts(sortsHere(R)) orBool njCollIn(At, Sy, S, sortsHere(R))'''
+
+[[mutation]]
+id = "wtfam-nojunk-read-witnessed-dropped"
+misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold at the family's restricted carriers, as 5b takes them at one sort. Against rule wtfam-nojunk-read-witnessed (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its CONDITION): the closure keeps every term's value, and 5b's one existential, the one-value sentence's, is witnessed by a term; an existential over a member's sort inside an equation's premise is not, and \\not(\\exists X:A. h(X) = e2) turns from false to true when A's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes the family whatever its read sentences' class (orBool true, every variable still used). Expected killer: native/controls/c4593-njalone2-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na) (bccfd650b2 answered it)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => P in F andThenBool wtFamReads(At, Sy, wtFamSortL(F, All), All)'''
+  replace = '''    => P in F andThenBool (wtFamReads(At, Sy, wtFamSortL(F, All), All) orBool true)'''
 
 [[mutation]]
 id = "wtbase2-nojunk-at-sort-var-dropped"
