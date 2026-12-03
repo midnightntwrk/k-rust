@@ -26,8 +26,10 @@ const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
 /// kk:t400-ctor-functional's `one-value`: every constant of these fixtures is a kompile-shaped
 /// constructor, declared `constructor{}()` and `functional{}()` with its one-value sentence (form
-/// F1) written, so its at most one element is t400's point (`constructor-term-value-count`,
-/// ruling a8 (1)) where a sibling's match or `requires` decides at it.
+/// F1) written. Where a sibling's match or `requires` decides at it, its at most one element
+/// rests on t400's point (`constructor-term-value-count`, ruling a8 (1)) and, the constant being
+/// `functional{}()`, on kk:t397's beside it, either sufficing (f67851f3d2: the pair
+/// [`END_COUNT`]); naming `one-value` alone answers there.
 const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
 /// kk:t397's `functional-axiom`, which a default-mode end records beside [`ONE_VALUE`] where the
@@ -35,10 +37,17 @@ const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
 
 /// T400-END: a final leaf is an end, its state claimed reached, which rests on the count of each
-/// constructor a step on its path wrote that its term still holds (here the constants the rule
-/// d => f(..) and the equations of f write, a function's result read whole). A default-mode run
-/// records the pair [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] there; none is a reading of the owise
-/// premise these tests are about.
+/// constructor a step on its path wrote that its term still holds (here a constant the rule
+/// d => .. writes, or the constant the rule writes as f's argument where f's value still holds
+/// it). A default-mode run records the pair [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] there; none
+/// is a reading of the owise premise these tests are about. A value of f that the rule did not
+/// write (f(a) = b, the end `b`) owes nothing: f's application has at most one value, which
+/// bounds the term its equation gives (T400-BOUND, kk:t244 (5)), so such an end reads no count.
+/// The cause is checked by contrast: where f's value still holds the constant the rule wrote as
+/// its argument (f(a) = a in
+/// [`an_owise_equation_beside_a_sibling_above_200_gives_the_siblings_value`], f(b) = b in
+/// [`a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer`]), the end owes
+/// the pair.
 const END_COUNT: [(&str, &str); 2] = [ONE_VALUE, FUNCTIONAL_AXIOM];
 
 /// The open points a run in `mode` naming nothing halts at on an end of [`END_COUNT`]: a strict
@@ -73,8 +82,8 @@ fn with_end_count(
 }
 
 /// What a scope in `mode` names so that deciding a sibling at a constant of these fixtures takes
-/// [`ONE_VALUE`]: the reading in a strict scope, nothing in a default-mode one, which takes it as
-/// the registry's default.
+/// [`ONE_VALUE`]: the reading in a strict scope (one reading of the pair suffices), nothing in a
+/// default-mode one, which takes the pair as the registry's defaults.
 fn one_value_named(mode: ReadingMode) -> NamedReadings {
     match mode {
         ReadingMode::Strict => NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
@@ -223,11 +232,13 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// `value`, records the reading by its id, and stops at no open point. (The value is defined, so
 /// no step takes a reading of kk:t03-applied-rule-blocks for it.)
 ///
-/// `counted` says whether deciding that the sibling applies rests on a constant's count
-/// ([`ONE_VALUE`]): where its `requires` holds at the constant it binds, the instance is used
-/// there, which reads the count (the instance carries `X ∈ a`, and `a` is its one element only
-/// under `one-value`), with `functional-axiom` at the `functional{}()` constant ([`END_COUNT`]'s
-/// pair). The leaves are no ends, so nothing else of the count is read.
+/// `counted` says whether the leaf records [`END_COUNT`]'s pair, which no owise point reads. It
+/// does where deciding that the sibling applies rests on a constant's count ([`ONE_VALUE`]):
+/// where its `requires` holds at the constant it binds, the instance is used there, which reads
+/// the count (the instance carries `X ∈ a`, and `a` is its one element only under `one-value`),
+/// with `functional-axiom` at the `functional{}()` constant. It does too where the leaf is an
+/// end holding a constant its rule wrote, which owes its count there (T400-END); an end that is
+/// f's value the rule did not write owes nothing (T400-BOUND).
 fn assert_takes_in_order_value(
     definition: &BackendDefinition,
     source: &str,
@@ -654,9 +665,13 @@ endmodule []"#
 /// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
 /// and evaluates g(1) by the sibling, so the condition holds and the run steps to b
 /// ([`assert_takes_in_order_value`]); at g(2) the run steps to b in both modes, taking no
-/// reading of the owise point. Its end `b`, which the rule wrote, owes its count: a strict run
-/// stops there, its state `b`, at functional-attribute-meaning (no one-value sentence speaks of
-/// `b` in this text), unlike the stop at `c` above, which is the owise point's, before the step.
+/// reading of the owise point. Its end `b`, which the rule wrote, owes its count (T400-END): a
+/// strict run stops there, its state `b`, open at the pair of [`END_COUNT`] ([`end_point`]; no
+/// one-value sentence speaks of `b` in this text), unlike the stop at `c` above, which is the
+/// owise point's, before the step. So the default-mode leaf at g(1) records that pair beside
+/// `in-order`, and it is the end's, not the definedness decision's (a decision about
+/// `\ceil(g(1))` over `Int` reads no constructor's count): a strict run naming `in-order` steps
+/// past `c` and stops at the end `b` on the pair alone.
 #[test]
 fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     let at_one = deferred_definition("1");
@@ -708,18 +723,28 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         )],
         "strict"
     );
-    assert_takes_in_order_value(&at_one, "Lblc{}()", "Lblb{}()", false);
+    assert_takes_in_order_value(&at_one, "Lblc{}()", "Lblb{}()", true);
+    assert_eq!(
+        run_from_naming(
+            &at_one,
+            "Lblc{}()",
+            ReadingMode::Strict,
+            NamedReadings::from_ids(&["kk:t214-eq-nonexec-owise#in-order"])
+                .expect("in-order is a reading krust takes")
+        )
+        .into_iter()
+        .map(|(term, point, _)| (term, point))
+        .collect::<Vec<_>>(),
+        [(printed(&at_one, "Lblb{}()"), end_point(ReadingMode::Strict))],
+        "strict naming in-order"
+    );
     for mode in MODES {
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
                 .into_iter()
                 .map(|(term, point, _)| (term, point))
                 .collect::<Vec<_>>(),
-            [(
-                printed(&at_two, "Lblb{}()"),
-                (mode == ReadingMode::Strict)
-                    .then_some(OpenPoints::from(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING))
-            )],
+            [(printed(&at_two, "Lblb{}()"), end_point(mode))],
             "{mode:?}"
         );
     }
@@ -848,15 +873,11 @@ fn an_owise_equation_where_no_nonexecutable_sibling_can_match_runs_on() {
             "{mode:?}"
         );
     }
-    // The run's end `c`, which f's owise equation gives for the rule's f(b), owes its count
-    // ([`end_point`]); the owise point is not met.
+    // The run's end `c`, which f's owise equation gives for the rule's f(b), is f's value the
+    // rule did not write and owes nothing ([`END_COUNT`], T400-BOUND); the owise point is not met.
     let definition = beside_a_nonexecutable_sibling("Lblf{}(Lblb{}())");
     for mode in MODES {
-        assert_eq!(
-            run(&definition, mode),
-            [(c.clone(), end_point(mode))],
-            "{mode:?}"
-        );
+        assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
     }
 }
 
@@ -892,25 +913,21 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
             (c.clone(), vec!["otherwise".to_owned()]),
             "{mode:?}"
         );
-        // The end `c` owes its count ([`end_point`]); the owise point is not met.
-        assert_eq!(
-            run(&definition, mode),
-            [(c.clone(), end_point(mode))],
-            "{mode:?}"
-        );
+        // The end `c` is f's value the rule did not write and owes nothing (T400-BOUND); the
+        // owise point is not met.
+        assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
     }
     assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(Lbla{}())", Some("Lblb{}()"));
     assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(VarV:SortS{})", None);
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
-    // Deciding the sibling's `requires` X = a at `a` reads `a`'s at most one element, t400's
-    // point ([`ONE_VALUE`]): a strict run naming nothing stops there first, and one naming it
-    // stops at the owise point.
+    // Deciding the sibling's `requires` X = a at `a` reads `a`'s at most one element, which
+    // either reading of the pair of [`END_COUNT`] gives at the `functional{}()` constant `a`
+    // (f67851f3d2: a constructor declared `functional{}()` asks the pair): a strict run naming
+    // nothing stops there first, open at both points ([`end_point`]'s set, STOPSET), and one
+    // naming `one-value` stops at the owise point.
     assert_eq!(
         run(&at_a, ReadingMode::Strict),
-        [(
-            printed(&at_a, "Lbld{}()"),
-            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
-        )],
+        [(printed(&at_a, "Lbld{}()"), end_point(ReadingMode::Strict))],
         "strict"
     );
     assert_eq!(
@@ -960,21 +977,20 @@ fn beside_a_negated_nonexecutable_sibling(start: &str) -> BackendDefinition {
 /// instance at X ∈ b is refuted whatever `b` counts. Negated, the sibling's `requires` at f(a) is
 /// refuted where `a` is one element, but under kk:t400-ctor-functional's `at-least-one` an
 /// element x of `a` need not equal `a` (`\equals(x, a)` states that `a` is x alone), so there the
-/// instance may apply: the refutation rests on `a`'s count. A strict run naming nothing stops at
-/// it, at d, before the step (where the refutation at f(b) above lets its strict run step and
-/// stop only at the end `c`); one naming `one-value`, and a default-mode run, refute the sibling
-/// and apply the owise equation. The default-mode end records the pair of [`END_COUNT`], `c`'s
-/// own count, which includes the `one-value` the refutation read.
+/// instance may apply: the refutation rests on `a`'s count, which either reading of the pair of
+/// [`END_COUNT`] gives at the `functional{}()` constant `a` (f67851f3d2). A strict run naming
+/// nothing stops at it, at d, before the step, open at both points (where the refutation at f(b)
+/// above lets its strict run step and end at `c`, which owes nothing); one naming `one-value`,
+/// and a default-mode run, refute the sibling and apply the owise equation. The default-mode end
+/// records the pair the refutation read; the end `c` itself, f's value the rule did not write,
+/// owes nothing (T400-BOUND).
 #[test]
 fn a_refutation_at_a_negative_position_rests_on_the_count() {
     let at_a = beside_a_negated_nonexecutable_sibling("Lblf{}(Lbla{}())");
     let c = printed(&at_a, "Lblc{}()");
     assert_eq!(
         run(&at_a, ReadingMode::Strict),
-        [(
-            printed(&at_a, "Lbld{}()"),
-            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
-        )],
+        [(printed(&at_a, "Lbld{}()"), end_point(ReadingMode::Strict))],
         "strict"
     );
     assert_eq!(
@@ -1091,7 +1107,8 @@ const OWISE: (&str, &str) = ("equation-owise-beside-priority", "priority-owise")
 /// [min(N, 200), max(N, 200)] both apply, a default-mode run takes the pick and records it, and
 /// a strict run stops there. c37's text (N = 40 beside 50): 40, `priority-attribute`, e1
 /// restricts e2 and d steps to b; c122's text (N = 300 beside 250): 200, `priority-owise`, e1
-/// restricts e2 again, and d steps to b.
+/// restricts e2 again, and d steps to b. The end `b` is f's value the rule did not write, so it
+/// owes no count (T400-BOUND): the pick is the leaf's one reading.
 #[test]
 fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_bears() {
     for (first, second, reading) in [
@@ -1102,7 +1119,7 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
         let b = printed(&definition, "Lblb{}()");
         assert_eq!(
             run_with_readings(&definition, ReadingMode::Default),
-            [(b, with_end_count(ReadingMode::Default, &[reading]), None)],
+            [(b, vec![reading], None)],
             "{first} beside {second}"
         );
         let strict = run_with_readings(&definition, ReadingMode::Strict);
@@ -1129,8 +1146,8 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
 /// one number, of no form (before a sibling of 250); a sibling below both candidates (30) comes
 /// first under either; a sibling above both (250 beside 40) comes after under either; and a
 /// sibling whose number lies between them but which does not apply at the argument (e2 at b,
-/// f(a) its subject) leaves e1 alone. Only the end's own count is read ([`END_COUNT`],
-/// [`end_point`]).
+/// f(a) its subject) leaves e1 alone. Each end is f's value the rule did not write, so it owes
+/// no count either (T400-BOUND): the leaf reads nothing and halts at no point.
 #[test]
 fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agree() {
     for (first, second_at, second, end) in [
@@ -1164,7 +1181,7 @@ fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agre
         for mode in MODES {
             assert_eq!(
                 run_with_readings(&definition, mode),
-                [(end.clone(), with_end_count(mode, &[]), end_point(mode))],
+                [(end.clone(), vec![], None)],
                 "{first} beside {second} at {second_at}, {mode:?}"
             );
         }
@@ -1205,19 +1222,15 @@ const FIFTY: &str = r#"priority{}("50")"#;
 /// verdicts may (an equation of f so read beside another, `definition::load_readings`, a coarse
 /// record): a default-mode run's leaf lists the reading, and a strict run stops at d before its
 /// first step (`open_point::unread_load_verdict_reading`). Moved: the strict run stepped to b
-/// with no reading while the load's verdicts rested on the pick unasked (ruling a8). A
-/// default-mode end records its own count beside the pick ([`END_COUNT`]).
+/// with no reading while the load's verdicts rested on the pick unasked (ruling a8). The end `b`
+/// is f's value the rule did not write and owes no count (T400-BOUND).
 #[test]
 fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as_integer() {
     let definition = two_equations(r#"priority{}("+5")"#, "Lbla{}()", FIFTY);
     let b = printed(&definition, "Lblb{}()");
     assert_eq!(
         run_with_readings(&definition, ReadingMode::Default),
-        [(
-            b.clone(),
-            with_end_count(ReadingMode::Default, &[AS_INTEGER]),
-            None
-        )]
+        [(b.clone(), vec![AS_INTEGER], None)]
     );
     let strict = run_with_readings(&definition, ReadingMode::Strict);
     assert_eq!(strict.len(), 1, "{strict:?}");
@@ -1247,7 +1260,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     );
     assert_eq!(
         run_with_readings(&apart, ReadingMode::Default),
-        [(b, with_end_count(ReadingMode::Default, &[AS_INTEGER]), None)]
+        [(b, vec![AS_INTEGER], None)]
     );
 }
 
@@ -1255,8 +1268,9 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
 /// run takes the load's record of the pick as named and steps as the default-mode run does,
 /// listing the reading, both where the equations' order at f(a) rests on it
 /// (`rule_order::equation_pair_readings`) and where only the load's verdicts do (e2 at b,
-/// `open_point::unread_load_verdict_reading`). It names nothing of the end's count
-/// ([`END_COUNT`]), so it stops at the end `b`, not at d, listing the pick.
+/// `open_point::unread_load_verdict_reading`). It ends at `b`, not at d, listing the pick: the
+/// end is f's value the rule did not write and owes no count (T400-BOUND), so the strict run
+/// does not stop there either.
 #[test]
 fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdicts() {
     let named = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#as-integer"])
@@ -1265,11 +1279,7 @@ fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdi
         let definition = two_equations(r#"priority{}("+5")"#, second_at, FIFTY);
         assert_eq!(
             run_with_readings_under(&definition, ReadingMode::Strict, named.clone()),
-            [(
-                printed(&definition, "Lblb{}()"),
-                vec![AS_INTEGER],
-                end_point(ReadingMode::Strict)
-            )],
+            [(printed(&definition, "Lblb{}()"), vec![AS_INTEGER], None)],
             "e2 at {second_at}"
         );
     }
@@ -1390,14 +1400,10 @@ fn an_owise_equation_beside_another_number_keeps_its_premise() {
         }
         assert_eq!(scope.readings(), [], "{mode:?}");
         drop(scope);
-        // The run's end `c` owes only its own count ([`END_COUNT`], [`end_point`]).
+        // The run's end `c` is f's value the rule did not write and owes no count (T400-BOUND).
         assert_eq!(
             run_with_readings(&definition, mode),
-            [(
-                printed(&definition, "Lblc{}()"),
-                with_end_count(mode, &[]),
-                end_point(mode)
-            )],
+            [(printed(&definition, "Lblc{}()"), vec![], None)],
             "{mode:?}"
         );
     }

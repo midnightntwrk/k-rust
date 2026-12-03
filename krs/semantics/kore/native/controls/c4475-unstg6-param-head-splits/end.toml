@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c4475-unstg6-param-head-splits (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it.
+module = "C4475-UNSTG6-PARAM-HEAD-SPLITS"
+argument = '''
+The text: one sort S, constants a and c of S, each stated to denote one element, a symbol p{X}(X) : S
+at one sort parameter, which is no injection and carries no attribute, and one rewrite axiom r at
+S, p{S}(a) => c. No other sentence is written. The start is c.
+The fact. Whether r applies at c rests on whether c's element is p{S}(a)'s (kk:t02-step-successors
+[ruling.kore] (1) and (2)). No sentence relates c to p{S}(a): p{S} is a symbol of the text like any
+other, the instance of p at S, and nothing states it apart from c or equal to it. So the theory does
+not decide the fact: with S = {0} and every symbol 0, every sentence holds and c is p{S}(a)'s
+element; with S = {0, 1}, a = {0}, c = {1} and p{S}(x) = {0} at every x, every sentence holds too and
+c is not. That is kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, and t423 (5) gives the end as
+one conditioned list.
+The end. Where c's element is not p{S}(a)'s, no rule applies and c is final. Where it is, r steps it
+to c's element, the same element, and again: no state is final, and that branch adds no final (as
+native/controls/c445-inj-ctor-cycle's taken branch). So the end is c cut by r's left side, W1 of
+../SCHEMA.md 2.3, one final that denotes c's element in the second model and nothing in the first.
+kk:t400-ctor-functional does not part it: under at-least-one c and p{S}(a) may denote several
+elements; every element of c that is in p{S}(a) has a successor by r, so it is no final, and every
+element of c outside p{S}(a) is a start element no rule applies to, so it is final; every successor
+is an element of c, so the finals are exactly c's elements outside p{S}(a), what the pattern denotes,
+under one-value and at-least-one alike. No symbol carries functional{}(), so kk:t397's point does
+not arise. The end is strict.
+What this control shows (UNSTG6, k-rust-a8's ruling of 2026-12-02: a split on \ceil(\and(X, Y))
+covers any head at sort arguments). The left side's head is at a sort argument and is no injection.
+Before UNSTG6 kore.k split on a left side headed at no sort argument or by an injection at two
+(rule [t423-condnf-inj-head], UNSTG4), and answered the missing fact's ticket
+unsupported("KK-WAVE0-L3-UNSTATED") here; since UNSTG6 the rule takes any head at sort arguments,
+and the run splits on whether c meets p{S}(a). It is the killer the mutation unstg4-inj-head-unsplit
+names for a head other than an injection; removed, the ticket, which is no kill (OVERASK).
+'''
+
+[[end]]
+finals = [
+  '''\and{SortS{}}(Lblc{}(), \not{SortS{}}(Lblp{SortS{}}(Lbla{}())))''',
+]
