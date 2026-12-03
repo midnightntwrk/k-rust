@@ -5,20 +5,22 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text (a bare :N is a line of c4546-wholeinj-point-rest-implies-value.kore): one sort S; constants a,
 #   b, c, d (:5-8) and f a function symbol (:9), no constructor carrying an attribute, no overload axiom
-#   and no no-junk sentence. One-value sentences of a, b, c and d (:10-13); b and c written apart (:14);
-#   e, the equation axiom f(X0) = c where X0 is a, in kompile's form (:16); q, the mirrored bare equality
-#   \equals(c, f(a)) (:18), no equation axiom (kk:t12-eq-priority-owise [ruling.kore], 2nd bullet); one
-#   rewrite axiom r, d => c (:20). The start is d. This is c4545-wholeinj-point-unreached-nomodel's text
-#   with e's value c in place of b.
+#   and no no-junk sentence. One-value sentences of a, b, c and d (:10-13); b and c written apart (:14),
+#   and c and d (:15); e, the equation axiom f(X0) = c where X0 is a, in kompile's form (:17); q, the
+#   mirrored bare equality \equals(c, f(a)) (:19), no equation axiom (kk:t12-eq-priority-owise
+#   [ruling.kore], 2nd bullet); one rewrite axiom r, d => c (:21). The start is d. This is
+#   c4545-wholeinj-point-unreached-nomodel's text with e's value c in place of b, and c written apart
+#   from d, so that c is no d and r does not apply at c.
 #   Every written axiom is a sentence of the theory and holds at every valuation (k-rust-a8's ruling of
 #   2026-12-03 and ruling 2 of 2026-12-04), reached or not.
 #   q follows from the other sentences: a has one element (:10), e's premise holds at X0 = that element,
 #   so f(a) is c's set in every model of e (introduction-to-matching-logic.tex:880-885), which is what q
 #   states. An implied sentence removes no model, so the text has a model exactly where the text without q
-#   has one, and that one has a model: the four constants' elements, pairwise distinct (so b and c are
-#   apart), f at a's element c's element and at every other element any element; the one-value sentences,
+#   has one, and that one has a model: the four constants' elements, pairwise distinct (so b and c, and c and d,
+#   are apart), f at a's element c's element and at every other element any element; the one-value sentences,
 #   the apartness and e hold there, and r constrains \next alone (kk:t02-step-successors [ruling.kore]).
-#   The end. d steps to c by r, and c has no successor (no rule's left side is c): the end is {Lblc{}()}.
+#   The end. d steps to c by r, and c has no successor: r's left side is d, and c is written apart from d
+#   (:15), so r does not apply at c. The end is {Lblc{}()}.
 #   No open point bears: the apartness and the one-value sentences are written, not read of attributes
 #   (kk:t493-injective-attribute-alone and kk:t397-functional-attribute-alone are not reached).
 #   What this control holds. The point check (kore.k section 5, wiePtNoModel and wiePtOpen) reads q at
