@@ -491,12 +491,18 @@ reason = "a, b and c each denote an element and are pairwise apart, and the unre
 # (krust 48414cea98 krun, answer.ts --expect: equal), so its expectation waiver (reaches
 # KK-WAVE0-S2-NONGROUND) no longer held and is removed; ng-split-gate-dropped-taken's mutation waiver
 # loses its while_waived and stands as a survivor's.
+# EXIT1 (2026-12-04): c4790 writes c4281's class (ii) bound at D beside c2093's text and free start,
+# a no model no whole-text check reads, so section 4b's split gate is reached and keeps the ticket.
+# Its expectation waiver has an accurate reaches, so c4790 carries the kill of
+# ng-split-gate-dropped-taken by itself (kink's rule of 2026-12-04, WTFAMKILL) and that mutation
+# waiver is removed (measured: MUTATIONS.toml).
 [[waiver]]
-check = "mutation"
-mutation = "ng-split-gate-dropped-taken"
-cites = "kk:t192-sort-no-constructor"
+check = "expectation"
+program = "native/controls/c4790-exit1-ng-class-ii-bound-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-S2-NONGROUND"
-reason = "survivor, needs killer (WTFAMKILL): c3982 reaches its end nomodel since rule t192-nojunk-apart-term (one of the whole-text checks, wholeNoModel, read from written sentences alone) decides it before any step, under this mutant too (its edit is inside section 4b's split, which that run no longer reaches), so c3982 no longer tells it apart. Before, it depended on c3982's waived expectation: taken, section 4b splits with no gate on the unread sentences and c3982 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3982's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the gate keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, r1's verdict at check(Y, z) varies by valuation, and section 4b's split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-S2-NONGROUND"
 
 [[waiver]]
 check = "expectation"
@@ -1266,6 +1272,10 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # (unsupported hook, krust-float-arbitrary-format-arithmetic): no answer, so no ticket to waive, and a
 # baseline run with an unsupported hook is not comparable (kink-flow README, unsupported-hook), never
 # does-not-hold. They hold at a krust pin of 7c1849b94d or later, which carries FLOATFORMAT (0f5d7ba40e).
+# EXIT1 (2026-12-04) measured c4090, c4092 and c4093 equal to their ends with krust 7c1849b94d's krun
+# of the 48414cea98 kcompile of kore.k at d39d2ec308 (answer.ts --expect; empty stderr), where 48414cea98's
+# krun halts at depth 29 on FLOAT.div (p20x6, p11x5) or FLOAT.mul (p53x12) with exit 1: the halt is
+# that krust's, not kore.k's (FLOAT at every format, 2291d6c5b5, is in 7c1849b94d and not in 48414cea98).
 
 # FLOATROUND (k-rust-a8's ruling of 2026-12-02): a computed irrational result of logFloat, expFloat,
 # sinFloat, cosFloat, atanFloat and atan2Float is the nearest datum (decided nearest-even at t824, t725
