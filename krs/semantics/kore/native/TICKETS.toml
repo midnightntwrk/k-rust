@@ -1135,6 +1135,13 @@ function = "ticketWtHookUnread"
 prose = "An equation axiom or an equality of a symbol that carries a hook no reader of section 9 reads (INT's partial hooks, the collection hooks but the concatenations, STRING, FLOAT, BYTES and the rest): the hook gives the values (kk:t405-hook-attribute (A)), and where the hook states none the sentence stating one leaves no model too (k-rust-a8's ruling on c3950, kk:t31-int-division), so the sentence's one effect is a no model where false, and the run's value end is this ticket (rule a8-wholetext-hook-unread). An application of the symbol answers KK-WAVE0-S2-HOOK-EQ as before."
 
 [[ticket]]
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+family = "KK-WHOLETEXT"
+construct = "a written no-confusion sentence beside written equalities that kore.k does not decide at the whole text"
+function = "ticketWtInjEq"
+prose = "WHOLEINJ (k-rust-a8's ruling 2 of 2026-12-04, a whole-text check). A symbol Q has a written no-confusion sentence (its injectivity in factOf's one-way form, or a written apart sentence naming Q: ctorConfWritten), and the text's written equalities (kore.k section 5, wieVerdicts: bare \\equals, or under a premise, no claim, no function symbol's own sentence) equate Q-terms in a way the check does not decide: a pair of terms of one injective head, or of two heads written apart, joined by one term whose element rests on no written one-value sentence (the t397 point where functional{}() alone gives it), or of one injective head whose arguments are neither one term nor written apart (the injectivity forces them to share an element, native/controls/c4542-wholeinj-ctor-eqs-injective-unapplied-undecided), or joined by right sides neither one term nor written apart; or a written equality not of the decided form (a premise, a variable, a \\dv, an injection or a function symbol in a side) a side of which applies Q (c4511's overload axiom, native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel). Every written axiom holds at every valuation, reached or not, so such sentences may leave the text no model; the run's value end is this ticket (rule a8-wholetext-ticket), never the value. Where some pair conflicts with an element written (t836 (g), (f)), the check answers nomodel instead (native/controls/c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel); where every pair is separated, nothing (native/controls/c4541-wholeinj-ctor-eqs-injective-unapplied-consistent)."
+
+[[ticket]]
 ticket = "KK-WHOLETEXT-NOJUNK-BASE"
 family = "KK-WHOLETEXT"
 construct = "an unread no-junk sentence with no base"
