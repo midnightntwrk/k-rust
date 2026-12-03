@@ -8988,6 +8988,8 @@ mod tests {
                     outcome: ReadingOutcomeOutput::Undefined,
                     head: Some("Lbl'Unds'divInt'Unds'".into()),
                     operand: k_rust::kore::parser::parse_pattern(r"\top{SortBool{}}()").unwrap(),
+                    written: None,
+                    open_atom: None,
                     rewrite_rule_id: rule.map(str::to_owned),
                     rewrite_rule_label: rule.map(|rule| format!("COUNTER.{rule}")),
                     rewrite_rule_origin: None,

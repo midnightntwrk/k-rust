@@ -1157,7 +1157,11 @@ export type ObservedIn = 'load' | 'run'
  * run (so the strict application is), 'undecided' when k-rust kept its definedness as an open
  * condition. `head`: the KORE symbol at the root of `operand`, absent for a variable, a domain
  * value, a collection, an injection or a conjunction. `operand`: one instance, an example that is
- * no part of the entry's identity. `rewriteRule*`: the rewrite rule whose work used the
+ * no part of the entry's identity. `written`: the operand as the application wrote it, where it
+ * differs from `operand` (the right operand of `andBool`, `orBool` or `impliesBool` before its
+ * simplification). `openAtom`: the subject of the first definedness atom left open that made the
+ * reading 'undecided'. Both are examples as `operand` is, absent where the site has none.
+ * `rewriteRule*`: the rewrite rule whose work used the
  * definedness (a memo's reuse included), absent for work outside every rule's scope. `observedIn`: whether the
  * definition's load or this run noted it.
  */
@@ -1166,6 +1170,8 @@ export interface ShortCircuitReading {
   outcome: 'undefined' | 'undecided'
   head?: string
   operand: Kore
+  written?: Kore
+  openAtom?: Kore
   rewriteRuleId?: string
   rewriteRuleLabel?: string
   rewriteRuleOrigin?: RuleOrigin

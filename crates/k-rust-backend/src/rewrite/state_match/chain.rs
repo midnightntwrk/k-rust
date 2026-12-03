@@ -63,6 +63,14 @@
 //! its path's states before the last, whose count is asked as far as the last state's path
 //! still owes it (`step::carry_owed_count`).
 //!
+//! On existence: a step matched at a state needs the state shown to exist, as a reach of the
+//! state matcher does. Existence is a fact of the state, no part's, so it too is asked in the
+//! run's reading mode, apart from the parts' strict scope (`StateFacts::defined`). A default
+//! run's existence takes a decided parameter's reading the walk rests on (`hook-carries` of
+//! hook-at-declared-sort at a set whose elements' value rests on it,
+//! kk:t207-hook-result-sort), the step's hit keeps it, and a completion lists it beside its
+//! count's; a strict run's takes none, and the step is undecided (`not-ceil-free`).
+//!
 //! The first clean completion (parent module documentation, "clean"; on the prefix through the
 //! last step's state) with no term-level `\and` in any step state, in processing order, ends the
 //! matching, and is the witness. Among completions at one state the least step states in depth
@@ -95,8 +103,8 @@
 //! adds is a count: the partial cap.
 
 use std::{
-    cell::Cell,
-    collections::{BTreeMap, btree_map::Entry},
+    cell::{Cell, RefCell},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     fmt,
     rc::Rc,
 };
@@ -282,6 +290,8 @@ pub struct Payload(Option<Rc<HitNode>>);
 #[derive(Debug, Eq, PartialEq)]
 struct HitNode {
     hit: StepHit,
+    /// The readings showing the step's state to exist took ([`StateFacts::defined`]).
+    readings: Vec<ParameterReading>,
     previous: Payload,
 }
 
@@ -298,11 +308,23 @@ impl Payload {
         steps
     }
 
-    fn then(&self, hit: StepHit) -> Self {
+    fn then(&self, hit: StepHit, readings: Vec<ParameterReading>) -> Self {
         Self(Some(Rc::new(HitNode {
             hit,
+            readings,
             previous: self.clone(),
         })))
+    }
+
+    /// The readings showing the matched steps' states to exist took, sorted, each once.
+    fn readings(&self) -> Vec<ParameterReading> {
+        let mut readings = BTreeSet::new();
+        let mut node = self.0.as_deref();
+        while let Some(current) = node {
+            readings.extend(current.readings.iter().copied());
+            node = current.previous.0.as_deref();
+        }
+        readings.into_iter().collect()
     }
 
     /// The depths of the steps matched, in step order.
@@ -530,27 +552,39 @@ type UndecidedEvent = (ChainPart, UndecidedMatchReason, Vec<(Variable, Term)>);
 struct StateFacts<'s> {
     pattern: &'s Pattern,
     decided: bool,
-    defined: Cell<Option<bool>>,
+    /// The run's reading mode, in which the state's existence is asked.
+    reading_mode: ReadingMode,
+    defined: RefCell<Option<(bool, Vec<ParameterReading>)>>,
     conjunction: Cell<Option<bool>>,
 }
 
 impl<'s> StateFacts<'s> {
-    fn new(pattern: &'s Pattern) -> Self {
+    fn new(pattern: &'s Pattern, reading_mode: ReadingMode) -> Self {
         Self {
             pattern,
             decided: pattern.constraints.is_empty()
                 && pattern.term.attributes().variables.is_empty(),
-            defined: Cell::new(None),
+            reading_mode,
+            defined: RefCell::new(None),
             conjunction: Cell::new(None),
         }
     }
 
-    fn defined(&self, definition: &BackendDefinition) -> bool {
-        if let Some(defined) = self.defined.get() {
-            return defined;
+    /// Whether the state is shown to exist, and the readings that took. Existence is a fact of
+    /// the state, not of the part that matched it: the state matcher asks it in the run's
+    /// reading mode (`BackendDefinition::ground_defined_in_scope`), and so does this, apart from
+    /// the parts' strict scope (module documentation, on existence). A default run takes a
+    /// decided parameter's reading the walk rests on (a set whose elements' value rests on
+    /// `hook-carries` of hook-at-declared-sort, kk:t207-hook-result-sort) and the step's hit
+    /// keeps it; a strict run takes none and the state is not shown to exist.
+    fn defined(&self, definition: &BackendDefinition) -> (bool, Vec<ParameterReading>) {
+        if let Some(defined) = self.defined.borrow().as_ref() {
+            return defined.clone();
         }
-        let defined = definition.ground_defined(&self.pattern.term);
-        self.defined.set(Some(defined));
+        let defined = crate::open_point::read_apart(self.reading_mode, || {
+            definition.ground_defined_in_scope(&self.pattern.term)
+        });
+        *self.defined.borrow_mut() = Some(defined.clone());
         defined
     }
 
@@ -778,7 +812,8 @@ impl<'a> ChainMatcher<'a> {
     }
 
     /// Record the completions at one state (module documentation, the witness order), which
-    /// took `readings` counting the state; returns the state's mark.
+    /// took `readings` counting the state; returns the state's mark. The best completion also
+    /// carries the readings its step states' existence took (`StateFacts::defined`).
     fn record_completions(
         &mut self,
         completions: Vec<Completed>,
@@ -790,6 +825,13 @@ impl<'a> ChainMatcher<'a> {
         let Some(best) = best(completions) else {
             return MatchMark::Other;
         };
+        // The completion rests on each step state's existence beside the count.
+        let readings: Vec<ParameterReading> = readings
+            .into_iter()
+            .chain(best.payload.readings())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         if clean {
             self.keep_clean(best.completion(diagnostics, &readings));
         } else {
@@ -799,7 +841,7 @@ impl<'a> ChainMatcher<'a> {
             }
         }
         // The parts' matching withholds (`Self::observe`): the completion's readings are its
-        // count's alone.
+        // count's and its step states' existence's.
         MatchMark::Reach {
             term_conjunction: best.term_conjunction,
             readings,
@@ -845,7 +887,7 @@ impl<'a> ChainMatcher<'a> {
         depth: u64,
         state: &Pattern,
     ) -> Outcome {
-        let facts = StateFacts::new(state);
+        let facts = StateFacts::new(state, self.reading_mode);
         let mut outcome = Outcome::default();
         let mut levels = vec![BTreeMap::<PartialKey, Candidate>::new(); self.steps.len()];
         levels[0].insert(
@@ -890,7 +932,7 @@ impl<'a> ChainMatcher<'a> {
             let step = &self.steps[next];
             for (key, candidate) in std::mem::take(&mut levels[next]) {
                 outcome.evaluations += 1;
-                let (found, undecided) = self.step_ways(definition, step, &key, &facts);
+                let (found, undecided, readings) = self.step_ways(definition, step, &key, &facts);
                 if let Some(reason) = undecided {
                     outcome
                         .undecided
@@ -898,11 +940,14 @@ impl<'a> ChainMatcher<'a> {
                 }
                 for (values, bindings) in found {
                     let term_conjunction = key.term_conjunction || facts.conjunction();
-                    let payload = candidate.advance.then(StepHit {
-                        depth,
-                        pattern: state.clone(),
-                        bindings,
-                    });
+                    let payload = candidate.advance.then(
+                        StepHit {
+                            depth,
+                            pattern: state.clone(),
+                            bindings,
+                        },
+                        readings.clone(),
+                    );
                     if next + 1 == self.steps.len() {
                         outcome.completions.push(Completed {
                             key: key.clone(),
@@ -941,7 +986,8 @@ impl<'a> ChainMatcher<'a> {
     }
 
     /// The ways `step`, instantiated by `key`, matches the state, keyed by the values of its
-    /// carried exports, and why the match is undecided, if it is.
+    /// carried exports, why the match is undecided, if it is, and the readings showing the state
+    /// to exist took where a way was found ([`StateFacts::defined`]).
     fn step_ways(
         &self,
         definition: &BackendDefinition,
@@ -951,22 +997,36 @@ impl<'a> ChainMatcher<'a> {
     ) -> (
         BTreeMap<Vec<Term>, Substitution>,
         Option<UndecidedMatchReason>,
+        Vec<ParameterReading>,
     ) {
         if !facts.decided {
-            return (BTreeMap::new(), Some(UndecidedMatchReason::UndecidedState));
+            return (
+                BTreeMap::new(),
+                Some(UndecidedMatchReason::UndecidedState),
+                Vec::new(),
+            );
         }
         let target = instantiate(&step.target, &step.imports, &key.bindings);
         let ways = self
             .reader
             .ways(definition, &target, facts.pattern, &step.carried);
-        if !ways.found.is_empty() && !facts.defined(definition) {
-            return (BTreeMap::new(), Some(UndecidedMatchReason::NotCeilFree));
+        let mut readings = Vec::new();
+        if !ways.found.is_empty() {
+            let (defined, taken) = facts.defined(definition);
+            if !defined {
+                return (
+                    BTreeMap::new(),
+                    Some(UndecidedMatchReason::NotCeilFree),
+                    Vec::new(),
+                );
+            }
+            readings = taken;
         }
         let reason = ways.incomplete.map(|incomplete| match incomplete {
             Incomplete::Undecided => UndecidedMatchReason::UndecidedMatch,
             Incomplete::Bounded => UndecidedMatchReason::PlacementBound,
         });
-        (ways.found, reason)
+        (ways.found, reason, readings)
     }
 
     /// The verdict of `unless`, instantiated by `key`, on the state.
@@ -1052,7 +1112,7 @@ fn instantiate(target: &Pattern, imports: &[Variable], bindings: &[(Variable, Te
         .collect();
     #[expect(
         clippy::disallowed_methods,
-        reason = "each import is bound to a value of a state shown to exist (`ground_defined`), which denotes one element as the variable does, so the instance keeps the condition's definedness"
+        reason = "each import is bound to a value of a state shown to exist (`StateFacts::defined`), which denotes one element as the variable does, so the instance keeps the condition's definedness"
     )]
     let constraints = crate::rewrite::substitute_predicates(&target.constraints, &substitution);
     Pattern {

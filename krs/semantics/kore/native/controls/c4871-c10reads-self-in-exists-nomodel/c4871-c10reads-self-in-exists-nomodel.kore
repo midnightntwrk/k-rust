@@ -1,0 +1,31 @@
+[]
+module C4871-C10READS-SELF-IN-EXISTS-NOMODEL
+  sort SortS{} []
+  // c4660's text with f's second premise's exists written in the one-point shape at X itself:
+  // \exists X. \and(X \in X, h(X) = e2), whose conjunct X \in X holds at every X (no witness)
+  sort SortT{} []
+  sort SortE{} []
+  symbol Lbla{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble1{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble2{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}(SortT{}) : SortE{} [function{}()]
+  symbol Lblf{}() : SortE{} [function{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble1{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble2{}())) [functional{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(Lble1{}(), Lble2{}())) [constructor{}()]
+  // h(X0) = e1 where X0 \in a()
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortT{}, R}(X0:SortT{}, Lbla{}()), \top{R}())), \equals{SortE{}, R}(Lblh{}(X0:SortT{}), \and{SortE{}}(Lble1{}(), \top{SortE{}}()))) []
+  // f() = e1
+  axiom{R} \implies{R}(\top{R}(), \equals{SortE{}, R}(Lblf{}(), \and{SortE{}}(Lble1{}(), \top{SortE{}}()))) []
+  // f() = e2 where no element X of T has h(X) = e2, its exists in the one-point shape at X itself
+  axiom{R} \implies{R}(\not{R}(\exists{R}(X:SortT{}, \and{R}(\in{SortT{}, R}(X:SortT{}, X:SortT{}), \equals{SortE{}, R}(Lblh{}(X:SortT{}), Lble2{}())))), \equals{SortE{}, R}(Lblf{}(), \and{SortE{}}(Lble2{}(), \top{SortE{}}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortT{}}(Lbla{}(), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
