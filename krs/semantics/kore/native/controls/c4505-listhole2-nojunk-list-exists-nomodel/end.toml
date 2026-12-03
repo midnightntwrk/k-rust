@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c4505-listhole2-nojunk-list-exists-nomodel (README.md,
+# "Controls"; LISTHOLE2, k-rust-a8's ruling of 2026-12-03 on LISTHOLE's open item (2)): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file. A no-junk sentence
+# at KItem beside an unread sentence that asks some List to have a value of q that the read equations
+# give no list over a's image.
+module = "C4505-LISTHOLE2-NOJUNK-LIST-EXISTS-NOMODEL"
+argument = '''
+The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
+sort List hooked LIST.List whose unit, element (at KItem) and concatenation are the hooked symbols
+unit, el and cat as kompile writes a List's (function{}(), functional{}(), total{}(), the hooks
+LIST.unit, LIST.element, LIST.concat); a plain sort T with constants b and c, carrying no attribute,
+each with its one-value axiom; the apart axiom \not(\and(b(), c())); q : List -> T with function{}() and
+no hook, and its two equation axioms in kompile's form, \implies{R}(\and{R}(\top{R}(), \and{R}(\in{List,
+R}(X0, unit()), \top{R}())), \equals{T, R}(q(X0), \and{T}(b(), \top{T}()))) and the same at cat(el(a()),
+Y) with Y a variable of List, also b, neither with a priority attribute; the sentence
+axiom{R} \exists{R}(X:List, \equals{T, R}(q(X), c())); the no-junk sentence axiom{} \or{KItem}(a(),
+\bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and d, go => d. The start is go.
+The theory has no model. As at c4503, KItem's carrier is {e} (the no-junk sentence and a's one-value
+axiom), and List's elements are the sequences e^n with unit the empty one and cat their concatenation
+(kk:t34-collection-values [ruling.kore] (2), (3), settled). Each sequence is the empty one or e followed
+by a sequence, el(a()) being [e]; so at every element of List one of q's two equations applies (a free
+variable of an axiom is read at every element, introduction-to-matching-logic.tex:960-964) and states q
+there to be b's set. The existential sentence holds only where at some element X of List q(X) is c's set
+(tex:880-885), so at that X q is both b's set and c's set, which the apart axiom and the one-value axioms
+make two different sets: written facts that demand, at one application, a subset no subset is
+(kk:t836-written-facts-no-denotation, its (e): a written sentence that is no equation axiom by
+kk:t12-eq-priority-owise [ruling.kore]'s classification states, beside an equation axiom that applies,
+the same application to be another set, which the text makes apart). No constructor{}() or functional{}()
+attribute is read. The end is nomodel {t34, t836}.
+Without the no-junk sentence the text has a model (KItem = {e, x}, q at every sequence whose first item
+is x is c, at every other b; the existential's witness [x]), and the run's end is d. So the no-junk
+sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a
+value end d here is a wrong end.
+Why it is a LISTHOLE2 control. The existential sentence is one no reader of kore.k takes; it names no
+element of KItem and applies no hooked symbol, so neither the hook-sentence forms nor the test of other
+unread sentences at KItem meet it. Restricting KItem to a's image restricts List to the sequences over
+it (rule [listhole-nojunk-coll-closed]), and a witness of the existential outside them is exactly what
+the restriction drops.
+'''
+
+[[end]]
+nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]

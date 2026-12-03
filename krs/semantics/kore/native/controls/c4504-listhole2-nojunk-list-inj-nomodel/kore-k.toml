@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4504-listhole2-nojunk-list-inj-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
+#   sort List hooked LIST.List whose unit, element (at KItem) and concatenation are the hooked symbols
+#   unit, el and cat as kompile writes a List's (function{}(), functional{}(), total{}(), the hooks
+#   LIST.unit, LIST.element, LIST.concat); a plain sort E with constants e1 and e2 and a plain sort T with
+#   constants b and c, none carrying an attribute, each with its one-value axiom; the apart axiom
+#   \not(\and(b(), c())); g : List -> E and p : List -> T with function{}() and no hook; inj{From, To}
+#   declared with sortInjection{}() and no subsort attribute written, so no pair (E, List) is written;
+#   the equality \equals{E, R}(g(inj{E, List}(Y)), Y); p's two equation axioms in kompile's form,
+#   \implies{R}(\and{R}(\top{R}(), \and{R}(\in{List, R}(X0, cat(inj{E, List}(e1()), inj{E, List}(e2()))),
+#   \top{R}())), \equals{T, R}(p(X0), \and{T}(b(), \top{T}()))) and the same with the two injections swapped
+#   and c(), neither with a priority attribute (equation axioms of p by kk:t12-eq-priority-owise
+#   [ruling.kore]'s classification, of one number); the no-junk sentence axiom{} \or{KItem}(a(),
+#   \bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and d, go => d. The start is go.
+#   The theory has no model. A disjunction denotes the union of what its disjuncts denote, and an axiom
+#   holds in a model only where it denotes the whole carrier, so every element of KItem is a's; a's
+#   one-value axiom makes a one element e, so KItem's carrier is {e}. List is hooked LIST.List with its
+#   unit, element and concatenation named, so its elements are the finite sequences of elements of KItem
+#   and cat their concatenation (kk:t34-collection-values [ruling.kore] (2), (3), settled): here the
+#   sequences e^n. A symbol is interpreted as a function into subsets of its result sort's carrier, and a
+#   symbol applied to the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715). The
+#   equality holds at Y = e1's element only where g(inj{E, List}(e1)) is e1's set, which is non-empty, so
+#   inj{E, List}(e1) is a non-empty set of sequences e^n; so is inj{E, List}(e2). cat applied to two sets is
+#   the union of its values at their elements, and over a one-element KItem sequences commute, so
+#   cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) denote one non-empty set. At an element X0 of it both of
+#   p's equations apply and state p there to be b's set and c's set, which the apart axiom and the one-value
+#   axioms make two different sets: written facts that demand, at one application, a subset no subset is
+#   (kk:t836-written-facts-no-denotation, its (a), a tie of apart values). No constructor{}() or
+#   functional{}() attribute is read, and no subsort pair is needed: inj{E, List} is a symbol of the text,
+#   whatever kk:t399-inj-coherence-convention's conventions add, which are sentences only and cannot give a
+#   model to sentences that have none. The end is nomodel {t34, t836}.
+#   Without the no-junk sentence the text has a model (KItem = {e, x, y}, inj{E, List}(e1) = {[x]},
+#   inj{E, List}(e2) = {[y]}, g([x]) = e1, g([y]) = e2, p([x, y]) = b, p([y, x]) = c), and the run's end is d.
+#   So the no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling
+#   on HOOKSUP2): a value end d here is a wrong end.
+#   Why it is a LISTHOLE2 control. Rule [listhole-nojunk-coll-closed] asks every symbol whose declared result
+#   is a collection sort over KItem to be that collection's own unit, element or concatenation; inj's
+#   declared result is the parameter To, so it passes it over, and no sort lies below List in the written
+#   subsort relation. inj{E, List} applied in a read sentence builds List's elements all the same, and they
+#   need not be sequences over a's image. Every sentence here is read and of a covered form, and none
+#   applies a hooked symbol at its root; g's equality and p's equations name no element of KItem.
+
+[inputs]
+DEF = { "$file" = "c4504-listhole2-nojunk-list-inj-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4504-LISTHOLE2-NOJUNK-LIST-INJ-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
