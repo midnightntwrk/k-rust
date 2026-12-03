@@ -758,9 +758,11 @@ mod kink_tier {
         }
     }
 
-    /// VI-06 deliverable 6: since k-rust `4d80cea6`, `symwrap.k`'s `wrap` compiles as
-    /// `anywhere, function, value-production` (self-reference withholds `functional`), so its runs
-    /// stop before a relation is asked. `symwraptotal.k` keeps the non-injective head with a
+    /// VI-06 deliverable 6: from k-rust `4d80cea6` to VPROD-B (`8e5969adb0`) `symwrap.k`'s `wrap`
+    /// compiled as `anywhere, function, value-production`, so its runs stopped before a relation
+    /// was asked; since VPROD-B it compiles `anywhere, functional` with its functional axiom (a
+    /// constructor production heading an anywhere rule) and its runs complete (symbolic.rs,
+    /// `non_free_injective_symbol_does_not_prove_a_clash`). `symwraptotal.k` keeps the non-injective head with a
     /// functional claim (`[function, total]`; compiled `anywhere, function, functional, total`
     /// with the functional axiom). Over it, `wrap(s(X))` against `wrap(z)` (equal at `X = z`) and
     /// `wrap(s(z))` against `wrap(z)` (equal) are never Unequal and their equation is never Unsat,

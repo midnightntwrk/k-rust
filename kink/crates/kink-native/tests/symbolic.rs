@@ -1612,14 +1612,17 @@ fn profile_table_rows() {
             // Re-pin R0a (findings E-14, E-15; k-rust KINK-10): at 501f18b9 both profiles stop
             // at one BackendLimit leaf (UndefinedInitialInstances); at 927b9ce6 no-Z3 had one
             // and Z3 two SolverUnknown leaves. Still Unknown.
+            // Re-pin VPROD-B (8e5969adb0): `wrap` compiles functional, so its definedness is no
+            // longer open: both profiles end at one Terminal path, and the plan is Unknown for the
+            // address equality alone, which `wrap`'s non-freeness leaves to the solver.
             id: "symwrap-WL-after",
             fixture: Fixture::Wrap,
             program: wrap_program,
             plan: wl_after,
             budget: BUDGET,
-            stops: (&[BackendLimit], &[BackendLimit]),
-            structural: same((Unknown, Some(BackendLimit))),
-            decided: same((Unknown, Some(BackendLimit))),
+            stops: (&[Terminal], &[Terminal]),
+            structural: same((Unknown, Some(SolverUnknown))),
+            decided: same((Unknown, Some(SolverUnknown))),
         },
         // Z3 (SYM-3B-02): narrowing gives two `Stuck` leaves on the ground `halt` whose
         // predicates (`X = z`, `X = s(_)`) are over `Nat`, which Z3 abstracts, so no exact `Sat`
@@ -1753,7 +1756,7 @@ fn decided_by_both(run: &mut Run, plan: &PatternPlan, paths: &[PathInput]) -> [E
 /// and assumptions included (in the no-Z3 build the build's solver is `NoSolver` itself).
 #[test]
 fn z3_agrees_with_unifier_on_constructor_fragment() {
-    use PathStop::{BackendLimit, DepthLimit};
+    use PathStop::{BackendLimit, DepthLimit, SolverUnknown};
     use PatternOutcome::{Match, NoMatch, Unknown};
     let depth = ExecutionBudget {
         max_depth: Some(1),
@@ -1892,13 +1895,15 @@ fn z3_agrees_with_unifier_on_constructor_fragment() {
         // README 13.4: a non-free injective symbol is undecided in both builds.
         // Re-pin R0a (findings E-14, E-15): the stop is BackendLimit in both profiles at
         // 501f18b9 (SolverUnknown at 927b9ce6), still Unknown.
+        // Re-pin VPROD-B (8e5969adb0): `wrap` compiles functional, so the run completes and the
+        // stop is the undecided address equality (SolverUnknown) in both builds, still Unknown.
         (
             "symwrap-WL-after",
             Fixture::Wrap,
             wrap_program(),
             wl_after,
             BUDGET,
-            (Unknown, Some(BackendLimit)),
+            (Unknown, Some(SolverUnknown)),
             vec![],
         ),
     ];
@@ -2753,20 +2758,26 @@ mod kink_tier {
         let [path] = paths.as_slice() else {
             panic!("one symbolic path: {paths:?}")
         };
+        // Re-pin VPROD-B (8e5969adb0, ticket krust-frontend-value-production-follows-t491): `wrap`
+        // is a constructor production heading an anywhere rule, so it now compiles `functional`
+        // with its functional axiom: `wrap(n)` denotes one Address for every `n`, as a production
+        // without `function` does. `\ceil(wrap(s(X)))` is then no open definedness: the leaf no
+        // longer carries `UndefinedInitialInstances`, and in both profiles the run ends at one
+        // complete terminal path through both events. Whether its write and load addresses are
+        // equal (`wrap(s(X)) = wrap(z)`, true at `X = z` by `collapse`) stays undecided: `wrap` is
+        // not free, so the plan below is still Unknown and no clash is proved, which is this
+        // test's point.
         assert_eq!(
             symbolic.bridged.collection.stop,
-            CollectionStop::BackendLimit
+            CollectionStop::SearchExhausted
         );
         assert_eq!(path.path_key, Some("leaf:0".to_owned()));
-        assert!(!path.complete, "{path:?}");
-        assert_eq!(path.stop, PathStop::BackendLimit);
-        assert_eq!(
-            path.execution_stop,
-            kink_pattern::ExecutionStop::BackendLimit
-        );
-        assert!(path.execution_terminal.is_none());
+        assert!(path.complete, "{path:?}");
+        assert_eq!(path.stop, PathStop::Terminal);
+        assert_eq!(path.execution_stop, kink_pattern::ExecutionStop::Terminal);
+        assert!(path.execution_terminal.is_some());
         assert!(
-            symbolic.execution.leaves()[0]
+            !symbolic.execution.leaves()[0]
                 .diagnostics
                 .iter()
                 .any(|diagnostic| matches!(
@@ -2774,39 +2785,23 @@ mod kink_tier {
                     k_rust::backend::BackendDiagnosticOutput::UndefinedInitialInstances { .. }
                 ))
         );
-        if cfg!(feature = "z3") {
-            assert_eq!(symbolic.execution.leaves()[0].halt, HaltClass::Stuck);
-            assert_eq!(
-                path.path_predicate,
-                Pattern::Ceil {
-                    operand_sort: Box::new(kore_sort("SortAddress")),
-                    result_sort: kore_sort("SortGeneratedTopCell"),
-                    argument: Box::new(wrap(s(nat("X")))),
-                }
-            );
-            assert_eq!(path.events.len(), 2);
-            assert_eq!(path.events[0].constructor, "memoryWrite");
-            assert_eq!(path.events[1].constructor, "memoryLoad");
-            assert_eq!(path.events[0].payload, vec![wrap(s(nat("X"))), nat("V")]);
-            assert_eq!(path.events[1].payload, vec![wrap(z()), nat("W")]);
-            assert!(
-                path.events
-                    .iter()
-                    .all(|event| event.presence == kink_pattern::EventPresence::Certain)
-            );
-        } else {
-            assert_eq!(
-                symbolic.execution.leaves()[0].halt,
-                HaltClass::Indeterminate
-            );
-            assert!(path.events.is_empty());
-            assert_eq!(
-                path.path_predicate,
-                Pattern::Top {
-                    sort: kore_sort("SortGeneratedTopCell"),
-                }
-            );
-        }
+        assert_eq!(symbolic.execution.leaves()[0].halt, HaltClass::Stuck);
+        assert_eq!(
+            path.path_predicate,
+            Pattern::Top {
+                sort: kore_sort("SortGeneratedTopCell"),
+            }
+        );
+        assert_eq!(path.events.len(), 2);
+        assert_eq!(path.events[0].constructor, "memoryWrite");
+        assert_eq!(path.events[1].constructor, "memoryLoad");
+        assert_eq!(path.events[0].payload, vec![wrap(s(nat("X"))), nat("V")]);
+        assert_eq!(path.events[1].payload, vec![wrap(z()), nat("W")]);
+        assert!(
+            path.events
+                .iter()
+                .all(|event| event.presence == kink_pattern::EventPresence::Certain)
+        );
         // A clash below the free `addr` constructor (P7) is still proved.
         let (mut free, free_vocabulary) = run(Fixture::Sym, p7(), BUDGET);
         assert_eq!(
