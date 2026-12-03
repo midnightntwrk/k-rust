@@ -28,7 +28,7 @@ rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes
 So the rule applies at go and gives it no successor, go is no final configuration
 (kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c52-h2-int-pow-negative.
 What this control tells. A kore.k that gives chr(-1) a value, a string no sentence names (the
-evidence mutant t174-some-value-evidence, KK-WAVE0-S2-STR-UNNAMED), or that leaves it to each
+evidence mutant t174-some-value-evidence, the unnamed application, {c(chr(-1))}), or that leaves it to each
 interpretation (the evidence mutant t174-rest-evidence, KK-WAVE0-S2-CHR-ORD), does not give {}.
 The strict end. t174's point is settled, so only kk:t03-applied-rule-blocks's moves the end (under
 undefined-rhs-does-not-block go is final, {go}): the strict end is open on it. The default end {}
