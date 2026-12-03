@@ -1442,3 +1442,57 @@ fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
         "{left:?}"
     );
 }
+
+/// A record, not an acceptance test: for each kompiled directory in `KRUST_SET_SORT_KINDS`
+/// (separated by `:`), loads its `definition.kore` at the main module its `runtime.json` names
+/// and prints every `SET.Set` sort with its kind (the library's, a cell collection's or another),
+/// its element symbol and, away from the library's sort, whether the text writes that symbol's
+/// one-value sentence (F1).
+/// Where it is not written, a set holding an element at that sort is defined only under the
+/// reading hook-carries (`SetSortKind::element_open_point`).
+#[test]
+#[ignore = "a record over kompiled texts named by KRUST_SET_SORT_KINDS"]
+fn kompiled_set_sorts_and_their_element_symbols_written_value() {
+    use k_rust_backend::term::{CollectionMetadata, SetSortKind};
+    let directories = std::env::var("KRUST_SET_SORT_KINDS")
+        .expect("KRUST_SET_SORT_KINDS names kompiled directories separated by `:`");
+    for directory in directories.split(':').filter(|path| !path.is_empty()) {
+        let directory = std::path::Path::new(directory);
+        let runtime: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.join("runtime.json")).expect("runtime.json reads"),
+        )
+        .expect("runtime.json is JSON");
+        let main_module = runtime["main_module"]
+            .as_str()
+            .expect("runtime.json names the main module");
+        let source = std::fs::read_to_string(directory.join("definition.kore"))
+            .expect("definition.kore reads");
+        let syntax = parse_definition(&source).expect("definition.kore parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, main_module).expect("the definition loads");
+        let mut sorts = std::collections::BTreeMap::new();
+        for symbol in definition.symbols().values() {
+            if let Some(CollectionMetadata::Set(set)) = &symbol.attributes.collection {
+                sorts.insert(set.list_sort.to_string(), set.clone());
+            }
+        }
+        println!("{} ({main_module}):", directory.display());
+        for (sort, set) in &sorts {
+            let written = match set.set_kind {
+                SetSortKind::Library => "unread at the library's sort".to_owned(),
+                SetSortKind::CellCollection {
+                    element_value_written,
+                }
+                | SetSortKind::Other {
+                    element_value_written,
+                } => element_value_written.to_string(),
+            };
+            println!(
+                "  {sort}: {:?}, element {}, element_value_written {written}, element_open_point {:?}",
+                set.set_kind,
+                set.symbols.element,
+                set.set_kind.element_open_point(),
+            );
+        }
+    }
+}

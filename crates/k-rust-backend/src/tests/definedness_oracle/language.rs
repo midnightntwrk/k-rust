@@ -192,42 +192,47 @@ pub(super) const OPAQUE_FUNCTION_HOOK: &str = "ORACLE.function";
 pub(super) const HEAD_HOOK: &str = "ORACLE.opaque";
 
 /// The hooked symbols of [`Definition::with_collections`]: name, arguments, result, hook,
-/// attributes besides `function` and `hook`.
-const COLLECTION_HOOKS: [(&str, &[&str], &str, &str, &str); 10] = [
-    ("mapUnit", &[], "Map", "MAP.unit", "total{}()"),
-    ("mapItem", &["Int", "Mv"], "Map", "MAP.element", "total{}()"),
+/// whether the symbol is total (written `total{}()` with its one-value sentence), and the
+/// laws written besides `function` and `hook` (a concatenation's, which is not total).
+const COLLECTION_HOOKS: [(&str, &[&str], &str, &str, bool, &str); 10] = [
+    ("mapUnit", &[], "Map", "MAP.unit", true, ""),
+    ("mapItem", &["Int", "Mv"], "Map", "MAP.element", true, ""),
     (
         "mapInKeys",
         &["Int", "Map"],
         "Bool",
         "MAP.in_keys",
-        "total{}()",
+        true,
+        "",
     ),
     (
         "mapUpdate",
         &["Map", "Int", "Mv"],
         "Map",
         "MAP.update",
-        "total{}()",
+        true,
+        "",
     ),
     (
         "mapConcat",
         &["Map", "Map"],
         "Map",
         "MAP.concat",
+        false,
         "assoc{}(), comm{}(), unit{}(mapUnit{}())",
     ),
-    ("mapSize", &["Map"], "Int", "MAP.size", "total{}()"),
-    ("setUnit", &[], "Set", "SET.unit", "total{}()"),
-    ("setItem", &["Mv"], "Set", "SET.element", "total{}()"),
+    ("mapSize", &["Map"], "Int", "MAP.size", true, ""),
+    ("setUnit", &[], "Set", "SET.unit", true, ""),
+    ("setItem", &["Mv"], "Set", "SET.element", true, ""),
     (
         "setConcat",
         &["Set", "Set"],
         "Set",
         "SET.concat",
+        false,
         "assoc{}(), comm{}(), idem{}(), unit{}(setUnit{}())",
     ),
-    ("setSize", &["Set"], "Int", "SET.size", "total{}()"),
+    ("setSize", &["Set"], "Int", "SET.size", true, ""),
 ];
 
 /// The prelude's hooked operations: `divInt` (`INT.tdiv`), `addInt`, the six comparisons of
@@ -320,7 +325,7 @@ impl Definition {
             return self;
         }
         self.collections = true;
-        for (name, arguments, result, _, _) in COLLECTION_HOOKS {
+        for (name, arguments, result, _, _, _) in COLLECTION_HOOKS {
             self.symbols.push(Symbol {
                 name: name.into(),
                 arguments: arguments.iter().map(|sort| (*sort).into()).collect(),
@@ -707,18 +712,37 @@ impl Definition {
                 "hooked-sort SortMap{} [hook{}(\"MAP.Map\"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]\n",
                 "hooked-sort SortSet{} [hook{}(\"SET.Set\"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]\n",
             ));
-            for (name, arguments, result, hook, attributes) in COLLECTION_HOOKS {
+            for (name, arguments, result, hook, total, laws) in COLLECTION_HOOKS {
+                let attributes = if total { "total{}()" } else { laws };
+                let result = sort_kore(result);
                 writeln!(
                     source,
-                    "hooked-symbol {name}{{}}({}) : {} [function{{}}(), {attributes}, hook{{}}(\"{hook}\")]",
+                    "hooked-symbol {name}{{}}({}) : {result} [function{{}}(), {attributes}, hook{{}}(\"{hook}\")]",
                     arguments
                         .iter()
                         .map(|sort| sort_kore(sort))
                         .collect::<Vec<_>>()
                         .join(", "),
-                    sort_kore(result)
                 )
                 .unwrap();
+                if total {
+                    // A total production's one-value sentence (form F1), as kompile writes it
+                    // beside `total`. At `Set`, which is not the library's `SET.Set` sort, it is
+                    // the only basis on which a set holding an element has a value other than
+                    // the reading hook-carries (kk:t397 reason (2)); with the attribute alone
+                    // such a set is one opaque `\ceil` and the harness skips its instances.
+                    writeln!(
+                        source,
+                        "axiom{{R}} \\exists{{R}}(Val:{result}, \\equals{{{result}, R}}({name}{{}}({}), Val:{result})) []",
+                        arguments
+                            .iter()
+                            .enumerate()
+                            .map(|(index, sort)| format!("X{index}:{}", sort_kore(sort)))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    )
+                    .unwrap();
+                }
             }
         }
         if !self.subsorts.is_empty() {
