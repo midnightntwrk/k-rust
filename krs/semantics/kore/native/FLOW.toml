@@ -1573,6 +1573,26 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection over KItem, counts as at KItem (rule listhole-nojunk-coll-alone); the end nomodel stands, reached once a model check decides it"
 
+# NJNEST (2026-12-04; measured at kdnjnest 96241d1858, krust 75ce2b3a34 krun at nice 19 on the
+# desktop, answer.ts --expect). The no-junk family's base is joint (rule njnest-family-joint-base):
+# c4881, kompile's nested configuration no-junk sentences without the initializers, answers its value
+# end. These two still answer the ticket, each for a traced cause the control's argument states.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4880-njnest-kundecl-full-nojunk/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: kompile's initializers stop the family (NJNEST trace, 2026-12-04): initKCell and initGeneratedCounterCell, of result KCell and GeneratedCounterCell, are applied inside initGeneratedTopCell's equation, none of their own forms, so wtOnto does not take them (KK-WHOLETEXT-NOJUNK-COUNT at those two sentences, measured alone), and the family's strict count (wtCountStrict) takes no non-generator of a member's sort, so KCell's, GeneratedCounterCell's and GeneratedTopCell's sentences are no members and S's, KItem's and K's, under them, are ALONE (measured at kdnjnest's def: without initGeneratedTopCell's equation COUNT goes and ALONE stays; with the three declarations and no equation, ALONE stays); the same text without the initializers (c4881) answers its end; value end held at the ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4882-njnest-cycle-no-joint-base/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: A ::= fa(B) and B ::= gb(A) have a base each at their own sort and none together: the family's joint base (rule njnest-family-joint-base) and the multi-sort check's msInh take neither sort, so neither sentence is consistent by form; finNoBase (rule t710-generated-no-base) reads one sort and does not see the two-sort cycle; the end nomodel(t710) under the defaults (generated, constructors-unless-equated) stands, reached once a model check decides it"
+
 # SINGLEWIT (k-rust-a8's NJALONE review, its CONDITION; measured at kdsinglewit b11a03a2db, krust
 # 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
 # cut only where every binder over a restricted sort is witnessed (rule singlewit-nojunk-read-witnessed):
