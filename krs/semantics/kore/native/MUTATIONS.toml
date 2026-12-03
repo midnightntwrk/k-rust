@@ -6004,7 +6004,7 @@ misunderstanding = "^Float is read with the right operand as the base, X ^Float 
 
 [[mutation]]
 id = "t536-zero-divisor-unchecked"
-misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile)"
+misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile). Since FLOATSUP4 c1566's end is t809's decided zero-divisor-nan, the unnamed NaN, which kore.k gives (rule t809-zero-divisor-nan); under this mutant the zero divisor enters the domain, where fRemExact finds no integer quotient by a zero and the host ticket answers: a ticket against a value, no kill by meaning (derived from the rules, not measured). Survivor, needs killer"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0'''
