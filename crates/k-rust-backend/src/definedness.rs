@@ -142,6 +142,22 @@ fn right_side_left_owing(
             && !(requires == Requires::Holds
                 && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
     });
+    // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
+    // the integer readers refute the facts beside its negation, asking nothing
+    // (`confluence::conditions::implied_by_integers`). With no fact, an obligation the readers'
+    // range facts make true alone (`Y -Int minInt(Y, X) >=Int 0`, `maxInt(Y, 0) >=Int 0`).
+    if requires == Requires::Holds && !rhs.is_empty() {
+        let known: Vec<Predicate> = atoms
+            .iter()
+            .chain(&lhs)
+            .chain(&owed)
+            .filter(|predicate| **predicate != Predicate::True)
+            .cloned()
+            .collect();
+        rhs.retain(|predicate| {
+            !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
+        });
+    }
     Ok(rhs)
 }
 
@@ -651,17 +667,16 @@ pub struct OwedObligation {
 }
 
 /// What an equation's `requires` states that bears on an obligation left undischarged
-/// ([`OwedObligation::requires`]): a classification for a report, by variables alone.
+/// ([`OwedObligation::requires`]), for a report.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RequiresBearing {
     /// The equation has no `requires` atom besides `\top`.
     None,
-    /// No atom of the `requires` mentions every variable of the obligation (or the obligation
-    /// has no variable): the `requires` does not speak of it.
-    Unrelated,
-    /// An atom of the `requires` mentions every variable of the obligation, and none is the
-    /// obligation itself: the `requires` may state it in another form.
-    SameVariables,
+    /// The `requires` has an atom, and does not imply the obligation by what the walk reads: the
+    /// obligation is none of its atoms, as written or simplified, nor an obligation of one, and
+    /// the integer readers do not refute the `requires` beside the obligation's negation
+    /// (`confluence::conditions::implied_by_integers`).
+    NotImplied,
 }
 
 impl RequiresBearing {
@@ -670,8 +685,7 @@ impl RequiresBearing {
     pub fn name(self) -> &'static str {
         match self {
             Self::None => "no-requires",
-            Self::Unrelated => "requires-unrelated",
-            Self::SameVariables => "requires-same-variables",
+            Self::NotImplied => "requires-does-not-imply",
         }
     }
 }
@@ -731,21 +745,11 @@ impl OwedObligation {
                 ));
             }
         });
-        let stated: Vec<&&Predicate> = atoms
-            .iter()
-            .filter(|atom| ***atom != Predicate::True)
-            .collect();
-        let variables = obligation.free_variables();
-        let requires = if stated.is_empty() {
+        // An obligation left undischarged is, by the walk, one the `requires` does not imply.
+        let requires = if atoms.iter().all(|atom| **atom == Predicate::True) {
             RequiresBearing::None
-        } else if !variables.is_empty()
-            && stated
-                .iter()
-                .any(|atom| variables.is_subset(&atom.free_variables()))
-        {
-            RequiresBearing::SameVariables
         } else {
-            RequiresBearing::Unrelated
+            RequiresBearing::NotImplied
         };
         Self {
             obligation,
@@ -4939,6 +4943,36 @@ mod tests {
                             \dv{SortBool{}}("true")),
                         \top{R}())))
                     [label{}("ceil-div"), simplification{}()]
+                hooked-symbol powInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.pow"), smt-hook{}("^")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol minusInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol minInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.min"), smt-hook{}("int_min")]
+                hooked-symbol maxInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.max"), smt-hook{}("int_max")]
+                axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
+                    \ceil{SortInt{}, R}(powInt{}(I1:SortInt{}, I2:SortInt{})),
+                    \and{R}(
+                        \equals{SortBool{}, R}(
+                            orBool{}(
+                                geInt{}(I2:SortInt{}, \dv{SortInt{}}("0")),
+                                eqInt{}(I1:SortInt{}, \dv{SortInt{}}("1"))),
+                            \dv{SortBool{}}("true")),
+                        \top{R}())))
+                    [label{}("ceil-pow"), simplification{}()]
                 $EXTRA
             endmodule []"#;
 
@@ -4960,9 +4994,17 @@ mod tests {
 
     /// `X /Int Y` under `requires Y =/=Int 0` owes the hook's domain the ceil equation at the
     /// hooked `divInt` states, which the `requires` states: the equation gives every instance
-    /// where it applies a value. Under `requires Y >Int 0`, which implies it but is not one of
-    /// the `requires`' atoms, and under no `requires`, it is not shown; an `ensures` that is a
+    /// where it applies a value. So it does under `requires Y >Int 0`, which is not one of the
+    /// `requires`' atoms but implies it (the integer bounds leave `Y` no integer beside
+    /// `Y =/=Int 0` false). Under no `requires` it is not shown; an `ensures` that is a
     /// `requires` atom holds, and one that is not is not decided.
+    ///
+    /// `X ^Int Y` owes `Y >=Int 0 orBool X ==Int 1`, the condition the ceil equation at the
+    /// hooked `powInt` states. `0 <=Int Y`, `notBool (Y <Int 0)` and `Y >=Int 0` each imply it,
+    /// by the integer readers asking nothing, so each equation is shown, which also shows the
+    /// walk answered no open point and rested on no reading; `Y >=Int -1`, a weaker bound, and
+    /// `X >=Int 0`, a bound on the other variable, do not, and the report names the obligation
+    /// as one the `requires` does not imply.
     #[test]
     fn an_equation_gives_a_value_where_its_requires_states_the_obligations() {
         let ne = r#"\equals{SortBool{}, R}(neInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#;
@@ -4972,19 +5014,29 @@ mod tests {
         let top_int = r"\top{SortInt{}}()";
         let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
         let sum = "plusInt{}(X:SortInt{}, Y:SortInt{})";
+        let power = "powInt{}(X:SortInt{}, Y:SortInt{})";
+        let power_by_difference_from_min =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, minInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_difference_from_max =
+            "powInt{}(X:SortInt{}, minusInt{}(Y:SortInt{}, maxInt{}(Y:SortInt{}, X:SortInt{})))";
+        let power_by_max_with_zero =
+            r#"powInt{}(X:SortInt{}, maxInt{}(Y:SortInt{}, \dv{SortInt{}}("0")))"#;
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let le = holds(&format!("leInt{{}}({zero}, Y:SortInt{{}})"));
+        let not_lt = holds(&format!("notBool{{}}(ltInt{{}}(Y:SortInt{{}}, {zero}))"));
+        let ge = holds(&format!("geInt{{}}(Y:SortInt{{}}, {zero})"));
+        let ge_minus_one = holds(r#"geInt{}(Y:SortInt{}, \dv{SortInt{}}("-1"))"#);
+        let ge_other = holds(&format!("geInt{{}}(X:SortInt{{}}, {zero})"));
+        let not_implied = "owed powInt INT.pow requires-does-not-imply";
         // Each case with whether it is shown, and the report of why not
         // (`equation_value_not_shown`): the cause, and for an obligation left the application
         // owing it, its hook and what the `requires` states of it.
         let cases = [
             ("tq", ne, quotient, top_int.to_owned(), true, "-"),
-            (
-                "tr",
-                gt,
-                quotient,
-                top_int.to_owned(),
-                false,
-                "owed divInt INT.tdiv requires-same-variables",
-            ),
+            ("tr", gt, quotient, top_int.to_owned(), true, "-"),
             (
                 "ts",
                 top,
@@ -5001,6 +5053,59 @@ mod tests {
                 gt_sort.clone(),
                 false,
                 "ensures-not-among-requires",
+            ),
+            ("pa", le.as_str(), power, top_int.to_owned(), true, "-"),
+            ("pb", not_lt.as_str(), power, top_int.to_owned(), true, "-"),
+            ("pc", ge.as_str(), power, top_int.to_owned(), true, "-"),
+            (
+                "pd",
+                ge_minus_one.as_str(),
+                power,
+                top_int.to_owned(),
+                false,
+                not_implied,
+            ),
+            (
+                "pe",
+                ge_other.as_str(),
+                power,
+                top_int.to_owned(),
+                false,
+                not_implied,
+            ),
+            (
+                "pf",
+                top,
+                power,
+                top_int.to_owned(),
+                false,
+                "owed powInt INT.pow no-requires",
+            ),
+            // No `requires`: an exponent the range facts make at least 0 alone (`INT.min` at
+            // most each operand, `INT.max` at least each), and a contrast at most 0.
+            (
+                "pg",
+                top,
+                power_by_difference_from_min,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "ph",
+                top,
+                power_by_max_with_zero,
+                top_int.to_owned(),
+                true,
+                "-",
+            ),
+            (
+                "pi",
+                top,
+                power_by_difference_from_max,
+                top_int.to_owned(),
+                false,
+                "owed powInt INT.pow no-requires",
             ),
         ];
         let equations: String = cases

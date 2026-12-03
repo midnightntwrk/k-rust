@@ -37,6 +37,9 @@ pub enum Line<'a> {
     AdmittingSpecification,
     /// `run`: the baseline runner is being prepared.
     PreparingBaselineRunner,
+    /// `run`: k-rust's whole-text answer about the definition is being read
+    /// ([`crate::whole_text`]), once, before any program runs.
+    ReadingWholeText,
     /// `run`: the list's mutations are being resolved.
     Resolving {
         /// Whether `--only` narrowed the resolutions.
@@ -188,6 +191,9 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
             "run: admitting the specification (its load, compile and checks)".to_owned()
         }
         Line::PreparingBaselineRunner => "run: preparing the baseline runner".to_owned(),
+        Line::ReadingWholeText => {
+            "run: reading the definition's whole text (a report, once per definition)".to_owned()
+        }
         Line::Resolving {
             narrowed: true,
             considered,

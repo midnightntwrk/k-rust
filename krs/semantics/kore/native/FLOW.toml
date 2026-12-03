@@ -14,27 +14,12 @@ main_module = "KORE-NATIVE"
 syntax_module = "KORE-NATIVE-SYNTAX"
 # No rule of kore.k matches a Set pattern (KK-POSTL6 restated leastOf/leastFrom, setVarIn,
 # oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here before;
-# README.md, "The kink flow"). assume_joined names the undecided findings below, each an overlap
-# whose conditions cannot both hold, which kink's check does not refute because it does not unfold
-# the functions the guards call. (CRITPAIR5 dropped the worseEv rank-against-ticket and collRestOf
-# entries: the ticket rules now require evRank(E1) ==Int evRank(E2) and collRestOf's constant rules
-# collKept of their own constant, each a tautology at its site, so the check refutes those overlaps
-# as written. CRITPAIR8 writes worseEv's one-rank guards as the two rank rules' guards negated,
-# the same test over Int, so each overlap with a rank rule meets a literal and its negation.)
-#   mintOp (kore.k, MINTWIDTH's t828 signed division): rule t828-mint-signed-division-negative,
-#     `mintOp(H, N, X, Y) => mintSDivNeg(...) requires isMintSDiv(H) andBool Y =/=Int 0 andBool
-#     mintSignedNeg(N, X, Y)`, against the general rule `mintOp(H, N, X, Y) => mint2(H, N, X, Y)
-#     requires notBool (isMintDiv(H) andBool Y ==Int 0) andBool notBool (isMintSDiv(H) andBool
-#     mintSignedNeg(N, X, Y))`. The left sides are the same term, so the overlap is where both
-#     guards hold at the same H, N, X, Y; isMintSDiv and mintSignedNeg are total functions, so each
-#     call has one Bool value there. The first guard makes `isMintSDiv(H) andBool mintSignedNeg(N,
-#     X, Y)` true and the second negates exactly that conjunction: the overlap is empty without
-#     unfolding either function, and the general rule is the complement of this rule and the
-#     mintDivZero rule.
-assume_joined = [
-  # mintOp: the t828 signed-division rule against the general rule, its complement
-  "root:KORE-NATIVE.t828-mint-signed-division-negative,id:7287e74a82f6caf55d4eb24ef79144b3faa70912ff4eac4d3cf8a92d90ec0560#a83d4fe3202a4ca404765d894b0eb680",
-]
+# README.md, "The kink flow"). assume_joined names the undecided critical-pair findings the check
+# cannot refute as written; none is left. (CRITPAIR5 and CRITPAIR8 wrote worseEv's and collRestOf's
+# guards so the check refutes those overlaps; FLOWASSUME (2026-12-04) drops the last entry, mintOp's
+# t828 signed-division rule against the general rule, whose guards negate the same conjunction:
+# kink-flow d3137a3b2b's check joins it, so the name assumed nothing and kink refused it.)
+assume_joined = []
 
 # The cases sit beside the entries and the malformed programs, which belong to no definition.
 [corpus]
@@ -491,20 +476,23 @@ reason = "a, b and c each denote an element and are pairwise apart, and the unre
 # (krust 48414cea98 krun, answer.ts --expect: equal), so its expectation waiver (reaches
 # KK-WAVE0-S2-NONGROUND) no longer held and is removed; ng-split-gate-dropped-taken's mutation waiver
 # loses its while_waived and stands as a survivor's.
-[[waiver]]
-check = "mutation"
-mutation = "ng-split-gate-dropped-taken"
-cites = "kk:t192-sort-no-constructor"
-ticket = "KK-WAVE0-S2-NONGROUND"
-reason = "survivor, needs killer (WTFAMKILL): c3982 reaches its end nomodel since rule t192-nojunk-apart-term (one of the whole-text checks, wholeNoModel, read from written sentences alone) decides it before any step, under this mutant too (its edit is inside section 4b's split, which that run no longer reaches), so c3982 no longer tells it apart. Before, it depended on c3982's waived expectation: taken, section 4b splits with no gate on the unread sentences and c3982 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3982's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the gate keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
-
+# EXIT1 (2026-12-04): c4790 writes c4281's class (ii) bound at D beside c2093's text and free start,
+# a no model no whole-text check reads, so section 4b's split gate is reached and keeps the ticket.
+# Its expectation waiver has an accurate reaches, so c4790 carries the kill of
+# ng-split-gate-dropped-taken by itself (kink's rule of 2026-12-04, WTFAMKILL) and that mutation
+# waiver is removed (measured: MUTATIONS.toml).
 [[waiver]]
 check = "expectation"
-program = "native/controls/c3984-condnfgaps-ctor-nojunk-at-s/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the no-junk sentence at S holds in both of c3985's models and decides nothing the step at d(k) reads, so the end is c3985's conditioned list, open on t400 (end.toml's argument); kore.k reads no no-junk sentence, and this one applies go, e and d, symbols of the split's terms, so it stays in section 5b's gate's List and bears (rule t423-condnf-unread): kore.k answers KK-WAVE0-L3-UNSTATED until it reads a no-junk sentence at the split's own sort (L3COND)"
+program = "native/controls/c4790-exit1-ng-class-ii-bound-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, r1's verdict at check(Y, z) varies by valuation, and section 4b's split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-S2-NONGROUND"
+
+# EXIT1 (2026-12-04): c3984 reaches its end, c3985's conditioned list, on kore.k at main 4f40c8d6e8
+# (krust 48414cea98 kcompile and krun, answer.ts --expect: equal), so its expectation waiver (reaches
+# KK-WAVE0-L3-UNSTATED) no longer holds and is removed: kore.k now reads the no-junk sentence at S
+# (rule t423-condnf-nojunk-readforms sets it aside), as the waiver's reason foresaw (L3COND).
 
 # READCTOR4 (k-rust-a8's ruling of 2026-11-30): a constructor equation that alone decides the step's
 # fact. c1286's k(a) = k(b) at the start k(b) and c1287's k(a) = e at the start e each make the start
@@ -1266,6 +1254,10 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # (unsupported hook, krust-float-arbitrary-format-arithmetic): no answer, so no ticket to waive, and a
 # baseline run with an unsupported hook is not comparable (kink-flow README, unsupported-hook), never
 # does-not-hold. They hold at a krust pin of 7c1849b94d or later, which carries FLOATFORMAT (0f5d7ba40e).
+# EXIT1 (2026-12-04) measured c4090, c4092 and c4093 equal to their ends with krust 7c1849b94d's krun
+# of the 48414cea98 kcompile of kore.k at d39d2ec308 (answer.ts --expect; empty stderr), where 48414cea98's
+# krun halts at depth 29 on FLOAT.div (p20x6, p11x5) or FLOAT.mul (p53x12) with exit 1: the halt is
+# that krust's, not kore.k's (FLOAT at every format, 2291d6c5b5, is in 7c1849b94d and not in 48414cea98).
 
 # FLOATROUND (k-rust-a8's ruling of 2026-12-02): a computed irrational result of logFloat, expFloat,
 # sinFloat, cosFloat, atanFloat and atan2Float is the nearest datum (decided nearest-even at t824, t725
@@ -1471,7 +1463,7 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
-# KEQREAD2 (k-rust-a8's ruling of 2026-12-05, Q2): c4687's end is its text's meaning, c(true) (the
+# KEQREAD2 (k-rust-a8's ruling of 2026-12-04, Q2): c4687's end is its text's meaning, c(true) (the
 # sentence eqk([a], [e]) = true keeps the models where a and e are one element); kore.k reads the
 # ground sentence (KEQREAD) but keqArgs leaves its verdict to the unstated meet of a and e, so it is
 # kept, read but undecided, and the value end is the whole-text ticket KK-WHOLETEXT-HOOK-KEPT (before

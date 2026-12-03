@@ -1,0 +1,7 @@
+[]
+module N34-RAW-CONTROL-LITERAL
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the attribute's literal writes TAB (U+0009) as itself between a and b, where a string literal admits printable ASCII only
+  symbol Lblb{}() : SortA{} [label{}("a	b")]
+endmodule []

@@ -252,7 +252,7 @@ kink = [
   "package(kink-native) & binary(run_facts)",
   "package(kink-flow) & binary(census_runlist) & test(=kink_tier::stock_simple_programs_are_comparable)",
   "package(kink-flow) & binary(coverage) & test(=kink_tier::an_array_declaration_is_comparable)",
-  "package(kink-flow) & binary(overload_value) & test(=kink_tier::the_trial2_corpus_programs_are_comparable)",
+  "package(kink-flow) & binary(overload_value) & test(=kink_tier::the_trial2_corpus_programs_have_their_classes)",
   "package(kink-flow) & binary(overload_value) & test(=kink_tier::overloaded_list_ends_are_comparable)",
   "package(kink-flow) & binary(query) & test(=kink_tier::a_pattern_holding_a_reducible_array_access_is_never_no)",
   "package(kink-flow) & binary(fuzz) & test(=comparable_b::kink_tier::a_string_hole_kill_is_repaired_into_one_kink_confirms)",
