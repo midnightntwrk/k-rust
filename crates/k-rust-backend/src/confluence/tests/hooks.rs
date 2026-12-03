@@ -296,14 +296,71 @@ fn a_second_symbol_of_a_hook_leaves_the_preludes_hooked_equations_joined() {
 /// `countAllOccurrences`'s second equation writes only in its condition. The meaning built at
 /// that equation names `>=Int`; the one built at the first equation (which writes `<Int`, no
 /// `INT.ge`) names `LaltGe`, and its condition is still refuted against `find(S, T, 0) <Int 0`.
+/// Unlike the right-hand side above, these pairs join (or are refuted) whichever symbol the
+/// meaning names; the direct reading of the meaning pins the choice.
 #[test]
 fn a_second_symbol_of_a_condition_hook_leaves_the_preludes_hooked_equations_joined() {
+    use crate::{
+        confluence::hooks::{HookSymbols, Meaning, meaning},
+        rule::Predicate,
+        term::{Sort, Term, Variable},
+    };
     let definition = prelude_with(concat!(
         "hooked-symbol LaltGe{}(SortInt{}, SortInt{}) : SortBool{} ",
         "[function{}(), functional{}(), hook{}(\"INT.ge\"), total{}()]",
     ));
     let named = unjoined_hook_pairs(&definition);
     assert!(named.is_empty(), "{named:#?}");
+
+    let hooked = |hook: &str| {
+        definition
+            .symbols()
+            .values()
+            .filter(|symbol| symbol.attributes.hook.as_deref() == Some(hook))
+            .collect::<Vec<_>>()
+    };
+    let [count] = hooked("STRING.countAllOccurrences")[..] else {
+        panic!("one countAllOccurrences");
+    };
+    let prelude_ge = hooked("INT.ge")
+        .into_iter()
+        .find(|symbol| &*symbol.name != "LaltGe")
+        .expect("the prelude's >=Int");
+    let variable = |name: &str, sort: Sort| Term::variable(Variable::new(name, sort));
+    let (string, int) = (count.argument_sorts[0], count.result_sort);
+    let lhs = Term::application(
+        std::sync::Arc::clone(count),
+        Vec::<Sort>::new(),
+        vec![variable("S", string), variable("T", string)],
+    );
+    let condition = [Predicate::Term(Term::application(
+        std::sync::Arc::clone(prelude_ge),
+        Vec::<Sort>::new(),
+        vec![variable("I", int), variable("J", int)],
+    ))];
+    let symbols = HookSymbols::of(&definition);
+    let ge_named = |requires: &[Predicate]| {
+        let Meaning::Built(rules) =
+            meaning(&symbols, "STRING.countAllOccurrences", &lhs, None, requires)
+        else {
+            panic!("countAllOccurrences has a written meaning");
+        };
+        let mut named = std::collections::BTreeSet::new();
+        for rule in rules {
+            for predicate in rule.requires.iter() {
+                predicate.visit_terms(&mut |term| {
+                    term.visit_symbols(&mut |symbol| {
+                        if symbol.attributes.hook.as_deref() == Some("INT.ge") {
+                            named.insert(symbol.name.to_string());
+                        }
+                    });
+                });
+            }
+        }
+        named.into_iter().collect::<Vec<_>>()
+    };
+    assert_eq!(ge_named(&[]), ["LaltGe"]);
+    assert_eq!(ge_named(&condition), [prelude_ge.name.to_string()]);
 }
 
 fn prelude() -> BackendDefinition {

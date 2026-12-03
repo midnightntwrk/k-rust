@@ -127,8 +127,7 @@ pub enum UndecidedForm {
     /// refutes nor shows to hold (`UnjoinedReason::ConditionOpen`). Where the condition holds at
     /// no instance the pair is no peak, and where it holds the sides may still be equal values:
     /// the pair is not shown either way, so this finding is measured, not refused, and never
-    /// decided false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1). A run whose
-    /// answer could rest on it still names the hook sentence's ticket.
+    /// decided false (k-rust-a8's ruling of 2026-12-03 on CLIREDS-3's question 1).
     HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
