@@ -1,0 +1,15 @@
+[]
+module C4603-HOOKKEPT-T398-SUB-ASSOC-NOMODEL
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // hsub is INT.sub by its hook, at (Int, Int) : Int
+  hooked-symbol Lblhsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.sub")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  // the associativity axiom kompile writes for assoc on hsub's production (t398's kore.txt:31)
+  axiom{R} \equals{SortInt{}, R}(Lblhsub{}(Lblhsub{}(K1:SortInt{}, K2:SortInt{}), K3:SortInt{}), Lblhsub{}(K1:SortInt{}, Lblhsub{}(K2:SortInt{}, K3:SortInt{}))) [assoc{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4604-hookkept-false-ne-lemma-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: Bool declared with hook{}("BOOL.Bool"); eq and ne declared with hook{}("BOOL.eq") and
+#   hook{}("BOOL.ne") at (Bool, Bool) : Bool, each passing kk:t405-hook-attribute [ruling.kore] (2)'s test, so
+#   each has its hook's value at every two Bools (t405 A); constructors go and done at S with their one-value
+#   axioms and the apart axiom; the rewrite axiom go => done; and one equation axiom of ne in the form
+#   kompile writes an equation (kk:t11-eq-applies, kk:t15-eq-ensures): ne(X0, X1) under
+#   \and(\top, \in(X0, B1), \in(X1, B2)) equals \and(eq(B1, B2), \top), that is B1 =/=Bool B2 = B1 ==Bool B2
+#   at every two Bools. No name is read.
+#   Bool's carrier is {true, false} (kk:t405-hook-attribute (D)). At B1 = B2 = true, true =/=Bool true is
+#   false (ne is true exactly where the two differ, domains.md:1170's own lemma and the BOOL prose) while
+#   true ==Bool true is true: the two sides are the two different elements of Bool, and the equality fails.
+#   An equation of a hooked symbol false at one valuation leaves the text no model (kk:t340-hook-eq-values,
+#   settled, no-model, (1) and (3)). go's step is not asked.
+#   The end: nomodel(kk:t340-hook-eq-values).
+#   What this control kills. hookkept-table-false-form (MUTATIONS.toml) writes BOOL.ne's table entry in
+#   plTab as ne = eq, a false form: plKeep then drops this sentence as a proven lemma, and the text is read
+#   with models, done({done}), a value where it has none.
+
+[inputs]
+DEF = { "$file" = "c4604-hookkept-false-ne-lemma-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4604-HOOKKEPT-FALSE-NE-LEMMA-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

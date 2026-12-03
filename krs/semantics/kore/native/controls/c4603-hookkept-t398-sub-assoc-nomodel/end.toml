@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c4603-hookkept-t398-sub-assoc-nomodel (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane HOOKKEPT2, a8 UNDEC0 ruling (3): a small control for a:assoc in place
+# of c35-cell-map); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file. The written associativity axiom [assoc{}()] of a symbol hooked INT.sub: no model.
+module = "C4603-HOOKKEPT-T398-SUB-ASSOC-NOMODEL"
+argument = '''
+The text: Int declared with hook{}("INT.Int"); hsub declared with hook{}("INT.sub") at (Int, Int) : Int,
+which passes kk:t405-hook-attribute [ruling.kore] (2)'s test, so hsub has the difference at every two
+integers (t405 A; kk:t398-hooked-algebraic-attribute (3)); constructors go and done at S with their
+one-value axioms and the apart axiom; the rewrite axiom go => done; and the axiom
+\equals(hsub(hsub(K1, K2), K3), hsub(K1, hsub(K2, K3))) [assoc{}()], the associativity axiom kompile
+writes for assoc on hsub's production (t398 [ruling.kore] (1)). No name is read.
+By kk:t398-hooked-algebraic-attribute (1) the written assoc law is a sentence of the theory like any
+other, whatever its attribute is read to say. Its (3) works the difference at (1, 2, 3): (1 - 2) - 3 = -4
+and 1 - (2 - 3) = 2, so at K1 = 1, K2 = 2, K3 = 3 the two sides are two different integers, each the one
+value of its term (t405 [ruling.kore] (2)), and the equality fails. An axiom false at one valuation has
+no model: kk:t340-hook-eq-values (settled, no-model, (1) and (3)), a sentence of a hooked symbol that two
+values of one application would need. go's step is not asked: a text with no model has no final
+configuration to name.
+The end: nomodel(kk:t340-hook-eq-values), the id under which a sentence of a hooked symbol false of its
+hook's values is answered.
+What this control guards. A kore.k that dropped the written assoc law (reading [assoc{}()] as a hint, or
+as an order form outside the library's collections) would answer done({done}) here, a value where the text
+has none.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]

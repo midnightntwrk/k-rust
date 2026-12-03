@@ -14891,9 +14891,10 @@ module KORE-NATIVE
   //     is ListItem(K) L at every K and L; element's value is the list of one item and concat's the
   //     concatenation, each total (kk:t34-collection-values).
   //   - SET.union, F(V1, V2) = concat(V1, difference(V2, V1)) under \top: the union is the set of the
-  //     items of either set (domains.md:745-746); difference(V2, V1) is the items of V2 not in V1
-  //     (kk:t503-set-difference-intersection), a value at every two sets and sharing no item with V1, so
-  //     concat has a value there, the items of both (kk:t35-set-concat-overlap): those of V1 or V2.
+  //     items of either set at every two sets, overlapping ones included (kk:t503-set-difference-intersection
+  //     [ruling] (3u)); difference(V2, V1) is the items of V2 not in V1 (its (2)), a value at every two
+  //     sets and sharing no item with V1, so concat has a value there, the items of both
+  //     (kk:t35-set-concat-overlap [ruling]): those of V1 or V2, the union (t503 (4) works this lemma).
   //   - INT.ediv, F(V1, V2) = tdiv(sub(V1, emod(V1, V2)), V2) under ne(V2, 0) = true: where V2 is not 0
   //     (kk:t31-int-division), V1 = q * V2 + r with q the Euclidean quotient, F's value, and r = emod(V1,
   //     V2); so V1 - r = q * V2, whose truncated quotient by V2 is exactly q. At V2 = 0 the premise fails
