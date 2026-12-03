@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c4564-gateread2-t421-next-into-empty-nomodel (README.md, "Controls";
+# GATEREAD2): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4564-GATEREAD2-T421-NEXT-INTO-EMPTY-NOMODEL"
+argument = '''
+The text: a constant a of SortS with no attribute and its written one-value sentence; c of SortS
+declared with function{}() and the sentence c() = \bottom{SortS}(); the sentence \implies{S}(a(),
+\next{S}(c())); the rewrite axiom a => c(). The start is a().
+No model. c() = \bottom makes c() the empty set in every model (introduction-to-matching-logic.tex:
+880-885). \next(c()) is the set of states with a successor in c()'s set (introduction-to-matching-
+logic.tex:1954-1962), so it is empty, and the sentence \implies(a(), \next(c())) makes a() empty, against
+a's one-value sentence. Every sentence used is written, and the rewrite axiom is not used: the text has
+no model whatever its rules. nomodel(kk:t421-next-control), the entry that reads a written
+\implies(P, \next(Q)) as a sentence of the theory which a model must satisfy.
+What this control tells (k-rust-a8's GATEREAD ruling of 2026-12-04 on t421). The rule a => c() has the
+sentence's sides, but c() has no value, so the rule implies nothing (its restricted left side
+\and(a(), \ceil(c())) is empty) and kore.k does not read the sentence; c() being the rule's own right
+side, no head is apart, and the closure check decides nothing either: kore.k answers the gate's ticket.
+The mutation gateread2-next-q-unvalued reads the sentence without Q's value and answers a value
+against this no model.
+'''
+
+[[end]]
+nomodel = ["kk:t421-next-control"]

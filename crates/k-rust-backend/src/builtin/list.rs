@@ -1230,6 +1230,41 @@ mod tests {
         )
     }
 
+    /// `size(L)` at a sort that names no width (`MInt{SortFoo}`) asks the declaration's
+    /// existence bases (`super::super::declared_existence`): where the one value rests on
+    /// `functional{}()` alone (kk:t397-functional-attribute-alone), a strict run not granted
+    /// `functional-axiom` stops at t397's point and asks nothing of kk:t468-rand-uuid-results,
+    /// whose point is reached only under t397's other readings. The contrast differs in the
+    /// cause alone: declared a function and not total (`domains.md`:1040), the run stops at
+    /// t468's point (kk:t405-hook-attribute (14), kk:t823-mint-no-width (9)).
+    #[test]
+    fn size_at_no_width_stops_at_the_point_its_existence_rests_on() {
+        use crate::builtin::{Application, BuiltinError, Totality};
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("SortFoo")]);
+        let stopped_at = |total: Totality| {
+            let arguments = [closed(&["a", "b", "c"])];
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            let _application = Application::enter(total, &arguments);
+            match size_mint(&arguments, Some(&sort)) {
+                Err(Unwind::Fail(error)) => match *error {
+                    BuiltinError::OpenPoint { points, .. } => points.single(),
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            stopped_at(Totality::RestsOnFunctionalAttribute),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        );
+        assert_eq!(
+            stopped_at(Totality::Stated(false)),
+            Some(OpenPoint::RANDOM_AND_UUID_RESULTS)
+        );
+    }
+
     /// `evaluation` in a strict scope: a value no reading is taken for.
     fn assert_determined(expected: &Term, evaluation: impl Fn() -> HookResult<BuiltinResult>) {
         use crate::open_point::{ReadingMode, ReadingScope};
