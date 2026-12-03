@@ -963,13 +963,23 @@ impl BackendDefinition {
             .flatten()
             .filter(|rule| rule.attributes.unique_id == id && rule.attributes.simplification)
         {
-            let row = ceil_equation_row(self, rule)?;
+            let CeilClaimGate::DecidedBy(row) = ceil_claim_gate(self, rule) else {
+                return None;
+            };
             if found.is_some_and(|found| found.hook != row.hook) {
                 return None;
             }
             found = Some(row);
         }
         found
+    }
+
+    /// Whether every site that applies ceil equations leaves the ceil equation `rule` unapplied:
+    /// a claim at a hooked head that no row of `builtin::HOST_HOOK_DOMAINS` decides
+    /// ([`ceil_claim_gate`]).
+    #[must_use]
+    pub fn ceil_claim_withheld(&self, rule: &RewriteRule) -> bool {
+        ceil_claim_gate(self, rule).withheld()
     }
 
     /// Whether the obligation `owed`, left by the existence walk of `rule`, is shown by a case
@@ -3585,6 +3595,85 @@ fn ceil_equation_row(
     (implied(&known(&domain), &claimed) && implied(&known(&claimed), &domain)).then_some(row)
 }
 
+/// What a site that applies the ceil equation `rule` may read of it ([`ceil_claim_gate`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum CeilClaimGate {
+    /// No claim at a hooked head: an axiom of the text (no `simplification`), or a claim at a
+    /// head no hook carries, read as the site reads any ceil equation.
+    NotAHookedClaim,
+    /// k-rust's own ceil equation of `^Int` or `^%Int`: it states an open point's reading, read
+    /// where the scope takes it (`builtin::ceil_equation_may_state`), never decided by a row.
+    OpenPointReading,
+    /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
+    /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
+    DecidedBy(&'static crate::builtin::HookDomainRow),
+    /// A claim at a hooked head that no row decides: no sentence of the theory, so it is not
+    /// applied, and the definedness stays what the axioms and the rows state.
+    Withheld,
+}
+
+impl CeilClaimGate {
+    /// Whether the site does not apply the equation.
+    pub(crate) fn withheld(self) -> bool {
+        matches!(self, Self::Withheld)
+    }
+}
+
+/// The one gate every site applying a ceil equation asks of it: the walk's
+/// [`ceil_theory_instance`], the simplifier's `apply_ceil_theory`, the deferred evaluation's D2
+/// and the map view's reading of its role rows. A ceil equation carrying `simplification` is a
+/// claim (kk:t217), never a sentence of the theory: at a hooked head it is applied only where a
+/// row of `builtin::HOST_HOOK_DOMAINS` decides the same condition ([`ceil_equation_row`]), from
+/// the hook's settled entry the row cites; where none does it is withheld at every site alike,
+/// and a site then reads the rows and axioms as it would without it. A ceil axiom without
+/// `simplification` is a sentence and passes. The head is the written one: a collection term's
+/// is its concatenation symbol where it has a rest or several items, its element symbol at one
+/// item, its unit at none.
+pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
+    if !rule.attributes.simplification || !written_head_hooked(definition, &rule.lhs) {
+        return CeilClaimGate::NotAHookedClaim;
+    }
+    if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
+        return CeilClaimGate::OpenPointReading;
+    }
+    ceil_equation_row(definition, rule).map_or(CeilClaimGate::Withheld, CeilClaimGate::DecidedBy)
+}
+
+/// Whether the head `term` is written with carries a hook ([`ceil_claim_gate`]).
+fn written_head_hooked(definition: &BackendDefinition, term: &Term) -> bool {
+    let (symbols, items, rest) = match term.kind() {
+        TermKind::Application { symbol, .. } => return symbol.attributes.hook.is_some(),
+        TermKind::Map {
+            definition: map,
+            entries,
+            rest,
+        } => (&map.symbols, entries.len(), rest.is_some()),
+        TermKind::List {
+            definition: list,
+            heads,
+            rest,
+        } => (&list.symbols, heads.len(), rest.is_some()),
+        TermKind::Set {
+            definition: set,
+            elements,
+            rest,
+        } => (&set.symbols, elements.len(), rest.is_some()),
+        TermKind::Variable(_)
+        | TermKind::DomainValue { .. }
+        | TermKind::Injection { .. }
+        | TermKind::And(..) => return false,
+    };
+    let head = match (items, rest) {
+        (0, false) => &symbols.unit,
+        (1, false) => &symbols.element,
+        _ => &symbols.concat,
+    };
+    definition
+        .symbols()
+        .get(head)
+        .is_some_and(|symbol| symbol.attributes.hook.is_some())
+}
+
 /// An instance at which the walk of a definedness decision applied a ceil claim at a hooked
 /// symbol (a ceil equation carrying `simplification`, kk:t217): the claim's id and the terms its
 /// set variables were bound to there, each of at most one element. A decision resting on the
@@ -4000,6 +4089,11 @@ fn value_production_ceil_equations(
         if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
         }
+        // A ceil claim at a hooked head that no row decides is no sentence of the theory
+        // ([`ceil_claim_gate`]): it is not offered.
+        if ceil_claim_gate(definition, rule).withheld() {
+            continue;
+        }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
         let instances = match instances {
             EquationInstances::NotMatched(_) => continue,
@@ -4202,6 +4296,12 @@ fn ceil_theory_instance(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
+                continue;
+            }
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // ([`ceil_claim_gate`]): not used, and the walk reads the rows as without it
+            // (`exact_hook_domain`).
+            if ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             let written = rule;
@@ -4421,6 +4521,9 @@ pub(crate) fn conditional_ceil_lemmas(
             || !rule.computed_attributes.unbound_result_variables.is_empty()
             || !matches!(rule.rhs, RuleRhs::Predicates(_))
             || !rule.computed_attributes.open_literals.is_empty()
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // ([`ceil_claim_gate`]): it gives the solver no lemma.
+            || ceil_claim_gate(definition, rule).withheld()
         {
             continue;
         }
@@ -7146,16 +7249,30 @@ mod tests {
         )
     }
 
+    /// The ceil equation by the id `id` in `definition`'s ceil theory.
+    fn ceil_claim(definition: &BackendDefinition, id: &str) -> Arc<RewriteRule> {
+        definition
+            .ceil_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| rule.attributes.unique_id == id)
+            .unwrap_or_else(|| panic!("{id} is loaded"))
+            .clone()
+    }
+
     /// A ceil equation at a hooked symbol that carries `simplification` is a claim (kk:t217): a
     /// definedness rests on it only where a row of `builtin::HOST_HOOK_DOMAINS` decides it true,
     /// and then rests on the row. kore.k's shape `\ceil(@I1 /Int @I2) = {@I2 =/=Int 0 #Equals
     /// true} ∧ \ceil(@I1) ∧ \ceil(@I2)` states INT.tdiv's row (kk:t31-int-division), so `X /Int
     /// Y` under `requires Y >Int 0` decides, through the claim, and the decision names the row. The
     /// same text whose claim says `@I2 >Int 0` instead, stronger than the row (false at a negative
-    /// divisor, where the quotient has a value), is withheld as that claim, though the `requires`
-    /// discharges it. At `FLOAT.min`, which has no row, the claim `\ceil(minFloat(@I1, @I2)) =
-    /// \ceil(@I1) ∧ \ceil(@I2)` is withheld; the same sentence without `simplification`, an axiom
-    /// of the text, passes as before.
+    /// divisor, where the quotient has a value), is no sentence the walk applies
+    /// (`ceil_claim_gate`, a8 Q51): the walk reads the row itself, which the `requires`
+    /// discharges, and decides without the claim. At `FLOAT.min`, which has no row, the claim
+    /// `\ceil(minFloat(@I1, @I2)) = \ceil(@I1) ∧ \ceil(@I2)` is not applied and the obligation
+    /// is owed; the same sentence without `simplification`, an axiom of the text, passes as
+    /// before.
     #[test]
     fn a_hooked_ceil_claim_is_decided_only_by_a_host_domain_row() {
         let holds = |term: &str, sort: &str| {
@@ -7218,22 +7335,15 @@ mod tests {
         let definition = load(&[quotient, stronger_claim]);
         let ra = equation(&definition, "ra");
         let (cause, applied) = definition.equation_value_not_shown_with_applied(&ra);
-        assert!(applied.contains("tdiv-stronger"), "{applied:?}");
-        assert_eq!(
-            cause,
-            Some(ValueNotShown::SimplificationClaim(
-                "tdiv-stronger".to_owned()
-            ))
+        assert!(!applied.contains("tdiv-stronger"), "{applied:?}");
+        assert!(
+            definition.ceil_claim_withheld(&ceil_claim(&definition, "tdiv-stronger")),
+            "no row decides the stronger claim"
         );
+        assert_eq!(cause, None, "the row decides, the claim unapplied");
         assert!(definition.ceil_claim_row("tdiv-stronger").is_none());
 
-        for (attributes, expected) in [
-            (
-                claim,
-                Some(ValueNotShown::SimplificationClaim("min-ceil".to_owned())),
-            ),
-            ("", None),
-        ] {
+        for attributes in [claim, ""] {
             let ceil = hooked_ceil_equation(
                 "minFloat",
                 "SortFloat",
@@ -7244,16 +7354,33 @@ mod tests {
             let definition = load(&[minimum.clone(), ceil]);
             let rm = equation(&definition, "rm");
             let (cause, applied) = definition.equation_value_not_shown_with_applied(&rm);
-            assert!(applied.contains("min-ceil"), "{attributes}: {applied:?}");
-            assert_eq!(cause, expected, "{attributes}");
+            assert_eq!(
+                applied.contains("min-ceil"),
+                attributes.is_empty(),
+                "{attributes}: {applied:?}"
+            );
+            assert_eq!(
+                definition.ceil_claim_withheld(&ceil_claim(&definition, "min-ceil")),
+                !attributes.is_empty()
+            );
+            // The claim withheld, `\ceil(minFloat(X, Y))` is owed: no row states FLOAT.min's
+            // domain. The axiom states it.
+            if attributes.is_empty() {
+                assert_eq!(cause, None);
+            } else {
+                assert!(
+                    matches!(&cause, Some(ValueNotShown::Owed(owed)) if !owed.is_empty()),
+                    "{cause:?}"
+                );
+            }
             assert!(definition.ceil_claim_row("min-ceil").is_none());
         }
     }
 
     /// A ceil claim is read at its instances, each set variable at one element (a8 Q56). The
     /// `\ceil` of an argument is owed on the claim's right side only for an argument that may
-    /// denote no element: kore.k's shape over set variables without `\ceil(@I1)` is withheld as
-    /// that claim, while the same condition over element variables, which owe none, is decided
+    /// denote no element: kore.k's shape over set variables without `\ceil(@I1)` is no claim a
+    /// row decides, so the walk does not apply it and reads the row instead, while the same condition over element variables, which owe none, is decided
     /// by INT.tdiv's row. A decision through the claim names the instances it held at, each set
     /// variable bound to an element variable of the walked equation, beside the row. The walk
     /// checks each instance itself: a binding holding a set variable is not admitted, an element
@@ -7310,10 +7437,12 @@ mod tests {
             &format!(r"\and{{Q0}}({set_nonzero}, \ceil{{SortInt{{}}, Q0}}(@VarI2:SortInt{{}}))"),
         );
         let definition = load(&[quotient.clone(), bare]);
-        assert_eq!(
-            definition.equation_value_not_shown(&ra(&definition)),
-            Some(ValueNotShown::SimplificationClaim("tdiv-bare".to_owned()))
-        );
+        // No row decides it, so no site applies it (a8 Q51): the walk reads INT.tdiv's row
+        // itself, which `requires Y >Int 0` discharges, and the decision names no claim.
+        assert!(definition.ceil_claim_withheld(&ceil_claim(&definition, "tdiv-bare")));
+        let (cause, applied) = definition.equation_value_not_shown_with_applied(&ra(&definition));
+        assert_eq!(cause, None);
+        assert!(!applied.contains("tdiv-bare"), "{applied:?}");
         assert!(definition.ceil_claim_row("tdiv-bare").is_none());
         // Over element variables, no `\ceil` at all.
         let element_nonzero = holds(&format!("neInt{{}}(VarI2:SortInt{{}}, {zero})"), "Q0");
