@@ -2282,15 +2282,15 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
 
 [[mutation]]
 id = "t174-some-value-evidence"
-misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. kore.k carries no value no sentence names, so the edit answers KK-WAVE0-S2-STR-UNNAMED there. Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
+misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. The value is one no sentence names, so each application is the unnamed application (h2Unnamed, read as hUnnamed, the form of t175-some-value-taken; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value, and a8 ruled the form applied precedent here, 2026-12-03). Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it by value at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the unnamed application, done({c(chr(-1))}). native/controls/c202-strslice-t174-ord-no-value kills it by value at ordChar, ord(\"ab\"), the same way; taken, done({c(ord(\"ab\"))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t174 d409dc4077 over kdstrmint e18ecfaa4b, answer.ts --expect: both differ)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111'''
-  replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketStrUnnamed()) requires V <Int 0 orBool V >Int 1114111'''
+  replace = '''chrDom(ListItem(hInt(V))) => h2Unnamed requires V <Int 0 orBool V >Int 1114111'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1'''
-  replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
+  replace = '''ordDom(ListItem(hStr(S))) => h2Unnamed requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
 id = "t802-rest-taken"
