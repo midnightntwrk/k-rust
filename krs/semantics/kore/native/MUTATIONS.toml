@@ -2614,11 +2614,11 @@ misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-synt
 
 [[mutation]]
 id = "t170-rest-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, so each interpretation gives substrString there its own string, and the application stays a residual of unknown definedness (h2Rest, read as hRest, as t176-rest-taken's; STRMINT restated it from the ticket KK-WAVE0-S2-STR-UNNAMED, which killed nothing by value) (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it by value: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, the residual, done({c(sub(\"abc\", 2, 1))}). Measured by STRMINT2 (2026-12-03, krust 48414cea98 kcompile and krun of the mutant's own kore.k on the desktop, branch m-strmint-t170 bd62682fd0 over kdstrmint e18ecfaa4b, answer.ts --expect: differs)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
-  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Rest requires B >Int E'''
 
 [[mutation]]
 id = "t171-prose-holds-taken"
