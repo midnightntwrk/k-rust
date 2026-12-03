@@ -4570,6 +4570,14 @@ file = "kore.k"
 find = "         ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))\n"
 replace = ""
 
+[[mutation]]
+id = "wholeinj-separated-one-value-dropped"
+misunderstanding = "WHOLEINJ3 (k-rust-a8's WHOLEINJ review (1)): two sides k(a) and k(b), k's injectivity written and a and b written apart, share no element whatever k's value count, so the whole-text check separates a pair facing them without asking k's one-value sentence (kore.k before WHOLEINJ3, merge a839b32833). a8's review asks a written at-most-one-value basis there: an injectivity read as equality of sets says nothing of k(x) = {1, 2} and k(y) = {2, 3}, which share 2. The edit removes the conjunct wieOneValued from wieJoin's separated test. Measured below: no killer, since the form the check reads (the one-way sentence, a meet at each pair of elements) separates the pair at every value count, so no text tells the mutant from the head by a value; the control native/controls/c4544-wholeinj-ctor-eqs-injective-unvalued-undecided (c4541 without k's one-value sentence, end {d}) has the head answer the waived ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED and the mutant {d}, the end's value: no kill. Survivor, needs killer (FLOW.toml's mutation waiver)."
+[[mutation.edit]]
+file = "kore.k"
+find = "\n                                                      andBool wieOneValued(wieFu(Fa), O1)"
+replace = ""
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]
