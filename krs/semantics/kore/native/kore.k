@@ -7675,6 +7675,7 @@ module KORE-NATIVE
                 | msH1Coll(Map, Map, List, KoreSort, KoreSymbolId) [function, total, symbol(msH1Coll)]   // .., the List, L, D
                 | msCollRow(Map, List, KoreSort, KoreSymbolId, MaybeSort, SymDecl) [function, total, symbol(msCollRow)]   // attributes, the List, L, D, L's item sort, D's declaration
                 | msH2(Facts, List, KoreSort, KoreSymbolId)    [function, total, symbol(msH2)]        // facts, the List, s, D
+                | msH2By(Bool, Facts, List, KoreSymbolId)      [function, total, symbol(msH2By)]      // string2json at s, facts, the List, D
                 | msReads(Facts, List, List, List)             [function, total, symbol(msReads)]     // facts, the List, U, R in order
                 | msAlone(Facts, Set, List, List)              [function, total, symbol(msAlone)]     // facts, U's sentences as written, R in order, the List to visit
                 | msBears(Facts, List, KorePattern, List)      [function, total, symbol(msBears)]     // facts, R in order, the sentence, its attributes
@@ -7865,11 +7866,18 @@ module KORE-NATIVE
   // (s2jAside: t475 (7)'s extended text), its result JSON's sort; one unnamed value at a String written
   // in valid JSON, none elsewhere (t475 (2), (4), (6); kk:t838), re-chosen, so unapplied (the
   // condition; the round-trip check above).
+  // Guard first (WTCOST3, cost only; WTCOST's argument): s2jAside's operands jsonExtended and
+  // jsonSubOwn each walk the whole text's symbols and attribute keys, and msNoOther asks msH2 at
+  // every key D, so they are read only past the per-D conjuncts (msH2By). Same value: at G =
+  // s2jSym(..) andBool T ==K jsonSort(jsJ) false, G andBool X is false and wtUnappliedBy(false, ..)
+  // is false; at G true, G andBool X is X. Both walks are total.
   rule [multisort-h2-string2json]: msH2(facts(Fu, Di, In, At, Sy), All:List, T:KoreSort, D:KoreSymbolId)
-    => wtUnappliedBy(s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
-                     andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
-                     D, All)
+    => msH2By(s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ), facts(Fu, Di, In, At, Sy), All, D)
   rule msH2(_, _, _, _) => false [owise]
+  rule msH2By(false, _, _, _) => false
+  rule msH2By(true, facts(Fu, Di, In, At, Sy), All:List, D:KoreSymbolId)
+    => wtUnappliedBy(notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
+                     D, All)
   // the read sentences at each sort of R, of covered forms (njReadForms, with that sort's own admitted
   // injections; none at a collection sort)
   rule msReads(_, _, _, .List) => true
