@@ -6274,7 +6274,8 @@ module KORE-NATIVE
   //     (6)(ii), kk:t710-ctor-terms-finite (2), (5)). It is consistent by form exactly where section
   //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
-  //     generator, S plain, nothing below it, else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
+  //     generator, S plain, nothing below it, every collection over S closed, njCollClosed, else
+  //     KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
   //     S of a covered form injecting nothing into S (njReadsAt over the whole List; one-way
   //     sentences of a symbol no equation equates are covered, [t423-condnf-nojunk-oneway]; else
   //     KK-WHOLETEXT-NOJUNK-READS), and no other
@@ -6445,6 +6446,7 @@ module KORE-NATIVE
                 | wtPremOwise(Map, KoreSort, Set, KoreId, KorePattern)       [function, total, symbol(wtPremOwise)]
   rule wtCountOk(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ), All:List)
     => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool wtNoOther(At, Sy, S, njGens(Ds), symIds(At), All)
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))   // the collections over S closed (rule [listhole-nojunk-coll-closed], section 5b)
   rule wtCountOk(_, _, _) => false [owise]
   rule wtNoOther(_, _, _, _, .List, _) => true
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
@@ -8567,7 +8569,10 @@ module KORE-NATIVE
   //     generator of the sentence (no other symbol, and no parametric one but inj, can be at S),
   //     no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18:
   //     no injected element), and S carries neither hook{}() nor hasDomainValues{}()
-  //     (finPlainSort: no domain value, and no carrier a hook fixes). Then every element a read
+  //     (finPlainSort: no domain value, and no carrier a hook fixes), and every symbol whose result
+  //     is a collection sort hooked over S is that collection's own unit, element or concatenation
+  //     (njCollClosed, rule [listhole-nojunk-coll-closed]: such a sort's carrier follows S's, so it
+  //     is no carrier the set-aside keeps unless it stays closed). Then every element a read
   //     sentence names at S is a generator's value, and the elements the generators build from
   //     the other sorts' carriers (closed under the generators, which are S's only symbols) are,
   //     in a model of the other sentences, a carrier for S at which the sentences kore.k reads at
@@ -9116,7 +9121,75 @@ module KORE-NATIVE
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))
   rule njOnlyGens(_, _) => false [owise]
+  // The collections over S stay closed (LISTHOLE, from WJLIST2's finding, 2026-12-03). The set-aside
+  // argument restricts S's carrier to C, the generators' image, and keeps "every sentence not at S"
+  // because every other carrier is kept. That holds of a plain sort, whose carrier no other sort's
+  // depends on, but not of a collection sort hooked over S: a sort hooked LIST.List, SET.Set or
+  // MAP.Map whose unit, element and concatenation are named has as elements exactly the finite
+  // sequences, sets or maps of its element symbol's argument sorts' elements (kk:t34-collection-values
+  // [ruling.kore] (2), (3), and (4) at a cell collection's sort, settled). Where the element symbol
+  // takes S, restricting S to C restricts that sort to the collections whose items lie in C, so its
+  // carrier changes with S's (and so does a collection's whose element takes such a sort: counted
+  // over S too). The restricted structure is then a model of the sentences only where it is a
+  // structure at all: every symbol whose result is such a sort must take arguments in the
+  // restricted carriers to values in the restricted one. The collection's own unit, element and
+  // concatenation do (the empty collection; one item, of the arguments; the items of both
+  // operands, t34 (3)); a symbol whose values are the model's to choose need not, and a constant k
+  // of List over KItem may denote a sequence holding an element outside C. Then the sentences that
+  // fix k are not kept: with KItem's no-junk sentence of one valued generator a, KItem is {a's
+  // element}, lists over it commute under concatenation, and p(k1 k2) = b, p(k2 k1) = c with b and
+  // c apart leaves the text no model (native/controls/c4503-listhole-nojunk-list-commute-nomodel),
+  // as k nonempty and a no item of k does (c4502-listhole-nojunk-list-in-nomodel), while every
+  // sentence is read, of a covered form, and the only one at KItem as the element closure takes
+  // it is a one-value, equality or no-junk sentence. Counting those sentences as at S would not
+  // close it: each is of a covered form, and the step that fails is the carrier's closure, not the
+  // form. So the set-aside asks, for every declared symbol whose result is a collection sort over S,
+  // that it be that collection's own unit, element or concatenation (hook{}() LIST.unit,
+  // LIST.element, LIST.concat at a LIST.List sort, and so of SET and MAP), and that no sort lie
+  // below that collection sort (sortHasBelow: no injected element). A parametric-result symbol but
+  // inj already fails njNoOther. Every sentence kore.k reads (one-value sentences naming a term,
+  // equations, equalities, apart sentences) is then kept at the restricted structure, which is
+  // closed under every symbol; a collection sort with no single element symbol is counted over S
+  // (no closure shown). Elsewhere the sentence is held as bearing and the ticket stands (section
+  // 5b) or KK-WHOLETEXT-NOJUNK-COUNT is the end (the whole-text check, wtCountOk). Alternative
+  // (MUTATIONS.toml listhole-nojunk-coll-closed-dropped): no collection sort is asked anything, as
+  // before LISTHOLE, which lets c4503 through to the value d at a text with no model.
+  syntax Bool ::= njCollClosed(Set, Map, Map, KoreSort, List)  [function, total, symbol(njCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys
+                | njCollOver(Map, Map, KoreSort, KoreSort)     [function, total, symbol(njCollOver)]     // attributes, symbols, S, a symbol's result sort
+                | njCollElem(Map, Map, KoreSort, ElemOf)       [function, total, symbol(njCollElem)]     // .., the collection's element symbol
+                | njCollArgs(Map, KoreSort, List)              [function, total, symbol(njCollArgs)]     // attributes, S, the element's argument sorts
+                | njCollSortHooked(Map, KoreSort)              [function, total, symbol(njCollSortHooked)]
+                | njCollHooked(Map, KoreId)                    [function, total, symbol(njCollHooked)]
+                | njCollOwn(Map, KoreSymbolId, KoreSort)       [function, total, symbol(njCollOwn)]      // attributes, the symbol, its result sort
+  syntax List ::= njDeclArgs(SymDecl)                          [function, total, symbol(njDeclArgs)]
+  rule njCollClosed(_, _, _, _, .List) => true
+  rule [listhole-nojunk-coll-closed]: njCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L)
+    => (notBool njCollOver(At, Sy, S, resultOf({Sy:Map [ D ]}:>SymDecl))
+        orBool (njCollOwn(At, D, resultOf({Sy:Map [ D ]}:>SymDecl)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+       andBool njCollClosed(Fu, At, Sy, S, L)
+    requires D in_keys(Sy)
+  rule njCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L) => njCollClosed(Fu, At, Sy, S, L) [owise]
+  rule njCollOver(At, Sy, S:KoreSort, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollElem(At, Sy, S, elemOf({At:Map [ N ]}:>List, noElem))
+    requires N in_keys(At) andBool njCollHooked(At, N)
+  rule njCollOver(_, _, _, _) => false [owise]
+  rule njCollElem(At, Sy, S:KoreSort, elemIs(E:KoreSymbolId)) => njCollArgs(At, S, njDeclArgs({Sy:Map [ E ]}:>SymDecl))
+    requires E in_keys(Sy)
+  rule njCollElem(_, _, _, _) => true [owise]
+  rule njDeclArgs(sym(_, As:KoreSorts, _, _)) => sortList(As)
+  rule njDeclArgs(_) => .List [owise]
+  rule njCollArgs(_, _, .List) => false
+  rule njCollArgs(At, S:KoreSort, ListItem(T:KoreSort) L) => T ==K S orBool njCollSortHooked(At, T) orBool njCollArgs(At, S, L)
+  rule njCollArgs(At, S:KoreSort, ListItem(_) L) => njCollArgs(At, S, L) [owise]
+  rule njCollSortHooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollHooked(At, N) requires N in_keys(At)
+  rule njCollSortHooked(_, _) => false [owise]
+  rule njCollHooked(At, N:KoreId) => hookIs(At, N, "LIST.List") orBool hookIs(At, N, "SET.Set") orBool hookIs(At, N, "MAP.Map")
+  rule njCollOwn(At, D:KoreSymbolId, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => (hookIs(At, N, "LIST.List") andBool (hookIs(At, D, "LIST.unit") orBool hookIs(At, D, "LIST.element") orBool hookIs(At, D, "LIST.concat")))
+       orBool (hookIs(At, N, "SET.Set") andBool (hookIs(At, D, "SET.unit") orBool hookIs(At, D, "SET.element") orBool hookIs(At, D, "SET.concat")))
+       orBool (hookIs(At, N, "MAP.Map") andBool (hookIs(At, D, "MAP.unit") orBool hookIs(At, D, "MAP.element") orBool hookIs(At, D, "MAP.concat")))
+  rule njCollOwn(_, _, _) => false [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
   rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
