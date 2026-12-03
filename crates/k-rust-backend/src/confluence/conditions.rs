@@ -107,7 +107,11 @@
 //!   above is the other half; `ceil_free` is a variable or a term each of whose symbols has a
 //!   written existence fact (`function{}()` beside `total{}()`, or a one-value sentence), and
 //!   a sibling conjunct not under `\not` holds only where its terms are nonempty. A partial
-//!   `p(c)` with neither is read under `\not` by no rule, in any mode;
+//!   `p(c)` with neither is read under `\not` by no rule, in any mode. An application of a
+//!   symbol written `functional{}()` with no written existence fact is defined where its
+//!   arguments are only under kk:t397-functional-attribute-alone's `functional-axiom`; the
+//!   complementary literals and the membership literals ask that reading last too
+//!   ([`refuted_reading_last`]), so it is recorded only where a refutation rests on it;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -628,7 +632,20 @@ fn contradictory_without_cases(
     conjuncts: &[Predicate],
 ) -> bool {
     let facts = Definedness::of(definition, conjuncts);
-    literals_contradictory(definition, &facts, conjuncts)
+    let literals = |functional, admit: Admit<'_>| {
+        literals_contradictory(definition, &facts, conjuncts, functional, admit)
+    };
+    let members = |functional, admit: Admit<'_>| {
+        memberships_contradictory(
+            definition,
+            memberships,
+            &facts,
+            conjuncts,
+            functional,
+            admit,
+        )
+    };
+    refuted_reading_last(&literals)
         || Classes::of(
             definition,
             conjuncts,
@@ -637,9 +654,40 @@ fn contradictory_without_cases(
         .is_none()
         || refuted_asking_last(&|admit| integer_bounds_empty(definition, conjuncts, admit))
         || refuted_asking_last(&|admit| Differences::of(definition, conjuncts, admit).is_none())
-        || refuted_asking_last(&|admit| {
-            memberships_contradictory(definition, memberships, &facts, conjuncts, admit)
-        })
+        || refuted_reading_last(&members)
+}
+
+/// Whether `refuted` refutes the conjuncts with both readings the definedness and the one
+/// element of a `\not` literal's terms may rest on asked last, so that the answer records exactly
+/// the readings it rests on. `refuted` takes whether a symbol whose one value rests on kk:t397's
+/// `functional-axiom` alone ([`one_value_counted`]) shows an application of it defined, and the
+/// terms it reads as one element (as in [`refuted_asking_last`]). Without the reading, the
+/// element is asked last as there. Otherwise the reading is asked only where counting it refutes,
+/// first with no term that rests on another reading, then with every term the readings admit,
+/// asking it before the element: where both readings are needed and the element is not taken,
+/// `functional-axiom` is asked for a refutation not made, which only a scope taking one reading
+/// and withholding the other can see. Counting more symbols, or admitting more terms, reads more
+/// literals and never refutes fewer conjunctions, so the earlier passes only decide sooner.
+fn refuted_reading_last(refuted: &dyn Fn(bool, Admit<'_>) -> bool) -> bool {
+    if refuted_asking_last(&|admit| refuted(false, admit)) {
+        return true;
+    }
+    if refuted(true, &one_element_asking_nothing) {
+        return crate::open_point::rests_on_functional_axiom();
+    }
+    refuted(true, &|_| true)
+        && crate::open_point::rests_on_functional_axiom()
+        && refuted(true, &Term::at_most_one_element_read)
+}
+
+/// Whether the definedness rules count an application of `symbol` as having exactly one value
+/// wherever its arguments do: its attributes or a written sentence state it, asking nothing
+/// ([`crate::term::SymbolAttributes::exactly_one_value`]), or, where `functional` holds, its one
+/// value rests on `functional{}()` alone, which kk:t397-functional-attribute-alone's reading
+/// `functional-axiom` states and [`refuted_reading_last`] asks where a refutation rests on it.
+fn one_value_counted(symbol: &crate::term::Symbol, functional: bool) -> bool {
+    symbol.attributes.exactly_one_value()
+        || (functional && symbol.attributes.one_value_rests_on_functional_axiom())
 }
 
 /// Which `\not` literals a reader reads: one is read as the negated literal of one valuation of
@@ -682,17 +730,25 @@ pub(super) fn complementary_as_written(
     let expanded = with_conjunction_operands(definition, conjuncts);
     let conjuncts = expanded.as_deref().unwrap_or(conjuncts);
     let facts = Definedness::of(definition, conjuncts);
-    literals_contradictory(definition, &facts, conjuncts)
+    refuted_reading_last(&|functional, admit| {
+        literals_contradictory(definition, &facts, conjuncts, functional, admit)
+    })
 }
 
 /// Whether the Boolean literals of the conjuncts are contradictory: an atom required true and
 /// false, false where it is true wherever defined, or true where it is false wherever defined
 /// (module documentation, "complementary literals" and "atoms true on every instance where they
 /// are defined").
+///
+/// Definedness counts a symbol whose one value rests on kk:t397's `functional-axiom` alone only
+/// where `functional` holds, and a `\not` literal's term is read as one element only where
+/// `admit` holds of it; [`refuted_reading_last`] asks both last.
 fn literals_contradictory(
     definition: &BackendDefinition,
     facts: &Definedness,
     conjuncts: &[Predicate],
+    functional: bool,
+    admit: Admit<'_>,
 ) -> bool {
     // Each atom with each polarity it is required with, and whether a literal not under `\not`
     // requires it so.
@@ -705,7 +761,7 @@ fn literals_contradictory(
         .filter_map(|conjunct| {
             let (term, polarity) = literal(definition, conjunct)?;
             let negated = matches!(conjunct, Predicate::Not(_));
-            let defined = !negated || facts.defined(&term);
+            let defined = !negated || facts.defined(&term, functional);
             let (atom, polarity) = atom(&term, polarity);
             Some((term, atom, polarity, defined, negated))
         })
@@ -721,7 +777,7 @@ fn literals_contradictory(
         }
         // Asked last, where the literal is otherwise refuted: a refutation not made rests on no
         // reading.
-        if !polarity && holds_where_defined(&atom) && (!negated || identity_read(&atom)) {
+        if !polarity && holds_where_defined(&atom) && (!negated || identity_read(&atom, admit)) {
             return true;
         }
         if polarity && fails_where_defined(&atom) {
@@ -735,7 +791,7 @@ fn literals_contradictory(
         // last as above. The two terms differ at most in a negation or the comparison identities
         // ([`atom`]), so they hold the same operands and one is asked for both.
         if let Some(plain) = seen.get(&(atom.clone(), !polarity))
-            && (*plain || !negated || term.at_most_one_element_read())
+            && (*plain || !negated || admit(&term))
         {
             return true;
         }
@@ -959,17 +1015,19 @@ fn membership_literals(
 /// Whether the Boolean term `term` is defined on every instance where the conjuncts hold: a
 /// membership atom whose item is (its predicate, `kseq` and the injection are total), or an
 /// application of a total symbol or a constructor, or an injection, of such terms, or a term
-/// [`Definedness::defined`] shows defined.
+/// [`Definedness::defined`] shows defined. A symbol whose one value rests on kk:t397's
+/// `functional-axiom` alone counts only where `functional` holds ([`one_value_counted`]).
 fn membership_defined(
     memberships: &Memberships,
     facts: &Definedness,
     items: &rustc_hash::FxHashSet<Term>,
     term: &Term,
+    functional: bool,
 ) -> bool {
     if let Some((item, _)) = membership_atom(memberships, term) {
-        return items.contains(&item) || facts.defined(&item);
+        return items.contains(&item) || facts.defined(&item, functional);
     }
-    if facts.defined(term) {
+    if facts.defined(term, functional) {
         return true;
     }
     match term.kind() {
@@ -977,14 +1035,14 @@ fn membership_defined(
             symbol, arguments, ..
         } => {
             symbol.attributes.collection.is_none()
-                && symbol
-                    .attributes
-                    .has_one_value(crate::term::OneValue::Exactly)
-                && arguments
-                    .iter()
-                    .all(|argument| membership_defined(memberships, facts, items, argument))
+                && one_value_counted(symbol, functional)
+                && arguments.iter().all(|argument| {
+                    membership_defined(memberships, facts, items, argument, functional)
+                })
         }
-        TermKind::Injection { term, .. } => membership_defined(memberships, facts, items, term),
+        TermKind::Injection { term, .. } => {
+            membership_defined(memberships, facts, items, term, functional)
+        }
         _ => false,
     }
 }
@@ -998,6 +1056,7 @@ fn memberships_contradictory(
     memberships: &Memberships,
     facts: &Definedness,
     conjuncts: &[Predicate],
+    functional: bool,
     admit: Admit<'_>,
 ) -> bool {
     if memberships.is_empty() {
@@ -1026,7 +1085,9 @@ fn memberships_contradictory(
         .collect::<rustc_hash::FxHashSet<_>>();
     let mut by_item = FxHashMap::<Term, (Vec<Sort>, Vec<Sort>)>::default();
     for (term, under_not, literals) in read {
-        if under_not && !unguarded && !membership_defined(memberships, facts, &defined_items, &term)
+        if under_not
+            && !unguarded
+            && !membership_defined(memberships, facts, &defined_items, &term, functional)
         {
             continue;
         }
@@ -1162,35 +1223,35 @@ impl Definedness {
     /// nonzero) of such terms by a nonzero divisor; or a map of such keys and values with one
     /// entry whose key is absent from its rest, or with distinct domain values as keys and no
     /// rest (a map is defined exactly where its keys are pairwise distinct and absent from its
-    /// rest).
-    fn defined(&self, term: &Term) -> bool {
+    /// rest). A symbol whose one value rests on kk:t397's `functional-axiom` alone counts only
+    /// where `functional` holds ([`one_value_counted`]).
+    fn defined(&self, term: &Term, functional: bool) -> bool {
         if term.attributes().ceil_free() {
             return true;
         }
+        let defined = |term: &Term| self.defined(term, functional);
         match term.kind() {
             TermKind::Application {
                 symbol, arguments, ..
             } => {
-                let arguments_defined = || arguments.iter().all(|argument| self.defined(argument));
+                let arguments_defined = || arguments.iter().all(defined);
                 match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
                     (Some("INT.tdiv" | "INT.tmod" | "INT.ediv" | "INT.emod"), [_, divisor]) => {
                         self.nonzero.contains(divisor) && arguments_defined()
                     }
                     _ => {
                         symbol.attributes.collection.is_none()
-                            && symbol
-                                .attributes
-                                .has_one_value(crate::term::OneValue::Exactly)
+                            && one_value_counted(symbol, functional)
                             && arguments_defined()
                     }
                 }
             }
-            TermKind::Injection { term, .. } => self.defined(term),
+            TermKind::Injection { term, .. } => defined(term),
             TermKind::Map { entries, rest, .. } => {
                 let parts = entries
                     .iter()
-                    .all(|(key, value)| self.defined(key) && self.defined(value))
-                    && rest.as_ref().is_none_or(|rest| self.defined(rest));
+                    .all(|(key, value)| defined(key) && defined(value))
+                    && rest.as_ref().is_none_or(defined);
                 let entries = entries.iter().cloned().collect::<Vec<_>>();
                 let distinct = match (entries.as_slice(), rest) {
                     ([(key, _)], Some(rest)) => self.absent.contains(&(key.clone(), rest.clone())),
@@ -2407,12 +2468,13 @@ fn holds_where_defined(atom: &Atom) -> bool {
 /// kk:t440-hookless-token-dv's sentence (b) at a hookless literal (a8 2026-12-02 KEQUAL: `==K`
 /// is pointwise, kk:t32-keq-ite). The check runs in a withholding scope
 /// (`ReadingScope::withholding_outside_runs`), so there a term holding either answers no and the
-/// `\not` of the atom is not refuted, which holds in every reading.
-fn identity_read(atom: &Atom) -> bool {
+/// `\not` of the atom is not refuted, which holds in every reading. The term is read through
+/// `admit` ([`refuted_reading_last`]), which asks it last.
+fn identity_read(atom: &Atom, admit: Admit<'_>) -> bool {
     match atom {
-        Atom::Equal(term, _) => term.at_most_one_element_read(),
+        Atom::Equal(term, _) => admit(term),
         Atom::Other(term) => match hooked(term) {
-            Some(("SET.in" | "MAP.in_keys", [key, _])) => key.at_most_one_element_read(),
+            Some(("SET.in" | "MAP.in_keys", [key, _])) => admit(key),
             _ => true,
         },
         Atom::Less(..) => true,

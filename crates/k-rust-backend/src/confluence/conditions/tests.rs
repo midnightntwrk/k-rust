@@ -638,6 +638,8 @@ fn two_negated_literals_are_complements_only_where_their_term_is_one_element() {
 /// `Int` with `<Int`, `>=Int`, `==Int` and `+Int`, the user sort `P` with the constructor `c`,
 /// which kk:t400-ctor-functional's reader's test selects and no written sentence gives one value,
 /// the hookless token sort `Tok`, and the functions `f` from `P` and `g` from `Tok` to `Int`.
+/// `fa` is written `functional{}()` with no written existence fact, so its one value rests on
+/// kk:t397-functional-attribute-alone's `functional-axiom` alone.
 /// Written F1 sentences state the one value of `f`, `g` and the integer symbols, so an
 /// application of them to one element is one element by no reading, and `f(c)` and `g(t)` rest
 /// on their arguments' readings alone.
@@ -658,6 +660,7 @@ const INTEGER_ELEMENT_DEFINITION: &str = r#"
   symbol q{}(SortP{}) : SortInt{} [function{}()]
   axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(q{}(A:SortP{}), Result:SortInt{}))
       [functional{}()]
+  symbol fa{}(SortP{}) : SortInt{} [function{}(), functional{}()]
   hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.lt")]
   axiom{R} \exists{R}(Result:SortBool{},
       \equals{SortBool{}, R}(ltInt{}(A:SortInt{}, B:SortInt{}), Result:SortBool{})) [functional{}()]
@@ -845,6 +848,46 @@ fn negated_literals_refute_only_where_their_terms_are_exactly_one_element() {
             "{what}: q(c)"
         );
     }
+}
+
+/// The definedness of a `\not` literal's term may rest on kk:t397's `functional-axiom`: `fa(X)`
+/// is defined only where `fa`'s `functional{}()` states exactly one value. The reading is asked
+/// last and recorded only where a refutation rests on it (a8 2026-12-03: record exactly the
+/// readings the answer rests on). `\not(fa(X) <Int 5)` alone refutes nothing, so a default scope
+/// records nothing; beside `\not(fa(X) >=Int 5)` the complementary literals refute, recording
+/// the reading, and the check withholding it refutes nothing, opening nothing. The cause, a
+/// contrast differing in it alone: over `q(X)`, whose one value a written sentence states, the
+/// pair is refuted asking nothing.
+#[test]
+fn functional_axiom_definedness_is_asked_only_where_a_refutation_rests_on_it() {
+    use crate::open_point::{FUNCTIONAL_AXIOM, ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let lone = |key: &str| vec![not_required(d, "ltInt", key, &int("5"))];
+    let pair = |key: &str| {
+        vec![
+            not_required(d, "ltInt", key, &int("5")),
+            not_required(d, "geInt", key, &int("5")),
+        ]
+    };
+    let applied = "fa{}(X:SortP{})";
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(!contradictory(d, &lone(applied)));
+    assert!(scope.readings().is_empty(), "no refutation, no reading");
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &pair(applied)));
+    assert_eq!(scope.readings(), [FUNCTIONAL_AXIOM]);
+    drop(scope);
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!contradictory(d, &pair(applied)));
+    assert!(contradictory(d, &pair("q{}(X:SortP{})")));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &pair("q{}(X:SortP{})")));
+    assert!(scope.readings().is_empty());
 }
 
 /// A positive ML `\equals(a, b)` is equality of the sets `a` and `b` denote, not of one valuation
