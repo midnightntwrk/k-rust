@@ -41,6 +41,20 @@
 //                        ruling of 2026-12-01; krust's record lists them as `reasons`, sorted); the
 //                        cell built by the binding's nomodel term builder over those reasons and
 //                        printed by it (printKastNative). No Set is assembled here.
+//   could-not-apply(P)   {"end": "could-not-apply", "reason": "backend-refused: at P: ..",
+//                        "class": "backend-refused", "readings": [..]}, krust's record that it
+//                        cannot give the end under named readings (k_rust::direct_answer,
+//                        `CouldNotApply`): krust's own refusal, so a backend's class. The record
+//                        names the points it could not apply under exactly one key: one point
+//                        under `parameter` (a nonblank string), several under `parameters` (at
+//                        least two, distinct, in the registry's row order; a stop open at several
+//                        points together is at no one of them, so the reason names all of them,
+//                        `at P, Q together`). A record with both keys, with neither, or with a
+//                        `parameters` of fewer than two names is no writing of a set of points and
+//                        is refused (exit 1). The binding answers so only to named readings, which
+//                        this adapter never passes (below, "Hypotheses"), so no request of the
+//                        flow reaches this answer today; it is read, not failed, so that a binding
+//                        that gives it is answered by meaning.
 // A request the adapter does not accept (below, "Hypotheses") is answered by the adapter, not by krust:
 //   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
 //                        "class": "adapter-refused", "readings": [..]}, `readings` (and
@@ -128,6 +142,11 @@ const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k se
 // (kink's could-not-apply class): the adapter's own refusal of the request, before krust runs.
 const ADAPTER_REFUSED = "adapter-refused:";
 const ADAPTER_REFUSED_CLASS = "adapter-refused";
+// The prefix and class of krust's own could-not-apply (header, could-not-apply(P)): the backend's
+// refusal of the request, a recorded answer of krust's (kink's could-not-apply class, as
+// reference-k-direct.mts and llvm-direct.mts write it for their backends).
+const BACKEND_REFUSED = "backend-refused:";
+const BACKEND_REFUSED_CLASS = "backend-refused";
 // kore.k's answer of a theory with no model is `nomodel(Set)` (NOMODELSET), its cell built by the
 // binding from krust's reasons: krustNomodelTermNative(entries), e1's export of
 // k_rust::direct_answer::nomodel_term (krust-nomodel-set 6e63114764), over the reasons' entry ids;
@@ -160,7 +179,30 @@ type Answer = { readings: string[]; picks?: Pick[] } & (
   | { answer: "refused" | "unsupported"; reason: Reason; cause: string }
   | { answer: "nomodel"; reasons: Reason[]; cause: string }
   | { answer: "exhausted"; cause: string }
+  | { answer: "could-not-apply"; cause: string; parameter?: unknown; parameters?: unknown }
 );
+
+// The points a could-not-apply record names (header, could-not-apply(P)): exactly one key, one
+// point under `parameter`, several (at least two, distinct) under `parameters`, in the record's
+// order; any other writing is a defect of the record (exit 1).
+function couldNotApplyPoints(record: { parameter?: unknown; parameters?: unknown }): string[] {
+  const nonblank = (name: unknown): name is string => typeof name === "string" && name.trim() !== "";
+  const { parameter: one, parameters: several } = record;
+  if (one !== undefined && several !== undefined) {
+    fail(1, "krust's could-not-apply record names both `parameter` and `parameters`: a stop is at one point or at several, named under exactly one of the two");
+  }
+  if (one !== undefined) {
+    if (!nonblank(one)) fail(1, "krust's could-not-apply record's `parameter` is no nonblank string");
+    return [one];
+  }
+  if (several === undefined) fail(1, "krust's could-not-apply record has neither `parameter` nor `parameters`: it names no point it could not apply");
+  if (!Array.isArray(several) || !several.every(nonblank)) fail(1, "krust's could-not-apply record's `parameters` is no list of nonblank strings");
+  if (several.length < 2) {
+    fail(1, `krust's could-not-apply record's \`parameters\` names ${several.length} point(s): one point is written under \`parameter\`, and \`parameters\` lists at least two`);
+  }
+  if (new Set(several).size !== several.length) fail(1, "krust's could-not-apply record's `parameters` names a point twice");
+  return several;
+}
 
 class Unavailable extends Error {}
 class Failure extends Error {
@@ -278,6 +320,14 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   });
   // The members every answer of the run ends with: `readings`, and `picks` where the run picked any.
   const rests = picks.length > 0 ? { readings, picks } : { readings };
+  // Header, could-not-apply(P): krust gave no end, so no hypothesis of the request is asked of an
+  // end; the answer is krust's own refusal, read before the hypotheses are.
+  if (answer.answer === "could-not-apply") {
+    if (typeof answer.cause !== "string") fail(1, "krust's could-not-apply record names no cause");
+    const points = couldNotApplyPoints(answer);
+    const at = points.length === 1 ? points[0] : `${points.join(", ")} together`;
+    return { end: "could-not-apply", reason: `${BACKEND_REFUSED} at ${at}: ${answer.cause}`, class: BACKEND_REFUSED_CLASS, ...rests };
+  }
   // Header, "Hypotheses": the default run's answer is the request's only where it took every
   // reading the request names; where it is not, the refusal still states what the run took.
   const untaken = requested.filter((id) => !readings.includes(id));
@@ -334,8 +384,7 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
       return { end: "final", cells: { answer: s.binding.printKastNative(kast as never) }, ...rests };
     }
     default:
-      // could-not-apply is the binding's answer to named readings only, which the adapter never
-      // passes.
+      // could-not-apply is answered above, before the hypotheses; any other kind is unknown here.
       fail(1, `krust's record has an answer of no known kind: ${JSON.stringify((answer as { answer?: unknown }).answer)}`);
   }
 }
