@@ -1751,9 +1751,12 @@ fn applies_undeclared_symbol(
 /// The class of each symbol at the root of a side of the anywhere equations `equations`
 /// ([`AnywhereRoots`]; k-rust-a8's ruling of 2026-12-02 on kk:t818-kore-anywhere-apart
 /// (7), scope by root-head closures): the classes of the equivalence that relates the roots of
-/// each equation's two sides ([`anywhere_side_root`]), each bounded where every side of its
-/// equations bounds it. Each equation relates a term rooted at its left side's head to one
-/// rooted at its right side's root, so where a class is bounded the congruence the anywhere
+/// each equation's two sides ([`anywhere_side_root`]), all of them bounded where every side of
+/// every anywhere equation bounds its class and none otherwise: a side that does not, a bare
+/// variable among them, may be any term, so it relates every root to its equation's other side
+/// (kk:t818-kore-anywhere-apart (7): a variable side is unbounded, and such a side "leaves R
+/// unbounded"). Each equation relates a term rooted at its left side's head to one rooted at
+/// its right side's root, so where a class is bounded the congruence the anywhere
 /// equations generate relates a term rooted in it to terms rooted in it alone, whatever the
 /// functions and symbols named by an overload attribute below the roots compute. A symbol at no
 /// side's root is left out (its class is its own root). Where an anywhere equation has no form
@@ -1781,8 +1784,14 @@ fn anywhere_root_classes(
     }
     let mut index: BTreeMap<Name, usize> = BTreeMap::new();
     let mut parent: Vec<usize> = Vec::new();
-    let mut bounded: Vec<bool> = Vec::new();
     let mut heads = BTreeSet::new();
+    // Whether every side of every equation bounds its class. A side that does not, a bare
+    // variable (the collapse `p(X, Y) = X`) as much as a function's application, may be any
+    // term of its sort, a term of every other root among them, so its equation relates its
+    // other side's root to every root: equality is symmetric, and the class that side leaves
+    // without bound holds every root, the roots of the other classes and the roots at no side
+    // alike. So where one side leaves its class without bound, no class is bounded.
+    let mut every_side_bounds = true;
     for equation in equations {
         let Some((left, right)) = stated_equation(equation) else {
             return BTreeMap::new();
@@ -1792,12 +1801,11 @@ fn anywhere_root_classes(
         if let Some(head) = &left.0 {
             heads.insert(head.clone());
         }
-        let both_bound = left.1 && right.1 && !applies_undeclared_symbol(equation, symbols);
+        every_side_bounds &= left.1 && right.1 && !applies_undeclared_symbol(equation, symbols);
         let mut class: Option<usize> = None;
         for name in [left.0, right.0].into_iter().flatten() {
             let node = *index.entry(name).or_insert_with(|| {
                 parent.push(parent.len());
-                bounded.push(true);
                 parent.len() - 1
             });
             let node = find(&mut parent, node);
@@ -1805,19 +1813,15 @@ fn anywhere_root_classes(
                 && other != node
             {
                 parent[node] = other;
-                bounded[other] &= bounded[node];
             }
             class = Some(find(&mut parent, node));
-        }
-        if let Some(class) = class {
-            bounded[class] &= both_bound;
         }
     }
     index
         .iter()
         .map(|(name, &node)| {
             let class = find(&mut parent, node);
-            let roots = if bounded[class] {
+            let roots = if every_side_bounds {
                 AnywhereRoots::Class {
                     class: u32::try_from(class).unwrap_or(u32::MAX),
                     head: heads.contains(name),

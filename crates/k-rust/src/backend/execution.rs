@@ -113,6 +113,11 @@ pub struct BackendRunOptions {
     /// the work takes their reading in either mode, so a strict run steps on past it, and every
     /// path records them whole. Empty for none.
     pub named_readings: k_rust_backend::open_point::NamedReadings,
+    /// The answer of the text the run is over ([`TextAnswer::of`] the sentences
+    /// `crate::whole_text` reads once per load): "no model" where a sentence is decided false,
+    /// and otherwise a refusal at a sentence not decided, which withholds every final unless the
+    /// run decides that the text has no model ([`withheld`]); the default where neither is found.
+    pub text: TextAnswer,
 }
 
 pub struct BackendRunOutput {
@@ -373,12 +378,21 @@ pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClai
 ///   [`tickets::POSSIBLY_NO_MODEL`](crate::direct_answer::tickets::POSSIBLY_NO_MODEL). It is
 ///   decided only once krust checks whether the path's condition has an instance
 ///   ([`tickets::PATH_INSTANCE_CHECK`](crate::direct_answer::tickets::PATH_INSTANCE_CHECK)).
+///
+/// A text one of whose own sentences krust decides false of every model
+/// (`crate::whole_text::read_sentences`) has no model whatever the run reaches, so its answer is
+/// "no model" too, naming each such sentence ([`Self::sentences`]) and the entry that leaves the
+/// text no model by it, beside any claim of the run that answers "no model" ([`withheld`]).
 #[derive(Debug)]
 pub struct NoModel {
-    /// The answer: the least of the claims' answers ([`NoModelAnswer`]'s order).
+    /// The answer: the least of the claims' answers ([`NoModelAnswer`]'s order), and
+    /// [`NoModelAnswer::NoModel`] wherever [`Self::sentences`] is not empty.
     pub answer: NoModelAnswer,
     /// The message of each claim that answers [`Self::answer`] ([`contradicted_claim_message`]).
     pub claims: Vec<String>,
+    /// Each sentence of the text's own decided false of every model, with its entry
+    /// (`crate::whole_text::FalseSentence`'s rendering); empty for an answer of the run's alone.
+    pub sentences: Vec<String>,
 }
 
 impl NoModel {
@@ -391,7 +405,11 @@ impl NoModel {
             .filter(|claim| claim_answer(claim) == Some(answer))
             .map(contradicted_claim_message)
             .collect::<Vec<_>>();
-        Some(Self { answer, claims })
+        Some(Self {
+            answer,
+            claims,
+            sentences: Vec::new(),
+        })
     }
 
     /// The process status of the answer: [`NO_MODEL_EXIT`], [`CONTRADICTED_CEIL_LEMMA_EXIT`] or
@@ -407,6 +425,22 @@ impl NoModel {
 
 impl fmt::Display for NoModel {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.sentences.is_empty() {
+            write!(
+                formatter,
+                "no model: the text states a sentence of its own that is false of every model, so it has no model, and no answer that presumes one is reported ({}): {}",
+                crate::direct_answer::tickets::NO_MODEL,
+                self.sentences.join("; ")
+            )?;
+            if !self.claims.is_empty() {
+                write!(
+                    formatter,
+                    "; the run's path contradicts the definition too: {}",
+                    self.claims.join("; ")
+                )?;
+            }
+            return Ok(());
+        }
         match self.answer {
             NoModelAnswer::NoModel => write!(
                 formatter,
@@ -431,6 +465,141 @@ impl fmt::Display for NoModel {
 }
 
 impl Error for NoModel {}
+
+/// The process status of a `krun` or `kore-exec` run refused at the whole text
+/// ([`UndecidedText`]): distinct from [`NO_MODEL_EXIT`], since the absence of a model is not
+/// decided, from [`POSSIBLY_NO_MODEL_EXIT`], whose question is a path's condition and not a
+/// sentence of the text, and from [`CONTRADICTED_CEIL_LEMMA_EXIT`], `1`, `2` and `111` as those
+/// are. As there, what tells such a run apart is the status together with an empty standard
+/// output and the `error: undecided text` line.
+pub const UNDECIDED_TEXT_EXIT: u8 = 6;
+
+/// The refusal of a run whose text states a sentence of its own that could leave it no model
+/// and that krust does not decide (`crate::whole_text`, k-rust-a8's rule of 2026-12-02): a
+/// theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+/// [ruling] (6)), so finals computed beside such a sentence are supported by nothing. The
+/// sentence bears on every model, not only on the steps that reach its symbols, so the refusal
+/// stands whatever the run applies; only a run that decides the text has no model answers
+/// otherwise ([`withheld`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UndecidedText {
+    /// The sentence the refusal names: the first, in form order, whose form refuses.
+    pub sentence: crate::whole_text::UndecidedSentence,
+}
+
+impl UndecidedText {
+    /// The refusal for a text whose sentences not decided are `found`
+    /// (`crate::whole_text::TextSentences::undecided`), or `None` where no form of them refuses
+    /// (`crate::whole_text::UndecidedForm::refuses`).
+    pub fn of(found: &[crate::whole_text::UndecidedSentence]) -> Option<Self> {
+        found
+            .iter()
+            .find(|found| found.form.refuses())
+            .map(|sentence| Self {
+                sentence: sentence.clone(),
+            })
+    }
+
+    /// The ticket the refusal names (`crate::whole_text::UndecidedForm::ticket`).
+    pub const fn ticket(&self) -> &'static str {
+        self.sentence.form.ticket()
+    }
+}
+
+impl fmt::Display for UndecidedText {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "undecided text: the text states a sentence of its own that could leave it no model and that krust does not decide, so no final state is established and none is reported ({}): {}",
+            self.ticket(),
+            self.sentence
+        )
+    }
+}
+
+impl Error for UndecidedText {}
+
+/// What the whole text answers of a request whose answer presumes a model (a final state, a
+/// countermodel, a model of a predicate): read once per definition from the sentences
+/// `crate::whole_text::read_sentences` finds. A sentence decided false of every model leaves the
+/// text no model under every reading, so such an answer is "no model" ([`NoModel`]); a sentence
+/// not decided whose form refuses may deny every model, so such an answer is refused
+/// ([`UndecidedText`]). An answer that holds in every model (a valid implication, a proved claim,
+/// a simplification) holds vacuously where there is none, and the text answers nothing of it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TextAnswer {
+    /// The sentences of the text's own decided false of every model.
+    pub no_model: Vec<crate::whole_text::FalseSentence>,
+    /// The refusal at the first sentence not decided whose form refuses.
+    pub undecided: Option<UndecidedText>,
+}
+
+impl TextAnswer {
+    /// The text's answer by its sentences `sentences`.
+    pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
+        Self {
+            undecided: UndecidedText::of(&sentences.undecided),
+            no_model: sentences.decided_false,
+        }
+    }
+
+    /// The text's answer of a request whose answer presumes a model, before anything the request
+    /// itself found: "no model" where a sentence is decided false, then the refusal, and `Ok`
+    /// where the text answers nothing.
+    ///
+    /// # Errors
+    ///
+    /// The [`NoModel`] or the [`UndecidedText`] that withholds such an answer.
+    pub fn presuming_a_model(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        if let Some(no_model) = self.no_model_with(Vec::new()) {
+            return Err(no_model.into());
+        }
+        match &self.undecided {
+            Some(undecided) => Err(undecided.clone().into()),
+            None => Ok(()),
+        }
+    }
+
+    /// "No model" by the text's sentences decided false, with the run's claims answering "no
+    /// model" (`claims`); `None` where no sentence is decided false.
+    fn no_model_with(&self, claims: Vec<String>) -> Option<NoModel> {
+        (!self.no_model.is_empty()).then(|| NoModel {
+            answer: NoModelAnswer::NoModel,
+            claims,
+            sentences: self.no_model.iter().map(ToString::to_string).collect(),
+        })
+    }
+}
+
+/// What withholds the finals of a run whose result lists `claims`, over a text that answers as
+/// `text` says, in order of precedence: a decided "no model", the run's ([`NoModelAnswer::NoModel`])
+/// or the text's ([`TextAnswer::no_model`]), is the answer under every reading of any undecided
+/// sentence, so it stands, naming both where both are found; any other answer presumes a model
+/// an undecided sentence may deny, so the refusal at the text comes next, before the other
+/// answers of a contradicted claim, a halted leaf and the finals; then those answers
+/// ([`NoModel`]). `None` where nothing withholds them.
+pub fn withheld(
+    claims: &[k_rust_backend::path_facts::ContradictedClaim],
+    text: &TextAnswer,
+) -> Option<Box<dyn Error>> {
+    let no_model = NoModel::of(claims);
+    let decided = no_model
+        .as_ref()
+        .filter(|no_model| no_model.answer == NoModelAnswer::NoModel);
+    if let Some(text_no_model) = text.no_model_with(
+        decided
+            .map(|no_model| no_model.claims.clone())
+            .unwrap_or_default(),
+    ) {
+        return Some(text_no_model.into());
+    }
+    match (no_model, &text.undecided) {
+        (Some(no_model), _) if no_model.answer == NoModelAnswer::NoModel => Some(no_model.into()),
+        (_, Some(undecided)) => Some(undecided.clone().into()),
+        (Some(no_model), None) => Some(no_model.into()),
+        (None, None) => None,
+    }
+}
 
 /// What krun tells the author of a contradicted claim a run observed
 /// (`k_rust_backend::path_facts::ContradictedClaim`), and who observed it: the rewrite rule whose
@@ -1917,23 +2086,21 @@ impl Backend {
         initial: Vec<Pattern>,
         options: BackendRunOptions,
     ) -> Result<BackendRunOutput, Box<dyn Error>> {
-        // A "no model" or "possibly no model" answer is no failure: it keeps its type, by which
-        // `main` gives it its own status ([`NoModel::exit`]).
-        let mut no_model = None;
+        // A "no model" or "possibly no model" answer, and a refusal at the whole text, is no
+        // failure: it keeps its type, by which `main` gives it its own status ([`NoModel::exit`],
+        // [`UNDECIDED_TEXT_EXIT`]).
+        let mut withheld = None;
         let result = self.with_solver(module, |definition, solver| {
             run_backend_with_solver(definition, solver, initial, options).map_err(|error| {
-                match error.downcast::<NoModel>() {
-                    Ok(found) => {
-                        let message = found.to_string();
-                        no_model = Some(found);
-                        BackendError::new(message)
-                    }
-                    Err(error) => BackendError::new(error.to_string()),
+                let message = error.to_string();
+                if error.is::<NoModel>() || error.is::<UndecidedText>() {
+                    withheld = Some(error);
                 }
+                BackendError::new(message)
             })
         });
-        match (result, no_model) {
-            (Err(_), Some(found)) => Err(found as Box<dyn Error>),
+        match (result, withheld) {
+            (Err(_), Some(found)) => Err(found),
             (result, _) => result.map_err(Into::into),
         }
     }
@@ -2019,6 +2186,9 @@ fn run_backend_in_execution(
         return Err(io::Error::other("initial pattern has no live disjuncts").into());
     };
     let output_sort = externalize::sort(&first_initial.term.sort());
+    // The text's answer: its "no model" stands before every answer below, and its refusal before
+    // every one but a decided "no model" ([`withheld`]).
+    let text = options.text;
     let mut match_target = options.match_target;
     if let Some(search) = options.search {
         if options.stop_leaves.is_some() {
@@ -2089,9 +2259,10 @@ fn run_backend_in_execution(
                 }),
             );
             // A path the definition contradicts itself on is reached by no model, whatever the
-            // search left undone elsewhere: the answer is no model.
-            if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
-                return Err(no_model.into());
+            // search left undone elsewhere: the answer is no model. A text refused as a whole
+            // is refused whatever the search left undone.
+            if let Some(withheld) = withheld(&result.contradicted_claims, &text) {
+                return Err(withheld);
             }
             return Err(io::Error::other(format!(
                 "in-process backend search was incomplete: {}",
@@ -2131,9 +2302,9 @@ fn run_backend_in_execution(
                 );
             }
         }
-        // The claims' warnings are printed; no match is (`NoModel`).
-        if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
-            return Err(no_model.into());
+        // The claims' warnings are printed; no match is (`NoModel`, `UndecidedText`).
+        if let Some(withheld) = withheld(&result.contradicted_claims, &text) {
+            return Err(withheld);
         }
         // The output is one pattern, which has no place for the wire's per-state mark
         // (`wire::UnwritableOutput`): a matched state holding a collection value with no writing
@@ -2253,9 +2424,10 @@ fn run_backend_in_execution(
     {
         record_readings(execution.leaves.iter().flat_map(|leaf| &leaf.diagnostics));
         // A path the definition contradicts itself on is reached by no model, whatever another
-        // leaf left undecided: the answer is no model.
-        if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
-            return Err(no_model.into());
+        // leaf left undecided: the answer is no model. A text refused as a whole is refused
+        // whatever a leaf left undecided.
+        if let Some(withheld) = withheld(&execution.contradicted_claims, &text) {
+            return Err(withheld);
         }
         let sort = leaf.pattern.term.sort();
         let reason = leaf.halt_reason.at(&sort);
@@ -2295,9 +2467,9 @@ fn run_backend_in_execution(
     }
     // The claims' warnings are printed; no final state is, nor the `--stop-leaves` file, the
     // captured output, the exit code or the `--pattern` match, each of which reads the finals
-    // (`NoModel`).
-    if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
-        return Err(no_model.into());
+    // (`NoModel`, `UndecidedText`).
+    if let Some(withheld) = withheld(&execution.contradicted_claims, &text) {
+        return Err(withheld);
     }
     // The output is one pattern, the `\or` of the finals (or the `--pattern` match of them, or
     // the `--stop-leaves` file of the depth-bounded ones), which has no place for the wire's

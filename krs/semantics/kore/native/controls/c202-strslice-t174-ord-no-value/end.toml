@@ -29,7 +29,7 @@ So the rule applies at go and gives it no successor, go is no final configuratio
 (kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c52-h2-int-pow-negative.
 What this control tells. c201-strslice-t174-chr-no-value pins t174's value at chrChar; this one at
 ordChar, the other rule of the same entry. A kore.k that gives ord("ab") a value, an integer no
-sentence names (the evidence mutant t174-some-value-evidence, KK-WAVE0-S2-STR-UNNAMED), or that leaves
+sentence names (the evidence mutant t174-some-value-evidence, the unnamed application, {c(ord("ab"))}), or that leaves
 it to each interpretation (the evidence mutant t174-rest-evidence, KK-WAVE0-S2-CHR-ORD), does not give
 {}.
 The strict end. t174's point is settled, so only kk:t03-applied-rule-blocks's moves the end (under

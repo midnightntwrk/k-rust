@@ -193,12 +193,18 @@ fn main() -> ExitCode {
         Ok(exit_code) => exit_code,
         Err(error) => {
             eprintln!("error: {error}");
-            // A run whose path the definition contradicts itself on answers "no model", and one
-            // whose path it may contradict itself on "possibly no model"; neither is a failure
-            // of krust's, and each has its own status.
-            match error.downcast_ref::<k_rust::backend::execution::NoModel>() {
-                Some(no_model) => ExitCode::from(no_model.exit()),
-                None => ExitCode::from(1),
+            // A run whose path the definition contradicts itself on, or over a text that states
+            // a sentence of its own krust decides false of every model, answers "no model", and
+            // one whose path it may contradict itself on "possibly no model"; one over a text
+            // that states a sentence krust does not decide is refused at the text (as are an
+            // implication's countermodel, a predicate's model and a claim's counterexample).
+            // None is a failure of krust's, and each has its own status.
+            if let Some(no_model) = error.downcast_ref::<k_rust::backend::execution::NoModel>() {
+                ExitCode::from(no_model.exit())
+            } else if error.is::<k_rust::backend::execution::UndecidedText>() {
+                ExitCode::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            } else {
+                ExitCode::from(1)
             }
         }
     }
@@ -3421,6 +3427,23 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, backend.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own that could leave it no model are read once, at the load,
+    // from the text the definition was loaded from: one decided false answers "no model", and
+    // otherwise the run refuses at the first not decided that refuses unless it decides that the
+    // text has no model (`execution::withheld`).
+    let main_module = backend.main_module().to_string();
+    if !syntax
+        .modules
+        .iter()
+        .any(|module| module.name == main_module)
+    {
+        return Err(format!("the compiled text has no module {main_module} to read").into());
+    }
+    let text = k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
+        &syntax,
+        &main_module,
+        &backend,
+    ));
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3473,6 +3496,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     request_literals: term.request_literals,
                     reading_mode: options.reading_mode,
                     named_readings: granted_readings,
+                    text,
                 },
             )?;
             let execute_seconds = started.elapsed().as_secs_f64();
@@ -3684,6 +3708,12 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // verdicts rest on its own reading.
     k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
         .map_err(|error| format!("--reading: {error}"))?;
+    // The sentences of the text's own (the added modules' included) that could leave it no
+    // model, read once at the load: one decided false answers "no model", and otherwise the run
+    // refuses at the first not decided that refuses unless it decides that the text has no
+    // model (`execution::withheld`).
+    let text =
+        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?);
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -3733,6 +3763,7 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     start_readings,
                     reading_mode: options.readings.mode(),
                     named_readings: granted_readings,
+                    text,
                 },
             )?;
             output
@@ -3825,6 +3856,14 @@ fn kore_get_model(options: KoreGetModelArgs) -> Result<(), Box<dyn Error>> {
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let syntax = load_kore_syntax(&options.pattern, "model")?;
     let model = backend.model_for(None, &syntax, Admission::Verified)?;
+    // A `Sat` answer claims a model of the text in which the predicate holds: a sentence of the
+    // text's own decided false of every model makes the answer "no model", and one not decided
+    // that refuses refuses it (`execution::TextAnswer`). `Unsat` and `Unknown` presume no model.
+    if matches!(model.0, ModelResult::Sat(_)) {
+        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+            .presuming_a_model()
+            .map_err(|withheld| -> Box<dyn Error> { withheld })?;
+    }
     let solver = SolverReport::of(options.smt.options());
     let output = model_output(model.0, model.1.as_ref(), &solver)?;
     if let Some(path) = options.output {
@@ -3871,16 +3910,28 @@ fn kore_implies(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
             let _merge = k_rust_kore::measure::MergeOnDrop;
             #[cfg(feature = "measure")]
             let result = tracing::dispatcher::with_default(&dispatch, || {
-                kore_implies_inner(options).map_err(|error| error.to_string())
+                kore_implies_inner(options).map_err(sendable_answer)
             });
             #[cfg(not(feature = "measure"))]
-            let result = kore_implies_inner(options).map_err(|error| error.to_string());
+            let result = kore_implies_inner(options).map_err(sendable_answer);
             result
         })?;
     match worker.join() {
         Ok(Ok(())) => Ok(()),
-        Ok(Err(error)) => Err(io::Error::other(error).into()),
+        Ok(Err(error)) => Err(error),
         Err(payload) => std::panic::resume_unwind(payload),
+    }
+}
+
+/// An error of a command's worker thread, carried to `main`: the text's "no model" and its
+/// refusal keep their types, by which `main` gives them their statuses; any other is its text.
+fn sendable_answer(error: Box<dyn Error>) -> Box<dyn Error + Send + Sync> {
+    match error.downcast::<k_rust::backend::execution::NoModel>() {
+        Ok(no_model) => no_model,
+        Err(error) => match error.downcast::<k_rust::backend::execution::UndecidedText>() {
+            Ok(undecided) => undecided,
+            Err(error) => error.to_string().into(),
+        },
     }
 }
 
@@ -3934,6 +3985,19 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
             value
         }
     };
+    // An `invalid` verdict claims a countermodel: an instance of the antecedent outside the
+    // consequent in a model of the text. A sentence of the text's own decided false of every
+    // model makes the answer "no model", and one not decided that refuses refuses it
+    // (`execution::TextAnswer`). A valid implication holds in every model, vacuously where there
+    // is none, and an indeterminate one claims nothing, so both stand.
+    if matches!(
+        verdict,
+        k_rust_backend::implication::ImplicationVerdict::Invalid { .. }
+    ) {
+        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+            .presuming_a_model()
+            .map_err(|withheld| -> Box<dyn Error> { withheld })?;
+    }
     let output = k_rust::backend::implication::cli_output(
         &antecedent_syntax,
         &consequent_syntax,
@@ -4595,6 +4659,10 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         )?;
     }
     let mut all_proven = true;
+    // The text's answer of a disproof (`execution::TextAnswer`), read at the first, and the first
+    // disproof it withheld, which is the run's error.
+    let mut text_answer: Option<k_rust::backend::execution::TextAnswer> = None;
+    let mut text_withheld: Option<Box<dyn Error + Send + Sync>> = None;
     let proof_phase =
         tracing::info_span!("phase", name = tracing::field::display("proof")).entered();
     // A claim with a left-hand disjunction is one claim per disjunct, consecutive and with one
@@ -4785,6 +4853,41 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             Err(error) => return Err(kprove_solver_error(error).into()),
         };
         timings.proof_seconds += seconds;
+        // A disproof claims a counterexample: an instance of the claim that reaches a state
+        // outside its destination in a model of the text. A sentence of the text's own decided
+        // false of every model makes the claim's answer "no model", and one not decided that
+        // refuses refuses it (`execution::TextAnswer`); its leaves are not printed, since they
+        // rest on the model. The text is read once, at the first disproof. A proved claim holds
+        // in every model, vacuously where there is none, and the other statuses claim nothing,
+        // so they stand.
+        if result.status == ProofStatus::Disproved {
+            let text = match &text_answer {
+                Some(text) => text,
+                None => {
+                    let definition = backend.select_definition(None)?;
+                    text_answer.insert(k_rust::backend::execution::TextAnswer::of(
+                        k_rust::whole_text::read_sentences(&syntax, &options.module, &definition),
+                    ))
+                }
+            };
+            if let Err(withheld) = text.presuming_a_model() {
+                let status = if withheld.is::<k_rust::backend::execution::NoModel>() {
+                    "no model"
+                } else {
+                    "undecided text"
+                };
+                writeln!(output, "claim {name}: {withheld}")?;
+                settlements.push((name.clone(), ClaimSettlement::Unproved));
+                timings.claims.push(ClaimTiming {
+                    label: name,
+                    seconds,
+                    status: status.into(),
+                });
+                all_proven = false;
+                text_withheld.get_or_insert(withheld);
+                continue;
+            }
+        }
         settlements.push((
             name.clone(),
             ClaimSettlement::Proved(result.provided_hooks.clone()),
@@ -5022,6 +5125,10 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     if !all_proven {
         if let Some(refused) = &refused_dependence {
             eprintln!("error: {refused}");
+        }
+        // A disproof the text withheld gives the run its status: "no model" or the refusal.
+        if let Some(withheld) = text_withheld {
+            return Err(withheld);
         }
         return Err("one or more reachability claims were not proven".into());
     }
