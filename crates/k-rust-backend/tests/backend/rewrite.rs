@@ -185,6 +185,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // `SymbolAttributes::anywhere_roots`, added later (kk:t818 (7): the
+                        // class of roots the anywhere equations relate a symbol's terms to). Its
+                        // unset line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`, so every symbol is `Unrelated`; a set line still moves
+                        // the pin.
+                        | "anywhere_roots: Unrelated,"
                         // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
                         // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
                         // are ends, asking the count their path owes, a strict run's point
