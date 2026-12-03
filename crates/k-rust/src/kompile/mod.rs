@@ -49,7 +49,7 @@ pub use module_to_kore::{
     DeclarationError, DeclarationModules, ModuleToKoreError, ModuleToKoreOptions,
     declaration_modules, declaration_modules_from_resolved,
     declaration_modules_from_resolved_with_options, encode_kore_label, encode_kore_sort,
-    leave_out_errata, module_to_kore, module_to_kore_from_resolved,
+    kore_module_name, leave_out_errata, module_to_kore, module_to_kore_from_resolved,
     module_to_kore_from_resolved_with_options, rust_backend_hook_namespaces, standard_kore_prelude,
 };
 pub use passes::{

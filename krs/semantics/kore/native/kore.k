@@ -763,10 +763,12 @@ module KORE-NATIVE
   // is a SymDecl. A reader takes the entry as a KItem, Sy[F] orDefault F (F, a KoreSymbolId, is no
   // SymDecl), and dispatches on it by a typed match; the helpers that read a declaration take a KItem.
   // An entry of another sort would mean this invariant broke, and no text reaches that case. What a
-  // reader answers there is fixed per head (k-rust-a8's ruling 1 of 2026-12-04; CASTS1B). Eight
-  // evaluation sites answer KK-INVARIANT-OFF-SORT (ticketOffSort), never a value: declEv at
-  // mintParamAt, listMIntParamAt and noWidthAt, declHArgs at hookArgsOf, and (CASTS2) declEv at
-  // hookApp, lookupAt, listVal's LIST.size and silentAt. Every other head answers
+  // reader answers there is fixed per head (k-rust-a8's ruling 1 of 2026-12-04; CASTS1B). Eleven
+  // sites whose result carries a ticket answer KK-INVARIANT-OFF-SORT (ticketOffSort), never a value:
+  // declEv at mintParamAt, listMIntParamAt and noWidthAt, declHArgs at hookArgsOf, (CASTS2) declEv
+  // at hookApp, lookupAt, listVal's LIST.size and silentAt, and (CASTS3) declSort's [owise] at
+  // appSort (a SortOf, partial), symGateDecl at symGate (a Gate, notRead) and tokTripDecl at tokS2t
+  // (an HArgs, hargsStop). Every other head answers
   // its own answer at an absent key, whatever its result's sort; that includes listVal's LIST.update
   // rules, which read the entry in a requires and answer ticketHook as at an absent key, concatKind,
   // whose requires fails as at an absent key, and finMintClash, whose requires fails so too
@@ -780,7 +782,11 @@ module KORE-NATIVE
   // restBDecl, tokDomDecl and finNoBaseDecl. resultIn reads the result sort in place where a guard
   // beside it already answers at such an entry (finCountNoModel, finMintClash, dvEqHead,
   // intCtorUnn) or where its kitemSort() is the head's own absent answer (resultAt). njVarAtDecl
-  // gives the value njDeclMayBe's [owise] gave, by a rule of its own. finAllTake still casts (no
+  // gives the value njDeclMayBe's [owise] gave, by a rule of its own. (CASTS3) Helpers read by one
+  // head alone take the entry and their [owise] gives that head's absent answer: arityOfSym
+  // (symArity, 0), declArgSorts (ovlSorts, .KoreSorts), unitBy (unitOf, noUnit) and njInjAt (false,
+  // so njInjIntoA reads the arguments); worldDecl answers through undDecl's [owise] (worldSym,
+  // false) and jsonCtorBy through jsonCtorSig's (jsonCtor, jcNone). finAllTake still casts (no
   // default is argued for it yet, ruling 2 of 2026-12-04), as do the readers of the other cast families.
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
@@ -948,7 +954,7 @@ module KORE-NATIVE
 
   syntax SortOf ::= sortOf(Names, KorePattern)                              [function, total, symbol(sortOf)]
                   | appSort(Names, KoreSymbolId, KoreSorts, KorePatterns)   [function, total, symbol(appSort)]
-                  | declSort(Names, SymDecl, KoreSorts, KorePatterns)       [function, total, symbol(declSort)]
+                  | declSort(Names, KItem, KoreSorts, KorePatterns)         [function, total, symbol(declSort)]   // .., F's entry, ..
                   | instSort(Names, Inst, KoreSorts, KoreSort, KorePatterns) [function, total, symbol(instSort)]
                   | withCheck(SortOf, Check)                                [function, total, symbol(withCheck)]  // C added to the parts' verdict
   rule withCheck(sorted(S:KoreSort, C), D) => sorted(S, C &&C D)
@@ -1011,7 +1017,7 @@ module KORE-NATIVE
   // Applications: 1a, then 1b.
   rule sortOf(Ns, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => appSort(Ns, F, Ss, Ps)
   rule appSort(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts, Ps)
-    => withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))
+    => withCheck(declSort(names(So, Sy), Sy:Map [ F ] orDefault F, Ss, Ps), sortsKnown(names(So, Sy), Ss))
     requires F in_keys(Sy)
   rule appSort(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts, Ps)
     => unsorted(undeclared &&C sortsKnown(names(So, Sy), Ss) &&C checkAll(names(So, Sy), Ps))  // 3
@@ -1020,6 +1026,12 @@ module KORE-NATIVE
     => instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps)
   rule declSort(Ns, ali(Vs:KoreSortVars, As:KoreSorts, R:KoreSort), Ss:KoreSorts, Ps)
     => instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps)   // KK-ALIAS: read by its meaning (section 15)
+  // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
+  // 2026-12-04): a SortOf carries a ticket (partial), so the broken invariant is named, not read as
+  // an undeclared symbol; the arguments are still checked, as at an absent key and at paramCount.
+  // &&C lets a no-model of checkAll (ill, undeclared) outrank the ticket in either order.
+  // No text reaches it: the symbol map's writer invariant beside readSentence; so it gets no mutant.
+  rule declSort(Ns, _, _, Ps) => unsorted(partial(ticketOffSort()) &&C checkAll(Ns, Ps)) [owise]
   rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))              // 1a
   rule instSort(Ns, theta(Th), As:KoreSorts, R:KoreSort, Ps)
     => sorted(substSort(Th, R), argCount(As, Ps) &&C argSorts(Ns, Th, As, Ps))
@@ -1421,7 +1433,7 @@ module KORE-NATIVE
                     | markIn(Map, List, UnitMark)        [function, total, symbol(markIn)]
                     | markOf(Bool)                       [function, total, symbol(markOf)]
   syntax UnitMark ::= UnitMark "|M" UnitMark             [function, total, left, symbol(joinMark)]
-  rule unitMark(Sy, At, F:KoreSymbolId) => markIn(Sy, {At:Map [ F ]}:>List, markNone) requires F in_keys(At)
+  rule unitMark(Sy, At, F:KoreSymbolId) => markIn(Sy, attrsAt(At, F), markNone) requires F in_keys(At)
   rule unitMark(_, At, F:KoreSymbolId) => markNone requires notBool F in_keys(At)
   rule markIn(_, .List, M) => M
   rule markIn(Sy, ListItem(`kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) L, M)
@@ -1483,13 +1495,13 @@ module KORE-NATIVE
                      | instanceBy(Map, List, KoreSort, String, ElemOf) [function, total, symbol(instanceBy)]
                      | instanceAt(List, KoreSort, String, KItem) [function, total, symbol(instanceAt)]
   rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
-    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "SET.Set", elemOf({At:Map [ N ]}:>List, noElem))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "SET.Set", elemOf(attrsAt(At, N), noElem))
     requires N in_keys(At) andBool hookIs(At, N, "SET.Set")
   rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
-    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "MAP.Map", elemOf({At:Map [ N ]}:>List, noElem))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "MAP.Map", elemOf(attrsAt(At, N), noElem))
     requires N in_keys(At) andBool hookIs(At, N, "MAP.Map") andBool notBool hookIs(At, N, "SET.Set")   // exclusive of the rule above as written, so the pair joins
   rule [t405-cell-test-list]: instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
-    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "LIST.List", elemOf({At:Map [ N ]}:>List, noElem))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "LIST.List", elemOf(attrsAt(At, N), noElem))
     requires N in_keys(At) andBool hookIs(At, N, "LIST.List") andBool notBool hookIs(At, N, "SET.Set")
              andBool notBool hookIs(At, N, "MAP.Map")   // exclusive of the two rules above as written
   rule instanceSort(_, _, _, _) => noSort [owise]
@@ -1557,8 +1569,8 @@ module KORE-NATIVE
   // declaration and attributes are looked up after it holds (symHasNamed holds only where
   // F in_keys(At)), and unitBy tells an undeclared unit from a declared one. So no condition reads
   // At[F] where F has no attributes, and its value does not hang on whether andBool skips it.
-  syntax UnitLaw ::= unitBy(Map, SymDecl, List) [function, total, symbol(unitBy)]   // symbols, F's declaration, its unit attributes
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, {Sy:Map [ F ]}:>SymDecl, unitAttrs({At:Map [ F ]}:>List))
+  syntax UnitLaw ::= unitBy(Map, KItem, List) [function, total, symbol(unitBy)]   // symbols, F's entry (its declaration), its unit attributes
+  rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, Sy:Map [ F ] orDefault F, unitAttrs(attrsAt(At, F)))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
   // An undeclared unit (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED): an attribute
@@ -1568,6 +1580,10 @@ module KORE-NATIVE
   // no rule since.
   rule [a8-unit-undeclared-absent]: unitBy(Sy, D:SymDecl, Us)
     => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
+  // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
+  // ruling 1 of 2026-12-04; a UnitLaw carries no ticket). No text reaches it: the symbol map's
+  // writer invariant beside readSentence.
+  rule unitBy(_, _, _) => noUnit [owise]
   syntax List ::= namedUnits(Map, List) [function, total, symbol(namedUnits)]   // the unit attributes but those naming an undeclared symbol
   rule namedUnits(_, .List) => .List
   rule namedUnits(Sy, ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) L)
@@ -1693,8 +1709,7 @@ module KORE-NATIVE
   rule symIdsOf(ListItem(_) L, Sn) => symIdsOf(L, Sn) [owise]
   rule symIdsNew(false, F:KoreSymbolId, L, Sn) => ListItem(F) symIdsOf(L, Sn |Set SetItem(F))
   rule symIdsNew(true, _, L, Sn) => symIdsOf(L, Sn)
-  rule symIds(At) => {At:Map [ symOrderKey ]}:>List requires symOrderKey in_keys(At)
-  rule symIds(At) => .List requires notBool symOrderKey in_keys(At)
+  rule symIds(At) => listOr(At:Map [ symOrderKey ] orDefault .List, .List)   // .List at no entry, and at an entry of no List (CASTSA; no text reaches it: the writer invariant beside idxIn)
   // The same for the names the attribute map itself is keyed by (KEYSORDER3): sortAttrs and
   // symAttrs key it by the name of every sort, hooked-sort, symbol and hooked-symbol sentence of the
   // scope (putAttrs writes the name's entry whatever its attributes), so attrIdsOf lists those
@@ -1716,8 +1731,7 @@ module KORE-NATIVE
   rule attrIdsOf(ListItem(_) L, Sn) => attrIdsOf(L, Sn) [owise]
   rule attrIdsNew(false, F:KoreSymbolId, L, Sn) => ListItem(F) attrIdsOf(L, Sn |Set SetItem(F))
   rule attrIdsNew(true, _, L, Sn) => attrIdsOf(L, Sn)
-  rule attrIds(At) => {At:Map [ attrOrderKey ]}:>List requires attrOrderKey in_keys(At)
-  rule attrIds(At) => .List requires notBool attrOrderKey in_keys(At)
+  rule attrIds(At) => listOr(At:Map [ attrOrderKey ] orDefault .List, .List)   // as symIds (CASTSA)
   // keysAmong(Ns, M): the members of Ns that are keys of M, in Ns's order. A map keyed by symbols
   // in scope (the equations' heads, eqsOf; a valid text applies only symbols and aliases it
   // declares) is visited as keysAmong(symIds(At), M): every key of M once, and nothing else.
@@ -1866,7 +1880,46 @@ module KORE-NATIVE
              [ attrIdx(bareIdx) <- idxIn(At, bareIdx) [ N:KoreSymbolId <- bareNames(L) ] ]
              [ attrIdx(namedIdx) <- idxIn(At, namedIdx) [ N:KoreSymbolId <- attrNames(L) ] ]
              [ attrIdx(hookIdx) <- hookPut(idxIn(At, hookIdx), N, L, hookCand(L)) ]
-  rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
+  rule idxIn(At, X) => mapOr(At:Map [ attrIdx(X) ] orDefault .Map, .Map)
+  // The attribute map's entries are read as KItems by typed matches, not cast (CASTSA, families
+  // A1-A3; k-rust-a8's ruling 1 of 2026-12-04). Its writers, all of them, and the sort of what each
+  // writes at its key:
+  //   a name (a KoreSymbolId, or a sort's KoreId) |-> a List of KoreApp: putAttrs alone, from
+  //     symAttrs and sortAttrs (attrList);
+  //   attrIdx(bareIdx), attrIdx(namedIdx) |-> a Map of names to Sets: putAttrs (bareNames, attrNames);
+  //   attrIdx(hookIdx) |-> a Map of names to Strings: putAttrs, through hookPut (hookCand's string);
+  //   attrIdx(ovlInvIdx) |-> a Map of names to InvHits: ovlInvPut, through ovlInvPutIn (section 3b);
+  //   symOrderKey, attrOrderKey |-> a List: withSymOrder (symIdsOf, attrIdsOf);
+  //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
+  //     theoryHeld (gr2Cands, dvNamedOf); mintLitsKey |-> a Set: verdict (mintLitXs);
+  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt.
+  // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
+  // key of another (no KORE name is a KItem constant, an attrIdx(..) or a schemaKey(..)). So no text
+  // reaches an entry of another sort than its key's. A reader takes the entry as a KItem,
+  // At:Map [ K ] orDefault D, and dispatches on it by a typed match. An entry of another sort would
+  // mean this invariant broke; its head then answers what it answers at an absent key, since no
+  // head here has a result that can carry a ticket (a Bool, a List, a Set, a Map, a hook or keyword
+  // string, a sort, an element, a unit law or mark). listOr, setOr, mapOr and stringOr give their
+  // default D there: no attributes (.List) at a name, the value each head gave at an absent key at
+  // the others (.List, .Set, .Map, ""). Where a head's answer at no attributes is not its answer at
+  // an absent name (finPlainSort, bareSort, njCollOver), or where the index's absent answer is the
+  // List read (symHas, symHasNamed, hookIs, hookOf, below), the head hands the entry (with its key
+  // as default, which is of no entry's sort) to a dispatcher of its own whose [owise] is that
+  // answer. No text reaches any of those [owise] rules, so none carries a mutant.
+  syntax List   ::= listOr(KItem, List)        [function, total, symbol(listOr)]     // the entry, its default
+                  | attrsAt(Map, KoreSymbolId) [function, total, symbol(attrsAt)]    // At, a name: its attributes
+  syntax Set    ::= setOr(KItem, Set)          [function, total, symbol(setOr)]      // the entry, its default
+  syntax Map    ::= mapOr(KItem, Map)          [function, total, symbol(mapOr)]      // the entry, its default
+  syntax String ::= stringOr(KItem, String)    [function, total, symbol(stringOr)]   // the entry, its default
+  rule listOr(L:List, _) => L
+  rule listOr(_, D) => D [owise]
+  rule setOr(S:Set, _) => S
+  rule setOr(_, D) => D [owise]
+  rule mapOr(M:Map, _) => M
+  rule mapOr(_, D) => D [owise]
+  rule stringOr(S:String, _) => S
+  rule stringOr(_, D) => D [owise]
+  rule attrsAt(At, N:KoreSymbolId) => listOr(At:Map [ N ] orDefault .List, .List)
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
   rule bareNames(.List) => .Set
   // A name may be written twice among one sentence's attributes (function{}() beside function{}("x"),
@@ -1877,14 +1930,23 @@ module KORE-NATIVE
   rule attrNames(.List) => .Set
   rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) |Set attrNames(L)
   rule attrNames(ListItem(_) L) => attrNames(L) [owise]
-  rule symHas(At, F:KoreSymbolId, N:KoreId) => N in {{At:Map [ attrIdx(bareIdx) ]}:>Map [ F ] orDefault .Set}:>Set
+  syntax Bool ::= symHasIdx(Map, KoreSymbolId, KoreId, KItem)      [function, total, symbol(symHasIdx)]        // At, F, N, bareIdx's entry
+                | symHasNamedIdx(Map, KoreSymbolId, KoreId, KItem) [function, total, symbol(symHasNamedIdx)]   // At, F, N, namedIdx's entry
+  rule symHas(At, F:KoreSymbolId, N:KoreId) => symHasIdx(At, F, N, At:Map [ attrIdx(bareIdx) ] orDefault F)
     requires attrIdx(bareIdx) in_keys(At)
-  rule symHas(At, F:KoreSymbolId, N:KoreId) => hasBare({At:Map [ F ]}:>List, N) requires F in_keys(At) andBool notBool attrIdx(bareIdx) in_keys(At)
+  rule symHas(At, F:KoreSymbolId, N:KoreId) => hasBare(attrsAt(At, F), N) requires F in_keys(At) andBool notBool attrIdx(bareIdx) in_keys(At)
   rule symHas(At, F:KoreSymbolId, _) => false requires notBool F in_keys(At) andBool notBool attrIdx(bareIdx) in_keys(At)
-  rule symHasNamed(At, F:KoreSymbolId, N:KoreId) => N in {{At:Map [ attrIdx(namedIdx) ]}:>Map [ F ] orDefault .Set}:>Set
+  rule symHasIdx(_, F:KoreSymbolId, N:KoreId, I:Map) => N in setOr(I:Map [ F ] orDefault .Set, .Set)
+  // An index entry that is no Map is read as an absent index is, by the List (CASTSA). No text
+  // reaches it: the attribute map's writer invariant beside idxIn.
+  rule symHasIdx(At, F:KoreSymbolId, N:KoreId, _) => hasBare(attrsAt(At, F), N) [owise]
+  rule symHasNamed(At, F:KoreSymbolId, N:KoreId) => symHasNamedIdx(At, F, N, At:Map [ attrIdx(namedIdx) ] orDefault F)
     requires attrIdx(namedIdx) in_keys(At)
-  rule symHasNamed(At, F:KoreSymbolId, N:KoreId) => hasNamed({At:Map [ F ]}:>List, N) requires F in_keys(At) andBool notBool attrIdx(namedIdx) in_keys(At)
+  rule symHasNamed(At, F:KoreSymbolId, N:KoreId) => hasNamed(attrsAt(At, F), N) requires F in_keys(At) andBool notBool attrIdx(namedIdx) in_keys(At)
   rule symHasNamed(At, F:KoreSymbolId, _) => false requires notBool F in_keys(At) andBool notBool attrIdx(namedIdx) in_keys(At)
+  rule symHasNamedIdx(_, F:KoreSymbolId, N:KoreId, I:Map) => N in setOr(I:Map [ F ] orDefault .Set, .Set)
+  // As symHasIdx's [owise] (CASTSA): no text reaches it.
+  rule symHasNamedIdx(At, F:KoreSymbolId, N:KoreId, _) => hasNamed(attrsAt(At, F), N) [owise]
   //
   // The function attribute (kk:t811-function-attribute-arguments, registry row
   // function-attribute-with-arguments, decided default by-name, KCore): "An attribute is read by its
@@ -2469,7 +2531,7 @@ module KORE-NATIVE
   rule svPair(_, _, _, _, _, _, _) => false [owise]
   rule svSym(So, Sy, At, F:KoreSymbolId, Ss:KoreSorts, S:KoreSort)
     => svSortFree(So, S) andBool svDeclIs(Sy, F, sym(.KoreSortVars, Ss, S, false))
-       andBool {At:Map [ F ] orDefault .List}:>List ==K .List
+       andBool attrsAt(At, F) ==K .List
   rule svSortFree(So, `kore'Sort'App`(N:KoreId, .KoreSorts)) => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false)
     requires N in_keys(So)
   rule svSortFree(_, _) => false [owise]
@@ -3059,7 +3121,7 @@ module KORE-NATIVE
                | oneWayWhy(Facts, KoreSymbolId)              [function, total, symbol(oneWayWhy)]
                | oneWayIn(Facts, KorePattern)                [function, total, symbol(oneWayIn)]
                | oneWayInAll(Facts, KorePatterns)            [function, total, symbol(oneWayInAll)]
-               | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
+               | valuesIn(Facts, KItem)                      [function, total, symbol(valuesIn)]   // a KItem: mergeSub's valuation value (CASTST2)
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   // One value: a written sentence, or a symbol kk:t400-ctor-functional's reader's test selects,
@@ -3263,11 +3325,15 @@ module KORE-NATIVE
   rule ovlArg(_, _, _, _, _) => false [owise]
   // sameResult, which ovlAxiom reads, is the one the unit law reads (its rules beside
   // unitSameResult): two declared symbols of one result sort.
-  rule ovlSorts(Sy, F:KoreSymbolId) => declArgSorts({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule ovlSorts(Sy, F:KoreSymbolId) => declArgSorts(Sy:Map [ F ] orDefault F) requires F in_keys(Sy)
   rule ovlSorts(_, _) => .KoreSorts [owise]
-  syntax KoreSorts ::= declArgSorts(SymDecl) [function, total, symbol(declArgSorts)]
+  syntax KoreSorts ::= declArgSorts(KItem) [function, total, symbol(declArgSorts)]   // F's entry
   rule declArgSorts(sym(_, Ss:KoreSorts, _, _)) => Ss
   rule declArgSorts(ali(_, Ss:KoreSorts, _)) => Ss
+  // An entry that is no SymDecl answers .KoreSorts, ovlSorts' answer at an absent key (CASTS3,
+  // k-rust-a8's ruling 1 of 2026-12-04; a KoreSorts carries no ticket). No text reaches it: the
+  // symbol map's writer invariant beside readSentence.
+  rule declArgSorts(_) => .KoreSorts [owise]
   rule ovlRecord(facts(Fu, Di, In, At, Sy), \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
                   `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns) ))
     => facts(Fu, Di |Set SetItem(ovlPair(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)) |Set ovlInjsWritten(Q, P, As), In, At, Sy)
@@ -3499,8 +3565,7 @@ module KORE-NATIVE
                   | ovlInvIn(Map, KoreSymbolId)               [function, total, symbol(ovlInvIn)]   // ovlInvIdx's map, Q
   syntax Map ::= ovlInvIdxOf(Map) [function, total, symbol(ovlInvIdxOf)]
                | ovlInvPutIn(Map, KoreSymbolId, InvHit) [function, total, symbol(ovlInvPutIn)]   // ovlInvIdx's map, Q, its record
-  rule ovlInvIdxOf(At) => {At:Map [ attrIdx(ovlInvIdx) ]}:>Map requires attrIdx(ovlInvIdx) in_keys(At)
-  rule ovlInvIdxOf(_) => .Map [owise]
+  rule ovlInvIdxOf(At) => idxIn(At, ovlInvIdx)   // .Map at no entry, and at an entry of no Map (CASTSA; no text reaches it: the writer invariant beside idxIn)
   // The lookups and the put on ovlInvIdx's map go through ovlInvIn and ovlInvPutIn, whose receiver is
   // an annotated variable, so their parse needs no Z3 sort inference (kink's corpus is no-z3).
   rule ovlInvAt(At, Q:KoreSymbolId) => ovlInvIn(ovlInvIdxOf(At), Q)
@@ -4625,6 +4690,7 @@ module KORE-NATIVE
                 | finPlainCtor(Set, Map, Map, KoreSymbolId)     [function, total, symbol(finPlainCtor)]
                 | finPlainDecl(Set, Map, KItem)               [function, total, symbol(finPlainDecl)]
                 | finPlainSort(Map, KoreSort)                   [function, total, symbol(finPlainSort)]
+                | finPlainAt(KItem)                             [function, total, symbol(finPlainAt)]     // the sort's attribute entry
                 | finPlainAttrs(List)                           [function, total, symbol(finPlainAttrs)]
                 | finVarResult(KItem)                         [function, total, symbol(finVarResult)]
                 | finAllTake(Map, Map, KoreSort, List)          [function, total, symbol(finAllTake)]
@@ -4765,8 +4831,13 @@ module KORE-NATIVE
   // mutant. The instance-aware form of rule [ctorprem4-nojunk-omits-ctor-bears]
   // ([ctornj-nojunk-at-instance]) and its control c4383, kept by KRS (gaps/CTORNJ:
   // fix-uncommitted.diff, control-c4383.patch), go into that same change.
-  rule finPlainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
+  rule finPlainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => finPlainAt(At:Map [ N ] orDefault N) requires N in_keys(At)
   rule finPlainSort(_, _) => false [owise]
+  rule finPlainAt(L:List) => finPlainAttrs(L)
+  // An attribute entry that is no List answers as an absent name does, false (CASTSA;
+  // finPlainAttrs(.List) is true). No text reaches it: the attribute map's writer invariant beside
+  // idxIn.
+  rule finPlainAt(_) => false [owise]
   rule finPlainAttrs(.List) => true
   rule finPlainAttrs(ListItem(A:KoreApp) L)
     => notBool (attrNamed(A, #token("hook", "KoreId")) orBool attrNamed(A, #token("hasDomainValues", "KoreId"))) andBool finPlainAttrs(L)
@@ -5042,6 +5113,13 @@ module KORE-NATIVE
   // a concatenation whose operands share an item (key).
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub passes
+  // Th[V] on uncast. No text reaches this rule. V is a variable of keysAmong(patVars(P), Th2) and
+  // mergeSub requires V in_keys(Th); Th is a matcher valuation (acc), whose every write at a key is
+  // a KorePattern: match's variable rule, frameMatch, mergeSub's copy Th[V <- Th2[V]], and the .Map
+  // seeds. An argument of another sort would mean that invariant broke, so it answers the invariant
+  // ticket, not noWhy: noWhy states one value, the right-looking wrong value the ticket prevents.
+  rule valuesIn(_, P) => why(unsupported(ticketOffSort())) requires notBool isKorePattern(P) [owise]
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
   rule termsValuesWhy(_, .List) => noWhy
@@ -5049,11 +5127,16 @@ module KORE-NATIVE
   rule termsValuesWhy(Fa, ListItem(_) Ts) => termsValuesWhy(Fa, Ts) [owise]
 
   syntax Int ::= symArity(Map, KoreSymbolId) [function, total, symbol(symArity)]
-  rule symArity(Sy, F:KoreSymbolId) => arityOfSym({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule symArity(Sy, F:KoreSymbolId) => arityOfSym(Sy:Map [ F ] orDefault F) requires F in_keys(Sy)
   rule symArity(_, _) => 0 [owise]
-  syntax Int ::= arityOfSym(SymDecl) [function, total, symbol(arityOfSym)]
+  syntax Int ::= arityOfSym(KItem) [function, total, symbol(arityOfSym)]   // F's entry
   rule arityOfSym(sym(_, As:KoreSorts, _, _)) => sortCount(As)
   rule arityOfSym(ali(_, As:KoreSorts, _)) => sortCount(As)
+  // An entry that is no SymDecl answers 0, symArity's answer at an absent key (CASTS3, k-rust-a8's
+  // ruling 1 of 2026-12-04; an Int carries no ticket). 0 is not invented: it is the head's existing
+  // absent-key answer. No text reaches it: the symbol map's writer invariant beside readSentence;
+  // so it gets no mutant.
+  rule arityOfSym(_) => 0 [owise]
 
   // ---------------------------------------------------------------- 4. matching
   //
@@ -5141,7 +5224,7 @@ module KORE-NATIVE
   rule addAll(Fa, ListItem(A:Acc) As, M, P:KorePattern) => ListItem(addMatch(Fa, A, M, P)) addAll(Fa, As, M, P)
   rule addAll(Fa, ListItem(_) As, M, P:KorePattern) => addAll(Fa, As, M, P) [owise]
 
-  syntax Match ::= match(Facts, KorePattern, KorePattern)            [function, total, symbol(match)]
+  syntax Match ::= match(Facts, KItem, KItem)                        [function, total, symbol(match)]   // KItems: bindBy's and merged's valuation values (CASTST2)
                  | argsDone(Facts, KorePattern, Acc)                 [function, total, symbol(argsDone)]
                  | headsApart(Why)                                   [function, total, symbol(headsApart)]
   syntax Acc   ::= matchArgs(Facts, KorePatterns, KorePatterns, Acc) [function, total, symbol(matchArgs)]
@@ -5284,7 +5367,7 @@ module KORE-NATIVE
   // is in it, at every valuation, and it binds no variable. Under a symbol, c(\top) holds c(x) for
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
-  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => matched(.Map)
   // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
   rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
   // Two collection values (HOOKEQC2): two ground terms of one library collection sort, each of its
@@ -5372,6 +5455,17 @@ module KORE-NATIVE
   rule [forcedeq-meet]: match(facts(Fu, Di, In, At, Sy), L:KorePattern, T:KorePattern) => matched(.Map)
     requires forcedEq(L, T) in Di:Set andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy [priority(28)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): bindBy passes
+  // Th[X] and merged passes Th[V] and Th2[V] on uncast; every other caller passes KorePatterns. No
+  // text reaches this rule. bindBy reads the literal \in conjunct's ElemVar X, which bindIns
+  // guards by in_keys(Th); merged reads V of keysAmong(patVars(T), Th2) under its requires V
+  // in_keys(Th). Every write of a valuation at such a key is a KorePattern: match's variable rule,
+  // frameMatch, mergeSub's and merged's copies Th[V <- Th2[V]], selfVals, and the copy of an
+  // ElemVar's value by t750-exists-witness-equals and t750-exists-witness-equals-r. exMark's
+  // exWit(V) keys hold true, but exWit is no KorePattern, so no key read here is one. An argument
+  // of another sort would mean that invariant broke: the invariant ticket, never a value.
+  rule match(_, P, T) => undecided(unsupported(ticketOffSort()))
+    requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
   // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent).
@@ -5559,15 +5653,21 @@ module KORE-NATIVE
   rule patVarsAll(ListItem(_) Ps, Vs) => patVarsAll(Ps, Vs) [owise]
   rule patVarNew(V:KorePattern, Vs) => #if listHas(Vs, V) #then Vs #else Vs ListItem(V) #fi
 
+  // The valuations are read by total lookups (CASTST2, family T2; k-rust-a8's ruling of 2026-12-04):
+  // an absent key gives noValuation(), of a sort no KorePattern is or injects into, so match,
+  // valuesIn and sameAt answer it by their off-sort ticket (KK-INVARIANT-OFF-SORT), never a value.
+  // No absent key reaches these reads: V is one of keysAmong(patVars(P), Th2), so V in_keys(Th2),
+  // and the reads of Th stand under V in_keys(Th) (CASTR1's reading of R1).
+  syntax NoValuation ::= noValuation() [symbol(noValuation)]
   rule mergeSub(_, A, _, .List) => A
-  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
+  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], B, C, W), Th2, Vs)
     requires notBool V in_keys(Th)
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, {Th:Map [ V ]}:>KorePattern))), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, Th:Map [ V ] orDefault noValuation()))), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation())), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   rule conflict(acc(Th, B, _, W), apart) => acc(Th, B, true, W)
   rule conflict(acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
   rule conflict(A, _) => A [owise]   // two ground subterms that differ never match
@@ -5740,10 +5840,17 @@ module KORE-NATIVE
   // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match;
   // with a variable, apart where one is a variable on a cycle the family's finiteness excludes
   // (cycleIn), else undecided.
-  syntax Match ::= sameAt(Facts, KorePattern, KorePattern)             [function, total, symbol(sameAt)]
+  syntax Match ::= sameAt(Facts, KItem, KItem)                         [function, total, symbol(sameAt)]   // KItems: mergeSub's valuation values (CASTST2)
                  | sameAtBy(Bool, Facts, KorePattern, KorePattern)     [function, total, symbol(sameAtBy)]
                  | cycleVerdict(Bool)                                  [function, total, symbol(cycleVerdict)]
   rule sameAt(Fa, U:KorePattern, W:KorePattern) => sameAtBy(freeVars(U, .Set) ==K .Set andBool freeVars(W, .Set) ==K .Set, Fa, U, W)
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub, the
+  // one caller, passes Th[V] and Th2[V] on uncast. No text reaches this rule. V is a variable of
+  // keysAmong(patVars(P), Th2) and mergeSub requires V in_keys(Th); both maps are matcher
+  // valuations, whose every write at a key is a KorePattern: match's variable rule, frameMatch,
+  // mergeSub's copy Th[V <- Th2[V]], and the .Map seeds. An argument of another sort would mean
+  // that invariant broke: the invariant ticket, never apart or a match.
+  rule sameAt(_, _, _) => undecided(unsupported(ticketOffSort())) [owise]
   rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
   rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
   rule cycleVerdict(true) => apart
@@ -7365,8 +7472,7 @@ module KORE-NATIVE
   rule wtAdm(_, _) => .Set [owise]
   rule wtAdmBy(true, S:KoreSort, Ls:Set) => SetItem(admSort(S)) |Set Ls
   rule wtAdmBy(false, _, _) => .Set
-  rule writtenPairs(At) => {At:Map [ subPairsKey ]}:>List requires subPairsKey in_keys(At)
-  rule writtenPairs(_) => .List [owise]
+  rule writtenPairs(At) => listOr(At:Map [ subPairsKey ] orDefault .List, .List)   // .List at no entry, and at an entry of no List (CASTSA; no text reaches it: the writer invariant beside idxIn)
   rule wtListed(_, _, .KorePatterns) => .Set
   rule wtListed(At, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => wtListedOne(At, S, D) |Set wtListed(At, S, Ds)
   rule wtListedOne(At, S:KoreSort, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => wtListedOne(At, S, D)
@@ -8156,7 +8262,7 @@ module KORE-NATIVE
     requires N in_keys(At)
   rule msCollIn(_, _, _, _) => false [owise]
   rule msCollInBy(false, _, _, _, _) => false
-  rule msCollInBy(true, At, Sy, Rs:Set, N:KoreId) => intersectSet(msElemArgs(Sy, elemOf({At:Map [ N ]}:>List, noElem)), Rs) =/=K .Set
+  rule msCollInBy(true, At, Sy, Rs:Set, N:KoreId) => intersectSet(msElemArgs(Sy, elemOf(attrsAt(At, N), noElem)), Rs) =/=K .Set
   syntax Set ::= msElemArgs(Map, ElemOf) [function, total, symbol(msElemArgs)]   // the element symbol's argument sorts
   rule msElemArgs(Sy, elemIs(E:KoreSymbolId)) => msSetOf(njDeclArgs(Sy:Map [ E ] orDefault E)) requires E in_keys(Sy)
   rule msElemArgs(_, _) => .Set [owise]
@@ -8271,7 +8377,7 @@ module KORE-NATIVE
     requires D in_keys(Sy)
   rule msCellArg(At, Sy, T:KoreSort, ListItem(_) L) => msCellArg(At, Sy, T, L) [owise]
   // A LIST.List sort's item sort: its element symbol's one argument sort.
-  rule msItemOf(At, Sy, `kore'Sort'App`(N:KoreId, .KoreSorts)) => msItemBy(Sy, elemOf({At:Map [ N ]}:>List, noElem))
+  rule msItemOf(At, Sy, `kore'Sort'App`(N:KoreId, .KoreSorts)) => msItemBy(Sy, elemOf(attrsAt(At, N), noElem))
     requires N in_keys(At) andBool hookIs(At, N, "LIST.List")
   rule msItemOf(_, _, _) => noSort [owise]
   rule msItemBy(Sy, elemIs(E:KoreSymbolId)) => msItemOne(njDeclArgs(Sy:Map [ E ] orDefault E))
@@ -9762,7 +9868,7 @@ module KORE-NATIVE
        andBool notBool symHas(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
   rule appFreeDecl(_, _, _, _) => false [owise]
   rule appSortFree(At, So, `kore'Sort'App`(N:KoreId, .KoreSorts))
-    => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false) andBool ({At:Map [ N ] orDefault .List}:>List ==K .List)
+    => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false) andBool (attrsAt(At, N) ==K .List)
     requires N in_keys(So)
   rule appSortFree(_, _, _) => false [owise]
   rule appSortAlone(_, _, _, _, .List) => true
@@ -10495,7 +10601,7 @@ module KORE-NATIVE
                 | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
                 | njInjIntoAll(Map, KoreSort, Set, List) [function, total, symbol(njInjIntoAll)]
-                | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
+                | njInjAt(KoreSort, KItem, KoreSorts) [function, total, symbol(njInjAt)]   // S, F's entry, its sort arguments
   // Section 5b's callers admit no injection (.Set); the whole-text check passes wtAdm's (OVLINJ).
   rule njReadsAt(Fu, At, Sy, P:KorePattern, As:List) => njReadsAtA(Fu, At, Sy, P, .Set, As)
   rule njReadsAtA(Fu, At, Sy, \or { S:KoreSort } ( _:KorePatterns ), Adm:Set, As:List) => njReadForms(Fu, At, Sy, S, Adm, As)
@@ -10762,11 +10868,16 @@ module KORE-NATIVE
   // over; section 5b's callers admit none.
   rule njInjInto(Sy, S:KoreSort, P:KorePattern) => njInjIntoA(Sy, S, .Set, P)
   rule njInjIntoA(Sy, S:KoreSort, Adm:Set, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
-    => (njInjAt(S, {Sy:Map [ F ]}:>SymDecl, Ss) andBool notBool wtAdmits(Adm, S, F, Ss)) orBool njInjIntoAll(Sy, S, Adm, patList(Ps))
+    => (njInjAt(S, Sy:Map [ F ] orDefault F, Ss) andBool notBool wtAdmits(Adm, S, F, Ss)) orBool njInjIntoAll(Sy, S, Adm, patList(Ps))
     requires F in_keys(Sy)
   rule njInjIntoA(Sy, S:KoreSort, Adm:Set, P:KorePattern) => njInjIntoAll(Sy, S, Adm, subPatterns(P)) [owise]
   rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)
     => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)
+  // An entry that is no SymDecl answers false (CASTS3, k-rust-a8's ruling 1 of 2026-12-04), so
+  // njInjIntoA answers njInjIntoAll at the arguments, its answer at an absent key (subPatterns of
+  // an application is patList of its arguments). No text reaches it: the symbol map's writer
+  // invariant beside readSentence.
+  rule njInjAt(_, _, _) => false [owise]
   rule njInjIntoAll(_, _, _, .List) => false
   rule njInjIntoAll(Sy, S:KoreSort, Adm:Set, ListItem(P:KorePattern) L) => njInjIntoA(Sy, S, Adm, P) orBool njInjIntoAll(Sy, S, Adm, L)
   rule njInjIntoAll(Sy, S:KoreSort, Adm:Set, ListItem(_) L) => njInjIntoAll(Sy, S, Adm, L) [owise]
@@ -11212,6 +11323,7 @@ module KORE-NATIVE
   syntax Bool ::= njCollClosed(Set, Map, Map, KoreSort, List)  [function, total, symbol(njCollClosed)]   // the facts' first Set, attributes, symbols, S, the keys
                 | njCollClosedDecl(Set, Map, Map, KoreSort, KoreSymbolId, KItem, List) [function, total, symbol(njCollClosedDecl)]   // .., S, D, D's entry, the keys left
                 | njCollOver(Map, Map, KoreSort, KoreSort)     [function, total, symbol(njCollOver)]     // attributes, symbols, S, a symbol's result sort
+                | njCollOverAt(Map, Map, KoreSort, KItem)      [function, total, symbol(njCollOverAt)]   // .., the sort's attribute entry
                 | njCollElem(Map, Map, KoreSort, ElemOf)       [function, total, symbol(njCollElem)]     // .., the collection's element symbol
                 | njCollElemDecl(Map, KoreSort, KItem)         [function, total, symbol(njCollElemDecl)] // attributes, S, the element symbol's entry
                 | njCollArgs(Map, KoreSort, List)              [function, total, symbol(njCollArgs)]     // attributes, S, the element's argument sorts
@@ -11233,9 +11345,14 @@ module KORE-NATIVE
   // 2026-12-04; resultIn's kitemSort() would otherwise ask njCollOver at SortKItem, which a text may
   // hook). No text reaches it: the symbol map's writer invariant beside readSentence.
   rule njCollClosedDecl(Fu, At, Sy, S:KoreSort, _, _, L:List) => njCollClosed(Fu, At, Sy, S, L) [owise]
-  rule njCollOver(At, Sy, S:KoreSort, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollElem(At, Sy, S, elemOf({At:Map [ N ]}:>List, noElem))
+  rule njCollOver(At, Sy, S:KoreSort, `kore'Sort'App`(N:KoreId, .KoreSorts)) => njCollOverAt(At, Sy, S, At:Map [ N ] orDefault N)
     requires N in_keys(At) andBool njCollHooked(At, N)
   rule njCollOver(_, _, _, _) => false [owise]
+  rule njCollOverAt(At, Sy, S:KoreSort, L:List) => njCollElem(At, Sy, S, elemOf(L, noElem))
+  // An attribute entry that is no List answers as an absent name does, false (CASTSA; at no
+  // attributes njCollElem's [owise] would give true). No text reaches it: the attribute map's
+  // writer invariant beside idxIn.
+  rule njCollOverAt(_, _, _, _) => false [owise]
   rule njCollElem(At, Sy, S:KoreSort, elemIs(E:KoreSymbolId)) => njCollElemDecl(At, S, Sy:Map [ E ] orDefault E)
     requires E in_keys(Sy)
   rule njCollElem(_, _, _, _) => true [owise]
@@ -12286,9 +12403,12 @@ module KORE-NATIVE
   rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"
   // KK-INVARIANT-OFF-SORT (CASTS1, k-rust-a8's ruling 1 of 2026-12-04): an entry of the symbol map
   // (<symbols>, readSentences) that is no SymDecl, met by a reader whose result can carry a ticket
-  // (declEv, declHArgs). It names a broken invariant of kore.k's own state, not a construct or a
+  // (declEv, declHArgs; since CASTS3 declSort's [owise], symGateDecl, tokTripDecl). It names a broken invariant of kore.k's own state, not a construct or a
   // missing key: the map's only writers write SymDecls (the argument beside readSentence), so no
-  // text reaches it.
+  // text reaches it. Since CASTST2 (k-rust-a8's ruling of 2026-12-04) it also names a valuation's
+  // value at a variable key that is no KorePattern, met by match, valuesIn or sameAt, which take
+  // the value bindBy, mergeSub and merged read uncast: every write of a valuation at such a key is a
+  // KorePattern (the argument beside each of their off-sort rules), so no text reaches that either.
   syntax String ::= ticketOffSort() [function, total, symbol(ticketOffSort)]
   rule ticketOffSort() => "KK-INVARIANT-OFF-SORT"
 
@@ -12687,8 +12807,7 @@ module KORE-NATIVE
                | dvGoodEqs(List, Map, Map, KoreSymbolId)        [function, total, symbol(dvGoodEqs)]
   rule [gateread-dv-ctor-read]: dvCtorRead() => true
   rule dvNamedEq(At, Sy, A:KorePattern, B:KorePattern) => dvCtorRead() andBool dvEqPair(At, Sy, A, B) =/=K .Set andBool dvEqPair(At, Sy, A, B) <=Set dvNamed(At)
-  rule dvNamed(At) => {At:Map [ dvNamedKey ]}:>Set requires dvNamedKey in_keys(At)
-  rule dvNamed(_) => .Set [owise]
+  rule dvNamed(At) => setOr(At:Map [ dvNamedKey ] orDefault .Set, .Set)   // .Set at no entry, and at an entry of no Set (CASTSA; no text reaches it: the writer invariant beside idxIn)
   rule dvEqPair(At, Sy, \dv { S:KoreSort } ( L:KoreString ), `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns))
     => #if dvEqHead(At, Sy, S, L, C) #then SetItem(C) #else .Set #fi
   rule dvEqPair(_, _, _, _) => .Set [owise]
@@ -12853,7 +12972,7 @@ module KORE-NATIVE
   rule gr2NextBy(false, _, _) => .List
   rule gr2IsInj(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => symHasNamed(At, F, #token("sortInjection", "KoreId"))
   rule gr2IsInj(_, _) => false [owise]
-  rule gr2InjOnly(Sy, At, F:KoreSymbolId) => injSym(Sy, At, F) andBool attrNames({At:Map [ F ] orDefault .List}:>List) ==K SetItem(#token("sortInjection", "KoreId"))
+  rule gr2InjOnly(Sy, At, F:KoreSymbolId) => injSym(Sy, At, F) andBool attrNames(attrsAt(At, F)) ==K SetItem(#token("sortInjection", "KoreId"))
     requires F in_keys(Sy)
   rule gr2InjOnly(_, _, _) => false [owise]
   rule gr2Ground(`kore'Sort'App`(_:KoreId, Ss:KoreSorts)) => gr2GroundAll(Ss)
@@ -12897,8 +13016,7 @@ module KORE-NATIVE
   rule gr2Num(nums(Ns:Set, _, span(Lo:Int, Hi:Int))) => Lo requires size(Ns) ==Int 1 andBool Lo ==Int Hi
   rule gr2Num(_) => -1 [owise]
   // The candidates kept where the facts are built (ctxRead).
-  rule gr2Of(At) => {At:Map [ gr2Key ]}:>List requires gr2Key in_keys(At)
-  rule gr2Of(_) => .List [owise]
+  rule gr2Of(At) => listOr(At:Map [ gr2Key ] orDefault .List, .List)   // .List at no entry, and at an entry of no List (CASTSA; no text reaches it: the writer invariant beside idxIn)
   rule gr2Sens(.List, _) => .Set
   rule gr2Sens(ListItem(I:KItem) L, Fa) => gr2Keep(Fa, I) |Set gr2Sens(L, Fa)
   rule [gateread2-inj-eq-basis]: gr2Keep(Fa, injEqAt(P:KorePattern, T:KorePattern)) => #if someIn(Fa, T) ==K noWhy #then SetItem(P) #else .Set #fi
@@ -14991,7 +15109,7 @@ module KORE-NATIVE
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
   rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern), J, T))
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ] orDefault noValuation()), J, T))   // the key is in Th (bindIns's first Bool); an absent one would ticket (noValuation, section 4)
   rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
@@ -15015,13 +15133,15 @@ module KORE-NATIVE
   // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
   // and variables (ctorTerm), and the matcher binds only its variables.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] ], Th2, Vs, J)
+  // Total lookups, as mergeSub's (noValuation, section 4): V in_keys(Th2) by keysAmong, the reads
+  // of Th under V in_keys(Th); an absent key would answer the off-sort ticket through match.
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], Th2, Vs, J)
     requires notBool V in_keys(Th)
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th, Th2, Vs, J)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J)
-    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern))))
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation()))))
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
@@ -15481,10 +15601,17 @@ module KORE-NATIVE
                 | hookAttrIs(KoreApp, String)       [function, total, symbol(hookAttrIs)]
   // Read from the index where At has one (hookIdx, "attributes by name"): N's entry is the one H
   // hooksAre holds at, so hookIs holds of H exactly where N has an entry and it is H.
-  rule hookIs(At, N:KoreSymbolId, H)
-    => N in_keys({At:Map [ attrIdx(hookIdx) ]}:>Map) andBool {{At:Map [ attrIdx(hookIdx) ]}:>Map [ N ] orDefault ""}:>String ==String H
+  // N's entry is compared with H as it stands (==K): a String S where hookIs read S ==String H, and
+  // false where N has none (N, the default, is no String), as N in_keys gave (CASTSA). An entry of
+  // another sort gives false too, the answer at no entry; "" in its place would give true at H = "".
+  syntax Bool ::= hookIsIdx(Map, KoreSymbolId, String, KItem) [function, total, symbol(hookIsIdx)]   // At, N, H, hookIdx's entry
+  rule hookIs(At, N:KoreSymbolId, H) => hookIsIdx(At, N, H, At:Map [ attrIdx(hookIdx) ] orDefault N)
     requires attrIdx(hookIdx) in_keys(At)
-  rule hookIs(At, N:KoreSymbolId, H) => hooksAre({At:Map [ N ]}:>List, H, false) requires N in_keys(At) andBool notBool attrIdx(hookIdx) in_keys(At)
+  rule hookIsIdx(_, N:KoreSymbolId, H, I:Map) => (I:Map [ N ] orDefault N) ==K H
+  // An index entry that is no Map is read as an absent index is, by the List (CASTSA). No text
+  // reaches it: the attribute map's writer invariant beside idxIn.
+  rule hookIsIdx(At, N:KoreSymbolId, H, _) => hooksAre(attrsAt(At, N), H, false) [owise]
+  rule hookIs(At, N:KoreSymbolId, H) => hooksAre(attrsAt(At, N), H, false) requires N in_keys(At) andBool notBool attrIdx(hookIdx) in_keys(At)
   rule hookIs(At, N:KoreSymbolId, _) => false requires notBool N in_keys(At) andBool notBool attrIdx(hookIdx) in_keys(At)
   rule hooksAre(.List, _, B) => B
   // Whether A is named hook is computed once (hooksAreAt binds it) and each branch taken alone.
@@ -17390,6 +17517,7 @@ module KORE-NATIVE
                 | rhsAppGate(Bool, Bool, Bool, Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(rhsAppGate)]
                 | addGate(Bool, Map, Map, KoreSymbolId)                       [function, total, symbol(addGate)]
                 | symGate(Map, Map, KoreSymbolId, String, String)             [function, total, symbol(symGate)]
+                | symGateDecl(Bool, Bool, KItem, String, String)              [function, total, symbol(symGateDecl)]   // declGate's, at F's entry
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
@@ -17502,9 +17630,15 @@ module KORE-NATIVE
   // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
   // with sort parameters; an alias (which the reader answers before the step, ticketAlias).
   rule symGate(Sy, At, F:KoreSymbolId, H, Fn)
-    => declGate(symHasNamed(At, F, #token("hook", "KoreId")), fnAttr(At, F), {Sy:Map [ F ]}:>SymDecl, H, Fn)
+    => symGateDecl(symHasNamed(At, F, #token("hook", "KoreId")), fnAttr(At, F), Sy:Map [ F ] orDefault F, H, Fn)
     requires F in_keys(Sy)
   rule symGate(Sy, _, F:KoreSymbolId, _, _) => notRead(ticketUnbuilt()) requires notBool F in_keys(Sy)
+  rule symGateDecl(B, Fn1, D:SymDecl, H, Fn) => declGate(B, Fn1, D, H, Fn)
+  // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
+  // 2026-12-04): a Gate carries a ticket (notRead), so the broken invariant is named, whatever F's
+  // attributes (declGate's first rule would answer H without reading the entry). No text reaches
+  // it: the symbol map's writer invariant beside readSentence; so it gets no mutant.
+  rule symGateDecl(_, _, _, _, _) => notRead(ticketOffSort()) [owise]
   rule declGate(true, _, _, H, _) => notRead(H)
   rule declGate(false, _, sym(_, _, _, true), H, _) => notRead(H)
   rule declGate(false, true, sym(_, _, _, false), _, Fn) => notRead(Fn)
@@ -17566,9 +17700,14 @@ module KORE-NATIVE
                   | hookCand(List)                          [function, total, symbol(hookCand)]   // the attributes
   // Where At has an index (hookIdx, "attributes by name"), F's entry is that candidate where hookIs
   // holds of it, and F has none where it does not: the entry, or "".
-  rule hookOf(At, F:KoreSymbolId) => {{At:Map [ attrIdx(hookIdx) ]}:>Map [ F ] orDefault ""}:>String
+  syntax String ::= hookOfIdx(Map, KoreSymbolId, KItem)   [function, total, symbol(hookOfIdx)]   // At, F, hookIdx's entry
+  rule hookOf(At, F:KoreSymbolId) => hookOfIdx(At, F, At:Map [ attrIdx(hookIdx) ] orDefault F)
     requires attrIdx(hookIdx) in_keys(At)
-  rule hookOf(At, F:KoreSymbolId) => hookOfAt(At, F, hookCand({At:Map [ F ]}:>List))
+  rule hookOfIdx(_, F:KoreSymbolId, I:Map) => stringOr(I:Map [ F ] orDefault "", "")
+  // An index entry that is no Map is read as an absent index is, by the List (CASTSA). No text
+  // reaches it: the attribute map's writer invariant beside idxIn.
+  rule hookOfIdx(At, F:KoreSymbolId, _) => hookOfAt(At, F, hookCand(attrsAt(At, F))) [owise]
+  rule hookOf(At, F:KoreSymbolId) => hookOfAt(At, F, hookCand(attrsAt(At, F)))
     requires F in_keys(At) andBool notBool attrIdx(hookIdx) in_keys(At)
   rule hookOfAt(At, F:KoreSymbolId, H) => hookOfBy(hookIs(At, F, H), H)
   rule hookOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At) andBool notBool attrIdx(hookIdx) in_keys(At)
@@ -18254,7 +18393,7 @@ module KORE-NATIVE
   rule nameMarkPart(T, _) => false requires lengthString(T) <=Int 4
   rule nameMarkAt(P, D, N) => digitsOnly(D) andBool D =/=String Int2String(N) requires P ==String "Sort"
   rule nameMarkAt(P, _, _) => false requires P =/=String "Sort"
-  rule natMarkPart(At, X:KoreId, N) => natMarksPart({At:Map [ X ]}:>List, N) requires X in_keys(At)
+  rule natMarkPart(At, X:KoreId, N) => natMarksPart(attrsAt(At, X), N) requires X in_keys(At)
   rule natMarkPart(At, X:KoreId, _) => false requires notBool X in_keys(At)
   rule natMarksPart(.List, _) => false
   rule natMarksPart(ListItem(A:KoreApp) L, N) => natAttrPart(A, N) orBool natMarksPart(L, N)
@@ -19106,16 +19245,21 @@ module KORE-NATIVE
   // The symbols a convention keyed on an attribute applies (above): at each declared F whose unit
   // law kore.k reads or whose unit attribute it does not read (unitEquates, section 3), F and the
   // symbols the unit attribute's argument applies. F's attributes are looked up only there, where
-  // unitOf has found a unit attribute on F, so F in_keys(At).
+  // unitOf has found a unit attribute on F, so F in_keys(At). The rule states that guard itself
+  // (k-rust-a8's ruling of 2026-12-04 on CASTSA): putAttrs writes an entry for every declared name,
+  // whatever its attributes (an empty List included), so a name with no entry is no declared name,
+  // and SetItem(F) there would be a value for a state no run reaches, not "no attributes". The
+  // absent key under a law that equates therefore has no equation and keeps its owed row; a Set
+  // carries no ticket. The other case (no law that equates) is .Set at any At.
   syntax Set ::= attrMentionedOf(Map, Map, List)                  [function, total, symbol(attrMentionedOf)]   // symbols, attributes, symbols to visit
                | unitMentioned(UnitLaw, Map, KoreSymbolId)        [function, total, symbol(unitMentioned)]     // F's unit law, attributes, F
                | attrArgSyms(List)                                [function, total, symbol(attrArgSyms)]
   rule attrMentionedOf(_, _, .List) => .Set
   rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set ctorMentioned(At, F) |Set attrMentionedOf(Sy, At, L)
   rule attrMentionedOf(Sy, At, ListItem(_) L) => attrMentionedOf(Sy, At, L) [owise]
-  rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs({At:Map [ F ]}:>List))
-    requires unitEquates(U)
-  rule unitMentioned(_, _, _) => .Set [owise]
+  rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs(attrsAt(At, F)))
+    requires unitEquates(U) andBool F in_keys(At)
+  rule unitMentioned(U:UnitLaw, _, _) => .Set requires notBool unitEquates(U)
   // A symbol F declared with constructor{}() or injective{}() is mentioned (k-rust-a8's ruling 3 of
   // 2026-11-30: a symbol named by an attribute that adds a sentence counts). Under every reading of
   // kk:t396-ctor-attribute-alone the constructor attribute adds F's no confusion with itself and with
@@ -19716,17 +19860,20 @@ module KORE-NATIVE
   rule worldClass(_) => wNone [owise]
   syntax Bool ::= worldHook(String)                       [function, total, symbol(worldHook)]
                 | worldSym(Map, Map, KoreSymbolId)        [function, total, symbol(worldSym)]
-                | worldDecl(WorldClass, Map, SymDecl)     [function, total, symbol(worldDecl)]
+                | worldDecl(WorldClass, Map, KItem)       [function, total, symbol(worldDecl)]   // .., F's entry
                 | dotkDecl(Map)                           [function, total, symbol(dotkDecl)]
                 | dotkIs(KItem)                         [function, total, symbol(dotkIs)]
   rule worldHook(H) => worldClass(H) =/=K wNone
   rule worldSym(Sy, At, F:KoreSymbolId)
-    => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
+    => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, Sy:Map [ F ] orDefault F) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule worldSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   // Every hook of the set, FFI.free included, at a declaration with no sort parameters; FFI.free's
   // signature is read at its arguments (freeSig, below), not here.
   rule worldDecl(_, _, D) => undDecl(D)
+  // An entry that is no SymDecl answers false by undDecl's [owise], worldSym's answer at an absent
+  // key (CASTS3, k-rust-a8's ruling 1 of 2026-12-04; a Bool carries no ticket). No text reaches it:
+  // the symbol map's writer invariant beside readSentence.
   // FFI.free's declaration, classified (hookArgsOf, section 10, passes it in): at one argument of a
   // sort A and the result sort R,
   //   R not SortK{}: fsResOff, .K is no element of R ([t207-free-off-sort-no-value], below);
@@ -20114,15 +20261,15 @@ module KORE-NATIVE
                  | "jcList" [symbol(jcList)] | "jcCons" [symbol(jcCons)] | "jcNil" [symbol(jcNil)]
                  | "jcNone" [symbol(jcNone)]
   syntax JCtor ::= jsonCtor(Map, Map, KoreSymbolId)  [function, total, symbol(jsonCtor)]
-                 | jsonCtorBy(JCtor, JCtor, SymDecl, Bool) [function, total, symbol(jsonCtorBy)]   // symbol'Kywd''s, the id's, the declaration, not excluded
+                 | jsonCtorBy(JCtor, JCtor, KItem, Bool) [function, total, symbol(jsonCtorBy)]   // symbol'Kywd''s, the id's, the symbol's entry (its declaration), not excluded
                  | jsonCtorIf(JCtor, Bool)           [function, total, symbol(jsonCtorIf)]
                  | jsonKwCtor(DecLit)                [function, total, symbol(jsonKwCtor)]
                  | jsonIdCtor(String)                [function, total, symbol(jsonIdCtor)]
-  syntax Bool ::= jsonCtorSig(SymDecl, JCtor) [function, total, symbol(jsonCtorSig)]
+  syntax Bool ::= jsonCtorSig(KItem, JCtor) [function, total, symbol(jsonCtorSig)]   // the symbol's entry, ..
   syntax KoreSorts ::= jsonCtorArgs(JCtor) [function, total, symbol(jsonCtorArgs)]
   syntax KoreSort ::= jsonCtorRes(JCtor)   [function, total, symbol(jsonCtorRes)]
   rule jsonCtor(Sy, At, G:KoreSymbolId)
-    => jsonCtorBy(jsonKwCtor(decodeLit(kwOf(At, G))), jsonIdCtor(symString(G)), {Sy:Map [ G ]}:>SymDecl, notBool ctorExcluded(At, G))
+    => jsonCtorBy(jsonKwCtor(decodeLit(kwOf(At, G))), jsonIdCtor(symString(G)), Sy:Map [ G ] orDefault G, notBool ctorExcluded(At, G))
     requires G in_keys(Sy)
   rule jsonCtor(Sy, _, G:KoreSymbolId) => jcNone requires notBool G in_keys(Sy)
   // Under t790's decided by-id (kk:t790-hook-constant-recognition [default]; t790 (9) at
@@ -20148,6 +20295,9 @@ module KORE-NATIVE
   rule jsonIdCtor(_) => jcNone [owise]
   rule jsonCtorSig(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false), C) => As ==K jsonCtorArgs(C) andBool R ==K jsonCtorRes(C)
     requires C =/=K jcNone
+  // An entry that is no SymDecl is no constructor's signature, so jsonCtorBy answers jcNone, jsonCtor's
+  // answer at an absent key (CASTS3, k-rust-a8's ruling 1 of 2026-12-04; a JCtor carries no ticket).
+  // No text reaches it: the symbol map's writer invariant beside readSentence.
   rule jsonCtorSig(_, _) => false [owise]
   rule jsonCtorArgs(jcEntry)  => `kore'Sorts`(jsonSort(jsJk), `kore'Sorts`(jsonSort(jsJ), .KoreSorts))
   rule jsonCtorArgs(jcObject) => `kore'Sorts`(jsonSort(jsJs), .KoreSorts)
@@ -21517,7 +21667,7 @@ module KORE-NATIVE
                                        orBool S ==String "LblsignedBytes" orBool S ==String "LblunsignedBytes")
   syntax String ::= kwOf(Map, KoreSymbolId) [function, total, symbol(kwOf)]
                   | kwCand(List)            [function, total, symbol(kwCand)]
-  rule kwOf(At, F:KoreSymbolId) => kwCand({At:Map [ F ]}:>List) requires F in_keys(At)
+  rule kwOf(At, F:KoreSymbolId) => kwCand(attrsAt(At, F)) requires F in_keys(At)
   rule kwOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
   rule kwCand(.List) => ""
   rule kwCand(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) _) => unquote(kstring(S))
@@ -22320,7 +22470,7 @@ module KORE-NATIVE
   rule collSortIs(_, At, S:KoreSort, collBuf) => domainSort(At, S, "BUFFER.StringBuffer")   // by its sort hook, as a collection's (section 12 (e))
   rule collSortIs(_, At, S:KoreSort, collStr) => domainSort(At, S, "STRING.String")
   rule collSortIs(_, _, _, _) => false [owise]
-  rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At:Map [ N ]}:>List, noElem), D) requires N in_keys(At)
+  rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf(attrsAt(At, N), noElem), D) requires N in_keys(At)
   rule collSortBy(_, _, _, _, _) => false [owise]
   rule elemPasses(Sy, elemIs(E:KoreSymbolId), D) => elemDeclPasses(Sy:Map [ E ] orDefault E, D) requires E in_keys(Sy)
   rule elemPasses(_, _, _) => false [owise]
@@ -22412,7 +22562,7 @@ module KORE-NATIVE
   rule declElemRng(true, _, _, _) => false [owise]
   rule declElemSig(At, F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(G:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), `kore'Sort'App`(N:KoreId, .KoreSorts), _))
     => G ==K rangeSort() andBool V =/=K kitemSort() andBool hookIs(At, N, "RANGEMAP.RangeMap")
-       andBool elemOf({At:Map [ N ]}:>List, noElem) ==K elemIs(F)
+       andBool elemOf(attrsAt(At, N), noElem) ==K elemIs(F)
     requires N in_keys(At)
   rule declElemSig(_, _, _) => false [owise]
   rule oneInjSym(someSym(_:KoreSymbolId)) => true
@@ -22425,7 +22575,7 @@ module KORE-NATIVE
   rule cellSig(Sy, At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), S:KoreSort, _), roleConcat, K)
     => A ==K S andBool B ==K S andBool cellSort(Sy, At, S, K)
   rule cellSig(Sy, At, sym(.KoreSortVars, As:KoreSorts, `kore'Sort'App`(N:KoreId, .KoreSorts), _), roleElem, K)
-    => cellSort(Sy, At, `kore'Sort'App`(N, .KoreSorts), K) andBool cellElemAt(Sy, elemOf({At:Map [ N ]}:>List, noElem), As)
+    => cellSort(Sy, At, `kore'Sort'App`(N, .KoreSorts), K) andBool cellElemAt(Sy, elemOf(attrsAt(At, N), noElem), As)
     requires N in_keys(At)
   rule cellSig(_, _, _, _, _) => false [owise]
   rule cellSort(Sy, At, S:KoreSort, K) => cellSortBy(domainSort(At, S, collDomain(K)), Sy, At, S)
@@ -22441,8 +22591,7 @@ module KORE-NATIVE
   // readers of At by a name never meet it, and no order of the map is read.
   syntax KItem ::= "cellsKey" [symbol(cellsKey)]
   syntax List ::= cellsIn(Map) [function, total, symbol(cellsIn)]   // a List of CellDecl
-  rule cellsIn(At) => {At:Map [ cellsKey ]}:>List requires cellsKey in_keys(At)
-  rule cellsIn(_) => .List [owise]
+  rule cellsIn(At) => listOr(At:Map [ cellsKey ] orDefault .List, .List)   // .List at no entry, and at an entry of no List (CASTSA; no text reaches it: the writer invariant beside idxIn)
   // A concatenation at a Set cell collection's sort, as dec crosses it (concatDec, crossed): the
   // CollSort collCellSet stands there alone, so that kk:t207-hook-result-sort (5)'s point has a rule
   // of its own (t207-hook-at-declared-sort, below), apart from the library's t35 rule. Every other reader of a
@@ -25504,7 +25653,7 @@ module KORE-NATIVE
   rule nfSort(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D, K)
     => domainSort(At, `kore'Sort'App`(N, .KoreSorts), D) andBool nfElem(Sy, `kore'Sort'App`(N, .KoreSorts), nfElemOf(At, N), K)
   rule nfSort(_, _, _, _, _) => false [owise]
-  rule nfElemOf(At, N:KoreId) => nfElemAttr({At:Map [ N ]}:>List) requires N in_keys(At)
+  rule nfElemOf(At, N:KoreId) => nfElemAttr(attrsAt(At, N)) requires N in_keys(At)
   rule nfElemOf(At, N:KoreId) => nfNoElem requires notBool N in_keys(At)
   rule nfElemAttr(.List) => nfNoElem
   rule nfElemAttr(ListItem(`kore'App`(A:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
@@ -29604,8 +29753,7 @@ module KORE-NATIVE
   // so the configuration holds no second copy of the text.
   syntax KItem ::= "mintLitsKey" [symbol(mintLitsKey)]
   syntax Set ::= mintLits(Map) [function, total, symbol(mintLits)]   // each X with an MInt literal at SortMInt{X}
-  rule mintLits(At) => {At:Map [ mintLitsKey ]}:>Set requires mintLitsKey in_keys(At)
-  rule mintLits(_) => .Set [owise]
+  rule mintLits(At) => setOr(At:Map [ mintLitsKey ] orDefault .Set, .Set)   // .Set at no entry, and at an entry of no Set (CASTSA; no text reaches it: the writer invariant beside idxIn)
   syntax Set ::= mintLitXs(Map, List)        [function, total, symbol(mintLitXs)]   // each X with an MInt literal at SortMInt{X}
                | mintLitX(Map, KorePattern)  [function, total, symbol(mintLitX)]
   rule mintLitXs(_, .List) => .Set
@@ -29628,7 +29776,7 @@ module KORE-NATIVE
     => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)
        andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLits(At)
   rule noWidthX(_, _) => false [owise]   // a sort variable, or a sort with arguments: no name t800 reads
-  rule natCarried(At, X:KoreId) => natIn({At:Map [ X ]}:>List) requires X in_keys(At)
+  rule natCarried(At, X:KoreId) => natIn(attrsAt(At, X)) requires X in_keys(At)
   rule natCarried(_, _) => false [owise]
   rule natIn(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L:List) => F ==K #token("nat", "KoreId") orBool natIn(L)
   rule natIn(_) => false [owise]
@@ -29762,8 +29910,7 @@ module KORE-NATIVE
                 | instSchemaIn(List, KoreSorts)                [function, total, symbol(instSchemaIn)]
   rule schemaAt(At:Map, F:KoreSymbolId, Ss:KoreSorts) => At:Map [ schemaKey(F) <- schemasOf(At, F) ListItem(Ss) ] requires sortsHoldVar(Ss)
   rule schemaAt(At:Map, _, _) => At [owise]
-  rule schemasOf(At:Map, F:KoreSymbolId) => {At:Map [ schemaKey(F) ]}:>List requires schemaKey(F) in_keys(At)
-  rule schemasOf(_, _) => .List [owise]
+  rule schemasOf(At:Map, F:KoreSymbolId) => listOr(At:Map [ schemaKey(F) ] orDefault .List, .List)   // .List at no entry, and at an entry of no List (CASTSA; no text reaches it: the writer invariant beside idxIn)
   rule sortsHoldVar(.KoreSorts) => false
   rule sortsHoldVar(`kore'Sorts`(_:KoreId, _:KoreSorts)) => true
   rule sortsHoldVar(`kore'Sorts`(`kore'Sort'App`(_:KoreId, Ts:KoreSorts), Ss:KoreSorts)) => sortsHoldVar(Ts) orBool sortsHoldVar(Ss)
@@ -30551,7 +30698,7 @@ module KORE-NATIVE
   syntax Bool ::= tokenSort(Map, KoreSort)          [function, total, symbol(tokenSort)]
                 | tokAttrs(List, Bool, Bool)        [function, total, symbol(tokAttrs)]   // the attributes, hasDomainValues seen, a hook seen
                 | sigSort(Map, KoreSort, String)    [function, total, symbol(sigSort)]    // a signature's sort at its row's domain
-  rule tokenSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => tokAttrs({At:Map [ N ]}:>List, false, false) requires N in_keys(At)
+  rule tokenSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => tokAttrs(attrsAt(At, N), false, false) requires N in_keys(At)
   rule tokenSort(_, _) => false [owise]
   rule tokAttrs(.List, D, H) => D andBool notBool H
   rule tokAttrs(ListItem(A:KoreApp) L, D, H)
@@ -30590,9 +30737,15 @@ module KORE-NATIVE
   // the text's own sentences alone constrain (litOf gives dvLitNone; dvNone, section 11, rule
   // t815-no-sentence-held), so the gate lets it stand (native/controls/c80-h1-unhooked-sortint).
   syntax Bool ::= bareSort(Map, KoreSort)    [function, total, symbol(bareSort)]
+                | bareAt(KItem)              [function, total, symbol(bareAt)]      // the sort's attribute entry
                 | bareAttrs(List, Bool)      [function, total, symbol(bareAttrs)]   // the attributes, hasDomainValues or a hook seen
-  rule bareSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => bareAttrs({At:Map [ N ]}:>List, false) requires N in_keys(At)
+  rule bareSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => bareAt(At:Map [ N ] orDefault N) requires N in_keys(At)
   rule bareSort(_, _) => false [owise]
+  rule bareAt(L:List) => bareAttrs(L, false)
+  // An attribute entry that is no List answers as an absent name does, false (CASTSA;
+  // bareAttrs(.List, false) is true). No text reaches it: the attribute map's writer invariant
+  // beside idxIn.
+  rule bareAt(_) => false [owise]
   rule bareAttrs(.List, B) => notBool B
   rule bareAttrs(ListItem(A:KoreApp) L, B)
     => bareAttrs(L, B orBool attrNamed(A, #token("hasDomainValues", "KoreId")) orBool attrNamed(A, #token("hook", "KoreId")))
@@ -30721,6 +30874,7 @@ module KORE-NATIVE
                  | hargsTokTrip(SymDecl, KorePattern)  [symbol(hargsTokTrip)]   // s2t at t2s(X): t2s's declaration, X
                  | tokS2t(Facts, KorePattern, Bool)    [function, total, symbol(tokS2t)]   // s2t's argument, whether it is unnamed
                  | tokTrip(SymDecl, KorePattern)       [function, total, symbol(tokTrip)]
+                 | tokTripDecl(KItem, KorePattern)     [function, total, symbol(tokTripDecl)]   // tokTrip's, at t2s's entry
   syntax Bool ::= tokArgIs(SymDecl, KoreSort)          [function, total, symbol(tokArgIs)]   // t2s's one argument sort is R
   rule unnReads(Fa, H, `kore'Patterns`(V:KorePattern, .KorePatterns), hargsNoDv)
     => #if valuesIn(Fa, V) ==K noWhy #then hargsTokUnn #else hargsNoDv #fi
@@ -30729,9 +30883,15 @@ module KORE-NATIVE
     requires H ==String "STRING.string2token" andBool notBool readsUnn(H)
   rule tokS2t(_, _, false) => hargsNoDv
   rule tokS2t(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), true)
-    => tokTrip({Sy:Map [ G ]}:>SymDecl, X)
+    => tokTripDecl(Sy:Map [ G ] orDefault G, X)
     requires G in_keys(Sy) andBool hookOf(At, G) ==String "STRING.token2string"
   rule tokS2t(_, _, true) => hargsTokUnn [owise]
+  rule tokTripDecl(D:SymDecl, X:KorePattern) => tokTrip(D, X)
+  // An entry that is no SymDecl answers KK-INVARIANT-OFF-SORT (CASTS3, k-rust-a8's ruling 1 of
+  // 2026-12-04): an HArgs carries a ticket (hargsStop), as at declHArgs, so the broken invariant is
+  // named (tokTrip's rule would answer hargsTokUnn without reading the entry). No text reaches it:
+  // the symbol map's writer invariant beside readSentence; so it gets no mutant.
+  rule tokTripDecl(_, _) => hargsStop(unsupported(ticketOffSort())) [owise]
   rule [t766-inhabited-includes-dvs]: tokTrip(_, _) => hargsTokUnn
   rule tokArgIs(sym(_, `kore'Sorts`(S:KoreSort, .KoreSorts), _, _), R:KoreSort) => S ==K R
   rule tokArgIs(_, _) => false [owise]
