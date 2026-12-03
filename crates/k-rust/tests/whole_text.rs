@@ -12,12 +12,16 @@ use k_rust::backend::ReadingModeArg;
 use k_rust::direct_answer::{
     Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
 };
+use k_rust::k_rust_backend::definedness::ValueNotShown;
 use k_rust::k_rust_backend::definition::BackendDefinition;
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
-use k_rust::whole_text::{UndecidedForm, UndecidedSentence, read_sentences, undecided_sentences};
+use k_rust::whole_text::{
+    UndecidedForm, UndecidedSentence, read_sentences, undecided_existence_causes,
+    undecided_sentences,
+};
 
 const BUDGET: Budget = Budget {
     max_depth: 100_000,
@@ -1005,6 +1009,42 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     fs::write(path, rows.join("\n") + "\n").unwrap();
 }
 
+/// A text with three simplification equations at `mul`, hooked `INT.mul`: two written without a
+/// unique id or label, and one with the id `mul-one`.
+const UNNAMED_EQUATIONS: &str = r#"[]
+module NAMES
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-symbol Lblmul{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.mul"), functional{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \and{SortInt{}} (\dv{SortInt{}}("0"), \top{SortInt{}}()))) [simplification{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(\dv{SortInt{}}("0"), VarX:SortInt{}), \and{SortInt{}} (\dv{SortInt{}}("0"), \top{SortInt{}}()))) [simplification{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("1")), \and{SortInt{}} (VarX:SortInt{}, \top{SortInt{}}()))) [simplification{}(), UNIQUE'Unds'ID{}("mul-one")]
+endmodule []
+"#;
+
+/// Two equations written without a unique id or label are found under two names, each naming
+/// what the text fixes of its sentence, its module and sentence index, beside `UNKNOWN`
+/// (k-rust-a8's rule (b) of 2026-12-03): found sentences are deduplicated by name, so a shared
+/// name would report one of them. The contrast, an equation carrying its id, is named by the id
+/// alone; and the hook-never-paired sentence names the head's hook, by which a report counts it.
+#[test]
+fn equations_without_ids_are_named_apart() {
+    let names: Vec<String> = found(UNNAMED_EQUATIONS, "NAMES")
+        .into_iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "the simplification equation UNKNOWN (sentence 2 of module NAMES) at the hooked symbol \
+             Lblmul, hooked INT.mul",
+            "the simplification equation UNKNOWN (sentence 3 of module NAMES) at the hooked symbol \
+             Lblmul, hooked INT.mul",
+            "the simplification equation mul-one at the hooked symbol Lblmul, hooked INT.mul",
+        ],
+    );
+}
+
 /// The texts that hold an equation of the existence form not decided
 /// ([`UndecidedForm::ExistenceNoValue`] among [`read_sentences`]' undecided), with those equations:
 /// every case of the catalogue, and the text `EXISTENCE_EXTRA` names as `PATH:MODULE` where it is
@@ -1081,6 +1121,9 @@ fn measure_the_undecided_existence_equations() {
     // One line per sentence (text, verdict, form, sentence), where `EXISTENCE_IDS` is set: the
     // equations by their ids, so that two runs compare line by line.
     let mut ids = Vec::new();
+    // One line per obligation an undecided existence equation leaves (text, sentence, then
+    // `cause_lines`), where `EXISTENCE_CAUSES` is set: the histogram's input.
+    let mut obligations = Vec::new();
     let mut loaded_count = 0;
     for (name, definition, module) in &texts {
         let Ok(parsed) = parse_definition(definition) else {
@@ -1124,19 +1167,34 @@ fn measure_the_undecided_existence_equations() {
                 .iter()
                 .map(ToString::to_string)
                 .collect();
+            // What each undecided existence equation leaves undischarged, counted by cause.
+            let causes = undecided_existence_causes(&parsed, module, &loaded);
+            let mut by_cause = std::collections::BTreeMap::<&str, usize>::new();
+            for (sentence, cause) in &causes {
+                *by_cause.entry(cause.name()).or_default() += 1;
+                for line in cause_lines(cause) {
+                    obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
+            }
+            let by_cause: Vec<String> = by_cause
+                .iter()
+                .map(|(cause, count)| format!("{cause} {count}"))
+                .collect();
             rows.push(format!(
-                "| {name} | {} | {} |",
+                "| {name} | {} | {} | {} |",
                 decided.join("; "),
-                undecided.join("; ")
+                undecided.join("; "),
+                by_cause.join(", ")
             ));
         }
     }
     let count = rows.len();
     rows.insert(
         0,
-        "| text | decided false too | undecided existence equations |".to_owned(),
+        "| text | decided false too | undecided existence equations | not shown, by cause |"
+            .to_owned(),
     );
-    rows.insert(1, "|---|---|---|".to_owned());
+    rows.insert(1, "|---|---|---|---|".to_owned());
     rows.push(String::new());
     rows.push(format!(
         "{} texts, {loaded_count} loaded, {count} with an undecided existence equation.",
@@ -1147,6 +1205,44 @@ fn measure_the_undecided_existence_equations() {
     if let Ok(path) = std::env::var("EXISTENCE_IDS") {
         ids.push(String::new());
         fs::write(path, ids.join("\n")).unwrap();
+    }
+    if let Ok(path) = std::env::var("EXISTENCE_CAUSES") {
+        obligations.push(String::new());
+        fs::write(path, obligations.join("\n")).unwrap();
+    }
+}
+
+/// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
+/// hook, what the `requires` states): one per obligation left where obligations are left, else
+/// one naming the cause.
+fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
+    match cause {
+        ValueNotShown::Owed(owed) => owed
+            .iter()
+            .map(|owed| {
+                let (symbol, hook) = match &owed.owed_by {
+                    Some((symbol, hook)) => (symbol.as_str(), hook.as_deref().unwrap_or("-")),
+                    None => ("-", "-"),
+                };
+                format!("owed\t{symbol}\t{hook}\t{}", owed.requires.name())
+            })
+            .collect(),
+        ValueNotShown::UnhookedCeilEquation(id) => {
+            vec![format!("{}\t-\t-\t{id}", cause.name())]
+        }
+        ValueNotShown::AnsweredOpenPoint(readings) | ValueNotShown::RestedOnReading(readings) => {
+            let readings: Vec<String> = readings
+                .iter()
+                .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+                .collect();
+            let readings = if readings.is_empty() {
+                "no-default-reading".to_owned()
+            } else {
+                readings.join(",")
+            };
+            vec![format!("{}\t-\t-\t{readings}", cause.name())]
+        }
+        other => vec![format!("{}\t-\t-\t-", other.name())],
     }
 }
 
