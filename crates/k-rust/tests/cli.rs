@@ -15,6 +15,8 @@ use regex::Regex;
 
 #[path = "support/execution_sources.rs"]
 mod execution_sources;
+#[path = "support/hook_condition_open.rs"]
+mod hook_condition_open;
 #[path = "support/line_anchors.rs"]
 mod line_anchors;
 use execution_sources::{
@@ -11579,6 +11581,13 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         &[&["1.0", "1.0"]],
     ),
+    // kk:t531-float-log-tan-asin-acos, kk:t824-float-log-tan-asin-acos-operands: at these
+    // binary64 operands the real value is irrational (t824 (2), (4)), so the value is the datum
+    // nearest it, a rounding row's point, which the fold leaves as written ([`FOLD_LEAVES`]).
+    ("FLOAT.log", &["Float"], "Float", &[&["2.0"]]),
+    ("FLOAT.tan", &["Float"], "Float", &[&["1.0"]]),
+    ("FLOAT.asin", &["Float"], "Float", &[&["0.5"]]),
+    ("FLOAT.acos", &["Float"], "Float", &[&["0.5"]]),
 ];
 
 /// The definition of [`FOLDED_HOOK_CASES`]: for each declaration `n`, a function `hk<n>` hooked
@@ -11967,6 +11976,33 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.0", "1.0"],
         Some("float-atan2-irrational-rounding=nearest-even"),
         r#"\dv{SortFloat{}}("7.8539816339744828e-01p53x11")"#,
+    ),
+    // The binary64 data nearest ln 2, tan 1, pi/6 (asin 0.5) and pi/3 (acos 0.5), each checked
+    // within half an ulp of the real by exact rational arithmetic against the constants'
+    // standard decimal expansions to 36 digits.
+    (
+        "FLOAT.log",
+        &["2.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("6.9314718055994529e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.tan",
+        &["1.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.5574077246549023e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.asin",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("5.2359877559829893e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.acos",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.0471975511965979e+00p53x11")"#,
     ),
 ];
 
@@ -21065,45 +21101,73 @@ fn a_rewrite_rule_is_not_applied_under_an_equality_with_a_scanned_normal_form() 
 /// `b ; a` written in `f(b ; a) => 1` is a normal form of `ABSORB`'s rule, so it denotes one
 /// value, distinct from `c` (another root) and from the normal form `b ; c`: `f` of those takes
 /// the `owise` equation, and `f(b ; a)` the first, each with no definedness condition left.
-/// `b ; a` is a normal form, and apart from `c`, under kk:t818-kore-anywhere-apart's
-/// `congruence-apart` (its (7): the rule misses `b ; a` only by the constructor `b` against
-/// `seq`), which the run records (a strict run stops on that row:
+/// The `owise` equation applies to `f(c)` and `f(b ; c)` only where their argument is apart
+/// from `b ; a`: a normal form, apart from `c` and from `b ; c` under
+/// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7): the rule misses `b ; a` only by
+/// the constructor `b` against `seq`), which those runs record (a strict run stops on that row:
 /// `a_ground_nested_anywhere_pattern_is_apart_from_a_constructor_under_congruence_apart` in the
 /// backend's tests).
+///
+/// `f(b ; a)` takes the first equation, whose argument is the subject itself, so no apartness
+/// is asked and t818's row is not read: a strict run granted only the readings its start and
+/// its end rest on (start-counter's `initializer-value`, t400's `one-value`) ends at `1`. That
+/// grant names nothing about `seq`: its one value is the frontend's written functional axiom
+/// `\exists V . V = seq(K0, K1)` (kk:t491's `is-value`, written since VPROD-B), a sentence of
+/// the text, so matching the equal subject rests on no reading. (Moved by meaning: CLIREDS-2
+/// pinned `congruence-apart` for `run(b ; a)` too, on a base where `seq` was a `function{}()`
+/// with no written one value.)
 #[test]
 fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
+    let output = |value: &str| {
+        unconstrained_final(&format!(
+            r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
+        ))
+    };
     for (expression, value) in [("run(c)", "2"), ("run(b ; c)", "2"), ("run(b ; a)", "1")] {
         let (stdout, stderr, readings) =
             krun_compact_readings(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
+        assert_eq!(stdout, output(value), "{expression}: {stderr}");
         assert_eq!(
-            stdout,
-            unconstrained_final(&format!(
-                r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
-            )),
-            "{expression}: {stderr}"
-        );
-        assert!(
             readings
                 .iter()
                 .any(|reading| reading == "kore-anywhere-apart=congruence-apart"),
+            expression != "run(b ; a)",
             "{expression}: {readings:?}"
         );
     }
+    let strict = [
+        &["--strict-readings"][..],
+        &START_COUNTER_GRANT[..],
+        &ONE_VALUE_GRANT[..],
+    ]
+    .concat();
+    let (stdout, stderr) = krun_compact(ABSORB_OWISE, "ABSORB-OWISE", "Exp", "run(b ; a)", &strict);
+    assert_eq!(stdout, output("1"), "{stderr}");
 }
 
 /// The negative control of the root reading: the load does not show that the unrestricted
-/// reassociation's pair with itself joins, so `seq` loses its claims, its applications keep
-/// their open reading, and `(b ; c) ; d` stays as written under `\ceil(seq(b, c))`.
+/// reassociation's pair with itself joins, so `seq` loses its claims, no application of it is
+/// shown a normal form, and `(b ; c) ; d` stays as written. It stays with no constraint and no
+/// reading beyond the start's: `seq`'s one value is not one of the load's claims but the
+/// frontend's written functional axiom `\exists V . V = seq(K0, K1)` (since VPROD-B), a
+/// sentence of the text, which states it whatever the load concludes from the equations, so
+/// `seq(b, c)` owes no `\ceil`. The backend's
+/// `a_rewrite_rule_over_a_withdrawn_head_whose_one_value_is_written_is_discharged` pins the
+/// cause: the same withdrawn head without the sentence keeps the obligation. (Moved by meaning:
+/// before VPROD-B, `seq` was `function{}()` with no written one value, and the final carried
+/// `\ceil(seq(b, c))`.)
 #[test]
-fn a_reassociation_whose_head_is_withdrawn_keeps_the_nested_application_open() {
-    let (stdout, stderr) = krun_compact(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
-    assert!(
-        stdout.contains(
-            r"kseq{}(inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}())),dotk{}())"
-        ) && stdout
-            .contains(r"\ceil{SortStmt{},SortGeneratedTopCell{}}(Lblseq{}(Lblb{}(),Lblc{}()))"),
-        "{stdout}"
+fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_one_value() {
+    let (stdout, stderr, readings) =
+        krun_compact_readings(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
+    assert_eq!(
+        stdout,
+        unconstrained_final(
+            "inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}()))"
+        ),
+        "{stderr}"
     );
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert!(
         stderr.contains("is not shown consistent with the equation")
             && stderr.contains("no value claims are made for seq"),
@@ -33389,6 +33453,70 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
             &["(hook-not-joined), false "],
             &format!("c1840, search {search}"),
         );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// An equation at `INT.min` whose pair with the hook's written meaning stays open under its
+/// condition (`hook_condition_open`'s text): not shown to hold, it may be false of the hook at
+/// some valuation, leaving the text no model, so it bears on every answer of every run on the
+/// text, not only on a step that evaluates the hook (k-rust-a8's ruling of 2026-12-03, lane
+/// HOOKTICKET). `kore-exec`, run or search, refuses with the whole-text exit naming the hook
+/// sentence's ticket and the form, and `kore-implies` and `kore-get-model` refuse their
+/// `invalid` and `Sat` answers, which claim a model; the valid implication and the
+/// simplification hold in every model and stand. With a sentence decided false beside it the
+/// answer is no model (exit 3), which wins over the refusal; with the meaning's own condition,
+/// whose pairs all join or are refuted, the run prints its finals.
+#[test]
+fn kore_exec_refuses_at_a_hook_pair_left_open_by_its_condition() {
+    let (root, _) = fixture();
+    let write = |name: &str, text: String| {
+        let path = root.join(name);
+        fs::write(&path, text).unwrap();
+        path
+    };
+    let open = write("open.kore", hook_condition_open::open_text());
+    let no_model = write("no-model.kore", hook_condition_open::no_model_text());
+    let joined = write("joined.kore", hook_condition_open::joined_text());
+    let start = root.join("start.kore");
+    fs::write(&start, hook_condition_open::START).unwrap();
+    let module = hook_condition_open::MODULE;
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&open, module, &start, search),
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-condition-open",
+            &format!("open, search {search}"),
+        );
+        let output = kore_exec_files(&no_model, module, &start, search);
+        assert_no_model(
+            &output,
+            &[
+                "(hook-not-joined), false ",
+                "no model (kk:t340-hook-eq-values)",
+            ],
+            &format!("no model, search {search}"),
+        );
+        assert!(!output.2.contains("undecided text"), "{}", output.2);
+        let (status, stdout, stderr) = kore_exec_files(&joined, module, &start, search);
+        assert_eq!(status, Some(0), "joined, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("undecided text"),
+            "joined, search {search}: {stdout}{stderr}"
+        );
+    }
+    let [invalid, valid, sat, simplified] =
+        whole_text_claims(&root, &open, module, "Lblc{}(\\dv{SortInt{}}(\"1\"))\n");
+    for (output, context) in [(&invalid, "open invalid"), (&sat, "open sat")] {
+        assert_whole_text_refusal(
+            output,
+            k_rust::direct_answer::tickets::HOOK_SENTENCE,
+            "hook-condition-open",
+            context,
+        );
+    }
+    for (output, context) in [(&valid, "open valid"), (&simplified, "open simplify")] {
+        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
     }
     fs::remove_dir_all(root).unwrap();
 }

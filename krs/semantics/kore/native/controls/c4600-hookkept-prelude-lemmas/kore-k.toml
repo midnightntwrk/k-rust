@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4600-hookkept-prelude-lemmas.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: the declarations of a kompiled prelude (Bool, Int, List, Set and their hooked symbols, each at
+#   the library's signature, kk:t405-hook-attribute [ruling.kore] (2)); constructors go and done at S with
+#   their one-value axioms and the apart axiom \not(\and(go, done)); the rewrite axiom go => done; and the 27
+#   equation axioms kompile writes for domains.md:1138-1170 (BOOL, 15), 1438, 1440, 1442, 1450, 1451, 1453,
+#   1454 (INT, 7), 2355, 2357, 2358 (KEQUAL, 3), 749 (SET.union) and 955 (LIST.push), as kompile writes them
+#   (kk:t11-eq-applies, kk:t15-eq-ensures: F(X1..Xn) under \and(Req, \in(X1, V1) ..) equals \and(T, \top)).
+#   No name is read.
+#   Each lemma is an equation axiom of a hooked symbol F, a sentence beside the value the hook gives F
+#   (kk:t405-hook-attribute A): its one possible effect is no model where it is false at some valuation
+#   (kk:t340-hook-eq-values). Each is true at every valuation:
+#   - BOOL (1138-1170): Bool's carrier is {true, false} (kk:t405-hook-attribute (D)); each sentence is a
+#     line of the truth table of not, and, andThen, xor, or, orElse, implies, and ne = not(eq).
+#   - 1438, 1440 (bitRangeInt, signExtendBitRangeInt): kk:t201-int-bitrange states each value as the
+#     sentence's right side where IDX >= 0 and LEN >= 0 (LEN >= 1) and none elsewhere; there the right side
+#     has none either (a negative shift, kk:t200-int-shift-log2; strictness, kk:t30-hooks-strict), and two
+#     sides with no value are equal; 1 <<Int LEN is never 0.
+#   - 1442 (divInt under I2 =/=Int 0): I1 = q * I2 + r, q = ediv, r = emod (kk:t31-int-division), so
+#     (I1 - r) /Int I2 is exactly q; at I2 = 0 the premise fails.
+#   - 1450, 1451 (minInt): the lesser of two integers under I1 < I2 and I1 >= I2.
+#   - 1453 (=/=Int), 2355 (=/=K, kk:t32-keq-ite): ne is not(eq) at every two elements.
+#   - 2357, 2358 (#if): kk:t32-keq-ite gives the then branch under C and the else branch under notBool C.
+#   - 1454 (dividesInt): dividesInt carries no hook; this is the equation that defines it, applied nowhere
+#     in this text.
+#   - 955 (pushList): kk:t564-list-push states pushList(K, L) is ListItem(K) L at every K and L.
+#   - 749 (|Set): kk:t503-set-difference-intersection (3u) gives S1 |Set S2 the set of the items of either
+#     at every two sets, and its (4) works this lemma: S2 -Set S1 holds no item of S1 ((2)), so the
+#     concatenation is of two sets with no item in common, which has the items of both
+#     (kk:t35-set-concat-overlap [ruling]). [concrete] narrows nothing.
+#   So the lemmas take no model away and state nothing the hooks do not; the text has models. go steps to
+#   done and to nothing else (kk:t02-step-successors), and done, apart from go, is final
+#   (kk:t06-final-configuration). The end: done alone.
+#   The count of done (T400-END, a8 2026-12-01): go and done are symbol sentences at S carrying
+#   functional{}(), which kk:t400-ctor-functional's test selects; under at-least-one and stated-laws-only
+#   together done may denote two elements, so the strict end is open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional, and the end above is the [default_end] under their decided defaults.
+#   What this control kills. hookkept-library-lemma-kept (MUTATIONS.toml: no lemma dropped) answers
+#   KK-WHOLETEXT-HOOK-KEPT here, a ticket, so it survives as a value-to-ticket mutant; this control is the
+#   measurement that the whole prelude is decided by kore.k (the base, main before HOOKKEPT, answered
+#   unsupported(KK-WHOLETEXT-HOOK-KEPT)).
+
+[inputs]
+DEF = { "$file" = "c4600-hookkept-prelude-lemmas.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4600-HOOKKEPT-PRELUDE-LEMMAS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

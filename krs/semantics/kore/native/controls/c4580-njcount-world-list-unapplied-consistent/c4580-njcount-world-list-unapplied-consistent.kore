@@ -1,0 +1,32 @@
+[]
+module C4580-NJCOUNT-WORLD-LIST-UNAPPLIED-CONSISTENT
+  sort SortS{} []
+  // a plain sort named KItem, the element sort of the List below, and a plain sort K of w's argument
+  sort SortKItem{} []
+  sort SortK{} []
+  hooked-sort SortList{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of KItem's no-junk sentence; k1, a constant of K; none carries an attribute
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblk1{}() : SortK{} []
+  // w, a function of K into List hooked UNIFICATION.variables, a world hook (kk:t789-unification-world-results)
+  hooked-symbol Lblw{}(SortK{}) : SortList{} [function{}(), hook{}("UNIFICATION.variables")]
+  // the List's unit, element and concatenation, as kompile writes them
+  hooked-symbol Lblunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // go, d, a and k1 denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk1{}())) []
+  // go and d are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  // every element of KItem is a's
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []

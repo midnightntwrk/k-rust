@@ -4256,3 +4256,30 @@ fn compare_jobs_keeps_a_timeout_to_its_row() {
     }
     assert_eq!(document["summary"]["failures"], 1, "{document:#}");
 }
+
+/// A failure quotes a short stderr whole, and a long one by both ends, the bytes left out counted
+/// between them: a JVM exception's class, written first, survives a long stack.
+#[test]
+fn a_failure_quotes_both_ends_of_a_long_stderr() {
+    assert_eq!(protocol::quoted_end(b"short"), "short");
+    let whole = vec![b'x'; 2 * STDERR_QUOTED];
+    assert_eq!(protocol::quoted_end(&whole), "x".repeat(2 * STDERR_QUOTED));
+    let mut long = b"Exception in thread \"main\" scala.MatchError".to_vec();
+    long.extend(vec![b'.'; 3 * STDERR_QUOTED]);
+    long.extend(b"at Generator.scala:142");
+    let quoted = protocol::quoted_end(&long);
+    assert!(
+        quoted.starts_with("Exception in thread \"main\" scala.MatchError"),
+        "{quoted}"
+    );
+    assert!(quoted.ends_with("at Generator.scala:142"), "{quoted}");
+    let left_out = long.len() - 2 * STDERR_QUOTED;
+    assert!(
+        quoted.contains(&format!("\n[.. {left_out} bytes left out ..]\n")),
+        "{quoted}"
+    );
+    assert_eq!(
+        quoted.len(),
+        2 * STDERR_QUOTED + format!("\n[.. {left_out} bytes left out ..]\n").len()
+    );
+}

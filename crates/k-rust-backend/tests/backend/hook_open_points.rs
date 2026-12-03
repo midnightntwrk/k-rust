@@ -4565,6 +4565,53 @@ fn a_stop_at_float_thin_format_finite_data_names_the_application() {
     }
 }
 
+/// `BYTES.lengthMInt` and `LIST.sizeMInt` at `MInt{SortFoo}`, a sort naming no width, declared
+/// `function{}()` and `functional{}()` and not `total{}()`, so that whether each application has
+/// a value rests on `functional{}()` alone.
+const LENGTH_AT_NO_WIDTH: &str = r#"
+  sort SortFoo{} []
+  hooked-symbol lengthMIntFoo{}(SortBytes{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("BYTES.lengthMInt")]
+  hooked-symbol sizeMIntFoo{}(SortList{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("LIST.sizeMInt")]
+  symbol doneMFoo{}(SortMInt{SortFoo{}}) : SortC{} [constructor{}()]
+"#;
+
+/// A strict run's stop at functional-attribute-meaning raised inside an evaluator names the
+/// application, not the argument holding it: kk:t397-functional-attribute-alone's
+/// `functional-axiom` states that the application has one value, so what rests on the point is
+/// the value of `lengthMIntFoo("abc")` and of `sizeMIntFoo(ListItem(1) ListItem(2) ListItem(3))`,
+/// whose existence at a sort naming no width rests on that declaration alone. Neither argument,
+/// a `Bytes` or a `List` value, is at the point. The run starts at `doneMFoo(application)`, so
+/// the stop is the simplification's, which names a term.
+#[test]
+fn a_stop_at_functional_attribute_meaning_in_an_evaluator_names_the_application() {
+    let definition = definition(&format!("{SCALARS}\n{LENGTH_AT_NO_WIDTH}"));
+    for application in [
+        format!("lengthMIntFoo{{}}({})", bytes("abc")),
+        format!("sizeMIntFoo{{}}({})", list(&[1, 2, 3])),
+    ] {
+        let result = run(
+            &definition,
+            &format!("doneMFoo{{}}({application})"),
+            ReadingMode::Strict,
+        );
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: {:#?}", result.leaves);
+        };
+        let expected = internal_term(&definition, &application);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, term })
+                    if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING && *term == expected
+            ),
+            "{application}: {:#?}",
+            leaf.halt_reason
+        );
+    }
+}
+
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does
@@ -5012,14 +5059,15 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
 /// `atan2Float` at two positive operands row float-atan2-irrational-rounding
 /// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ and, at the
 /// quarter turn `(1.0, 0.0)` (the positive zero token the abscissa under `ordinate-first`, the
-/// angle pi/2), float-zero-literal-sign. Both rows decide `nearest-even`, the datum nearest the
+/// angle pi/2), float-zero-literal-sign. The rows decide `nearest-even`, the datum nearest the
 /// value: a default-mode run records the readings, takes the step and ends at the final holding
 /// that datum (e rounded, 2.718281828459045, in binary64; pi/4, arctan(1/2) and pi/2 in
-/// binary64; e and pi/2 at p20x4 as the domain's correctly rounded evaluator gives them); a
-/// strict run stops at the rounding row. Moved (cause: lane FLOATEVAL's evaluator, which computes
-/// the datum the reading states): the default final was refused, `ValueUncomputed`, and the
-/// quarter turn was `NotImplemented` reading nothing. `logFloat(2.0)`'s datum the evaluator does
-/// not compute: its default run takes the step and refuses the final, `ValueUncomputed`.
+/// binary64; e and pi/2 at p20x4 as the domain's correctly rounded evaluator gives them; ln 2,
+/// 0.6931471805599453, in binary64); a strict run stops at the rounding row. Moved (cause: lane
+/// FLOATEVAL's evaluator, which computes the datum the reading states): the default final was
+/// refused, `ValueUncomputed`, and the quarter turn was `NotImplemented` reading nothing. Moved
+/// again (cause: the evaluator computes `logFloat`, `tanFloat`, `asinFloat` and `acosFloat`
+/// too): `logFloat(2.0)`'s default run refused its final, `ValueUncomputed`.
 #[test]
 fn an_irrational_float_value_reads_its_rounding_row() {
     use k_rust_domain::float::{
@@ -5093,6 +5141,13 @@ fn an_irrational_float_value_reads_its_rounding_row() {
             ],
             at_p20x4(Transcendental::Angle, &["1.0p20x4", "0.0p20x4"]),
         ),
+        (
+            // ln 2 rounded, `std::f64::consts::LN_2`.
+            format!("partialLog{{}}({})", float("2.0")),
+            OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
+            vec![("float-transcendental-rounding", "nearest-even")],
+            "0.6931471805599453".to_owned(),
+        ),
     ] {
         let definition = definition_of(&application);
         let final_term = format!(
@@ -5117,36 +5172,6 @@ fn an_irrational_float_value_reads_its_rounding_row() {
             assert_eq!(readings, [], "{application} strict");
             assert_eq!(stop, Some(point.into()), "{application} strict");
         }
-    }
-    // `logFloat(2.0)`: its row decides the datum too, which the evaluator does not compute
-    // (`ValueUncomputed`): the step is taken, the final that holds it refused.
-    let application = format!("partialLog{{}}({})", float("2.0"));
-    let point = OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING;
-    let definition = definition_of(&application);
-    let default = run(&definition, "go{}()", ReadingMode::Default);
-    assert!(!default.leaves.is_empty(), "{application}");
-    for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
-        assert_eq!(stop, None, "{application} default");
-        assert!(
-            readings.contains(&("float-transcendental-rounding", "nearest-even")),
-            "{application} default: {readings:?}"
-        );
-        assert!(
-            matches!(
-                &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                    hook: refused,
-                    reason: UnsupportedHookReason::ValueUncomputed { .. },
-                    ..
-                }) if refused == "FLOAT.log"
-            ),
-            "{application} default: {:#?}",
-            leaf.halt_reason
-        );
-    }
-    for (_, readings, stop) in strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict)) {
-        assert_eq!(readings, [], "{application} strict");
-        assert_eq!(stop, Some(point.into()), "{application} strict");
     }
 }
 
