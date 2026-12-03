@@ -26423,9 +26423,9 @@ module KORE-NATIVE
                  | fNarrow(Float, Int, Int, Int)     [function, total, symbol(fNarrow)]  // a datum of (N, M) held in (N, W): F, N, M, W
   syntax Int ::= fWideM(Int, Int) [function, total, symbol(fWideM)]   // N, M: W
   rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2) requires N >Int 0
-  rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M))
+  rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M)) requires N >Int 0
   rule fNarrow(F, _, M, W) => F requires W ==Int M
-  rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M
+  rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M andBool N >Int 0 andBool M >Int 0
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
   rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
@@ -26443,10 +26443,10 @@ module KORE-NATIVE
   // its format is that datum.
   rule fScale(F, U, _, _) => F requires U ==Int 0
   rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, fEmax(M)), N, M), U -Int minInt(U, fEmax(M)), N, M)
-    requires U >Int 0 andBool M >=Int 2
+    requires U >Int 0 andBool M >=Int 2 andBool N >Int 0
   rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, fEmax(M)), N, M), U +Int minInt(0 -Int U, fEmax(M)), N, M)
-    requires U <Int 0 andBool M >=Int 2
-  rule fScale(F, U, N, M) => roundFloat(fScale(roundFloat(F, N, 2), U, N, 2), N, M) requires U =/=Int 0 andBool M <Int 2
+    requires U <Int 0 andBool M >=Int 2 andBool N >Int 0
+  rule fScale(F, U, N, M) => roundFloat(fScale(roundFloat(F, N, 2), U, N, 2), N, M) requires U =/=Int 0 andBool M <Int 2 andBool N >Int 0 andBool M >Int 0
   // Midway between two data (fcTie): kk:t90-float-literal-forms (3), settled (a8, 2026-11-30, read
   // with kk:t537-rat2float-nearest (4)): "rounded to the nearest possible value in a floating-point
   // type represented like an IEEE754 floating-point type" (1481-1483) is rounding to nearest with ties
@@ -26494,7 +26494,7 @@ module KORE-NATIVE
   // --Float of the positive one, which 1554 states at binary64 and t143's decided neg-flip-zero at
   // binary32. Alternative: t290's rest, t290-rest-taken.
   syntax FDat ::= fZeroLit(Bool, Int, Int) [function, total, symbol(fZeroLit)]   // negative, N, M
-  rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)
+  rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi) requires N >Int 0 andBool M >Int 0
 
   // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
   // 754's binary formats, kk:t140-float-ieee-references), at every format of positive fields
@@ -26541,11 +26541,11 @@ module KORE-NATIVE
   rule fClass(D, X, N, M) => fClassL(3 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),
                                      3 *Int (X +Int lengthString(Int2String(D))) <Int fMinE(N, M), D, X, N, M)
   rule fClassL(true, _, _, _, _, _) => fcRange
-  rule fClassL(false, true, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M)
+  rule fClassL(false, true, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M) requires 2 -Int fMinE(N, M) >=Int 0
   rule fClassL(false, false, D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
   rule fClassL(false, false, D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
-  rule fEmax(M) => 2 ^Int (M -Int 1) -Int 1
-  rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
+  rule fEmax(M) => 2 ^Int (M -Int 1) -Int 1 requires M >=Int 1
+  rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N requires M >=Int 1
   // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^(1-minE)
   // (minE <= 1 at every format of positive fields, so the power is defined), is read only where q
   // does not overflow, so no andBool holds it after the test that decides.
@@ -26576,13 +26576,13 @@ module KORE-NATIVE
   // rest a thin format's data are unstated, and with them the threshold.
   rule fClassQ(A, B, N, M) => fClassAbove(fOverT(A, B, N, M), A, B, N, M)
   rule fOverT(A, B, N, M) => fOverTBy(M >=Int 2, A, B, N, M)
-  rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N)
+  rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N) requires N +Int 1 >=Int 0
   rule [t525-thin-exponent-one-ieee-encoding]: fOverTBy(false, A, B, N, _) => A *Int (2 ^Int N) >Int (2 ^Int (N +Int 1) -Int 3) *Int B requires N >=Int 2
   rule [t525-p1x1-ieee-encoding-overflow]: fOverTBy(false, _, _, N, _) => true requires N <Int 2
   rule fGeQC(A, B, C, K) => A >=Int C *Int (2 ^Int K) *Int B requires K >=Int 0
   rule fGeQC(A, B, C, K) => A *Int (2 ^Int (0 -Int K)) >=Int C *Int B requires K <Int 0
   rule fClassAbove(true, _, _, _, _) => fcRange
-  rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (1 -Int fMinE(N, M))) <Int B, A, B, N, M)
+  rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (1 -Int fMinE(N, M))) <Int B, A, B, N, M) requires 1 -Int fMinE(N, M) >=Int 0
   rule fClassBelow(true, _, _, _, _) => fcZero
   rule fClassBelow(false, A, B, N, M) => fUlpBy(fIntQ(A, B, 0 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))),
                                                 fIntQ(A, B, 1 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))))
@@ -26639,7 +26639,7 @@ module KORE-NATIVE
                   | fOdd(Int, Int)             [function, total, symbol(fOdd)]
   syntax Int ::= fE2(Float, Int, Int, Int, Int) [function, total, symbol(fE2)]   // F, Lo, Hi, N, M: the greatest K in Lo..Hi with 2^K <= F
   syntax Float ::= fPow2(Int, Int, Int)         [function, total, symbol(fPow2)]
-  rule fPow2(K, N, M) => fScale(Int2Float(1, N, M), K, N, M)
+  rule fPow2(K, N, M) => fScale(Int2Float(1, N, M), K, N, M) requires N >Int 0 andBool M >Int 0
   // Dispatched by Bool (fE2At): the comparison with 2^K, whose Int2Float the host leaves undefined
   // at a format it does not compute, is read only where Lo < Hi, so no andBool holds it after the
   // test that decides.
@@ -26659,8 +26659,10 @@ module KORE-NATIVE
   syntax Int ::= fSigOf(Float, Int, Int, Int) [function, total, symbol(fSigOf)]   // F, U, N, M
   syntax Float ::= fWiden(Float, Int, Int, Int) [function, total, symbol(fWiden)]   // a datum of (N, M) read in (N, W): F, N, M, W
   rule fSigOf(F, U, N, M) => Float2Int(fScale(fWiden(F, N, M, fWideM(N, M)), 0 -Int U, N, fWideM(N, M)))
+    requires notBool isNaN(fScale(fWiden(F, N, M, fWideM(N, M)), 0 -Int U, N, fWideM(N, M)))
+     andBool notBool fBeyond(fScale(fWiden(F, N, M, fWideM(N, M)), 0 -Int U, N, fWideM(N, M)))
   rule fWiden(F, _, M, W) => F requires W ==Int M
-  rule fWiden(F, N, M, W) => roundFloat(F, N, W) requires W =/=Int M
+  rule fWiden(F, N, M, W) => roundFloat(F, N, W) requires W =/=Int M andBool N >Int 0 andBool W >Int 0
   rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
   rule fOdd(I, J) => fDecText(I, J) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fZeroDv(R:KoreSort, N, M) => fTextDv(R, "0.0" +String fSuf(N, M))
