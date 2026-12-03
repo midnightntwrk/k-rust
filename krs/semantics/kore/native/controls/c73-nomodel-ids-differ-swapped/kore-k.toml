@@ -21,9 +21,10 @@
 #   kk:t836-written-facts-no-denotation (an applying equation against an applying \equals, its clause (e), as at c72;
 #   k-rust-a8's ruling of 2026-12-01, NOMODELSET; t12 [ruling.kore], 3rd bullet, gives the restriction
 #   it rests on, and was named before). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
-#   where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise. The argument is c72's,
-#   line for line.
-#   Across the readings. The two readings reach no model under two different ids, and the ids a no model
+#   where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise beside
+#   kk:t836-written-facts-no-denotation's clause (a) (k-rust-a8's ruling of 2026-12-02, SINGLESB2: an
+#   owise tie of two written-apart values is nomodel {t210, t836}). The argument is c72's, line for line.
+#   Across the readings. The two readings reach no model under two different id sets, and the ids a no model
 #   carries are part of its value (a different decided nomodel id Set is a different value, k-rust-a8's
 #   ruling of 2026-12-01), so the readings give two different ends and t425's point bears: the strict end
 #   is open on kk:t425-eq-owise-beside-another-priority, as at c72. The same-rank union of ids applies
@@ -37,7 +38,7 @@
 #   answers nomodel({kk:t836-written-facts-no-denotation}), f(a) = b against q's c, the default end.
 #   What this control tells. With c72, that the end does not turn on the order the marks are written in:
 #   the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an end read from the
-#   first mark alone would be t210's no model only.
+#   first mark alone would be the owise tie's no model, {t210, t836}.
 
 [inputs]
 DEF = { "$file" = "c73-nomodel-ids-differ-swapped.kore" }

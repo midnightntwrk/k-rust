@@ -1,0 +1,18 @@
+[]
+module C4450-ALIAS-FIXPOINT-OTHER-SORT
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // fix{}(X) stands for \mu @Z. X, a fixpoint of SortS{}; the alias declares the result sort SortT{};
+  // no pattern of the text applies fix
+  alias fix{}(SortS{}) : SortT{} where fix{}(X:SortS{}) := \mu{} (@Z:SortS{}, X:SortS{}) []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  // a => b
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
