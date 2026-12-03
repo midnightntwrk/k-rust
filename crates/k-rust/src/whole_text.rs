@@ -1211,7 +1211,9 @@ impl<'a> AlgebraicLaw<'a> {
 /// x_k∧x_k = x_k, and two integers with the same bits are one (t452 reason (4)). A negative X has
 /// bit 1 at every k with 2^k >= -X (t452's statement), so -1 has bit 1 at every k >= 0, and bit k
 /// of -1 &Int Y is 1∧y_k = y_k: the identity on both sides, by commutativity (t452's point
-/// -1 &Int 2^70 = 2^70). A hook not listed decides no law true.
+/// -1 &Int 2^70 = 2^70). That identity has no pin: a unit law's constant is a nullary symbol
+/// (`AlgebraicLaw`), and no text at hand writes one evaluating to -1 (a8 2026-12-04: record the
+/// law without a pin). A hook not listed decides no law true.
 const HOOK_LAWS: [HookLaws; 8] = [
     HookLaws::new("INT.add", "INT.Int", [true, true, false], Some("0")),
     HookLaws::new("INT.mul", "INT.Int", [true, true, false], Some("1")),
