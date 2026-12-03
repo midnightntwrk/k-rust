@@ -755,17 +755,37 @@ fn domain_lemmas(
     remaining: &mut usize,
 ) {
     let mut lemmas = Vec::new();
+    let conjunction = |mut predicates: Vec<Predicate>| match predicates.len() {
+        0 => Predicate::True,
+        1 => predicates.pop().expect("one predicate"),
+        _ => Predicate::And(predicates.into()),
+    };
+    // A backend hook whose row states part of its domain (`builtin::TableDomain::Includes`):
+    // where the row's condition holds and every argument is defined, the application has a
+    // value. The arguments' definedness is part of the premise, as `A` above: the condition
+    // alone may hold where an argument has no value (a `\not` holds there).
+    if let Some(crate::builtin::TableDomain::Includes(mut premise)) =
+        crate::builtin::host_hook_domain(definition, term)
+    {
+        premise.extend(
+            crate::deferred::children(term)
+                .into_iter()
+                .filter(|child| !child.attributes().ceil_free())
+                .map(|child| Predicate::Ceil(child.clone())),
+        );
+        if admit_conditions(state, &premise, remaining) {
+            lemmas.push(Predicate::Implies(
+                std::sync::Arc::new(conjunction(premise)),
+                std::sync::Arc::new(Predicate::Ceil(term.clone())),
+            ));
+        }
+    }
     for (requires, condition) in crate::definedness::conditional_ceil_lemmas(definition, term) {
         if !admit_conditions(state, &requires, remaining)
             || !admit_conditions(state, &condition, remaining)
         {
             continue;
         }
-        let conjunction = |mut predicates: Vec<Predicate>| match predicates.len() {
-            0 => Predicate::True,
-            1 => predicates.pop().expect("one predicate"),
-            _ => Predicate::And(predicates.into()),
-        };
         lemmas.push(Predicate::Implies(
             std::sync::Arc::new(conjunction(requires)),
             std::sync::Arc::new(Predicate::Iff(

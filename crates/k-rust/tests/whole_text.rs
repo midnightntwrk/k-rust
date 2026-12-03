@@ -1425,6 +1425,40 @@ fn the_k_equality_lemmas_through_a_symbol_of_no_stated_injectivity_are_found() {
     );
 }
 
+/// The precondition of `kseq`'s injectivity in the decision above: no sentence of the theory that
+/// is no claim equates two `kseq` terms (kk:t104-kseq-attributes [ruling.kore], second bullet).
+/// The load guarantees it: a text that writes one, as a function equation headed by the
+/// constructor or as `X = kseq(..)` under `\forall`, is refused, so no decision is ever made of
+/// its sentences.
+#[test]
+fn a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load() {
+    use k_rust::k_rust_backend::definition::DefinitionError;
+    use k_rust::k_rust_backend::rule::AxiomError;
+    let headed = r"  axiom{R} \implies{R} (\top{R}(), \equals{SortK{}, R} (kseq{}(VarX:SortKItem{}, VarY:SortK{}), dotk{}())) []
+";
+    let parsed = parse_definition(&keq_text(true, headed)).unwrap();
+    match BackendDefinition::internalize(&parsed, "KEQTWINS") {
+        Err(DefinitionError::Verification(error)) => assert_eq!(
+            error.message, "Expected function symbol, but found constructor symbol:",
+            "{error:?}"
+        ),
+        other => panic!("the constructor-headed equation is not refused: {other:?}"),
+    }
+    let bound = r#"  axiom{R} \forall{R} (VarZ:SortK{}, \equals{SortK{}, R} (VarZ:SortK{}, kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")), dotk{}()))) []
+"#;
+    let parsed = parse_definition(&keq_text(true, bound)).unwrap();
+    assert!(
+        matches!(
+            BackendDefinition::internalize(&parsed, "KEQTWINS"),
+            Err(DefinitionError::Axiom(AxiomError::Unexpected))
+        ),
+        "the bound equation is not refused"
+    );
+    // The cause: the same text without either sentence loads.
+    let parsed = parse_definition(&keq_text(true, "")).unwrap();
+    assert!(BackendDefinition::internalize(&parsed, "KEQTWINS").is_ok());
+}
+
 /// The contrast of the injection's scope: the String lemma where the text writes no subsort
 /// axiom for `String < KItem`. kk:t399-inj-coherence-convention states the injectivity along the
 /// written subsort relation only (its [ruling.kore] (3), (4)), so the lemma is found, alone; the

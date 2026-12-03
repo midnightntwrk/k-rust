@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4753-floatsup7-tan-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4265-floatround-log-two's shape, tn declared with hook{}("FLOAT.tan") at (F) : F, a
+#   function and not total, as K's text declares tanFloat (domains.md:1617), with no one-value axiom; the
+#   one rewrite axiom go => c(tn(1.0)), 1.0 a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The operand. 1.0 is a binary64 literal (no suffix, 1484-1486), the datum of value 1 exactly.
+#   The value of tn(1.0). tan 1 is irrational (transcendental: kk:t824-float-log-tan-asin-acos-operands
+#   (2), at a nonzero rational x), so it is the value of no datum of binary64; tanFloat's sentence names
+#   the tangent and no rounding (1593): t824's point at an operand of its second kind ((4); t531 (4) lists
+#   tanFloat(1.0) itself), its readings nearest-even and unnamed-or-none, decided nearest-even by the
+#   registry's row float-transcendental-rounding (k-rust-a8's FLOATROUND, 2026-12-02).
+#   The end under nearest-even: tan 1 rounded to the nearest datum of binary64, no tie arising (the value
+#   is irrational). tan 1 lies in [2^0, 2^1), a normal binade whose data are the multiples of 2^-52 by
+#   significands in [2^52, 2^53). sin 1 and cos 1 by their Taylor series and their quotient, each in exact
+#   integer arithmetic at 400 fractional bits (truncation error below 2^-390):
+#   tan 1 * 2^52 = 7013940848419749.7213...; its distance from the midpoint 7013940848419749.5 is above
+#   2^-3, far beyond the error, so the nearest datum is 7013940848419750 * 2^-52 = 3506970424209875 * 2^-51,
+#   an odd significand after the halving. (The same computation gives c4265's ln 2 datum exactly.)
+#   Its spelling: kore.k's number writer (rules floatDv, fDatText, fOdd, fDecText, fFrac, fPad, fSuf; the
+#   form c505 derives): I = 3506970424209875, J = -51; I * 5^51 =
+#   1557407724654902292371616567834280431270599365234375, 52 digits, so the integer part 1 and the
+#   fraction the other 51, and the suffix p53x11: the end is
+#   {c(1.557407724654902292371616567834280431270599365234375p53x11)}, the pinned [default_end].
+#   The end under unnamed-or-none: the residual c(tn(1.0)) of unknown definedness; not the datum.
+#   The strict end. The two readings give different ends, so the strict block is open on
+#   kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3, the open set).
+#   What kore.k answers. Since FLOATSUP7 the datum, from the host's tanFloat (rule
+#   t824-irrational-nearest-even): on a krust with FLOATEVAL (820506ca93) the default end; an older krust
+#   evaluates no FLOAT.tan and kore.k gives no value there.
+
+[inputs]
+DEF = { "$file" = "c4753-floatsup7-tan-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4753-FLOATSUP7-TAN-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.557407724654902292371616567834280431270599365234375p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

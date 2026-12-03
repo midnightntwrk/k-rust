@@ -776,7 +776,7 @@ impl<'a> IntegerReaders<'a> {
 /// and `\equals(E >=Int 0 orBool B ==Int 1, true)`; `E >=Int -1` does not, nor does a bound on
 /// another variable.
 #[must_use]
-pub(crate) fn implied_by_integers(
+pub fn implied_by_integers(
     definition: &BackendDefinition,
     known: &[Predicate],
     obligation: &Predicate,

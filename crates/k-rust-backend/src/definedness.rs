@@ -46,7 +46,8 @@ use crate::{
     },
     rewrite::{Pattern, Truth, predicates_truth, substitute_predicates},
     rule::{
-        Absence, KeyedCollection, Predicate, RewriteRule, RuleRhs, applicable_groups, term_index,
+        Absence, ClassifiedAxiom, KeyedCollection, Predicate, RewriteRule, RuleRhs,
+        applicable_groups, term_index,
     },
     simplify::{
         EquationInstances, Instance, SimplificationOptions, equation_instances,
@@ -133,15 +134,22 @@ fn right_side_left_owing(
         }
         atoms.extend(written);
     }
-    let mut rhs = ceil_term(definition, rhs)?;
-    rhs.retain(|predicate| {
-        !(requires == Requires::Holds && *predicate == Predicate::True)
-            && !lhs.contains(predicate)
-            && !owed.contains(predicate)
-            && !atoms.contains(predicate)
-            && !(requires == Requires::Holds
+    let discharged = |predicate: &Predicate| {
+        (requires == Requires::Holds && *predicate == Predicate::True)
+            || lhs.contains(predicate)
+            || owed.contains(predicate)
+            || atoms.contains(predicate)
+            || (requires == Requires::Holds
                 && matches!(predicate, Predicate::Ceil(term) if disjoint_set_concatenation(term)))
-    });
+    };
+    let mut rhs = ceil_term(definition, rhs)?;
+    rhs.retain(|predicate| !discharged(predicate));
+    // The existence check reads the text; it executes nothing, so no operand is kept from
+    // evaluation here, and a deferred atom is decided by what it means (`\ceil(t)`).
+    if requires == Requires::Holds {
+        rhs = deferred_atoms_walked(definition, rhs, &discharged);
+        rhs.retain(|predicate| !literals_apart(definition, predicate));
+    }
     // An obligation the instance's facts imply in another form (`0 <=Int E` for `E >=Int 0`):
     // the integer readers refute the facts beside its negation, asking nothing
     // (`confluence::conditions::implied_by_integers`). With no fact, an obligation the readers'
@@ -156,9 +164,145 @@ fn right_side_left_owing(
             .collect();
         rhs.retain(|predicate| {
             !crate::confluence::conditions::implied_by_integers(definition, &known, predicate)
+                && !implied_by_hook_domain(definition, &known, predicate)
         });
     }
     Ok(rhs)
+}
+
+/// `obligations`, each deferred atom `Defined(t)` replaced by the obligations of `t`'s own
+/// definedness walk ([`ceil_term`]) that `discharged` leaves, in the walk's order and
+/// deduplicated; for the existence check ([`right_side_left_owing`] under [`Requires::Holds`]).
+///
+/// `Defined(t)` means `\ceil(t)` (`Predicate::Defined`); it differs only in how an execution
+/// decides it: an operand a short-circuiting reading skips is never evaluated there. The
+/// existence check is a reading of the text, not an execution: it performs nothing, and an atom
+/// is never over an impure application (`deferred_obligations` gives its outcome instead). So
+/// the walk's obligations, which together imply `\ceil(t)` as they do for any term, stand in for
+/// the atom: a set of one element with no rest at the library's sort owes only its element's
+/// definedness (one element has no other to share a value with), and a set with an element at a
+/// cell-collection or other `SET.Set` sort is not walked where no reading is taken
+/// ([`set_value_owed_to_point`]). The walk's own deferred atoms (of the conditionals' operands inside `t`)
+/// are walked in turn, each subject at most once. An atom whose walk gives its outcome stays
+/// owed as it is.
+fn deferred_atoms_walked(
+    definition: &BackendDefinition,
+    obligations: Vec<Predicate>,
+    discharged: &dyn Fn(&Predicate) -> bool,
+) -> Vec<Predicate> {
+    let mut left: Vec<Predicate> = Vec::with_capacity(obligations.len());
+    let mut walked: Vec<Term> = Vec::new();
+    let mut pending: Vec<Predicate> = obligations.into_iter().rev().collect();
+    while let Some(obligation) = pending.pop() {
+        if let Predicate::Defined(subject) = &obligation {
+            if walked.contains(subject) {
+                continue;
+            }
+            if !set_value_owed_to_point(subject)
+                && let Ok(walk) = ceil_term(definition, subject)
+            {
+                walked.push(subject.clone());
+                pending.extend(walk.into_iter().filter(|p| !discharged(p)).rev());
+                continue;
+            }
+        }
+        if !left.contains(&obligation) {
+            left.push(obligation);
+        }
+    }
+    left
+}
+
+/// Whether the existence check leaves the deferred atom of `subject` owed as it is, without
+/// walking it: `subject` is a set with an element at a `SET.Set` sort other than the library's
+/// (`SetSortKind`), and the reading `hook-carries` of hook-at-declared-sort is not taken
+/// (`repeat_reading_stated`). At such a sort the element symbol (the sort's `SET.element`
+/// counterpart) has a value at an element only where the hook carries to that sort; otherwise
+/// it is a declared symbol, and even a set of one element may have no value. So its definedness
+/// is that reading's, as a set of two elements' is, and the atom is reported as the point.
+/// Under the reading (a default-mode walk) the set is walked as at the library's sort.
+fn set_value_owed_to_point(subject: &Term) -> bool {
+    let TermKind::Set {
+        definition: set,
+        elements,
+        ..
+    } = subject.kind()
+    else {
+        return false;
+    };
+    !elements.is_empty()
+        && set
+            .set_kind
+            .repeat_open_point()
+            .is_some_and(|point| !repeat_reading_stated(point))
+}
+
+/// Whether `predicate` is a disequality `\not(l = r)` of two ground terms whose values every
+/// model gives are distinct literals ([`model_literal`]); for the existence check.
+///
+/// Two set elements (map keys) that are applications of equation heads are not apart by their
+/// shape (`elements_are_apart`), so the walk owes their disequality. Where the definition's own
+/// equations and hooks evaluate each to a literal, applying no claim, each step is an axiom of
+/// the text or a hook's value (kk:t405-hook-attribute A), so in every model each side denotes
+/// its literal; two different literals of one hooked sort (or one sort injection of such) are
+/// different values, and the disequality holds in every model.
+fn literals_apart(definition: &BackendDefinition, predicate: &Predicate) -> bool {
+    let Predicate::Not(inner) = predicate else {
+        return false;
+    };
+    let Predicate::Equals(left, right) = inner.as_ref() else {
+        return false;
+    };
+    if !left.attributes().variables.is_empty() || !right.attributes().variables.is_empty() {
+        return false;
+    }
+    let (Some(left), Some(right)) = (
+        model_literal(definition, left),
+        model_literal(definition, right),
+    ) else {
+        return false;
+    };
+    let literal = |term: &Term| match term.kind() {
+        TermKind::Injection { source, term, .. } => (Some(*source), term.clone()),
+        _ => (None, term.clone()),
+    };
+    let ((left_from, left), (right_from, right)) = (literal(&left), literal(&right));
+    left_from == right_from && left.sort() == right.sort() && left != right
+}
+
+/// The literal every model gives the ground `term`: the result of its evaluation by the
+/// definition's equations and hooks ([`BackendDefinition::ground_evaluation`], taking no reading
+/// and noting no fact) where it is a domain value of a sort the definition gives the Bool, Int
+/// or String domain by its hook (one text per value), or one sort injection of one, and the
+/// evaluation applied no claim (a `simplification` or a ceil equation, kk:t217-simp-ens). The
+/// evaluation runs with coverage suspended: it is not part of the walk whose applied equations
+/// the caller reads.
+fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
+    let (value, applied) = crate::coverage::suspend(|| definition.ground_evaluation(term))?;
+    let literal = match value.kind() {
+        TermKind::Injection { term, .. } => term,
+        _ => &value,
+    };
+    let TermKind::DomainValue { sort, .. } = literal.kind() else {
+        return None;
+    };
+    let hooked = [
+        crate::term::DomainKind::Bool,
+        crate::term::DomainKind::Int,
+        crate::term::DomainKind::String,
+    ]
+    .into_iter()
+    .any(|kind| definition.has_domain(sort, kind));
+    let claims = definition
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect::<FxHashSet<&str>>();
+    (hooked && applied.iter().all(|id| !claims.contains(id.as_str()))).then_some(value)
 }
 
 /// Whether `term` is a concatenation of the library's Set (`SET.concat`, kk:t405-hook-attribute
@@ -405,7 +549,11 @@ impl BackendDefinition {
     /// (`disjoint_set_concatenation`: the difference shares no item with `X`,
     /// kk:t503-set-difference-intersection, and the concatenation of sets with no item in common
     /// has a value, kk:t35-set-concat-overlap); its operands owe what they owe. So
-    /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. The
+    /// `S1 |Set S2 = S1 (S2 -Set S1)` gives every instance a value, and `S1 S2` is not shown. A
+    /// deferred atom (an operand `#if` does not evaluate) is read as the `\ceil` it means, by its
+    /// subject's own walk ([`deferred_atoms_walked`]), so `#if B #then SetItem(X) #else .Set #fi`
+    /// owes nothing. A disequality of two ground set elements (map keys) whose values the text's
+    /// equations and hooks give as different literals is discharged ([`literals_apart`]). The
     /// `ensures` holds where each of its atoms is one of the `requires`' atoms; any other
     /// `ensures` is not decided.
     ///
@@ -2155,10 +2303,51 @@ pub(crate) fn apply_ceil_equation(
     if let Some(condition) = ceil_theory_condition(definition, term) {
         return Some(condition);
     }
+    // A backend hook's domain as its row's entry states it (`builtin::HOST_HOOK_DOMAINS`), where
+    // no ceil equation of the definition states it: exactly the arguments where the condition
+    // holds have a value, so the condition (simplified, as a ceil equation's is) is the
+    // application's definedness beyond its arguments'. A row that states only part of the domain
+    // leaves the `\ceil` opaque here; the facts of an equation's instance discharge it where they
+    // imply that part (`right_side_left_owing`).
+    if let Some(crate::builtin::TableDomain::Exactly(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    {
+        return Some(
+            simplified_ceil_condition(definition, condition)
+                .into_iter()
+                .filter(|predicate| predicate != &Predicate::True)
+                .collect(),
+        );
+    }
     if !definition.irreducible_application_is_defined(term) {
         return None;
     }
     value_production_ceil_equations(definition, term)
+}
+
+/// Whether `obligation`, the opaque `\ceil` of an application whose hook's row states part of its
+/// domain ([`crate::builtin::TableDomain::Includes`]), is implied by `known`: the integer readers
+/// show the row's condition from it (`confluence::conditions::implied_by_integers`). Where the
+/// condition holds the application has a value at defined arguments, and the arguments'
+/// definedness is owed separately by the walk, so the `\ceil` adds nothing there.
+fn implied_by_hook_domain(
+    definition: &BackendDefinition,
+    known: &[Predicate],
+    obligation: &Predicate,
+) -> bool {
+    let Predicate::Ceil(term) = obligation else {
+        return false;
+    };
+    let Some(crate::builtin::TableDomain::Includes(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+    else {
+        return false;
+    };
+    crate::confluence::conditions::implied_by_integers(
+        definition,
+        known,
+        &Predicate::And(condition.into()),
+    )
 }
 
 /// The definedness of a symbolic application at an open point, as a symbolic decider states it
@@ -2236,42 +2425,11 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     if !only_builtin_power_ceil_equations(definition, term) {
         return None;
     }
-    let at_least = definition.symbols().values().find(|candidate| {
-        candidate.sort_variables.is_empty()
-            && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.is_computed()
-            && candidate
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly)
-            && matches!(&candidate.attributes.smt,
-                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
-            && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
-    })?;
     // The point is found at every sort the definition gives the integers by its hook
     // (`builtin::power_point`), `SortN` hooked `INT.Int` included, so the region's literals are
-    // the integers at their operand's sort: `\dv{SortInt{}}("0")` beside an exponent of `SortN`
-    // would be a term of another sort, equal to none of the exponent's values.
+    // the integers at their operand's sort (`int_at_least`).
     let integer = |at: &Term, value: &str| definition.domain_value(at.sort(), value).ok();
-    let comparison = Term::application(
-        at_least.clone(),
-        Vec::new(),
-        vec![exponent.clone(), integer(exponent, "0")?],
-    );
-    // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
-    // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
-    // another name states its truth by that sort's own `true`.
-    let comparison_sort = comparison.sort();
-    let boolean = crate::term::DomainKind::Bool;
-    let natural = if definition.has_domain(&comparison_sort, boolean)
-        && !definition.reads_as(&comparison_sort, boolean)
-    {
-        Predicate::Equals(
-            comparison,
-            definition.domain_value(comparison_sort, "true").ok()?,
-        )
-    } else {
-        Predicate::Term(comparison)
-    };
+    let natural = int_at_least(definition, exponent, "0")?;
     let nonzero = match modulus {
         Some(modulus) => Some(Predicate::Not(Arc::new(Predicate::Equals(
             modulus.clone(),
@@ -2332,6 +2490,57 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
         picked,
         unstated,
     })
+}
+
+/// `operand >=Int bound` as a predicate of `definition`: the application of its total `INT.ge`
+/// of `smt-hook` `>=` over the operand's sort to the operand and the integer `bound` at that
+/// sort, required true. `None` where the definition declares no such `INT.ge`, or `bound` is no
+/// integer of the operand's sort.
+///
+/// The literal is the integer at the operand's sort, which may be any sort the definition gives
+/// the integers by its hook (`SortN` hooked `INT.Int` included): `\dv{SortInt{}}("0")` beside an
+/// operand of `SortN` would be a term of another sort, equal to none of the operand's values.
+pub(crate) fn int_at_least(
+    definition: &BackendDefinition,
+    operand: &Term,
+    bound: &str,
+) -> Option<Predicate> {
+    let at_least = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some("INT.ge")
+            && candidate.attributes.is_computed()
+            && candidate
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly)
+            && matches!(&candidate.attributes.smt,
+                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
+            && candidate.argument_sorts == [operand.sort(), operand.sort()]
+    })?;
+    let comparison = Term::application(
+        at_least.clone(),
+        Vec::new(),
+        vec![
+            operand.clone(),
+            definition.domain_value(operand.sort(), bound).ok()?,
+        ],
+    );
+    // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
+    // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
+    // another name states its truth by that sort's own `true`.
+    let comparison_sort = comparison.sort();
+    let boolean = crate::term::DomainKind::Bool;
+    Some(
+        if definition.has_domain(&comparison_sort, boolean)
+            && !definition.reads_as(&comparison_sort, boolean)
+        {
+            Predicate::Equals(
+                comparison,
+                definition.domain_value(comparison_sort, "true").ok()?,
+            )
+        } else {
+            Predicate::Term(comparison)
+        },
+    )
 }
 
 /// The definedness of `term`, a symbolic application at an open point ([`open_region`]), that
@@ -2510,7 +2719,20 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
 ///   written with `\in`, gives each element the value `v`;
 /// - conversely, an element `x` of `kseq(a, dotk)` at which the row holds is the one element of
 ///   some `kseq(inj(v), dotk)`, so by kseq's injectivity (t396 reason (4)) `a` and `inj(v)`
-///   share an element, and `a`, holding no constructor whose count is open, has at most one.
+///   share an element, and `a` has at most one.
+///
+/// `a`'s at most one value is asked of `a` itself, application by application (application is
+/// pointwise, so `f(b̄)` has at most one element where `f` has at most one at every argument and
+/// each `b` has at most one; an element variable is one element). The walk that classifies the
+/// instance asks it of every application but a constructor's
+/// (`matching::instance_one_value_owing`, [`crate::term::SymbolAttributes::has_one_value`] at
+/// most one): at a symbol written `function{}()`, a hooked one included (kore.k's
+/// `Map:lookup`, the pin's `lk`), it is kk:t244-eq-many-valued-no-functional's convention keyed
+/// on that attribute ([ruling.kore] (1), (5), settled), under every reading, so nothing is
+/// asked; at a symbol written `functional{}()` without `function{}()` it is kk:t397's
+/// `functional-axiom`, asked there (recorded in default mode, a stop in strict mode); a plain
+/// symbol no sentence bounds has no at most one value, and the instance is not used. A
+/// constructor in `a` whose count is open is asked as at any other instance (below).
 ///
 /// Both directions read the two attribute facts of `constructor{}()` at `kseq` and `dotk` that
 /// hold under every reading of t396 only where no sentence of the theory speaks of their terms:
@@ -5208,6 +5430,174 @@ mod tests {
         }
     }
 
+    /// The backend hooks' domains (`builtin::HOST_HOOK_DOMAINS`) at symbols no ceil equation
+    /// speaks of: `INT.tdiv`, `INT.shl`, the comparison `FLOAT.eq` and `FLOAT.min`, which has no
+    /// row, over the hooked sorts, with the total comparisons the conditions are read by.
+    const HOOK_DOMAIN_TEXT: &str = r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+                hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
+                hooked-symbol shlInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.shl")]
+                hooked-symbol eqFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
+                    [function{}(), hook{}("FLOAT.eq")]
+                hooked-symbol minFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
+                    [function{}(), hook{}("FLOAT.min")]
+                hooked-symbol gtInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+                hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                $EXTRA
+            endmodule []"#;
+
+    /// An equation `head(X, Y) = rhs` of a `total` head with arguments of `argument` and result of
+    /// `result`, under `requires` (`\top{R}()` for none), with no `ensures`.
+    fn sorted_equation(
+        head: &str,
+        argument: &str,
+        result: &str,
+        requires: &str,
+        rhs: &str,
+    ) -> String {
+        format!(
+            r#"symbol {head}{{}}({argument}{{}}, {argument}{{}}) : {result}{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{{argument}{{}}, R}}(X0:{argument}{{}}, X:{argument}{{}}),
+                        \and{{R}}(\in{{{argument}{{}}, R}}(Y0:{argument}{{}}, Y:{argument}{{}}), \top{{R}}()))),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(X0:{argument}{{}}, Y0:{argument}{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [label{{}}("{head}-eq")]"#
+        )
+    }
+
+    /// A backend hook's row is read by the existence walk where no ceil equation states the
+    /// domain. `X /Int Y` owes `Y =/=Int 0` (kk:t31-int-division), which `requires Y =/=Int 0`
+    /// states and `requires Y >Int 0` implies by the integer readers; with no `requires`, or under
+    /// `Y >=Int 0`, which admits 0, it stays owed, named by the division. At a literal divisor the
+    /// condition is decided: `X /Int 2` owes nothing. `X <<Int Y` owes `Y >=Int 0`
+    /// (kk:t200-int-shift-log2), shown under `requires Y >Int 0` and owed with none. The Float
+    /// comparison `X ==Float Y` owes nothing (kk:t144-float-comparisons, a Bool under both
+    /// readings), where `minFloat(X, Y)`, which differs only in its hook, one no settled entry
+    /// gives a domain, stays owed.
+    #[test]
+    fn a_backend_hooks_domain_row_is_read_by_the_existence_walk() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let zero = r#"\dv{SortInt{}}("0")"#;
+        let ne = holds(&format!("neInt{{}}(Y:SortInt{{}}, {zero})"));
+        let gt = holds(&format!("gtInt{{}}(Y:SortInt{{}}, {zero})"));
+        let ge = holds(&format!("geInt{{}}(Y:SortInt{{}}, {zero})"));
+        let top = r"\top{R}()".to_owned();
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let shift = "shlInt{}(X:SortInt{}, Y:SortInt{})";
+        let int =
+            |head: &'static str, requires: &str, rhs: &str, gives: bool, why: &'static str| {
+                (
+                    head,
+                    sorted_equation(head, "SortInt", "SortInt", requires, rhs),
+                    gives,
+                    why,
+                )
+            };
+        let cases = [
+            int("qa", &ne, quotient, true, "-"),
+            int("qb", &gt, quotient, true, "-"),
+            int(
+                "qc",
+                &top,
+                quotient,
+                false,
+                "owed divInt INT.tdiv no-requires",
+            ),
+            int(
+                "qd",
+                &ge,
+                quotient,
+                false,
+                "owed divInt INT.tdiv requires-does-not-imply",
+            ),
+            int(
+                "qe",
+                &top,
+                r#"divInt{}(X:SortInt{}, \dv{SortInt{}}("2"))"#,
+                true,
+                "-",
+            ),
+            int("sa", &gt, shift, true, "-"),
+            int("sb", &top, shift, false, "owed shlInt INT.shl no-requires"),
+            (
+                "fa",
+                sorted_equation(
+                    "fa",
+                    "SortFloat",
+                    "SortBool",
+                    &top,
+                    "eqFloat{}(X:SortFloat{}, Y:SortFloat{})",
+                ),
+                true,
+                "-",
+            ),
+            (
+                "fb",
+                sorted_equation(
+                    "fb",
+                    "SortFloat",
+                    "SortFloat",
+                    &top,
+                    "minFloat{}(X:SortFloat{}, Y:SortFloat{})",
+                ),
+                false,
+                "owed minFloat FLOAT.min no-requires",
+            ),
+        ];
+        let equations = cases
+            .iter()
+            .map(|(_, equation, _, _)| equation.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &equations);
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        for (head, _, gives, why) in cases {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            assert_eq!(definition.equation_gives_a_value(rule), gives, "{head}");
+            let reported = match definition.equation_value_not_shown(rule) {
+                None => "-".to_owned(),
+                Some(ValueNotShown::Owed(owed)) => owed
+                    .iter()
+                    .map(|owed| {
+                        let (symbol, hook) = owed.owed_by.clone().unwrap_or_default();
+                        format!(
+                            "owed {symbol} {} {}",
+                            hook.unwrap_or_default(),
+                            owed.requires.name()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                Some(other) => other.name().to_owned(),
+            };
+            assert_eq!(reported, why, "{head}");
+        }
+    }
+
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
     /// `requires` or `ensures`.
     fn set_equation(head: &str, rhs: &str) -> String {
@@ -5410,9 +5800,26 @@ mod tests {
     /// `kseq` term into a predicate and asks its count (the pair of t400's `one-value` and t397's
     /// `functional-axiom`). The failing side of the free-constructor test (t396's default asked)
     /// is not pinned yet: a variable-left equation does not load (`MalformedEquation`).
+    ///
+    /// The step from the row's exact `\equals(X, kseq(a, dotk))` to `\exists V. a = inj(V)` needs
+    /// `a`'s at most one value. At `lk`, written `function{}()`, it is
+    /// kk:t244-eq-many-valued-no-functional's convention ([ruling.kore] (1), (5)), under every
+    /// reading: kb records nothing. Contrasts that differ only in that cause: `lf`, written
+    /// `functional{}()` alone, has it (and its value) by kk:t397's `functional-axiom` alone, which
+    /// kd records; `lp`, written with neither, has none: the row gives `pj(kseq(lp(X), dotk))` no
+    /// condition (its instance is not used), so ke is owed as kb is, but not by the row.
     #[test]
     fn a_cast_on_the_k_sequence_spine_asks_no_value_count() {
-        let definition = selector_text("");
+        let pj = |head: &str| format!("pj{{}}(kseq{{}}({head}{{}}(X:SortInt{{}}), dotk{{}}()))");
+        let extra = format!(
+            "symbol lf{{}}(SortInt{{}}) : SortKItem{{}} [functional{{}}()]
+             symbol lp{{}}(SortInt{{}}) : SortKItem{{}} []
+             {}
+             {}",
+            spine_equation("kd", &pj("lf"), "SortS{}"),
+            spine_equation("ke", &pj("lp"), "SortS{}"),
+        );
+        let definition = selector_text(&extra);
         assert_eq!(spine_report(&definition, "ka"), "-");
         assert_eq!(spine_report(&definition, "kb"), "owed");
         assert_eq!(
@@ -5420,6 +5827,19 @@ mod tests {
             "answered-open-point constructor-term-value-count#one-value,\
              functional-attribute-meaning#functional-axiom"
         );
+        assert_eq!(
+            spine_report(&definition, "kd"),
+            "answered-open-point functional-attribute-meaning#functional-axiom"
+        );
+        assert_eq!(spine_report(&definition, "ke"), "owed");
+        let condition = |head: &str| {
+            let term = definition
+                .internalize_term(&parse_pattern(&pj(head)).unwrap(), &[])
+                .unwrap();
+            ceil_theory_condition(&definition, &term)
+        };
+        assert!(condition("lk").is_some());
+        assert!(condition("lp").is_none());
     }
 
     const QUOTIENT: &str = "divInt{}(X:SortInt{}, Y:SortInt{})";

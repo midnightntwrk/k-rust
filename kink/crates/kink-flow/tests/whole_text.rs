@@ -48,67 +48,72 @@ fn programs(document: &Value) -> &[Value] {
     document["programs"].as_array().unwrap()
 }
 
-/// The text with a hook sentence k-rust decides false: `decided_false` names it, the counts
-/// count it, the program row carries `definition_nomodel`, the stderr line says so, and the
-/// program is judged as it would be without the report (its run is comparable).
-#[test]
-#[ignore = "kink"]
-fn a_sentence_decided_false_is_reported_on_the_document_the_rows_and_stderr() {
-    let (document, stderr) = baselines("nomodel");
-    let answer = &document[MEMBER];
-    let decided_false = answer["decided_false"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{answer:#}"));
-    assert!(!decided_false.is_empty(), "{answer:#}");
-    assert!(
-        decided_false
-            .iter()
-            .any(|id| id.as_str().is_some_and(|id| id.contains("BOOL.or"))),
-        "{answer:#}"
-    );
-    assert!(answer["undecided"].is_array(), "{answer:#}");
-    assert_eq!(
-        document[COUNTS_MEMBER]["decided_false"],
-        decided_false.len(),
-        "{document:#}"
-    );
-    for row in programs(&document) {
-        assert_eq!(row[ROW_MEMBER], true, "{row:#}");
-        assert_eq!(row["class"], "comparable", "{row:#}");
-    }
-    assert!(
-        stderr.lines().any(|line| line.starts_with(&format!(
-            "kink-flow: the definition's whole text: {} sentences decided false (no model: \
-             every answer is vacuous)",
-            decided_false.len()
-        ))),
-        "{stderr}"
-    );
-}
+/// The kink tier's tests: each runs `run --baselines-only` on a small K flow (kink/.config/kink-tiers.toml).
+mod kink_tier {
+    use super::*;
 
-/// The contrast: no sentence decided false, so no row carries the mark and no line is printed. The answer is `"none"` only without undecided sentences, and every K text
-/// carries the prelude's ceil equation at MAP.concat (hook-never-paired), so here it is an
-/// `undecided` list; `"none"` itself is checked on the value (`whole_text`'s unit tests).
-#[test]
-#[ignore = "kink"]
-fn a_text_with_no_sentence_decided_false_marks_no_row() {
-    let (document, stderr) = baselines("model");
-    let answer = &document[MEMBER];
-    assert!(
-        *answer == "none"
-            || answer["decided_false"]
-                .as_array()
-                .is_some_and(Vec::is_empty),
-        "{answer:#}"
-    );
-    assert_eq!(document[COUNTS_MEMBER]["decided_false"], 0, "{document:#}");
-    for row in programs(&document) {
-        assert!(row.get(ROW_MEMBER).is_none(), "{row:#}");
+    /// The text with a hook sentence k-rust decides false: `decided_false` names it, the counts
+    /// count it, the program row carries `definition_nomodel`, the stderr line says so, and the
+    /// program is judged as it would be without the report (its run is comparable).
+    #[test]
+    #[ignore = "kink"]
+    fn a_sentence_decided_false_is_reported_on_the_document_the_rows_and_stderr() {
+        let (document, stderr) = baselines("nomodel");
+        let answer = &document[MEMBER];
+        let decided_false = answer["decided_false"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{answer:#}"));
+        assert!(!decided_false.is_empty(), "{answer:#}");
+        assert!(
+            decided_false
+                .iter()
+                .any(|id| id.as_str().is_some_and(|id| id.contains("BOOL.or"))),
+            "{answer:#}"
+        );
+        assert!(answer["undecided"].is_array(), "{answer:#}");
+        assert_eq!(
+            document[COUNTS_MEMBER]["decided_false"],
+            decided_false.len(),
+            "{document:#}"
+        );
+        for row in programs(&document) {
+            assert_eq!(row[ROW_MEMBER], true, "{row:#}");
+            assert_eq!(row["class"], "comparable", "{row:#}");
+        }
+        assert!(
+            stderr.lines().any(|line| line.starts_with(&format!(
+                "kink-flow: the definition's whole text: {} sentences decided false (no model: \
+             every answer is vacuous)",
+                decided_false.len()
+            ))),
+            "{stderr}"
+        );
     }
-    assert!(
-        !stderr.contains("no model: every answer is vacuous"),
-        "{stderr}"
-    );
-    // Undecided sentences alone (the prelude's) print no line.
-    assert!(!stderr.contains("the definition's whole text"), "{stderr}");
+
+    /// The contrast: no sentence decided false, so no row carries the mark and no line is printed. The answer is `"none"` only without undecided sentences, and every K text
+    /// carries the prelude's ceil equation at MAP.concat (hook-never-paired), so here it is an
+    /// `undecided` list; `"none"` itself is checked on the value (`whole_text`'s unit tests).
+    #[test]
+    #[ignore = "kink"]
+    fn a_text_with_no_sentence_decided_false_marks_no_row() {
+        let (document, stderr) = baselines("model");
+        let answer = &document[MEMBER];
+        assert!(
+            *answer == "none"
+                || answer["decided_false"]
+                    .as_array()
+                    .is_some_and(Vec::is_empty),
+            "{answer:#}"
+        );
+        assert_eq!(document[COUNTS_MEMBER]["decided_false"], 0, "{document:#}");
+        for row in programs(&document) {
+            assert!(row.get(ROW_MEMBER).is_none(), "{row:#}");
+        }
+        assert!(
+            !stderr.contains("no model: every answer is vacuous"),
+            "{stderr}"
+        );
+        // Undecided sentences alone (the prelude's) print no line.
+        assert!(!stderr.contains("the definition's whole text"), "{stderr}");
+    }
 }

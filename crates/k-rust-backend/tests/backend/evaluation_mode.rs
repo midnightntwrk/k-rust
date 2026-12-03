@@ -652,7 +652,8 @@ endmodule []"#;
 /// partial symbol stays undecided: no reading names a value of a string holding a code point
 /// above 255 (one `Bytes` no sentence names, kk:t461-bytes-string-char-map (3); moved: the
 /// cause was the pending row string-to-bytes-wide-char, now dropped). A `total` symbol is
-/// defined by its declaration. Undecided too: a
+/// defined by its declaration. `findString` gives an integer at every two strings and index
+/// (kk:t172, t184, t185, t245 (4); its row of the host hook-domain table). Undecided too: a
 /// digest declared over a `String`, which no text describes, and the BN128 sum, described on
 /// points only (`builtin::defined_on_every_argument`). Before the A1 fix round `isValidPoint` and
 /// the byte conversions had lost the `defined` flag of their former classes, and before K9 the
@@ -682,6 +683,8 @@ fn a_hook_whose_text_gives_every_argument_a_value_is_defined_on_symbolic_argumen
         "psh512raw{}(B:SortBytes{})",
         "pripraw{}(B:SortBytes{})",
         "pkec{}(pkraw{}(B:SortBytes{}))",
+        r#"find{}(S:SortString{}, \dv{SortString{}}("0x"), I:SortInt{})"#,
+        r#"find{}(pkec{}(B:SortBytes{}), \dv{SortString{}}("0x"), \dv{SortInt{}}("0"))"#,
     ];
     for source in defined {
         assert_eq!(
@@ -709,7 +712,11 @@ fn a_hook_whose_text_gives_every_argument_a_value_is_defined_on_symbolic_argumen
 /// argument, which its text states wherever `B` is defined, is no obligation left beside it.
 /// Before K9 the expansion of the `\ceil` stated `\ceil(Keccak256(B))` beside it again, the pass
 /// over that conjunction discharged it and was left with the `\ceil` alone, which is the same
-/// simplification, and the two recurred until the iteration limit.
+/// simplification, and the two recurred until the iteration limit. The parent is now a partial
+/// `String2Bytes`, which stays undecided on a symbolic string: `findString` has since a row of
+/// the host hook-domain table and is defined at these arguments
+/// (`a_hook_whose_text_gives_every_argument_a_value_is_defined_on_symbolic_arguments`), so a
+/// `findString` parent no longer tests the recurrence (moved by HOOKDOMAIN).
 #[test]
 fn a_defined_argument_ends_the_definedness_of_its_partial_parent() {
     let syntax = parse_definition(SYMBOLIC_DEFINEDNESS).expect("the fixture parses");
@@ -719,9 +726,7 @@ fn a_defined_argument_ends_the_definedness_of_its_partial_parent() {
         "pb2s{}(B:SortBytes{})",
         "pkec{}(pkraw{}(B:SortBytes{}))",
     ] {
-        let source = format!(
-            r#"find{{}}({argument}, \dv{{SortString{{}}}}("0x"), \dv{{SortInt{{}}}}("0"))"#
-        );
+        let source = format!("ps2b{{}}({argument})");
         assert_eq!(
             definedness(&definition, &source, EvaluationMode::Proof),
             Predicate::Ceil(internal_term(&definition, &source)),
@@ -752,20 +757,21 @@ fn definedness_under(
 
 /// GAP K10: the `\ceil` of a partial application whose expansion keeps a member that its further
 /// pass discharges because the `\ceil` itself, a sibling there, states the member's subject
-/// defined. `find(skec(pkec(B)), ..)` expands to itself and `\ceil(skec(pkec(B)))`
+/// defined. `ps2b(skec(pkec(B)))` expands to itself and `\ceil(skec(pkec(B)))`
 /// (`\ceil(pkec(B))` holds by its hook's text and is dropped, K9); the pass discharges
-/// `\ceil(skec(pkec(B)))` under the sibling `\ceil(find(..))`, whose expansion beside it still
+/// `\ceil(skec(pkec(B)))` under the sibling `\ceil(ps2b(..))`, whose expansion beside it still
 /// held `\ceil(pkec(B))`, and is left with the `\ceil` alone. The same with an argument the
 /// known predicates state defined (`skec(S)` under `\ceil(ps2b(skec(S)))`). Before K10 the pass
 /// simplified the `\ceil` alone again, which expanded it to the same members, and the two
 /// recurred until the iteration limit (the native stack under `kore-simplify`'s unbounded one).
+/// The parent is now a partial `String2Bytes` (`ps2b`), which stays undecided on a symbolic
+/// string, in place of `findString`, which has since a row of the host hook-domain table and is
+/// defined at defined arguments (moved by HOOKDOMAIN; the pin's point is a partial parent).
 #[test]
 fn a_member_its_parent_states_defined_ends_the_further_pass() {
     let syntax = parse_definition(SYMBOLIC_DEFINEDNESS).expect("the fixture parses");
     let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
-    let find = |argument: &str| {
-        format!(r#"find{{}}({argument}, \dv{{SortString{{}}}}("0x"), \dv{{SortInt{{}}}}("0"))"#)
-    };
+    let find = |argument: &str| format!("ps2b{{}}({argument})");
     let digest = find("skec{}(pkec{}(B:SortBytes{}))");
     assert_eq!(
         definedness_under(&definition, &digest, &[]),
