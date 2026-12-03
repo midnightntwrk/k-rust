@@ -1,0 +1,21 @@
+[]
+module C4137-INJAPART-TWO-INJECTIONS-CTOR
+  sort SortS{} []
+  sort SortT{} []
+  // two symbols declared with sortInjection{}(): inj before inj2 (kk:t841-several-sort-injections's shape)
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lbld{}() : SortT{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) []
+  // c and d denote no element in common
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), Lbld{}())) []
+  // the subsort pair S < T, written with inj2; no sentence names inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj2{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  // r: d => c at SortT{}
+  axiom{} \rewrites{SortT{}} (Lbld{}(), Lblc{}()) []
+endmodule []

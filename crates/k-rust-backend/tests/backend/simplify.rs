@@ -5828,20 +5828,32 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
             )"#,
     );
 
-    let result = simplify_predicate_with_solver(
-        &definition,
-        &Predicate::Equals(
-            condition,
-            Term::raw_domain_value(Sort::simple("SortBool"), "true"),
-        ),
-        &[],
-        SimplificationOptions::default(),
-        &NoSolver,
-    )
-    .unwrap();
+    let stated = Predicate::Equals(
+        condition,
+        Term::raw_domain_value(Sort::simple("SortBool"), "true"),
+    );
+    let simplified = || {
+        simplify_predicate_with_solver(
+            &definition,
+            &stated,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+    };
 
+    // `=/=K` is pointwise (kk:t32-keq-ite), so `=/=K` stated `true` is the disequation of its
+    // operands only where both denote one element; `sub{}()` does so only under
+    // kk:t400-ctor-functional's `one-value` (a8 2026-12-02 KEQUAL). Outside a scope nothing is
+    // read and the comparison stays as written.
+    assert_eq!(simplified(), stated, "outside a scope");
+    // A default scope takes the reading, records it, and the operands align at `SortElement`.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert_eq!(
-        result,
+        simplified(),
         Predicate::Not(Arc::new(Predicate::Equals(
             element,
             Term::injection(
@@ -5851,6 +5863,7 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
             ),
         )))
     );
+    assert_eq!(scope.readings(), [crate::support::ONE_VALUE]);
 }
 
 /// The comparisons of [`a_bool_fact_of_a_value_comparison_states_the_equality_it_decides`]:

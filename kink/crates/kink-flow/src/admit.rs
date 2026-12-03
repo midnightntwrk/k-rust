@@ -1416,6 +1416,14 @@ impl<'a> InputSession<'a> {
                 "the depth-0 run's state has no writing: {}",
                 kink_native::execution::unwritable_reason(mark)
             )),
+            // A state whose halt carries an open point is not shown to be the configuration the
+            // run reached (kink-native `AdaptedLeaf::open_point`).
+            [leaf] if leaf.open_point().is_some() => Err(format!(
+                "the depth-0 run's state is open at {}",
+                leaf.open_point()
+                    .map(kink_native::execution::open_point_cause)
+                    .unwrap_or_default()
+            )),
             [leaf] if matches!(leaf.halt, HaltClass::DepthBound | HaltClass::Stuck) => {
                 Ok(Some(leaf.branch.state.clone()))
             }

@@ -1,0 +1,28 @@
+[]
+module C4466-SINGLESB3-OWISE-TIE-APART-UNION
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) [constructor{}()]
+  // e1: f(a) = b with owise{}()
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [owise{}()]
+  // e2: f(a) = c with owise{}(): the same number, and it disagrees with e1 at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}} ()))) [owise{}()]
+  // d steps to f(a)
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lblc{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

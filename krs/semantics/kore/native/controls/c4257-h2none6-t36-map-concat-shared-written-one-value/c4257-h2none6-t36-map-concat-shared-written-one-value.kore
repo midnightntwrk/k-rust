@@ -1,0 +1,18 @@
+[]
+module C4257-H2NONE6-T36-MAP-CONCAT-SHARED-WRITTEN-ONE-VALUE
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  symbol Lblc{}(SortKItem{}) : SortS{} []
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  // concat is MAP.concat, by its hook: function, not total, as K's text declares _Map_ (domains.md:240)
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lbllookup{}(SortM{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("MAP.lookup")]
+  // concat denotes exactly one element at every two arguments (written here; K's text writes none)
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblconcat{}(K0:SortM{}, K1:SortM{}))) [functional{}()]
+  // no rewrite axiom: the start is c(((1 |-> 2) (1 |-> 3))[1])
+endmodule []

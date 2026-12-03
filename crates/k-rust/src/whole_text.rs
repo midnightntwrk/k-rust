@@ -1,0 +1,1347 @@
+//! The sentences of a text's own that could leave the text no model and that krust does not
+//! decide: a whole-text question (k-rust-a8's rule of 2026-12-02, lane NMREFUSE).
+//!
+//! A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+//! [ruling] (6)), so finals computed from a text one of whose sentences may deny it every model
+//! are supported by nothing unless that sentence is decided. A sentence is decided where krust
+//! shows it true of every model it runs in, or reads the absence of a model from it (the answer
+//! is then `nomodel`). Where neither holds, a run's finals are unsound and the answer is a
+//! refusal naming the sentence ([`UndecidedForm::ticket`]), whatever the run applies: the
+//! sentence bears on every model, not only on the steps that reach its symbols.
+//!
+//! [`undecided_sentences`] finds the sentences of three forms krust does not decide; each form
+//! is split by what krust reads, so that the forms refused ([`UndecidedForm::refuses`]) are a
+//! choice among measured ones, not a rewrite of the detector.
+//!
+//! - **A hook's own sentence** (kk:t340-hook-eq-values, kk:t237-hook-eq-owed (4),
+//!   kk:t193-hook-eq-user (3)). The evaluator computes an application of an evaluated hook by its
+//!   builtin before any equation (`builtin::evaluated`), so an executable equation at a hooked
+//!   symbol is an axiom about the builtin's values, which the run never consults. krust decides it
+//!   true only where the critical-pair check pairs it with the hook's written meaning and every
+//!   pair joins or is refuted (`confluence/hooks.rs`: truth and coverage of the meaning), so the
+//!   equation agrees with the builtin wherever the builtin gives a value. A pair not shown to join
+//!   ([`UndecidedForm::HookNotJoined`]) or a hook with no written meaning
+//!   ([`UndecidedForm::HookUnmodelled`]) leaves it undecided: false of the hook at some argument,
+//!   it states two values of one application, and the text has no model. A simplification or
+//!   ceil equation at a hooked symbol is paired by no check ([`UndecidedForm::HookNeverPaired`]).
+//! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
+//!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
+//!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
+//!   hold whatever it states, so it is decided exactly where it is one of (2)(b)'s sentences, each
+//!   true of the hook: the left and right unit sentences, associativity, and commutativity of SET
+//!   and MAP, each with its variables at the places the law names. Any other such sentence at a
+//!   concatenation ([`UndecidedForm::CollectionLaw`]) is a sentence about the hook's values krust
+//!   does not read; one at another hooked symbol is [`UndecidedForm::HookAlgebraic`]. A sentence
+//!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling, and
+//!   so is kk:t35-set-concat-overlap's idempotency sentence at any SET concatenation the laws
+//!   recognise, a cell collection's among them: the law is keyed on the hook, not on who wrote
+//!   it (k-rust-a8's ruling (2) of 2026-12-02).
+//! - **A no-junk sentence that counts** (kk:t192-sort-no-constructor (3)). `\or{D}(g1, .., gn,
+//!   \bottom{D}())` carrying `constructor{}()` states that every element of `D` is a generator's.
+//!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
+//!   generator's element; written apart from every generator, it denotes none, and the text has
+//!   no model. The narrow form names a symbol written apart from each generator
+//!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
+//!   ([`UndecidedForm::NoJunkUnlisted`]).
+//!
+//! [`read_sentences`] also decides some of the sentences found false of every model
+//! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
+//! so under every reading: the answer is then `nomodel` naming the entry, in both modes. The
+//! routes whose answer presumes a model (a run's or a search's finals, an implication's
+//! countermodel, a predicate's model, a claim's counterexample) answer "no model" by such a
+//! sentence before they refuse at one not decided (`backend::execution::TextAnswer`).
+//!
+//! - A hook's own equation whose pair with the hook's written meaning reaches two values the
+//!   backend proves different at an instance where both equations surely apply (entry
+//!   kk:t340-hook-eq-values): the text states two values of one application there
+//!   ([`hook_pair_false`]).
+//! - A collection sentence at a LIST concatenation whose two sides are two lists at a valuation of
+//!   its variables at short lists of fresh items (kk:t34-collection-values [ruling.kore] (2)(c);
+//!   entry kk:t340-hook-eq-values, its point (3)): by their lengths, or by the order of items
+//!   valued at two literals of the item sort the backend proves different ([`list_sentence_false`]).
+//!   A SET or MAP concatenation is partial (kk:t35-set-concat-overlap), and is not decided here.
+//! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
+//!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
+//!   is a generator's and no generator's ([`no_junk_false`]).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
+use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleRhs};
+use k_rust_backend::substitution::{Substitution, substitute};
+use k_rust_backend::term::{
+    Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
+};
+use k_rust_kore::kore::ast::{
+    Attributes, Definition, Module, Pattern, Sentence, Sort, Variable, VariableKind,
+};
+use k_rust_kore::kore::canonical::CollectionLaws;
+use k_rust_kore::kore::errata;
+use k_rust_kore::kore::printer::Printer;
+use k_rust_kore::kore::query::attribute_string;
+
+/// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
+/// values at some argument leaves the text no model by (settled, form no-model).
+const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
+
+/// The entry whose rulings a no-junk sentence leaves the text no model by where a symbol of its
+/// sort denotes an element apart from every generator's: a disjunction denotes the union of its
+/// operands, and every carrier is nonempty (settled, its (1)-(3)).
+const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+
+/// What a sentence krust does not decide is, by what krust reads of it (module documentation).
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum UndecidedForm {
+    /// An executable equation at an evaluated hook, one of whose pairs with the hook's written
+    /// meaning is not shown to join.
+    HookNotJoined,
+    /// [`Self::HookNotJoined`] at an equation ranked below another equation of its symbol (a
+    /// greater priority number): its sentence holds only where no equation of a smaller number
+    /// applies (kk:t12-eq-priority-owise [ruling.kore]), which the hook pairs do not read, so the
+    /// unjoined pair may show only the written form false, as at c1994.
+    HookNotJoinedRanked,
+    /// An executable equation at an evaluated hook with no written meaning in the text.
+    HookUnmodelled,
+    /// A simplification or ceil equation at a hooked symbol: paired by no check.
+    HookNeverPaired,
+    /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
+    /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
+    CollectionLaw,
+    /// `concat(A, A) = A` at a commutative concatenation (a MAP's) that is not the idempotency
+    /// sentence of a SET concatenation, which the hook decides (k-rust-a8's ruling (2) of
+    /// 2026-12-02, [`algebraic_sentences`]): false of a nilpotent hook where `A` is not empty
+    /// (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`).
+    CollectionIdempotence,
+    /// An algebraic sentence at a hooked symbol that is no collection concatenation.
+    HookAlgebraic,
+    /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
+    /// from every generator.
+    NoJunkApart,
+    /// A no-junk sentence at a sort with a symbol that is no generator and no function.
+    NoJunkUnlisted,
+}
+
+impl UndecidedForm {
+    /// Whether a run refuses where it finds a sentence of this form: the forms of the seven
+    /// controls a8's rule names (hook own sentences the check does not show true, collection
+    /// sentences of no law's form, a no-junk sentence beside a symbol written apart from its
+    /// generators). The others are found and measured, not refused (a8 decides their
+    /// application from the table).
+    #[must_use]
+    pub const fn refuses(self) -> bool {
+        match self {
+            Self::HookNotJoined
+            | Self::HookUnmodelled
+            | Self::CollectionLaw
+            | Self::NoJunkApart => true,
+            Self::HookNotJoinedRanked
+            | Self::HookNeverPaired
+            | Self::CollectionIdempotence
+            | Self::HookAlgebraic
+            | Self::NoJunkUnlisted => false,
+        }
+    }
+
+    /// The ticket a refusal for a sentence of this form names (`direct_answer::tickets`).
+    #[must_use]
+    pub const fn ticket(self) -> &'static str {
+        match self {
+            Self::HookNotJoined
+            | Self::HookNotJoinedRanked
+            | Self::HookUnmodelled
+            | Self::HookNeverPaired => crate::direct_answer::tickets::HOOK_SENTENCE,
+            Self::CollectionLaw | Self::CollectionIdempotence | Self::HookAlgebraic => {
+                crate::direct_answer::tickets::COLLECTION_SENTENCE
+            }
+            Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+        }
+    }
+
+    /// The form's name in a cause or a table.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::HookNotJoined => "hook-not-joined",
+            Self::HookNotJoinedRanked => "hook-not-joined-ranked",
+            Self::HookUnmodelled => "hook-unmodelled",
+            Self::HookNeverPaired => "hook-never-paired",
+            Self::CollectionLaw => "collection-law",
+            Self::CollectionIdempotence => "collection-idempotence",
+            Self::HookAlgebraic => "hook-algebraic",
+            Self::NoJunkApart => "nojunk-apart",
+            Self::NoJunkUnlisted => "nojunk-unlisted",
+        }
+    }
+}
+
+/// A sentence of the text's own krust does not decide: its form and what it is.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UndecidedSentence {
+    pub form: UndecidedForm,
+    pub sentence: String,
+}
+
+impl fmt::Display for UndecidedSentence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} ({})", self.sentence, self.form.name())
+    }
+}
+
+/// A sentence of the text's own that krust decides false of every model (module documentation):
+/// the form the detector finds it in, the entry whose ruling leaves the text no model by it, the
+/// sentence, and the valuation at which it is false.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FalseSentence {
+    pub form: UndecidedForm,
+    pub entry: &'static str,
+    pub sentence: String,
+    pub witness: String,
+}
+
+impl fmt::Display for FalseSentence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} ({}), false {}: no model ({})",
+            self.sentence,
+            self.form.name(),
+            self.witness,
+            self.entry
+        )
+    }
+}
+
+/// The whole-text sentences of a theory: those krust decides false of every model, and those
+/// it does not decide.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TextSentences {
+    /// The sentences decided false, in form order.
+    pub decided_false: Vec<FalseSentence>,
+    /// The sentences found and not decided false, in form order.
+    pub undecided: Vec<UndecidedSentence>,
+}
+
+impl TextSentences {
+    /// The entries the sentences decided false leave the text no model by: empty where none is.
+    #[must_use]
+    pub fn no_model_entries(&self) -> BTreeSet<&'static str> {
+        self.decided_false
+            .iter()
+            .map(|sentence| sentence.entry)
+            .collect()
+    }
+}
+
+/// Every sentence of the theory of `module` in `definition`, as `loaded` reads it, that could
+/// leave the text no model and that krust does not show true (module documentation), in form
+/// order: the detector. A sentence found here may still be one [`read_sentences`] decides false,
+/// which the routes that answer read apart (`backend::execution::TextAnswer`); this list measures
+/// the forms found.
+#[must_use]
+pub fn undecided_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<UndecidedSentence> {
+    let mut sentences = read_sentences(definition, module, loaded);
+    let mut found: Vec<UndecidedSentence> = sentences
+        .decided_false
+        .drain(..)
+        .map(|sentence| UndecidedSentence {
+            form: sentence.form,
+            sentence: sentence.sentence,
+        })
+        .collect();
+    found.append(&mut sentences.undecided);
+    sort_found(&mut found);
+    found
+}
+
+/// The sentences of the theory of `module` in `definition`, as `loaded` reads it, that could
+/// leave the text no model and that krust does not show true, split into those it decides false
+/// of every model and the others (module documentation).
+#[must_use]
+pub fn read_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> TextSentences {
+    let modules = closure(definition, module);
+    let declarations = declarations(&modules);
+    let laws = CollectionLaws::of(definition);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let mut sentences = TextSentences::default();
+    for (found, verdict) in hook_sentences(loaded, &declarations)
+        .into_iter()
+        .chain(algebraic_sentences(
+            &laws,
+            &errata_declarations,
+            loaded,
+            &modules,
+            &declarations,
+        ))
+        .chain(no_junk_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
+    {
+        match verdict {
+            Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
+                form: found.form,
+                entry,
+                sentence: found.sentence,
+                witness,
+            }),
+            None => sentences.undecided.push(found),
+        }
+    }
+    sentences
+        .decided_false
+        .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));
+    sentences.decided_false.dedup();
+    // A sentence found by several pairs (a hook equation paired with each equation of the hook's
+    // meaning) is decided false where one of them decides it.
+    let decided: BTreeSet<(UndecidedForm, &str)> = sentences
+        .decided_false
+        .iter()
+        .map(|sentence| (sentence.form, sentence.sentence.as_str()))
+        .collect();
+    sentences
+        .undecided
+        .retain(|found| !decided.contains(&(found.form, found.sentence.as_str())));
+    sort_found(&mut sentences.undecided);
+    sentences
+}
+
+fn sort_found(found: &mut Vec<UndecidedSentence>) {
+    found.sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));
+    found.dedup();
+}
+
+/// A sentence found, with the entry and the valuation by which krust decides it false of every
+/// model, where it does.
+type Found = (UndecidedSentence, Option<(&'static str, String)>);
+
+/// The modules of the theory of `module`: it and every module it imports, transitively.
+fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
+    let by_name: BTreeMap<&str, &Module> = definition
+        .modules
+        .iter()
+        .map(|module| (module.name.as_str(), module))
+        .collect();
+    let mut reached = BTreeSet::new();
+    let mut pending = vec![module];
+    let mut found = Vec::new();
+    while let Some(name) = pending.pop() {
+        let Some(&module) = by_name.get(name) else {
+            continue;
+        };
+        if !reached.insert(name) {
+            continue;
+        }
+        found.push(module);
+        pending.extend(
+            module
+                .sentences
+                .iter()
+                .filter_map(|sentence| match sentence {
+                    Sentence::Import { module, .. } => Some(module.as_str()),
+                    _ => None,
+                }),
+        );
+    }
+    found
+}
+
+/// A symbol's written declaration, as the forms read it.
+struct Declared<'a> {
+    hooked: bool,
+    parametric: bool,
+    result_sort: &'a Sort,
+    attributes: &'a Attributes,
+}
+
+fn declarations<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                hooked,
+                symbol,
+                result_sort,
+                attributes,
+                ..
+            } => Some((
+                symbol.name.as_str(),
+                Declared {
+                    hooked: *hooked
+                        || attributes.0.iter().any(|attribute| {
+                            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
+                        }),
+                    parametric: !symbol.sort_parameters.is_empty(),
+                    result_sort,
+                    attributes,
+                },
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+fn has_attribute(attributes: &Attributes, key: &str) -> bool {
+    attributes.0.iter().any(
+        |attribute| matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == key),
+    )
+}
+
+/// The hook form: executable equations at evaluated hooks that the critical-pair check, over
+/// every candidate pair, does not show to agree with the hook's written meaning, and the
+/// simplification and ceil equations at hooked symbols, which no check pairs.
+fn hook_sentences(
+    loaded: &BackendDefinition,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let mut found = Vec::new();
+    // The least priority number among the function equations of each symbol.
+    let mut least_number = BTreeMap::<&str, u64>::new();
+    for axiom in loaded.classified_axioms() {
+        if let ClassifiedAxiom::Function {
+            lhs, attributes, ..
+        } = axiom
+            && let Some(symbol) = root_symbol(lhs)
+        {
+            let least = least_number.entry(symbol).or_insert(attributes.priority);
+            *least = (*least).min(attributes.priority);
+        }
+    }
+    let claims: ValueClaims = loaded.value_claims_in_scope(CheckScope::All);
+    for pair in claims.unjoined() {
+        let symbol = match pair.first.lhs.kind() {
+            TermKind::Application { symbol, .. } => symbol.name.to_string(),
+            _ => "?".to_owned(),
+        };
+        let ranked = least_number
+            .get(symbol.as_str())
+            .is_some_and(|least| *least < pair.first.attributes.priority);
+        let form = if pair.hook.is_some() && ranked {
+            UndecidedForm::HookNotJoinedRanked
+        } else if pair.hook.is_some() {
+            UndecidedForm::HookNotJoined
+        } else if matches!(pair.reason, UnjoinedReason::UnmodelledHook(_)) {
+            UndecidedForm::HookUnmodelled
+        } else {
+            continue;
+        };
+        let hook = match &pair.reason {
+            UnjoinedReason::UnmodelledHook(hook) => hook.to_string(),
+            _ => pair
+                .hook
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default(),
+        };
+        let verdict = (form == UndecidedForm::HookNotJoined)
+            .then(|| hook_pair_false(loaded, pair))
+            .flatten()
+            .map(|witness| (HOOK_SENTENCE_ENTRY, witness));
+        found.push((
+            UndecidedSentence {
+                form,
+                sentence: format!(
+                    "the equation {} at {symbol}, hooked {hook}",
+                    pair.first.attributes.unique_id
+                ),
+            },
+            verdict,
+        ));
+    }
+    for axiom in loaded.classified_axioms() {
+        let (lhs, attributes, kind) = match axiom {
+            ClassifiedAxiom::Simplification {
+                lhs, attributes, ..
+            } => (lhs, attributes, "simplification"),
+            ClassifiedAxiom::Ceil {
+                lhs, attributes, ..
+            } => (lhs, attributes, "ceil"),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => continue,
+        };
+        let Some(symbol) = root_symbol(lhs) else {
+            continue;
+        };
+        if declarations
+            .get(symbol)
+            .is_some_and(|declared| declared.hooked)
+        {
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::HookNeverPaired,
+                    sentence: format!(
+                        "the {kind} equation {} at the hooked symbol {symbol}",
+                        attributes.unique_id
+                    ),
+                },
+                None,
+            ));
+        }
+    }
+    found
+}
+
+/// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the
+/// two values reached, where
+/// - the pair is a hook pair whose reason is [`UnjoinedReason::DifferentResults`] with
+///   conditions [`Predicate::True`]: the conjunction of both equations' `requires` and of the
+///   overlap's definedness holds at every instance of the overlap in every model, simplified with
+///   no assumption, no solver and every reading withheld;
+/// - the equation's `requires` reads no row (its `\top` would rest on the load's reading of an
+///   encoding), it has no `ensures` and no `concrete` or `symbolic` mark, and its right side is a
+///   term;
+/// - every variable of the overlap and of the two sides reached is of a sort hooked with a
+///   builtin domain, so that no added constant of the check's model `M+` and no witness equation
+///   (which reads a variable of a sort with no normal form) reaches it, and at some valuation of
+///   them at two literals of their hooks ([`hook_literals`]) the two sides are terms the
+///   backend's decider proves different values
+///   ([`Term::structurally_distinct_after_normalization`]).
+///
+/// Each join step applies an axiom: an equation of the text or of the hook's written meaning,
+/// which a symbol hooked H satisfies (kk:t405-hook-attribute A). So in every model, at that
+/// valuation, the overlap's application has both values, and a function application has at most
+/// one (kk:t340-hook-eq-values [ruling] (2), kk:t10-fn-innermost): the text has no model
+/// (kk:t340-hook-eq-values, settled, form no-model). The caller asks this only of an equation of
+/// the least priority number of its symbol, whose sentence holds wherever its premise does.
+fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<String> {
+    let rule = &pair.first;
+    if pair.hook.is_none()
+        || pair.reason != UnjoinedReason::DifferentResults
+        || pair.conditions != Some(Predicate::True)
+        || rule.computed_attributes.requires_reads.any()
+        || !rule.ensures.is_empty()
+        || rule.attributes.concreteness != Concreteness::Unconstrained
+        || !matches!(rule.rhs, RuleRhs::Term(_))
+    {
+        return None;
+    }
+    let overlap = pair.overlap.as_ref()?;
+    let (Some(left), Some(right)) = pair.reached.as_ref()? else {
+        return None;
+    };
+    // The variables of the overlap and of what was reached, each with the two literals of its
+    // sort's hook it is valued at.
+    let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
+    for variable in overlap
+        .attributes()
+        .variables
+        .union(&left.attributes().variables)
+        .union(&right.attributes().variables)
+        .iter()
+    {
+        variables.push((variable.clone(), hook_literals(loaded, &variable.sort)?));
+    }
+    if variables.len() > HOOK_VARIABLES {
+        return None;
+    }
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    (0..1_u32 << variables.len()).find_map(|bits| {
+        let valuation: Substitution = variables
+            .iter()
+            .enumerate()
+            .map(|(index, (variable, literals))| {
+                (
+                    variable.clone(),
+                    literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                )
+            })
+            .collect();
+        let (left, right) = (substitute(left, &valuation), substitute(right, &valuation));
+        left.structurally_distinct_after_normalization(&right)
+            .then(|| {
+                format!(
+                    "at {}, where it gives {} and the hook's meaning {}",
+                    print(&substitute(overlap, &valuation)),
+                    print(&left),
+                    print(&right)
+                )
+            })
+    })
+}
+
+/// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
+const HOOK_VARIABLES: usize = 6;
+
+/// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves
+/// different values ([`APART_LITERALS`]): elements of the sort by its hook (kk:t405-hook-attribute
+/// D, [ruling.kore] (3)).
+fn hook_literals(loaded: &BackendDefinition, sort: &BackendSort) -> Option<[Term; 2]> {
+    let SortNode::Application { name, .. } = sort.node() else {
+        return None;
+    };
+    let hook = loaded.sorts().get(name)?.hook.as_deref()?;
+    let [one, other] = APART_LITERALS.iter().find(|(domain, _)| *domain == hook)?.1;
+    let (Ok(first), Ok(second)) = (
+        loaded.domain_value(*sort, one),
+        loaded.domain_value(*sort, other),
+    ) else {
+        return None;
+    };
+    first
+        .structurally_distinct_after_normalization(&second)
+        .then_some([first, second])
+}
+
+/// The symbol a pattern applies at its root, under the `\and` with `\top` and the `\equals`
+/// a written left side may carry.
+fn root_symbol(pattern: &Pattern) -> Option<&str> {
+    match pattern {
+        Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+        Pattern::And { arguments, .. } => arguments.iter().find_map(root_symbol),
+        _ => None,
+    }
+}
+
+/// The collection form: the equations carrying an algebraic attribute, which the load does not
+/// read, rooted at a hooked symbol, that are none of kk:t34-collection-values [ruling.kore]
+/// (2)(b)'s sentences and that no erratum's ruling leaves out.
+fn algebraic_sentences(
+    laws: &CollectionLaws,
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !["assoc", "comm", "idem", "unit"]
+                .iter()
+                .any(|key| has_attribute(attributes, key))
+            {
+                continue;
+            }
+            let Pattern::Equals { left, right, .. } = pattern.as_ref() else {
+                continue;
+            };
+            let roots: Vec<&str> = [left.as_ref(), right.as_ref()]
+                .into_iter()
+                .filter_map(|side| match side {
+                    Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+                    _ => None,
+                })
+                .collect();
+            let hooked = roots.iter().copied().find(|root| {
+                declarations
+                    .get(root)
+                    .is_some_and(|declared| declared.hooked)
+            });
+            let Some(root) = hooked else {
+                continue;
+            };
+            if errata::matching_in(errata_declarations, sentence).is_some() {
+                continue;
+            }
+            let form = match laws.concatenation_commutes(root) {
+                Some(commutes) => {
+                    if is_collection_law(laws, root, commutes, left, right)
+                        || is_collection_law(laws, root, commutes, right, left)
+                    {
+                        continue;
+                    }
+                    // Idempotency at a SET concatenation, keyed on its hook (k-rust-a8's ruling
+                    // (2) of 2026-12-02): the sentence of kk:t35-set-concat-overlap's form is
+                    // SET's own law whoever wrote it, decided by t35's ruling at a cell Set
+                    // collection as at the library's. Under kk:t207-hook-result-sort (5)'s
+                    // reading dedup it holds; under nilpotence it is t35's erratum.
+                    if errata::set_concatenation_idempotency(errata_declarations, sentence)
+                        .is_some()
+                    {
+                        continue;
+                    }
+                    if commutes && is_idempotence(root, left, right) {
+                        UndecidedForm::CollectionIdempotence
+                    } else {
+                        UndecidedForm::CollectionLaw
+                    }
+                }
+                None => UndecidedForm::HookAlgebraic,
+            };
+            let verdict = (form == UndecidedForm::CollectionLaw
+                && laws.concatenation_commutes(root) == Some(false))
+            .then(|| list_sentence_false(laws, loaded, modules, root, left, right))
+            .flatten()
+            .map(|witness| (HOOK_SENTENCE_ENTRY, witness));
+            found.push((
+                UndecidedSentence {
+                    form,
+                    sentence: format!(
+                        "the axiom {} of the module {}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                },
+                verdict,
+            ));
+        }
+    }
+    found
+}
+
+/// A side of a LIST sentence as [`list_sentence_false`] reads it: built from the concatenation,
+/// a unit of its sort, an element symbol of its sort at an element variable, and element
+/// variables of the list sort.
+enum ListSide<'a> {
+    Unit,
+    Item(&'a str),
+    List(&'a str),
+    Concat(Box<ListSide<'a>>, Box<ListSide<'a>>),
+}
+
+impl<'a> ListSide<'a> {
+    /// `pattern` as such a side at the concatenation `concat`, with the sort of its items; `None`
+    /// where it holds anything else.
+    fn read(
+        laws: &CollectionLaws,
+        concat: &str,
+        pattern: &'a Pattern,
+        item_sort: &mut Option<&'a Sort>,
+    ) -> Option<Self> {
+        match pattern {
+            Pattern::Variable(Variable {
+                kind: VariableKind::Element,
+                name,
+                ..
+            }) => Some(Self::List(name)),
+            Pattern::Application { symbol, arguments } if symbol.sort_parameters.is_empty() => {
+                match arguments.as_slice() {
+                    [] if laws.is_unit_of(concat, &symbol.name) => Some(Self::Unit),
+                    [
+                        Pattern::Variable(Variable {
+                            kind: VariableKind::Element,
+                            name,
+                            sort,
+                        }),
+                    ] if laws.is_element_of(concat, &symbol.name) => {
+                        if item_sort.is_some_and(|known| known != sort) {
+                            return None;
+                        }
+                        *item_sort = Some(sort);
+                        Some(Self::Item(name))
+                    }
+                    [first, second] if symbol.name == concat => Some(Self::Concat(
+                        Box::new(Self::read(laws, concat, first, item_sort)?),
+                        Box::new(Self::read(laws, concat, second, item_sort)?),
+                    )),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn list_variables(&self, output: &mut BTreeSet<&'a str>) {
+        match self {
+            Self::List(name) => {
+                output.insert(name);
+            }
+            Self::Concat(first, second) => {
+                first.list_variables(output);
+                second.list_variables(output);
+            }
+            Self::Unit | Self::Item(_) => {}
+        }
+    }
+
+    /// The sequence of items the side denotes where each list variable denotes the items
+    /// `lists` gives it and each item variable the item `items` gives it.
+    fn items(
+        &self,
+        lists: &BTreeMap<&str, Vec<usize>>,
+        items: &BTreeMap<&str, usize>,
+        output: &mut Vec<usize>,
+    ) {
+        match self {
+            Self::Unit => {}
+            Self::Item(name) => output.push(items[name]),
+            Self::List(name) => output.extend(&lists[name]),
+            Self::Concat(first, second) => {
+                first.items(lists, items, output);
+                second.items(lists, items, output);
+            }
+        }
+    }
+
+    fn item_variables(&self, output: &mut BTreeSet<&'a str>) {
+        match self {
+            Self::Item(name) => {
+                output.insert(name);
+            }
+            Self::Concat(first, second) => {
+                first.item_variables(output);
+                second.item_variables(output);
+            }
+            Self::Unit | Self::List(_) => {}
+        }
+    }
+}
+
+/// The most list variables [`list_sentence_false`] values: it tries three lengths for each.
+const LIST_VARIABLES: usize = 4;
+
+/// The most fresh items [`list_sentence_false`] values at two literals, trying every valuation.
+const FRESH_ITEMS: usize = 12;
+
+/// Two literals of the domain a sort hook names, by the hook's meaning two different elements
+/// (kk:t405-hook-attribute D): the items a LIST sentence's order is read at.
+const APART_LITERALS: [(&str, [&str; 2]); 3] = [
+    ("INT.Int", ["0", "1"]),
+    ("BOOL.Bool", ["true", "false"]),
+    ("STRING.String", ["a", "b"]),
+];
+
+/// Where `left = right`, an unconditional sentence at the LIST concatenation `concat`, is false
+/// of the hook's values: a valuation at which its two sides are two lists.
+///
+/// By the hook attributes the list sort's elements are the finite sequences of items, the unit
+/// the empty one, the element the one of one item and the concatenation theirs, total
+/// (kk:t34-collection-values [ruling] (3), [ruling.kore] (2)-(3); kk:t405-hook-attribute A, D).
+/// The sentence holds at every valuation of its variables (introduction-to-matching-logic.tex:
+/// 767-768), so at each valuation of every list variable at a sequence of at most two fresh
+/// items and of every item variable at a fresh item, each side denotes the sequence the laws
+/// compute. Two sequences of different lengths are two lists whatever the items
+/// ([ruling.kore] (2)(c), P is `\bottom` where n and m differ; every carrier has an element). Two
+/// of one length are two lists where the items at some position are two elements, so the fresh
+/// items are valued at two literals of the item sort's hook that the backend proves different
+/// values ([`APART_LITERALS`]); an item sort with no such pair leaves the order unread (a
+/// permuted sentence holds where the item sort has one element). At such a valuation the
+/// sentence denotes nothing, and the text states two values of one application of the
+/// concatenation: no model (kk:t340-hook-eq-values, its point (3)).
+fn list_sentence_false(
+    laws: &CollectionLaws,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    concat: &str,
+    left: &Pattern,
+    right: &Pattern,
+) -> Option<String> {
+    let mut item_sort = None;
+    let left = ListSide::read(laws, concat, left, &mut item_sort)?;
+    let right = ListSide::read(laws, concat, right, &mut item_sort)?;
+    let mut list_variables = BTreeSet::new();
+    left.list_variables(&mut list_variables);
+    right.list_variables(&mut list_variables);
+    let mut item_variables = BTreeSet::new();
+    left.item_variables(&mut item_variables);
+    right.item_variables(&mut item_variables);
+    let list_variables: Vec<&str> = list_variables.into_iter().collect();
+    if list_variables.len() > LIST_VARIABLES
+        || list_variables
+            .iter()
+            .any(|name| item_variables.contains(name))
+    {
+        return None;
+    }
+    // The items' sort: that of the sentence's item variables, or, where it has none, the
+    // argument sort of an element symbol of the concatenation's sort.
+    let apart = match item_sort {
+        Some(sort) => apart_literals(loaded, modules, sort),
+        None => modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .find_map(|sentence| match sentence {
+                Sentence::SymbolDeclaration {
+                    symbol,
+                    argument_sorts,
+                    ..
+                } if laws.is_element_of(concat, &symbol.name) => match argument_sorts.as_slice() {
+                    [sort] => apart_literals(loaded, modules, sort),
+                    _ => None,
+                },
+                _ => None,
+            }),
+    };
+    let mut lengths = vec![0_usize; list_variables.len()];
+    let mut order_witness = None;
+    loop {
+        let mut fresh = 0;
+        let mut lists = BTreeMap::new();
+        for (name, length) in list_variables.iter().zip(&lengths) {
+            lists.insert(*name, (fresh..fresh + length).collect::<Vec<usize>>());
+            fresh += length;
+        }
+        let mut items = BTreeMap::new();
+        for name in &item_variables {
+            items.insert(*name, fresh);
+            fresh += 1;
+        }
+        let (mut left_items, mut right_items) = (Vec::new(), Vec::new());
+        left.items(&lists, &items, &mut left_items);
+        right.items(&lists, &items, &mut right_items);
+        let valuation = |value: &dyn Fn(usize) -> String| {
+            list_variables
+                .iter()
+                .map(|name| {
+                    let list: Vec<String> = lists[name].iter().map(|item| value(*item)).collect();
+                    format!("{name} = [{}]", list.join(", "))
+                })
+                .chain(
+                    items
+                        .iter()
+                        .map(|(name, item)| format!("{name} = {}", value(*item))),
+                )
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if left_items.len() != right_items.len() {
+            return Some(format!(
+                "at {}, where its sides are lists of {} and {} items",
+                valuation(&|item| format!("i{item}")),
+                left_items.len(),
+                right_items.len()
+            ));
+        }
+        if order_witness.is_none()
+            && fresh <= FRESH_ITEMS
+            && let Some(literals) = &apart
+        {
+            // The fresh items valued at the two literals, by the bits of a number: the first
+            // valuation at which an item of the left side and the one at its position on the
+            // right are different literals.
+            let differ = (0..1_u64 << fresh).find(|bits| {
+                left_items
+                    .iter()
+                    .zip(&right_items)
+                    .any(|(one, other)| (bits >> one) & 1 != (bits >> other) & 1)
+            });
+            if let Some(bits) = differ {
+                order_witness = Some(format!(
+                    "at {}, where its sides hold different items at one position",
+                    valuation(&|item| literals[usize::from((bits >> item) & 1 == 1)].to_owned())
+                ));
+            }
+        }
+        // The next valuation of the lengths, as a number in base three.
+        let Some(position) = lengths.iter().position(|length| *length < 2) else {
+            break;
+        };
+        for length in &mut lengths[..position] {
+            *length = 0;
+        }
+        lengths[position] += 1;
+    }
+    order_witness
+}
+
+/// Two literals of the item sort `sort` that the backend proves different values: of its sort
+/// declaration's hook ([`APART_LITERALS`]), each read as a domain value of the definition.
+fn apart_literals(
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    sort: &Sort,
+) -> Option<[String; 2]> {
+    let Sort::Application { name, arguments } = sort else {
+        return None;
+    };
+    if !arguments.is_empty() {
+        return None;
+    }
+    let hook = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .find_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name: declared,
+                attributes,
+                ..
+            } if declared == name => attribute_string(attributes, "hook"),
+            _ => None,
+        })?;
+    let [one, other] = APART_LITERALS.iter().find(|(domain, _)| *domain == hook)?.1;
+    let value =
+        |text: &str| loaded.domain_value(BackendSort::application(name.as_str(), vec![]), text);
+    let (Ok(first), Ok(second)) = (value(one), value(other)) else {
+        return None;
+    };
+    first
+        .structurally_distinct_after_normalization(&second)
+        .then(|| [one.to_owned(), other.to_owned()])
+}
+
+/// Whether `left = right` is `concat(A, A) = A`, in either orientation, `A` one element variable.
+fn is_idempotence(concat: &str, left: &Pattern, right: &Pattern) -> bool {
+    let one = |application: &Pattern, variable: &Pattern| {
+        let Pattern::Variable(variable) = variable else {
+            return false;
+        };
+        matches!(application, Pattern::Application { symbol, arguments }
+            if symbol.name == concat
+                && matches!(arguments.as_slice(), [Pattern::Variable(a), Pattern::Variable(b)]
+                    if a == variable && b == variable))
+    };
+    one(left, right) || one(right, left)
+}
+
+/// Whether `left = right` is one of kk:t34-collection-values [ruling.kore] (2)(b)'s sentences at
+/// the concatenation `concat`: `concat(u, A) = A`, `concat(A, u) = A` with `u` a unit of its
+/// sort, `concat(concat(A, B), C) = concat(A, concat(B, C))`, and, where it commutes,
+/// `concat(A, B) = concat(B, A)`, with `A`, `B` and `C` distinct element variables, each at
+/// the place the law names.
+fn is_collection_law(
+    laws: &CollectionLaws,
+    concat: &str,
+    commutes: bool,
+    left: &Pattern,
+    right: &Pattern,
+) -> bool {
+    let operands = |pattern: &'_ Pattern| -> Option<(Pattern, Pattern)> {
+        match pattern {
+            Pattern::Application { symbol, arguments }
+                if symbol.name == concat && symbol.sort_parameters.is_empty() =>
+            {
+                match arguments.as_slice() {
+                    [first, second] => Some((first.clone(), second.clone())),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    };
+    let variable = |pattern: &Pattern| match pattern {
+        Pattern::Variable(variable)
+            if variable.kind == k_rust_kore::kore::ast::VariableKind::Element =>
+        {
+            Some(variable.name.clone())
+        }
+        _ => None,
+    };
+    let is_unit = |pattern: &Pattern| {
+        matches!(pattern, Pattern::Application { symbol, arguments }
+            if arguments.is_empty() && symbol.sort_parameters.is_empty()
+                && laws.is_unit_of(concat, &symbol.name))
+    };
+    let Some((first, second)) = operands(left) else {
+        return false;
+    };
+    // The unit sentences: the other side is the operand that is no unit, a variable.
+    if let Some(name) = variable(right) {
+        return (is_unit(&first) && variable(&second).as_ref() == Some(&name))
+            || (is_unit(&second) && variable(&first).as_ref() == Some(&name));
+    }
+    let Some((right_first, right_second)) = operands(right) else {
+        return false;
+    };
+    // Commutativity: concat(A, B) = concat(B, A).
+    if commutes
+        && let (Some(a), Some(b), Some(b2), Some(a2)) = (
+            variable(&first),
+            variable(&second),
+            variable(&right_first),
+            variable(&right_second),
+        )
+        && a != b
+        && a == a2
+        && b == b2
+    {
+        return true;
+    }
+    // Associativity: concat(concat(A, B), C) = concat(A, concat(B, C)).
+    let (Some((a, b)), Some(c)) = (operands(&first), variable(&second)) else {
+        return false;
+    };
+    let Some((b2, c2)) = operands(&right_second) else {
+        return false;
+    };
+    let (Some(a), Some(b), Some(a2), Some(b2), Some(c2)) = (
+        variable(&a),
+        variable(&b),
+        variable(&right_first),
+        variable(&b2),
+        variable(&c2),
+    ) else {
+        return false;
+    };
+    a != b && b != c && a != c && a == a2 && b == b2 && c == c2
+}
+
+/// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
+/// each `gi` an application under existential binders, beside a symbol declared at `D` without
+/// sort parameters that is no generator, not hooked and no function or anywhere symbol.
+fn no_junk_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let axioms: Vec<&Pattern> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. } => Some(pattern.as_ref()),
+            _ => None,
+        })
+        .collect();
+    // The axioms of the theory: those no erratum's ruling leaves out of it.
+    let theory: Vec<&Pattern> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. }
+                if errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some(pattern.as_ref())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor") {
+                continue;
+            }
+            let Some((sort, generators)) = no_junk(pattern) else {
+                continue;
+            };
+            for (&name, declared) in declarations {
+                if declared.result_sort != sort
+                    || declared.parametric
+                    || declared.hooked
+                    || generators.contains(name)
+                    || has_attribute(declared.attributes, "function")
+                    || has_attribute(declared.attributes, "anywhere")
+                {
+                    continue;
+                }
+                let apart = generators.iter().all(|generator| {
+                    axioms
+                        .iter()
+                        .any(|axiom| written_apart(axiom, name, generator))
+                });
+                let verdict = (apart
+                    && errata::matching_in(errata_declarations, sentence).is_none())
+                .then(|| no_junk_false(&theory, declarations, &generators, name))
+                .flatten()
+                .map(|witness| (NO_JUNK_ENTRY, witness));
+                found.push((
+                    UndecidedSentence {
+                        form: if apart {
+                            UndecidedForm::NoJunkApart
+                        } else {
+                            UndecidedForm::NoJunkUnlisted
+                        },
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {}, beside {name}",
+                            Printer::compact().print_pattern(pattern),
+                            module.name
+                        ),
+                    },
+                    verdict,
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// Where a no-junk sentence of the generators `generators` at the sort of `symbol` leaves the
+/// text no model by `symbol`, read from the axioms of the theory `theory`:
+/// - `symbol`'s existence sentence is written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`,
+///   the `Vi` distinct element variables (not read from `functional{}()` or `total{}()`, whose
+///   one value rests on a reading, kk:t397, kk:t400);
+/// - for each generator, which has no sort parameter, an apart sentence
+///   `\not(\and(symbol(..), generator(..)))`, in either order, whose arguments are pairwise
+///   distinct element variables, so that it holds at every pair of arguments.
+///
+/// The no-junk sentence denotes the union of its operands, each existential the union over its
+/// variables' elements (kk:t192-sort-no-constructor (2), (3); kk:t745 (3)(a)), and an axiom holds
+/// only where it denotes the whole carrier: every element of the sort is a generator's at some
+/// argument. Every carrier is nonempty (t192 (1)), so `symbol` has an argument and, by its
+/// existence sentence, an element there; by the apart sentences that element is no generator's
+/// at any argument. It is one and not one: no model, under every reading, since only written
+/// sentences are read.
+fn no_junk_false(
+    theory: &[&Pattern],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    generators: &BTreeSet<&str>,
+    symbol: &str,
+) -> Option<String> {
+    if generators.iter().any(|generator| {
+        declarations
+            .get(generator)
+            .is_none_or(|declared| declared.parametric)
+    }) {
+        return None;
+    }
+    if !theory.iter().any(|axiom| written_existence(axiom, symbol)) {
+        return None;
+    }
+    generators
+        .iter()
+        .all(|generator| {
+            theory
+                .iter()
+                .any(|axiom| apart_everywhere(axiom, symbol, generator))
+        })
+        .then(|| {
+            format!(
+                "at {symbol}'s element, which its existence sentence states and which it writes \
+                 apart from every generator ({}) at every argument",
+                generators.iter().copied().collect::<Vec<_>>().join(", ")
+            )
+        })
+}
+
+/// The element variables `arguments` are, where each is one, pairwise distinct among themselves
+/// and from `seen`, which they are added to.
+fn distinct_variables<'a>(arguments: &'a [Pattern], seen: &mut BTreeSet<&'a Variable>) -> bool {
+    arguments.iter().all(|argument| {
+        matches!(argument, Pattern::Variable(variable)
+            if variable.kind == VariableKind::Element && seen.insert(variable))
+    })
+}
+
+/// Whether `axiom` is `\exists Val. \equals(Val, symbol(V1, .., Vk))`, in either orientation,
+/// `Val` and the `Vi` distinct element variables: `symbol` has exactly one element at every
+/// argument.
+fn written_existence(axiom: &Pattern, symbol: &str) -> bool {
+    let Pattern::Exists { variable, body, .. } = axiom else {
+        return false;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return false;
+    };
+    let one = |value: &Pattern, application: &Pattern| {
+        let Pattern::Variable(value) = value else {
+            return false;
+        };
+        let Pattern::Application {
+            symbol: head,
+            arguments,
+        } = application
+        else {
+            return false;
+        };
+        let mut seen = BTreeSet::from([value]);
+        value == variable.as_ref()
+            && value.kind == VariableKind::Element
+            && head.name == symbol
+            && head.sort_parameters.is_empty()
+            && distinct_variables(arguments, &mut seen)
+    };
+    one(left, right) || one(right, left)
+}
+
+/// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in
+/// either order, without sort parameters, whose arguments are pairwise distinct element
+/// variables: the two share no element at any pair of arguments.
+fn apart_everywhere(axiom: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = axiom else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let [first, second] = arguments.as_slice() else {
+        return false;
+    };
+    let (
+        Pattern::Application {
+            symbol: first,
+            arguments: first_arguments,
+        },
+        Pattern::Application {
+            symbol: second,
+            arguments: second_arguments,
+        },
+    ) = (first, second)
+    else {
+        return false;
+    };
+    let mut seen = BTreeSet::new();
+    first.sort_parameters.is_empty()
+        && second.sort_parameters.is_empty()
+        && distinct_variables(first_arguments, &mut seen)
+        && distinct_variables(second_arguments, &mut seen)
+        && ((first.name == one && second.name == other)
+            || (first.name == other && second.name == one))
+}
+
+/// The sort and the generators' symbols of a no-junk sentence: an `\or` (nested `\or`s at one
+/// sort flattened) of at least two operands, at least one `\bottom` and the others applications
+/// under existential binders, all at one sort.
+fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
+    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
+        match pattern {
+            Pattern::Or {
+                sort: own,
+                arguments,
+            } if own == sort => {
+                for argument in arguments {
+                    operands(argument, sort, output);
+                }
+            }
+            other => output.push(other),
+        }
+    }
+    let Pattern::Or { sort, .. } = pattern else {
+        return None;
+    };
+    let mut flat = Vec::new();
+    operands(pattern, sort, &mut flat);
+    if flat.len() < 2 {
+        return None;
+    }
+    let mut bottom = false;
+    let mut generators = BTreeSet::new();
+    for operand in flat {
+        let mut body = operand;
+        while let Pattern::Exists { body: inner, .. } = body {
+            body = inner;
+        }
+        match body {
+            Pattern::Bottom { sort: own } if own == sort => bottom = true,
+            Pattern::Application { symbol, .. } => {
+                generators.insert(symbol.name.as_str());
+            }
+            _ => return None,
+        }
+    }
+    (bottom && !generators.is_empty()).then_some((sort, generators))
+}
+
+/// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in
+/// either order: the two have no element in common.
+fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = axiom else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let heads: Vec<&str> = arguments
+        .iter()
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    heads.len() == 2
+        && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
+}

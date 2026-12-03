@@ -250,7 +250,7 @@ pub const ROUTE_CAPABILITIES: &[RouteCapability] = &[
         feature: "UserAlgebraicMatching",
         unavailable_on: &Route::ALL,
         reason: "no pinned backend matches modulo user-declared `assoc`, `comm`, `idem`, or `unit` axioms; use the builtin List, Set, or Map sorts, whose hooks implement them",
-        evidence: "reserved for KF-019, which KRS does not implement: on `syntax Bag ::= Bag \"&\" Bag [assoc, comm, unit(bagNil)]` Java K 7.1.337's LLVM backend matches the symbol as a free constructor (the axioms are silently weakened), kore-exec rejects function equations over it, and k-rust emits the axioms but neither matches nor refutes modulo them, so a variable-free run halts as uninstantiated (docs/compatibility.md, User productions with `assoc`, `comm`, `idem` or `unit`)",
+        evidence: "reserved for KF-019, which KRS does not implement: on `syntax Bag ::= Bag \"&\" Bag [assoc, comm, unit(bagNil)]` Java K 7.1.337's LLVM backend matches the symbol as a free constructor (the axioms are silently weakened), kore-exec rejects function equations over it, and k-rust emits the axioms but neither matches nor refutes modulo them, so a variable-free run halts on an undecided match naming the pair (docs/compatibility.md, User productions with `assoc`, `comm`, `idem` or `unit`)",
     },
     // upstream k-rust/console-write-through-execute
     RouteCapability {

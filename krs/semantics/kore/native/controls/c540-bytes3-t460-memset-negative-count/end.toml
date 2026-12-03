@@ -19,8 +19,9 @@ registry decides it, parameter memset-negative-count, default no-value (kcore/op
 which kore.k computes in every run (rule t460-memset-negative-count). So mset(..) has no value, nor
 has b2i of it or c of that, and the step at go has no successor (t03's decided default
 applied-blocks): the end is {}.
-What this control tells. Under t460's rest the run is not run to one end (t460-rest-taken answers
-KK-WAVE0-S2-MEMSET-NEG-COUNT), which differs from {}.
+What this control tells. Under t460's rest mset(..) is a residual of unknown definedness, which b2i
+reads here, and t460-rest-taken answers a ticket (KK-WAVE0-S2-BYTES-ENUM); the value kill is at
+c4303-audit11-t460-memset-negative-count-stands, where c holds the residual as it is.
 The strict end. Both points move the end (t460's rest above; under undefined-rhs-does-not-block go
 is final, {go}), so the strict end is open on kk:t03-applied-rule-blocks and
 kk:t460-memset-negative-count, and the default end {} follows from the registry's decided readings

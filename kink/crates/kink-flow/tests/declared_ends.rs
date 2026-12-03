@@ -1041,6 +1041,22 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     );
     let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
+    // A compare document names the baselines it judged against as a run document does: the
+    // specification digest and the execution digest of the same flow are a baselines-only run's
+    // (a8, 2026-12-03: each base pairs `run --baselines-only` with a compare over one cache).
+    let (run, _) = command(&dir, "run", CommandFiles::default(), &["--baselines-only"]);
+    assert!(
+        document["spec"]["execution_digest"].is_object(),
+        "{document:#}"
+    );
+    assert_eq!(
+        (
+            &document["spec"]["digest"],
+            &document["spec"]["execution_digest"]
+        ),
+        (&run["spec"]["digest"], &run["spec"]["execution_digest"]),
+        "{run:#}"
+    );
     let view = |implementation: &str, program: &str| {
         let row = compare_row(&document, implementation, program);
         json!([
@@ -1063,9 +1079,14 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     );
     assert_eq!(
         compare_row(&document, "differs", "print")["views"][0]["difference"],
+        // The definition's end is a state the run's steps wrote, so it is one configuration
+        // only under the count its path owes (k-rust INTEG9, T400-END): `one-value` by the
+        // `functional-axiom` meaning, beside the start's reading.
         json!({"format": "kink-k-cell/1", "cell": "out", "definition": "3",
                "implementation": "4",
-               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+               "readings": {"definition": ["kk:t397-functional-attribute-alone#functional-axiom",
+                                           "kk:t400-ctor-functional#one-value",
+                                           "kk:t439-kompiled-start#initializer-value"],
                             "implementation": []}}),
         "{document:#}"
     );

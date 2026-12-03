@@ -839,32 +839,40 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
     for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
 
-    // kore.k's answer on a program. native/kink.lock's [compare] rows of view `answer` are the
-    // recorded runs of kore.k (its answer by the reference leg against krust's kcompile of kore.k);
-    // a program with none has no recorded answer. By the key of the program's expected end:
-    // `unsupported` is a ticket, and so is a program FLOW.toml's [[waiver]] check = "expectation"
-    // excuses, or one whose answer verdict is `agree-incomplete` (both legs end at the declared
-    // incomplete end, a ticket); `open` with no decided default in it (a control's `defaults`, an
-    // entry's `default_end`) is undecided; `decided` needs the verdict `equal`. Whether kore.k's end
-    // meets the expectation is kink's `expectation` member of its run documents, which the lock does
-    // not keep: `decided` says the expectation is a decision and kore.k's answer is recorded.
+    // native/kink.lock's [compare] rows: the verdicts of comparing an implementation's run with
+    // kore.k's (kink-flow compare, written at a record). They are agreement between two runs, not
+    // kore.k's answer against the decision, so they feed the reference and implementation columns
+    // below and not `koreK` (a8 from kink's finding, 2026-12-02); `koreK` reads the run document
+    // N1_RUN_DOC names (answerOf, below). A legacy case's rows are in LEGACY-FLOW.toml's record,
+    // native/kink-legacy.lock, once recorded.
     type Verdict = { implementation?: string; program?: string; view?: string; verdict?: string; outcome?: string; class?: string }
-    // A legacy case's rows are in LEGACY-FLOW.toml's record, native/kink-legacy.lock, once recorded.
-    // kore.k's answer is the verdict of the implementation reference-k-kore-k alone: the lock also
-    // holds the reference legs' verdicts, read below.
-    const KORE_K_LEG = 'reference-k-kore-k'
     const lockRows: [string, Verdict][] = []
+    // The run a verdict was judged against (a8, 2026-12-03): kink-flow compare judges a leg's answer
+    // against kore.k's own run at the compare, so a verdict says nothing of another kore.k. Each
+    // source of verdicts is identified by what its record states of that run: k-rust's source
+    // revision (`k_rust_revision`), the spec's digest (`spec.digest`, which digests the definition
+    // kink-flow read: k-rust's revision, the profile, [spec] and the bytes of each specification file,
+    // kore.k among them, whatever --only selects), the build's profile, the execution's digest
+    // (`spec.execution_digest.digest`, kind kink-flow/execution/v1: the baseline runs, their budget,
+    // beside the definition; a run document and the compare over its cache state the same pair, kink,
+    // main dc71b56d5d), and kink's own build (`kink_build`): k_rust_revision digests k-rust's sources
+    // only, and neither spec digest covers kink's code, which classifies each baseline and writes each
+    // compare verdict (kink, 2026-12-03). null where the record states none: a compare document older
+    // than dc71b56d5d states no execution digest, and kink.lock's [compare] states its profile only.
+    type RunIdentity = { kRustRevision: string | null; kinkBuild: string | null; specDigest: string | null; executionDigest: string | null; profile: string | null }
+    const identityOf = (o: { k_rust_revision?: unknown; kink_build?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown }): RunIdentity => ({
+      kRustRevision: typeof o.k_rust_revision === 'string' ? o.k_rust_revision : null,
+      kinkBuild: typeof o.kink_build === 'string' ? o.kink_build : null,
+      specDigest: typeof o.spec?.digest === 'string' ? o.spec.digest : null,
+      executionDigest: typeof o.spec?.execution_digest?.digest === 'string' ? o.spec.execution_digest.digest : null,
+      profile: typeof o.profile === 'string' ? o.profile : null,
+    })
+    const lockIdentity = new Map<string, RunIdentity>()
     for (const name of ['kink.lock', 'kink-legacy.lock']) {
       if (name !== 'kink.lock' && !existsSync(join(PACKAGE, 'native', name))) continue
-      const lock = readToml<{ compare?: { verdict?: Verdict[] } }>(join(PACKAGE, 'native', name))
+      const lock = readToml<{ compare?: { verdict?: Verdict[]; profile?: string; spec?: { digest?: string } } }>(join(PACKAGE, 'native', name))
+      lockIdentity.set(name, identityOf(lock.compare ?? {}))
       for (const v of lock.compare?.verdict ?? []) lockRows.push([name, v])
-    }
-    const verdictOf = new Map<string, string>()
-    for (const [name, v] of lockRows) {
-      if (v.view !== 'answer' || typeof v.program !== 'string' || typeof v.verdict !== 'string') continue
-      if (v.implementation !== undefined && v.implementation !== KORE_K_LEG) continue
-      if (verdictOf.has(v.program) && verdictOf.get(v.program) !== v.verdict) throw new Error(`native/${name}: two answer verdicts for ${v.program}`)
-      verdictOf.set(v.program, v.verdict)
     }
 
     // The reference legs' answers on each program (README.md, "The corpus columns", reference):
@@ -911,33 +919,39 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const legOf: Record<LegName, Map<string, LegClass>> = { haskell: new Map(), llvm: new Map(), krust: new Map(), kcore: new Map() }
     const legNameOf = (impl: string | undefined): LegName | undefined =>
       (Object.keys(LEGS) as LegName[]).find(k => LEGS[k].impl === impl)
-    for (const [, v] of lockRows) {
+    // Which source gave each program's verdict on each leg: an index into legSources.
+    const legSources: (RunIdentity & { source: string })[] = []
+    const legSourceOf: Record<LegName, Map<string, number>> = { haskell: new Map(), llvm: new Map(), krust: new Map(), kcore: new Map() }
+    const lockSourceIndex = new Map([...lockIdentity].map(([name, id]) => [name, legSources.push({ source: `native/${name}`, ...id }) - 1]))
+    for (const [name, v] of lockRows) {
       const leg = legNameOf(v.implementation)
       if (leg === undefined || v.view !== LEGS[leg].view || typeof v.program !== 'string') continue
       const c = interpreted(leg, v.outcome) ? legClass(v.outcome, v.class, v.verdict) : null
-      if (c !== null) legOf[leg].set(v.program, c)
-      else legOf[leg].delete(v.program)
+      if (c !== null) { legOf[leg].set(v.program, c); legSourceOf[leg].set(v.program, lockSourceIndex.get(name)!) }
+      else { legOf[leg].delete(v.program); legSourceOf[leg].delete(v.program) }
     }
-    const legSource: Obj = { lock: Object.fromEntries((Object.keys(LEGS) as LegName[]).map(k => [k, legOf[k].size])) }
+    const legSource: Obj = { lock: Object.fromEntries((Object.keys(LEGS) as LegName[]).map(k => [k, legOf[k].size])), lockRuns: Object.fromEntries(lockIdentity) as unknown as Json }
     // N1_LEG_COMPARE: one or more compare documents, separated by ':', read in order, a later one's
     // row taking precedence over an earlier one's and over the lock's.
     const legDocuments = (process.env.N1_LEG_COMPARE ?? '').split(':').filter(x => x !== '')
     const documents: Obj[] = []
     for (const legDocument of legDocuments) {
       const text = readFileSync(legDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; rows?: { implementation?: string; program?: string; class?: string | null; answer?: { end?: string } | null; views?: { view?: string; verdict?: string }[] }[] }
+      const doc = JSON.parse(text) as { schema?: string; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown; kink_build?: unknown; rows?: { implementation?: string; program?: string; class?: string | null; answer?: { end?: string } | null; views?: { view?: string; verdict?: string }[] }[] }
       if (doc.schema !== 'kink-flow-compare') throw new Error(`N1_LEG_COMPARE: ${legDocument} is no kink-flow compare document (schema ${doc.schema})`)
+      const identity = identityOf(doc)
+      const index = legSources.push({ source: legDocument, ...identity }) - 1
       const read: Record<string, number> = {}
       for (const row of doc.rows ?? []) {
         const leg = legNameOf(row.implementation)
         if (leg === undefined || typeof row.program !== 'string') continue
         const verdict = (row.views ?? []).find(w => w.view === LEGS[leg].view)?.verdict
         const c = interpreted(leg, row.answer?.end ?? undefined) ? legClass(row.answer?.end ?? undefined, row.class ?? undefined, verdict) : null
-        if (c !== null) legOf[leg].set(row.program, c)
-        else legOf[leg].delete(row.program)
+        if (c !== null) { legOf[leg].set(row.program, c); legSourceOf[leg].set(row.program, index) }
+        else { legOf[leg].delete(row.program); legSourceOf[leg].delete(row.program) }
         read[leg] = (read[leg] ?? 0) + 1
       }
-      documents.push({ sha256: sha256(text), rows: (doc.rows ?? []).length, legs: read })
+      documents.push({ sha256: sha256(text), rows: (doc.rows ?? []).length, legs: read, ...identity })
     }
     if (documents.length > 0) legSource.documents = documents
 
@@ -986,17 +1000,42 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const EXPECTATIONS: Expectation[] = ['holds', 'does-not-hold', 'waived', 'inconclusive']
     const expectationOf = new Map<string, Expectation>()
     let runSource: Obj | null = null
+    let runIdentity: RunIdentity | null = null
     const runDocument = process.env.N1_RUN_DOC
     if (runDocument !== undefined && runDocument !== '') {
       const text = readFileSync(runDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; kink_build?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
       if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
       for (const p of doc.programs ?? []) {
         const v = p.expectation?.verdict
         if (typeof p.id === 'string' && v !== undefined && (EXPECTATIONS as string[]).includes(v)) expectationOf.set(p.id, v as Expectation)
       }
-      runSource = { sha256: sha256(text), programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
+      // The profile kink-flow was built in (the document's `profile`: z3 or no-z3), which its verdicts
+      // were measured in; documents of two profiles are not one measurement (a8, 2026-12-03). null
+      // where the document states none.
+      runSource = { sha256: sha256(text), profile: typeof doc.profile === 'string' ? doc.profile : null, programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
+      runIdentity = identityOf(doc)
+      runSource.kRustRevision = runIdentity.kRustRevision
+      runSource.specDigest = runIdentity.specDigest
+      runSource.executionDigest = runIdentity.executionDigest
+      runSource.kinkBuild = runIdentity.kinkBuild
     }
+    // A leg's verdict is off the run where the source that gave it (legSources) was not judged
+    // against the run document's kore.k run: its k-rust revision, kink build, spec digest, execution
+    // digest or profile differs from the run document's, or one of them is stated by neither or one
+    // only (a8, 2026-12-03). Its agree or differ then compares the reference with another kore.k run
+    // than the one koreK reads. No run document, no mark.
+    const sameRun = (s: RunIdentity, r: RunIdentity): boolean =>
+      s.kRustRevision !== null && s.kinkBuild !== null && s.specDigest !== null && s.executionDigest !== null && s.profile !== null
+      && s.kRustRevision === r.kRustRevision && s.kinkBuild === r.kinkBuild && s.specDigest === r.specDigest
+      && s.executionDigest === r.executionDigest && s.profile === r.profile
+    const offRunOf = (leg: LegName, program: string): boolean => {
+      if (runIdentity === null) return false
+      const i = legSourceOf[leg].get(program)
+      return i !== undefined && !sameRun(legSources[i], runIdentity)
+    }
+    for (const d of documents) d.matchesRun = runIdentity === null ? null : sameRun(d as unknown as RunIdentity, runIdentity)
+    legSource.lockRuns = Object.fromEntries([...lockIdentity].map(([name, id]) => [name, { ...id, matchesRun: runIdentity === null ? null : sameRun(id, runIdentity) }])) as unknown as Json
     // N1_RUN_REV: the commit the run document's corpus was read at. A program whose expected end
     // changed since (its kore-k.toml, or the end.toml beside it, differs between that commit and this
     // tree, or is new) is `moved`: its verdict judged an end the corpus no longer states. Which files
@@ -1019,16 +1058,30 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const movedOf = (path: string): boolean => runSource?.rev !== undefined
       && (movedFiles.has(path) || movedFiles.has(join(dirname(path), 'end.toml')))
     const waived = new Set(flows.flatMap(([, f]) => f.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
-    const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
-      p.end.key === 'unsupported' || waived.has(p.path) || verdictOf.get(p.path) === 'agree-incomplete' ? 'ticket'
-        : p.end.key === 'open' && !p.end.decided ? 'open'
-          : !verdictOf.has(p.path) ? 'no-record' : verdictOf.get(p.path) === 'equal' ? 'decided' : 'differs'
+    // kore.k's answer on a program against the decision, from the run document's expectation verdict
+    // (expectationOf). By the key of the program's expected end first: `unsupported` is a ticket, and
+    // so is a program FLOW.toml's [[waiver]] check = "expectation" excuses; `open` with no decided
+    // default in it (a control's `defaults`, an entry's `default_end`) is undecided. Then by the
+    // verdict: `holds` is `decided` (kore.k's end meets the decided end), `does-not-hold` is `differs`,
+    // `waived` is a ticket; `inconclusive` (no baseline the run could judge), a program the document
+    // does not hold, and, with N1_RUN_REV, a program whose end moved since the run (its verdict judged
+    // an end the corpus no longer states) have no record. With no run document every program but the
+    // tickets and the undecided has no record.
+    const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' => {
+      if (p.end.key === 'unsupported' || waived.has(p.path)) return 'ticket'
+      if (p.end.key === 'open' && !p.end.decided) return 'open'
+      const v = movedOf(p.path) ? undefined : expectationOf.get(p.path)
+      return v === 'holds' ? 'decided' : v === 'does-not-hold' ? 'differs' : v === 'waived' ? 'ticket' : 'no-record'
+    }
 
     // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
     // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
     // its entry before its first `#` or `/`. An entry with no [[reading]] owes no mutant; one with
-    // readings the baseline does not hold has no record.
-    const COVERED = new Set(['covered-by-default', 'covered-by-mutant', 'covered-with-recorded', 'recorded-no-mutation', 'equivalent', 'distinguishing-control'])
+    // readings the baseline does not hold has no record. Covered asks whether the reading's flip is
+    // killed (a8, 2026-12-03): a frontend id's krs test kills it where it asserts krs's outcome under
+    // the registry's decided reading (covered-by-krs-case) or where the hypotheses differ
+    // (distinguishing-control).
+    const COVERED = new Set(['covered-by-default', 'covered-by-mutant', 'covered-with-recorded', 'covered-by-krs-case', 'recorded-no-mutation', 'equivalent', 'distinguishing-control'])
     const baseline = readToml<{ reading: Record<string, { status: string }> }>(join(PACKAGE, 'native', 'READINGS-BASELINE.toml'))
     const readingsOf = new Map<string, { id: string; status: string }[]>()
     for (const [id, v] of Object.entries(baseline.reading)) {
@@ -1089,6 +1142,9 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
         reference: {
           haskell: withRef('haskell', 'finals'), llvm: withRef('llvm', 'finals'), haskellError: withRef('haskell', 'error'), llvmError: withRef('llvm', 'error'),
           legs: Object.fromEntries(REFERENCE_LEGS.map(k => [k, withLeg(k)])),
+          // the row's programs whose leg verdict was judged against another kore.k run than the run
+          // document's (offRunOf)
+          legsOffRun: Object.fromEntries(REFERENCE_LEGS.map(k => [k, cases.filter(p => legOf[k].has(p.path) && offRunOf(k, p.path)).map(p => p.path)])),
         },
         implementationChecks: {
           krust: withLeg('krust'),
@@ -1154,6 +1210,9 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       referenceLlvmError: col(d => refAny(d, 'llvm') && !refAnswer(d, 'llvm')),
       referenceLlvmLegAgree: col(d => legListed(d, 'llvm', 'agree')),
       referenceLlvmLegDiffer: col(d => legListed(d, 'llvm', 'differ')),
+      // rows with a leg verdict judged against another kore.k run than the run document's
+      referenceHaskellLegOffRun: col(d => ((((d.reference as Obj).legsOffRun as Obj).haskell) as string[]).length > 0),
+      referenceLlvmLegOffRun: col(d => ((((d.reference as Obj).legsOffRun as Obj).llvm) as string[]).length > 0),
       complete: col(d => listed(d, 'koreK', 'decided') && ['none owed', 'covered'].includes(String((d.mutants as Obj).state))
         && refAny(d, 'haskell') && refAny(d, 'llvm')),
     }

@@ -1101,7 +1101,9 @@ impl<'a, 't> KeyGroups<'a, 't> {
         // pair apart without one (`Term::apart_with`).
         let apart =
             match terms_apart_reading_free_or_pair(Some(definition.sort_graph()), left, right) {
-                Ok(_) => true,
+                // The route's free constructor ground is read as `elements_are_apart_read`
+                // reads it: a route only a reading of kk:t396 separates asks it.
+                Ok(apart) => ConstructorGround::separates(apart.constructor_ground()),
                 Err(pair) => pair.is_some_and(|pair| {
                     let read = pair.separates().is_some();
                     if read && pair == crate::term::head::ReadingPair::HooklessTexts {
@@ -1181,6 +1183,16 @@ pub(crate) fn terms_apart(sorts: Option<&SortGraph>, left: &Term, right: &Term) 
     })
 }
 
+/// Whether [`terms_apart`] separates the two terms in the work's scope, its route's free
+/// constructor ground asked where a reading of kk:t396-ctor-attribute-alone gives it
+/// ([`ConstructorGround::separates`]): a reader that keeps only the yes or no, and not the
+/// route, never takes a separation that rests on `constructor{}()` alone unread, nor one the
+/// default `constructors-unless-equated` states nothing of.
+pub(crate) fn terms_apart_read(sorts: Option<&SortGraph>, left: &Term, right: &Term) -> bool {
+    terms_apart(sorts, left, right)
+        .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
+}
+
 /// [`terms_apart`] without a reading: hookless literals decide nothing, and no point is answered
 /// (`Term::apart_reading_free`).
 pub(crate) fn terms_apart_reading_free(
@@ -1202,6 +1214,42 @@ pub(crate) fn terms_apart_reading_free_or_pair(
 ) -> Result<Apart, Option<crate::term::head::ReadingPair>> {
     left.apart_reading_free_or_pair(right, &|left, right| {
         injection_comparison(sorts, left, right)
+    })
+}
+
+/// The route of [`terms_apart`] once the caller took the reading `read` separating `pair`, the
+/// pair [`terms_apart_reading_free_or_pair`] met (`Term::apart_with_reading_taken`): its free
+/// constructor ground carries every decomposition above the pair, which a reader asks
+/// ([`ConstructorGround::separates`]) as well as the reading.
+pub(crate) fn terms_apart_reading_taken(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+    pair: crate::term::head::ReadingPair,
+    read: crate::term::head::PairRead,
+) -> Option<Apart> {
+    left.apart_with_reading_taken(
+        right,
+        &|left, right| injection_comparison(sorts, left, right),
+        pair,
+        read,
+    )
+}
+
+/// Whether `left` and `right`, which [`terms_apart_reading_free_or_pair`] met apart only by the
+/// reading of `pair`, are apart in the work's scope: the pair's reading taken
+/// ([`crate::term::head::ReadingPair::separates`]), and the route that lifts it to the terms
+/// separating at its free constructor ground ([`terms_apart_reading_taken`]). A pair below a
+/// free constructor decomposition is apart on no more than that decomposition's ground.
+pub(crate) fn reading_pair_apart_read(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+    pair: crate::term::head::ReadingPair,
+) -> bool {
+    pair.separates().is_some_and(|read| {
+        terms_apart_reading_taken(sorts, left, right, pair, read)
+            .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
     })
 }
 
@@ -1247,16 +1295,17 @@ pub(crate) fn elements_are_apart(
 /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`
 /// (`open_point::rests_on_constructors_unless_equated`: recorded in default mode, a stop in
 /// strict mode). Answering no states the disequality, which holds in every reading. A route
-/// through written no-confusion sentences, `kseq` and `dotk`, or no constructor reads nothing.
+/// the default states nothing of (`head::ConstructorGround::DefaultStatesNothing`) is not
+/// apart, after the same ask ([`ConstructorGround::separates`]). A route through written
+/// no-confusion sentences, free constructors no sentence equates, or no constructor reads
+/// nothing.
 pub(crate) fn elements_are_apart_read(
     definition: &BackendDefinition,
     left: &Term,
     right: &Term,
 ) -> bool {
-    elements_apart(definition, left, right).is_some_and(|apart| {
-        apart.constructor_ground() != Some(ConstructorGround::AttributeOnly)
-            || crate::open_point::rests_on_constructors_unless_equated()
-    })
+    elements_apart(definition, left, right)
+        .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
 }
 
 /// Which of [`elements_are_apart`]'s disjuncts separated two elements.
@@ -1327,8 +1376,9 @@ fn apart_by_matching(
 /// - at two domain values, two sorts or two argument lists of different lengths, nothing;
 /// - at a collection's contents (an element not found, unpaired items, a key twice), whose
 ///   element comparisons the failure does not report, the attribute alone wherever a free
-///   constructor's application is in the pair: over-asking, never a decision without the
-///   reading.
+///   constructor's application is in the pair, and nothing the default states where one of
+///   them carries `unit{}()` ([`ConstructorGround::of_constructors_within`]): over-asking,
+///   never a decision without the reading.
 fn match_failure_ground(
     reason: &crate::matching::FailReason,
     left: &Term,
@@ -1346,26 +1396,14 @@ fn match_failure_ground(
         | FailReason::KeyNotFound(_)
         | FailReason::DuplicateKeys(..)
         | FailReason::VariableRecursion(_)
-        | FailReason::VariableConflict(..) => (holds_free_constructor(left)
-            || holds_free_constructor(right))
-        .then_some(ConstructorGround::AttributeOnly),
+        | FailReason::VariableConflict(..) => ConstructorGround::of_constructors_within(left)
+            .max(ConstructorGround::of_constructors_within(right)),
     };
-    leaf.max(ConstructorGround::of_decompositions_within(left))
-        .max(ConstructorGround::of_decompositions_within(right))
-}
-
-/// Whether `term` holds an application of a free constructor (`HeadRole::FreeConstructor`).
-fn holds_free_constructor(term: &Term) -> bool {
-    let mut pending = vec![term];
-    while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
-            && symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
-        {
-            return true;
-        }
-        pending.extend(crate::term::immediate_children(term.kind()));
-    }
-    false
+    ConstructorGround::weakest(
+        leaf,
+        ConstructorGround::of_decompositions_within(left)
+            .max(ConstructorGround::of_decompositions_within(right)),
+    )
 }
 
 thread_local! {
@@ -3218,7 +3256,7 @@ mod tests {
         assert!(!stopping.readings().contains(&read));
         assert_eq!(
             stopping.opened(),
-            Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+            Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
         );
         drop(stopping);
 
@@ -3328,7 +3366,7 @@ mod tests {
         assert!(!stopping.readings().contains(&element));
         assert_eq!(
             stopping.opened(),
-            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into())
         );
         drop(stopping);
         assert_eq!(apply_ceil_equation(&definition, &subject), None);
@@ -4001,10 +4039,8 @@ mod tests {
                 &NoSolver,
             )
             .unwrap(),
-            Err(crate::simplify::SimplificationError::OpenPoint {
-                point: crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
-                ..
-            })
+            Err(crate::simplify::SimplificationError::OpenPoint { points, .. })
+                if points == crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT
         ));
         // The absences of `a` and `b` from `T` are `hook-carries`' at this sort: a default-mode
         // scope takes it, recording it. Work that takes no reading leaves the definedness of

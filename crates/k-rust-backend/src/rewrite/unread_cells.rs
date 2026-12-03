@@ -1316,7 +1316,11 @@ mod tests {
                 None,
             );
             assert_eq!(told_, None, "{name}");
-            assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)], "{name}");
+            assert_eq!(
+                halts(&result),
+                [(20, &HaltReason::DepthBound { open: None })],
+                "{name}"
+            );
         }
     }
 
@@ -1334,7 +1338,11 @@ mod tests {
         for path in [&LOG[..], &LOG[..2], &LOG[..1]] {
             let (result, told_) = watch(&definition, read(path), ExecutionOptions::default(), None);
             assert_eq!(told_, None, "{path:?}");
-            assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)], "{path:?}");
+            assert_eq!(
+                halts(&result),
+                [(20, &HaltReason::DepthBound { open: None })],
+                "{path:?}"
+            );
         }
         let (_, told_) = watch(
             &definition,
@@ -1349,7 +1357,10 @@ mod tests {
         };
         let (result, told_) = watch(&definition, Vec::new(), stopping.clone(), Some(None));
         assert_eq!(told_, None);
-        assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)]);
+        assert_eq!(
+            halts(&result),
+            [(20, &HaltReason::DepthBound { open: None })]
+        );
         let (result, told_) = watch(
             &definition,
             Vec::new(),
@@ -1357,7 +1368,10 @@ mod tests {
             Some(Some(read(&LOG))),
         );
         assert_eq!(told_, None);
-        assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)]);
+        assert_eq!(
+            halts(&result),
+            [(20, &HaltReason::DepthBound { open: None })]
+        );
         let (_, told_) = watch(
             &definition,
             Vec::new(),

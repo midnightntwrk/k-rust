@@ -60,23 +60,32 @@
 //      rewrites keep its symbols, sorts and meaning, so a pattern reads against one as against the
 //      other), and the request's DEF is what the evidence's `definition_sha256` names.
 //      Then a third rewrite, which takes a named hypothesis (owner, 2026-11-29, "Hand-written
-//      controls become K-shaped; Haskell takes the named hypothesis meanwhile"): the binding's
-//      markFreeConstructorsNative, which marks symbols declared neither function nor constructor
-//      as free constructors, so that the backend, which runs only K-shaped KORE, reads the text.
-//      The adapter takes that rewrite as the binding gives it. Which declarations it marks, which
-//      it leaves unmarked and why, and which texts it refuses are the binding's, documented with
-//      it (crates/k-rust-napi: src/form_rewrites.rs, README.md's markFreeConstructors, and
-//      typescript/index.ts's KoreHypothesisRewrite and KoreSymbolLeft), and this leg restates
-//      none of them. What it relies on is the binding's report: where the rewrite marked a symbol
-//      (`hypothesis` not null), the text run reads the marked symbols as free constructors, which
-//      DEF may leave unstated, so every answer given on it lists `assumes: ["free-constructors"]`
-//      (FREE_CONSTRUCTORS, the name agreed with kink; never the binding's string, which only the
-//      evidence line holds); where it marked none, the text run is DEF's own and no answer lists
-//      it. The declarations it leaves unmarked, as the binding reports them, are the evidence
-//      line's `left` and the metric form-free-constructors-left; a control the rewrite marks or
-//      leaves a symbol of is no K-shaped KORE, and KK-KSHAPE's (TICKETS.toml). A text it refuses stops step 0
-//      as above: the server is given DEF after 0a and 0b, and where it loads, the answer is
-//      adapter-refused with the binding's reason.
+//      controls become K-shaped; Haskell takes the named hypothesis meanwhile"): constructor{}()
+//      on each symbol declared neither function nor constructor whose own marks show no
+//      evaluation (markFreeConstructorsNative), so that the backend, which runs only K-shaped
+//      KORE, reads the text. That reads every such symbol as a free constructor, which the text
+//      may leave unstated: where the binding marked a symbol (`hypothesis` not null), every answer
+//      given on the text lists `assumes: ["free-constructors"]` (FREE_CONSTRUCTORS, the name
+//      agreed with kink; never the binding's string, which only the evidence line holds). Every
+//      symbol it would mark whose result sort's declaration carries `hook{}(..)` is left
+//      unmarked instead, whatever attributes it carries (mark result-sort-hook, FORMRW-3): the
+//      sort hook fixes the sort's elements (kk:t405-hook-attribute D, (6), (12)), constructor{}()
+//      would make the symbol one of the sort's generators (kk:t396-ctor-attribute-alone, the
+//      statement and (13)), and none of the attributes a free constructor is consistent with
+//      (functional, total, injective, ..) states that it generates one; such a symbol takes no
+//      hypothesis. The symbols it leaves unmarked, each with the mark that kept it
+//      (sortInjection, unit, anywhere, idem, result-sort-hook), are the evidence line's `left`
+//      and the metric form-free-constructors-left; those kept by any mark but result-sort-hook
+//      are KK-KSHAPE's controls (TICKETS.toml). A text it refuses (an unmarked symbol
+//      with an attribute it does not know, or a symbol to be marked that an axiom's \equals
+//      equates: c113-t407-not-meet-closed) stops step 0 as above: the server is given DEF after
+//      0a and 0b, and where it loads, the answer is adapter-refused with the binding's reason,
+//      which names the sentence.
+//      Which declarations the rewrite marks, which it leaves and which texts it refuses are the
+//      binding's, documented with it (crates/k-rust-napi: src/form_rewrites.rs, README.md's
+//      markFreeConstructors, and typescript/index.ts's KoreHypothesisRewrite and KoreSymbolLeft):
+//      the adapter takes the rewrite as the binding gives it, and what it relies on is the
+//      binding's report (`hypothesis`, and `left` with each symbol's mark), as above.
 //      The answer records the rewrites: a final's `metrics` counts them (formMetrics, reported by
 //      kink and compared by no view here), the reason of every other answer given after them ends
 //      with the same counts, and the evidence line (below) holds the lists in full.

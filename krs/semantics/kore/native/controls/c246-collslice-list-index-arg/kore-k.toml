@@ -29,8 +29,9 @@
 #   parts the end: kk:t03-applied-rule-blocks speaks of a rule that applies,
 #   kk:t397-functional-attribute-alone's and kk:t400-ctor-functional's other readings widen what the
 #   start denotes but not that the finals are what it denotes, and a reading of get off the list
-#   changes what the start denotes there, which the pattern holds as written. The end is strict. kore.k answers
-#   KK-WAVE0-S2-HOOK-ARG there today, under a FLOW.toml expectation waiver.
+#   changes what the start denotes there, which the pattern holds as written. The end is strict. Since lane COLLRESID
+#   kore.k holds the application at an index that is no \dv (evCollHeld, collRestBy) and gives this end;
+#   before it, KK-WAVE0-S2-HOOK-ARG under a FLOW.toml expectation waiver.
 
 [inputs]
 DEF = { "$file" = "c246-collslice-list-index-arg.kore" }

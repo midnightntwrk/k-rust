@@ -1,0 +1,12 @@
+[]
+module C4464-SINGLESB2-T836-C-FUNCTIONAL-ATTRIBUTE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // f carries functional{}() beside function{}(), and no sentence of the text states its one value
+  symbol Lblf{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  // a denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  // f(a) denotes nothing: f's one equation, with no mark
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
+endmodule []

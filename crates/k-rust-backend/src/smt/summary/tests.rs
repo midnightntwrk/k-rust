@@ -917,15 +917,16 @@ fn op_table_lemmas() -> String {
 /// The contrast of [`independent_constructor_tables_agree_where_their_rows_agree`] that differs
 /// only in the rows' attribute: where the tables' rows are simplifications, the leaves' one
 /// value is not established, and the agreement rests on it. `a`, `b` and `wrap` are written
-/// `functional{}()` with no one-value sentence, so the entry that governs their count is
-/// kk:t397-functional-attribute-alone's `functional-axiom` (`open_point::value_count_reading`).
-/// A strict run stops at its point and leaves the agreement undecided: the query naming each
-/// occurrence apart finds it contingent, which `functional-axiom` refutes, so neither answer
-/// holds in every reading. A default-mode run reads it, records it, and keeps the agreement.
+/// `functional{}()` with no one-value sentence, in kk:t400-ctor-functional's reach, so their
+/// count rests on the pair of kk:t397-functional-attribute-alone's `functional-axiom` and
+/// kk:t400's `one-value`, either sufficing (`open_point::value_count_pair`). A strict run stops
+/// at the pair's points and leaves the agreement undecided: the query naming each occurrence
+/// apart finds it contingent, which either reading refutes, so neither answer holds in every
+/// reading. A default-mode run reads both, records them, and keeps the agreement.
 #[cfg(feature = "z3")]
 #[test]
 fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
-    use crate::open_point::{FUNCTIONAL_AXIOM, OpenPoint, ReadingMode, ReadingScope};
+    use crate::open_point::{FUNCTIONAL_AXIOM, ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
     use crate::smt::{SmtSolver, Validity, Z3Solver};
     let d = definition(&op_table_lemmas());
     let solver = Z3Solver::new(&d).unwrap();
@@ -942,14 +943,23 @@ fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
     };
     let strict = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(validity(), Ok(Ok(Validity::Unknown(_)))));
+    // Moved: the strict stop is at the pair's two points together (cause: the {t397, t400} pair's
+    // stop became a set, `open_point::either_count_answer`, ruling a8 2026-12-02), where it
+    // named functional-attribute-meaning alone.
     assert_eq!(
         strict.opened(),
-        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        crate::open_point::OpenPoints::of([
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        ])
     );
     drop(strict);
     let default = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(validity(), Ok(Ok(Validity::Valid)));
-    assert_eq!(default.readings(), [FUNCTIONAL_AXIOM]);
+    // Moved: a default run records both readings of the pair, either sufficing (ruling a8
+    // 2026-12-02: the pair comes from the symbol, so it holds at every site asking the count,
+    // `open_point::value_count_pair`), where it recorded functional-axiom alone.
+    assert_eq!(default.readings(), [ONE_VALUE, FUNCTIONAL_AXIOM]);
 }
 
 #[test]

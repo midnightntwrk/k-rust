@@ -1271,6 +1271,21 @@ impl WorkBudget {
             }
         }
     }
+
+    /// The `max_polls` of a run alone (a mutant's run of a test with no baseline run,
+    /// [`run_mutant_alone`]): bounded as if its baseline had counted the floor, the corpus's
+    /// most expensive baseline, so `max(factor × floor, floor)`; `None` without a budget (a8's
+    /// ruling, 2026-12-03). The bound only stops a hung run deterministically, and a cut run is
+    /// unknown, never wrong, so a run alone takes the headroom the mutant's run of the corpus's
+    /// most expensive program takes: with the floor alone a stated case a little costlier than
+    /// that program was cut and judged unknown where it ends and decides.
+    #[must_use]
+    pub const fn alone_limit(self) -> Option<u64> {
+        match self {
+            Self::Unbounded => None,
+            Self::Calibrated { floor, .. } => self.limit(floor),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1569,10 +1584,15 @@ impl LeafCensus {
         let mut open_points = BTreeMap::new();
         for leaf in execution.leaves() {
             *leaves.entry(leaf.halt).or_insert(0) += 1;
-            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
-                &leaf.cause
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                parameter,
+                parameters,
+                ..
+            }) = &leaf.cause
             {
-                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+                let names =
+                    k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref());
+                *open_points.entry(names.join(", ")).or_insert(0) += 1;
             }
         }
         let rule_ids = execution
@@ -2587,7 +2607,8 @@ pub struct AloneRun {
 /// baseline test: `campaign.tests` are the mutant's tests, and neither the baseline's input check
 /// nor its admission reads them. Each test's start passes the input check on the mutant's
 /// definition (else [`ExecutionFailureKind::InputGate`]), then runs on the claim-free mutant
-/// under the call's run options, bounded by [`WorkBudget::limit`] of no polls (the floor), with
+/// under the call's run options, bounded by [`WorkBudget::alone_limit`] (as if its baseline had
+/// counted the floor), with
 /// no baseline record, so no observation probe; its judgement reads the mutant's definition (the
 /// exclusions of its run and start, [`no_start`]), and its ends are judged under the baseline's
 /// definition as a pair's mutant ends are ([`judge_across`]). Nothing is compared, folded or
@@ -2672,7 +2693,7 @@ pub fn run_mutant_alone(
             });
         }
     };
-    let max_polls = options.run.work.limit(0);
+    let max_polls = options.run.work.alone_limit();
     let evidence = campaign
         .tests
         .iter()
@@ -9297,9 +9318,25 @@ mod tests {
                 runtime.one_sided = OneSided::NoCrashClassifier;
 
                 // The run's result as k-rust returns it, then with a counted stack stop or with a
-                // diagnostic on its stuck leaf.
+                // diagnostic on its stuck leaf. Each leaf keeps the readings the run recorded on
+                // it, back from their ids (kink-native `reading_id`): `done(17)` is a state a
+                // rule's step wrote, so its end records the count its path owes (k-rust INTEG9,
+                // T400-END), which the judged evidence lists as the end's readings.
                 let Ok(execution) = &bounded.execution else {
                     panic!("the run returns")
+                };
+                let wire_reading = |id: &String| {
+                    use k_rust::k_rust_backend::open_point::{FRONTEND_PARAMETERS, PARAMETERS};
+                    let (_, reading) = id.rsplit_once('#').expect("a reading id");
+                    let row = PARAMETERS
+                        .iter()
+                        .chain(FRONTEND_PARAMETERS)
+                        .find(|row| row.reading_id(reading) == *id)
+                        .unwrap_or_else(|| panic!("a registry row of {id}"));
+                    k_rust::backend::ReadingOutput {
+                        parameter: row.name.to_owned(),
+                        reading: reading.to_owned(),
+                    }
                 };
                 let raw = || ExecutionResult {
                     modality: k_rust::backend::ResultModalityOutput::StateSet,
@@ -9309,7 +9346,7 @@ mod tests {
                         .map(|leaf| ExecutionLeaf {
                             state: leaf.branch.state.clone(),
                             diagnostics: Vec::new(),
-                            readings: Vec::new(),
+                            readings: leaf.readings.iter().map(wire_reading).collect(),
                             picks: Vec::new(),
                             candidates: None,
                             remainder: None,

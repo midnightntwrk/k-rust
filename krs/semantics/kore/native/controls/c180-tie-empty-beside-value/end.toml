@@ -38,9 +38,8 @@ The end. The run reaches f(a) at d's one step (kk:t02-step-successors [ruling.ko
 end is nomodel("kk:t836-written-facts-no-denotation"). t128 rules an empty right side beside an
 owise sibling it restricts, not beside a tied one, and kk:t210-eq-several-owise and
 kk:t244-eq-many-valued-no-functional rule ties of element values; t836 rules this tie.
-What kore.k reaches today is stated apart, as this program's expectation waiver in
-native/FLOW.toml: it answers the interim unsupported("KK-EQ-NO-MODEL") (TICKETS.toml; k-rust-a8's
-ruling (a), 2026-11-25), as at every no model it names by no settled id.
+kore.k reaches this end since SINGLESB (rule t836-empty-tie-no-model, section 6's emptyAt); before
+it, it answered the interim unsupported("KK-EQ-NO-MODEL") under an expectation waiver.
 What this control tells. The tie's members are taken together: under their union, which kore.k
 took before KDROWS3, f(a) would be b's element and d would step to b, the end {b}.
 '''

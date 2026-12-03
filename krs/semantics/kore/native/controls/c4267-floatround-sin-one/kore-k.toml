@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4267-floatround-sin-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4266-floatround-exp-one's, with sn declared with hook{}("FLOAT.sin") at (F) : F, function{}()
+#   and total{}(), with the functional axiom kompile writes for a symbol declared total, as K's text declares
+#   sinFloat (domains.md:1615), and the one rewrite axiom go => c(sn(1.0)). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of sn(1.0). sin 1 is irrational (kk:t725-float-exp-sin-cos-atan (4)), the value of no datum of
+#   binary64, and sinFloat's sentence names no rounding (1591). By k-rust-a8's ruling of 2026-12-02
+#   (FLOATROUND) it takes the nearest-even default, as logFloat(2.0) does (c4265; c4266's argument).
+#   The end under nearest-even: sin 1 lies in [2^-1, 2^0), data the multiples of 2^-53. sin 1 = sum over k >= 0
+#   of (-1)^k/(2k+1)!, computed exactly in integers at 600 fractional bits (the error below 2^-590):
+#   sin 1 * 2^53 = 7579296827247854.0160..., so the nearest datum is 7579296827247854 * 2^-53 =
+#   3789648413623927 * 2^-52. Its spelling (kore.k's number writer, as c505 derives): I = 3789648413623927,
+#   J = -52; I * 5^52 = 8414709848078965048756572286947630345821380615234375, 52 digits: the end is
+#   {c(0.8414709848078965048756572286947630345821380615234375p53x11)}, the pinned [default_end].
+#   The end under t725's reading unnamed (one Float none names): {c(sn(1.0))}; not the datum.
+#   The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
+#   What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule t725-nonzero-nearest-even, the
+#   host's sinFloat(1.0), the pinned [default_end] (no waiver). What this control tells: under t725-unnamed-taken and
+#   t725-total-builtin-total-taken, {c(sn(1.0))}, a value, not the datum.
+
+[inputs]
+DEF = { "$file" = "c4267-floatround-sin-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4267-FLOATROUND-SIN-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.8414709848078965048756572286947630345821380615234375p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -29,11 +29,31 @@ axiom would state f(true, true) = false against the hook's true, and the text wo
 (kk:t340-hook-eq-values); the number carries the order, and the restriction writes it out (t12, In
 this text).
 The end: go steps to c(f(true, true)), f(true, true) is the conjunction's true, and c(true) is
-final: the finals c(true). No unsettled entry bears.
+final: the finals c(true).
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() in its declaration. Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(true) (f's
+equations state f's values, not c's; the apart axiom states none): it may denote two elements v1 and
+v2, and go's step, which the rule writes into c(f(true, true)), reaches v1 alone in one model and both in
+another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no
+pattern list gives the finals in every model. The two points part the end only together, so the strict
+end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the
+open set is {t397, t400}). The count is asked at the end, where c(true) is final (C1); f's value is the
+hook's and needs none. No other unsettled entry bears.
 What this control kills. hook-eq-false-rank-blind (MUTATIONS.toml) reads each BOOL hook's sentence
 as written, its number dropped (kore.k before KDRANKBOOL): the second axiom is decided false at
 (true, true), and the run answers nomodel(kk:t340-hook-eq-values) where the text has a model.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

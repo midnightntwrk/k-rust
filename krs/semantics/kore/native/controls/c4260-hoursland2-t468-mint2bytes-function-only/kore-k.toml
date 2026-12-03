@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4260-hoursland2-t468-mint2bytes-function-only.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3941-bytes1-t473-mint2bytes-rest-defined's, with m2b declared function{}() and hook alone,
+#   without total{}(): m2b is hooked MINT.MInt2bytes at (M{SixtyFour}) : B, and no sentence and no
+#   attribute states that m2b has a value. The rewrite axioms go => c(m2b(1p64)) and c(X) => d. The run
+#   starts at go.
+#   The value of m2b(1p64). kk:t473-mint-bytes-conversion (settled) (2): at width 64 no sentence states
+#   MInt2Bytes's value and none names one; the hook adds nothing there (kk:t405-hook-attribute, B). The
+#   declaration's attributes read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge state at
+#   most one value (function{}(), kk:t244-eq-many-valued-no-functional [ruling.kore] (5)) and no lower
+#   bound: no total{}(), so kk:t465-total-with-function (k-rust-a8's existence basis (e), 2026-12-02)
+#   does not reach it, and no functional{}() or written one-value axiom. So m2b(1p64) is one Bytes or
+#   nothing, the same at every occurrence, and whether it has one is kk:t468-rand-uuid-results's point,
+#   which takes a hooked function that is not total and has no stated value (kk:t405-hook-attribute
+#   (14)), with its readings closure-none, any-member and rest.
+#   The steps, per interpretation. Where m2b(1p64) is one Bytes v, go's one successor is c(v); c(X) => d
+#   gives c(v) the successor d, final (no left side holds d): the finals are {d}. Where m2b(1p64) is none,
+#   go's right side denotes nothing (kk:t10-fn-innermost), and whether go is final is
+#   kk:t03-applied-rule-blocks's point: under applied-blocks no state is final, under
+#   undefined-rhs-does-not-block go is.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block: t468 by closure-none {} against any-member {d} (t03 applied-blocks),
+#   t03 by applied-blocks {} against undefined-rhs-does-not-block {go} (t468 closure-none). The counts of
+#   go, c and d are c3941's: kk:t400-ctor-functional's test selects them, their one-value axioms' at-most
+#   part stands under one-value only, and they carry functional{}(), which under
+#   kk:t397-functional-attribute-alone's decided functional-axiom states the bound at-least-one sets
+#   aside (k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15). Under at-least-one and t397's
+#   stated-laws-only together, a t423 (7) pair (d two elements d1, d2, c(v)'s element stepping to d1
+#   alone in one model and to both in the other, finals {d1} and {d1, d2}) parts the end (t468
+#   any-member, t03 applied-blocks); under one-value, or under functional-axiom, d is one element. So
+#   the strict end is open on kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks,
+#   kk:t400-ctor-functional and kk:t397-functional-attribute-alone (t400 and t397 by c126's test: they
+#   part it only together).
+#   The end under the registry's decided defaults, random-and-uuid-results' rest,
+#   rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
+#   functional-attribute-meaning's functional-axiom.
+#   Under rest each interpretation gives m2b(1p64) one Bytes or none; under applied-blocks the finals are
+#   {d} where it has a value and {} where it has none. So in every model the finals are what d conjoined
+#   with the predicate \ceil(m2b(1p64)) denotes, and d does not hold the application, so the condition is
+#   not absorbed (../SCHEMA.md 2.3, CONDNF): the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64")))), as at
+#   c2310-libhook-t405-foreign-defined and c3683-floatnan2-log-nan-rest.
+#   What this control tells. It is c3941's text less total{}(), the case basis (e) leaves to t468
+#   (HOURSLAND2). Reading MInt2Bytes off width 256 as the unnamed value whatever the declaration
+#   (t468-any-member-taken-mint2bytes) gives {d}, unconditioned, which is not this end; reading t465's
+#   one-value fact into function{}() alone would do the same. Reading no value
+#   (t468-closure-none-taken-declared) gives {}. c3941, with total{}() written, ends in {d}.
+
+[inputs]
+DEF = { "$file" = "c4260-hoursland2-t468-mint2bytes-function-only.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4260-HOURSLAND2-T468-MINT2BYTES-FUNCTION-ONLY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblm2b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

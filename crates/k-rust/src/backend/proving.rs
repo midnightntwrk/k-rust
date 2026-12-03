@@ -1423,8 +1423,8 @@ mod tests {
             ("rangemap-choice-which-key", "least-first"),
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
             ("float-to-int-non-finite", "unspecified"),
-            // krust's own pick at `--Float` of a NaN, the format's one NaN.
-            ("float-nan-sign-after-negation", "sign-kept"),
+            // Moved: krust's own pick `sign-kept` at float-nan-sign-after-negation (`--Float` of
+            // a NaN as the format's NaN literal's element) was one; nothing takes it now.
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");

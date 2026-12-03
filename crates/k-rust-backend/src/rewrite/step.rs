@@ -282,6 +282,7 @@ fn apply_priority_group<'r>(
     if !restriction.is_empty() && predicates_truth(&remainder) != Truth::False {
         extend_unique(&mut remainder, restriction);
     }
+    let stops = crate::open_point::stops();
     let remainder_result = if predicates_truth(&remainder) == Truth::False {
         Ok(Satisfiability::Unsat)
     } else {
@@ -295,6 +296,18 @@ fn apply_priority_group<'r>(
             solver.is_sat(&predicates, &Substitution::new())?
         }
     };
+    // A query undecided at a point its work stopped at (a8's T400-SMT (7)): whether the
+    // remainder has an instance may differ between the readings, so the group is undecided
+    // there, at `open(<parameter>)`, not by the solver.
+    if let Some(points) = super::predicates::undecided_at_point(&stops, &remainder_result) {
+        return Ok(PriorityGroupOutcome::Undecided {
+            step: UndecidedStep::Simplification(SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            }),
+            stopped_at: None,
+        });
+    }
     if !matches!(
         remainder_result,
         Ok(Satisfiability::Unsat | Satisfiability::Sat)
@@ -788,7 +801,8 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
         pattern: pattern.clone(),
         reason: IndeterminateReason::OpenPoint {
             rule_id: order.rule.clone(),
-            point: order.point,
+            points: order.point.into(),
+            at: super::OpenPointAt::Step,
         },
     })
 }
@@ -969,11 +983,11 @@ fn blocking_entry<'t>(
     Ok(None)
 }
 
-/// The entry [`blocking_entry`] returned, with the point at which deciding its emptiness
+/// The entry [`blocking_entry`] returned, with the points at which deciding its emptiness
 /// stopped, taking no reading, if it did.
 struct BlockingEntry<'t> {
     entry: &'t TrivialApplication,
-    opened: Option<crate::open_point::OpenPoint>,
+    opened: Option<crate::open_point::OpenPoints>,
 }
 
 /// What a step's tests of `rule-blocks-with-undefined-result` ([`blocking_entry`]) leave to
@@ -1200,14 +1214,22 @@ fn clashes_at_every_instance(
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
-    if let Some(point) = blocked.opened {
-        return Some(IndeterminateReason::OpenPoint { rule_id, point });
+    if let Some(points) = blocked.opened {
+        return Some(IndeterminateReason::OpenPoint {
+            rule_id,
+            points,
+            at: super::OpenPointAt::Step,
+        });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
-    Some(IndeterminateReason::OpenPoint { rule_id, point })
+    Some(IndeterminateReason::OpenPoint {
+        rule_id,
+        points: point.into(),
+        at: super::OpenPointAt::Step,
+    })
 }
 
 /// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
@@ -1342,7 +1364,8 @@ fn with_set_variable_alternative(
             .first()
             .cloned()
             .expect("a rule binding a set variable applied"),
-        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        points: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE.into(),
+        at: super::OpenPointAt::Step,
     };
     let remainder = match remainder {
         // The remainder the step has holds instances no candidate covers (where a candidate's
@@ -1508,132 +1531,38 @@ pub(super) fn rewrite_step_all(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    // The successor count is not asked here: an ordinary step's answer does not depend on it
-    // (ruling a8, which sites ask t400; [`with_successor_count`]).
+    // The successor count is not asked here: a step's answer does not depend on it (ruling a8,
+    // which sites ask t400; [`introduced_count`]).
     with_order_readings(definition, pattern, result)
 }
 
-/// `result`, a step from `pattern`, once its answer is settled, with the count of each
-/// candidate's successor asked where the candidate's right side as written applies symbols
-/// kk:t400-ctor-functional's reader's test selects (`AppliedRule::written_count`).
-///
-/// No step calls this now (ruling a8, which sites ask t400). A site asks t400 only where its
-/// answer differs between `one-value` and `at-least-one`. An ordinary step carries each element
-/// of its built successor independently, and the pattern it answers, which states where every
-/// successor lies, is the same under both readings. What follows holds only for a decision
-/// that claims each element of the built successor is reached: one that counts the states or
-/// claims a single end. No such site calls this yet, and placing it is left to a8. Until then
-/// it is kept, unused.
-///
-/// A rewrite axiom states that each element of its left side has a successor among the elements
-/// of its right side, not that every one of them is: such an application denotes exactly one
-/// element at each match under `one-value` and may denote several under `at-least-one`, so the
-/// successor built, read as every element it denotes, is the step's under `one-value` alone (a8's
-/// parting test 3(a)). A variable of the right side adds no count of its own: at each match it
-/// denotes one element of the term bound to it. Where each such application is of a symbol also
-/// written `functional{}()`, kk:t397's `functional-axiom` fixes the count as well, and is asked
-/// first (`open_point::written_successor_count_stop`).
-///
-/// Asked here, after every attempt of the step, its refusals, its stops and its blocking test,
-/// and only of a step that gives candidates (`Finished`, `Branch`): a step refused for an
-/// unsupported hook, stopped at another point, left undecided, or with no defined candidate
-/// gives no successor, so nothing rests on the count, and it records nothing and stops nowhere
-/// at it.
-///
-/// A candidate is a successor only once its normalization settles it, so each is asked after
-/// that normalization (the step's own where it did one, [`AppliedRule::normalized`], else one
-/// done here, `execute::normalize_successor_unnoted`, which the successor state then takes
-/// instead of repeating it). Where the normalization shows the successor undefined (a `total`
-/// function's equation reducing to `\bottom`, whose attribute the step trusted) the step has no
-/// successor through the candidate, and nothing is asked: the successor's own normalization
-/// reports the undefined step, as without this ask. Where it stops at an open point, runs out of
-/// a resource of its own (native stack, or a hook module's fuel, memory, time or stack), or
-/// fails, the successor is not settled either, and nothing is asked: the successor's own normalization
-/// meets that point first and stops there, the stop met here being withdrawn
-/// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
-/// the normalized term holds no application of a selected symbol but those the match bound, no
-/// count is in question: the normalization is a chain of equalities, so the successor is the
-/// normalized term, every application the right side wrote was evaluated away (a function's
-/// equation discarding it), and the elements of what is left are fixed whatever t400 reads, a
-/// bound application being one element at each match (`Term::introduced_selected_count`, which
-/// tells them by position beside the written right side, and takes every selected application
-/// as introduced where the normalization took apart what the rule wrote). Only then is the count asked, and of what the introduced
-/// applications need: kk:t397's `functional-axiom` first where each is `functional{}()`.
-///
-/// A default-mode run records the reading where the step is taken, on its paths (the reading is
-/// also put on each candidate it rests on, as its own work's readings are); a strict run with no
-/// named reading stops here, before the step, naming the candidate's rule. That the rule
-/// applies, and that each successor is an element of the built term, hold in every reading, so
-/// work no run answers with (no scope, or a withholding one) takes the step as built: the term
-/// states where every successor lies, the weaker statement, and only the claim that each of its
-/// elements is reached rests on the reading.
-#[expect(
-    dead_code,
-    reason = "kept for the state-counting site ruling a8 has yet to place"
-)]
-fn with_successor_count(
-    definition: &BackendDefinition,
-    pattern: &Pattern,
-    simplification_options: SimplificationOptions,
-    solver: &dyn SmtSolver,
-    io: Option<&ExecutionIoState>,
-    mut result: Stoppable<RewriteResult>,
-) -> Stoppable<RewriteResult> {
-    let candidates = match &mut result {
-        Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
-        Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),
-        _ => return result,
-    };
-    for applied in candidates {
-        if applied.written_count.is_none() {
-            continue;
-        }
-        let Some(count) =
-            successor_introduced_count(definition, simplification_options, solver, io, applied)?
-        else {
-            continue;
-        };
-        let (stopped, facts) = crate::path_facts::owned(|| {
-            crate::open_point::written_successor_count_stop(count)
-        });
-        if let Some(point) = stopped {
-            return Ok(RewriteResult::Indeterminate {
-                pattern: pattern.clone(),
-                reason: IndeterminateReason::OpenPoint {
-                    rule_id: applied.unique_id.clone(),
-                    point,
-                },
-            });
-        }
-        extend_distinct(
-            &mut applied.diagnostics,
-            &crate::path_facts::diagnostics(&facts),
-        );
-    }
-    result
-}
-
 /// What fixes the count of the applications of symbols kk:t400-ctor-functional's reader's test
-/// selects that `applied`'s successor, once its normalization settles it, holds and its match
-/// did not bind (`Term::introduced_selected_count`); `None` where the successor is not shown
-/// defined, or holds none ([`with_successor_count`]). An application the match bound was in
-/// the state before the step, and the right side's variable it is bound to denotes one element
-/// of it at each match. The normalization is the step's own where it did one of this successor,
-/// else one done here under the step's options and console, kept on the candidate where it
-/// shows the successor defined. A stop it meets is withdrawn, the successor meeting it again in
-/// its own normalization.
-fn successor_introduced_count(
+/// selects that `term`, a step's successor as its normalization settles it, holds and the
+/// step's match (`bound`) did not bind, read beside `written`, the rule's right side as written
+/// (`Term::introduced_selected_count`); `None` where it holds none.
+///
+/// A rewrite axiom states that each element of its left side has a successor among the
+/// elements of its right side, not that every one of them is: an application the right side
+/// writes denotes exactly one element at each match under `one-value` and may denote several
+/// under `at-least-one`. An application the match bound was in the state before the step, and
+/// the right side's variable it is bound to denotes one element of it at each match, so it adds
+/// no count of its own. The step itself owes nothing on this count: its successors lie among
+/// the elements of the built term in every reading (ruling a8, which sites ask t400). What is
+/// computed here is carried on the successor state as owed and asked only where a decision
+/// claims each element of the term is reached or counts the states: an end leaf, a search's
+/// result bound, a single successor under `StopAtBranch` or a stop rule (`execute`).
+pub(super) fn introduced_count(
     definition: &BackendDefinition,
-    simplification_options: SimplificationOptions,
-    solver: &dyn SmtSolver,
-    io: Option<&ExecutionIoState>,
-    applied: &mut AppliedRule,
-) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
+    written: &Term,
+    bound: &crate::substitution::Substitution,
+    term: &Term,
+) -> Option<crate::term::WrittenSelectedCount> {
     // The heads whose applications the normalization rewrites only by rebuilding them from
-    // their arguments: a free constructor, outside an overload family, that no function or
-    // simplification equation is indexed at, and an injection where none is indexed at
-    // injections. None where an equation is indexed at a variable or a conjunction, which may
-    // rewrite any node.
+    // their arguments: a free constructor or an unhooked plain symbol (no attribute gives it a
+    // role, so only an equation indexed at it rewrites it at its root), outside an overload
+    // family, that no function or simplification equation is indexed at, and an injection where
+    // none is indexed at injections. None where an equation is indexed at a variable or a
+    // conjunction, which may rewrite any node.
     let theories = [
         definition.function_theory(),
         definition.simplification_theory(),
@@ -1646,7 +1575,12 @@ fn successor_introduced_count(
         !anything
             && match node.kind() {
                 crate::term::TermKind::Application { symbol, .. } => {
-                    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                    let rebuilt = match symbol.attributes.head_role() {
+                        crate::term::HeadRole::FreeConstructor => true,
+                        crate::term::HeadRole::Plain => symbol.attributes.hook.is_none(),
+                        _ => false,
+                    };
+                    rebuilt
                         && symbol.attributes.overload_family.is_none()
                         && !indexed(&crate::rule::term_index(node))
                 }
@@ -1656,16 +1590,239 @@ fn successor_introduced_count(
                 _ => false,
             }
     };
-    let introduced = |applied: &AppliedRule, term: &Term| {
-        let written = applied.written_right_side.0.as_ref()?;
-        term.introduced_selected_count(written, &applied.substitution, &followed)
+    term.introduced_selected_count(written, bound, &followed)
+}
+
+/// What a state owes on kk:t400-ctor-functional's `constructor-term-value-count`: the readings
+/// that fix how many elements the selected applications its path's steps wrote, and that its
+/// term still may hold, denote ([`introduced_count`]), and the rule of the latest step that
+/// added to it. An execution's state carries it (`execute::ExecutionState::owed_count`), and so
+/// does a search's (`search::SearchWorkState::owed`).
+///
+/// A step `a => b` states that each element of `a` has a successor among the elements of `b`,
+/// which holds under `one-value` and `at-least-one` alike, so the step owes nothing on `b`'s
+/// count. What rests on it is a claim that each element of `b` is reached (an end: a final,
+/// depth-bound or terminal leaf, a search's result), or a count of states (a single successor
+/// under `StopAtBranch` or a stop rule, a search's result bound). The count is carried to such
+/// a site and asked there ([`ask_owed_count`]; ruling a8, which sites ask t400: the end, not
+/// the step).
+///
+/// It is carried by reading, not by occurrence: a later step keeps a reading only where the
+/// term it builds still holds a selected application whose count rests on it
+/// ([`carry_owed_count`]). An owed application can reach a later state only through a variable
+/// its rule's match bound, as every other node the step's successor holds is the step's own, so
+/// where none holds the reading the owed occurrence left the term (`a => b`, `b => 1` ends at
+/// `1` owing nothing). Where one does, the debt is kept though that application may be another
+/// one, the configuration's own: an over-ask, conservative, since the reading is then asked of
+/// an end that may not rest on it.
+#[derive(Clone, Debug)]
+pub(crate) struct OwedCount {
+    count: crate::term::WrittenSelectedCount,
+    rule_id: String,
+}
+
+impl OwedCount {
+    /// The readings the count asks: all that an ask of it reads ([`owed_count_answered`]), and
+    /// all that a later step's carry reads of it beside the term ([`carry_owed_count`]), the
+    /// rule it names being only the cause a strict stop reports.
+    pub(crate) fn asked(&self) -> crate::term::WrittenSelectedCount {
+        self.count
+    }
+
+    /// A count asking `count`'s readings, as a step by a rule named `owing` would leave it.
+    #[cfg(test)]
+    pub(crate) fn owing(count: crate::term::WrittenSelectedCount) -> Self {
+        Self {
+            count,
+            rule_id: "owing".to_owned(),
+        }
+    }
+}
+
+/// What a step adds to the count its successor owes ([`written_successor`]): its rule's right
+/// side as written with its match, where the right side writes an application of a selected
+/// symbol, and the count of the constructors in the bindings the right side writes more than
+/// once (`AppliedRule::repeated_count`).
+#[derive(Clone, Debug)]
+pub(crate) struct WrittenSuccessor {
+    written: Option<(Term, Arc<Substitution>)>,
+    repeated: Option<crate::term::WrittenSelectedCount>,
+}
+
+impl WrittenSuccessor {
+    /// What the step adds to the count of `term`, its successor as its normalization settles
+    /// it: the selected applications it introduced ([`introduced_count`]) and the repeated
+    /// bindings' count.
+    fn added(
+        &self,
+        definition: &BackendDefinition,
+        term: &Term,
+    ) -> Option<crate::term::WrittenSelectedCount> {
+        let introduced = self
+            .written
+            .as_ref()
+            .and_then(|(written, bound)| introduced_count(definition, written, bound, term));
+        crate::term::WrittenSelectedCount::joined(introduced, self.repeated)
+    }
+}
+
+/// What `applied`'s step adds to the count its successor owes, read beside the successor's
+/// normalized term ([`carry_owed_count`]): its rule's right side as written with its match,
+/// where it writes an application of a selected symbol (`AppliedRule::written_count`), and the
+/// count of the bindings it writes more than once (`AppliedRule::repeated_count`). `None` where
+/// it adds nothing.
+pub(crate) fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
+    let written = applied
+        .written_count
+        .and(applied.written_right_side.0.clone())
+        .map(|written| (written, applied.substitution.clone()));
+    (written.is_some() || applied.repeated_count.is_some()).then_some(WrittenSuccessor {
+        written,
+        repeated: applied.repeated_count,
+    })
+}
+
+/// The count `pattern` owes ([`OwedCount`]), `pattern` being the successor of a step by
+/// `rule_id` once its normalization shows it defined, `owed` what the state before the step
+/// owed, and `written` what the step adds ([`written_successor`]). The step adds the count of
+/// the selected applications it introduced ([`introduced_count`]) and of the constructors in
+/// the bindings its right side writes more than once; a reading owed before the step is kept
+/// only where the successor's term or constraints still hold a selected application whose count
+/// rests on it, an owed one being able to reach the successor only through a variable the match
+/// bound.
+pub(crate) fn carry_owed_count(
+    definition: &BackendDefinition,
+    owed: Option<OwedCount>,
+    pattern: &Pattern,
+    written: Option<&WrittenSuccessor>,
+    rule_id: &str,
+) -> Option<OwedCount> {
+    let fresh = written.and_then(|written| written.added(definition, &pattern.term));
+    let kept = owed.and_then(|owed| {
+        let added = fresh.unwrap_or_default();
+        let beyond = owed.count.without(added);
+        if beyond == crate::term::WrittenSelectedCount::default() {
+            return Some(owed);
+        }
+        let mut held = pattern.term.written_selected_count();
+        for predicate in &pattern.constraints {
+            predicate.visit_terms(&mut |term| {
+                held =
+                    crate::term::WrittenSelectedCount::joined(held, term.written_selected_count());
+            });
+        }
+        let held = held.unwrap_or_default();
+        let count = owed.count.and(held);
+        (count != crate::term::WrittenSelectedCount::default()).then_some(OwedCount {
+            count,
+            rule_id: owed.rule_id,
+        })
+    });
+    match (fresh, kept) {
+        (Some(fresh), kept) => Some(OwedCount {
+            count: crate::term::WrittenSelectedCount::joined(
+                Some(fresh),
+                kept.map(|kept| kept.count),
+            )
+            .unwrap_or(fresh),
+            rule_id: rule_id.to_owned(),
+        }),
+        (None, kept) => kept,
+    }
+}
+
+/// Ask `owed` where a claim rests on it ([`OwedCount`]: an end, a search's result, a count of
+/// states), with the path facts the asking noted (`open_point::written_successor_count_stop`):
+/// a default-mode run records the readings, which the caller puts on what it reports; a strict
+/// run with no named reading stops there, the reason returned naming the latest rule that added
+/// to the count; work no run answers with takes the claim as it is.
+pub(crate) fn ask_owed_count(
+    owed: &OwedCount,
+) -> (Option<IndeterminateReason>, Vec<BackendDiagnostic>) {
+    let (stopped, facts) =
+        crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
+    (
+        // Every caller asks where a claim about a reached state rests on the count (an end: a
+        // search's result, bound entry and witness; `execute`'s `end_halt` asks through
+        // [`ask_owed_count_at_end`], for a probe's mark too), so the stop stands at an end.
+        stopped.map(|points| IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id.clone(),
+            points,
+            at: super::OpenPointAt::End,
+        }),
+        crate::path_facts::diagnostics(&facts),
+    )
+}
+
+/// [`ask_owed_count`] at an execution's end leaf, whose own claim alone rests on the count: the
+/// readings are given to the caller for that leaf and reach no collection and no run record
+/// (`path_facts::aside`). The count decides no successor set and no path (a step `a => b` holds
+/// in every reading, and a merge of equal states rests on no count, `b ∨ b = b`), so no other
+/// leaf rests on it: neither one of the same step's that a collection around the end would give
+/// it, nor one that the run's end gives every fact the run noted (a state-set leaf another may
+/// absorb, a leaf of a run bounded by its work), such as the undecided undefined part of a split
+/// that stays at the start and claims no end.
+pub(crate) fn ask_owed_count_at_end(
+    owed: &OwedCount,
+) -> (Option<IndeterminateReason>, Vec<BackendDiagnostic>) {
+    let mark = crate::path_facts::marker();
+    let stopped =
+        crate::path_facts::aside(|| crate::open_point::written_successor_count_stop(owed.count));
+    (
+        // The stop stands at the end leaf, as every [`ask_owed_count`] stop does.
+        stopped.map(|points| IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id.clone(),
+            points,
+            at: super::OpenPointAt::End,
+        }),
+        crate::path_facts::diagnostics(&crate::path_facts::since(mark)),
+    )
+}
+
+/// [`ask_owed_count`] where a count of states rests on `owed`, the count a matched state's path
+/// owes (`state_match`): a reach or a refutation counts the state as one reached state, which
+/// rests on how many elements the selected applications its path's steps wrote denote. It is
+/// asked in the enclosing scope, the state's match's own, apart from the run
+/// (`open_point::read_apart`): a default-mode reading is the match's, listed with the state it
+/// counts, as an end's is the end's alone ([`ask_owed_count_at_end`]); a strict scope, which
+/// withholds where a run's would stop, takes none. Whether the count was read.
+pub(crate) fn owed_count_answered(owed: &OwedCount) -> bool {
+    crate::open_point::written_successor_count_read(owed.count)
+}
+
+/// What `applied`'s step adds to its successor's count once its normalization settles it
+/// ([`written_successor`]: [`introduced_count`] and the repeated bindings' count), where a
+/// decision about the step itself rests on the count: that the candidate is its state's one
+/// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where
+/// the successor is not shown defined, or the step adds nothing.
+///
+/// The normalization is the step's own where it did one of this successor, else one done here
+/// under the step's options and console, kept on the candidate where it shows the successor
+/// defined, so the successor takes it instead of repeating it. Where it shows the successor
+/// undefined, stops at an open point, runs out of a resource of its own (native stack, or a
+/// hook module's fuel, memory, time or stack), or fails, the successor is not settled, and
+/// nothing is counted: the successor's own normalization meets that point first and reports
+/// it, every stop met here being withdrawn (`open_point::withdraw_stops`) as the successor's to
+/// report, and the stops of this kind the run counts withdrawn from its count
+/// (`StackStopCount::withdraw`), each being counted once, at the successor. A stop of the run (a
+/// cancellation, a spent poll budget) and the step's deadline bound the run's work, not this
+/// normalization's: they are the step's, and go up as every stop of its work does.
+pub(super) fn successor_introduced_count(
+    definition: &BackendDefinition,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+    applied: &mut AppliedRule,
+) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
+    let Some(written) = written_successor(applied) else {
+        return Ok(None);
     };
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
     {
         return Ok(normalization
             .term()
-            .and_then(|term| introduced(applied, term)));
+            .and_then(|term| written.added(definition, term)));
     }
     let mark = crate::open_point::stops();
     let stack_stops = crate::stop::StackStopCount::start();
@@ -1683,23 +1840,6 @@ fn successor_introduced_count(
             )
         },
     );
-    // Kept only where it shows the successor defined. Otherwise the successor normalizes itself
-    // and meets again whatever this one stopped at, a stop returned or one its simplification
-    // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
-    // withdrawn: it is the successor's to report, and the step's callers see none of it.
-    // A stop at a resource limit of this normalization is no open point and asks nothing
-    // either: the lack of native stack, and a hook module's exhaustion of a resource it meters
-    // (`HookExhausted`, whatever the resource) while it evaluates an application the successor
-    // holds. Such a limit bounds the work of normalizing the successor, not the step: the step
-    // is taken without the count, and the successor's own normalization meets the same work at
-    // the next depth and stops there, as it does where no count is asked. The stops of this
-    // kind the run counts (a stack stop, a hook's exhaustion of its `Time` or `Stack`) met here,
-    // and those of a normalization set aside, are withdrawn from the run's count
-    // (`StackStopCount::withdraw`), each being counted once, at the successor; a kept
-    // normalization's are the successor's own and stay counted.
-    // A stop of the run (a cancellation, a spent poll budget) and the step's deadline bound the
-    // run's work, not this normalization's, and are no answer of the successor's: they are the
-    // step's, and go up as every stop of its work does.
     let checked = match checked {
         Err(stop)
             if matches!(
@@ -1730,7 +1870,7 @@ fn successor_introduced_count(
     drop(stack_stops);
     let count = normalization
         .term()
-        .and_then(|term| introduced(applied, term));
+        .and_then(|term| written.added(definition, term));
     applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
     Ok(count)
 }
@@ -2491,8 +2631,8 @@ pub(super) fn rewrite_step_any(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    // The successor count is not asked here: an ordinary step's answer does not depend on it
-    // (ruling a8, which sites ask t400; [`with_successor_count`]).
+    // The successor count is not asked here: a step's answer does not depend on it (ruling a8,
+    // which sites ask t400; [`introduced_count`]).
     with_order_readings(definition, pattern, result)
 }
 
@@ -2795,7 +2935,8 @@ fn rewrite_step_any_ranked(
                                 pattern: remaining.into_pattern(),
                                 reason: IndeterminateReason::OpenPoint {
                                     rule_id: application.applied.unique_id.clone(),
-                                    point,
+                                    points: point,
+                                    at: super::OpenPointAt::Step,
                                 },
                             });
                         }
@@ -3078,6 +3219,7 @@ fn rewrite_step_any_ranked(
         return stuck_subject(definition, pattern, restriction);
     }
 
+    let stops = crate::open_point::stops();
     let remainder_result = if predicates_truth(&remaining.pattern().constraints) == Truth::False
         || violates_finite_constructor_domain(definition, &remaining.pattern().constraints)
     {
@@ -3086,6 +3228,17 @@ fn rewrite_step_any_ranked(
         // A stop leaves the remainder, and so the step's successor set, without an answer.
         solver.is_sat(&remaining.pattern().constraints, &Substitution::new())?
     };
+    // Undecided at a point the query's work stopped at (a8's T400-SMT (7)), as a priority
+    // group's remainder is (`super::predicates::undecided_at_point`).
+    if let Some(points) = super::predicates::undecided_at_point(&stops, &remainder_result) {
+        return Ok(RewriteResult::Simplification {
+            pattern: pattern.clone(),
+            error: SimplificationError::OpenPoint {
+                points,
+                term: pattern.term.clone(),
+            },
+        });
+    }
     if !matches!(
         remainder_result,
         Ok(Satisfiability::Unsat | Satisfiability::Sat)

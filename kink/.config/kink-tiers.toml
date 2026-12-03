@@ -223,6 +223,43 @@ paths = [
 ]
 kink = ["package(kink-flow) & binary(answers_k9)"]
 
+# k-rust's own behaviour: every kink crate links k-rust by path (kink-flow's Cargo.toml), so a
+# change to k-rust's sources changes what kink runs and judges, though no kink file moves and
+# `kink-tier.py affected` sees nothing. The terms are the tests that run k-rust end to end on a K
+# program and read what it answers (an end's class, its readings, a stop's open points, a hook's
+# value under a reading scope), by the krust lands that moved them, so a krust-only change is
+# measured where it was missed before: the seven INTEG8 reds (77629ddb59), which `kink-tier inputs`
+# selected none of, so a "kink tier 90/90" lane check passed while the gate was red; INTEG9's moves
+# (3cd3079e18: run_facts, exclusion, stop, claims) and LATCHEND's and KEQUAL's (execution::tests,
+# kink-patch premise). A full gate still runs on main after every land; this set is a lane's
+# cheap check of the same kind.
+[inputs.krust]
+about = "k-rust's sources, which kink links by path: its end-to-end answers"
+paths = [
+  "crates/k-rust/src/**",
+  "crates/k-rust-backend/src/**",
+  "crates/k-rust-hooks/src/**",
+  "crates/k-rust/builtin/**",
+]
+light = [
+  "package(kink-native) & binary(exclusion)",
+  "package(kink-native) & binary(run_facts)",
+  "package(kink-native) & kind(lib) & test(/^execution::tests::/)",
+  "package(kink-patch) & binary(premise)",
+  "package(kink-flow) & binary(stop)",
+]
+kink = [
+  "package(kink-native) & binary(run_facts)",
+  "package(kink-flow) & binary(census_runlist) & test(=kink_tier::stock_simple_programs_are_comparable)",
+  "package(kink-flow) & binary(coverage) & test(=kink_tier::an_array_declaration_is_comparable)",
+  "package(kink-flow) & binary(overload_value) & test(=kink_tier::the_trial2_corpus_programs_are_comparable)",
+  "package(kink-flow) & binary(overload_value) & test(=kink_tier::overloaded_list_ends_are_comparable)",
+  "package(kink-flow) & binary(query) & test(=kink_tier::a_pattern_holding_a_reducible_array_access_is_never_no)",
+  "package(kink-flow) & binary(fuzz) & test(=comparable_b::kink_tier::a_string_hole_kill_is_repaired_into_one_kink_confirms)",
+  "package(kink-flow) & binary(fuzz) & test(=kink_tier::a_template_without_stdin_on_a_stream_definition_assembles_as_kinks)",
+  "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
+]
+
 # `affected` sets: the kink tests that read other kink crates' files without naming them (a walk
 # over every kink member), so that `kink-tier.py affected` cannot see them from the sources it
 # searches. `kink/scripts/kink-tier.py affected` maps a change inside kink/ to the kink crates

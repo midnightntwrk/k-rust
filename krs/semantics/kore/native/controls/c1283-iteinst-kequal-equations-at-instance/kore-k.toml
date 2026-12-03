@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1283-iteinst-kequal-equations-at-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   The text: as c620-keqite-values's (c of two arguments at N, ite{SortSort} declared with
+#   hook{}("KEQUAL.ite") at the library's form), with not declared with hook{}("BOOL.not") at (B) : B,
+#   its one-value axiom, the rewrite axiom go => c(ite{N}(true, 1, 2), ite{N}(false, 1, 2)), and two
+#   sentences more, K-EQUAL's equations of #if (domains.md:2357-2358) as kompile writes them, at N:
+#   ite{N}(X0, X1, X2) = B1 under C = true, X0 in C, X1 in B1 and X2 in _Gen0; and ite{N}(X0, X1, X2) = B2
+#   under not(C) = true, X0 in C, X1 in _Gen0 and X2 in B2. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The signature. ite{N} passes kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)); not passes it at BOOL.not's signature.
+#   The values. The theory holds ite's value at N as kk:t32-keq-ite states it at every instance (t454
+#   [ruling]): ite{N}(c, x, y) is x where c is true and y where c is false; not is Bool's negation. Each
+#   \dv is its literal's one element (t405 [ruling.kore] (3)), so ite{N}(true, 1, 2) is 1, ite{N}(false,
+#   1, 2) is 2, and the right side denotes c(1, 2), one element by c's one-value axiom.
+#   The sentences. Each holds at every valuation of its variables (introduction-to-matching-logic.tex:
+#   767-768), and an element variable's membership in another states that they are one element. The
+#   first states, where C is true and X0, X1, X2 are C, B1, _Gen0, ite{N}(true, B1, _Gen0) = B1; the
+#   second, where not(C) is true, so C is false, ite{N}(false, _Gen0, B2) = B2. Both are true of the
+#   conditional's value at every x and y of N: sentences of the text beside the hook, true of the hook's
+#   value, add no value, and the text has a model in which ite at N is the conditional
+#   (kk:t336-ite-own-hook [ruling] and reason (4)). So the theory states no other value of the two ite
+#   terms than 1 and 2, and states nothing of not beyond its hook.
+#   The step. go is go's left side, so go steps to c(1, 2) and to no other (kk:t02-step-successors); no
+#   c-term is go's element by the apart axiom, so c(1, 2) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("1"), \dv{N}("2")). No unsettled entry bears.
+#   What this control kills. t336-ite-sentence-true-taken (retired-by-construction, support removal,
+#   MUTATIONS.toml, ITEINST2) reads no sentence whose head has sort arguments, so both sentences are
+#   unread and every symbol they apply, ite and not among them, answers its ticket: the interim
+#   KK-WAVE0-S2-HOOK-EQ at the start's ite, against this end (measured: kore.k before ITEINST2, main
+#   23ddcadb00, answers that ticket).
+
+[inputs]
+DEF = { "$file" = "c1283-iteinst-kequal-equations-at-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1283-ITEINST-KEQUAL-EQUATIONS-AT-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

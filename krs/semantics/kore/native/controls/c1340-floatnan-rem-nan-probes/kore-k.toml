@@ -1,0 +1,77 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1340-floatnan-rem-nan-probes.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3934-floatnan3-rem-nan-operand's, with c of three arguments at B, a sort declared with
+#   hook{}("BOOL.Bool"). rm at (F, F) : F declared with hook{}("FLOAT.rem"), function and not total, as K's
+#   text declares %Float (domains.md:1567), with no one-value axiom; isNaN at (F) : B with
+#   hook{}("FLOAT.isNaN") and sign at (F) : B with hook{}("FLOAT.sign"), each function and total, as K's
+#   text declares isNaN and signFloat (1544, 1536), each with the functional axiom kompile writes for a
+#   symbol declared total; eq at (F, F) : B with hook{}("FLOAT.eq"), function and not total (1645), no
+#   axiom. Constructors go and c, K-shaped. The one rewrite axiom is
+#   go => c(isNaN(rm(NaN, 3.0)), eq(rm(NaN, 3.0), rm(NaN, 3.0)), sign(rm(NaN, 3.0))), every operand of rm
+#   a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The facts.
+#   (a) rm(NaN, 3.0) is kk:t809-float-rem-special-operands's point nan-operand (NaN %Float 3.0 is its
+#   example; its (7)). Under nan-operand-nan it is a NaN of the operands' format, binary64, which NaN
+#   datum not named; rm being a function, it is that one element wherever it occurs. Under
+#   nan-operand-no-value it denotes nothing. The registry decides nan-operand-nan (parameter
+#   float-rem-nan-operand). The operands are of one format, so kk:t145-float-arith-two-formats is not met.
+#   (b) isNaN checks whether a Float value is Not-a-Number (domains.md:1541, 1544): it is true at every
+#   NaN datum, whichever (kk:t141-float-thin-formats (4)).
+#   (c) A NaN compares unequal to all values, itself included (domains.md:1636-1638;
+#   kk:t144-float-comparisons (2)): X ==Float X is false at every NaN datum X.
+#   (d) signFloat is the sign bit of the datum (kk:t727-float-sign (1)). At a NaN no sentence states that
+#   bit or tells two NaN data apart by it (t727 (4)), and t809's nan-operand-nan leaves the datum unnamed.
+#   sign is declared total, and its functional axiom states one Bool at every element of F, so at a NaN it
+#   is one value no sentence names (kk:t296-total-silent-hook (1), (3); its scope, (5), is such an
+#   argument): both Bools are possible, a NaN of
+#   either sign being a NaN of the format.
+#   The derivation and the end per reading.
+#   Under nan-operand-nan: rm(NaN, 3.0) is one NaN datum. isNaN of it is true (b); eq of it with itself is
+#   false (c); sign of it is one Bool no sentence names (d), and no rule inspects it, so it is written as
+#   the unnamed application itself, which denotes that one Bool in every model (SCHEMA.md 2.3, "A value
+#   the text names none of"; as at native/controls/c950-kdunnamed-sign-of-neg-nan). It is never true or
+#   false: either would state a sign bit no sentence states. c is a constructor, go's rule has no requires
+#   and c-terms are no left side, so the one successor is final (kk:t06-final-configuration):
+#   {c(true, false, sign(rm(NaN, 3.0)))}, 3.0 written as kore.k spells its datum of binary64 (c1560's
+#   convention).
+#   Under nan-operand-no-value: rm(NaN, 3.0) denotes nothing, and so does each application holding it,
+#   isNaN and sign included although they are total: an application denotes the union of its symbol's
+#   interpretation over its arguments' elements, which is empty at an argument that denotes nothing
+#   (kk:t10-fn-innermost (2)), and the functional axioms quantify over elements of F. So go's right side
+#   denotes nothing: under kk:t03-applied-rule-blocks's applied-blocks no state is final, {}; under
+#   undefined-rhs-does-not-block {go}.
+#   The count of the c-term. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c, a
+#   symbol sentence at SortS with none of the attributes it excludes, and c carries functional{}() beside
+#   its written one-value axiom. Under t400's at-least-one that axiom keeps its at-least part alone, and
+#   under kk:t397-functional-attribute-alone's stated-laws-only the attribute adds no bound, so
+#   c(true, false, sign(rm(NaN, 3.0))) may denote two elements: go's step reaches one in one model and
+#   both in another, so no pattern list gives the finals in every model (T400REGEN; as at
+#   native/controls/c57-h3-keq-literals-apart). Under t400's one-value, or under t397's functional-axiom,
+#   which restores the bound (a8's ruling, 2026-12-01), it is one element. So t397 and t400 part the end
+#   together, and both are in the open set; the hooked isNaN, eq, sign and rm are outside t400's test.
+#   The strict end is open on t809, t03, t397 and t400: their readings give the ends above. Under the
+#   decided defaults (nan-operand-nan; applied-blocks, which this end then does not use; one-value and
+#   functional-axiom) it is the one below.
+#   No other point parts it: t144's open point is the Infinity token, t727's the zero literals,
+#   kk:t90-float-literal-forms's the NaN literal's sign (under nan-operand-nan the result is a NaN of the
+#   format whatever the operand's sign), and t145's operands of two formats; none is met.
+#   What this control tells. It exercises the facts of "some NaN of F" (t809's nan-operand-nan) end to
+#   end, where c3934-floatnan3-rem-nan-operand stops at the NaN itself and c950-kdunnamed-sign-of-neg-nan
+#   reads signFloat at --Float's NaN (a8's request, 2026-12-02). The three probes are packed in one c-term and hide nothing: the end holds the two Bool \dv's beside the unnamed
+#   sign application, and each wrong answer gives another final: isNaN left unevaluated or false, eq true
+#   or unevaluated, sign evaluated to either Bool (a datum chosen for the NaN, as a host would), or the
+#   whole term refused. Under nan-operand-no-value with applied-blocks the end is {} (the mutant
+#   t809-nan-operand-nan-operand-no-value-taken).
+
+[inputs]
+DEF = { "$file" = "c1340-floatnan-rem-nan-probes.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1340-FLOATNAN-REM-NAN-PROBES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblsign\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

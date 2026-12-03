@@ -170,7 +170,10 @@ fn the_unifier_decomposes_and_refutes_at_a_one_way_injective_symbol() {
             panic!("k(X) = k(s(z)) is kept");
         };
         assert_eq!(unified.constraints.len(), 1, "{unified:#?}");
-        assert_eq!(scope.opened(), Some(OpenPoint::INJECTIVE_ATTRIBUTE_MEANING));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.into())
+        );
         assert_eq!(scope.readings(), []);
     }
 }

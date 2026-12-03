@@ -598,7 +598,11 @@ fn explored<R>(
             undecided.map(str::to_owned),
         ));
     }
-    let mut cut = leaves.iter().filter(|leaf| !system_end(leaf.halt));
+    // A leaf whose halt carries an open point (kink-native `AdaptedLeaf::open_point`) is no end
+    // the run shows, whatever its halt: its state is not shown to be what the path reached.
+    let mut cut = leaves
+        .iter()
+        .filter(|leaf| !system_end(leaf.halt) || leaf.open_point().is_some());
     if let Some(first) = cut.next() {
         return Err(MatchUnknown::Incomplete {
             halt: first.halt,

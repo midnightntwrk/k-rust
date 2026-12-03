@@ -24,10 +24,12 @@
 #   kk:t493-injective-attribute-alone's point (its reason (9)), which the registry decides
 #   injectivity-unless-equated (KCore rel44b). That reading withholds the no confusion of j with itself
 #   where a no-claim sentence that is no simplification equates j's terms, j heading its left side,
-#   and it says what such a sentence is: one "whose body, through a top-level \forall prefix, an
-#   \implies premise and a left-side \and, is \equals(A, B)" (t493 [[reading]]
-#   injectivity-unless-equated). p's body is \and(\equals(j(a), j(b)), \top): through the left-side
-#   \and it is \equals(A, B) with A = j(a), headed by j, and p carries no attribute. So p equates j's
+#   and it says what such a sentence is: one "whose body is \equals(A, B) once read through a
+#   top-level \forall prefix, an \implies premise (\implies(P, φ) read as φ) and an \and whose first
+#   operand is the \equals (\and(\equals(A, B), E), the form in which an equation's ensures clause E
+#   is written, read as \equals(A, B))" (t493 [[reading]] injectivity-unless-equated, at ruling hash
+#   73d462b0). p's body is \and(\equals(j(a), j(b)), \top): read through that \and it is
+#   \equals(A, B) with A = j(a), headed by j, and p carries no attribute. So p equates j's
 #   terms, and under the decided default the attribute states nothing of j beyond the sentences. q has
 #   j on its right side only and e on its right side only, and neither narrows j (the same reading: a
 #   symbol that stands only on a right side is not narrowed). This is where the text parts from
@@ -71,16 +73,18 @@
 #   kk:t400-ctor-functional and kk:t493-injective-attribute-alone. Under the registry's decided
 #   defaults, one-value (constructor-term-value-count) and injectivity-unless-equated
 #   (injective-attribute-meaning), the end is {d(j(b), b)}, the [default_end] below.
-#   What this control kills, and what kore.k answers. The mutation worseev-t12-text-alone-taken
-#   (MUTATIONS.toml) answers nomodel("kk:t12-eq-priority-owise") here (KRS's AUDIT4, kdaudit4). It
-#   kills by this end by meaning: the default end is finals, no no model. kore.k reads j's equating
-#   sentence in the bare form \equals(j(a), j(b)) and not in p's form (AUDIT4: with p written so it
-#   answers nomodel("kk:t12-eq-priority-owise") on c2206's text without h(go), where the text has a
-#   model), and it does not read r's form at f(c), where it answers unsupported("KK-EQ-OFF-FORM")
-#   (AUDIT4); that answer stands under a native/FLOW.toml expectation waiver. The kill rests on kore.k's
-#   reading of p: once kore.k reads p's form, it finds no no model here, and neither does the mutant,
-#   which then answers as kore.k does, so this control no longer tells them apart and the mutant needs
-#   another killer.
+#   What kore.k answers. Since READAND kore.k reads a stated body \and(\equals(A, B), \top) as the
+#   equality \equals(A, B) it denotes (eqBody, at classify), so p equates j's terms and r gives f(c) = b,
+#   and it gives the [default_end] {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts
+#   --expect). Before READAND it read neither p's nor r's form and answered unsupported("KK-EQ-OFF-FORM")
+#   at f(c) (AUDIT4), under a native/FLOW.toml expectation waiver, now gone.
+#   What this control kills. Before READAND the mutation worseev-t12-text-alone-taken (MUTATIONS.toml)
+#   answered a no model here (nomodel("kk:t836-written-facts-no-denotation") under NOMODELSET's edit),
+#   built on kore.k's facts keeping j(a) and j(b) apart, a no model against the finals. With p read, no
+#   no model arises, and the mutant gives this end as kore.k does (READAND, krust 48414cea98 krun of the
+#   mutant's own kcompile on mac-worker, answer.ts --expect): the control kills it no longer. The
+#   mutation readand-sentence-equality-unread answers kore.k's answer before READAND here, a ticket, no
+#   kill; native/controls/c4140-readand-t493-equated-top-first is its killer.
 
 [inputs]
 DEF = { "$file" = "c1339-worseev-t493-equated-and-form.kore" }

@@ -131,22 +131,33 @@
 //!
 //! A selection of programs (`run --full --program ID`, `--programs-from SUMMARY`;
 //! [`RunOptions::programs`]) asks some cells of the kill matrix, such as those `compare --explain`
-//! lacks, without the rest:
+//! lacks, or the one cell that confirms a mutant's kill, without the rest:
 //!
-//! - Every program's baseline runs, or is read from the result cache, as in any run, and every
-//!   comparable program stays a candidate: the floor `P_max` of the bound of polls, the stop sets
-//!   and every key are the full run's. Only O changes: it holds the selected candidates, in
-//!   corpus order, as a cell asked alone holds one ([`Search::within`]); a grammar mutation's
-//!   stated cases are the selected ones. A live call is the full call restricted to them, through
-//!   the same `--jobs` pools, so each test it executes has the request, the sides and the slots a
-//!   full call gives it (a program's outcome does not depend on which programs ran before it
-//!   wherever tier 1 is on, step 2), and each tier-1 record and mutant ends record it writes is
-//!   the one a full run writes for that cell, under the same key; no other is written.
+//! - The run is the run of a corpus holding the selected programs alone (a8, 2026-12-02): only
+//!   their baselines run, or are read from the result cache, under the keys any run gives them
+//!   (no key names the corpus's other programs), so a one-program confirmation is one program's
+//!   work. O holds the selected candidates, in corpus order; a grammar mutation's stated cases
+//!   are the selected ones. The stop sets and the tests are each program's own, as in a full run.
+//!   The one corpus fact a cell rests on beyond its program, the floor `P_max` of the bound of
+//!   polls, is the selection's largest baseline polls (`poll_floor`, with `poll_floor_over`
+//!   `selection`), at most the corpus's: each mutant's bound `max(work_factor × P, P_max)` is at
+//!   most a full run's. A cut is never a kill and polls are deterministic, so a kill on the
+//!   selection is the full run's kill and a decided not-killed the full run's; only a run the
+//!   smaller bound cuts may be [`UNDECIDED_ON_SELECTION`] where the full run decides. Where the
+//!   selection holds the corpus's largest `P`, the floor and so every cell is the full run's. A
+//!   record names the bound its run was made under and serves only the requests that make that
+//!   run (`outcomes::RunPolls::serves`), so no record of a selection serves a request it does not
+//!   answer. A live call is the full call restricted to the selection, through the same `--jobs`
+//!   pools, so each test it executes has the request, the sides and the slots a full call gives
+//!   it (a program's outcome does not depend on which programs ran before it wherever tier 1 is
+//!   on, step 2). `run --baselines-only` takes a selection too: the selected programs'
+//!   baselines alone.
 //! - A mutation some selected program kills is `killed`, its `killed_by` the selected killers. One
 //!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
 //!   kill it), in its own status and under each listed projection; its kill check is not run and
-//!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
-//!   such a row ([`NO_SELECTED_PROGRAM`]). A `timeout` or `unknown` that rests on the mutant's
+//!   its expectation not checked. An O with no program, where no selected program is comparable,
+//!   is such a row ([`NO_SELECTED_PROGRAM`]); the run, which made no baseline of a program left
+//!   out, does not ask whether the corpus has one. A `timeout` or `unknown` that rests on the mutant's
 //!   runs of the selected programs (its `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
 //!   with the status those runs give as `selected_status`, in its own status and under each
 //!   listed projection: no selected program kills it, a program left out may, so it says
@@ -711,6 +722,9 @@ struct Selection {
     candidates: BTreeSet<usize>,
     /// Every selected program's id, in corpus order.
     ids: Vec<String>,
+    /// Every program of the corpus left out of the selection, by id: the run is that of a corpus
+    /// holding the selection alone, so these are no program of its manifest, yet of the corpus.
+    outside: BTreeSet<String>,
 }
 
 /// A corpus error: no verdict for the mutation, and the run stops.

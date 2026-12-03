@@ -223,27 +223,57 @@ fn a_key_refutes_only_a_subject_the_left_hand_side_fails_to_match() {
     assert!(key_refutations(&bare_definition()) >= 1, "the subjects exercise the keys");
 }
 
-/// The recording path of the left-side key. In [`bare_definition`] `pick(a1()) = b1()` is apart
-/// from `pick(a2())` by `constructor{}()` alone (no F2 for `a1`, `a2`): the key does not refute
-/// it, and the matcher decides it, stopping at kk:t396 in a strict scope and failing the match
-/// with `constructors-unless-equated` recorded in a default scope. With kompile's F2 the key
-/// refutes it.
+/// The recording path of the left-side key. `pick(a1()) = b1()` is apart from `pick(a2())`
+/// in every reading of kk:t396-ctor-attribute-alone with kompile's F2 for `a1`, `a2`, and
+/// without it in [`bare_definition`] too, where no sentence equates them (t396 (4)): the key
+/// refutes it in both. The contrast is the cause: `pick(cell(a2(), a2())) = b1()`, `cell`
+/// carrying `unit{}()`, is apart from `pick(a2())` only under `no-confusion`, which the default
+/// `constructors-unless-equated` does not state (t396 (11), ruling a8): the key does not refute
+/// it, and the matcher decides it, stopping at kk:t396 in a strict scope and leaving the match
+/// undecided with `constructors-unless-equated` recorded in a default scope.
 #[test]
 fn a_key_leaves_a_clash_on_the_constructor_attribute_alone_to_the_matcher() {
     use k_rust_backend::{
         matching::UndecidedReason,
         open_point::{OpenPoint, ReadingMode, ReadingScope},
     };
-    let written = definition();
-    assert!(refuted(
-        &written,
-        "pick-a1",
-        &internal_term(&written, "pick{}(a2{}())")
-    ));
-    let definition = bare_definition();
+    for written in [definition(), bare_definition()] {
+        assert!(refuted(
+            &written,
+            "pick-a1",
+            &internal_term(&written, "pick{}(a2{}())")
+        ));
+    }
+    let definition = BackendDefinition::internalize(
+        &parse_definition(
+            r#"[]
+            module MAIN
+                sort SortA{} []
+                sort SortB{} []
+                symbol a1{}() : SortA{} [constructor{}(), total{}()]
+                symbol a2{}() : SortA{} [constructor{}(), total{}()]
+                symbol cell{}(SortA{}, SortA{}) : SortA{} [constructor{}(), unit{}(a1{}())]
+                symbol b1{}() : SortB{} [constructor{}(), total{}()]
+                symbol pick{}(SortA{}) : SortB{} [function{}()]
+                axiom{R} \implies{R}(
+                  \and{R}(
+                    \top{R}(),
+                    \and{R}(\in{SortA{}, R}(X0:SortA{}, cell{}(a2{}(), a2{}())), \top{R}())
+                  ),
+                  \equals{SortB{}, R}(
+                    pick{}(X0:SortA{}),
+                    \and{SortB{}}(b1{}(), \top{SortB{}}())
+                  )
+                ) [label{}("pick-cell")]
+            endmodule []"#,
+        )
+        .expect("the definition parses"),
+        "MAIN",
+    )
+    .expect("the definition internalizes");
     let subject = internal_term(&definition, "pick{}(a2{}())");
-    assert!(!refuted(&definition, "pick-a1", &subject));
-    let lhs = &equation(&definition, "pick-a1").lhs;
+    assert!(!refuted(&definition, "pick-cell", &subject));
+    let lhs = &equation(&definition, "pick-cell").lhs;
     {
         let scope = ReadingScope::enter(ReadingMode::Strict);
         let result = match_terms_in_definition(MatchMode::Evaluate, &definition, lhs, &subject);
@@ -254,11 +284,20 @@ fn a_key_leaves_a_clash_on_the_constructor_attribute_alone_to_the_matcher() {
             ),
             "{result:?}"
         );
-        assert_eq!(scope.opened(), Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
     }
     let scope = ReadingScope::enter(ReadingMode::Default);
     let result = match_terms_in_definition(MatchMode::Evaluate, &definition, lhs, &subject);
-    assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+    assert!(
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+        ),
+        "{result:?}"
+    );
     let readings = scope
         .readings()
         .iter()
