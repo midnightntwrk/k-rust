@@ -363,8 +363,10 @@ fn note_tie(
 /// application, the equation, the known predicates, the options (every lineage inside it starts
 /// from their budget, `apply_equation` being handed no other), the rule conditions active against
 /// re-entry, how set-aside instances are decided, and the modes of this thread a decision reads
-/// (the general condition path, stated ceil conditions, suspended notes of chosen values, and
-/// everything an answer at an open point reads besides the point, `open_point::AnswerScope`);
+/// (the evaluation mode and whether the run has a console, `evaluation::current`, which a run
+/// changes inside its own work, as the `Proof` scope of a ground definedness check; the general
+/// condition path, stated ceil conditions, suspended notes of chosen values, and everything an
+/// answer at an open point reads besides the point, `open_point::AnswerScope`);
 /// and the solver's answers, of which a decided one is a
 /// function of the query. A sibling's `requires` is decided without the console, as every
 /// attempt's is, and a probe has no lineage (`simplify::unspecified_function_scan`), so no console
@@ -393,8 +395,11 @@ fn note_tie(
 /// evaluation names a value count it left unread), so each sees the moves it would have seen.
 /// Nor one that
 /// met an `Unknown` answer, which may be a timeout another attempt need not meet, or a stop for
-/// lack of native stack, which depends on the depth it ran at; nor one that applied, failed or
-/// stopped.
+/// lack of native stack, which depends on the depth it ran at; nor one during which any stop was
+/// minted, even one a site dismissed and refined nothing by (`stop::stops_minted`): a poll
+/// budget, a run's bound of polls, a deadline or a cancellation raises it by what was spent
+/// outside the attempt, so the outcome it was dismissed into is no function of the key; nor one
+/// that applied, failed or stopped.
 ///
 /// Nothing is kept or served while an attempt on an `Unspecified` application is open or a
 /// lineage on one records what its evaluation reads (`UnspecifiedEvaluation`, `UnspecifiedValues`):
@@ -564,6 +569,9 @@ struct SiblingKey {
     keep_partial: bool,
     active: super::ActiveConditions,
     set_aside: SetAsideRequires,
+    /// The evaluation mode and whether the run has a console (`evaluation::current`,
+    /// `evaluation::console_attached`).
+    evaluation: (crate::evaluation::EvaluationMode, bool),
     general_path: bool,
     stated_ceil_conditions: bool,
     suspended: bool,
@@ -600,6 +608,10 @@ impl SiblingKey {
             keep_partial: untried.options.budget == super::BudgetPolicy::KeepPartial,
             active: untried.active_conditions.clone(),
             set_aside,
+            evaluation: (
+                crate::evaluation::current(),
+                crate::evaluation::console_attached(),
+            ),
             general_path: crate::condition::on_general_condition_path(),
             stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
             suspended: crate::path_facts::suspended(),
@@ -640,11 +652,14 @@ struct SiblingTrace {
     /// The lineage budget readings before the attempt, set aside while it runs so that its own
     /// are read alone.
     budget: Option<usize>,
+    /// The stops minted on this thread so far (`stop::stops_minted`).
+    stops: u64,
 }
 
 impl SiblingTrace {
     fn start(replay: SiblingReplay) -> Self {
         Self {
+            stops: crate::stop::stops_minted(),
             facts: crate::path_facts::marker(),
             answers: crate::open_point::answer_mark(),
             record: (replay != SiblingReplay::Counters).then(crate::open_point::capture_record),
@@ -668,7 +683,10 @@ impl SiblingTrace {
             None => (self.answers.counts_since(), Some(Default::default())),
             Some(capture) => (Some(self.answers.counts()), capture.finish()),
         };
-        if record.unknown_answers != 0 || record.stack_stops != 0 {
+        if record.unknown_answers != 0
+            || record.stack_stops != 0
+            || crate::stop::stops_minted() != self.stops
+        {
             return None;
         }
         Some(SiblingTraceKept {
@@ -2163,5 +2181,99 @@ endmodule []
                 .collect::<Vec<_>>()
         };
         assert_eq!(leaves(&verified), leaves(&exact));
+    }
+
+    /// A sibling's attempt during which a stop was minted, even one a site dismissed, is not
+    /// kept, under either replay: the attempt polls once inside a poll budget that is spent
+    /// outside it, and dismisses the stop the poll raises, so what it ended with rests on the
+    /// budget, which the key does not hold. Contrast, differing in the cause: the same attempt
+    /// inside a budget with polls to spare is kept.
+    #[test]
+    fn a_sibling_attempt_that_met_a_dismissed_stop_is_not_kept() {
+        use super::SiblingReplay::{Counters, Exact};
+
+        let polling = || {
+            if let Err(stop) = crate::stop::check() {
+                stop.forgo_refinement();
+            }
+        };
+        let manual = crate::timeout::StepTimeoutMode::Manual(std::time::Duration::ZERO);
+        for replay in [Counters, Exact] {
+            let (spent, budget) =
+                crate::stop::with_poll_budget(0, manual, || made_under(replay, &polling));
+            assert!(budget.budget_exhausted, "{replay:?}");
+            assert!(spent.is_none(), "{replay:?}");
+            let (spared, budget) =
+                crate::stop::with_poll_budget(u64::MAX, manual, || made_under(replay, &polling));
+            assert!(!budget.budget_exhausted, "{replay:?}");
+            assert!(spared.is_some(), "{replay:?}");
+        }
+    }
+
+    /// A tie check's key of a sibling's attempt holds the evaluation mode and whether the run
+    /// has a console, which a run changes inside its own work (the `Proof` scope of a ground
+    /// definedness check) and which an attempt reads (an implementation-chosen hook value is
+    /// taken only in `Execution`): within one run segment, the keys of one attempt under
+    /// `Proof`, under `Execution`, and under `Execution` with a console differ. Contrast,
+    /// differing in the cause: under one mode the key is the same each time.
+    #[test]
+    fn a_sibling_key_holds_the_evaluation_mode() {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use super::{SetAsideRequires, SiblingKey, UntriedGuards};
+        use crate::{
+            definition::BackendDefinition,
+            evaluation::{EvaluationMode, EvaluationScope, with_evaluation},
+            rule::{applicable_groups, term_index},
+            simplify::SimplificationOptions,
+        };
+
+        let source = r#"[] module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                symbol f{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+                axiom{R} \implies{R}(
+                    \and{R}(
+                        \equals{SortBool{}, R}(eqInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
+                        \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())
+                    ),
+                    \equals{SortInt{}, R}(f{}(X0:SortInt{}), \and{SortInt{}}(\dv{SortInt{}}("1"), \top{SortInt{}}()))
+                ) [label{}("a")]
+            endmodule []"#;
+        let definition =
+            BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap();
+        let term = definition
+            .internalize_term(&parse_pattern(r#"f{}(\dv{SortInt{}}("0"))"#).unwrap(), &[])
+            .unwrap();
+        let groups = applicable_groups(definition.function_theory(), &term_index(&term));
+        let rule = &groups.values().next().expect("one group")[0];
+        let active = super::super::ActiveConditions::new();
+        let untried = UntriedGuards {
+            known_predicates: &[],
+            options: SimplificationOptions::default(),
+            excluded: &[],
+            path_condition_empty: true,
+            active_conditions: &active,
+        };
+        let key = || {
+            SiblingKey::new(&definition, &term, rule, &untried, SetAsideRequires::Decide)
+                .expect("a run record is open")
+        };
+        let (keys, _) = crate::path_facts::run(|| {
+            let proof = with_evaluation(EvaluationMode::Proof, key);
+            let again = with_evaluation(EvaluationMode::Proof, key);
+            let execution = with_evaluation(EvaluationMode::Execution, key);
+            let console = {
+                let _run = EvaluationScope::enter_run(EvaluationMode::Execution, true);
+                key()
+            };
+            (proof, again, execution, console)
+        });
+        let (proof, again, execution, console) = keys;
+        assert!(proof == again);
+        assert!(proof != execution);
+        assert!(execution != console);
     }
 }
