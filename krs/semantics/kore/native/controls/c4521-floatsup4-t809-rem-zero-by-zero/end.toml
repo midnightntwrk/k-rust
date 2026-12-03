@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c4521-floatsup4-t809-rem-zero-by-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4521-FLOATSUP4-T809-REM-ZERO-BY-ZERO"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's, with the one rewrite axiom go => c(rm(0.0, 0.0)), each
+literal a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value. The divisor is a zero, of value 0 under every reading of kk:t290-float-literal-neg-zero, so
+the quotient names no real number and no integer is nearest it: kk:t809-float-rem-special-operands's
+point zero-divisor (its (4), 0.0 %Float 0.0 named there; by (8) a finite dividend, so no other point),
+readings zero-divisor-no-value and zero-divisor-nan, decided zero-divisor-nan (registry parameter
+float-rem-zero-divisor): a NaN of binary64 whose datum no sentence names, written as the unnamed
+application rm(0.0, 0.0), as c3934 writes its NaN. A zero dividend is no zero result here: the
+dividend is finite but the divisor is a zero, and zero-divisor comes first in (8)'s order.
+Under zero-divisor-no-value rm(0.0, 0.0) denotes nothing, and go's step has no successor under t03's
+decided applied-blocks, {}. The strict end is open on t809 and t03.
+What kore.k answers: rule t809-zero-divisor-nan (FLOATSUP4), the unnamed NaN.
+What this control tells. Under t809-zero-divisor-zero-divisor-no-value-taken kore.k gives {}, a no-model against
+a value, so the control kills it by value; a reader that tests a zero remainder before the zero
+divisor gives 0.0, another value.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p53x11")))']
+defaults = { float-rem-zero-divisor = "zero-divisor-nan", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -1266,7 +1266,7 @@ program = "native/controls/c1311-float-rat2float-overflow/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); kore.k's fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); since FLOATSUP4 kore.k writes those two infinities in K (rule t537-above-range-overflow-to-infinity), but at MAX plus a quarter ulp, inside the range, its fR2f still answers the host ticket of FLOAT.rat2float in place of calling the hook, which krust evaluates since RAT2FLOAT, and the run answers that ticket (FLOATSUP4, krust at main f9e2574b24 krun of kore.k at kdfloatsup4, answer.ts --expect)"
 
 [[waiver]]
 check = "expectation"
