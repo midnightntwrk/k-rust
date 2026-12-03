@@ -7922,7 +7922,8 @@ module KORE-NATIVE
   // E() = <b>(D()) name an element outside it. An equation whose right side applies another
   // non-generator at S (D() = E(), E unknown) is refused at [njinit-value-generated]: D's value is
   // then E's, which the cut may leave outside C (native/controls/c4883-njinit-unknown-value-nomodel:
-  // two such initializers, each the other's value, apart from S's one generator, no model). Two
+  // two such initializers, each the other's value, one apart from every value of S's one generator
+  // c(Int), no model; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT). Two
   // sites take D: the count (wtNoOtherBy) and the family's strict count (wtCountStrict, through
   // wtInitGens). wtOnlyGens (WTBASE2's self-consistent exception) is not widened.
   // Alternative (MUTATIONS.toml njinit-value-any-at-s): any symbol at S counts as generated in R.
