@@ -395,14 +395,14 @@ fn a_plain_anywhere_equation_is_not_decomposed_into_a_refutation() {
 /// distinctness at the arguments no lesser production covers, overload-equal of
 /// overload-uncovered-arguments (kk:t407-overload-uncovered): the refutations are made in a
 /// default-mode scope, as a run's, which records the reading; outside every scope they withhold.
-/// The step that uses it is kk:t407-overload-uncovered (5): `listVal`, the family's least
-/// member, is at uncovered arguments everywhere, so kk:t401-inj-ctor-distinct (3) (settled, no
-/// reading to record) applies to it under the reading (k-rust-a8's ruling Q57 of 2026-12-04: no
-/// written overload step makes the separation reading-free). NOT YET MET (k-rust-a8's ruling Q59
-/// of 2026-12-04): the refutation rests on `listVal`'s no confusion, kk:t396-ctor-attribute-alone's
-/// `constructors-unless-equated` (an overload axiom narrows the general symbol on its left, not
-/// the lesser constructor on its right), so the record must hold t396's reading beside t407's;
-/// the ruled branch of the matcher's `may_be_injected_from` asks only the overload row.
+/// The step that uses it is kk:t407-overload-uncovered (5), which carries
+/// kk:t401-inj-ctor-distinct (3)'s projection to an overloaded production at its uncovered
+/// arguments: `listVal` is nullary and the family's least member, so every argument of it is
+/// uncovered, and t407 alone is recorded (k-rust-a8's ruling Q68 of 2026-12-04, correcting Q59;
+/// Q57: no written overload step makes the separation reading-free). t401 (1) covers constructor
+/// productions without an overload attribute, which `listVal` is not; t401 identifies
+/// productions by the absence of `function{}()`, so kk:t396-ctor-attribute-alone is no step of
+/// the refutation; t401 is settled, so nothing of it is recorded.
 #[test]
 fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts() {
     for list_exp in [CONSTRUCTOR_LIST_EXP, KOMPILED_LIST_EXP] {

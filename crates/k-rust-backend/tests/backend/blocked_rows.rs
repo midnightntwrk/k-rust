@@ -7943,15 +7943,13 @@ fn simple_split_heating_text(
 /// injection from `SortVal`): a default run steps by the lookup rule alone to `loc(5)`, stuck,
 /// recording `congruence-apart`; a strict run stops at its start, taking no reading.
 ///
-/// Whether the two families' apartness is a reading depends on who states the overload steps
-/// (k-rust-a8's ruling Q35 of 2026-12-04). Where the text writes every overload equation, as
-/// kompile does, each step is a written sentence and the cross-family case comes down to the
-/// distinct `exps` and `dotExps`, apart in every reading: no `overload-equal` is recorded, and a
-/// strict run stops on `kore-anywhere-apart` alone. Where only the attributes name the pairs
-/// (here `exps` over `vals`, whose axiom writes the step at the empty tail alone), the steps are
-/// K's text's
-/// (kk:t197-overload-ctor), the apartness rests on kk:t407-overload-uncovered's
-/// `overload-equal`, which the default run records, and a strict run stops on that point.
+/// The two families' apartness is a separation, so it rests on kk:t407-overload-uncovered's
+/// `overload-equal` whoever states the overload steps (k-rust-a8's ruling Q57 of 2026-12-04,
+/// re-expected from Q35's reading-free written case): a written overload sentence is an
+/// equation, and equations state no apartness, so even where the text writes every overload
+/// equation, as kompile does, the default run records `overload-equal` and a strict run stops on
+/// that point, as where only the attributes name the pairs (here `exps` over `vals`, whose axiom
+/// writes the step at the empty tail alone, kk:t197-overload-ctor).
 ///
 /// The causes, each a contrast that differs in it alone:
 /// - a two-item array index (`[N, M]`), which the split's `[N1, N2, Vs]` meets: the split steps
@@ -7962,10 +7960,8 @@ fn simple_split_heating_text(
 #[test]
 fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
     const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
-    for (overloads_written, point) in [
-        (true, OpenPoint::KORE_ANYWHERE_APART),
-        (false, OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS),
-    ] {
+    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    for overloads_written in [true, false] {
         let decided = simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, "", overloads_written);
         let start = internal_term(&decided, INITIAL);
         let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
@@ -7976,7 +7972,7 @@ fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
                 [leaf] if leaf.pattern.term == end
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
                     && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
-                    && leaf.readings().contains(&OVERLOAD_EQUAL) != overloads_written
+                    && leaf.readings().contains(&OVERLOAD_EQUAL)
             ),
             "overloads written: {overloads_written}\n{default:#?}"
         );

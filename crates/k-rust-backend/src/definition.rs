@@ -4804,13 +4804,9 @@ impl BackendDefinition {
             if let Some(closure) = overloads.family(name) {
                 let attributes = &mut Arc::make_mut(symbol).attributes;
                 attributes.overload_family = Some(closure);
-                attributes.overload_family_id =
-                    overloads
-                        .family_index(name)
-                        .map(|index| crate::term::OverloadFamilyKey {
-                            index,
-                            equations_written: !attribute_only_families.contains(&index),
-                        });
+                attributes.overload_family_id = overloads
+                    .family_index(name)
+                    .map(|index| crate::term::OverloadFamilyKey { index });
                 // Per step (k-rust-a8's rulings Q43c, Q48 (a) of 2026-12-04): whether some pair
                 // the production is the greater of, or else some pair of its family, only the
                 // attribute names.

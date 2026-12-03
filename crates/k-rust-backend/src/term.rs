@@ -778,8 +778,7 @@ pub struct SymbolAttributes {
     /// The overload family the symbol is a production of, by an index unique among the
     /// definition's families (`definition::OverloadGraph::family_index`), `None` where
     /// [`Self::overload_family`] is. Two productions of different families are related by no
-    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`). With the index,
-    /// whether every overload pair of the family has its equation written ([`OverloadFamilyKey`]).
+    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`).
     pub(crate) overload_family_id: Option<OverloadFamilyKey>,
     /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
     /// read from the definition's overload axioms; `All` outside the overload relation. Work
@@ -913,13 +912,6 @@ pub(crate) struct OverloadFamilyKey {
     /// The family's index, unique among the definition's families
     /// (`definition::OverloadGraph::family_index`).
     pub(crate) index: u32,
-    /// Whether the axiom of every overload pair of the family writes the overload equation
-    /// (`definition::written_overload_equation`). Then the steps between the family's terms are
-    /// written sentences, and comparing two of its terms through them asks no reading; otherwise
-    /// some step is supplied by the attribute alone, kk:t197-overload-ctor's reading of K's text,
-    /// and a comparison through the steps rests on kk:t407-overload-uncovered's `overload-equal`
-    /// (k-rust-a8's ruling Q35 of 2026-12-04).
-    pub(crate) equations_written: bool,
 }
 
 /// Which of the overload steps a production of an overload family is a member of the text
@@ -4876,10 +4868,10 @@ struct ConstructorLikeDifference {
     /// nothing under the default, while `no-confusion` would separate there.
     default_silent: bool,
     /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
-    /// difference passes through is closed under meets and whether each such position is a
-    /// decomposition through written steps ([`crate::open_point::OverloadSteps`]), and whether
-    /// some route to such a
-    /// position rests on a no confusion that only `constructor{}()` states.
+    /// difference passes through is closed under meets ([`crate::open_point::OverloadSteps`];
+    /// a position is a separation, never a decomposition through written steps, which the walk
+    /// passes through to the pairs below), and whether some route to such a position rests on a
+    /// no confusion that only `constructor{}()` states.
     overload: Option<(crate::open_point::OverloadSteps, bool)>,
 }
 
@@ -4888,7 +4880,9 @@ struct ConstructorLikeDifference {
 /// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
 /// operand pairs from the roots: two applications of one symbol outside every ruled family, or
 /// two injections of one source and target, differ where some pair below does; a root of a ruled
-/// family on either side (directly or under one injection) is the row's position; two domain
+/// family on either side (directly or under one injection) is the row's position, save a
+/// decomposition through written steps ([`crate::open_point::OverloadSteps::written_decomposition`]),
+/// which takes no reading and is walked into like any other one-symbol pair; two domain
 /// values apart only by a reading ([`head::ReadingPair`]) separate nothing and are passed over,
 /// so that they mask no other position; any other differing pair (two symbols outside every
 /// family, two literals, two injections of different sorts, a collection) is separated in every
@@ -4936,15 +4930,54 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             default_silent = true;
             continue;
         }
-        if let Some(steps) = crate::open_point::ruled_overload_family(&[left, right]) {
-            overload = Some(match overload {
-                Some((earlier, through_attribute)) => (
-                    earlier & steps,
-                    through_attribute || route_on_attribute(None),
-                ),
-                None => (steps, route_on_attribute(None)),
-            });
-            continue;
+        if let Some(mut steps) = crate::open_point::ruled_overload_family(&[left, right]) {
+            // A decomposition through written steps takes no reading and separates nothing by
+            // itself: the two terms differ where some pair below does, which the walk goes on
+            // to compare, and a separation there asks the row (k-rust-a8's ruling Q57 of
+            // 2026-12-04). Two applications of the production directly, or two injections of
+            // it from one source, are walked into below; any other pair is a position.
+            let decomposes = match (left.kind(), right.kind()) {
+                (
+                    TermKind::Application {
+                        symbol: left_symbol,
+                        sort_arguments: left_sorts,
+                        arguments: left_arguments,
+                    },
+                    TermKind::Application {
+                        symbol: right_symbol,
+                        sort_arguments: right_sorts,
+                        arguments: right_arguments,
+                    },
+                ) => {
+                    left_symbol.name == right_symbol.name
+                        && left_sorts == right_sorts
+                        && left_arguments.len() == right_arguments.len()
+                }
+                (
+                    TermKind::Injection {
+                        source: left_source,
+                        target: left_target,
+                        ..
+                    },
+                    TermKind::Injection {
+                        source: right_source,
+                        target: right_target,
+                        ..
+                    },
+                ) => left_source == right_source && left_target == right_target,
+                _ => false,
+            };
+            if !(steps.written_decomposition && decomposes) {
+                steps.written_decomposition = false;
+                overload = Some(match overload {
+                    Some((earlier, through_attribute)) => (
+                        earlier & steps,
+                        through_attribute || route_on_attribute(None),
+                    ),
+                    None => (steps, route_on_attribute(None)),
+                });
+                continue;
+            }
         }
         match (left.kind(), right.kind()) {
             (
