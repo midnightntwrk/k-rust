@@ -1117,7 +1117,7 @@ fn apply_rule_phases(
     matched: Option<PartialRuleMatch>,
 ) -> Phase<RuleAttempt> {
     let split = matched.is_some();
-    let (matching, mut inherited_conditions) = initial_match(context, matched);
+    let (matching, mut inherited_conditions, anywhere_related) = initial_match(context, matched);
     // Whether the step's match conditions are exactly the residual of the left side's own match
     // on the whole subject, no split of an earlier attempt among them: only then do they state
     // that the subject meets the left side, which `crate::end_writer` records.
@@ -1131,6 +1131,12 @@ fn apply_rule_phases(
         crate::coverage::note_offered(&context.rule.attributes.unique_id);
     }
     let (path_knowledge, mut inherited_knowledge) = knowledge(context, &inherited_conditions);
+    if let (MatchResult::Undecided(UndecidedReason::UnstatedFact(_)), Some(related)) =
+        (&matching, &anywhere_related)
+        && requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
+    {
+        return Err(PhaseExit::Attempt(excluded_by_requires(context)));
+    }
     let (substitution, match_conditions) = dispatch_match(
         context,
         fresh_counter,
@@ -1323,7 +1329,11 @@ fn reenter(
 fn initial_match(
     context: RuleContext<'_>,
     matched: Option<PartialRuleMatch>,
-) -> (MatchResult, Vec<Predicate>) {
+) -> (
+    MatchResult,
+    Vec<Predicate>,
+    Option<crate::matching::AnywhereRelated>,
+) {
     if let Some(matched) = matched {
         let matching = if matched.remainder.is_empty() {
             MatchResult::Success(matched.substitution)
@@ -1333,11 +1343,11 @@ fn initial_match(
                 remainder: matched.remainder,
             }
         };
-        (matching, matched.conditions)
+        (matching, matched.conditions, None)
     } else {
         // `apply_rule_with_match` renamed the rule apart from the subject's variables before
         // reaching this match, or found it apart.
-        let (matching, head, overloaded) = match_rule_reporting_instance(
+        let (matching, head, overloaded, related) = match_rule_reporting_instance(
             context.definition,
             &context.rule.lhs,
             &context.pattern.term,
@@ -1345,7 +1355,86 @@ fn initial_match(
         );
         context.instance.set(head);
         context.note_overloaded(overloaded);
-        (matching, Vec::new())
+        (matching, Vec::new(), related)
+    }
+}
+
+/// Whether the rule's `requires` is false at every instance of its left side the anywhere
+/// equations' congruence may relate to the subject, where the initial match is undecided only
+/// at one anywhere pair ([`crate::matching::AnywhereRelated`]; k-rust-a8's ruling Q1,
+/// 2026-12-02, restated 2026-12-03: where a rule's `requires` excludes every instance the
+/// congruence relates, the `requires` decides the pair).
+///
+/// An instance the congruence relates to the subject has, at the pair, its pattern side's own
+/// root form among the related forms (`head::anywhere_related_forms`). So at each form, an
+/// argument the pattern side writes as a variable no other part of it holds, and the match
+/// bound nowhere else, is a term of that form's roots there: where the roots are an injection's
+/// from `S` it is `inj{S, T}(Y)` for some `Y` of `S`, written with a fresh `Y`; other roots
+/// bind nothing, the variable standing for any term of its sort. The `requires`, instantiated
+/// by the other pairs' bindings and these, is simplified as [`requires_refuted_in_every_reading`]
+/// simplifies it (taking no reading); false at every form, no related instance satisfies it.
+/// Nothing is excluded where the `requires` is left undecided, true, or stops at some form.
+fn requires_excludes_related(
+    context: RuleContext<'_>,
+    fresh_counter: &mut FreshCounter,
+    related: &crate::matching::AnywhereRelated,
+    known: &[Predicate],
+) -> Stoppable<bool> {
+    use crate::term::head::ArgumentRoots;
+    let TermKind::Application { arguments, .. } = related.pattern.kind() else {
+        return Ok(false);
+    };
+    let mut names_to_avoid = related.substitution.values().fold(
+        StateNames::of(context.pattern),
+        StateNames::with_variables_of,
+    );
+    for roots in &related.forms {
+        let mut substitution = related.substitution.clone();
+        for (argument, roots) in arguments.iter().zip(roots) {
+            let (TermKind::Variable(variable), ArgumentRoots::Injection(source, _)) =
+                (argument.kind(), roots)
+            else {
+                continue;
+            };
+            let held_once = arguments
+                .iter()
+                .filter(|other| other.attributes().variables.contains(variable))
+                .count()
+                == 1;
+            if !held_once || substitution.contains_key(variable) {
+                continue;
+            }
+            let seed = Variable::new(variable.name.clone(), *source);
+            let inner = fresh_variable(&seed, &mut names_to_avoid, fresh_counter);
+            substitution.insert(
+                variable.clone(),
+                Term::injection(*source, variable.sort, inner),
+            );
+        }
+        if !requires_refuted_in_every_reading(context, &substitution, known)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The attempt whose `requires` excludes every related instance ([`requires_excludes_related`]):
+/// the related forms are the closure's under the anywhere equations, which is the reading of
+/// kk:t818-kore-anywhere-apart's row `congruence-apart`, so the rule does not apply where the
+/// row's reading is taken (default mode records it), and strict mode stops at the row's point,
+/// as a free constructor's clash with an anywhere production whose forms are apart is held
+/// (`matching::Matcher::conclude`). The refutation's site is reset either way, so the refutation
+/// memo, whose replay would take the reading without recording it, records nothing.
+fn excluded_by_requires(context: RuleContext<'_>) -> RuleAttempt {
+    context.reached(RefutationSite::Other);
+    if crate::open_point::rests_on_congruence_apart() {
+        RuleAttempt::NotApplicable
+    } else {
+        RuleAttempt::Indeterminate(IndeterminateReason::Match {
+            rule_id: context.rule.attributes.unique_id.clone(),
+            substitution: Substitution::new(),
+            remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+        })
     }
 }
 

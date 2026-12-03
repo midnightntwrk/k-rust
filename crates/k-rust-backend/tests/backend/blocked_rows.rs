@@ -984,12 +984,18 @@ fn anywhere_root_classes_text_with(right: &str, requires: &str, extra: &str) -> 
 ///   bounding it. Against `done()`, outside the class, the row decides the pair as within (7):
 ///   open on its point with no scope, refuted under `congruence-apart` in a default scope, the
 ///   point opened and nothing refuted in a strict one. Against `look(X)`, the right side's own
-///   root, and `go(X)`, in the class through `g`, the classes meet, the function below the root
-///   decides which terms the congruence relates, and (7) leaves the equation out: undecided for
-///   the unstated apartness (`UnstatedAnywhereApartness`, naming `get` and the constructor) in
-///   every mode, with no reading recorded and no point opened.
+///   root, and `go(X)`, in the class through `g`, the classes meet, and the pair is decided one
+///   level below the roots (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level): the
+///   subject's one root form is `(get, {done}, ..)`, which the side `get(arr(L), N)` does not
+///   admit (`done` is no `arr`), and the constructors' forms, closed under the equations' sides,
+///   are `(look, ..)`, `(get, {arr}, ..)`, `(g, ..)` and `(go, {c}, ..)`, apart from it at
+///   `get`'s first argument. So both are decided as `done()` is. The contrast: against the
+///   subject `get(arr(L), N)`, which the equation's left side admits, the forms meet, and
+///   nothing refutes `look(X)` in any mode: the pair is left to the equation
+///   ([`left_to_the_equation`]), with no reading recorded and no point opened.
 /// - `get(arr(L), N) = fexp(plus(L, N))`, a function at the right side's root: its terms may be
-///   any term of the sort, so the class has no bound, and `done()` is unstated as well.
+///   any term of the sort, so the class has no bound, and `done()` is unstated as well, and so
+///   is `look(X)`: the unbounded side may step from any form to any, so no forms are apart.
 /// - Each of the two under the requires clause `N >Int 0` (a8 2026-12-02 Q2): the clause narrows
 ///   the instances the equation relates, never its sides' roots, so the classes are the same
 ///   and so is every verdict: `look` bounds the class and the row decides `done()`, `fexp`
@@ -1004,9 +1010,8 @@ fn anywhere_root_classes_text_with(right: &str, requires: &str, extra: &str) -> 
 ///
 /// `look(X)` against `get(done(), 5)` is the leaf of SIMPLE's array programs in miniature
 /// (simple.md's `lvalue(lookup(L:Int) => loc(L))` tried at `lvalue(a[i])`, `a` and `i` still
-/// identifiers): the classes meet, the rule has no requires clause that could decide the
-/// instances reaching `get`'s equation (a8 2026-12-02 Q1), and the match stays undecided,
-/// KK-KRUST-L3-UNSTATED-APARTNESS.
+/// identifiers): the classes meet, and it is decided one level below them; the miniature with
+/// SIMPLE's injections is [`anywhere_forms_decide_simples_array_access_against_lookup`].
 #[test]
 fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
     use k_rust_backend::matching::{MissingFact, UndecidedReason};
@@ -1039,52 +1044,83 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
                 &internal_term(&definition, subject),
             )
         };
-        let undecided_unread = |pattern: &str, constructor: &str| {
+        let undecided_unread_at = |pattern: &str, subject: &str, constructor: &str| {
             for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
                 let scope = mode.map(ReadingScope::enter);
-                let result = matching(pattern, SUBJECT);
+                let result = matching(pattern, subject);
                 assert!(
                     unstated(&result, "get", constructor),
-                    "{right} {requires} {pattern} {mode:?}: {result:?}"
+                    "{right} {requires} {pattern} {subject} {mode:?}: {result:?}"
                 );
                 if let Some(scope) = scope {
                     assert_eq!(
                         (scope.readings(), scope.opened()),
                         (Vec::new(), None),
-                        "{right} {pattern} {mode:?}"
+                        "{right} {pattern} {subject} {mode:?}"
                     );
                 }
             }
         };
-
-        if bounded {
-            let open = matching("done{}()", SUBJECT);
+        let undecided_unread =
+            |pattern: &str, constructor: &str| undecided_unread_at(pattern, SUBJECT, constructor);
+        let decided_by_row = |pattern: &str| {
+            let open = matching(pattern, SUBJECT);
             assert!(
                 crate::support::open_on_anywhere_row(&open),
-                "{right} {requires}: {open:?}"
+                "{right} {requires} {pattern}: {open:?}"
             );
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);
-                let refuted = matching("done{}()", SUBJECT);
+                let refuted = matching(pattern, SUBJECT);
                 assert!(
                     matches!(refuted, MatchResult::Failed(_)),
-                    "{right} {requires}: {refuted:?}"
+                    "{right} {requires} {pattern}: {refuted:?}"
                 );
                 assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
             }
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
-                let stopped = matching("done{}()", SUBJECT);
-                assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+                let stopped = matching(pattern, SUBJECT);
+                assert!(
+                    !matches!(stopped, MatchResult::Failed(_)),
+                    "{pattern}: {stopped:?}"
+                );
                 assert_eq!(
                     (scope.readings(), scope.opened()),
-                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+                    (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                    "{pattern}"
                 );
             }
-            undecided_unread("look{}(X:SortNum{})", "look");
-            undecided_unread("go{}(X:SortExp{})", "go");
+        };
+
+        if bounded {
+            decided_by_row("done{}()");
+            // In `get`'s class, decided one level below the roots
+            // (congruence-apart-one-level): the subject's one form is `(get, {done}, ..)`,
+            // which `get(arr(L), N)` does not admit, and the patterns' forms reach `get` only as
+            // `(get, {arr}, ..)`.
+            decided_by_row("look{}(X:SortNum{})");
+            decided_by_row("go{}(X:SortExp{})");
+            // The contrast: a subject whose first argument is an `arr` term may be the
+            // equation's instance, `look(plus(L, N))`: the forms meet, and the pair is unstated
+            // as before the ruling.
+            for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                let scope = mode.map(ReadingScope::enter);
+                let result = matching(
+                    "look{}(X:SortNum{})",
+                    "get{}(arr{}(L:SortNum{}), N:SortNum{})",
+                );
+                assert!(
+                    left_to_the_equation(&result),
+                    "{right} {requires} {mode:?}: {result:?}"
+                );
+                if let Some(scope) = scope {
+                    assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
+                }
+            }
         } else {
             undecided_unread("done{}()", "done");
+            undecided_unread("look{}(X:SortNum{})", "look");
         }
         undecided_unread("m{}(X:SortInt{}, Y:SortInt{})", "m");
 
@@ -1106,6 +1142,592 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
             ),
             "{right}: {same_root:?}"
         );
+    }
+}
+
+/// SIMPLE's array access in miniature, with its injections (simple.md:647-651, :1148): the
+/// sorts `SortId` (constructors `a()`, `b()`) and `SortVal` (constructors `arr(Num)`,
+/// `nothing()`), each a subsort of `SortExp` with no common subsort, the index sort `SortIdx`
+/// (constructors `one(Num)` and `cons(Num, Idx)`, SIMPLE's index lists), the function
+/// `plus(Num, Num)`, the constructor `look(Num)` of `SortExp` (SIMPLE's `lookup`), and the
+/// production `get(Exp, Idx)` of `SortExp` (SIMPLE's `_[_]`), with neither `function{}()` nor
+/// `constructor{}()`, heading the anywhere equations
+/// `get(inj{Val, Exp}(arr(L)), one(N)) = look(plus(L, N))` and
+/// `get(inj{Val, Exp}(V), cons(N, I)) = get(get(inj{Val, Exp}(V), one(N)), I)` (SIMPLE's
+/// `V:Val[N1, N2, Vs] => V[N1][N2, Vs]`), their first arguments bound by membership as kompile
+/// writes them.
+fn simple_array_access_text() -> BackendDefinition {
+    load(&simple_array_access(GET_WITH_FUNCTIONAL_AXIOM))
+}
+
+/// Whether `result` is a match left with one remainder, the pair itself against an application
+/// of `get`: the subject is an instance of the anywhere equation
+/// `get(arr(L), N) = look(plus(L, N))`, so its root forms meet the constructor's, nothing
+/// refutes the pair, and it is left to the equation.
+fn left_to_the_equation(result: &MatchResult) -> bool {
+    matches!(
+        result,
+        MatchResult::Indeterminate { remainder, .. }
+            if remainder.len() == 1
+                && matches!(
+                    remainder[0].1.kind(),
+                    k_rust_backend::term::TermKind::Application { symbol, .. }
+                        if &*symbol.name == "get"
+                )
+    )
+}
+
+/// The sentences of [`simple_array_access_text`]: [`SIMPLE_ARRAY_SIGNATURE`], `get`'s
+/// declaration `get` ([`GET_WITH_FUNCTIONAL_AXIOM`] there) and [`SIMPLE_ARRAY_EQUATIONS`].
+fn simple_array_access(get: &str) -> String {
+    format!("{SIMPLE_ARRAY_SIGNATURE}{get}{SIMPLE_ARRAY_EQUATIONS}")
+}
+
+/// `get` as kompile writes an anywhere production: `anywhere{}()`, `functional{}()` and
+/// `injective{}()`, and its functional axiom, which states its value (kk:t818 (4)).
+const GET_WITH_FUNCTIONAL_AXIOM: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, get{}(X:SortExp{}, Y:SortIdx{}))) []
+"#;
+
+/// `get` as krust's frontend writes it for the LLVM target: `anywhere{}()` and
+/// `value-production{}()`, no `functional{}()`, no `function{}()` and no functional axiom, so
+/// no written sentence states its value, which is kk:t491-anywhere-production-value's
+/// `is-value` alone.
+const GET_VALUE_PRODUCTION: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), value-production{}()]
+"#;
+
+/// `get` as [`GET_VALUE_PRODUCTION`] with the `function{}()` the Rust/Haskell target writes
+/// beside `value-production{}()` for KORE verifiers, which a8's decision A of 2026-12-03 reads as
+/// no function (docs/compatibility.md, "value-production"): its value is still
+/// kk:t491-anywhere-production-value's `is-value` alone.
+const GET_VALUE_PRODUCTION_WITH_FUNCTION: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), function{}(), value-production{}()]
+"#;
+
+/// `get` as [`GET_WITH_FUNCTIONAL_AXIOM`] without the axiom: `functional{}()` alone, so its one
+/// value is kk:t397-functional-attribute-alone's `functional-axiom` and nothing else.
+const GET_FUNCTIONAL_ALONE: &str = r#"
+  symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+"#;
+
+/// The sorts and the symbols of [`simple_array_access_text`] but `get`.
+const SIMPLE_ARRAY_SIGNATURE: &str = r#"
+  hooked-sort SortNum{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortId{} []
+  sort SortVal{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol plus{}(SortNum{}, SortNum{}) : SortNum{} [function{}(), functional{}()]
+  symbol a{}() : SortId{} [constructor{}(), functional{}()]
+  symbol b{}() : SortId{} [constructor{}(), functional{}()]
+  symbol arr{}(SortNum{}) : SortVal{} [constructor{}(), functional{}(), injective{}()]
+  symbol nothing{}() : SortVal{} [constructor{}(), functional{}()]
+  symbol look{}(SortNum{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  sort SortIdx{} []
+  symbol one{}(SortNum{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
+  symbol cons{}(SortNum{}, SortIdx{}) : SortIdx{} [constructor{}(), functional{}(), injective{}()]
+"#;
+
+/// The subsort axioms and the anywhere equations of [`simple_array_access_text`].
+const SIMPLE_ARRAY_EQUATIONS: &str = r#"
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortId{}, SortExp{}}(F:SortId{})))
+      [subsort{SortId{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortVal{}, SortExp{}}(F:SortVal{})))
+      [subsort{SortVal{}, SortExp{}}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{}))), \and{R}(\in{SortIdx{}, R}(X1:SortIdx{}, one{}(N:SortNum{})), \top{R}()))),
+      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortIdx{}), \and{SortExp{}}(look{}(plus{}(L:SortNum{}, N:SortNum{})), \top{SortExp{}}()))
+  ) [label{}("array-lookup"), anywhere{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, inj{SortVal{}, SortExp{}}(V:SortVal{})), \and{R}(\in{SortIdx{}, R}(X1:SortIdx{}, cons{}(N:SortNum{}, I:SortIdx{})), \top{R}()))),
+      \equals{SortExp{}, R}(get{}(X0:SortExp{}, X1:SortIdx{}), \and{SortExp{}}(get{}(get{}(inj{SortVal{}, SortExp{}}(V:SortVal{}), one{}(N:SortNum{})), I:SortIdx{}), \top{SortExp{}}()))
+  ) [label{}("array-split"), anywhere{}()]
+"#;
+
+/// [`simple_array_access_text`] with SIMPLE's heating of an array access in miniature
+/// (simple.md:1143-1148): the free constructors `lv(Exp)` (SIMPLE's `lvalue`), `loc(Num)` and
+/// `heated(Exp)`, the total function `isval(Exp)`, true at an injection from `SortVal` (SIMPLE's
+/// `isKResult`, true at a value), and the rules `lv(look(N)) => loc(N)` and
+/// `lv(get(E, H)) => heated(E) requires isval(E) = value`, the heating rule of
+/// `context lvalue(HOLE::Exp[_::Exps])` where `value` is `false`.
+fn simple_heating_text(value: &str) -> BackendDefinition {
+    load(&format!(
+        r#"{}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol heated{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol isval{{}}(SortExp{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
+      \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isval-val")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(look{{}}(N:SortNum{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(loc{{}}(N:SortNum{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})),
+          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("{value}"), isval{{}}(E:SortExp{{}}))),
+      \and{{SortExp{{}}}}(heated{{}}(E:SortExp{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
+"#,
+        simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
+    ))
+}
+
+/// k-rust-a8's ruling Q1 (2026-12-02, restated 2026-12-03) on [`simple_heating_text`], from
+/// `lv(look(5))` (SIMPLE's stop at `lvalue(lookup(2))`): where a rule's `requires` excludes every
+/// instance the anywhere equations' congruence relates, the `requires` decides the pair.
+///
+/// `get(E, H)` against `look(5)` is not decided one level below the root classes: `look`'s root
+/// forms are `(look, ..)` and `(get, {inj from Val of arr}, {one})`, which meets `get(E, H)`'s.
+/// So an instance of the heating rule's left side related to the subject has `E` an injection
+/// from `SortVal`, where `isval(E)` is true.
+///
+/// - `requires isval(E) = false` excludes every related instance: the heating rule does not
+///   apply under `congruence-apart` (the closure of the forms is that reading's), so a default
+///   run steps by the lookup rule alone to `loc(5)`, stuck, recording the reading; a strict run
+///   stops at `lv(look(5))`, opening kk:t818's point and taking no reading.
+/// - The contrast, `requires isval(E) = true`, which differs only in the value: the related
+///   instances satisfy it, so nothing decides the heating rule, and the run stops at
+///   `lv(look(5))` in both modes on the unstated apartness of `get` and `look`, taking no reading.
+#[test]
+fn a_requires_false_at_every_related_instance_decides_an_anywhere_pair() {
+    use k_rust_backend::matching::MissingFact;
+    const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
+    let decided = simple_heating_text("false");
+    let start = internal_term(&decided, INITIAL);
+    let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
+    let default = run(&decided, INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == end
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&decided, INITIAL, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                        if rule_id == "heat" && *points == OpenPoint::KORE_ANYWHERE_APART
+                )
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+
+    let contrast = simple_heating_text("true");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&contrast, INITIAL, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == start
+                    && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                        IndeterminateReason::UnstatedFact {
+                            fact: MissingFact::Apartness { head, constructor, .. },
+                            ..
+                        }) if &**head == "get" && &**constructor == "look")
+                    && leaf.readings().is_empty()
+            ),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
+/// congruence-apart-one-level, on [`simple_array_access_text`]: `get`'s class of side roots is
+/// `{get, look}`, so `look(X)` against an application of `get` is not decided by the root
+/// classes; it is decided one level below them.
+///
+/// - `get(inj{Id, Exp}(a()), I)`, SIMPLE's `a[i]` with `a` an identifier and an index that
+///   tells nothing: its one root form is `(get, {inj from Id}, ..)`. Neither equation's left
+///   side admits it (an injection from `SortVal` shares no value with one from `SortId`, the
+///   sorts having no common subsort), nor the split equation's right side, whose first
+///   argument is in `get`'s class, which holds no injection (the ruling's `R`). Admitted there,
+///   it would step back to `(get, {inj from Val}, ..)` and on to forms meeting `look`'s.
+///   `look(X)`'s forms are `(look, ..)` and, through the array equation's right side,
+///   `(get, {inj from Val of arr}, {one})`, apart from the subject's at the first argument. So
+///   the pair is decided as a pair of disjoint root classes is: open on the row's point with no
+///   scope, refuted under `congruence-apart` in a default scope, the point opened and nothing
+///   refuted in a strict one.
+/// - `get(inj{Val, Exp}(nothing()), one(5))`: an injection from `SortVal` too, of a constructor
+///   at the root of no anywhere side that is not `arr`: decided alike.
+/// - The contrast, `get(inj{Val, Exp}(arr(L)), one(N))`, which differs only in the first
+///   argument: the array equation's left side admits it, it is `look(plus(L, N))`, and nothing
+///   refutes the pair
+///   in any mode: the pair is left to the equation ([`left_to_the_equation`]), with no reading
+///   recorded and no point opened.
+#[test]
+fn anywhere_forms_decide_simples_array_access_against_lookup() {
+    let definition = simple_array_access_text();
+    let matching = |pattern: &str, subject: &str| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &internal_term(&definition, pattern),
+            &internal_term(&definition, subject),
+        )
+    };
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    for subject in [
+        "get{}(inj{SortId{}, SortExp{}}(a{}()), I:SortIdx{})",
+        r#"get{}(inj{SortVal{}, SortExp{}}(nothing{}()), one{}(\dv{SortNum{}}("5")))"#,
+    ] {
+        let open = matching(PATTERN, subject);
+        assert!(
+            crate::support::open_on_anywhere_row(&open),
+            "{subject}: {open:?}"
+        );
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = matching(PATTERN, subject);
+            assert!(
+                matches!(refuted, MatchResult::Failed(_)),
+                "{subject}: {refuted:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [crate::support::CONGRUENCE_APART],
+                "{subject}"
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let stopped = matching(PATTERN, subject);
+            assert!(
+                !matches!(stopped, MatchResult::Failed(_)),
+                "{subject}: {stopped:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into())),
+                "{subject}"
+            );
+        }
+    }
+    const INSTANCE: &str =
+        "get{}(inj{SortVal{}, SortExp{}}(arr{}(L:SortNum{})), one{}(N:SortNum{}))";
+    for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+        let scope = mode.map(ReadingScope::enter);
+        let result = matching(PATTERN, INSTANCE);
+        assert!(left_to_the_equation(&result), "{mode:?}: {result:?}");
+        if let Some(scope) = scope {
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), None),
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+/// A sort `SortBot` below both `SortId` and `SortVal` of [`simple_array_access_text`] (SIMPLE's
+/// `Bottoms`, below both `Ids` and `Vals`).
+const COMMON_LOWER_SORT: &str = r#"
+  sort SortBot{} []
+  axiom{R} \exists{R}(V:SortId{}, \equals{SortId{}, R}(V:SortId{}, inj{SortBot{}, SortId{}}(F:SortBot{})))
+      [subsort{SortBot{}, SortId{}}()]
+  axiom{R} \exists{R}(V:SortVal{}, \equals{SortVal{}, R}(V:SortVal{}, inj{SortBot{}, SortVal{}}(F:SortBot{})))
+      [subsort{SortBot{}, SortVal{}}()]
+"#;
+
+/// The production `r(Exp, Exp)` of `SortExp`, carrying `idem{}()` and neither `function{}()` nor
+/// `constructor{}()`, at the root of the left side of the anywhere equation `r(A, B) = look(0)`,
+/// which puts it in `get`'s class of [`simple_array_access_text`].
+const IDEM_MEMBER: &str = r#"
+  symbol r{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), idem{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, A:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, B:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(r{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(look{}(\dv{SortNum{}}("0")), \top{SortExp{}}()))
+  ) [label{}("r-look"), anywhere{}()]
+"#;
+
+/// k-rust-a8's ruling Q3 (2026-12-03) on kk:t818-kore-anywhere-apart (7): an injection
+/// `inj{S', S}(x)` is apart from every term of an anywhere production's class under
+/// `congruence-apart` where no anywhere side's class holds the injection's head or is unbounded
+/// and kk:t401-inj-ctor-distinct's argument holds of every member of the class at `S'`, the
+/// member's `anywhere{}()` set aside. The decision rests on `congruence-apart` and on t401
+/// together. t401 is settled and the registry names no row of it, so the run records
+/// `congruence-apart` alone; what t401 rests on is its (6): the at-least-one value of a term
+/// built without a partial function (its reason (2), which kk:t818 (4) gives an anywhere
+/// production by its written functional axiom), and the reading of "F is of sort Foo" as the
+/// sort of the term.
+///
+/// On [`simple_array_access_text`], `look(X)` against `get(inj{Id, Exp}(a()), I)`, SIMPLE's
+/// `a[i]` with `a` an identifier: the subject's one form is `(get, {inj from Id}, ..)`. The
+/// equations' left sides do not admit it at the first argument by the sort route (an injection
+/// from `SortVal` against one from `SortId`, sorts with no common subsort); the split
+/// equation's right side does not admit it by Q3 (its first argument is in `get`'s class
+/// `{get, look}`, both members of `SortExp` in t401's scope at `SortId`, `get` but for its
+/// `anywhere{}()`). So the default refutes recording `congruence-apart`, and strict opens the
+/// row's point, as for disjoint root classes.
+///
+/// With `get` written without its functional axiom ([`GET_VALUE_PRODUCTION`]), t401's reason (2)
+/// for `get`'s term rests on kk:t491-anywhere-production-value's `is-value` (k-rust-a8's ruling
+/// of 2026-12-03): the default records it beside `congruence-apart`, strict stops at the row's
+/// point, and strict granted `congruence-apart` by name stops at `anywhere-production-value`;
+/// with the axiom written, that named run refutes on `congruence-apart` alone. Written with the
+/// `function{}()` decision A reads as no function ([`GET_VALUE_PRODUCTION_WITH_FUNCTION`]), the
+/// default records the same. With `get` written `functional{}()` alone ([`GET_FUNCTIONAL_ALONE`],
+/// k-rust-a8's ruling Q2 of 2026-12-03), reason (2) rests on kk:t397-functional-attribute-alone's
+/// `functional-axiom` instead: the default records it beside `congruence-apart`, strict stops
+/// first at `functional-attribute-meaning` (classifying `get`'s head asks it) and the match at
+/// the row's point, and strict granted `congruence-apart` by name stops at
+/// `functional-attribute-meaning`.
+///
+/// The contrasts, each differing from the text in sentences added:
+/// - a sort below both `SortId` and `SortVal` ([`COMMON_LOWER_SORT`], SIMPLE's `Bottoms`): the
+///   array equation's left side admits the subject by the sorts, which no longer separate the
+///   two injections, so the forms meet `look`'s; nothing decides the pair, and its apartness is
+///   unstated (`get` against `look`) in every mode, no reading taken and no point opened;
+/// - an unbounded class (a collapse side, [`COLLAPSE_LEFT`]) and a member carrying `idem{}()`
+///   ([`IDEM_MEMBER`]), t401 (5)'s exclusion, which also leaves the class without bound
+///   (kk:t818 (7)): the apartness is unstated (`get` against `look`) in every mode, no reading
+///   taken and no point opened. An overloaded member or one carrying `unit{}()` leaves the class
+///   without bound in the same way (`definition::anywhere_side_root`).
+#[test]
+fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    const SUBJECT: &str = "get{}(inj{SortId{}, SortExp{}}(a{}()), I:SortIdx{})";
+    let matching = |definition: &BackendDefinition| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            definition,
+            &internal_term(definition, PATTERN),
+            &internal_term(definition, SUBJECT),
+        )
+    };
+    let decided = simple_array_access_text();
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&decided)),
+        "{:?}",
+        matching(&decided)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&decided);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&decided);
+        assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+
+    // `get` with no written functional axiom (`GET_VALUE_PRODUCTION`): t401's reason (2) for
+    // `get`'s term is kk:t491-anywhere-production-value's `is-value`, so the refutation rests on
+    // it beside `congruence-apart`. Strict stops at the row's point; granted `congruence-apart`
+    // by name, it stops at kk:t491's, the one reading left that the decision needs.
+    let production_value = k_rust_backend::open_point::ParameterReading {
+        parameter: "anywhere-production-value",
+        reading: "is-value",
+    };
+    let unwritten = load(&simple_array_access(GET_VALUE_PRODUCTION));
+    assert!(
+        unwritten.load_readings().contains(&production_value),
+        "{:?}",
+        unwritten.load_readings()
+    );
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&unwritten)),
+        "{:?}",
+        matching(&unwritten)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&unwritten);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [production_value, crate::support::CONGRUENCE_APART]
+        );
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&unwritten);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::KORE_ANYWHERE_APART
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let stopped = matching(&unwritten);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::ANYWHERE_PRODUCTION_VALUE.into())
+        );
+        assert!(!scope.readings().contains(&production_value));
+    }
+    // The contrast with the written functional axiom, granted the same: it rests on
+    // `congruence-apart` alone, so the named run refutes, recording that reading only.
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let refuted = matching(&decided);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+
+    // `get` written `function{}()` beside `value-production{}()` (decision A: no function, for
+    // kk:t818's scope as for the role): its value is kk:t491's `is-value` as above, so the
+    // default refutes recording it beside `congruence-apart`.
+    {
+        let with_function = load(&simple_array_access(GET_VALUE_PRODUCTION_WITH_FUNCTION));
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&with_function);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [production_value, crate::support::CONGRUENCE_APART]
+        );
+    }
+
+    // `get` written `functional{}()` alone, no axiom (k-rust-a8's ruling Q2 of 2026-12-03):
+    // t401's reason (2) for `get`'s term is kk:t397-functional-attribute-alone's
+    // `functional-axiom`, so the default refutes recording it beside `congruence-apart`, and a
+    // strict run granted `congruence-apart` by name stops at kk:t397's point, the one reading
+    // left that the decision needs. It differs from the decided text only in the axiom.
+    let functional_axiom = k_rust_backend::open_point::ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    };
+    let functional_alone = load(&simple_array_access(GET_FUNCTIONAL_ALONE));
+    assert!(
+        crate::support::open_on_anywhere_row(&matching(&functional_alone)),
+        "{:?}",
+        matching(&functional_alone)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&functional_alone);
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [functional_axiom, crate::support::CONGRUENCE_APART]
+        );
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&functional_alone);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::KORE_ANYWHERE_APART
+            ),
+            "{stopped:?}"
+        );
+        // The scope's stop is kk:t397's: classifying `get`'s head asks whether its normal forms
+        // are rigid, which rests on `functional-axiom` alone (`has_rigid_normal_forms`), before
+        // the match reaches the row; the head read open, the match itself then stops at the
+        // row's point.
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (
+                Vec::new(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+            )
+        );
+    }
+    {
+        let scope = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            k_rust_backend::open_point::NamedReadings::from_ids(&[
+                "kk:t818-kore-anywhere-apart#congruence-apart",
+            ])
+            .expect("the reading id resolves"),
+        );
+        let stopped = matching(&functional_alone);
+        assert!(
+            matches!(
+                stopped,
+                MatchResult::Undecided(UndecidedReason::ReadingPair(point))
+                    if point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        );
+        assert!(!scope.readings().contains(&functional_axiom));
+    }
+
+    for (name, added) in [
+        ("common lower sort", COMMON_LOWER_SORT),
+        ("collapse", COLLAPSE_LEFT),
+        ("idem", IDEM_MEMBER),
+    ] {
+        let contrast = load(&format!(
+            "{}{added}",
+            simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
+        ));
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let result = matching(&contrast);
+            assert!(
+                matches!(
+                    &result,
+                    MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                        head,
+                        ground: UnvaluedHead::UnstatedAnywhereApartness,
+                        constructor,
+                    })) if &**head == "get" && &**constructor == "look"
+                ),
+                "{name} {mode:?}: {result:?}"
+            );
+            if let Some(scope) = scope {
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{name} {mode:?}"
+                );
+            }
+        }
     }
 }
 
