@@ -5553,15 +5553,21 @@ module KORE-NATIVE
   rule patVarsAll(ListItem(_) Ps, Vs) => patVarsAll(Ps, Vs) [owise]
   rule patVarNew(V:KorePattern, Vs) => #if listHas(Vs, V) #then Vs #else Vs ListItem(V) #fi
 
+  // The valuations are read by total lookups (CASTST2, family T2; k-rust-a8's ruling of 2026-12-04):
+  // an absent key gives noValuation(), of a sort no KorePattern is or injects into, so match,
+  // valuesIn and sameAt answer it by their off-sort ticket (KK-INVARIANT-OFF-SORT), never a value.
+  // No absent key reaches these reads: V is one of keysAmong(patVars(P), Th2), so V in_keys(Th2),
+  // and the reads of Th stand under V in_keys(Th) (CASTR1's reading of R1).
+  syntax NoValuation ::= noValuation() [symbol(noValuation)]
   rule mergeSub(_, A, _, .List) => A
-  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
+  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], B, C, W), Th2, Vs)
     requires notBool V in_keys(Th)
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, Th:Map [ V ]))), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, Th:Map [ V ] orDefault noValuation()))), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, Th:Map [ V ], Th2:Map [ V ])), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation())), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   rule conflict(acc(Th, B, _, W), apart) => acc(Th, B, true, W)
   rule conflict(acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
   rule conflict(A, _) => A [owise]   // two ground subterms that differ never match
@@ -14875,7 +14881,7 @@ module KORE-NATIVE
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
   rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ]), J, T))
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ] orDefault noValuation()), J, T))   // the key is in Th (bindIns's first Bool); an absent one would ticket (noValuation, section 4)
   rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
@@ -14899,13 +14905,15 @@ module KORE-NATIVE
   // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
   // and variables (ctorTerm), and the matcher binds only its variables.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] ], Th2, Vs, J)
+  // Total lookups, as mergeSub's (noValuation, section 4): V in_keys(Th2) by keysAmong, the reads
+  // of Th under V in_keys(Th); an absent key would answer the off-sort ticket through match.
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], Th2, Vs, J)
     requires notBool V in_keys(Th)
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th, Th2, Vs, J)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J)
-    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, Th:Map [ V ], Th2:Map [ V ]))))
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation()))))
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
