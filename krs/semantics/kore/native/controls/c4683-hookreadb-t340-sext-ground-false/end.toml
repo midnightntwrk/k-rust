@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4683-hookreadb-t340-sext-ground-false (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane HOOKREAD-B); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4683-HOOKREADB-T340-SEXT-GROUND-FALSE"
+argument = '''
+The text: as native/controls/c4681-hookreadb-t201-sext-ground-true, sbits at (N, N, N) : N hooked
+INT.signExtendBitRange, but its one ground sentence is \implies(\top, sbits(13, 1, 2) = \and(2, \top)),
+the bits read unsigned; the rewrite axiom go => c(sbits(13, 1, 2)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. sbits passes kk:t405-hook-attribute [ruling.kore] (2)'s test at INT.signExtendBitRange's
+signature, so the hook gives sbits its values (kk:t405-hook-attribute A); kk:t201-int-bitrange
+(settled, hook-value) states signExtendBitRangeInt(13, 1, 2) = -2, the two bits 10 read signed (its own
+point).
+The sentence. Its premise holds, so it states sbits(13, 1, 2) = 2. The hook gives -2, and -2 and 2 are
+distinct integers (kk:t405-hook-attribute (D) and [ruling.kore] (3)): the text states two values of one
+application there, and has no model (kk:t340-hook-eq-values, settled, form no-model), whatever the run
+applies.
+The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. Nothing by value: t201-hook-eq-int-bitrange-unread (MUTATIONS.toml) answers
+KK-WHOLETEXT-HOOK-UNREAD, a ticket. It is the no-model guard of the signed reading: a reader that gave
+signExtendBitRangeInt the unsigned bits would find the sentence true and answer the finals c(2), a value
+the end lacks.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]

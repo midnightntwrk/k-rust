@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4680-hookreadb-t201-bitrange-ground-true (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane HOOKREAD-B); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4680-HOOKREADB-T201-BITRANGE-GROUND-TRUE"
+argument = '''
+The text: N declared with hook{}("INT.Int"); bits at (N, N, N) : N declared with hook{}("INT.bitRange")
+and function, as K's text declares bitRangeInt; constructors go and c of one argument at N, with their
+one-value and apart axioms written by hand; one ground sentence of the text's own,
+\implies(\top, bits(13, 1, 2) = \and(2, \top)); and the rewrite axiom go => c(bits(13, 1, 2)), each
+literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. K's text states INT.bitRange at (Int, Int, Int) : Int and N is declared with Int's sort
+hook, so bits passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives bits its values
+(kk:t405-hook-attribute A). kk:t201-int-bitrange (settled, hook-value) states bitRangeInt(I, IDX, LEN)
+at IDX >= 0 and LEN >= 0 as (I >>Int IDX) modInt (1 <<Int LEN): at (13, 1, 2) that is 6 modInt 4 = 2
+(t201's own point). N's elements are the integers, each literal one of them (kk:t405-hook-attribute
+(D) and [ruling.kore] (3)).
+The sentence. Its premise holds, so it states bits(13, 1, 2) = 2. bits is a hook, so the sentence
+defines no value of bits: it is true or false of the hook's value (kk:t193-hook-eq-user (3),
+kk:t340-hook-eq-values). The hook gives 2: it is true and adds no value, and the text has the model in
+which bits is the hook, in every model bits(13, 1, 2) being 2.
+The step. go is go's left side, so go steps to c(bits(13, 1, 2)), which is c(2), and to no other
+(kk:t02-step-successors); no c-term is go's element by the apart axiom, so c(2) is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("2")). No unsettled entry bears.
+What this control kills. Nothing by value: t201-hook-eq-int-bitrange-unread (MUTATIONS.toml, the
+reader dropped) leaves the sentence at a hook no reader reads and answers
+KK-WHOLETEXT-HOOK-UNREAD, a ticket. It measures that kore.k reads bitRangeInt's sentence (main before
+HOOKREAD-B answered that ticket).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("2"))']

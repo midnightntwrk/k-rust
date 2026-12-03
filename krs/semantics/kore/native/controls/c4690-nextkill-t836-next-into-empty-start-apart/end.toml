@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4690-nextkill-t836-next-into-empty-start-apart (README.md,
+# "Controls"; NEXTKILL): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4690-NEXTKILL-T836-NEXT-INTO-EMPTY-START-APART"
+argument = '''
+The text: c4564's sentences (a constant a of SortS with no attribute and its written one-value sentence;
+c declared with function{}() and the sentence c() = \bottom{SortS}(); the sentence \implies{S}(a(),
+\next{S}(c())); the rewrite axiom a => c()), beside a second constant b with no attribute, its written
+one-value sentence and the written sentence \not(\and(a(), b())). The start is b().
+No model. c() = \bottom makes c() the empty set in every model (introduction-to-matching-logic.tex:
+880-885). \next(c()) is the set of states with a successor in c()'s set (introduction-to-matching-
+logic.tex:1954-1962), so it is empty, and the sentence \implies(a(), \next(c())) makes a() empty, against
+a's one-value sentence. Every sentence used is written; b, its sentences, the rewrite axiom and the start
+play no part: the text has no model whatever its rules and its start, and a text with no model has no
+final configuration in any model, so the start's own finality (no rule's left side holds b's element,
+a's being apart from it by a written sentence) gives no end.
+The entry that states this no model is kk:t836-written-facts-no-denotation, clause (h), a next into the
+empty set, as at c4564: the implication is written (:15); Q's empty set, c() = \bottom, is a written
+sentence (:13); P's element is a's written one-value sentence (:9), its at-least part, a has no
+attribute (:4), so it holds under each reading of kk:t400-ctor-functional and does not rest on
+functional{}() (kk:t397-functional-attribute-alone is not met). kk:t421-next-control is only (h)'s
+premise that the written implication is a sentence a model must satisfy. No closure (kk:t02-step-
+successors) is used: the one rule's sides are the sentence's own, so no head is apart and the closure
+gives no no model here. The union of the entries whose statements the derivation uses is {t836}:
+nomodel(kk:t836-written-facts-no-denotation).
+What this control tells. The start applies neither P's head nor Q's, so no application the run evaluates
+meets the sentence that rule [gateread2-next-into-empty] reads (kore.k section 6 (4)): where that rule
+is removed (mutation gateread2-next-into-empty-unread) nothing else decides the no model, the run from
+b() meets no rule, and its end is a value, the finals {b()}, a wrong value against the no model.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

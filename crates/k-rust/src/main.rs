@@ -3423,10 +3423,6 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     for warning in k_rust::backend::execution::value_claim_warnings(&backend) {
         eprintln!("{warning}");
     }
-    // A granted reading the definition's load contradicts is refused before the run: the load's
-    // verdicts rest on its own reading.
-    k_rust::backend::named_readings_apply(&granted_readings, backend.load_readings())
-        .map_err(|error| format!("--reading: {error}"))?;
     // The sentences of the text's own that could leave it no model are read once, at the load,
     // from the text the definition was loaded from: one decided false answers "no model", and
     // otherwise the run refuses at the first not decided that refuses unless it decides that the
@@ -3444,6 +3440,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         &main_module,
         &backend,
     ));
+    granted_readings_apply(&granted_readings, backend.load_readings(), || text.clone())?;
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3648,6 +3645,23 @@ fn krun_configuration_error(error: ConfigurationError) -> Box<dyn Error> {
     }
 }
 
+/// Whether a run of `krun`, `kore-exec` or `kprove` takes its granted readings `granted` over a
+/// load that read `load_readings`, over a text that answers as `text` says (read only where a
+/// granted reading conflicts). A granted reading the load contradicts is refused before the run,
+/// the load's verdicts resting on its own reading, unless the text answers first: the text's
+/// sentences are read from the text by the load's own readings, and a sentence decided false of
+/// every model leaves the text no model under every reading, the conflicting one included, while
+/// one not decided whose form refuses refuses whatever the request asks
+/// (`execution::TextAnswer::over_refusal`, which keeps the conflict as secondary information).
+fn granted_readings_apply(
+    granted: &k_rust_backend::open_point::NamedReadings,
+    load_readings: &[k_rust_backend::open_point::ParameterReading],
+    text: impl FnOnce() -> k_rust::backend::execution::TextAnswer,
+) -> Result<(), Box<dyn Error>> {
+    k_rust::backend::named_readings_apply(granted, load_readings)
+        .map_err(|error| text().over_refusal(format!("--reading: {error}")) as Box<dyn Error>)
+}
+
 fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // The readings the initial pattern rests on and the granted readings are read before any
     // work: a pair or an id that is no reading of a registry row refuses the run, naming it.
@@ -3704,16 +3718,15 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
         backend.add_module(&source, true)?;
     }
     let definition = backend.select_definition(Some(&options.module))?;
-    // A granted reading the definition's load contradicts is refused before the run: the load's
-    // verdicts rest on its own reading.
-    k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
-        .map_err(|error| format!("--reading: {error}"))?;
     // The sentences of the text's own (the added modules' included) that could leave it no
     // model, read once at the load: one decided false answers "no model", and otherwise the run
     // refuses at the first not decided that refuses unless it decides that the text has no
     // model (`execution::withheld`).
     let text =
         k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?);
+    granted_readings_apply(&granted_readings, definition.load_readings(), || {
+        text.clone()
+    })?;
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -4558,10 +4571,19 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     for warning in k_rust::backend::execution::value_claim_warnings(&definition) {
         eprintln!("{warning}");
     }
-    // A granted reading the definition's load contradicts is refused before any proof: the
-    // load's verdicts rest on its own reading.
-    k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
-        .map_err(|error| format!("--reading: {error}"))?;
+    // A granted reading the definition's load contradicts is refused before any proof, the
+    // load's verdicts resting on its own reading, unless the text answers first, as a run's does
+    // (`granted_readings_apply`): every run ends at "no model" where the text has none, and that
+    // answer says more than the conflict. It is not a matter of soundness: in matching logic a
+    // text with no model entails every claim, so a claim proved there is true, and a proved
+    // answer on such a text is a missing "no model", not a wrong verdict.
+    granted_readings_apply(&granted_readings, definition.load_readings(), || {
+        k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
+            &syntax,
+            &options.module,
+            &definition,
+        ))
+    })?;
     if options.load_only {
         return timings.write(options.timings.as_deref());
     }

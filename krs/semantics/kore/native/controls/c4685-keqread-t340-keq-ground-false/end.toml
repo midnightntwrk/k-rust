@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c4685-keqread-t340-keq-ground-false (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane KEQREAD); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4685-KEQREAD-T340-KEQ-GROUND-FALSE"
+argument = '''
+The text: sorts K and KItem, named SortK{} and SortKItem{}; B declared with hook{}("BOOL.Bool") and N
+with hook{}("INT.Int"); constants go and dotk, c at (B), kseq at (KItem, K) : K, constants a and b at
+KItem; eqk declared with hook{}("KEQUAL.eq") at (K, K) : B, quot with hook{}("INT.tdiv") at (N, N) : N;
+the one-value axioms of go, dotk, a, b and every c- and kseq-term; the apart axioms \not(\and(go, c(X0)))
+and \not(\and(a, b)); kseq's one-way axiom; two ground sentences of the text's own, \implies(\top,
+eqk(kseq(a, dotk), kseq(b, dotk)) = \and(true, \top)) and \implies(\top, quot(3, 0) = \and(3, \top));
+and the rewrite axiom go => c(eqk(kseq(a, dotk), kseq(a, dotk))). No name is read but the argument
+sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The values. eqk passes t405 [ruling.kore] (2)'s test as c58-h3-keq-ctors-apart's does (SortK{}
+arguments, a result declared with BOOL.Bool's sort hook), and quot as c3954-hooksup2-t31-div-zero-
+unapplied's does: the hooks give eqk and quot their values (kk:t405-hook-attribute A), so neither
+sentence defines a value; each is true or false of the hook's (kk:t193-hook-eq-user (3)).
+The eqk sentence. kseq(a, dotk) and kseq(b, dotk) each denote one element (the one-value axioms); a
+and b are apart by the written axiom and kseq is one way, so the two sequences meet only in kseq(a and
+b, dotk), which is empty: they denote different elements, and eqk of them is false (kk:t32-keq-ite),
+the element \dv{B}("false") denotes, distinct from true's (t405 (D)). That holds whatever the counts
+of the terms (kk:t400-ctor-functional: apart by the written axiom at every element pair). The premise
+is \top, so the sentence states true there: two values of one application, and the text has no model
+(kk:t340-hook-eq-values, settled, form no-model, (1) and (2)).
+The quot sentence. quot(3, 0) has no value (kk:t31-int-division, settled: no value at a zero divisor),
+while 3 denotes one element; an equality holds where its two sides denote one set of elements
+(\equals), so the sentence, stated at its one valuation, is false there and the text has no model by
+t31's absence (k-rust-a8's ruling on c3950). It is not false by two values: one side has none.
+Two entries each state that the text has no model, so the id set is their union (k-rust-a8,
+NOMODELSET, 2026-12-02 06:50). The run's step does not bear.
+The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. keqread-ground-value-unread (MUTATIONS.toml: KEQUAL's ground sentences left
+unread) keeps the eqk sentence undecided; the quot sentence still leaves no model, so it answers
+nomodel("kk:t31-int-division") alone, a different decided id set: a kill by value. The quot sentence is
+there for that: without it the mutant answers a ticket, which kills nothing.
+'''
+
+[[end]]
+nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]

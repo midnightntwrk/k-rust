@@ -1,0 +1,8 @@
+# kink-flow corpus manifest for the whole-text report fixture (decided false).
+[spec]
+entry = "spec.k"
+main_module = "NOMODEL"
+
+[[program]]
+id = "go"
+text = "go"

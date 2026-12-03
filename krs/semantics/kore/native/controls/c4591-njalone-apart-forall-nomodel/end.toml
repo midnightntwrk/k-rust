@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4591-njalone-apart-forall-nomodel (README.md,
+# "Controls"; NJALONE): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. A no-junk sentence at T beside an unread \not sentence whose
+# body is not monotone (a \forall over T of an \equals): together they leave no model.
+module = "C4591-NJALONE-APART-FORALL-NOMODEL"
+argument = '''
+The text. A plain sort T with one constructor a, its one-value axiom
+axiom{R} \exists{R}(Val:T, \equals{T, R}(Val, a())) [functional{}()]; the sentence
+axiom{} \not{T}(\forall{T}(X:T, \equals{T, T}(X, a()))); the no-junk sentence
+axiom{} \or{T}(a(), \bottom{T}()) [constructor{}()]; and a run sort S with constructors go and d,
+their one-value and no-confusion axioms, S's no-junk sentence, and go => d. The start is go.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only
+where T's carrier is what a denotes, and a's one-value axiom makes that one element e: T's carrier is
+{e}. \equals{T, T}(X, a()) is a predicate, the whole carrier where X's element is a's and the empty
+set elsewhere, so \forall X:T of it is the whole carrier exactly where every element of T is e, which
+holds; its \not is then the empty set, and an axiom holds only where it denotes the whole carrier,
+which is never empty (kk:t192-sort-no-constructor (1), settled). So the \not sentence fails in every
+model of the other sentences: the end is nomodel {t192, t745}.
+Without the no-junk sentence at T the text has a model (T = {e, x}), and the run's end is d. So the
+no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling on
+HOOKSUP2): a value end d here is a wrong end.
+Why it is an NJALONE control. The \not sentence is unread and at T (X ranges over T). Its body is not
+monotone (\forall, \equals), so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive):
+restricting T to a's image can make it false, and here does. kore.k answers
+KK-WHOLETEXT-NOJUNK-ALONE (no value). The mutant wtfam-nojunk-apart-any, which takes any \not
+sentence, answers d.
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor", "kk:t745-propositional-connectives-quantifiers"]

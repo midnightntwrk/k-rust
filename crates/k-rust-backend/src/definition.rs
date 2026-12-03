@@ -1625,10 +1625,9 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
 /// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
 /// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
 /// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
-/// writes `function{}()` without `value-production{}()` (`SymbolAttributes::written_function`:
-/// beside that marker, a written `function{}()` is one added for KORE verifiers, and the symbol
-/// is read as no function, a8 decision A of 2026-12-03). A domain
-/// value is no symbol and is in the scope: it is a ground
+/// writes `function{}()` (`SymbolAttributes::written_function`, read as written,
+/// `value-production{}()` beside it or not). A domain value is no symbol and is in the scope: it
+/// is a ground
 /// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
 /// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
 /// describes is not the one the text's equations generate under those attributes' axioms, and
@@ -1671,10 +1670,9 @@ fn anywhere_equation_in_apart_scope(
 /// elements are among its first conjunct's (kompile writes the right side beside its ensures
 /// clause as `\and(right, ensures)`), so its root is that conjunct's. A root bounds its class
 /// where it is a symbol declared in `symbols` whose terms no axiom of its own relates to terms
-/// of another root: not an injection, not written `function{}()` without `value-production{}()`
-/// (beside that marker a written `function{}()` is one added for KORE verifiers, and the symbol
-/// is read as no function, a8 decision A of 2026-12-03, `SymbolAttributes::written_function`),
-/// named by no `overload{}()` attribute, with neither
+/// of another root: not an injection, not written `function{}()` (as written,
+/// `value-production{}()` beside it or not, `SymbolAttributes::written_function`), named by no
+/// `overload{}()` attribute, with neither
 /// `unit{}()` nor `idem{}()` ([`AlgebraicAxioms::keeps_root`]), no macro or alias, and heading
 /// the left side of no equation of `other_equation_heads` (the theory's equations without
 /// `anywhere{}()`, its own root-keeping algebraic laws left out: [`keeps_own_root`]).
@@ -1887,10 +1885,11 @@ fn anywhere_class_sources(
                 && value_productions.contains(name),
             functional_axiom,
         };
-        // A function's terms may be those of any root, so t401 excludes it; the member is a
-        // function where kk:t818's scope reads one (`SymbolAttributes::written_function`).
-        let valued = !attributes.written_function
-            && (!attributes.owes_definedness() || !readings.is_empty());
+        // A function's terms may be those of any root, so t401 excludes it: a member that
+        // writes `function{}()` has no entry in `scope`, read from the written text alone,
+        // `value-production{}()` beside it or not ([ruling.kore] (4); k-rust-a8's ruling of
+        // 2026-12-03).
+        let valued = !attributes.owes_definedness() || !readings.is_empty();
         let own = if valued {
             scope.get(name).cloned().unwrap_or_default()
         } else {
@@ -3692,10 +3691,14 @@ impl BackendDefinition {
     /// are no restriction: `A_p` is `\bottom` when no other rewrite axiom of sort S may have a
     /// number smaller than the axiom's (each candidate number of every other one is at least
     /// each of its own), and `\ceil(ψ)` holds wherever φ does when the load discharged the
-    /// definedness of each of the axiom's rules (`definedness_discharged`, on no reading of the
-    /// load), its right side a term with no ensures. A rule the load does not take on every
-    /// instance of φ (not executable, or under a `concrete` or `symbolic` constraint) is not
-    /// read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
+    /// definedness of each of the axiom's rules (`definedness_discharged`) on no reading: neither
+    /// kk:t491's `is-value` nor kk:t397-functional-attribute-alone's `functional-axiom`, which
+    /// the discharge takes inside `open_point::marking_functional_axiom` and leaves for each step
+    /// by the rule to ask. The refusal is the load's own conclusion, kept past every run, so it
+    /// must hold in every reading, and no run is there to record one; a discharge that rested on
+    /// either reading leaves `\ceil(ψ)` unshown. Its right side is a term with no ensures. A
+    /// rule the load does not take on every instance of φ (not executable, or under a `concrete`
+    /// or `symbolic` constraint) is not read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
     /// closure would entail through several, is refused though it may be entailed.
     fn check_next_axioms(&self, next_axioms: &[ClassifiedAxiom]) -> Result<(), DefinitionError> {
         let refused = |why| Err(DefinitionError::Axiom(AxiomError::NextNotEntailed(why)));
@@ -3773,6 +3776,7 @@ impl BackendDefinition {
                         && rule.ensures.is_empty()
                         && rule.computed_attributes.definedness_discharged
                         && !rule.computed_attributes.discharge_rests_on_production_value
+                        && !rule.computed_attributes.discharge_rests_on_functional_axiom
                 });
             if !defined {
                 return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
@@ -4879,11 +4883,11 @@ impl BackendDefinition {
                 &sort_graph,
                 // `anywhere{}()` set aside: under `congruence-apart` the anywhere equations are
                 // the only further source of equality, and the class accounts for them. A
-                // written `function{}()` is read by the member's `written_function` instead
-                // (`anywhere_class_sources`), as kk:t818's scope reads it.
+                // written `function{}()` stays excluded as written: t401's test is read from
+                // the written text alone ([ruling.kore] (4); k-rust-a8's ruling of 2026-12-03).
                 &T401_EXCLUDED
                     .into_iter()
-                    .filter(|key| !matches!(key, KoreAttribute::Anywhere | KoreAttribute::Function))
+                    .filter(|key| !matches!(key, KoreAttribute::Anywhere))
                     .collect::<Vec<_>>(),
             ),
             &value_productions,
@@ -7280,13 +7284,12 @@ fn symbol_attributes(
         parted_constant_keywords,
     }
     .into();
-    // kk:t818-kore-anywhere-apart's scope reads a written `function{}()` as a function, except
-    // beside `value-production{}()`: that pair marks a `function{}()` written only so that KORE
-    // verifiers admit equations headed by the symbol (docs/compatibility.md, "value-production"),
-    // and the symbol is read as no function there, as for the role (a8 decision A, 2026-12-03;
-    // `SymbolAttributes::anywhere_production`). A text that writes `function{}()` alone keeps a
-    // function.
-    symbol.written_function = function && !attributes.has(KoreAttribute::ValueProduction);
+    // kk:t818-kore-anywhere-apart's scope reads a written `function{}()` as a function, as
+    // written, `value-production{}()` beside it or not (a8, 2026-12-03: decision A retired once
+    // the frontend writes an anywhere base head's value by `functional{}()` and its functional
+    // axiom; docs/compatibility.md, "value-production"). The role reads the pair otherwise
+    // (`declared_function` above).
+    symbol.written_function = function;
     Ok(symbol)
 }
 

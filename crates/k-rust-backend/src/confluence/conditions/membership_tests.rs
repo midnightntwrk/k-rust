@@ -450,6 +450,99 @@ fn a_not_literal_over_a_partial_item_is_read_only_where_it_is_defined() {
     assert!(contradictory(&definition, &conjuncts));
 }
 
+/// The item of a `\not` membership literal may be shown defined only by kk:t397's
+/// `functional-axiom` (KEQUAL-7): `fa` is written `functional{}()` with no written existence
+/// fact, so `fa(X)` is defined wherever `X` is only under that reading. A default scope refutes
+/// `\not(isA(fa(X)) = false)` beside `\not(isD(fa(X)) = false)` recording it alone; the check,
+/// withholding it, does not refute and opens nothing. The cause, the item `X` itself, is refuted
+/// asking nothing in both. The item's own definedness is the path observed here: the
+/// Application branch of the membership definedness, which counts a `functional{}()` symbol
+/// over arguments shown defined, is unobservable with this prelude, since every Bool
+/// connective a membership atom can be wrapped in is declared total and is defined asking
+/// nothing.
+#[test]
+fn a_not_membership_item_defined_by_functional_axiom_alone_records_it() {
+    use crate::open_point::{FUNCTIONAL_AXIOM, ReadingMode, ReadingScope};
+    let definition = fixed("symbol fa{}(SortT{}) : SortT{} [function{}(), functional{}()]\n");
+    let not = |predicate: &str, item: &str| {
+        Predicate::Not(Arc::new(literal(&definition, predicate, item, false)))
+    };
+    let conjuncts = |item: &str| [not("isA", item), not("isD", item)];
+    let applied = "fa{}(X:SortT{})";
+    let variable = "X:SortT{}";
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(!contradictory(&definition, &conjuncts(applied)));
+    assert!(contradictory(&definition, &conjuncts(variable)));
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(&definition, &conjuncts(variable)));
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(&definition, &conjuncts(applied)));
+    assert_eq!(scope.readings(), [FUNCTIONAL_AXIOM]);
+}
+
+/// A lone negative in the membership reader (a8 2026-12-03, Q11): `mk`, a constructor whose one
+/// value rests on kk:t400-ctor-functional's `one-value`, may denote several elements in a scope
+/// withholding it. `isA(mk) = true` (every element in `A`) beside `\not(isT(mk) = true)` (some
+/// element outside `T`, `A < T`) is refuted by the check asking nothing, and records nothing in a
+/// default scope. The contrasts, satisfiable by an `mk` of an element of `A` and one of `D`,
+/// which the check does not refute and a default scope refutes recording `one-value`: two
+/// `\not` literals, `\not(isA(mk) = false)` and `\not(isD(mk) = false)`; and one `\not` naming
+/// `mk` in two of its literals, `\not((notBool isA(mk) orBool notBool isD(mk)) = true)`.
+#[test]
+fn a_lone_not_membership_refutes_asking_nothing() {
+    use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    let definition = fixed("symbol mk{}() : SortT{} [constructor{}()]\n");
+    let d = &definition;
+    let item = "mk{}()";
+    let not = |predicate: Predicate| Predicate::Not(Arc::new(predicate));
+    let lone = [
+        literal(d, "isA", item, true),
+        not(literal(d, "isT", item, true)),
+    ];
+    let atom = |predicate: &str| format!("{predicate}{{}}({})", sequence(item, "T"));
+    let twice = Predicate::Equals(
+        term(
+            d,
+            &format!(
+                "orBool{{}}(notBool{{}}({}), notBool{{}}({}))",
+                atom("isA"),
+                atom("isD")
+            ),
+        ),
+        term(d, &dv(true)),
+    );
+    let contrasts = [
+        vec![
+            literal(d, "isT", item, true),
+            not(literal(d, "isA", item, false)),
+            not(literal(d, "isD", item, false)),
+        ],
+        vec![literal(d, "isT", item, true), not(twice)],
+    ];
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &lone), "the lone negative");
+    for conjuncts in &contrasts {
+        assert!(!contradictory(d, conjuncts), "{conjuncts:?}");
+    }
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &lone), "the lone negative");
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for conjuncts in &contrasts {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(contradictory(d, conjuncts), "{conjuncts:?}");
+        assert_eq!(scope.readings(), [ONE_VALUE], "{conjuncts:?}");
+    }
+}
+
 /// A random poset of sorts below `KItem`, its membership predicates and near misses, and the
 /// same definition with a witness constructor per sort.
 struct Case {

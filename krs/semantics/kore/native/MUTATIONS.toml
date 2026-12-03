@@ -367,6 +367,14 @@ misunderstanding = "kk:t492-raw-non-ascii-literal (1) and (5) are not taken: a s
   find = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)'''
   replace = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => rawFrom(T, I +Int 1)'''
 
+[[mutation]]
+id = "t807-raw-read-as-escape-taken"
+misunderstanding = "kk:t807-string-literal-control-character is not taken: a string literal that holds a C0 control (U+0000 to U+001F, TAB, LF and CR included) or DEL written as itself is read as that character, as if written as its escape (TAB as \"\\t\"), so the text is not refused at check 0b and the reader gives it the theory of the escaped text (against kore-syntax.md:17-29: such a character is no <char>, so the literal is no <string-literal> and the text conforms to no <definition>; the text is refused naming the entry). The edit is rule [t807-control-character-invalid], which then finds no such character. native/controls/c1332-g-string-literal-raw-character kills it (TAB as itself in a String \\dv of the one rewrite axiom go => c(\\dv{T}(\"a<TAB>b\")): the mutant reads the text and ends at {c(\"a\\x09b\")}, against refused(\"kk:t807-string-literal-control-character\")), and malformed/n34-raw-control-literal (TAB as itself in an attribute's literal: the mutant ends at its start Lbla{}(), against the same refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t807-control-character-invalid]: controlFrom(T, I) => isControlCode(ordChar(substrString(T, I, I +Int 1))) orBool controlFrom(T, I +Int 1)'''
+  replace = '''rule [t807-control-character-invalid]: controlFrom(T, I) => controlFrom(T, I +Int 1)'''
+
 # t691-one-operand-alias-head-ticket-taken and t691-one-operand-alias-bare-ticket-taken are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
 #   only kills, c1920 {done}, c1921 {b}, c1922 refused naming kk:t412-ill-sorted-application and c1923
@@ -1203,7 +1211,7 @@ misunderstanding = "a sentence no reader takes is taken to bear on the fact a sp
 
 [[mutation]]
 id = "t423-condnf-unread-apart-set-aside-taken"
-misunderstanding = "a sentence no reader takes is taken to bear on the end only through the fact a split rests on, so one that applies no symbol of the fact's closure and is written at none of its sorts is set aside and the split taken, as if a sentence apart from the split's terms could not leave the text no model (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (a): no model is its own end, distinct from every finals list, ruling (5) of 2026-11-30, and kore.k does not decide whether a sentence it does not read keeps a model, so every unread sentence left in the gate's List bears). The edit restores the labelled rule t423-condnf-unread (kore.k section 5b) as it was before CONDNFGAPS, its closure test (i) and (ii). native/controls/c4281-carrierbound-class-ii-ticket tells it apart from kore.k: a, b and c at D each have one value and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (kk:t842-carrier-bound-nomodel's class (ii)) makes every element of D a's or b's, so the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel); kore.k holds the sentence as bearing and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence applies a and b and is written at D, which the closure of ys(z) and ys(w) does not reach, so it is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND). c4281's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c4281. c3980 (class (i)) killed it the same way until rule t842-carrier-bound-nomodel decided c3980's no model before the start is read (CONDNFGAPS measured that kill)"
+misunderstanding = "a sentence no reader takes is taken to bear on the end only through the fact a split rests on, so one that applies no symbol of the fact's closure and is written at none of its sorts is set aside and the split taken, as if a sentence apart from the split's terms could not leave the text no model (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (a): no model is its own end, distinct from every finals list, ruling (5) of 2026-11-30, and kore.k does not decide whether a sentence it does not read keeps a model, so every unread sentence left in the gate's List bears). The edit restores the labelled rule t423-condnf-unread (kore.k section 5b) as it was before CONDNFGAPS, its closure test (i) and (ii). native/controls/c4281-carrierbound-class-ii-ticket tells it apart from kore.k: a, b and c at D each have one value and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (kk:t842-carrier-bound-nomodel's class (ii)) makes every element of D a's or b's, so the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel); kore.k holds the sentence as bearing and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence applies a and b and is written at D, which the closure of ys(z) and ys(w) does not reach, so it is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND). c4281's expectation is waived (FLOW.toml) with an accurate reaches, KK-WAVE0-L3-UNSTATED (kore.k's end at b7c3edbd7b (main 2af16f456b's kore.k), WTFAMKILL, krust 48414cea98 krun and answer.ts --expect), so c4281 carries the kill by itself (kink's rule of 2026-12-04) and the mutation waiver while_waived c4281 is removed (WTFAMKILL; the mutant's side not re-measured since CARRIERBOUND). c3980 (class (i)) killed it the same way until rule t842-carrier-bound-nomodel decided c3980's no model before the start is read (CONDNFGAPS measured that kill)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)\n    => true"
@@ -1327,7 +1335,7 @@ misunderstanding = "the ground gate and section 4b's KK-WAVE0-S2-NONGROUND are r
 
 [[mutation]]
 id = "ng-split-gate-dropped-taken"
-misunderstanding = "section 4b's split on a verdict that varies by valuation is taken to need none of section 5b's gate on the sentences kore.k does not read, as if at a start with free variables no unread sentence could bear on the end (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), which section 4b's split takes at each valuation, and k-rust-a8's rulings of 2026-11-30, CONDNFNARROW and CONDNFNARROW2, and 2026-12-01, CONDNFGAPS: a no-junk sentence with no base, an over-count not excluded or a read sentence at its sort the establishment does not cover, and any other unread sentence, may leave the text no model whatever the valuation). The edit drops the unread-sentence conjunct from the labelled rule ng-split-verdict-varies (kore.k section 4b). native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel tells it apart from kore.k: c3573's sentences at D (a, b and c pairwise apart, \\or{D}(a, b, \\bottom{D}())) beside c2093's text, so the end is nomodel; kore.k holds the sentence as bearing (c is no generator) and answers the run's ticket, and taken, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS; c3983 answers the same list). c3982's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3982. COLAND3: the site's gate is gatePass since UNSTG1/UNSTG2 (the unread-sentence test, then the congruence closure's release); the edit drops that conjunct whole, not re-measured"
+misunderstanding = "section 4b's split on a verdict that varies by valuation is taken to need none of section 5b's gate on the sentences kore.k does not read, as if at a start with free variables no unread sentence could bear on the end (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), which section 4b's split takes at each valuation, and k-rust-a8's rulings of 2026-11-30, CONDNFNARROW and CONDNFNARROW2, and 2026-12-01, CONDNFGAPS: a no-junk sentence with no base, an over-count not excluded or a read sentence at its sort the establishment does not cover, and any other unread sentence, may leave the text no model whatever the valuation). The edit drops the unread-sentence conjunct from the labelled rule ng-split-verdict-varies (kore.k section 4b). native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel tells it apart from kore.k: c3573's sentences at D (a, b and c pairwise apart, \\or{D}(a, b, \\bottom{D}())) beside c2093's text, so the end is nomodel; kore.k holds the sentence as bearing (c is no generator) and answers the run's ticket, and taken, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS; c3983 answers the same list). c3982's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3982. COLAND3: the site's gate is gatePass since UNSTG1/UNSTG2 (the unread-sentence test, then the congruence closure's release); the edit drops that conjunct whole, not re-measured. WTFAMKILL (2026-12-04): c3982 reaches its end nomodel(kk:t192-sort-no-constructor) on kore.k at b7c3edbd7b (main 2af16f456b's kore.k) (krust 48414cea98 krun, answer.ts --expect: equal), decided before any step by rule t192-nojunk-apart-term (wholeNoModel, written sentences alone), which this edit inside section 4b's split does not reach: c3982 no longer tells the mutant apart, its expectation waiver is removed, and the mutation waiver stood as a survivor's. EXIT1 (2026-12-04) measured that survival (krust 48414cea98 krun of the mutant's own kcompile, scratch at 33e6c63169 over main 4f40c8d6e8, answer.ts --expect): c3982 and c3983 give their ends under the mutant, as do c2093, c2094, c2184, c2252, c3573, c3980, c3981, c3984 and c3985, and c4281 its reaches, KK-WAVE0-L3-UNSTATED (section 5b's gate, which the edit leaves). Its killer is native/controls/c4790-exit1-ng-class-ii-bound-nomodel: c4281's sentences at D (a, b and c with written one-value axioms and pairwise apart, and the unread \\forall X. X = a \\/ X = b, kk:t842-carrier-bound-nomodel's class (ii), which rule t842-carrier-bound-nomodel and no other whole-text check reads) beside c2093's text and free start check(Y, z), so the end is nomodel(kk:t842-carrier-bound-nomodel); kore.k reaches section 4b's split, whose gate holds the \\forall sentence as bearing (rule t423-condnf-unread), and answers KK-WAVE0-S2-NONGROUND (rule t423-condnf-ticket), and taken, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (the same run: c4790 differs, got c2093's list; kore.k at 4f40c8d6e8 answers KK-WAVE0-S2-NONGROUND, the same krun and answer.ts). c4790's expectation is waived (FLOW.toml) with that accurate reaches, so c4790 carries the kill by itself (kink's rule of 2026-12-04) and the mutation waiver is removed. Why no killer can be a value under kore.k too: the edit changes ngSplitTake's Bool only where gatePass is false and the other conjuncts hold, and there kore.k's ngSplitWhere gives noSplit and the run ends in the ticket (rule t423-condnf-ticket; ngSplit admits one open verdict, so no other rule's split stands in); so wherever the two differ kore.k answers KK-WAVE0-S2-NONGROUND, and the kill is the mutant's value against a no-model end, carried by the waiver's reaches"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))\n    => ngSplitTake(A ==K unsupported(ticketNonGround())\n                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)\n                   andBool splitRead(Cx, lhsTerm(L), T)\n                   andBool gatePass(Cx, lhsTerm(L), T),\n                   Cx, Sg, lhsTerm(L), T, A)"
@@ -1991,7 +1999,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text s
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2Rest requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, B) => h2Rest requires absInt(A) ==Int 1'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
@@ -2011,7 +2019,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading no-value is taken at the 
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2NoneDecided requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, B) => h2NoneDecided requires absInt(A) ==Int 1'''
 
 [[mutation]]
 id = "t208-rest-taken"
@@ -2952,7 +2960,7 @@ misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken a
 
 [[mutation]]
 id = "t356-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it by value (L[2] at a list of two items: done of the empty set under the default; taken, the one final r(nil, get(cat(el(k(1)), el(k(2))), 2), 0), the residual held), and so does c244-collslice-t356-update-from-back (the residual update held in its final) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, each control reaching its own point alone; answer.ts --expect)"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it by value (L[2] at a list of two items: done of the empty set under the default; taken, the one final r(nil, get(cat(el(k(1)), el(k(2))), 2), 0), the residual held), and so does c244-collslice-t356-update-from-back (the residual update held in its final) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, each control reaching its own point alone; answer.ts --expect). RESULT, MULTISORT5 (2026-12-04): killed by value at both, re-measured once on the mutant's own kcompile (scratch commit 0fe93f500d, its three edits alone over main 974608ba5f, whose kore.k is kdmultisort's 75039bd310; desktop krust 48414cea98; answer.ts --expect): c243 done({r(nil, get(cat(el(k(1)), el(k(2))), 2), 0)}) and c244 done({r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0)}), the residual held, against the pinned done of the empty set, which main's kcompile answers at both. The KK-WHOLETEXT-NOJUNK-COUNT ticket STALEROWS measured there (READINGS-BASELINE.toml [code_mutant]) no longer fires: the multi-sort whole-text check (MULTISORT) decides both texts"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
@@ -3471,7 +3479,7 @@ misunderstanding = "A FLOAT result the text states as a zero of its format with 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)'''
-  replace = '''rule unnReadAs(H, hZeroAny(_, _)) => hNoRead requires fCmpHook(H)'''
+  replace = '''rule unnReadAs(H, hZeroAny(N, M)) => hNoRead requires fCmpHook(H)'''
 
 [[mutation]]
 id = "t471-round-trip-unread"
@@ -3667,11 +3675,11 @@ misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken: Int2
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
-  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, _, _) => hRest requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, P, E) => hRest requires C =/=K fcExact'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))'''
-  replace = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, _, _, _) => hRest'''
+  replace = '''rule [t142-inexact-round-nearest-even]: fRoundBy(false, _, P, E) => hRest'''
 
 [[mutation]]
 id = "t142-down-taken"
@@ -6272,6 +6280,63 @@ misunderstanding = "an application of INT.tdiv, INT.tmod, INT.ediv or INT.emod i
   replace = '''  rule [t31-hook-eq-int-division]: intDivHook(_) => false'''
 
 [[mutation]]
+id = "t201-hook-eq-int-bitrange-unread"
+misunderstanding = "an application of INT.bitRange or INT.signExtendBitRange inside a hook's own sentence has no value the sentence check reads, though kk:t201-int-bitrange (settled, hook-value) states each one's integer at IDX >= 0 and LEN >= 0 (LEN >= 1) (kore.k section 9, rule t201-hook-eq-int-bitrange, HOOKREAD-B): the two hooks have no reader, a sentence of theirs stays at a hook no reader reads, and the whole text answers KK-WHOLETEXT-HOOK-UNREAD. One-site edit removing the reader. Expected killers native/controls/c4680-hookreadb-t201-bitrange-ground-true and c4681-hookreadb-t201-sext-ground-true (a true ground sentence, the finals c(2) and c(-2)), c4682-hookreadb-t340-bitrange-ground-false and c4683-hookreadb-t340-sext-ground-false (a false one, nomodel [kk:t340-hook-eq-values]); the mutant answers the ticket at each of those four, which is no kill. Not retired by construction (HOOKREADB2, against k-rust-a8's ruling of 2026-12-04, item 3, for a8 to re-rule): the whole-text no model is a union of independent checks (rule nomodelset-whole-checks), answered whenever any one fires, and tickets are read only where none does. With the reader dropped the bits sentence is never sifted, so where another check of the same text fires the mutant answers nomodel of that check's ids alone, without t836's (t201's before HOOKT836) or t340's from the bits sentence: a smaller decided id set, a kill by value (as t31-hook-eq-int-div-zero-unread's). Likewise a sibling argument's absence beats the unread bits application (hbCons), so add(bits(5, 0, -1), tdiv(1, 0)) = 3 loses t836's id. Expected killer native/controls/c4684-hookreadb2-t201-bitrange-out-of-range-written (bits(5, 0, L) = L beside an independent minus(3, 1) = 5): end nomodel [kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation] (since HOOKT836, k-rust-a8's ruling of 2026-12-04: a written value where t201 states none is t836 (c), t201 its premise; [kk:t201-int-bitrange, kk:t340-hook-eq-values] before), the mutant nomodel [kk:t340-hook-eq-values] alone, which HOOKT836's edit does not change (the bits sentence is unsifted under the mutant, so no id comes from it). Killed by value at c4684 (measured 2026-12-03: krust 48414cea98 kcompile of the mutant at scratch bd36558188 over f3995bff63, run-controls.sh krun with this branch's c4684 and c4680 documents; answer.ts --expect read by HOOKREADB3: c4684 differs, nomodel [kk:t340-hook-eq-values] alone against [kk:t201-int-bitrange, kk:t340-hook-eq-values]; c4680 differs, unsupported(KK-WAVE0-S2-HOOK-EQ), the ticket, no kill there; the head f3995bff63 answers both as expected)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t201-hook-eq-int-bitrange]: intBitHook(H) => H ==String "INT.bitRange" orBool H ==String "INT.signExtendBitRange"'''
+  replace = '''rule [t201-hook-eq-int-bitrange]: intBitHook(_) => false'''
+
+[[mutation]]
+id = "t201-hook-eq-int-bitrange-none-unread"
+misunderstanding = "a bit-range hook's application where kk:t201-int-bitrange (settled, hook-value) states no value (INT.bitRange at IDX < 0 or LEN < 0, INT.signExtendBitRange at IDX < 0 or LEN <= 0) inside a hook's own sentence is left unread, as if no entry stated the absence, though an equality one side of which denotes none and the other an integer is false at that valuation, and a sentence stated there (premise \\top) leaves the text no model, t201's stated absence beside a written value, which kk:t836-written-facts-no-denotation (c) names, t201 its premise (k-rust-a8's rulings of 2026-12-04, item 1 and HOOKT836; kore.k section 9, rule t201-hook-eq-int-bitrange-none, HOOKREADB2). One-site edit removing the rule (the absence is never made, so the valuation stays open). Expected killer native/controls/c4684-hookreadb2-t201-bitrange-out-of-range-written (bits(5, 0, L) = L, false by t201's absence at L = -1 and by two values at L = 2): end nomodel [kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation] (since HOOKT836; [kk:t201-int-bitrange, kk:t340-hook-eq-values] before), taken nomodel [kk:t340-hook-eq-values] alone, which HOOKT836's edit does not change (no absence is made, so the marker never fires), a different decided id set, so a kill by value. Killed by value at c4684 (measured 2026-12-03: krust 48414cea98 kcompile and run-controls.sh krun of the mutant at scratch 80f1b89e01 over f3995bff63, desk-kc.sh; answer.ts --expect read by HOOKREADB3: differs, nomodel [kk:t340-hook-eq-values] alone against [kk:t201-int-bitrange, kk:t340-hook-eq-values]) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t201-hook-eq-int-bitrange-none]: hbBitVal(true, hNoValueStated) => hAbs(SetItem(intBitEntry()))'''
+  replace = '''rule [t201-hook-eq-int-bitrange-none]: hbBitVal(true, hNoValueStated) => hNoValueStated'''
+
+[[mutation]]
+id = "t836-hook-eq-bit-premise-named"
+misunderstanding = "a hook's own sentence that states a value of a bit-range hook's application where kk:t201-int-bitrange (settled, hook-value) states none leaves the text no model named by t201, the entry that states the absence, as if t201 stated the no model, though t201 states values and absences only, and that a written value beside a hook's stated no value leaves no model is kk:t836-written-facts-no-denotation's clause (c) in its hook form, which names it, the hook's own entry its premise only (t836 reason (8), as t174 at native/controls/c4110-chrrec-t174-chr-written-one-value; k-rust-a8's ruling of 2026-12-04; kore.k section 9, rule t836-hook-eq-bit-no-model, HOOKT836). kore.k before HOOKT836. One-site edit answering t201's id at the marker hookEqBit. Expected killer native/controls/c4684-hookreadb2-t201-bitrange-out-of-range-written (bits(5, 0, L) = L beside an independent minus(3, 1) = 5): end nomodel [kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation], the mutant nomodel [kk:t201-int-bitrange, kk:t340-hook-eq-values], a different decided id set, so a kill by value. Killed by value at c4684 (measured 2026-12-04: krust 48414cea98 kcompile of the mutant at scratch b292b85470 and krun, desk-kc.sh; answer.ts --expect against this branch's c4684 document: differs, nomodel [kk:t201-int-bitrange, kk:t340-hook-eq-values] against [kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation]) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t836-hook-eq-bit-no-model]: hbBitNoModelEntry() => writtenFactsNoDen()'''
+  replace = '''rule [t836-hook-eq-bit-no-model]: hbBitNoModelEntry() => intBitEntry()'''
+
+[[mutation]]
+id = "keqread-ground-value-unread"
+misunderstanding = "a ground sentence of a symbol declared with hook{}(\"KEQUAL.eq\") or hook{}(\"KEQUAL.ne\") at the hook's signature is left undecided, as if the hook gave no value the sentence check could read, though kk:t32-keq-ite states A ==K B true where the two arguments denote one element and false where they denote two (A =/=K B its negation), and which elements two ground constructor terms denote is read from the text's facts by the judgement the run already makes at an application of the hook (keqArgs: the one-value facts, then the matcher's apart and one-way facts); a sentence false of that value states two values of one application, and the text has no model (kk:t340-hook-eq-values) (kore.k section 9, rule keqread-ground-value, KEQREAD). One-site edit removing the reading (the sentence's verdict is open, so it stays kept). Expected killer native/controls/c4685-keqread-t340-keq-ground-false (eqk([a], [b]) = true, a and b written apart, beside an independent quot(3, 0) = 3): end nomodel [kk:t31-int-division, kk:t340-hook-eq-values]; taken, the eqk sentence stays kept and only the quot sentence's no model is answered, nomodel [kk:t31-int-division] alone, a different decided id set, so a kill by value. native/controls/c4686-keqread-t193-kne-ground-true (nek([a], [b]) = true, true of the hook) answers the hook-equation ticket taken, which is no kill [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)'''
+  replace = '''  rule [keqread-ground-value]: keqEqnBy(true, _, _, _, _, _, _, _, _) => hbOpen'''
+
+# keqread2-kept-named-unread is retired by construction (KEQREAD2; k-rust-a8's rule of 2026-12-01: a
+#   ticket answer is never a kill). Its one-site edit is keqHookSym(Sy, At, F) => false in wtHookIn's
+#   rule (kore.k section 5), so keqReadIn's gate is false at every key: no item is in the read part and
+#   the whole of F's list is in the rest, which is wtHookIn as before KEQREAD2, a ground KEQUAL sentence
+#   keqKeep read and kept naming KK-WHOLETEXT-HOOK-UNREAD in place of KK-WHOLETEXT-HOOK-KEPT. Read
+#   against kore.k:
+#   - wtHookIn and wtHookKey have one caller, wtOpenOf, whose Set fills <wholeOpen> alone (rule
+#     [nomodelset-whole-model]); <wholeOpen> is read by one rule, [a8-wholetext-ticket], through
+#     wtTicket alone, and only where the end is a value end (wtValueEnd). keqReadIn has no other caller,
+#     and keqKeep, keqEqn and every reader of section 9 are unchanged, so every list, fact, no model and
+#     run step is the same on both sides. In particular KEQREAD's decided paths are outside the edit: a
+#     ground KEQUAL sentence decided false still gives nomodel(kk:t340-hook-eq-values) through
+#     hookEqFalse, and one decided true is still dropped by keqKeep, on both sides; the edit reaches
+#     only sentences keqKeep kept, and only the name of the whole-text ticket they add.
+#   - At a key, keqReadIn(G, .., L, true) and keqReadIn(G, .., L, false) partition L, so wtHasSen(L)
+#     holds exactly where it holds of one of the parts: a key adds a non-empty ticket set on one side
+#     exactly where it does on the other (the mutant's is wtHookAt(wtHasSen(L), reader), kore.k's the
+#     union of the two parts'). So wtTicket(Ts) is "" on both sides or on neither, and the rule fires
+#     on both sides or on neither.
+#   On every input the two ends are equal, or both are unsupported(T) with T a whole-text ticket, the
+#   names differing only by which of KK-WHOLETEXT-HOOK-KEPT and KK-WHOLETEXT-HOOK-UNREAD a key added:
+#   no value, no model or refusal kills it. native/controls/c4687-keqread2-wholetext-keq-ground-kept
+#   measures the name (kore.k KK-WHOLETEXT-HOOK-KEPT, the mutant KK-WHOLETEXT-HOOK-UNREAD). No
+#   PREMISES.toml row.
+
+[[mutation]]
 id = "t340-hook-eq-int-polynomial-proof-unread"
 misunderstanding = "a polynomial sentence of INT.add, INT.sub and INT.mul under the premise \\top that holds at every point of a grid of d_i + 1 integers per variable (d_i its degree in x_i) is still taken as unproven, though its two sides' difference is then the zero polynomial and the sentence holds at every integer (kore.k section 9, rule t340-hook-eq-int-polynomial-proof, HOOKSUP; kk:t193-hook-eq-user (3)): the sentence is kept and its symbol answers its interim hook-equation ticket. One-site edit removing the rule (the grid then decides witnesses alone). Not run: the edit only turns a dropped sentence into the ticket, never into another value or a no model, so no program of the corpus kills it by value (a8's OVERASK). Survivor, needs killer"
   [[mutation.edit]]
@@ -6309,9 +6374,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), Fa, .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
@@ -6468,11 +6533,19 @@ misunderstanding = "a sentence of KEQUAL.ite at a ground instance whose chosen b
 
 [[mutation]]
 id = "t30-strict-carry-unnamed"
-misunderstanding = "an absence passing through an application is carried without naming the entry that carries it, as if the application's emptiness were the source's own statement alone (the zero divisor's, kk:t31-int-division; the overlap's, kk:t35-set-concat-overlap), against kk:t30-hooks-strict (settled, means, (1): an application denotes its symbol's extension to argument sets at its arguments' denotations, empty at an empty argument, whatever the symbol; (2): the absence of 1 /Int 0 passes through #if) and k-rust-a8's ruling of 2026-12-03 15:00, item 1 (t30's id is carried wherever an absence passes through any application; the no model's ids are every entry whose statement denies the text a model). The edit is at the one site that adds t30's id, the labelled rule t30-hook-eq-strict-carry (kore.k section 9, T30), so it drops the id at every reader (hbAtBy's t30-hook-eq-strict-fails, iteAbsBy) and nowhere else. native/controls/c1285-iteinst-untaken-branch-no-value kills it by id set: ite{N}(true, X, 1 /Int 0) = X, end nomodel [kk:t30-hooks-strict, kk:t31-int-division], the mutant nomodel [kk:t31-int-division] alone, a different decided id set (k-rust-a8, NOMODELSET); measured once, mutant with killer, on the worker (T30B 2026-12-03, krust 48414cea98 krun of the mutant's own kcompile at 89368ea78e on mac-worker, answer.ts): c1285 answered nomodel [kk:t31-int-division] alone, killed. A second killer on the path where the absence is concat's own void (T30C 2026-12-03): native/controls/c4501-t30c-set-void-argument-nomodel, concat(concat(elem(1), elem(1)), elem(2)) = elem(2), the inner overlap void (kk:t35-set-concat-overlap) passed as an argument into the outer SET.concat (kk:t30-hooks-strict (1)), end nomodel [kk:t30-hooks-strict, kk:t35-set-concat-overlap]; measured once (krust 48414cea98 krun of the mutant's own desktop kcompile, scratch branch m-t30c at 0ee798e3b4, the worker refusing on Mac disk space; answer.ts --expect): c4501 answered nomodel [kk:t35-set-concat-overlap] alone, a different decided id set, killed (c1285 again nomodel [kk:t31-int-division] alone) [premise: hooks]"
+misunderstanding = "an absence passing through an application is carried without naming the entry that carries it, as if the application's emptiness were the source's own statement alone (the zero divisor's, kk:t31-int-division; the overlap's, kk:t35-set-concat-overlap), against kk:t30-hooks-strict (settled, means, (1): an application denotes its symbol's extension to argument sets at its arguments' denotations, empty at an empty argument, whatever the symbol; (2): the absence of 1 /Int 0 passes through #if) and k-rust-a8's ruling of 2026-12-03 15:00, item 1 (t30's id is carried wherever an absence passes through any application; the no model's ids are every entry whose statement denies the text a model). The edit is at the one site that adds t30's id, the labelled rule t30-hook-eq-strict-carry (kore.k section 9, T30), so it drops the id at every reader (hbAtBy's t30-hook-eq-strict-fails, iteAbsBy) and nowhere else. native/controls/c1285-iteinst-untaken-branch-no-value kills it by id set: ite{N}(true, X, 1 /Int 0) = X, end nomodel [kk:t30-hooks-strict, kk:t31-int-division], the mutant nomodel [kk:t31-int-division] alone, a different decided id set (k-rust-a8, NOMODELSET); measured once, mutant with killer, on the worker (T30B 2026-12-03, krust 48414cea98 krun of the mutant's own kcompile at 89368ea78e on mac-worker, answer.ts): c1285 answered nomodel [kk:t31-int-division] alone, killed. A second killer on the path where the absence is concat's own void (T30C 2026-12-03): native/controls/c4501-t30c-set-void-argument-nomodel, concat(concat(elem(1), elem(1)), elem(2)) = elem(2), the inner overlap void (kk:t35-set-concat-overlap) passed as an argument into the outer SET.concat (kk:t30-hooks-strict (1)), end nomodel [kk:t30-hooks-strict, kk:t35-set-concat-overlap]; measured once (krust 48414cea98 krun of the mutant's own desktop kcompile, scratch branch m-t30c at 0ee798e3b4, the worker refusing on Mac disk space; answer.ts --expect): c4501 answered nomodel [kk:t35-set-concat-overlap] alone, a different decided id set, killed (c1285 again nomodel [kk:t31-int-division] alone). Since HOOKT836 (k-rust-a8's ruling of 2026-12-04: a value written against a stated no value is kk:t836-written-facts-no-denotation (c), the absence's entries its premise) the ite path answers t836 alone whatever ids the absence carries (rule t836-ite-absent-no-model), so c1285 (end nomodel [kk:t836-written-facts-no-denotation]) no longer tells this mutant; c4501, on the hook path, which still names t30 (hbStrictText), remains its killer, unchanged by HOOKT836 [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t30-hook-eq-strict-carry]: hStrict(S:Set) => hAbs(S |Set SetItem(hooksStrictEntry()))'''
   replace = '''rule [t30-hook-eq-strict-carry]: hStrict(S:Set) => hAbs(S)'''
+
+[[mutation]]
+id = "t836-ite-absent-premise-named"
+misunderstanding = "a sentence of KEQUAL.ite whose conditional has no value at a valuation where its premise holds and its right side has one (an argument of ite with no value, carried through the application, kk:t30-hooks-strict (1)) leaves the text no model named by the entries that state the empty value, the absence's own (kk:t31-int-division at a zero divisor, kk:t35-set-concat-overlap at an overlap) and t30, as if they stated the no model, though they state values, absences and what an application denotes, and that a written value beside such an empty value leaves no model is kk:t836-written-facts-no-denotation's construct, its clause (c) with the empty value carried through an application, which names it, those entries its premise only (t836 reasons (4a') and (8); k-rust-a8's ruling of 2026-12-04; kore.k section 9, rule t836-ite-absent-no-model, HOOKT836). kore.k before HOOKT836, as the ruling of 2026-12-03 15:00, item 1, read it. One-site edit answering the absence's ids in t836's place. Expected killer native/controls/c1285-iteinst-untaken-branch-no-value (ite{N}(true, X, 1 /Int 0) = X): end nomodel [kk:t836-written-facts-no-denotation], the mutant nomodel [kk:t30-hooks-strict, kk:t31-int-division], a different decided id set, so a kill by value. Killed by value at c1285 (measured 2026-12-04: krust 48414cea98 kcompile of the mutant at scratch 08311a05fc and krun, desk-kc.sh; answer.ts --expect against this branch's c1285 document: differs, nomodel [kk:t30-hooks-strict, kk:t31-int-division] against [kk:t836-written-facts-no-denotation]) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t836-ite-absent-no-model]: iteAbsBy(hBool(true), hAbs(_:Set), V:HVal) => SetItem(writtenFactsNoDen()) requires hbHasVal(V)'''
+  replace = '''rule [t836-ite-absent-no-model]: iteAbsBy(hBool(true), hAbs(S:Set), V:HVal) => S requires hbHasVal(V)'''
 
 [[mutation]]
 id = "t34-collection-values-unread-taken"
@@ -6749,6 +6822,11 @@ misunderstanding = "kk:t260-cell-collection-subsort's reading apart is taken: a 
   file = "kore.k"
   find = '''rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set'''
   replace = '''rule [t260-cell-below-its-collection]: t260Items(Sy:Map, At:Map, Ps:List) => t260Chains(Sy, At, cellsIn(At), Ps, supersOf(Ps, .Map))'''
+  # KDC2051: the same reading's value of inj{C, Y}(c), read by the no-junk guard njCellPair, is no longer one-cell-collection's.
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t260-one-cell-collection-value]: t260OneCell() => true'''
+  replace = '''rule [t260-one-cell-collection-value]: t260OneCell() => false'''
 
 [[mutation]]
 id = "t562-round-same-width-identity-taken"
@@ -7582,12 +7660,52 @@ misunderstanding = "Another unread no-junk sentence Q at a no-junk sentence P's 
   replace = '''andBool notBool (false andBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q)),'''
 
 [[mutation]]
+id = "wtfam-nojunk-apart-any"
+misunderstanding = "Any unread \\not sentence at a no-junk sentence's sort is taken to survive the restriction of the sort's carrier to the generators' image, whatever its body. Against rule wtfam-nojunk-apart-positive (kore.k section 5, NJALONE): \\not{T}(phi) holds exactly where phi denotes the empty set at every valuation, which a restriction keeps only where phi is monotone (variables, \\dv, \\top, \\bottom, applications, \\and, \\or, \\exists, \\ceil, \\in); \\forall and \\equals are not, and \\not{T}(\\forall X:T. X = a) beside \\or{T}(a) leaves the text no model. The edit makes every \\not sentence apart-positive (wtPos(P) orBool true, P still used). Expected killer: native/controls/c4591-njalone-apart-forall-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value d. RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit 7ca14826cd over 5b7894d32c, desktop krust 48414cea98) answers c4591 done(d), a value where the end is nomodel {t192, t745}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [wtfam-nojunk-apart-positive]: wtNjApart(\not { _:KoreSort } ( P:KorePattern )) => wtPos(P)'''
+  replace = '''rule [wtfam-nojunk-apart-positive]: wtNjApart(\not { _:KoreSort } ( P:KorePattern )) => wtPos(P) orBool true'''
+
+[[mutation]]
+id = "wtfam-nojunk-alone-family-dropped"
+misunderstanding = "Several no-junk sentences that take each other's sorts (a cycle, or a chain deeper than one) are taken to leave each other undecided at the whole-text check even where each meets the family's conditions (a free base, the strict count, covered read forms, the only no-junk sentence at its sort, every other unread sentence at its sort a covered constructor equation, apart-positive, or a member). Against rule wtfam-nojunk-alone-family (kore.k section 5, NJALONE): the members' sorts restricted together to the least fixpoint of their generators, non-empty by the free bases, give a model of the whole text from any model of the rest. The edit makes the family path false (false andBool, every variable still used). Expected killer: native/controls/c4590-njalone-cycle-family (A's and B's no-junk sentences on a cycle): kore.k answers its value end, the mutant KK-WHOLETEXT-NOJUNK-ALONE. A ticket in place of a value, never another value (support removal). RESULT, NJALONE3 (2026-12-03): no kill, as argued. The mutant's own kcompile (scratch commit 03609f3ea7 over 5b7894d32c, desktop krust 48414cea98) answers c4590 KK-WHOLETEXT-NOJUNK-ALONE, a ticket and no other value; kore.k at 16814a9cd1 answers c4590's value end (answer.ts --expect: equal), so c4590 measures the family path as support, not as a kill."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+  replace = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => false andBool wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+
+[[mutation]]
+id = "wtfam-nojunk-touch-top-only"
+misunderstanding = "An unread sentence is taken to be at a family member's sort S only where S is among the sorts written at its top (its own connective's or binder's), so a sentence whose only part at S is an inner existential, \\implies{R}(\\top{R}(), \\exists{R}(X:S, ..)), is taken to name no element of S and to keep its denotation when S's carrier is cut to the generators' image. Against rule wtfam-nojunk-touch-inside (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its HOLE): the inner \\exists ranges over S's carrier, so the restriction drops its witness; beside \\or{S}(a), g(a) = b read and b, c apart, \\exists X:S. g(X) = c leaves the text no model. The edit tests the top sorts alone (noVarSorts(sortsHere(R)), njCollIn over them). Expected killer: native/controls/c4592-njalone2-inner-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value d. RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit e8aea686ef over 5b7894d32c, desktop krust 48414cea98) answers c4592 done(d), a value where the end is nomodel {t745, t836}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => njAtS(Sy, S, R) orBool njCollAt(At, Sy, S, R)'''
+  replace = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => S in noVarSorts(sortsHere(R)) orBool njCollIn(At, Sy, S, sortsHere(R))'''
+
+[[mutation]]
+id = "wtfam-nojunk-read-witnessed-dropped"
+misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold at the family's restricted carriers, as 5b takes them at one sort. Against rule wtfam-nojunk-read-witnessed (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its CONDITION): the closure keeps every term's value, and 5b's one existential, the one-value sentence's, is witnessed by a term; an existential over a member's sort inside an equation's premise is not, and \\not(\\exists X:A. h(X) = e2) turns from false to true when A's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes the family whatever its read sentences' class (orBool true, every variable still used). Expected killer: native/controls/c4593-njalone2-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na) (bccfd650b2 answered it). RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit a26b26c186 over 5b7894d32c, desktop krust 48414cea98) answers c4593 done(c(na)), a value where the end is nomodel {t745, t836}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect). NJALONE4 (2026-12-03, by reading, not measured): since the merge of main's SINGLEWIT, the family's (c) (njReadsAtA, so njReadForms) asks njWitAt at each member's sort, which refuses c4593's read equation at A before wtFamReads is asked, and the multi-sort cut refuses it in msReads; so the mutant answers the ticket at c4593 and that kill no longer stands. What wtFamReads still asks alone is (e)'s unread constructor equations (wtFamAlone excepts them without njWit); no control holds an unread constructor equation with an unwitnessed binder over a member's sort, so the mutant has no killer now (left for a control). RESULT, WTFAMKILL (2026-12-04): killed by value at native/controls/c4720-wtfamkill-ctor-eq-premise-exists-nomodel (end nomodel {t745, t836}): A's one no-junk sentence \\or{A}(na, \\bottom) beside the unread constructor equation \\forall X:E. \\implies(\\equals(X, \\and(e2, \\not(\\exists Y:A. \\not(Y \\in na)))), \\equals(k(X), kb())), k(Y0) and kb written apart; with A cut to na's element the premise holds at e2 and k(e2) = kb() meets the apart sentence, so the text has no model, while A with a junk element is a model whose end is d. wtNjAlone refuses the equation (njWit), the family's (e) excepts it, and wtFamReads alone classes its \\exists over A 0. Measured: the mutant's own kcompile (scratch commit 9445d7f6ac over b7c3edbd7b, desktop krust 48414cea98, krun at nice 19) answers c4720 done({d}), a value where the end is nomodel; kore.k at b7c3edbd7b (main 2af16f456b's kore.k) answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect; the expectation is waived in FLOW.toml with that reaches). The same mutant kcompile answers c4593 KK-WHOLETEXT-NOJUNK-ALONE, measuring NJALONE4's reading. The equation is written behind a \\forall prefix: bare under its premise, the whole-text check of written equalities beside a written no-confusion (WHOLEINJ's (iv)) answered KK-WHOLETEXT-INJ-EQ-UNDECIDED at kore.k first."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => P in F andThenBool wtFamReads(At, Sy, wtFamSortL(F, All), All)'''
+  replace = '''    => P in F andThenBool (wtFamReads(At, Sy, wtFamSortL(F, All), All) orBool true)'''
+
+[[mutation]]
+id = "singlewit-nojunk-read-witnessed-dropped"
+misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold when a no-junk sentence's sort S is cut to its generators' image, as 5b took them before SINGLEWIT. Against rule singlewit-nojunk-read-witnessed (kore.k section 5b; k-rust-a8's NJALONE review, its CONDITION, on the single-sort path): the cut keeps every term's value, and the one-value sentence's existential is witnessed by a term; an existential over S inside an equation's premise is not, and \\not(\\exists X:T. h(X) = e2) turns from false to true when T's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes every sentence as witnessed (orBool true, every variable still used). Expected killer: native/controls/c4660-singlewit-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d (main at 9d214cd2c3 answered it). Second killer, the multi-sort path: native/controls/c4661-singlewit-multisort-read-exists-nomodel (end nomodel; A and B on a cycle, so msReads' njReadForms decides): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na). Killed by value at both (SINGLEWIT2, 2026-12-03): at c4660 the mutant answers done of {d} and at c4661 done of {c(na)}, each against the end nomodel {t745, t836}, where the lane head answers a ticket; scratch mutant 94db0cf6c8 (the edit alone over kdsinglewit b11a03a2db), krust 48414cea98 krun at nice 19 on the desktop, answer.ts --expect."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P)'''
+  replace = '''rule [singlewit-nojunk-read-witnessed]: njWit(At, Sy, S:KoreSort, P:KorePattern) => njWitTop(At, Sy, ListItem(S), P) orBool true'''
+
+[[mutation]]
 id = "wtbase2-nojunk-at-sort-var-dropped"
 misunderstanding = "A sentence with a sort variable in some element's sort is taken to be at every no-junk sentence's sort S, even where no instance of that element sort can be S (a sort application of another head, MInt{W} at a plain S), as kore.k's no-junk readers took it before WTBASE2. Against rule wtbase2-nojunk-at-sort-var (kore.k section 5b): a sentence with sort variables holds where each instance holds, an instance of a sort application keeps its head, so no instance of such a sentence has an element at S and restricting S's carrier leaves each instance's truth as it was. The edit restores the old test beside the new one (orBool termSortVars(P) =/=K .Set). Expected killer: native/controls/c3653-param6-t296-no-width-schema (MINT's one-value schemas at MInt{W} beside S's no-junk sentence): kore.k answers its value end d, the mutant KK-WHOLETEXT-NOJUNK-READS. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): a ticket in place of a value, never another value. Not run (ruling 2)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P)'''
-  replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => S in elemFactSorts(Sy, P) orBool njVarAt(Sy, S, P) orBool termSortVars(P) =/=K .Set'''
+  find = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => njAtWalk(Sy, S, sortVarsOf(S) ==K .Set, P)'''
+  replace = '''rule njAtS(Sy, S:KoreSort, P:KorePattern) => njAtWalk(Sy, S, sortVarsOf(S) ==K .Set, P) orBool termSortVars(P) =/=K .Set'''
 
 [[mutation]]
 id = "wtbase3-nojunk-base-stated-dropped"
@@ -7618,8 +7736,35 @@ id = "wtcount-onto-unread"
 misunderstanding = "A symbol D of result S that is no generator of S's no-junk sentence is taken to be an over-count in the whole-text check even where the text defines D onto the generators (D with no sort parameter and no hook, every sentence applying D its one-value sentence or an equation D(A..) = R whose sides and premise are unchanged by restricting S's carrier to the generators' image), as kore.k did before WTCOUNT. Against k-rust-a8's rulings of 2026-12-02 (05:45 and 06:25, WHOLETEXT's COUNT form): such a D adds no junk; from any model of the other sentences, giving D at each argument its value where that lies among the generators' elements, its part there, or one generators' element where it has a value elsewhere only, keeps every sentence that applies D and D's definedness, so the no-junk sentence is consistent by form (kore.k, the whole-text check, rule wt-nojunk-count-onto). The edit makes wtNoOther's disjunct false (false andBool it, every variable still used). Expected killer: native/controls/c10-t211-owise-premise (f(a) = b and f's owise equation f(X) = c, the no-junk sentence of a, b, c, d): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-COUNT. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
-  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
+  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All)'''
+  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All))'''
+
+# NJCOUNT (2026-12-03): hooked symbols at S or at a collection sort over S that are no over-count in
+# the whole-text check (kore.k rule njcount-kept-hook; the lane's argument, scratch gaps/NJCOUNT).
+[[mutation]]
+id = "njcount-kept-dropped"
+misunderstanding = "An item-preserving LIST, MAP or SET hook at its library signature, or a world hook of UNIFICATION or IO.open, tell, getc, accept, mkstemp, whose result is S or a collection sort over S and which no sentence but its one-value sentence at element variables applies, is taken as an over-count of S's no-junk sentence, as before NJCOUNT. Against the construction of rule njcount-kept-hook: from any model of the other sentences, giving such a symbol its value where that lies in the restricted carrier and otherwise a value there exactly where it has one is admissible under every reading of its hook (the library's value is built of the arguments' items; a world hook's value is unnamed), and changes no other sentence's truth. Expected killer: native/controls/c4580-njcount-world-list-unapplied-consistent (kore.k its value end d, the mutant KK-WHOLETEXT-NOJUNK-COUNT); also the family's c1060, c290. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): it moves kore.k from a value to a ticket only."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)'''
+  replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => false andBool wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+
+[[mutation]]
+id = "njcount-kept-sentences-unasked"
+misunderstanding = "A hook rule njcount-kept-hook admits is admitted whatever sentences apply it, as if re-choosing its values within the generators' carrier kept every sentence. Only a sentence that does not mention the symbol, or its one-value sentence at element variables, survives the re-choice: an equation of another function whose premise holds the symbol may hold only of values outside the generators' image. Killer: native/controls/c4581-njcount-world-list-commute-nomodel (KItem's no-junk sentence of one generator, a world hook w : K -> List with its one-value sentence, p's equations at cat(w(k1), w(k2)) and cat(w(k2), w(k1)) apart: no model {t34, t836}); kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there, the mutant is expected to reach the run's value d. The edit makes the guard's conjunct true (true orBool it, every variable still used). Killed by value: at c4581 the mutant answers done({d}) against the end nomodel {t34, t836}; c4580 equals its end {d} under it (krust 48414cea98 krun of the mutant's own desktop kcompile of 24ff66519d, nice 19, answer.ts --expect; NJCOUNT2, 2026-12-04)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)'''
+  replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool (true orBool wtOneValOnly(D, All))'''
+
+# NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)).
+[[mutation]]
+id = "njcount-io-form-unasked"
+misunderstanding = "An IO hook (IO.open, tell, getc, accept, mkstemp) rule njcount-kept-hook admits is kept at S whatever S's generators build, as if any element of the generators' image C could stand for its re-chosen value. kk:t771-io-world-hooks (3), (6) state the forms an IO hook's value takes (the success value, the IOError of a failure, #EOF); where C holds none, under the reading any-member (kk:t787-io-world-results (4)) no re-choice in C is admissible, and the text may have no model there. The edit makes rule njcount-io-form's test true (true orBool it). native/controls/c4582-njcount-io-no-error-form tells it apart: kore.k answers KK-WHOLETEXT-NOJUNK-COUNT, the mutant reaches {d}, which is that control's default end under the reading rest: a ticket against the default end's value, no kill. Survivor, needs killer: a control read under any-member, whose end is then no model (NJCOUNT2, not run)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool wtIoHook(hookOf(At, D))'''
+  replace = '''    => true orBool notBool wtIoHook(hookOf(At, D))'''
 
 # OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
 # generator, admitted only where every written subsort pair below S is covered by one.
@@ -7647,16 +7792,16 @@ id = "count2-ite-dropped"
 misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect): the read forms take ite's one-value sentence, so c620, c730 and c1283 reach their value ends c(1, 2); under this mutant the count fails at ite, so each would answer KK-WHOLETEXT-NOJUNK-COUNT, a ticket where kore.k gives a value, the support-removal shape (no kill under the OVERASK ruling); still not built, and c620 is not its killer. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
 
 [[mutation]]
 id = "count2-alias-dropped"
 misunderstanding = "An alias of result S that no sentence applies is taken as an over-count of S's no-junk sentence, though an alias is a notation the model does not interpret (kore.k rule wt-nojunk-count-alias). Survivor, needs killer (COUNT3, 2026-12-03): the expected killer c95 does not reach its end at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): its whole-text check is empty there, and it answers its waived KK-VALIDITY-UNDECIDED-4C (the fixpoint's sort, unread), so no control yet reaches this rule at a value end; the mutant was not built. COUNT4 (2026-12-03, kdcount2 merged with main 95d9342db7, whose kdbatch4 decides 4C; mac-worker kcompile of 831951b0d8, krust 48414cea98, answer.ts --expect): c95 reaches its end {b}, its unapplied alias fix the one COUNT2 form its text has, so c95 is this rule's control at a value end; under the mutant it would answer KK-WHOLETEXT-NOJUNK-COUNT, the support-removal shape (a ticket, no other value; no kill under the OVERASK ruling); still not built. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
 
 # ITEREAD (2026-12-03): section 5b's read form for ite's one-value sentence (kore.k rule
 # iteread-nojunk-onevalue; k-rust-a8's ITEREAD ruling of 2026-12-03). A support removal.
@@ -7665,8 +7810,8 @@ id = "iteread-nojunk-onevalue-dropped"
 misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol, \\exists V. V = ite{..}(C, X, Y) at ite's sort parameter (so at a no-junk sentence's sort S through a sort variable), is taken to be a form the no-junk sentence's set-aside does not cover, as kore.k took it before ITEREAD (njInjInto holds every application of a parametric-result symbol at S as building elements no generator need build). Against rule iteread-nojunk-onevalue (kore.k section 5b; k-rust-a8's ITEREAD ruling of 2026-12-03): at the instance S, ite{S}(b, x, y) is x or y (kk:t32-keq-ite) with b in BOOL's carrier {true, false}, so restricting S's carrier to the generators' image leaves it closed under ite and the sentence holds there; every other instance speaks of carriers the restriction keeps. The edit makes the form never apply. Expected killer native/controls/c620-keqite-values (with c730 and c1283 in the same run): kore.k answers their end c(1, 2) (kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect: equal); the mutant (scratch commit b73953b425, desktop kcompile, krust 48414cea98, answer.ts --expect) answers KK-WHOLETEXT-NOJUNK-READS at all three, a ticket where kore.k gives a value, no other value: no kill under the OVERASK ruling. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing the form moves kore.k from a value to the READS ticket only, never to another value."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''orBool njIteOne(At, Sy, S, P) orBool'''
-  replace = '''orBool (false andBool njIteOne(At, Sy, S, P)) orBool'''
+  find = '''=> (njIteOne(At, Sy, S, P) orBool ((njFormOk(P)'''
+  replace = '''=> ((false andBool njIteOne(At, Sy, S, P)) orBool ((njFormOk(P)'''
 
 # LISTHOLE x ITEREAD (kdlisthole's merge of kditeread, 2026-12-03): ite's one-value sentence exempt
 # from njCollInj (kore.k rule iteread-coll-exempt). A support removal.
@@ -7815,7 +7960,7 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading field is taken: e
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
-  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, _) => hInt(0)'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(0)'''
 
 [[mutation]]
 id = "t825-exponent-leading-bit-taken"
@@ -7823,7 +7968,7 @@ misunderstanding = "kk:t825-float-exponent-subnormal's reading exponent-leading-
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
-  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, E, _) => hInt(E)'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, E, M) => hInt(E)'''
 
 # LISTHOLE (2026-12-03, from WJLIST2's finding; LISTHOLE2 and LISTHOLE3): section 5b's set-aside and
 # the whole-text check's no-over-count test ask that every collection sort hooked over S stay closed
@@ -7848,6 +7993,16 @@ misunderstanding = "A read sentence applying inj{X, L}, with L a collection sort
   replace = '''    => false andBool ((finVarResult({Sy:Map [ F ]}:>SymDecl) andBool njCollInjRes(At, Sy, S, instResult({Sy:Map [ F ]}:>SymDecl, Ss)))
        orBool njCollInjAll(At, Sy, S, patList(Ps)))'''
 
+# KDC2051 (2026-12-03): a cell collection's own cell pair below it kept by the no-junk restriction
+# (rules kdc2051-cell-below-kept and kdc2051-cell-inj-kept, kore.k), under t260's decided one-cell-collection.
+[[mutation]]
+id = "kdc2051-cell-inj-any"
+misunderstanding = "Every read application of inj{X, L}, L a collection sort over S, is taken to leave the no-junk restriction closed, as if one-cell-collection's value (inj{C, L}(c) the collection of the one instance c, kk:t260-cell-collection-subsort (3), registry parameter cell-below-its-collection) held at every injection into L and not only at a written pair (S, L) with S L's instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s test. Against kk:t34-collection-values [ruling.kore] (2), (3) and kk:t399-inj-coherence-convention [ruling.kore] (4), (5): elsewhere inj{X, L}'s values are the model's to choose and nothing keeps them among the restricted collections. The edit drops rule kdc2051-cell-inj-kept's pair test. Killer: native/controls/c4504-listhole2-nojunk-list-inj-nomodel (g(inj{E, List}(Y)) = Y read, no pair (E, List) written; end nomodel {t34, t836}), which the mutant lets through to the value d as listhole-nojunk-coll-inj-dropped does (unmeasured at KDC2051: run the pair with desk-kc) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool A ==K S andBool njCellPair(Sy, At, S, L) [priority(40)]'''
+  replace = '''    requires F in_keys(Sy) andBool symHas(At, F, #token("sortInjection", "KoreId")) andBool (true orBool (A ==K S andBool njCellPair(Sy, At, S, L))) [priority(40)]'''
+
 [[mutation]]
 id = "listhole-nojunk-coll-alone-dropped"
 misunderstanding = "An unread sentence at a collection sort L hooked over S, naming no element of S, is taken to survive the whole-text check's restriction of S to the generators' image, as if only sentences at S could fail there (wtNjAlone asked only of S, as at 94fa53bb8b). Against kk:t34-collection-values [ruling.kore] (2), (3) (settled): L's carrier follows S's, so restricting S removes the collections holding an element outside the image, and an unread sentence quantifying existentially over L may hold in a model of the other sentences only at such a collection (a8's ruling of 2026-12-03 on LISTHOLE's open item (2)). The edit makes rule listhole-nojunk-coll-alone false at every sentence. Killer: native/controls/c4505-listhole2-nojunk-list-exists-nomodel (KItem's no-junk sentence of one generator, q(unit) = b and q(cat(el(a), Y)) = b read, the unread \\exists X:List. q(X) = c, b and c apart): RESULT, LISTHOLE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit f8b41d4096 over c1bb8f503a, desktop krust 48414cea98) answers c4505 done(d), a value where the end is nomodel {t34, t836}; kore.k answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect) [premise: collections]"
@@ -7869,15 +8024,44 @@ misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is 
 # MULTISORT (kore.k, the wtMulti block after wtFlatL; k-rust-a8's rulings of 2026-12-04 00:xx, H2
 # accepted with its condition, C6 withdrawn): the multi-sort whole-text no-junk check. One mutant per
 # labelled rule that carries the argument's load. RESULTs measured by MULTISORT4 (2026-12-04): two
-# killed by value (coll-count-free-symbol, h2-related), three survivors needing a killer.
+# killed by value (coll-count-free-symbol, h2-related), three survivors needing a killer, of which
+# MULTISORT5 retired r-per-sort by construction (below); inhabited-other-sort and h1-update-any-hook
+# stay survivors.
 
-[[mutation]]
-id = "multisort-r-per-sort"
-misunderstanding = "The multi-sort restriction is taken to need only the sentence's own sort S and the collection sorts over it, as the single-sort set-aside restricts S alone: R is not closed under the generators' argument sorts. Against the construction (kore.k, MULTISORT; k-rust-a8's ruling: a simultaneous least fixpoint): where JSON's Object takes JSONs and JSONs' cons takes JSON, restricting JSON alone changes the domain of JSONs' generators, so JSONs' no-junk sentence is no longer one the fixpoint makes true, and must be either restricted with it (in R) or count as an unread sentence meeting R (msAlone, which since MULTISORT3 excepts only the sentences of U at sorts of R). The edit makes rule multisort-r-generator add no sort. A stricter check: kore.k with the edit answers KK-WHOLETEXT-NOJUNK-ALONE where kore.k reaches a value end. Expected killer native/controls/c4571-multisort-json-cycle-value (end d; JSONs' sentence meets JSON and is not in R, so msAlone refuses), with the JSON programs that move at ALONE (c1320, c1532, c4170, c4319) and the LIST programs whose S joins R through q or r (c4572). Survivor, needs killer (MULTISORT4, 2026-12-04, measured once: scratch commit 1b89a14d42, the edit alone over kdmultisort 9805988f08, its own desktop kcompile, krust 48414cea98, answer.ts --expect): at c4571 the mutant answers the ticket KK-WHOLETEXT-NOJUNK-ALONE, as argued, where kore.k answers the end d; a ticket is no kill. Whether a smaller R can ever skip a test kore.k makes at a sort that joins R only through the generator rule, and so give a value, is not derived; if it cannot, no killer by value exists (for k-rust-a8) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''    => msIf(intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
-  replace = '''    => msIf(false andBool intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)'''
+# multisort-r-per-sort is retired by construction (MULTISORT5, 2026-12-04, k-rust-a8's MULTISORT4
+#   answer (4): retire it if the smaller R can only turn a value into a ticket). Its edit made rule
+#   multisort-r-generator add no sort (msIf(false andBool ...)), so R was the least set holding S and
+#   closed under rule multisort-r-collection alone, R' say; its one measured answer, c4571's
+#   KK-WHOLETEXT-NOJUNK-ALONE against kore.k's end d (MULTISORT4, scratch 1b89a14d42), was a ticket.
+#   Read against kore.k at main 974608ba5f, rule by rule:
+#   (i) Where the edit reaches. msAddNj is read only by msR, and msR only by msWith; everything else
+#   msDecide reads (msU, U's sorts, the facts, the List) is computed without R. So where R' = R the
+#   mutant's msDecide gets kore.k's arguments and gives its answer.
+#   (ii) R' is a subset of R: both are least fixpoints from {S}, and the mutant's pass applies a
+#   subset of kore.k's clauses, each monotone in R (msCollIn tests intersectSet(..., Rs) =/=K .Set).
+#   Where R' differs from R, take kore.k's first pass that adds a sort T outside R'; every sort added
+#   before is in R'. T is no msAddColl sort: msCollIn would hold at R' too, and R' is closed under
+#   msAddColl (msRBy stops only at a pass that adds nothing). So T is added by
+#   multisort-r-generator: an item msNj(T, Pf, P) of U, P a stated item of the List, with an
+#   \exists X:T' at the head of a disjunct of Pf (msDisjVars), T' in R'.
+#   (iii) The mutant then answers false. If size(Rl) < size(R') or msShape fails, msDecide is false
+#   already; otherwise every sort of R' is in Rl and is a ground sort of no arguments (msShape asks
+#   msCollSort or finPlainSort, each of a sort applied to no sorts). In multisort-alone, P is not in
+#   msWritten(U, R'), since msU gives a written P one item, at wtFlat(P)'s sort T, outside R'. P
+#   bears at T' (msBears): Pf's disjuncts are subpatterns of P (wtFlat only unnests \or of one sort,
+#   and subPatterns descends through \or and \exists), sortsHere of the \exists gives T', which
+#   noVarSorts keeps as it is ground, so T' is in elemFactSorts(Sy, P) and njAtS holds; and the
+#   exception does not apply, as njFormOk has no rule for a top \or (njAt(wtFlat(P)) holds, so P is an
+#   \or) and so gives false. So msAlone is false, and so is msDecide, the conjunction.
+#   (iv) What the answer reaches. wtMulti is read only by wtMultiOr (rule a8-wholetext-nojunk-count)
+#   and wtMultiAfter (wtNjB), which give .Set where it is true and the single-sort set
+#   ({KK-WHOLETEXT-NOJUNK-COUNT}, or wtNjC's READS or ALONE set, never empty there) where it is false.
+#   That set joins wtOpenOf, read only into <wholeOpen>, read only by rule a8-wholetext-ticket at
+#   the run's end, which turns a value end into unsupported(wtTicket(Ts)) and leaves nomodel,
+#   unsupported and refused as they are; the three tickets are in wtTicket's list.
+#   So every mutant-side difference is a ticket: a value end of kore.k turns into the single-sort
+#   ticket, or a ticket end of kore.k (another whole-text form open) may name another whole-text
+#   ticket; nothing else moves. No control can kill it by value. Its PREMISES.toml row went with it.
 
 [[mutation]]
 id = "multisort-inhabited-other-sort"
@@ -7908,9 +8092,9 @@ id = "multisort-h2-related"
 misunderstanding = "string2json's unnamed value (kk:t475-json-string-conversions (2), (4): one value, a term no sentence names) is taken to be re-chosen inside the restricted JSON carrier even where a sentence relates it to something else. Against k-rust-a8's H2 ruling (2026-12-04 00:xx): the re-choice is each model's own choice of element only where nothing relates it; a sentence applying string2json (a read equation j2s(X0) = s with X0 in s2j(s)) must hold of the re-chosen value, which the re-choice does not keep. The round-trip check the ruling asked for: t475 (3) states no round trip, kk:t834-json2string-object-non-entry states nothing of string2json, kk:t838-string2json-valid-text-grammar decides only which strings are written in valid JSON (the domain); scope t475 (7) (an extended JSON sort is set aside, s2jAside). So the only relation is a sentence of the text, which the row's guard (no item of the List applies string2json, wtUnapplied) refuses. The edit makes rule multisort-h2-string2json's guard true. A looser check. Expected killer native/controls/c4570-multisort-h2-related-nomodel (end nomodel {t405, t475, t798, t836, t838}): kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (measured at 8325915797), and a twin of c4570 without its two j2s equations answers d on the same def, so the guard is the one refusing test; the edit is expected to answer d, a value at a text with no model. RESULT, MULTISORT4 (2026-12-04): killed. The mutant's own kcompile (scratch commit d8120e1ba7, the edit alone over kdmultisort 9805988f08, desktop krust 48414cea98) answers c4570 done(d), a value where the end is nomodel {t405, t475, t798, t836, t838}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
-       andBool wtUnapplied(D, All)'''
-  replace = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+  find = '''    => wtUnappliedBy(notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
+                     D, All)'''
+  replace = '''    => notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
        andBool (true orBool wtUnapplied(D, All))'''
 
 # GATEREAD (2026-12-03): the \dv equation naming a constant unread (kore.k section 6, dvNamedEq).
@@ -7989,11 +8173,28 @@ misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\to
 
 [[mutation]]
 id = "hookkept-table-false-form"
-misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a false form: BOOL.ne's entry reads ne = eq (T's skeleton BOOL.eq(v0,v1)) instead of ne = not(eq) (BOOL.not(BOOL.eq(v0,v1))), as if the lemma the library writes were B1 =/=Bool B2 => B1 ==Bool B2. A sentence of that false form is dropped as proven (plKeep, before hbKeep), so a text whose equation of ne is false at B1 = B2 = true (kk:t340-hook-eq-values: no model) is read with models and answers a value. Killer native/controls/c4604-hookkept-false-ne-lemma-nomodel (end nomodel(kk:t340-hook-eq-values); under the mutant done({done}), a value against a no model). The true form, domains.md:1170 in native/controls/c4600-hookkept-prelude-lemmas, is no longer in the table under the mutant and stays to hbKeep, whose BOOL valuations decide it true, so c4600 keeps its end."
+misunderstanding = "HOOKKEPT2: the table of library lemma forms (plTab) holds a false form: BOOL.ne's entry reads ne = eq (T's skeleton BOOL.eq(v0,v1)) instead of ne = not(eq) (BOOL.not(BOOL.eq(v0,v1))), as if the lemma the library writes were B1 =/=Bool B2 => B1 ==Bool B2. A sentence of that false form is dropped as proven (plKeep, before hbKeep), so a text whose equation of ne is false at B1 = B2 = true (kk:t340-hook-eq-values: no model) is read with models and answers a value. Killer native/controls/c4604-hookkept-false-ne-lemma-nomodel (end nomodel(kk:t340-hook-eq-values); under the mutant done({done}), a value against a no model). The true form, domains.md:1170 in native/controls/c4600-hookkept-prelude-lemmas, is no longer in the table under the mutant and stays to hbKeep, whose BOOL valuations decide it true, so c4600 keeps its end. Killed (measured, HOOKKEPT3): the mutant's own desktop kcompile (krust 48414cea98, mutant commit 673b6613aa over main f9e58f6a13) answers c4604 done({done}), a value against its nomodel(kk:t340-hook-eq-values) (answer.ts --expect: differs)."
   [[mutation.edit]]
   file = "kore.k"
   find = '''andBool T ==String "BOOL.not(BOOL.eq(v0,v1))")'''
   replace = '''andBool T ==String "BOOL.eq(v0,v1)")'''
+
+# HOOKREADA (2026-12-03): the hook readers of LIST.push and SET.union (kore.k section 9, hbList).
+[[mutation]]
+id = "hookreada-list-push-at-back"
+misunderstanding = "HOOKREADA: pushList(K, L) puts K after L's items, L ListItem(K), against kk:t564-list-push (settled, form hook-value): pushList(K, L) is ListItem(K) L, K first and L's items after it in order (domains.md:951, 955). The edit is at rule [t564-hook-eq-list-push] (kore.k section 9, hbList at an integer item). Expected killers, by value: native/controls/c4672-hookreada-t564-push-false-nomodel (the sentence push(1, elem(2)) = concat(elem(2), elem(1)); end nomodel(kk:t340-hook-eq-values); taken, the sentence holds and the run ends at the final b(1, elem(2)), a value against the no model) and native/controls/c4670-hookreada-t564-push-ground-true (end the final b(1, elem(2)); taken, push(1, elem(2)) is the list 2, 1 against concat(elem(1), elem(2)), nomodel(kk:t340-hook-eq-values)). Killed by value at both (desk-kc of scratch d551389a7c over ca8c451e3e, krust 48414cea98): c4672 answers done({b(1, elem(2))}) against nomodel(kk:t340-hook-eq-values), and c4670 answers nomodel(kk:t340-hook-eq-values) against its final."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(ListItem(hInt(I)) B:List)'''
+  replace = '''rule [t564-hook-eq-list-push]: hbList("LIST.push", ListItem(hInt(I)) ListItem(hSeq(B:List))) => hSeq(B:List ListItem(hInt(I)))'''
+
+[[mutation]]
+id = "hookreada-set-union-as-concat"
+misunderstanding = "HOOKREADA: S1 |Set S2 is the concatenation of the two sets, with no value where they have an item in common (kk:t35-set-concat-overlap's reading of SET.concat), against kk:t503-set-difference-intersection (settled, form hook-value) (3u): the union is the set of the items of either, each once, with a value at every two sets, those with an item in common included (the declaration is total, domains.md:748; domains.md:705-709 names |Set as the operation for adding an element that may already be present). The edit is at rule [t503-hook-eq-set-union] (kore.k section 9, hbList): the value is hsConcat's. Expected killer, by value: native/controls/c4671-hookreada-t503-union-ground-true (end the finals b(1, elem(2)) and b(2, elem(1)); taken, union(elem(1), elem(1)) has no value against elem(1)'s one, nomodel(kk:t35-set-concat-overlap)). At native/controls/c4673-hookreada-t503-union-false-nomodel (two sets with no item in common) the mutant keeps the end. Killed by value (desk-kc of scratch f496243619 over ca8c451e3e, krust 48414cea98): c4671 answers nomodel(kk:t35-set-concat-overlap) against its two finals; c4673 keeps its end nomodel(kk:t340-hook-eq-values), as expected."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hSet(A:List hsNotIn(B, listSet(A)))'''
+  replace = '''rule [t503-hook-eq-set-union]: hbList("SET.union", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)'''
 
 # GATEREAD2 (2026-12-04): the closure's no model of a \next sentence undecided (kore.k section 6, gr2NextNoModel).
 [[mutation]]
@@ -8007,17 +8208,35 @@ misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)), P non-empt
 # GATEREAD2 (2026-12-04): t413's injection equation read without its remainder (kore.k section 6, gr2Keep).
 [[mutation]]
 id = "gateread2-inj-basis-dropped"
-misunderstanding = "a written sentence \\equals{B, R}(inj{A, B}(T), U), A no subsort of B, T and U ground, states nothing beyond what kore.k's injection reading holds, whatever T's value, as if inj{A, B}(T) were non-empty wherever U is; against matching logic's meaning and kk:t413-inj-no-subsort-pair: inj{A, B} applied to the empty set is empty whatever inj{A, B} is, so the sentence asks U to be empty where T is, the remainder \"U non-empty implies T non-empty\", which can bear (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413: discharged only by a written existence basis of T). The edit makes rule [gateread2-inj-eq-basis] keep the sentence read whatever T's value (someIn no longer asked). native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel kills it by value: a() = \\bottom beside inj{A, B}(a()) = b() and b's one-value sentence, the start a(), the end nomodel(kk:t413-inj-no-subsort-pair); taken, the sentence is read, a() evaluates to \\bottom and the answer is done of the empty set, a value against the no model (krust 48414cea98 krun of the mutant's own desktop kcompile of mutant commit bff6496fe6 over kdgateread 7f61c58283, answer.ts --expect, GATEREAD4); kore.k answers KK-EQ-OFF-FORM there under an expectation waiver (FLOW.toml), so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1) and FLOW.toml's mutation waiver of this mutant stands while c4561's expectation waiver does (while_waived). At c4560 (a written existence basis) the mutant gives the end {a()}, as kore.k does, and at c4562 (no basis, no \\bottom) KK-EQ-OFF-FORM, as kore.k does (same build). [premise: t413]"
+misunderstanding = "a written sentence \\equals{B, R}(inj{A, B}(T), U), A no subsort of B, T and U ground, states nothing beyond what kore.k's injection reading holds, whatever T's value, as if inj{A, B}(T) were non-empty wherever U is; against matching logic's meaning and kk:t413-inj-no-subsort-pair: inj{A, B} applied to the empty set is empty whatever inj{A, B} is, so the sentence asks U to be empty where T is, the remainder \"U non-empty implies T non-empty\", which can bear (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413: discharged only by a written existence basis of T). The edit makes rule [gateread2-inj-eq-basis] keep the sentence read whatever T's value (someIn no longer asked). native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel kills it by value: a() = \\bottom beside inj{A, B}(a()) = b() and b's one-value sentence, the start a(), the end nomodel(kk:t413-inj-no-subsort-pair); taken, the sentence is read, a() evaluates to \\bottom and the answer is done of the empty set, a value against the no model (krust 48414cea98 krun of the mutant's own desktop kcompile of mutant commit bff6496fe6 over kdgateread 7f61c58283, answer.ts --expect, GATEREAD4); kore.k answers KK-EQ-OFF-FORM there under an expectation waiver (FLOW.toml) whose reaches is that ticket, so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1; kink-flow README, \"A waived program's kill\": the baseline reaches what the waiver states, and the mutant's value differs from it and misses the end). Killed at c4561 as a waived program: FLOW.toml's mutation waiver of this mutant (while_waived c4561) is gone (NEXTKILL2), the baseline's answer at c4561 rechecked at kdnextkill 8f3895ade3 (krust 48414cea98 krun of that tree's desktop kcompile, answer.ts --expect: KK-EQ-OFF-FORM, the waiver's reaches), the mutant's as recorded above, not re-measured. At c4560 (a written existence basis) the mutant gives the end {a()}, as kore.k does, and at c4562 (no basis, no \\bottom) KK-EQ-OFF-FORM, as kore.k does (same build). [premise: t413]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [gateread2-inj-eq-basis]: gr2Keep(Fa, injEqAt(P:KorePattern, T:KorePattern)) => #if someIn(Fa, T) ==K noWhy #then SetItem(P) #else .Set #fi'''
-  replace = '''  rule [gateread2-inj-eq-basis]: gr2Keep(_, injEqAt(P:KorePattern, _:KorePattern)) => SetItem(P)'''
+  find = '''rule [gateread2-inj-eq-basis]: gr2Keep(Fa, injEqAt(P:KorePattern, T:KorePattern)) => #if someIn(Fa, T) ==K noWhy #then SetItem(P) #else .Set #fi'''
+  replace = '''rule [gateread2-inj-eq-basis]: gr2Keep(_, injEqAt(P:KorePattern, _:KorePattern)) => SetItem(P)'''
 
 # GATEREAD2 (2026-12-04): t421's \next sentence read as its rule's implication whatever Q's value (kore.k section 6, gr2Keep).
 [[mutation]]
 id = "gateread2-next-q-unvalued"
-misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)) beside the rewrite axiom P => Q that stands first at S is implied by the rule whatever Q's value, so it states nothing more; against kk:t02-step-successors [ruling.kore] (1)-(3) and kk:t421-next-control: the rule enters the theory as (P and \\ceil(Q)) -> \\next(Q), which gives P -> \\next(Q) only where Q is non-empty in every model; where Q is empty \\next(Q) is empty and the sentence makes P empty (k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, c4564's no model by the sentence alone). The edit makes rule [gateread2-next-implied] keep the sentence read whatever Q's value (someIn no longer asked). native/controls/c4564-gateread2-t421-next-into-empty-nomodel kills it by value: c() = \\bottom, a's one-value sentence, \\implies(a(), \\next(c())) and a() => c(), the start a(), the end nomodel(kk:t421-next-control); taken, the sentence is read, a() steps into c(), which is \\bottom, and the answer is done of the empty set, a value against the no model (krust 48414cea98 krun of the mutant's own desktop kcompile of mutant commit a3d2ab63b7 over kdgateread 7f61c58283, answer.ts --expect, GATEREAD4); kore.k answers KK-EQ-OFF-FORM there under an expectation waiver (FLOW.toml), so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1) and FLOW.toml's mutation waiver of this mutant stands while c4564's expectation waiver does (while_waived). At c4563 the mutant gives the end {b()}, as kore.k does (same build). [premise: conventions]"
+misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)) beside the rewrite axiom P => Q that stands first at S is implied by the rule whatever Q's value, so it states nothing more; against kk:t02-step-successors [ruling.kore] (1)-(3) and kk:t421-next-control: the rule enters the theory as (P and \\ceil(Q)) -> \\next(Q), which gives P -> \\next(Q) only where Q is non-empty in every model; where Q is empty \\next(Q) is empty and the sentence makes P empty (k-rust-a8's GATEREAD2 ruling (2) of 2026-12-04, c4564's no model by the sentence alone). The edit makes rule [gateread2-next-implied] keep the sentence read whatever Q's value (someIn no longer asked). native/controls/c4564-gateread2-t421-next-into-empty-nomodel killed it by value until NEXTEMPTY: c() =\\bottom, a's one-value sentence, \\implies(a(), \\next(c())) and a() => c(), the start a(), the end nomodel(kk:t836-written-facts-no-denotation) (t836's clause (h), hash 7c7816a17b); taken, the sentence is read, a() steps into c(), which is \\bottom, and the answer is done of the empty set, a value against the no model (krust 48414cea98 krun of the mutant's own desktop kcompile of mutant commit a3d2ab63b7 over kdgateread 7f61c58283, answer.ts --expect, GATEREAD4); kore.k answers KK-EQ-OFF-FORM there under an expectation waiver (FLOW.toml), so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1) and FLOW.toml's mutation waiver of this mutant stood while c4564's expectation waiver did (while_waived). At c4563 the mutant gives the end {b()}, as kore.k does (same build). Since NEXTEMPTY rule [gateread2-next-into-empty] (a whole-text check, kore.k section 6 (4)) decides c4564's no model before any step, under this mutant too, which edits gr2Keep only, so c4564 kills it no longer. Killed by value at native/controls/c4692-nextkill-t836-next-into-equation-empty as a waived program (NEXTKILL): c4564's text with Q's emptiness stated by c's equation axiom, c() = \\and(\\bottom, \\top) under the premise \\top, which the whole-text check of (4) does not read (a bare \\equals only), the end nomodel(kk:t836-written-facts-no-denotation); kore.k answers KK-EQ-OFF-FORM there, the reaches of c4692's expectation waiver (FLOW.toml), while the mutant reads the sentence, a() steps into c(), which has no value, and answers done(.Set), a value against the end, so the kill counts by the waived-kill rule (kink-flow README, \"A waived program's kill\"; krust 48414cea98 krun of the mutant's own desktop kcompile, scratch mutant commit 9c3d25f480 over kdnextkill 8f3895ade3, answer.ts --expect: differs). At c4563, c4564, c4565 and the controls c4690 and c4691 the mutant answers as kore.k does (same build). [premise: conventions]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [gateread2-next-implied]: gr2Keep(Fa, nextImp(P:KorePattern, Q:KorePattern)) => #if someIn(Fa, Q) ==K noWhy #then SetItem(P) #else .Set #fi'''
-  replace = '''  rule [gateread2-next-implied]: gr2Keep(_, nextImp(P:KorePattern, _:KorePattern)) => SetItem(P)'''
+  find = '''rule [gateread2-next-implied]: gr2Keep(Fa, nextImp(P:KorePattern, Q:KorePattern)) => #if someIn(Fa, Q) ==K noWhy #then SetItem(P) #else .Set #fi'''
+  replace = '''rule [gateread2-next-implied]: gr2Keep(_, nextImp(P:KorePattern, _:KorePattern)) => SetItem(P)'''
+
+# NEXTEMPTY (2026-12-04): t836 (h)'s no model of a \next sentence into a term written empty undecided (kore.k section 6 (4), gr2EmptyNoModel).
+[[mutation]]
+id = "gateread2-next-into-empty-unread"
+misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)), P non-empty in every model by its written one-value sentences, beside a written \\equals(Q, \\bottom) is taken as undecided, as if a model could give P's element a successor in Q (kore.k before NEXTEMPTY); against kk:t836-written-facts-no-denotation clause (h), a next into the empty set (k-rust-a8's correction of 2026-12-03 and its ruling of 2026-12-04 on c4564): the equality makes Q's set empty in every model (introduction-to-matching-logic.tex:880-885), \\next(Q), the set of states with a successor in Q's set (introduction-to-matching-logic.tex:1954-1962), is then empty, and the written implication makes P's set empty against its written element: no model whatever the rules, nomodel(kk:t836-written-facts-no-denotation), no closure used. The edit makes rule [gateread2-next-into-empty] give false, so the whole-text check never holds and the sentence is left to rules [gateread2-next-implied], [gateread2-next-no-step] or the gates. Expected killer native/controls/c4564-gateread2-t421-next-into-empty-nomodel (end nomodel(kk:t836-written-facts-no-denotation)): taken, c() has no value in every model, so rule [gateread2-next-implied] leaves the sentence unread, a => c() is the sentence's own sides so rule [gateread2-next-no-step] finds no head apart, and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(), as kore.k at f0209928e9 did: a ticket against the no model, no value, so no kill by a8's OVERASK. Not retired by construction: the gate answers only where the run applies a constructor an unread sentence applies. Killed (measured, NEXTKILL): the mutant's own desktop kcompile (krust 48414cea98, scratch mutant commit d91bcfccc0 over kdnextkill 8f3895ade3, answer.ts --expect: differs at both) answers native/controls/c4690-nextkill-t836-next-into-empty-start-apart (c4564's text beside a constant b apart from a, its written one-value sentence and no rule from b, the start b(), which never meets P's or Q's head) done({b()}), a wrong value against its end nomodel(kk:t836-written-facts-no-denotation), and native/controls/c4691-nextkill-t836-next-into-empty-no-rule (c4564 without its rewrite axiom, so (h)'s premises stand beside (3)'s) nomodel(kk:t02-step-successors, kk:t421-next-control), an id set without t836 against its end nomodel(kk:t02-step-successors, kk:t421-next-control, kk:t836-written-facts-no-denotation) (WHOLEUNION). At c4564 it answers KK-EQ-OFF-FORM, a ticket (no kill, OVERASK); at c4563 and c4565 as kore.k does (same build). [premise: conventions]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)'''
+  replace = '''    => false andBool someIn(Fa, P) ==K noWhy andBool gr2Written(Fa, P) andBool gr2EmptyIn(St, Q)'''
+
+# TOTALFIX4K (2026-12-04): njDisj's bound variables built by Set concatenation again, as before TOTALFIX4 (kore.k, the no-junk form, njDisj).
+[[mutation]]
+id = "t35-njdisj-rebound-concat"
+misunderstanding = "A no-junk disjunct that binds one variable twice, \\exists x. \\exists x. c(x), is read as adding x to the bound variables twice, as if their set build were a multiset that keeps both binders apart: the build joins the variables bound so far and the new one by SET.concat, B SetItem(x). Against matching logic's meaning and kk:t35-set-concat-overlap: the inner binder shadows the outer one, so the outer binds nothing its body reads, and since a carrier is never empty \\exists x. P with x not free in P denotes P's own set; the disjunct denotes what \\exists x. c(x) does, and the variables bound are the set {x}. A concatenation whose operands share an item has no value (t35), so at the inner binder njDisj, total, has no value, and every head that reads the no-junk form with it. The edit restores TOTALFIX4's find, B SetItem(x) for B |Set SetItem(x). Expected killer: native/controls/c4735-totalfix4k-nojunk-rebound-binder-value (end the strict {k(b)}): c4381's text with its k disjunct written \\exists X0. \\exists X0. k(X0). RESULT, TOTALFIX4K (2026-12-04): killed by value at c4735. Measured: the mutant's own kcompile (scratch commit 2ced287ea3 over 2a91be9d5d, desktop krust 48414cea98, kcompile and krun at nice 19) ends c4735 at \\bottom{SortGeneratedTopCell{}}(), no answer cell (krust warns njDisj's `total` contradicted at the edited equation, and the run ends with no successor where rule nomodelset-whole-model applies with an undefined result); kore.k at 2a91be9d5d (its head def) answers done({k(b)}), equal to the end (answer.ts --expect). The same mutant kcompile answers c4381 done({k(b)}), equal: the edit bites only where the binders overlap."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B |Set SetItem(`kore'ElemVar`(V, T)))'''
+  replace = '''rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B SetItem(`kore'ElemVar`(V, T)))'''

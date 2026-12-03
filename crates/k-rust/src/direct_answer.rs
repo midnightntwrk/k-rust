@@ -26,8 +26,11 @@
 //!   (`constructors-unless-equated` states nothing at a symbol its unit law heads), so only a
 //!   request that names it answers so, and a default run goes on as where nothing is found; where
 //!   it reads `e` one element by kk:t400's `one-value` alone, it rests on that default. Each is
-//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
-//!   inside a fragment where it has a model and the run meets no application of the law's symbol
+//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). A
+//!   meeting that rests on no reading is the whole text's, under every reading, and is answered
+//!   with its other sentences decided false (`crate::whole_text`, [`whole_text_record`]), so at
+//!   every route that reads them. Where it finds nothing, the theory is run only inside a
+//!   fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
 //! - `nomodel({kk:t190-eq-ens-total})`, found in the search: a `total` declaration that an
@@ -2035,13 +2038,169 @@ fn record_under<S: AsRef<str>>(
             )));
         }
     };
+    // The sentences of the text's own that could leave it no model (`crate::whole_text`), read
+    // once the text is loaded and the start is a state of its module, before anything the run
+    // answers: they apply to every answer from here on ([`whole_text_record`]), the refusals
+    // before the search included.
+    let sentences = crate::whole_text::read_sentences(&definition, module_name, &loaded);
+    let record = run_record(
+        &definition,
+        module_name,
+        loaded,
+        start,
+        start_sort,
+        RunRequest {
+            budget,
+            mode,
+            named: &named,
+            ids,
+        },
+    )?;
+    Ok(if refuse_undecided {
+        whole_text_record(record, sentences, &named)
+    } else {
+        record
+    })
+}
+
+/// What a run is asked beside its text and start ([`run_record`]).
+struct RunRequest<'a> {
+    budget: Budget,
+    mode: ReadingModeArg,
+    named: &'a NamedReadings,
+    /// The ids of the request's named readings.
+    ids: Vec<String>,
+}
+
+/// The whole text's answer (`crate::whole_text`) over the record a run gives, `record`, by the
+/// text's sentences `sentences`, in order of precedence:
+///
+/// 1. A sentence decided false of every model leaves the text no model under every reading,
+///    whatever the run answers or refuses: the answer is `nomodel` of the union of its entries
+///    and of those the run's own no model names (a unit law's or the search's), `combine`'s rule
+///    for no models found under several entries. The decided no model rests on no reading, so
+///    where the run's answer is no no model the record names only the request's readings; where
+///    it is, the run's record stands, its entries joined by the decided ones.
+/// 2. A sentence krust does not decide whose form refuses leaves no final established while it
+///    stands, in either mode and whatever the run applies: a decided no model stands (it is the
+///    text's answer under every reading of that sentence); any other answer that is no refusal
+///    presumes a model the sentence may deny, and the refusal naming the sentence holds of the
+///    text whatever the request asks, so it answers over the run's own refusal too.
+/// 3. Otherwise the run's record.
+///
+/// Where the text's answer stands over a refusal of the run's own (a load conflict, a named stop,
+/// a refusal before the search), that refusal is kept after the text's cause as secondary
+/// information ([`own_refusal`]); the answer and its entries are the text's alone.
+fn whole_text_record(
+    mut record: DirectRecord,
+    sentences: crate::whole_text::TextSentences,
+    named: &NamedReadings,
+) -> DirectRecord {
+    let decided_false = sentences.no_model_entries();
+    let false_causes = sentences
+        .decided_false
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    if !decided_false.is_empty() {
+        if let DirectAnswer::NoModel { entries, cause } = &mut record.answer {
+            entries.extend(decided_false);
+            *cause = std::iter::once(std::mem::take(cause))
+                .chain(false_causes)
+                .collect::<Vec<_>>()
+                .join("; ");
+            return record;
+        }
+        return DirectRecord {
+            answer: DirectAnswer::NoModel {
+                entries: decided_false,
+                cause: false_causes
+                    .into_iter()
+                    .chain(own_refusal(&record.answer))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            },
+            readings: named_ids(named),
+            picks: Vec::new(),
+        };
+    }
+    if let Some(found) = sentences
+        .undecided
+        .into_iter()
+        .find(|found| found.form.refuses())
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        return DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: found.form.ticket(),
+                cause: std::iter::once(format!(
+                    "the text states a sentence of its own that could leave it no model and that \
+                     krust does not decide, so no final is established: {found}"
+                ))
+                .chain(own_refusal(&record.answer))
+                .collect::<Vec<_>>()
+                .join("; "),
+            },
+            readings: named_ids(named),
+            picks: Vec::new(),
+        };
+    }
+    record
+}
+
+/// The run's own refusal in `answer`, as the secondary line a text's answer standing over it
+/// keeps ([`whole_text_record`]); `None` where `answer` is no refusal.
+fn own_refusal(answer: &DirectAnswer) -> Option<String> {
+    let (kind, cause) = match answer {
+        DirectAnswer::Refused { entry, cause } => (format!("refused ({entry})"), cause),
+        DirectAnswer::Unsupported { ticket, cause } => (format!("unsupported ({ticket})"), cause),
+        DirectAnswer::CouldNotApply { cause, .. } => ("could not apply".to_owned(), cause),
+        DirectAnswer::Finals(_)
+        | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::NoModel { .. }
+        | DirectAnswer::Unwritable { .. }
+        | DirectAnswer::Undetermined { .. } => return None,
+    };
+    Some(format!(
+        "the request's own refusal, which the text's answer stands over: {kind}: {cause}"
+    ))
+}
+
+/// The record the run of the loaded text `loaded` from `start` (a state of `module_name`'s, of
+/// sort `start_sort`) gives under `request`, before the whole text's answer
+/// ([`whole_text_record`]).
+fn run_record(
+    definition: &Definition,
+    module_name: &str,
+    loaded: BackendDefinition,
+    start: Pattern,
+    start_sort: Option<Sort>,
+    request: RunRequest<'_>,
+) -> Result<DirectRecord, DirectFailure> {
+    let RunRequest {
+        budget,
+        mode,
+        named,
+        ids,
+    } = request;
+    let before_search = |answer: Result<DirectAnswer, DirectFailure>| {
+        answer.map(|answer| DirectRecord {
+            answer,
+            readings: ids.clone(),
+            picks: Vec::new(),
+        })
+    };
     // A unit law that meets the theory's facts in a way that leaves the theory no model
     // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
     // the theory's, not the start's, so it is answered before the search, whatever the start
     // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
-    // the request names not, a default run goes on as where none is found.
-    if let Some(found) = unit_law_no_model(&definition, module_name)
-        && let Some(record) = unit_law_answer(&found, mode, &named, ids.clone())?
+    // the request names not, a default run goes on as where none is found. A meeting that rests
+    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
+    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
+    // none is found, and the no model is not joined twice.
+    if let Some(found) = unit_law_no_model(definition, module_name)
+        && !found.rests_on_no_reading()
+        && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(record);
     }
@@ -2050,8 +2209,8 @@ fn record_under<S: AsRef<str>>(
     // before the search, whatever the start holds.
     let mut start = start;
     let mut laws: Vec<UnitLaw<'_>> = Vec::new();
-    if let Some(symbol) = unread_unit_law(&definition) {
-        match unit_law_run(&definition, module_name, &loaded, &start) {
+    if let Some(symbol) = unread_unit_law(definition) {
+        match unit_law_run(definition, module_name, &loaded, &start) {
             Ok((fragment_laws, normal_start)) => {
                 laws = fragment_laws;
                 start = normal_start;
@@ -2075,26 +2234,10 @@ fn record_under<S: AsRef<str>>(
         .classified_axioms()
         .iter()
         .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
-    // The sentences of the text's own that could leave it no model (`crate::whole_text`). One
-    // krust decides false of every model leaves the text no model under every reading: the
-    // answer is `nomodel` of its entry, with any the run finds (below, after the search). One
-    // krust does not decide leaves no final established while it stands, in either mode and
-    // whatever the run applies, so the answer is a refusal naming it unless the text is decided
-    // to have no model.
-    let sentences = crate::whole_text::read_sentences(&definition, module_name, &loaded);
-    let decided_false = sentences.no_model_entries();
-    let false_causes: Vec<String> = sentences
-        .decided_false
-        .iter()
-        .map(ToString::to_string)
-        .collect();
-    let undecided = sentences
-        .undecided
-        .into_iter()
-        .find(|found| found.form.refuses());
     // A load that read a named parameter by another reading computed its verdicts under that
     // one: the run cannot take the named reading (the text's and the start's refusals above
-    // hold under every reading, so they answer first).
+    // hold under every reading, so they answer first; a sentence of the text's decided false
+    // answers over it, [`whole_text_record`]).
     if let Some((asked, load)) = named.load_conflict(loaded.load_readings()) {
         return Ok(could_not_apply(
             OpenPointNames::One(asked.parameter.to_owned()),
@@ -2147,7 +2290,7 @@ fn record_under<S: AsRef<str>>(
     // answer would otherwise be `finals`. Its state as the response writes it names a plain
     // symbol for the missing role, so it is not read as an end (`normal_end`).
     let unwritable = unwritable.into_iter().flatten().next();
-    if let Some(parameters) = stopped_at_named(&response, &named) {
+    if let Some(parameters) = stopped_at_named(&response, named) {
         let hypotheses = parameters
             .iter()
             .map(|parameter| {
@@ -2164,7 +2307,7 @@ fn record_under<S: AsRef<str>>(
     readings.extend(ids);
     readings.sort();
     readings.dedup();
-    let answer = search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
+    let answer = search_answer_under(&response, mode, named, rewrites_stated, |finals| {
         if unwritable.is_some() {
             return Ok(finals);
         }
@@ -2175,54 +2318,10 @@ fn record_under<S: AsRef<str>>(
             .iter()
             .map(|final_| unit_normal(&laws, final_))
             .collect();
-        normal_end(&definition, module_name, &sort, &end_start, &finals)
+        normal_end(definition, module_name, &sort, &end_start, &finals)
     })?;
-    // A sentence decided false leaves the text no model under every reading, whatever the run
-    // answers: the answer is `nomodel` of the union of its entries and of those the run's own
-    // no model names (`combine`'s rule for no models found under several entries).
-    // The decided no model rests on no reading, so where the run's answer is no no model the
-    // record names only the request's readings; where it is, the run's record stands, its
-    // entries joined by the decided ones.
-    let answer = if refuse_undecided
-        && let DirectAnswer::NoModel { mut entries, cause } = answer
-    {
-        let cause = std::iter::once(cause)
-            .chain(false_causes.iter().cloned())
-            .collect::<Vec<_>>()
-            .join("; ");
-        entries.extend(decided_false.iter().copied());
-        DirectAnswer::NoModel { entries, cause }
-    } else if refuse_undecided && !decided_false.is_empty() {
-        return Ok(DirectRecord {
-            answer: DirectAnswer::NoModel {
-                entries: decided_false,
-                cause: false_causes.join("; "),
-            },
-            readings: named_ids(&named),
-            picks: Vec::new(),
-        });
-    } else {
-        answer
-    };
-    // A decided no model stands: it is the text's answer under every reading of the undecided
-    // sentence. Any other answer presumes a model the undecided sentence may deny, so the
-    // answer is the refusal naming that sentence, never the run's finals.
-    if refuse_undecided
-        && let Some(found) = undecided
-        && !matches!(answer, DirectAnswer::NoModel { .. })
-    {
-        return Ok(DirectRecord {
-            answer: DirectAnswer::Unsupported {
-                ticket: found.form.ticket(),
-                cause: format!(
-                    "the text states a sentence of its own that could leave it no model and that \
-                     krust does not decide, so no final is established: {found}"
-                ),
-            },
-            readings: named_ids(&named),
-            picks: Vec::new(),
-        });
-    }
+    // A final whose collection value has no writing makes the end `unwritable`; the whole text's
+    // answer applies over it as over finals ([`whole_text_record`]).
     let answer = match (answer, unwritable) {
         (DirectAnswer::Finals(_), Some(value)) => DirectAnswer::Unwritable {
             sort: k_rust_backend::externalize::sort(&value.sort),

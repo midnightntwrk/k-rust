@@ -28,7 +28,8 @@
 //!   way: no load refusal and never decided false, yet the equation is not shown to hold, so it
 //!   bears on every answer that presumes a model as the others do (k-rust-a8's rulings of
 //!   2026-12-03). A simplification or ceil equation at a hooked symbol is paired by no check
-//!   ([`UndecidedForm::HookNeverPaired`]).
+//!   ([`UndecidedForm::HookNeverPaired`]); a simplification equation is decided where the hooks'
+//!   values alone show it true or false (`never_paired`).
 //! - **A collection law of the text's own** (kk:t34-collection-values [ruling.kore] (2)(b)). An
 //!   equation carrying `assoc{}()`, `comm{}()`, `idem{}()` or `unit{}()` is not read by the load
 //!   (`rule::algebraic_axiom_roots`): at a LIST, SET or MAP concatenation the laws the hook gives
@@ -36,7 +37,9 @@
 //!   true of the hook: the left and right unit sentences, associativity, and commutativity of SET
 //!   and MAP, each with its variables at the places the law names. Any other such sentence at a
 //!   concatenation ([`UndecidedForm::CollectionLaw`]) is a sentence about the hook's values krust
-//!   does not read; one at another hooked symbol is [`UndecidedForm::HookAlgebraic`]. A sentence
+//!   does not read; one at another hooked symbol is a sentence of the theory like any other
+//!   (kk:t398-hooked-algebraic-attribute (1)), decided true where it is a law the hook's
+//!   operation satisfies, and otherwise [`UndecidedForm::HookAlgebraic`]. A sentence
 //!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling:
 //!   kk:t35-set-concat-overlap's idempotency sentence at the library's Set sort among them. The
 //!   same sentence at a cell Set collection's concatenation is no erratum (t35's form leaves it
@@ -66,17 +69,34 @@
 //!   its variables at short lists of fresh items (kk:t34-collection-values [ruling.kore] (2)(c);
 //!   entry kk:t340-hook-eq-values, its point (3)): by their lengths, or by the order of items
 //!   valued at two literals of the item sort the backend proves different ([`list_sentence_false`]).
-//!   A SET or MAP concatenation is partial (kk:t35-set-concat-overlap), and is not decided here.
+//!   A SET or MAP concatenation is partial (kk:t35-set-concat-overlap), and is not decided here,
+//!   but for idempotency at the library's Map sort, false at a map of one binding
+//!   ([`map_idempotence_false`]).
+//! - An algebraic sentence at a hooked symbol of no collection whose two sides, at a valuation of
+//!   its variables at literals, have two values every model gives them
+//!   (kk:t398-hooked-algebraic-attribute (3); [`hooked_sentence_false`]).
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
 //!   is a generator's and no generator's ([`no_junk_false`]).
+//! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
+//!   instance of its left side, gives an application of such a symbol no value (entry
+//!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
+//!   instance ([`existence_sentences`], [`UndecidedForm::ExistenceNoValue`]).
+//! - A unit law, `c(K, e()) = K = c(e(), K)` at a symbol declared with `unit{}(e())`, that meets
+//!   the written facts of the theory's symbols and their existence in one of the ways that leave
+//!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
+//!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
+//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
+use k_rust_backend::definedness::ValueNotShown;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleRhs};
+use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleAttributes, RuleRhs};
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -87,7 +107,10 @@ use k_rust_kore::kore::ast::{
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::query::{attribute_string, cell_collection_sort};
+use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::unit_law;
+
+mod never_paired;
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
 /// values at some argument leaves the text no model by (settled, form no-model).
@@ -97,6 +120,10 @@ const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 /// sort denotes an element apart from every generator's: a disjunction denotes the union of its
 /// operands, and every carrier is nonempty (settled, its (1)-(3)).
 const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+
+/// The entry whose ruling an equation giving no value to an application of a symbol whose
+/// existence sentence is written leaves the text no model by (settled, form no-model).
+const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The open point a cell Set collection's idempotency sentence rests on
 /// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
@@ -136,7 +163,9 @@ pub enum UndecidedForm {
     HookConditionOpen,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
-    /// A simplification or ceil equation at a hooked symbol: paired by no check.
+    /// A simplification or ceil equation at a hooked symbol: paired by no check. A
+    /// simplification equation the hooks' values show true is not found; one they show false
+    /// leaves the text no model (`never_paired`).
     HookNeverPaired,
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
@@ -150,7 +179,8 @@ pub enum UndecidedForm {
     /// empty (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`), so a text that
     /// writes it there is one whose absence of a model is decidable from the hook attributes
     /// alone: a case of it would be answered `nomodel`, not refused (k-rust-a8, 2026-12-02,
-    /// (826)). No catalogue text writes one, and no producer decides it yet.
+    /// (826)). No catalogue text writes one. It is decided false at the library's Map sort
+    /// (`map_idempotence_false`); at another sort it stays measured.
     CollectionIdempotence,
     /// kk:t207-hook-result-sort [ruling.kore] (3)'s held-open sentence: `concat(K, K) = K` at the
     /// concatenation hooked `SET.concat` of a cell Set collection's sort (kk:t405-hook-attribute
@@ -161,13 +191,30 @@ pub enum UndecidedForm {
     /// (826)): the default takes t207's default reading, and a strict run opens on t207 (5) at the
     /// step that depends on it ([`Self::rests_on`]). Measured, not refused.
     CellSetIdempotence,
-    /// An algebraic sentence at a hooked symbol that is no collection concatenation.
+    /// An algebraic sentence at a hooked symbol that is no collection concatenation, not shown
+    /// true of the hook's values (`hooked_law_holds`, which drops it): decided false where a
+    /// valuation at literals gives its two sides two values (`hooked_sentence_false`), and
+    /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
     /// from every generator.
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
+    /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
+    /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
+    /// its right side may be undefined, or its `ensures` false, at an instance where it applies
+    /// (kk:t190-eq-ens-total). Found only where decided false ([`existence_sentences`]): an
+    /// equation of this form not decided is not yet found, since krust does not decide the
+    /// definedness of a right side, or the truth of an `ensures`, at every instance of a
+    /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
+    ExistenceNoValue,
+    /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
+    /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
+    /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
+    /// nothing of whether the theory has a model, and one that rests on a reading is a run's
+    /// (`direct_answer`). So no refusal names it.
+    UnitLaw,
 }
 
 impl UndecidedForm {
@@ -182,15 +229,17 @@ impl UndecidedForm {
     /// no meaning written): false of the hook at some valuation, it states two values of one
     /// application there, and the text has no model (kk:t340-hook-eq-values [ruling] (6);
     /// k-rust-a8's ruling of 2026-12-03, lane HOOKTICKET). So are a collection sentence of no
-    /// law's form and a no-junk sentence beside a symbol written apart from its generators.
+    /// law's form, an algebraic sentence at a hooked symbol that is no concatenation and that
+    /// krust neither shows true of the hook's values nor decides false
+    /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
+    /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
     /// 2026-12-02 (NMREFUSE, its (3)); a cell Set collection's idempotency sentence rests on an
     /// open point ([`Self::rests_on`]), on which a strict run opens at the step that depends on
     /// it; idempotency at a MAP or at a SET concatenation of another sort stays measured (a8's
-    /// corrected ruling of 2026-12-02); an algebraic sentence at a hooked symbol that is no
-    /// concatenation has no ruling yet.
+    /// corrected ruling of 2026-12-02), except where it is decided false.
     #[must_use]
     pub const fn refuses(self) -> bool {
         match self {
@@ -200,12 +249,14 @@ impl UndecidedForm {
             | Self::HookConditionOpen
             | Self::HookUnmodelled
             | Self::CollectionLaw
+            | Self::HookAlgebraic
             | Self::NoJunkApart => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
-            | Self::HookAlgebraic
-            | Self::NoJunkUnlisted => false,
+            | Self::NoJunkUnlisted
+            | Self::ExistenceNoValue
+            | Self::UnitLaw => false,
         }
     }
 
@@ -234,6 +285,12 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
+            // and it has no ticket of its own yet.
+            Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
+            // ticket of the unit law's sites is the one a run refusing an unread law names.
+            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -253,6 +310,8 @@ impl UndecidedForm {
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
+            Self::ExistenceNoValue => "existence-no-value",
+            Self::UnitLaw => "unit-law",
         }
     }
 }
@@ -369,6 +428,8 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
+        .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(unit_law_sentences(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -562,12 +623,23 @@ fn hook_sentences(
                 form,
                 sentence: format!(
                     "the equation {} at {symbol}, hooked {hook}",
-                    pair.first.attributes.unique_id
+                    axiom_name(&pair.first.attributes)
                 ),
             },
             verdict,
         ));
     }
+    // The ids of the claims among the loaded axioms, which an evaluation read as every model's
+    // value must not apply (kk:t217-simp-ens).
+    let claims: BTreeSet<&str> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect();
     for axiom in loaded.classified_axioms() {
         let (lhs, attributes, kind) = match axiom {
             ClassifiedAxiom::Simplification {
@@ -581,19 +653,34 @@ fn hook_sentences(
         let Some(symbol) = root_symbol(lhs) else {
             continue;
         };
-        if declarations
-            .get(symbol)
-            .is_some_and(|declared| declared.hooked)
-        {
+        if let Some(declared) = declarations.get(symbol).filter(|declared| declared.hooked) {
+            // A simplification equation decided by the hooks' values (`never_paired`): true, it
+            // adds nothing; false, the text has no model. A ceil equation is not decided.
+            let verdict = match axiom {
+                ClassifiedAxiom::Simplification { requires, rhs, .. } => {
+                    match never_paired::decide(loaded, &claims, requires, lhs, rhs, attributes) {
+                        never_paired::NeverPaired::Holds => continue,
+                        never_paired::NeverPaired::False(witness) => {
+                            Some((HOOK_SENTENCE_ENTRY, witness))
+                        }
+                        never_paired::NeverPaired::Open => None,
+                    }
+                }
+                _ => None,
+            };
+            // The head and its hook, so that a report counts these sentences by head.
+            let hook = attribute_string(declared.attributes, "hook")
+                .map(|hook| format!(", hooked {hook}"))
+                .unwrap_or_default();
             found.push((
                 UndecidedSentence {
                     form: UndecidedForm::HookNeverPaired,
                     sentence: format!(
-                        "the {kind} equation {} at the hooked symbol {symbol}",
-                        attributes.unique_id
+                        "the {kind} equation {} at the hooked symbol {symbol}{hook}",
+                        axiom_name(attributes)
                     ),
                 },
-                None,
+                verdict,
             ));
         }
     }
@@ -682,6 +769,221 @@ fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<St
 /// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
 const HOOK_VARIABLES: usize = 6;
 
+/// The unit law form decided false ([`UndecidedForm::UnitLaw`]): a unit law of the theory of
+/// `module` that meets its facts in a way that leaves it no model, where the meeting rests on no
+/// reading (`k_rust_kore::kore::unit_law::UnitNoModel::rests_on_no_reading`).
+///
+/// At a symbol `c` declared with `unit{}(e())` the theory holds `c(K, e()) = K` and
+/// `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2)), a sentence of the text's own like any
+/// written axiom. `unit_law_no_model` derives, from that law, matching logic's semantics, and the
+/// written sentences' facts and the existence kk:t400's reader's test gives under both its
+/// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
+/// reads holds under every reading, so the text has no model under every reading, whichever
+/// program a run is given: a whole-text fact, as the other forms decided false are. The law is
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+    let found = unit_law::unit_law_no_model(definition, module)?;
+    if !found.rests_on_no_reading() {
+        return None;
+    }
+    let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+    Some((
+        UndecidedSentence {
+            form: UndecidedForm::UnitLaw,
+            sentence: format!("the unit law of {symbol} with {unit}"),
+        },
+        Some((
+            unit_law::UNIT_LAW_ENTRY,
+            format!("where it meets {}", found.meeting()),
+        )),
+    ))
+}
+
+/// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
+/// head's existence sentence is written and whose evaluation, at a ground instance of its left
+/// side, gives an application of a symbol whose existence sentence is written no value.
+///
+/// A written existence sentence `\exists Val. Val = f(V1, .., Vk)` states that `f` has exactly
+/// one element at every argument, and every model applies `f` at every element of its argument
+/// sorts (kk:t190-eq-ens-total [ruling] (2)-(3)). The equation is an axiom of the same text:
+/// where its right side has no value at an instance where it applies, or its `ensures` is false
+/// there, it states that the application denotes nothing (kk:t15-eq-ensures [ruling] (2)). No
+/// model satisfies both at that instance, and every model has the instance, so the text has no
+/// model at all, whichever program a run is given (kk:t190-eq-ens-total, settled, form
+/// no-model). The run decides the same at an application on its path; this decides it from the
+/// text alone.
+///
+/// The evaluation decides it: [`BackendDefinition::ground_total_refutations`] evaluates the
+/// instance in `Proof` mode with no reading, under no assumption, and reports the `total` claims
+/// it refutes at a ground input. Its record is the witness; the equation's applicability,
+/// priority and `requires` at the instance are the evaluator's, as at any application. Where the
+/// instances come from is only a search: each variable of the left side is valued at two
+/// literals of its sort's hook ([`hook_literals`]), every combination of at most
+/// [`HOOK_VARIABLES`] variables. An equation with a variable of another sort, or whose instances
+/// refute nothing, is not decided here. Only equations whose right side holds a partial symbol,
+/// or which carry an `ensures` or a right side that is no term, are evaluated: an equation whose
+/// right side is a term of total symbols with no `ensures` gives every instance a value.
+fn existence_sentences(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    existence_sentences_with_causes(loaded, errata_declarations, modules, false)
+        .into_iter()
+        .map(|(found, _)| found)
+        .collect()
+}
+
+/// The existence-form sentences of the theory of `module` in `definition`, as `loaded` reads it,
+/// that are not decided false, each with why the load does not show its equation gives every
+/// instance a value ([`BackendDefinition::equation_value_not_shown`]), in the order found: a
+/// report of what is left undischarged for a measure, which decides nothing.
+#[must_use]
+pub fn undecided_existence_causes(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<(UndecidedSentence, ValueNotShown)> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    existence_sentences_with_causes(loaded, &errata_declarations, &modules, true)
+        .into_iter()
+        .filter_map(|((sentence, verdict), cause)| match (verdict, cause) {
+            (None, Some(cause)) => Some((sentence, cause)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
+/// to give every instance a value where `causes` holds (a report's further walks,
+/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
+/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
+fn existence_sentences_with_causes(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    causes: bool,
+) -> Vec<(Found, Option<ValueNotShown>)> {
+    // The axioms of the theory: those no erratum's ruling leaves out of it.
+    let theory: Vec<&Pattern> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. }
+                if errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some(pattern.as_ref())
+            }
+            _ => None,
+        })
+        .collect();
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut found = Vec::new();
+    for rule in loaded
+        .function_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+    {
+        // A `preserves-definedness` declaration clears the rule's partial symbols
+        // (`ComputedRuleAttributes::undefined_symbols`); it is the author's claim, no sentence of
+        // the text, so such an equation is judged by its terms.
+        if rule.ensures.is_empty()
+            && rule.computed_attributes.undefined_symbols.is_empty()
+            && !rule.attributes.preserves_definedness
+            && matches!(rule.rhs, RuleRhs::Term(_))
+        {
+            continue;
+        }
+        let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+            continue;
+        };
+        if !exists(&symbol.name) {
+            continue;
+        }
+        let sentence = UndecidedSentence {
+            form: UndecidedForm::ExistenceNoValue,
+            sentence: format!(
+                "the equation {} at {}",
+                axiom_name(&rule.attributes),
+                symbol.name
+            ),
+        };
+        let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
+        let mut valued = true;
+        for variable in rule.lhs.attributes().variables.iter() {
+            match hook_literals(loaded, &variable.sort) {
+                Some(literals) => variables.push((variable.clone(), literals)),
+                None => valued = false,
+            }
+        }
+        let witness = (valued && variables.len() <= HOOK_VARIABLES)
+            .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
+            .flatten();
+        match witness {
+            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
+            // Not refuted at the instances searched: the equation gives every instance a value
+            // where the load shows its right side defined and its `ensures` true wherever its
+            // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
+            // not decided.
+            None if causes => {
+                if let Some(cause) = loaded.equation_value_not_shown(rule) {
+                    found.push(((sentence, None), Some(cause)));
+                }
+            }
+            None if loaded.equation_gives_a_value(rule) => {}
+            None => found.push(((sentence, None), None)),
+        }
+    }
+    found
+}
+
+/// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
+/// one of its two `literals`, gives an application of a symbol whose existence sentence is
+/// written (`exists`) no value, where one does ([`existence_sentences`]).
+fn existence_witness(
+    loaded: &BackendDefinition,
+    rule: &k_rust_backend::rule::RewriteRule,
+    variables: &[(BackendVariable, [Term; 2])],
+    exists: &dyn Fn(&str) -> bool,
+    evaluated: &mut BTreeSet<Term>,
+) -> Option<String> {
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    (0..1_u32 << variables.len()).find_map(|bits| {
+        let valuation: Substitution = variables
+            .iter()
+            .enumerate()
+            .map(|(index, (variable, literals))| {
+                (
+                    variable.clone(),
+                    literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                )
+            })
+            .collect();
+        let instance = substitute(&rule.lhs, &valuation);
+        if !evaluated.insert(instance.clone()) {
+            return None;
+        }
+        loaded
+            .ground_total_refutations(&instance)
+            .into_iter()
+            .find(|refuted| exists(refuted.symbol()))
+            .map(|refuted| {
+                format!(
+                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                     sentence",
+                    print(&instance),
+                    print(&refuted.application),
+                    refuted.rule_id,
+                    refuted.symbol()
+                )
+            })
+    })
+}
+
 /// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves
 /// different values ([`APART_LITERALS`]): elements of the sort by its hook (kk:t405-hook-attribute
 /// D, [ruling.kore] (3)).
@@ -700,6 +1002,31 @@ fn hook_literals(loaded: &BackendDefinition, sort: &BackendSort) -> Option<[Term
     first
         .structurally_distinct_after_normalization(&second)
         .then_some([first, second])
+}
+
+/// How a report names an axiom (k-rust-a8's rule (b) of 2026-12-03): by its unique id where it
+/// carries one that picks it out alone ([`RuleAttributes::identifier`]); otherwise by `UNKNOWN`
+/// beside what the text fixes of its first sentence, its written position where the sentence
+/// carries one and its module and sentence index. A definition's `UNIQUE_ID`s and labels each
+/// name one axiom, and no two sentences share a module and an index, so no two axioms a report
+/// names share a name.
+fn axiom_name(attributes: &RuleAttributes) -> String {
+    if let Some(id) = attributes.identifier() {
+        return id.to_owned();
+    }
+    let origin = attributes.origins.first();
+    let position = origin.and_then(|origin| origin.written_position());
+    let sentence = origin
+        .and_then(|origin| origin.sentence.as_ref())
+        .map(|(module, index)| format!("sentence {index} of module {module}"));
+    match (position, sentence) {
+        (Some(position), Some(sentence)) => {
+            format!("{} (at {position}, {sentence})", attributes.unique_id)
+        }
+        (Some(position), None) => format!("{} (at {position})", attributes.unique_id),
+        (None, Some(sentence)) => format!("{} ({sentence})", attributes.unique_id),
+        (None, None) => attributes.unique_id.clone(),
+    }
 }
 
 /// The symbol a pattern applies at its root, under the `\and` with `\top` and the `\equals`
@@ -724,6 +1051,17 @@ fn algebraic_sentences(
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
+    // The ids of the claims among the loaded axioms: an evaluation that applies one reads a claim
+    // as true, so its value is not what every model gives (kk:t217-simp-ens).
+    let claims: BTreeSet<&str> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect();
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -783,12 +1121,28 @@ fn algebraic_sentences(
                         UndecidedForm::CollectionLaw
                     }
                 }
-                None => UndecidedForm::HookAlgebraic,
+                None => {
+                    // A sentence of the theory like any other, whatever its attribute is read to
+                    // say (kk:t398-hooked-algebraic-attribute (1)): true of the hook's values at
+                    // every argument, it adds nothing (its (2)).
+                    if hooked_law_holds(loaded, &claims, root, left, right) {
+                        continue;
+                    }
+                    UndecidedForm::HookAlgebraic
+                }
             };
-            let verdict = (form == UndecidedForm::CollectionLaw
-                && laws.concatenation_commutes(root) == Some(false))
-            .then(|| list_sentence_false(laws, loaded, modules, root, left, right))
-            .flatten()
+            let verdict = match form {
+                UndecidedForm::CollectionLaw
+                    if laws.concatenation_commutes(root) == Some(false) =>
+                {
+                    list_sentence_false(laws, loaded, modules, root, left, right)
+                }
+                UndecidedForm::HookAlgebraic => hooked_sentence_false(loaded, &claims, left, right),
+                UndecidedForm::CollectionIdempotence => {
+                    map_idempotence_false(definition, laws, declarations, root)
+                }
+                _ => None,
+            }
             .map(|witness| (HOOK_SENTENCE_ENTRY, witness));
             found.push((
                 UndecidedSentence {
@@ -804,6 +1158,331 @@ fn algebraic_sentences(
         }
     }
     found
+}
+
+/// An algebraic law by its form: what a sentence `left = right` at a symbol `f` states, with its
+/// variables distinct element variables, each at the place the law names.
+enum AlgebraicLaw<'a> {
+    /// `f(f(A, B), C) = f(A, f(B, C))`.
+    Associativity,
+    /// `f(A, B) = f(B, A)`.
+    Commutativity,
+    /// `f(A, A) = A`.
+    Idempotency,
+    /// `f(u, A) = A` or `f(A, u) = A`, `u` a constant. Every identity of [`HOOK_LAWS`] is one on
+    /// both sides, so the side is not kept.
+    Unit(&'a Pattern),
+}
+
+impl<'a> AlgebraicLaw<'a> {
+    /// The law `left = right` states at `symbol`, read in either orientation; `None` where it is
+    /// of no law's form. The form alone is read, never the sentence's attribute: the sentence is
+    /// what the theory holds (kk:t398-hooked-algebraic-attribute (1)).
+    fn of(symbol: &str, left: &'a Pattern, right: &'a Pattern) -> Option<Self> {
+        Self::oriented(symbol, left, right).or_else(|| Self::oriented(symbol, right, left))
+    }
+
+    fn oriented(symbol: &str, left: &'a Pattern, right: &'a Pattern) -> Option<Self> {
+        let operands = |pattern: &'a Pattern| match pattern {
+            Pattern::Application {
+                symbol: applied,
+                arguments,
+            } if applied.name == symbol && applied.sort_parameters.is_empty() => {
+                match arguments.as_slice() {
+                    [first, second] => Some((first, second)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let variable = |pattern: &'a Pattern| match pattern {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(variable),
+            _ => None,
+        };
+        let (first, second) = operands(left)?;
+        if let Some(only) = variable(right) {
+            if variable(first) == Some(only) && variable(second) == Some(only) {
+                return Some(Self::Idempotency);
+            }
+            let constant = |pattern: &'a Pattern| {
+                matches!(pattern, Pattern::Application { symbol, arguments }
+                    if arguments.is_empty() && symbol.sort_parameters.is_empty())
+                .then_some(pattern)
+            };
+            if variable(second) == Some(only)
+                && let Some(unit) = constant(first)
+            {
+                return Some(Self::Unit(unit));
+            }
+            if variable(first) == Some(only)
+                && let Some(unit) = constant(second)
+            {
+                return Some(Self::Unit(unit));
+            }
+            return None;
+        }
+        let (third, fourth) = operands(right)?;
+        let (a, b) = (variable(first), variable(second));
+        if let (Some(a), Some(b)) = (a, b) {
+            return (a != b && variable(third) == Some(b) && variable(fourth) == Some(a))
+                .then_some(Self::Commutativity);
+        }
+        // f(f(A, B), C) = f(A, f(B, C)).
+        let (inner_first, inner_second) = operands(first)?;
+        let (outer_second, outer_third) = operands(fourth)?;
+        let names = [
+            variable(inner_first)?,
+            variable(inner_second)?,
+            variable(second)?,
+        ];
+        (names[0] != names[1]
+            && names[1] != names[2]
+            && names[0] != names[2]
+            && variable(third) == Some(names[0])
+            && variable(outer_second) == Some(names[1])
+            && variable(outer_third) == Some(names[2]))
+        .then_some(Self::Associativity)
+    }
+}
+
+/// The hooks whose operation satisfies algebraic laws at every argument, each with the sort hook
+/// of its domain, whether it is associative, commutative and idempotent, and its identity element
+/// as a literal of that domain, where it has one. Each row is a fact of the operation the hook
+/// names alone (kk:t193-hook-eq-user, kk:t405-hook-attribute A): the sum and the product of
+/// integers are associative and commutative, with identities 0 and 1; the maximum and the
+/// minimum are associative, commutative and idempotent, with no identity among the integers;
+/// conjunction and disjunction of truth values are associative, commutative and idempotent, with
+/// identities true and false; the concatenation of strings is associative, with the empty string
+/// as its identity on both sides, and does not commute. The bitwise and of integers
+/// (kk:t452-int-bitwise-twos-complement, settled) is associative, commutative and idempotent,
+/// with identity -1: t452 defines X &Int Y as the integer whose bit k is the and of bit k of X
+/// and bit k of Y, for every k, with no width; bit k of (X&Y)&Z is (x_k∧y_k)∧z_k = x_k∧(y_k∧z_k),
+/// so the law holds at every argument. By the same bitwise line x_k∧y_k = y_k∧x_k and
+/// x_k∧x_k = x_k, and two integers with the same bits are one (t452 reason (4)). A negative X has
+/// bit 1 at every k with 2^k >= -X (t452's statement), so -1 has bit 1 at every k >= 0, and bit k
+/// of -1 &Int Y is 1∧y_k = y_k: the identity on both sides, by commutativity (t452's point
+/// -1 &Int 2^70 = 2^70). That identity has no pin: a unit law's constant is a nullary symbol
+/// (`AlgebraicLaw`), and no text at hand writes one evaluating to -1 (a8 2026-12-04: record the
+/// law without a pin). A hook not listed decides no law true.
+const HOOK_LAWS: [HookLaws; 8] = [
+    HookLaws::new("INT.add", "INT.Int", [true, true, false], Some("0")),
+    HookLaws::new("INT.mul", "INT.Int", [true, true, false], Some("1")),
+    HookLaws::new("INT.max", "INT.Int", [true, true, true], None),
+    HookLaws::new("INT.min", "INT.Int", [true, true, true], None),
+    HookLaws::new("INT.and", "INT.Int", [true, true, true], Some("-1")),
+    HookLaws::new("BOOL.and", "BOOL.Bool", [true, true, true], Some("true")),
+    HookLaws::new("BOOL.or", "BOOL.Bool", [true, true, true], Some("false")),
+    HookLaws::new(
+        "STRING.concat",
+        "STRING.String",
+        [true, false, false],
+        Some(""),
+    ),
+];
+
+/// A row of [`HOOK_LAWS`].
+struct HookLaws {
+    hook: &'static str,
+    domain: &'static str,
+    associative: bool,
+    commutative: bool,
+    idempotent: bool,
+    identity: Option<&'static str>,
+}
+
+impl HookLaws {
+    /// The row of `hook`, of the domain whose sort hook is `domain`, with whether it is
+    /// associative, commutative and idempotent, in that order, and its identity.
+    const fn new(
+        hook: &'static str,
+        domain: &'static str,
+        [associative, commutative, idempotent]: [bool; 3],
+        identity: Option<&'static str>,
+    ) -> Self {
+        Self {
+            hook,
+            domain,
+            associative,
+            commutative,
+            idempotent,
+            identity,
+        }
+    }
+}
+
+/// Whether `left = right`, an algebraic sentence at the hooked symbol `symbol` of no collection,
+/// is true of the hook's values at every argument: it is one of [`AlgebraicLaw`]'s forms, and the
+/// hook's operation satisfies that law ([`HOOK_LAWS`]) at the signature at which the hook gives
+/// `symbol` its values (`symbol` without sort parameters, at `(S, S) : S` with `S` declared with
+/// the sort hook of the hook's domain: kk:t405-hook-attribute [ruling.kore] (2)'s test). For a
+/// unit law, the constant evaluates, by the text's equations and hooks and no claim, to the
+/// operation's identity. Such a sentence is true of the values and adds nothing
+/// (kk:t398-hooked-algebraic-attribute (2)).
+fn hooked_law_holds(
+    loaded: &BackendDefinition,
+    claims: &BTreeSet<&str>,
+    symbol: &str,
+    left: &Pattern,
+    right: &Pattern,
+) -> bool {
+    let Some(law) = AlgebraicLaw::of(symbol, left, right) else {
+        return false;
+    };
+    let Some(declared) = loaded.symbols().get(symbol) else {
+        return false;
+    };
+    let Some(hook) = declared.attributes.hook.as_deref() else {
+        return false;
+    };
+    let Some(laws) = HOOK_LAWS.iter().find(|laws| laws.hook == hook) else {
+        return false;
+    };
+    let sort = declared.result_sort;
+    let SortNode::Application { name, .. } = sort.node() else {
+        return false;
+    };
+    if !declared.sort_variables.is_empty()
+        || declared.argument_sorts.as_slice() != [sort, sort]
+        || loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref())
+            != Some(laws.domain)
+    {
+        return false;
+    }
+    match law {
+        AlgebraicLaw::Associativity => laws.associative,
+        AlgebraicLaw::Commutativity => laws.commutative,
+        AlgebraicLaw::Idempotency => laws.idempotent,
+        AlgebraicLaw::Unit(unit) => {
+            let Some(identity) = laws.identity else {
+                return false;
+            };
+            let (Ok(expected), Ok(unit)) = (
+                loaded.domain_value(sort, identity),
+                loaded.admit_unverified(unit, &[]).internalize_term(),
+            ) else {
+                return false;
+            };
+            ground_value(loaded, claims, &unit).is_some_and(|value| value == expected)
+        }
+    }
+}
+
+/// The value every model gives the ground `term`: the evaluation's result where it reaches a
+/// domain value by the text's equations and hooks and applies no claim
+/// ([`BackendDefinition::ground_evaluation`]). Each step it took is then an axiom of the text or
+/// the value a hook gives (kk:t405-hook-attribute A), so `term` denotes that value in every model.
+fn ground_value(loaded: &BackendDefinition, claims: &BTreeSet<&str>, term: &Term) -> Option<Term> {
+    let (value, applied) = loaded.ground_evaluation(term)?;
+    (matches!(value.kind(), TermKind::DomainValue { .. })
+        && applied.iter().all(|id| !claims.contains(id.as_str())))
+    .then_some(value)
+}
+
+/// Where `left = right`, an algebraic sentence at a hooked symbol of no collection, is false of
+/// the hook's values: a valuation of its variables at two literals of their sorts' hooks each
+/// ([`hook_literals`], at most [`HOOK_VARIABLES`] variables) at which both sides have a value
+/// every model gives them ([`ground_value`]) and the backend proves the two values different.
+///
+/// The sentence is a sentence of the theory (kk:t398-hooked-algebraic-attribute (1)). At that
+/// valuation each side denotes its one value in every model, so the equality fails there, and a
+/// symbol is interpreted at every element of its argument sorts: the text has no model (its (3),
+/// kk:t340-hook-eq-values, settled, form no-model).
+fn hooked_sentence_false(
+    loaded: &BackendDefinition,
+    claims: &BTreeSet<&str>,
+    left: &Pattern,
+    right: &Pattern,
+) -> Option<String> {
+    let (Ok(left), Ok(right)) = (
+        loaded.admit_unverified(left, &[]).internalize_term(),
+        loaded.admit_unverified(right, &[]).internalize_term(),
+    ) else {
+        return None;
+    };
+    let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
+    for variable in left
+        .attributes()
+        .variables
+        .union(&right.attributes().variables)
+        .iter()
+    {
+        variables.push((variable.clone(), hook_literals(loaded, &variable.sort)?));
+    }
+    if variables.len() > HOOK_VARIABLES {
+        return None;
+    }
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    (0..1_u32 << variables.len()).find_map(|bits| {
+        let valuation: Substitution = variables
+            .iter()
+            .enumerate()
+            .map(|(index, (variable, literals))| {
+                (
+                    variable.clone(),
+                    literals[usize::from((bits >> index) & 1 == 1)].clone(),
+                )
+            })
+            .collect();
+        let (left, right) = (
+            substitute(&left, &valuation),
+            substitute(&right, &valuation),
+        );
+        let left_value = ground_value(loaded, claims, &left)?;
+        let right_value = ground_value(loaded, claims, &right)?;
+        left_value
+            .structurally_distinct_after_normalization(&right_value)
+            .then(|| {
+                format!(
+                    "at {}, whose value is {}, and {}, whose value is {}",
+                    print(&left),
+                    print(&left_value),
+                    print(&right),
+                    print(&right_value)
+                )
+            })
+    })
+}
+
+/// Where `concat(A, A) = A` at the concatenation `concat` is false of the hook's values: `concat`
+/// is hooked `MAP.concat` at the library's Map sort (kk:t405-hook-attribute [ruling.kore] (2)'s
+/// test, [`library_collection_sort`]), whose element symbol, hooked `MAP.element`, the laws name.
+///
+/// K's text gives `_Map_` no `idem` (kk:t35-set-concat-overlap [ruling.kore] (4)), so the sentence
+/// is no erratum and stays in the theory. Every carrier has an element, and the element symbol
+/// gives a map of one binding at every key and value (kk:t405-hook-attribute A, D): at `A` such a
+/// map, the two operands of `concat(A, A)` share its key, so it has no value
+/// (kk:t35-set-concat-overlap; kk:t398-hooked-algebraic-attribute [ruling.kore] (3)), while `A`
+/// has one. The equality fails there, and the text has no model. A cell Map collection's sort is
+/// not read here: two collections with an instance in common are kk:t207-hook-result-sort (5)'s
+/// open point.
+fn map_idempotence_false(
+    definition: &Definition,
+    laws: &CollectionLaws,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    concat: &str,
+) -> Option<String> {
+    let declared = declarations.get(concat)?;
+    if attribute_string(declared.attributes, "hook") != Some("MAP.concat") {
+        return None;
+    }
+    let Sort::Application { name, .. } = declared.result_sort else {
+        return None;
+    };
+    let sort = library_collection_sort(definition, name)?;
+    let Sentence::SymbolDeclaration { symbol, .. } = sort.element else {
+        return None;
+    };
+    (sort.hook == "MAP.Map" && laws.is_element_of(concat, &symbol.name)).then(|| {
+        format!(
+            "at A = {}(K, V) for any key K and value V: the operands of {concat}(A, A) share the \
+             key K, so it has no value, and A is a map of one binding",
+            symbol.name
+        )
+    })
 }
 
 /// A side of a LIST sentence as [`list_sentence_false`] reads it: built from the concatenation,

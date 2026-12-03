@@ -1,0 +1,24 @@
+[]
+module C4684-HOOKREADB2-T201-BITRANGE-OUT-OF-RANGE-WRITTEN
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // bits is INT.bitRange by its hook, at the library's signature (Int, Int, Int) : Int
+  hooked-symbol Lblbits{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.bitRange")]
+  // minus is INT.sub by its hook, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblminus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.sub"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own: bits(5, 0, L) = L at every L, which writes the value -1 at L = -1,
+  // where t201 states bits has none, and is false of t201's value 1 at L = 2
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblbits{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), L:SortN{}), L:SortN{})) []
+  // a second, independent ground sentence: minus(3, 1) = 5, false of the hook's value 2
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblminus{}(\dv{SortN{}}("3"), \dv{SortN{}}("1")), \and{SortN{}} (\dv{SortN{}}("5"), \top{SortN{}}()))) []
+  // go steps to c(bits(5, 0, 1)), which the sentence and the hook agree is c(1)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblbits{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), \dv{SortN{}}("1")))) []
+endmodule []

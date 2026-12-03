@@ -26,7 +26,7 @@ use k_rust_backend::rewrite::{
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::simplify::SimplificationError;
 use k_rust_backend::smt::SmtError;
-use k_rust_backend::term::Term;
+use k_rust_backend::term::{Term, TermKind};
 use k_rust_kore::kore::parser::parse_definition;
 
 use crate::support::{internal_term, with_constructor_axioms};
@@ -4558,6 +4558,75 @@ fn a_stop_at_float_thin_format_finite_data_names_the_application() {
                 &leaf.halt_reason,
                 HaltReason::Simplification(SimplificationError::OpenPoint { points, term })
                     if *points == OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA && *term == expected
+            ),
+            "{symbol}: {:#?}",
+            leaf.halt_reason
+        );
+    }
+}
+
+/// `BYTES.lengthMInt` and `LIST.sizeMInt` at `MInt{SortFoo}`, a sort naming no width, declared
+/// `function{}()` and `functional{}()` and not `total{}()`, so that whether each application has
+/// a value rests on `functional{}()` alone.
+const LENGTH_AT_NO_WIDTH: &str = r#"
+  sort SortFoo{} []
+  hooked-symbol lengthMIntFoo{}(SortBytes{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("BYTES.lengthMInt")]
+  hooked-symbol sizeMIntFoo{}(SortList{}) : SortMInt{SortFoo{}}
+    [function{}(), functional{}(), hook{}("LIST.sizeMInt")]
+  symbol doneMFoo{}(SortMInt{SortFoo{}}) : SortC{} [constructor{}()]
+"#;
+
+/// A strict run's stop at functional-attribute-meaning raised inside an evaluator names the
+/// application, not the argument holding it: kk:t397-functional-attribute-alone's
+/// `functional-axiom` states that the application has one value, so what rests on the point is
+/// the value of `lengthMIntFoo("abc")` and of `sizeMIntFoo(ListItem(1) ListItem(2) ListItem(3))`,
+/// whose existence at a sort naming no width rests on that declaration alone. Neither argument,
+/// a `Bytes` or a `List` value, is at the point. The run starts at `doneMFoo(application)`, so
+/// the stop is the simplification's, which names a term.
+#[test]
+fn a_stop_at_functional_attribute_meaning_in_an_evaluator_names_the_application() {
+    let definition = definition(&format!("{SCALARS}\n{LENGTH_AT_NO_WIDTH}"));
+    for (symbol, application) in [
+        (
+            "lengthMIntFoo",
+            format!("lengthMIntFoo{{}}({})", bytes("abc")),
+        ),
+        (
+            "sizeMIntFoo",
+            format!("sizeMIntFoo{{}}({})", list(&[1, 2, 3])),
+        ),
+    ] {
+        let result = run(
+            &definition,
+            &format!("doneMFoo{{}}({application})"),
+            ReadingMode::Strict,
+        );
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: {:#?}", result.leaves);
+        };
+        let expected = internal_term(&definition, &application);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, term })
+                    if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING && *term == expected
+            ),
+            "{application}: {:#?}",
+            leaf.halt_reason
+        );
+        // The stop names the symbol whose `functional{}()` was read: the named term's head is
+        // `symbol`, declared with that attribute and no written one value, so its application
+        // owes definedness that only the reading would discharge.
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { term, .. })
+                    if matches!(
+                        term.kind(),
+                        TermKind::Application { symbol: head, .. }
+                            if &*head.name == symbol && head.attributes.owes_definedness()
+                    )
             ),
             "{symbol}: {:#?}",
             leaf.halt_reason

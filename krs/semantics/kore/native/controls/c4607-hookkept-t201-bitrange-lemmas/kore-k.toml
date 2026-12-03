@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4607-hookkept-t201-bitrange-lemmas.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: Int hooked INT.Int; _-Int_, _modInt_, _>>Int_, _<<Int_, _+Int_, bitRangeInt and
+#   signExtendBitRangeInt hooked INT.sub, INT.emod, INT.shr, INT.shl, INT.add, INT.bitRange and
+#   INT.signExtendBitRange at their hooks' signatures (kk:t405-hook-attribute [ruling.kore] (2));
+#   constructors go and done at S with their one-value axioms and the apart axiom; the rewrite axiom
+#   go => done; and domains.md:1438 and 1440 as kompile writes equations (kk:t11-eq-applies,
+#   kk:t15-eq-ensures): bitRangeInt(I, IDX, LEN) equals (I >>Int IDX) modInt (1 <<Int LEN), and
+#   signExtendBitRangeInt(I, IDX, LEN) equals (bitRangeInt(I, IDX, LEN) +Int (1 <<Int (LEN -Int 1))) modInt
+#   (1 <<Int LEN) -Int (1 <<Int (LEN -Int 1)), each under \top. No name is read.
+#   Each sentence is an equation of a hooked symbol, beside the value the hook gives it
+#   (kk:t405-hook-attribute A); its one possible effect is no model where false (kk:t340-hook-eq-values).
+#   Each is true at every valuation: kk:t201-int-bitrange states each value as the sentence's right side
+#   where IDX >= 0 and LEN >= 0 (LEN >= 1 for signExtendBitRangeInt) and no value elsewhere; there the right
+#   side has none either (a shift by a negative amount, kk:t200-int-shift-log2; an application at an
+#   argument with none, kk:t30-hooks-strict), and two sides with no value are equal; 1 <<Int LEN is never 0.
+#   So the text has models; go steps to done and to nothing else (kk:t02-step-successors), and done is final
+#   (kk:t06-final-configuration). The end: done alone, open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional as in c4600 (T400-END), done under their decided defaults.
+#   What this control isolates. The end is a value only through both plTab rows: Int's carrier is infinite,
+#   no hook reader decides either sentence, and without either row that sentence stays kept and the text
+#   answers KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value).
+
+[inputs]
+DEF = { "$file" = "c4607-hookkept-t201-bitrange-lemmas.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4607-HOOKKEPT-T201-BITRANGE-LEMMAS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

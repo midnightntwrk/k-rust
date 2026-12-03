@@ -1,0 +1,63 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4684-hookreadb2-t201-bitrange-out-of-range-written.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); bits at (N, N, N) : N declared with hook{}("INT.bitRange")
+#   and function, minus at (N, N) : N declared with hook{}("INT.sub"), function, total and functional;
+#   constructors go and c of one argument at N, with their one-value and apart axioms written by hand; two
+#   sentences of the text's own, \implies(\top, bits(5, 0, L) = L) and \implies(\top, minus(3, 1) =
+#   \and(5, \top)); and the rewrite axiom go => c(bits(5, 0, 1)), each literal a \dv of N. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. K's text states INT.bitRange at (Int, Int, Int) : Int and INT.sub at (Int, Int) : Int, and
+#   N is declared with Int's sort hook, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test: the
+#   hooks give bits and minus their values (kk:t405-hook-attribute A). kk:t201-int-bitrange (settled,
+#   hook-value) states bitRangeInt(I, IDX, LEN) at IDX >= 0 and LEN >= 0 as (I >>Int IDX) modInt (1 <<Int
+#   LEN), and no value where IDX < 0 or LEN < 0. N's elements are the integers, each literal one of them,
+#   distinct literals distinct (kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+#   The bits sentence. Its premise is \top, so it states bits(5, 0, l) = l at every integer l. bits is a
+#   hook, so the sentence defines no value of bits: it is true or false of the hook's (kk:t193-hook-eq-user
+#   (3)).
+#   - At l = -1, bits(5, 0, -1) has no value (t201: LEN < 0), while l has one, the integer -1. An equality
+#     holds where its two sides denote one set of elements (\equals): one denotes none and the other one
+#     element, so the sentence is false there, and the text has no model (k-rust-a8's ruling of
+#     2026-12-04, item 1). The sentence, written, states that bits(5, 0, -1) has an element (the at-least
+#     part of its being one element, -1), and K's text, through bits' hook, states that it has none
+#     (kk:t405-hook-attribute [ruling] (B), with t201 as the hook's own entry). No subset of N's carrier
+#     is both empty and not, so no interpretation of bits satisfies the two (tex:704-713). Written facts
+#     that leave an application no allowed denotation are kk:t836-written-facts-no-denotation's
+#     construct (settled), here its clause (c) in its hook form: a hook K's text states to have no value
+#     at the argument, beside a written sentence giving the application an element. Its reason (8) names
+#     the entry: t836 names that no model, and the entries that state the absence (t405 (B) and the
+#     hook's own entry, here t201) are its premise only, as t174 is at
+#     native/controls/c4110-chrrec-t174-chr-written-one-value, whose end is nomodel [t836] (k-rust-a8's
+#     ruling of 2026-12-04, lane HOOKT836). So t836 is named, and t201 is not.
+#   - At l = 2, the hook gives 5 modInt 4 = 1 against 2: two values of one application, so the text has
+#     no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2)). (At l = 0 and l = 1 it holds:
+#     0 against 0, 1 against 1.)
+#   The minus sentence. Its premise holds, so it states minus(3, 1) = 5; the hook gives 2, distinct from 5:
+#   two values of one application, no model by kk:t340-hook-eq-values again.
+#   Two entries each state that the text has no model, t836 and t340, so the id set is their union (k-rust-a8,
+#   NOMODELSET, 2026-12-02 06:50). The run applies bits at (5, 0, 1), in range, and the end does not turn
+#   on it.
+#   The end: nomodel("kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"). No unsettled
+#   entry bears. (Before HOOKT836 the end named t201 in t836's place, as the zero divisor's precedent,
+#   native/controls/c3954-hooksup2-t31-div-zero-unapplied, names t31.)
+#   What this control kills. t836-hook-eq-bit-premise-named (MUTATIONS.toml: t201's id answered in t836's
+#   place) answers nomodel("kk:t201-int-bitrange", "kk:t340-hook-eq-values"), a different decided id set:
+#   a kill by value. t201-hook-eq-int-bitrange-none-unread (the absence left
+#   unread, so l = -1 stays open) answers nomodel("kk:t340-hook-eq-values") alone, a different decided id
+#   set: a kill by value. t201-hook-eq-int-bitrange-unread (the reader dropped) leaves the bits sentence
+#   unsifted; the minus sentence still leaves no model, so it answers nomodel("kk:t340-hook-eq-values")
+#   alone too, a kill by value. The minus sentence is there for that: without it the reader-dropped mutant
+#   answers the whole-text ticket, which kills nothing. A reader that took the written -1 as bits' value
+#   at l = -1 would answer nomodel("kk:t340-hook-eq-values") alone as well.
+
+[inputs]
+DEF = { "$file" = "c4684-hookreadb2-t201-bitrange-out-of-range-written.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4684-HOOKREADB2-T201-BITRANGE-OUT-OF-RANGE-WRITTEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

@@ -40,6 +40,7 @@ t690-fixpoint-sort-unread = ["validity"]
 t91-set-variable-empty-unchecked = ["ml-meaning"]
 t336-ite-sentence-unread = ["kequal"]
 t492-raw-read-as-escape-taken = ["validity"]
+t807-raw-read-as-escape-taken = ["validity"]
 inj-subsort-required = ["t413"]
 priority-compared-as-text = ["numbers"]
 priority-leading-zero-unread = ["numbers"]
@@ -908,6 +909,16 @@ t340-hook-eq-int-samples-proof-taken = ["hooks"]
 # HOOKSUP: t31's division hooks read inside a hook's own sentence (kk:t31-int-division); a polynomial
 # sentence of INT.add, INT.sub and INT.mul decided on a grid of degree + 1 integers per variable.
 t31-hook-eq-int-division-unread = ["hooks"]
+# HOOKREAD-B: t201's bit-range hooks read inside a hook's own sentence (kk:t201-int-bitrange).
+t201-hook-eq-int-bitrange-unread = ["hooks"]
+# HOOKREADB2: t201's stated absence read as one inside a hook's own sentence (k-rust-a8, 2026-12-04, item 1).
+t201-hook-eq-int-bitrange-none-unread = ["hooks"]
+# HOOKT836: that absence beside a written value is t836 (c)'s no model, t201 its premise (k-rust-a8, 2026-12-04).
+t836-hook-eq-bit-premise-named = ["hooks"]
+# HOOKT836: an ite sentence false by a carried absence is t836's no model, the absence's entries and t30 its premise.
+t836-ite-absent-premise-named = ["hooks"]
+# KEQREAD: a KEQUAL hook's own ground sentences read by the run's judgement of the hook (kk:t32-keq-ite).
+keqread-ground-value-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
 t340-hook-eq-int-degree-bound-short = ["hooks"]
 # HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
@@ -1163,6 +1174,11 @@ t841-range-key-int-any-injection-taken = ["conventions"]
 oneway-nojunk-reads-uncovered = ["ends"]
 wtbase2-nojunk-base-carrier-dropped = ["ends"]
 wtbase2-nojunk-alone-self-dropped = ["ends"]
+wtfam-nojunk-apart-any = ["ends"]
+wtfam-nojunk-touch-top-only = ["ends"]
+wtfam-nojunk-read-witnessed-dropped = ["ends"]
+wtfam-nojunk-alone-family-dropped = ["ends"]
+singlewit-nojunk-read-witnessed-dropped = ["ends"]
 wtbase2-nojunk-at-sort-var-dropped = ["ends"]
 wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
@@ -1172,6 +1188,9 @@ ovlinj-unlisted-admitted = ["ml-meaning", "conventions"]
 count2-free-dropped = ["ends"]
 count2-ite-dropped = ["ends"]
 count2-alias-dropped = ["ends"]
+njcount-kept-dropped = ["ends"]
+njcount-kept-sentences-unasked = ["ml-meaning"]
+njcount-io-form-unasked = ["ml-meaning"]
 iteread-nojunk-onevalue-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
@@ -1202,6 +1221,7 @@ t825-exponent-leading-bit-taken = ["defaults"]
 # no-junk sentence's S follows S's carrier (kk:t34), so the restriction must keep it closed.
 listhole-nojunk-coll-closed-dropped = ["collections"]
 listhole-nojunk-coll-inj-dropped = ["collections"]
+kdc2051-cell-inj-any = ["collections"]
 listhole-nojunk-coll-alone-dropped = ["collections"]
 iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
@@ -1223,16 +1243,26 @@ hookkept-library-lemma-kept = ["hooks"]
 hookkept-in-and-unread = ["hooks", "ml-meaning"]
 # HOOKKEPT2: a false form in the table (BOOL.ne as eq) drops a false lemma (c4604's kill by value).
 hookkept-table-false-form = ["hooks"]
+# HOOKREADA: LIST.push and SET.union read by hbList at their entries' values (t564, t503 (3u)).
+hookreada-list-push-at-back = ["hooks", "collections"]
+hookreada-set-union-as-concat = ["hooks", "collections"]
 # GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
 # (support removal, retired-by-construction; c4565's ticket).
 gateread2-next-no-step-unread = ["conventions"]
 # GATEREAD2 (kore.k section 6, gr2Keep): t413's injection equation and t421's \next sentence read
-# without their remainder (c4561's and c4564's kills by value, waived-kill rule; GATEREAD4).
+# without their remainder (killed by value as waived programs, waived-kill rule: c4561, GATEREAD4;
+# c4692, NEXTKILL, since NEXTEMPTY's whole-text check decides c4564 first).
 gateread2-inj-basis-dropped = ["t413"]
 gateread2-next-q-unvalued = ["conventions"]
+# NEXTEMPTY (kore.k section 6 (4), gr2EmptyNoModel): t836 (h)'s no model of a \next sentence into a
+# term written empty undecided (support removal; c4564's ticket; killed by value at c4690 and c4691,
+# NEXTKILL).
+gateread2-next-into-empty-unread = ["conventions"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
-multisort-r-per-sort = ["collections"]
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]
 multisort-coll-count-free-symbol = ["collections"]
 multisort-h2-related = ["hooks"]
+# TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
+# no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
+t35-njdisj-rebound-concat = ["collections"]

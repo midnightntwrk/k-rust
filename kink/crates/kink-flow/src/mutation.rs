@@ -320,7 +320,8 @@ pub struct EditSpec {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditAction {
     /// Replace the unique occurrence of `find` in the addressed rule (or, with neither
-    /// `rule` nor `line`, in the file, inside one rule).
+    /// `rule` nor `line`, in the file, inside one rule). `find` may begin with the layout just
+    /// before the rule's `rule`, when `replace` begins with the same layout (`leading_layout`).
     Replace { find: String, replace: String },
     /// Remove the addressed rule.
     Delete,
@@ -1115,7 +1116,8 @@ pub enum InvalidReason {
     /// `find` occurs more than once where the edit looks for it.
     FindAmbiguous,
     /// `find` occurs in the file but not inside the addressed rule, or (with neither
-    /// `rule` nor `line`) not inside any rule.
+    /// `rule` nor `line`) not inside any rule; layout just before the rule's `rule` that
+    /// `replace` keeps is inside it (`leading_layout`).
     EditOutsideRule,
     /// Two edits of one rule overlap, or a rule is deleted and edited.
     OverlappingEdits,
@@ -4781,12 +4783,32 @@ fn address(
         Ok(span)
     };
 
+    // The bytes of leading layout `find` and `replace` share and the edit leaves out
+    // ([`leading_layout`]).
+    let mut layout = 0;
     let (rule, range) = match (by_label.or(by_line), &edit.action) {
         (Some(rule), EditAction::Delete) => (rule, span_of(rule)?),
-        (Some(rule), EditAction::Replace { find, .. }) => {
+        (Some(rule), EditAction::Replace { find, replace }) => {
             let span = span_of(rule)?;
             match occurrences(&text[span.clone()], find).as_slice() {
                 [one] => (rule, span.start + one..span.start + one + find.len()),
+                [] if let Some(at) = span.start.checked_sub(layout_len(find))
+                    && let Some(shared) = leading_layout(text, &span, find, at) =>
+                {
+                    if !keeps_layout(find, replace, shared) {
+                        return Err(invalid(
+                            InvalidReason::EditOutsideRule,
+                            format!(
+                                "{find:?} begins with the layout before {}, and {replace:?} \
+                                 does not begin with exactly that layout: the edit would change \
+                                 text outside the rule",
+                                rule.describe()
+                            ),
+                        ));
+                    }
+                    layout = shared;
+                    (rule, span.start..at + find.len())
+                }
                 [] if text.contains(find.as_str()) => {
                     return Err(invalid(
                         InvalidReason::EditOutsideRule,
@@ -4819,7 +4841,7 @@ fn address(
             }
         }
         (None, EditAction::Delete) => unreachable!("decoding requires rule or line for delete"),
-        (None, EditAction::Replace { find, .. }) => {
+        (None, EditAction::Replace { find, replace }) => {
             let at = match occurrences(text, find).as_slice() {
                 [one] => *one,
                 [] => {
@@ -4855,6 +4877,16 @@ fn address(
                 .copied()
                 .filter(|a| a.is_rule())
                 .collect::<Vec<_>>();
+            // The rules the occurrence would lie in but for the layout it begins with.
+            let past_layout = authored
+                .iter()
+                .filter(in_file)
+                .filter(|a| a.is_rule())
+                .filter_map(|a| {
+                    let span = sentence_span(a.sentence, text)?;
+                    Some((a, leading_layout(text, &span, find, at)?))
+                })
+                .collect::<Vec<_>>();
             let in_grammar = declarations
                 .iter()
                 .flatten()
@@ -4863,6 +4895,22 @@ fn address(
                 ([one], _) => {
                     span_of(one)?;
                     (*one, range)
+                }
+                ([], _) if let [(one, shared)] = past_layout.as_slice() => {
+                    let span = span_of(one)?;
+                    if !keeps_layout(find, replace, *shared) {
+                        return Err(invalid(
+                            InvalidReason::EditOutsideRule,
+                            format!(
+                                "the occurrence of {find:?} in {file} begins with the layout \
+                                 before {}, and {replace:?} does not begin with exactly that \
+                                 layout: the edit would change text outside the rule",
+                                one.describe()
+                            ),
+                        ));
+                    }
+                    layout = *shared;
+                    (*one, span.start..range.end)
                 }
                 ([], _) if let Some(declaration) = in_grammar => {
                     let item = grammar_item(authored, &file, declaration, |a| {
@@ -4916,11 +4964,45 @@ fn address(
         file,
         range,
         replacement: match &edit.action {
-            EditAction::Replace { replace, .. } => Some(replace.clone()),
+            EditAction::Replace { replace, .. } => Some(replace[layout..].to_owned()),
             EditAction::Delete => None,
         },
         declaration: None,
     })
+}
+
+/// Layout: the characters that separate sentences and mean nothing in them.
+fn is_layout(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+/// The bytes of layout `text` begins with.
+fn layout_len(text: &str) -> usize {
+    text.len() - text.trim_start_matches(is_layout).len()
+}
+
+/// A `find` copied with its rule's indentation (`"  rule [add]: ..."`): the bytes of layout
+/// the occurrence of `find` at `at` begins with, when exactly that layout lies before `span`
+/// (a rule's span, which starts at `rule`) and the rest of the occurrence, non-empty, lies
+/// inside `span`. Layout before `rule` is no part of the rule's meaning, so such an edit is
+/// the edit of `find` and `replace` without that layout, provided `replace` begins with the
+/// same layout ([`keeps_layout`]); it then changes nothing outside the rule. `None` for any
+/// other occurrence: one that begins with other text outside `span`, or ends past it.
+fn leading_layout(text: &str, span: &Range<usize>, find: &str, at: usize) -> Option<usize> {
+    let layout = layout_len(find);
+    let end = at + find.len();
+    (layout > 0
+        && at + layout == span.start
+        && span.start < end
+        && end <= span.end
+        && text.get(at..).is_some_and(|rest| rest.starts_with(find)))
+    .then_some(layout)
+}
+
+/// Whether `replace` begins with exactly the `layout` bytes of layout `find` begins with (no
+/// more and no less), so that leaving them out of both changes no text outside the rule.
+fn keeps_layout(find: &str, replace: &str, layout: usize) -> bool {
+    layout_len(replace) == layout && replace.as_bytes()[..layout] == find.as_bytes()[..layout]
 }
 
 /// What a `line` names: the rule covering it, or the grammar declaration it lies in.

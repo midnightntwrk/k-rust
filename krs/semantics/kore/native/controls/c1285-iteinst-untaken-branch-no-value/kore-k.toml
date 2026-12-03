@@ -21,26 +21,37 @@
 #   false: the sentence is false at every valuation. It states a value, x, of an application that has
 #   none, so it is false at every valuation, and the text has no model (kk:t336-ite-own-hook reason (4):
 #   a sentence beside the hook adds nothing only where it is true of the conditional).
-#   The end: no model. The ids are those of the entries whose statement denies the text a model here
-#   (k-rust-a8's ruling of 2026-12-03 15:00, item 1): the absence of a value of 1 /Int 0 is stated by
-#   kk:t31-int-division (3), and its passing through the application of ite to the empty left side by
-#   kk:t30-hooks-strict (1) (an application with an argument that denotes the empty set denotes the
-#   empty set; (2) names the conditional's case). The sentence's two sides are never two values, so
-#   t340's statement does not bear: nomodel(kk:t30-hooks-strict, kk:t31-int-division). No unsettled
-#   entry bears.
+#   The end: no model. The ids are those of the entries whose statement denies the text a model here.
+#   The absence of a value of 1 /Int 0 is stated by kk:t31-int-division (3), and its passing through
+#   the application of ite to the empty left side by kk:t30-hooks-strict (1) (an application with an
+#   argument that denotes the empty set denotes the empty set; (2) names the conditional's case). Neither
+#   states a no model: t31 states the hook's values and absences (form hook-value), t30 what an
+#   application denotes (form means). What leaves the text no model is the written sentence beside
+#   that empty value: it states that ite{N}(true, x, 1 /Int 0) has an element, x, where the two state it
+#   has none. Written value facts that leave an application no allowed denotation are
+#   kk:t836-written-facts-no-denotation's construct (settled; its reason (4a'), k-rust-a8's ruling of
+#   2026-12-01: the clauses are instances, not its boundary), here its clause (c), a value written
+#   against an empty value K's text states, the empty value carried through one application. Its reason
+#   (8): t836 names that no model, and the entries that state the empty value are its premise only, as
+#   t174 is at native/controls/c4110-chrrec-t174-chr-written-one-value (k-rust-a8's ruling of
+#   2026-12-04, lane HOOKT836, which replaces the ruling of 2026-12-03 15:00, item 1, that named t30 and
+#   t31 here). The sentence's two sides are never two values, so t340's statement does not bear:
+#   nomodel(kk:t836-written-facts-no-denotation). No unsettled entry bears.
 #   kore.k (T30, section 9) reads it so: hbTerm reads INT.tdiv at a zero divisor as no value (hDivNone,
 #   HOOKSUP2); an application with an argument read as having no value has none, whatever its head and
-#   its other arguments (hbCons's hbAbsArgs), and t30's id is added beside the absence's own at one site
-#   (rule t30-hook-eq-strict-carry); a sentence of ite whose premise holds, whose conditional is such an
-#   application and whose right side has a value at a valuation is false there (iteAbsText, rule
-#   t30-ite-sentence-absent-false), one of the whole-text checks (wholeNoModel, section 5), which answers
-#   nomodel(kk:t30-hooks-strict, kk:t31-int-division) before the start is read. Its expectation waiver in
-#   native/FLOW.toml is gone.
+#   its other arguments (hbCons's hbAbsArgs; rule t30-hook-eq-strict-carry); a sentence of ite whose
+#   premise holds, whose conditional is such an application and whose right side has a value at a
+#   valuation is false there (iteAbsText, rule t30-ite-sentence-absent-false), one of the whole-text
+#   checks (wholeNoModel, section 5), whose id is t836's (rule t836-ite-absent-no-model, HOOKT836), which
+#   answers nomodel(kk:t836-written-facts-no-denotation) before the start is read. Its expectation
+#   waiver in native/FLOW.toml is gone.
 #   What this control kills. t336-ite-untaken-branch-unguarded and t336-ite-sentence-unchecked-taken
 #   (MUTATIONS.toml): each reads the sentence as true (the first drops the guard; the second decides
 #   nothing), so ite and tdiv leave U and the run goes on to c(1) where the text has no model.
-#   t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's id, so the run answers
-#   nomodel(kk:t31-int-division) alone, a different id set.
+#   t836-ite-absent-premise-named (MUTATIONS.toml) answers the absence's ids in t836's place,
+#   nomodel(kk:t30-hooks-strict, kk:t31-int-division), a different id set. (Before HOOKT836 this control
+#   also killed t30-strict-carry-unnamed by id set; since then the ite path answers no absence id, so
+#   that mutant answers the end here, and native/controls/c4501-t30c-set-void-argument-nomodel kills it.)
 
 [inputs]
 DEF = { "$file" = "c1285-iteinst-untaken-branch-no-value.kore" }
@@ -49,4 +60,4 @@ MODULE = "C1285-ITEINST-UNTAKEN-BRANCH-NO-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t31-int-division\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

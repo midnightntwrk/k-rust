@@ -11581,6 +11581,13 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         &[&["1.0", "1.0"]],
     ),
+    // kk:t531-float-log-tan-asin-acos, kk:t824-float-log-tan-asin-acos-operands: at these
+    // binary64 operands the real value is irrational (t824 (2), (4)), so the value is the datum
+    // nearest it, a rounding row's point, which the fold leaves as written ([`FOLD_LEAVES`]).
+    ("FLOAT.log", &["Float"], "Float", &[&["2.0"]]),
+    ("FLOAT.tan", &["Float"], "Float", &[&["1.0"]]),
+    ("FLOAT.asin", &["Float"], "Float", &[&["0.5"]]),
+    ("FLOAT.acos", &["Float"], "Float", &[&["0.5"]]),
 ];
 
 /// The definition of [`FOLDED_HOOK_CASES`]: for each declaration `n`, a function `hk<n>` hooked
@@ -11969,6 +11976,33 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.0", "1.0"],
         Some("float-atan2-irrational-rounding=nearest-even"),
         r#"\dv{SortFloat{}}("7.8539816339744828e-01p53x11")"#,
+    ),
+    // The binary64 data nearest ln 2, tan 1, pi/6 (asin 0.5) and pi/3 (acos 0.5), each checked
+    // within half an ulp of the real by exact rational arithmetic against the constants'
+    // standard decimal expansions to 36 digits.
+    (
+        "FLOAT.log",
+        &["2.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("6.9314718055994529e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.tan",
+        &["1.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.5574077246549023e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.asin",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("5.2359877559829893e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.acos",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.0471975511965979e+00p53x11")"#,
     ),
 ];
 
@@ -21067,45 +21101,73 @@ fn a_rewrite_rule_is_not_applied_under_an_equality_with_a_scanned_normal_form() 
 /// `b ; a` written in `f(b ; a) => 1` is a normal form of `ABSORB`'s rule, so it denotes one
 /// value, distinct from `c` (another root) and from the normal form `b ; c`: `f` of those takes
 /// the `owise` equation, and `f(b ; a)` the first, each with no definedness condition left.
-/// `b ; a` is a normal form, and apart from `c`, under kk:t818-kore-anywhere-apart's
-/// `congruence-apart` (its (7): the rule misses `b ; a` only by the constructor `b` against
-/// `seq`), which the run records (a strict run stops on that row:
+/// The `owise` equation applies to `f(c)` and `f(b ; c)` only where their argument is apart
+/// from `b ; a`: a normal form, apart from `c` and from `b ; c` under
+/// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7): the rule misses `b ; a` only by
+/// the constructor `b` against `seq`), which those runs record (a strict run stops on that row:
 /// `a_ground_nested_anywhere_pattern_is_apart_from_a_constructor_under_congruence_apart` in the
 /// backend's tests).
+///
+/// `f(b ; a)` takes the first equation, whose argument is the subject itself, so no apartness
+/// is asked and t818's row is not read: a strict run granted only the readings its start and
+/// its end rest on (start-counter's `initializer-value`, t400's `one-value`) ends at `1`. That
+/// grant names nothing about `seq`: its one value is the frontend's written functional axiom
+/// `\exists V . V = seq(K0, K1)` (kk:t491's `is-value`, written since VPROD-B), a sentence of
+/// the text, so matching the equal subject rests on no reading. (Moved by meaning: CLIREDS-2
+/// pinned `congruence-apart` for `run(b ; a)` too, on a base where `seq` was a `function{}()`
+/// with no written one value.)
 #[test]
 fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
+    let output = |value: &str| {
+        unconstrained_final(&format!(
+            r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
+        ))
+    };
     for (expression, value) in [("run(c)", "2"), ("run(b ; c)", "2"), ("run(b ; a)", "1")] {
         let (stdout, stderr, readings) =
             krun_compact_readings(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
+        assert_eq!(stdout, output(value), "{expression}: {stderr}");
         assert_eq!(
-            stdout,
-            unconstrained_final(&format!(
-                r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
-            )),
-            "{expression}: {stderr}"
-        );
-        assert!(
             readings
                 .iter()
                 .any(|reading| reading == "kore-anywhere-apart=congruence-apart"),
+            expression != "run(b ; a)",
             "{expression}: {readings:?}"
         );
     }
+    let strict = [
+        &["--strict-readings"][..],
+        &START_COUNTER_GRANT[..],
+        &ONE_VALUE_GRANT[..],
+    ]
+    .concat();
+    let (stdout, stderr) = krun_compact(ABSORB_OWISE, "ABSORB-OWISE", "Exp", "run(b ; a)", &strict);
+    assert_eq!(stdout, output("1"), "{stderr}");
 }
 
 /// The negative control of the root reading: the load does not show that the unrestricted
-/// reassociation's pair with itself joins, so `seq` loses its claims, its applications keep
-/// their open reading, and `(b ; c) ; d` stays as written under `\ceil(seq(b, c))`.
+/// reassociation's pair with itself joins, so `seq` loses its claims, no application of it is
+/// shown a normal form, and `(b ; c) ; d` stays as written. It stays with no constraint and no
+/// reading beyond the start's: `seq`'s one value is not one of the load's claims but the
+/// frontend's written functional axiom `\exists V . V = seq(K0, K1)` (since VPROD-B), a
+/// sentence of the text, which states it whatever the load concludes from the equations, so
+/// `seq(b, c)` owes no `\ceil`. The backend's
+/// `a_rewrite_rule_over_a_withdrawn_head_whose_one_value_is_written_is_discharged` pins the
+/// cause: the same withdrawn head without the sentence keeps the obligation. (Moved by meaning:
+/// before VPROD-B, `seq` was `function{}()` with no written one value, and the final carried
+/// `\ceil(seq(b, c))`.)
 #[test]
-fn a_reassociation_whose_head_is_withdrawn_keeps_the_nested_application_open() {
-    let (stdout, stderr) = krun_compact(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
-    assert!(
-        stdout.contains(
-            r"kseq{}(inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}())),dotk{}())"
-        ) && stdout
-            .contains(r"\ceil{SortStmt{},SortGeneratedTopCell{}}(Lblseq{}(Lblb{}(),Lblc{}()))"),
-        "{stdout}"
+fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_one_value() {
+    let (stdout, stderr, readings) =
+        krun_compact_readings(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
+    assert_eq!(
+        stdout,
+        unconstrained_final(
+            "inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}()))"
+        ),
+        "{stderr}"
     );
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert!(
         stderr.contains("is not shown consistent with the equation")
             && stderr.contains("no value claims are made for seq"),
@@ -21387,12 +21449,174 @@ fn assert_no_model(
     }
 }
 
+/// An `anywhere` equation whose right side has no value at any argument, at a symbol whose
+/// existence sentence the frontend writes: `wrap(X)` is one element at every `X`, and the
+/// equation makes it none, since `X /Int 0` has no value.
+const NO_VALUE_ANYWHERE: &str = r#"
+module DIVZ
+  imports INT
+  syntax Exp ::= Int | wrap(Int) [symbol(wrap)] | mk(Int) [symbol(mk)]
+  configuration <k> $PGM:Exp </k>
+  rule wrap(X) => mk(X /Int DIVISOR) [anywhere]
+endmodule
+"#;
+
+/// An `anywhere` equation whose `ensures` is false at every `X <= 0`, at a symbol whose existence
+/// sentence the frontend writes: there the equation makes `g(X)` no element.
+const FALSE_ENSURES_ANYWHERE: &str = r#"
+module ENS
+  imports INT
+  syntax Exp ::= Int | g(Int) [symbol(g)] | h(Int) [symbol(h)]
+  configuration <k> $PGM:Exp </k>
+  rule g(X) => h(X) GUARD ensures X >Int 0 [anywhere]
+endmodule
+"#;
+
+/// A text with no model has no final state in any model, whichever program is run
+/// (kk:t190-eq-ens-total, form no-model): an equation that gives an application of a symbol whose
+/// existence sentence is written no value, at an instance every model has, is false there
+/// against that sentence, so the answer is no model for a program that never applies the
+/// equation (`0`, `mk(1)`, `h(1)`) as for one that does, the load deciding it from the text
+/// (`whole_text`, form existence-no-value). The contrasts differ only in the cause: a divisor of
+/// `1`, and the `ensures` implied by a `requires`, give every instance a value, and each
+/// program prints its final state.
+#[test]
+fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value() {
+    let (root, _) = fixture();
+    let triple = |output: Output| {
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    for (name, text, module, (cause, contrast), programs) in [
+        (
+            "divz",
+            NO_VALUE_ANYWHERE,
+            "DIVZ",
+            (("DIVISOR", "0"), ("DIVISOR", "1")),
+            &["wrap(5)", "0", "mk(1)"][..],
+        ),
+        (
+            "ens",
+            FALSE_ENSURES_ANYWHERE,
+            "ENS",
+            (("GUARD", ""), ("GUARD", "requires X >Int 0")),
+            &["g(5)", "0", "h(1)"][..],
+        ),
+    ] {
+        let false_text = text.replace(cause.0, cause.1);
+        let compiled = compiled_for_execution(&root, name, &false_text, module, module);
+        for program in programs {
+            assert_no_model(
+                &triple(bounded_krun(&compiled, "Exp", program, &[])),
+                &[
+                    "the text states a sentence of its own that is false of every model",
+                    "(existence-no-value), false ",
+                    "no model (kk:t190-eq-ens-total)",
+                ],
+                &format!("{name}: {program}"),
+            );
+        }
+        let true_text = text.replace(contrast.0, contrast.1);
+        let compiled = compiled_for_execution(
+            &root,
+            &format!("{name}-contrast"),
+            &true_text,
+            module,
+            module,
+        );
+        for program in programs {
+            let (status, stdout, stderr) = triple(bounded_krun(&compiled, "Exp", program, &[]));
+            assert_eq!(
+                status,
+                Some(0),
+                "{name} contrast: {program}: {stdout}{stderr}"
+            );
+            assert!(
+                !stdout.is_empty() && !stderr.contains("no model"),
+                "{name} contrast: {program}: {stdout}{stderr}"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A function hooked `HOOK` declared `assoc`, whose associativity sentence the frontend writes:
+/// a sentence of the theory like any other (kk:t398-hooked-algebraic-attribute (1)). The program
+/// never applies the symbol. (The frontend writes no commutativity sentence at a function.)
+const HOOKED_ASSOC: &str = r#"
+module XORC
+  imports INT
+  syntax Exp ::= Int | x(Int) [symbol(x)]
+  syntax Int ::= xorc(Int, Int) [function, hook(HOOK), assoc, symbol(xorc)]
+  configuration <k> $PGM:Exp </k>
+endmodule
+"#;
+
+/// The associativity sentence at a symbol hooked `INT.xor`, a hook whose laws krust does not
+/// list: the sentence is not shown true, and no valuation at 0 and 1 refutes it (the exclusive
+/// or is associative), so it is not decided and bears on every model; `krun` prints no final of
+/// any program and refuses with the whole-text refusal (form hook-algebraic),
+/// `UNDECIDED_TEXT_EXIT`. The contrast, hooked `INT.add` (its (2): a law of the sum, decided
+/// true), prints its finals. The binding's `Backend.textAnswer` pins the same text
+/// (crates/k-rust-napi/test/text_answer.test.mts); whole_text.rs pins the KORE form.
+#[test]
+fn krun_refuses_where_a_hooked_assoc_sentence_is_undecided() {
+    let (root, _) = fixture();
+    let triple = |output: Output| {
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let programs = ["x(5)", "0"];
+    let compiled = compiled_for_execution(
+        &root,
+        "xorc",
+        &HOOKED_ASSOC.replace("HOOK", "INT.xor"),
+        "XORC",
+        "XORC",
+    );
+    for program in programs {
+        assert_whole_text_refusal(
+            &triple(bounded_krun(&compiled, "Exp", program, &[])),
+            k_rust::direct_answer::tickets::COLLECTION_SENTENCE,
+            "hook-algebraic",
+            &format!("xorc: {program}"),
+        );
+    }
+    let compiled = compiled_for_execution(
+        &root,
+        "xorc-contrast",
+        &HOOKED_ASSOC.replace("HOOK", "INT.add"),
+        "XORC",
+        "XORC",
+    );
+    for program in programs {
+        let (status, stdout, stderr) = triple(bounded_krun(&compiled, "Exp", program, &[]));
+        assert_eq!(status, Some(0), "contrast: {program}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("undecided text"),
+            "contrast: {program}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A `total` declaration and an equation that reduces an application of the symbol to `\bottom`
 /// are two axioms no model holds together at that application. `go(0)` decides `go-yes`'s
 /// `requires` through `tDiv(0)`, so the run's path rests on the contradiction, and `krun`, with or
 /// without `--search`, answers no model: it prints no final state (the `no` the `owise` rule
 /// reaches is reached in no model) and exits with `NO_MODEL_EXIT`, naming the symbol, the
-/// equation and the application. The control `go(5)` contradicts nothing and prints `yes`.
+/// equation and the application. `go(5)` never applies `tdiv-eq` at `0`, yet the text has no
+/// model all the same, since every model has `tDiv(0)` (kk:t190-eq-ens-total (3)): the load
+/// decides it from the text (form existence-no-value) and the answer is no model there too.
+/// Moved (lane NMWHOLE, 2026-12-03): `go(5)` printed `yes`, a final of a text with no model.
+/// [`krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value`]
+/// holds the contrast that prints its finals.
 #[test]
 fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
     let (root, definition) = fixture();
@@ -21415,15 +21639,33 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
             ],
             &context,
         );
-        let (status, stdout, stderr) = no_model_krun(&compiled, "go(5)", search);
-        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
-        assert!(
-            stdout.contains("Lblyes'Unds'NOMODEL'Unds'Pgm{}()") && !stderr.contains("no model"),
-            "go(5), search {search}: {stdout}{stderr}"
+        assert_no_model(
+            &no_model_krun(&compiled, "go(5)", search),
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(existence-no-value), false ",
+                "no model (kk:t190-eq-ens-total)",
+            ],
+            &format!("go(5), search {search}"),
         );
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// [`NO_MODEL`]'s partial `cDiv` and its ceil lemma, without its `total` symbols: [`NO_MODEL`]
+/// has no model by `tdiv-eq` at `tDiv(0)` whatever the run applies, which would answer every
+/// program here "no model" before the lemma's answer (lane NMWHOLE, 2026-12-03).
+const CEIL_LEMMA: &str = r#"
+module NOMODEL
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= ce(Int) | rc(Int)
+  syntax Int ::= cDiv(Int) [function]
+  rule [cdiv-eq]: cDiv(I) => 10 /Int I
+  rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplification]
+  rule [ce]: <k> ce(I) => rc(cDiv(I)) </k>
+endmodule
+"#;
 
 /// An unconditional ceil lemma is a sentence about the models of the equations, true in some and
 /// false in others, and restricts none: `ceil-cdiv`, contradicted at `cDiv(0)` by `cdiv-eq`, shows
@@ -21435,7 +21677,7 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
 #[test]
 fn krun_answers_a_contradicted_ceil_lemma_not_no_model() {
     let (root, definition) = fixture();
-    fs::write(&definition, NO_MODEL).unwrap();
+    fs::write(&definition, CEIL_LEMMA).unwrap();
     let compiled = root.join("compiled");
     kcompile_for_krun(
         &definition,
@@ -21552,7 +21794,10 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
                 "{program}: {stdout}{stderr}"
             );
             assert!(
-                stdout.is_empty() && stderr.contains("\nerror: no model: "),
+                stdout.is_empty()
+                    && stderr
+                        .lines()
+                        .any(|line| line.starts_with("error: no model: ")),
                 "{program}: {stdout}{stderr}"
             );
         } else {
@@ -21602,9 +21847,16 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
             "{program}: {error}"
         );
     }
+    // These programs contradict no `total` attribute on their path, and name none; the text has
+    // no model all the same, by `tdiv-eq` at `tDiv(0)` (`whole_text`, form existence-no-value),
+    // so their answer is no model too. Moved (lane NMWHOLE, 2026-12-03): each printed the
+    // undefined step's `\bottom` final and exited 0.
     for program in ["pdiv", "pset", "targ"] {
-        let stderr = run(program, false);
-        assert!(!stderr.contains("attribute of"), "{program}: {stderr}");
+        let stderr = run(program, true);
+        assert!(
+            !stderr.contains("attribute of") && stderr.contains("(existence-no-value), false "),
+            "{program}: {stderr}"
+        );
     }
 
     let spec = root.join("ctot-spec.k");
@@ -33395,6 +33647,176 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default
+/// `at-least-one`, where the load read a `total{}()` alone as `states-nothing`) is refused before
+/// the run, the load's verdicts resting on its own reading, but the text's sentences are read by
+/// the load's readings and answer first: c1840's sentence decided false leaves the text no model
+/// under every reading, the granted one included, so `kore-exec` answers no model (exit 3); the
+/// undecided sentence of [`UNDECIDED_HOOK_TEXT`] refuses whatever the request asks (exit 6). Each
+/// keeps the conflict as secondary information. The cause: c1841, whose sentence is true of the
+/// hook, differs from c1840 only in the sentence, and is refused at the conflict (exit 1).
+#[test]
+fn kore_exec_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(false);
+}
+
+/// `kprove` reads the text before refusing a load conflict, as `kore-exec` does
+/// ([`kore_exec_answers_the_text_over_a_load_conflict`], same texts, same answers): every run's
+/// answer ends at "no model" where the text has none, and it says more than the conflict. The
+/// order is not one of soundness: in matching logic a text with no model entails every claim, so
+/// a claim proved on c1840's text is true, and a proved answer there would be a missing "no
+/// model", not a wrong verdict. The texts state no claim; the text's answer and the conflict
+/// both come at the load, before the claims are read.
+#[test]
+fn kprove_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(true);
+}
+
+/// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts in a way that
+/// leaves the theory no model ((3)), resting on no reading, is a sentence of the text's own
+/// decided false (`whole_text::read_sentences`, the `unit-law` form): c106's law at `plus`, one
+/// way by a written sentence, beside `x`, which has a value, written apart from `.E`. So
+/// `kore-exec`, run or search, answers no model naming the law and the entry, as every route
+/// that reads the text's sentences does. The cause: c99's text, c106's without that one-way
+/// sentence, meets nothing, and `kore-exec` prints its finals (exit 0).
+#[test]
+fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
+    for search in [false, true] {
+        let output = whole_text_kore_exec("c106-kerr-t100-b-swapped", search);
+        assert_no_model(
+            &output,
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(unit-law), false where it meets ",
+                "no model (kk:t100-ctor-unit)",
+            ],
+            &format!("c106, search {search}"),
+        );
+        let (status, stdout, stderr) = whole_text_kore_exec("c99-kerr-t100-unit-unruled", search);
+        assert_eq!(status, Some(0), "c99, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("no model") && !stderr.contains("(unit-law)"),
+            "c99, search {search}: {stdout}{stderr}"
+        );
+    }
+}
+
+/// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
+/// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
+fn answers_the_text_over_a_load_conflict(kprove: bool) {
+    let (root, _) = fixture();
+    // The text with a sort and a symbol of their own declared `total{}()` alone in its module,
+    // which makes the load record `states-nothing`.
+    let with_total_alone = |name: &str, text: &str| {
+        let mut kore = parse_definition(text).unwrap();
+        let declarations = parse_definition(
+            "[] module ALONE sort SortKrustAlone{} [] \
+             symbol krustTotalAlone{}() : SortKrustAlone{} [total{}()] endmodule []",
+        )
+        .unwrap()
+        .modules
+        .remove(0)
+        .sentences;
+        kore.modules
+            .last_mut()
+            .expect("the text has a module")
+            .sentences
+            .extend(declarations);
+        let path = root.join(name);
+        fs::write(
+            &path,
+            k_rust::kore::printer::Printer::pretty(100).print_definition(&kore),
+        )
+        .unwrap();
+        path
+    };
+    let control = |name: &str| {
+        let directory = native_control(name);
+        let text = fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
+        (
+            with_total_alone(&format!("{name}.kore"), &text),
+            name.to_uppercase(),
+            directory.join("start.kore"),
+        )
+    };
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    let undecided = (
+        with_total_alone("undecided.kore", UNDECIDED_HOOK_TEXT),
+        "UNDECIDED".to_owned(),
+        start,
+    );
+    let conflict = "kk:t464-total-attribute-alone#at-least-one";
+    let run = |(text, module, start): &(PathBuf, String, PathBuf)| {
+        if kprove {
+            krust_command(&[
+                "kprove".as_ref(),
+                "--compiled-definition".as_ref(),
+                text.as_os_str(),
+                "--main-module".as_ref(),
+                module.as_ref(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        } else {
+            krust_command(&[
+                "kore-exec".as_ref(),
+                text.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        }
+    };
+    let secondary = "the request's own refusal, which the text's answer stands over: --reading: \
+                     krust cannot apply the hypothesis kk:t464-total-attribute-alone#at-least-one";
+    let no_model = run(&control("c1840-hookeqb-t340-bool-eq-false"));
+    assert_no_model(
+        &no_model,
+        &[
+            "(hook-not-joined), false ",
+            "no model (kk:t340-hook-eq-values)",
+            secondary,
+        ],
+        "c1840 under the conflict",
+    );
+    let refused = run(&undecided);
+    assert_eq!(
+        refused.0,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{}{}",
+        refused.1,
+        refused.2
+    );
+    assert!(
+        refused.1.is_empty()
+            && refused.2.contains("error: undecided text: ")
+            && refused
+                .2
+                .contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+            && refused.2.contains(secondary),
+        "{}",
+        refused.2
+    );
+    let (status, stdout, stderr) = run(&control("c1841-hookeqb-t193-bool-eq-true"));
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        stdout.is_empty()
+            && stderr.contains(
+                "error: --reading: krust cannot apply the hypothesis \
+                 kk:t464-total-attribute-alone#at-least-one: the definition's load read \
+                 total-attribute-meaning by states-nothing"
+            )
+            && !stderr.contains("no model")
+            && !stderr.contains("undecided text"),
+        "{stderr}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// An equation at `INT.min` whose pair with the hook's written meaning stays open under its
 /// condition (`hook_condition_open`'s text): not shown to hold, it may be false of the hook at
 /// some valuation, leaving the text no model, so it bears on every answer of every run on the
@@ -33592,7 +34014,12 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
 /// `h(B)` is not true, which nothing states; or `B orBool true => true`, true of it. No rule
 /// applies `orBool`. The spec module claims that `go(5)` reaches `yes`, which it does, and that
 /// it reaches `no`, which its `yes` refutes.
-fn whole_text_hook_source(right: &str) -> String {
+/// The whole-text fixture: `[or-own]`'s right side `right`, and `tDiv`, written total, dividing 10
+/// by `divisor`. [`WHOLETEXT_HIDDEN_ZERO`] is zero only at 7, where `tDiv(7)` has no value: the text
+/// has no model, and the load, which values `I` only at two hook literals (0 and 1), does not
+/// decide it, so a run reaching `tDiv(7)` does. [`WHOLETEXT_NEVER_ZERO`] is zero nowhere, so the
+/// text's model rests on `[or-own]` alone.
+fn whole_text_hook_source(right: &str, divisor: &str) -> String {
     format!(
         r#"
 module WHOLETEXT
@@ -33601,7 +34028,7 @@ module WHOLETEXT
   syntax Pgm ::= go(Int) | "yes" | "no"
   syntax Int ::= tDiv(Int) [function, total]
   syntax Bool ::= h(Bool) [function]
-  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [tdiv-eq]: tDiv(I) => 10 /Int {divisor}
   rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
   rule [go-no]: <k> go(_) => no </k> [owise]
   rule [or-own]: B:Bool orBool true => {right}
@@ -33609,12 +34036,17 @@ endmodule
 
 module WHOLETEXT-SPEC
   imports WHOLETEXT
-  claim [reaches-yes]: <k> go(5) => yes </k>
-  claim [reaches-no]: <k> go(5) => no </k>
+  claim [reaches-yes]: <k> go(1) => yes </k>
+  claim [reaches-no]: <k> go(1) => no </k>
 endmodule
 "#
     )
 }
+
+/// [`whole_text_hook_source`]'s divisor that is zero at 7 only, out of the load's reach.
+const WHOLETEXT_HIDDEN_ZERO: &str = "(I -Int 7)";
+/// [`whole_text_hook_source`]'s divisor that is zero nowhere: `tDiv(1)` is 5.
+const WHOLETEXT_NEVER_ZERO: &str = "(I *Int I +Int 1)";
 
 /// `kprove` of [`whole_text_hook_source`]'s spec module in `definition`.
 fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
@@ -33632,17 +34064,19 @@ fn whole_text_kprove(definition: &Path) -> (Option<i32>, String, String) {
 /// false of every model (kk:t340-hook-eq-values), `krun go(5)`, run or search, answers no model
 /// naming it and its entry, though no step applies `orBool`: the sentence bears on every model.
 /// With `[or-own]` a sentence krust does not decide, `go(5)` refuses at the text
-/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(0)` rests
-/// on the contradicted `total` declaration of `tDiv`, a ground record, which leaves the text no
-/// model under every reading of the sentence. Beside the sentence decided false, `go(0)` names
-/// both. The contrast, `[or-own]` true of the hook, differs only in the sentence: `go(5)` prints
-/// `yes`.
+/// (KK-KRUST-L3-HOOK-SENTENCE), and a decided no model stands before the refusal: `go(7)` rests
+/// on the contradicted `total` declaration of `tDiv` at 7, a ground record the run makes and the
+/// load does not ([`WHOLETEXT_HIDDEN_ZERO`]), which leaves the text no model under every reading
+/// of the sentence. Beside the sentence decided false, `go(7)` names both. The contrast,
+/// `[or-own]` true of the hook over a `tDiv` defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), a
+/// text with a model, prints `yes` for `go(1)`; over the hidden zero it would have none, so no
+/// final of it could be printed.
 #[test]
 fn krun_answers_the_whole_text_no_model_before_its_refusal() {
     let (root, definition) = fixture();
-    let compile = |right: &str, directory: &str| {
+    let compile_over = |right: &str, divisor: &str, directory: &str| {
         let compiled = root.join(directory);
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(&definition, whole_text_hook_source(right, divisor)).unwrap();
         kcompile_for_krun(
             &definition,
             &["--main-module", "WHOLETEXT", "--syntax-module", "WHOLETEXT"],
@@ -33650,9 +34084,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         compiled
     };
-    let decided = compile("B", "decided");
-    let undecided = compile("h(B)", "undecided");
-    let contrast = compile("true", "contrast");
+    let decided = compile_over("B", WHOLETEXT_HIDDEN_ZERO, "decided");
+    let undecided = compile_over("h(B)", WHOLETEXT_HIDDEN_ZERO, "undecided");
+    let contrast = compile_over("true", WHOLETEXT_NEVER_ZERO, "contrast");
     let sentence = "(hook-not-joined), false ";
     let entry = "no model (kk:t340-hook-eq-values)";
     let total = "the `total` attribute of tDiv(_)_WHOLETEXT_Int_Int";
@@ -33665,9 +34099,9 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
         );
         assert!(!output.2.contains(total), "{}", output.2);
         assert_no_model(
-            &no_model_krun(&decided, "go(0)", search),
+            &no_model_krun(&decided, "go(7)", search),
             &[sentence, entry, total],
-            &format!("go(0) beside a false hook sentence, search {search}"),
+            &format!("go(7) beside a false hook sentence, search {search}"),
         );
         assert_whole_text_refusal(
             &no_model_krun(&undecided, "go(5)", search),
@@ -33675,20 +34109,20 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
             "hook-not-joined",
             &format!("go(5) beside an undecided hook sentence, search {search}"),
         );
-        let output = no_model_krun(&undecided, "go(0)", search);
+        let output = no_model_krun(&undecided, "go(7)", search);
         assert_no_model(
             &output,
             &[total],
-            &format!("go(0) beside an undecided hook sentence, search {search}"),
+            &format!("go(7) beside an undecided hook sentence, search {search}"),
         );
         assert!(!output.2.contains(sentence), "{}", output.2);
-        let (status, stdout, stderr) = no_model_krun(&contrast, "go(5)", search);
-        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        let (status, stdout, stderr) = no_model_krun(&contrast, "go(1)", search);
+        assert_eq!(status, Some(0), "go(1), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains("Lblyes'Unds'WHOLETEXT'Unds'Pgm{}()")
                 && !stderr.contains("undecided text")
                 && !stderr.contains("no model"),
-            "go(5), search {search}: {stdout}{stderr}"
+            "go(1), search {search}: {stdout}{stderr}"
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -33696,16 +34130,21 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
 
 /// A disproved claim claims a counterexample, an instance reaching a state outside its
 /// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
-/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(5)` reaches `no` no
+/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(1)` reaches `no` no
 /// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
-/// it refuses that claim at the text, with the refusal's status. The claim that `go(5)` reaches
+/// it refuses that claim at the text, with the refusal's status. The claim that `go(1)` reaches
 /// `yes` is proven over both: it holds in every model, vacuously where there is none. The
 /// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
+/// `tDiv` is defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), so the sentence alone decides.
 #[test]
 fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
     let (root, definition) = fixture();
     let run = |right: &str| {
-        fs::write(&definition, whole_text_hook_source(right)).unwrap();
+        fs::write(
+            &definition,
+            whole_text_hook_source(right, WHOLETEXT_NEVER_ZERO),
+        )
+        .unwrap();
         whole_text_kprove(&definition)
     };
     // A claim's line names it by its label, which may carry its module's name.

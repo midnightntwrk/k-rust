@@ -1,0 +1,34 @@
+[]
+module C4720-WTFAMKILL-CTOR-EQ-PREMISE-EXISTS-NOMODEL
+  sort SortS{} []
+  // A ::= na, A's one no-junk sentence below
+  sort SortA{} []
+  // E and K are plain sorts with no no-junk sentence
+  sort SortE{} []
+  sort SortK{} []
+  symbol Lblna{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble1{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble2{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  // k and kb are constructors of K; k takes E
+  symbol Lblk{}(SortE{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblkb{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lblna{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble1{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble2{}())) [functional{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(Lble1{}(), Lble2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lblk{}(K0:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lblkb{}())) [functional{}()]
+  axiom{} \not{SortK{}}(\and{SortK{}}(Lblk{}(Y0:SortE{}), Lblkb{}())) [constructor{}()]
+  axiom{} \implies{SortK{}}(\and{SortK{}}(Lblk{}(X0:SortE{}), Lblk{}(Y0:SortE{})), Lblk{}(\and{SortE{}}(X0:SortE{}, Y0:SortE{}))) [constructor{}()]
+  // a constructor equation: k(X) = kb() where X is the one element of e2's set cut by "every element of A is na's"
+  axiom{R} \forall{R}(X:SortE{}, \implies{R}(\equals{SortE{}, R}(X:SortE{}, \and{SortE{}}(Lble2{}(), \not{SortE{}}(\exists{SortE{}}(Y:SortA{}, \not{SortE{}}(\in{SortA{}, SortE{}}(Y:SortA{}, Lblna{}())))))), \equals{SortK{}, R}(Lblk{}(X:SortE{}), Lblkb{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortA{}}(Lblna{}(), \bottom{SortA{}}()) [constructor{}()]
+endmodule []

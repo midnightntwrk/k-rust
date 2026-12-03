@@ -12,12 +12,16 @@ use k_rust::backend::ReadingModeArg;
 use k_rust::direct_answer::{
     Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
 };
+use k_rust::k_rust_backend::definedness::ValueNotShown;
 use k_rust::k_rust_backend::definition::BackendDefinition;
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
-use k_rust::kore::query::{attribute_string, cell_collection_sort};
-use k_rust::whole_text::{UndecidedForm, UndecidedSentence, read_sentences, undecided_sentences};
+use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust::whole_text::{
+    UndecidedForm, UndecidedSentence, read_sentences, undecided_existence_causes,
+    undecided_sentences,
+};
 
 const BUDGET: Budget = Budget {
     max_depth: 100_000,
@@ -735,6 +739,149 @@ fn an_idempotency_sentence_at_a_concatenation_not_hooked_set_is_still_found() {
     );
 }
 
+/// c4603's text: the associativity sentence written at hsub, hooked `INT.sub`.
+const SUB_ASSOC: &str = "c4603-hookkept-t398-sub-assoc-nomodel";
+
+/// c4603's text with hsub hooked `hook` in place of `INT.sub`, nothing else changed.
+fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
+    edited(SUB_ASSOC, |definition| {
+        let mut changed = 0;
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            let Sentence::SymbolDeclaration { attributes, .. } = sentence else {
+                continue;
+            };
+            if attribute_string(attributes, "hook") != Some("INT.sub") {
+                continue;
+            }
+            for attribute in &mut attributes.0 {
+                if let Pattern::Application { symbol, arguments } = attribute
+                    && symbol.name == "hook"
+                {
+                    *arguments = vec![Pattern::String(hook.into())];
+                    changed += 1;
+                }
+            }
+        }
+        assert_eq!(changed, 1);
+    })
+}
+
+/// c4603: the associativity sentence at a symbol hooked `INT.sub`, a sentence of the theory
+/// (kk:t398-hooked-algebraic-attribute (1)), is false of the difference: at a valuation of its
+/// variables at 0 and 1 its two sides have two values every model gives them, so the text has no
+/// model (its (3); kk:t340-hook-eq-values), in both modes.
+#[test]
+fn an_algebraic_sentence_false_of_its_hook_answers_no_model() {
+    control_answers_no_model(SUB_ASSOC, UndecidedForm::HookAlgebraic);
+}
+
+/// The contrast: the same text with hsub hooked `INT.add`. The sentence is then a law of the sum
+/// (kk:t398-hooked-algebraic-attribute (2)), decided true and not found, and the finals stand.
+#[test]
+fn an_algebraic_sentence_true_of_its_hook_leaves_the_finals() {
+    let inputs = sub_assoc_hooked("INT.add");
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    assert_eq!(
+        collection_forms(&parsed, &inputs.2, &loaded),
+        Vec::<UndecidedForm>::new()
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// The same text with hsub hooked `INT.xor`: a hook whose laws krust does not list, so the
+/// sentence is not shown true, and no valuation at 0 and 1 refutes it (the exclusive or is
+/// associative). Not decided either way, it bears on every model, and every run refuses with the
+/// collection sentence's ticket, in both modes (a8's principle of 2026-12-03); the cause: without
+/// the refusal the run gives its finals.
+#[test]
+fn an_algebraic_sentence_neither_shown_nor_refuted_is_refused() {
+    refuses_inputs(
+        SUB_ASSOC,
+        &sub_assoc_hooked("INT.xor"),
+        UndecidedForm::HookAlgebraic,
+        tickets::COLLECTION_SENTENCE,
+    );
+}
+
+/// c21's text with the right unit sentence of the library Map's concatenation, `M .Map = M`,
+/// written `M M = M`: K's text gives `_Map_` no `idem`, so it is no erratum
+/// (kk:t35-set-concat-overlap [ruling.kore] (4)), and at a map of one binding its left side has
+/// no value (the operands share the key) while its right side has one: the text has no model,
+/// in both modes; the cause: without the whole-text step the run gives its finals.
+#[test]
+fn a_map_idempotency_sentence_answers_no_model() {
+    let (definition, start, module) = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c21-map-concat")
+            .join("kore-k.toml"),
+    );
+    let mut parsed = parse_definition(&definition).unwrap();
+    let concatenations: Vec<String> = parsed
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort: Sort::Application { name, .. },
+                attributes,
+                ..
+            } if attribute_string(attributes, "hook") == Some("MAP.concat") => {
+                Some((symbol.name.clone(), name.clone()))
+            }
+            _ => None,
+        })
+        .filter(|(_, sort)| {
+            library_collection_sort(&parsed, sort).is_some_and(|sort| sort.hook == "MAP.Map")
+        })
+        .map(|(symbol, _)| symbol)
+        .collect();
+    let [concatenation] = concatenations.as_slice() else {
+        panic!("c21 declares one library Map concatenation: {concatenations:?}");
+    };
+    let concatenation = concatenation.clone();
+    let mut changed = 0;
+    for sentence in parsed
+        .modules
+        .iter_mut()
+        .flat_map(|module| &mut module.sentences)
+    {
+        let Sentence::Axiom { pattern, .. } = sentence else {
+            continue;
+        };
+        let Pattern::Equals { left, right, .. } = pattern.as_mut() else {
+            continue;
+        };
+        let Pattern::Application { symbol, arguments } = left.as_mut() else {
+            continue;
+        };
+        if symbol.name != concatenation || !matches!(right.as_ref(), Pattern::Variable(_)) {
+            continue;
+        }
+        if let [first, second] = arguments.as_mut_slice()
+            && first == right.as_ref()
+            && matches!(second, Pattern::Application { arguments, .. } if arguments.is_empty())
+        {
+            *second = first.clone();
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 1);
+    let inputs = (Printer::compact().print_definition(&parsed), start, module);
+    answers_no_model(
+        "c21 with M M = M",
+        &inputs,
+        UndecidedForm::CollectionIdempotence,
+        &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
+    );
+}
+
 /// A no-junk sentence of two generators beside a third constant whose existence sentence is
 /// written and which is written apart from both: its element is a generator's and no
 /// generator's, so the text has no model (kk:t192-sort-no-constructor), in both modes.
@@ -778,6 +925,163 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_is_refused() {
 #[test]
 fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
+}
+
+/// The control's inputs with c3573's sentences at its sort `D` added to its module: three
+/// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
+/// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`
+/// shares no symbol with the control's own sorts.
+fn with_three_apart_at_d(name: &str) -> (String, String, String) {
+    let added = parse_definition(
+        "[]\nmodule D\n  sort SortD{} []\n  symbol Lbla{}() : SortD{} []\n  \
+         symbol Lblb{}() : SortD{} []\n  symbol Lblc{}() : SortD{} []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []\n  \
+         axiom{R} \\exists{R} (Val:SortD{}, \\equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lbla{}(), Lblb{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lbla{}(), Lblc{}())) []\n  \
+         axiom{} \\not{SortD{}} (\\and{SortD{}} (Lblb{}(), Lblc{}())) []\n  \
+         axiom{} \\or{SortD{}} (Lbla{}(), Lblb{}(), \\bottom{SortD{}}()) [constructor{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    let module = control(name).2;
+    edited(name, |definition| {
+        let target = definition
+            .modules
+            .iter_mut()
+            .find(|found| found.name == module)
+            .unwrap();
+        target
+            .sentences
+            .extend(added.modules.into_iter().flat_map(|added| added.sentences));
+    })
+}
+
+/// The entries of `answer`, a `nomodel`.
+fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
+    match answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            entries.iter().map(|entry| (*entry).to_owned()).collect()
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+}
+
+/// A sentence decided false beside a unit law that leaves the theory no model (c106's,
+/// kk:t100-ctor-unit (3)): the unit law's meeting reads the written facts alone, so it rests on
+/// no reading and is itself a sentence of the text's decided false
+/// ([`UndecidedForm::UnitLaw`]). Both no models are the text's under every reading, so the
+/// answer is `nomodel` of both entries (`combine`'s union), in both modes, recording no reading.
+/// The cause: without the whole-text step the run does not answer the unit law's no model, which
+/// is the text's, and refuses the law it reads only in a fragment where the theory has a model
+/// (`unit_law_run`); with it, c106's own text answers the unit law's entry alone.
+#[test]
+fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
+    let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
+    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            unit_law.union(&decided).cloned().collect(),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit{}(..)"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
+}
+
+/// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
+/// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
+/// of that entry alone in both modes, recording no reading.
+fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{context} {mode:?}"), &record.answer),
+            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            "{context} {mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context} {mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// A sentence decided false in a text whose run is refused before the search (c99's: its unit
+/// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
+/// under every reading, so the answer is that `nomodel`, not the refusal, in both modes; the
+/// refusal is kept after the text's cause as secondary information. The cause: without the
+/// whole-text step the same text answers the refusal.
+#[test]
+fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
+    let inputs = with_three_apart_at_d("c99-kerr-t100-unit-unruled");
+    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            decided,
+            "{mode:?}"
+        );
+        if let DirectAnswer::NoModel { cause, .. } = &record.answer {
+            let secondary = format!(
+                "; the request's own refusal, which the text's answer stands over: unsupported \
+                 ({}): ",
+                tickets::DECLARATION
+            );
+            assert!(cause.contains(&secondary), "{mode:?}: {cause}");
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        match unrefused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(cause.contains("unit"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?} without the step: {other:?}"),
+        }
+    }
 }
 
 /// The measurement a8 decides the forms' application from: every case of the catalogue whose text
@@ -860,6 +1164,464 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     ));
     let path = std::env::var("NMREFUSE_TABLE").expect("NMREFUSE_TABLE names the output file");
     fs::write(path, rows.join("\n") + "\n").unwrap();
+}
+
+/// A text with three simplification equations at `mul`, hooked `INT.mul`: two written without a
+/// unique id or label, and one with the id `mul-one`.
+const UNNAMED_EQUATIONS: &str = r#"[]
+module NAMES
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-symbol Lblmul{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.mul"), functional{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \and{SortInt{}} (\dv{SortInt{}}("0"), \top{SortInt{}}()))) [simplification{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(\dv{SortInt{}}("0"), VarX:SortInt{}), \and{SortInt{}} (\dv{SortInt{}}("0"), \top{SortInt{}}()))) [simplification{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortInt{}, R} (Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("1")), \and{SortInt{}} (VarX:SortInt{}, \top{SortInt{}}()))) [simplification{}(), UNIQUE'Unds'ID{}("mul-one")]
+endmodule []
+"#;
+
+/// Two equations written without a unique id or label are found under two names, each naming
+/// what the text fixes of its sentence, its module and sentence index, beside `UNKNOWN`
+/// (k-rust-a8's rule (b) of 2026-12-03): found sentences are deduplicated by name, so a shared
+/// name would report one of them. The contrast, an equation carrying its id, is named by the id
+/// alone; and the hook-never-paired sentence names the head's hook, by which a report counts it.
+#[test]
+fn equations_without_ids_are_named_apart() {
+    let names: Vec<String> = found(UNNAMED_EQUATIONS, "NAMES")
+        .into_iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "the simplification equation UNKNOWN (sentence 2 of module NAMES) at the hooked symbol \
+             Lblmul, hooked INT.mul",
+            "the simplification equation UNKNOWN (sentence 3 of module NAMES) at the hooked symbol \
+             Lblmul, hooked INT.mul",
+            "the simplification equation mul-one at the hooked symbol Lblmul, hooked INT.mul",
+        ],
+    );
+}
+
+/// `add` hooked `INT.add`, `sub` hooked `INT.sub` and `and` hooked `BOOL.and`, for the
+/// simplification equations below.
+const ADD_SUB_AND: &str = r#"  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
+  hooked-symbol Lblsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.sub"), functional{}()]
+  hooked-symbol Lbland{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+"#;
+
+/// The simplification equation `left = right` at sort `sort`, unconditional.
+fn simplification(sort: &str, left: &str, right: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\top{{R}}(), \\equals{{{sort}, R}} ({left}, \\and{{{sort}}} ({right}, \\top{{{sort}}}()))) [simplification{{}}()]\n"
+    )
+}
+
+/// Simplification equations at hooked symbols that the hooks' values show true are not found:
+/// `add(I, 0) = I` and `sub(A, I) = add(A, sub(0, I))`, one linear form on both sides over the
+/// integers (kk:t405-hook-attribute A, D), and `and(B, true) = B`, equal at both values of the
+/// Bool carrier (t405 D). The cause: beside them `mul(X, 1) = X`, `mul` hooked `INT.mul`, which
+/// neither decider reads (a product is no linear form, and Int is no finite carrier) and which no
+/// valuation at 0 and 1 refutes, is still found, alone.
+#[test]
+fn simplifications_true_of_the_hooks_are_decided() {
+    let extra = [
+        ADD_SUB_AND.to_owned(),
+        simplification(
+            "SortInt{}",
+            r#"Lbladd{}(VarI:SortInt{}, \dv{SortInt{}}("0"))"#,
+            "VarI:SortInt{}",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblsub{}(VarA:SortInt{}, VarI:SortInt{})",
+            r#"Lbladd{}(VarA:SortInt{}, Lblsub{}(\dv{SortInt{}}("0"), VarI:SortInt{}))"#,
+        ),
+        simplification(
+            "SortBool{}",
+            r#"Lbland{}(VarB:SortBool{}, \dv{SortBool{}}("true"))"#,
+            "VarB:SortBool{}",
+        ),
+        simplification(
+            "SortInt{}",
+            r#"Lblmul{}(VarX:SortInt{}, \dv{SortInt{}}("1"))"#,
+            "VarX:SortInt{}",
+        ),
+    ]
+    .concat();
+    let text = hook_condition_open::joined_text_with(&extra);
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let never_paired: Vec<&str> = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.as_str())
+        .collect();
+    assert_eq!(never_paired.len(), 1, "{sentences:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblmul, hooked INT.mul"),
+        "{never_paired:?}"
+    );
+}
+
+/// Simplification equations at a symbol hooked `INT.and` that state a law of the bitwise and
+/// (kk:t452-int-bitwise-twos-complement: bit k of the value is the and of the arguments' bits k)
+/// are not found: `bitand(I1, bitand(I2, C)) = bitand(bitand(I1, I2), C)`, kore.k's
+/// associativity lemma in its orientation, and `bitand(I, I) = I`. The cause:
+/// beside them the same associativity at `bitxor`, hooked `INT.xor`, a hook with no row of laws,
+/// is still found, alone.
+#[test]
+fn laws_of_the_bitwise_and_are_decided() {
+    let extra = [
+        r#"  hooked-symbol Lblbitand{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.and"), functional{}()]
+  hooked-symbol Lblbitxor{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.xor"), functional{}()]
+"#
+        .to_owned(),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI1:SortInt{}, Lblbitand{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitand{}(Lblbitand{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI:SortInt{}, VarI:SortInt{})",
+            "VarI:SortInt{}",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitxor{}(VarI1:SortInt{}, Lblbitxor{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitxor{}(Lblbitxor{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+    ]
+    .concat();
+    let text = hook_condition_open::joined_text_with(&extra);
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let never_paired: Vec<&str> = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.as_str())
+        .collect();
+    assert_eq!(never_paired.len(), 1, "{sentences:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblbitxor, hooked INT.xor"),
+        "{never_paired:?}"
+    );
+}
+
+/// A simplification equation at a hooked symbol that the hooks' values show false answers
+/// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
+/// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
+/// [`simplifications_true_of_the_hooks_are_decided`] only in the written value, and without the
+/// whole-text step the run gives finals.
+#[test]
+fn a_simplification_false_of_the_hooks_answers_no_model() {
+    for (sort, left, right) in [
+        (
+            "SortInt{}",
+            r#"Lbladd{}(VarI:SortInt{}, \dv{SortInt{}}("1"))"#,
+            "VarI:SortInt{}",
+        ),
+        (
+            "SortBool{}",
+            r#"Lbland{}(VarB:SortBool{}, \dv{SortBool{}}("true"))"#,
+            r#"\dv{SortBool{}}("true")"#,
+        ),
+    ] {
+        let extra = [ADD_SUB_AND.to_owned(), simplification(sort, left, right)].concat();
+        answers_no_model(
+            left,
+            &hook_open_inputs(hook_condition_open::joined_text_with(&extra)),
+            UndecidedForm::HookNeverPaired,
+            &BTreeSet::from(["kk:t340-hook-eq-values".to_owned()]),
+        );
+    }
+}
+
+/// The texts that hold an equation of the existence form not decided
+/// ([`UndecidedForm::ExistenceNoValue`] among [`read_sentences`]' undecided), with those equations:
+/// every case of the catalogue, and the text `EXISTENCE_EXTRA` names as `PATH:MODULE` where it is
+/// set (kore.k's compiled text). Forms only, no run. Written to the file `EXISTENCE_TABLE` names.
+/// The existence form's decision is a function of the equation and the text alone: t836's text,
+/// which holds one existence equation decided false and one not decided, gives the same
+/// sentences when read twice on one load (whatever the first reading left on the thread or the
+/// load) and when read on a second load of the same text. Its cause: both halves are found, so
+/// the comparison is over a decided-false and an undecided existence equation, not over nothing.
+#[test]
+fn the_existence_decision_is_the_same_on_every_reading_of_the_text() {
+    let (definition, _, module) = case_inputs(
+        &kore_root::kore_root()
+            .join("texts/t836-written-facts-no-denotation")
+            .join("kore-k.toml"),
+    );
+    let parsed = parse_definition(&definition).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &module).unwrap();
+    let first = read_sentences(&parsed, &module, &loaded);
+    let existence = |found: UndecidedForm| found == UndecidedForm::ExistenceNoValue;
+    assert!(
+        first
+            .decided_false
+            .iter()
+            .any(|found| existence(found.form))
+            && first.undecided.iter().any(|found| existence(found.form)),
+        "t836 holds both halves of the existence form: {first:?}"
+    );
+    assert_eq!(read_sentences(&parsed, &module, &loaded), first);
+    let reloaded = BackendDefinition::internalize(&parsed, &module).unwrap();
+    assert_eq!(read_sentences(&parsed, &module, &reloaded), first);
+}
+
+/// The heads whose existence equations the text `EXISTENCE_PROBE` names as `PATH:MODULE` (a
+/// compiled text, kore.k's) leaves decided false, against `EXISTENCE_PROBE_HEADS`, a
+/// comma-separated list of symbol names: each must be decided false, and where
+/// `EXISTENCE_PROBE_ONLY` is set no other head may be (an empty list then asserts none is). Prints
+/// each witness and the wall time of [`read_sentences`], whose cost the whole-text answer pays on
+/// every run.
+#[test]
+#[ignore = "reads a compiled text named by EXISTENCE_PROBE, run by hand"]
+fn the_existence_probe_on_a_compiled_text() {
+    let probe = std::env::var("EXISTENCE_PROBE").expect("EXISTENCE_PROBE is PATH:MODULE");
+    let (path, module) = probe
+        .rsplit_once(':')
+        .expect("EXISTENCE_PROBE is PATH:MODULE");
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let start = std::time::Instant::now();
+    let sentences = read_sentences(&parsed, module, &loaded);
+    let elapsed = start.elapsed();
+    // The decision is a function of the text, stops forgone within the probe included.
+    assert_eq!(read_sentences(&parsed, module, &loaded), sentences);
+    let mut found = BTreeSet::new();
+    for sentence in &sentences.decided_false {
+        if sentence.form == UndecidedForm::ExistenceNoValue {
+            println!("decided false: {sentence}");
+            let (_, head) = sentence.sentence.rsplit_once(" at ").unwrap();
+            found.insert(head.to_owned());
+        }
+    }
+    let undecided = sentences
+        .undecided
+        .iter()
+        .filter(|sentence| sentence.form == UndecidedForm::ExistenceNoValue)
+        .count();
+    println!(
+        "read_sentences {elapsed:?}: {} existence heads decided false, {undecided} existence \
+         equations undecided",
+        found.len()
+    );
+    let expected: BTreeSet<String> = std::env::var("EXISTENCE_PROBE_HEADS")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|head| !head.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let missing: Vec<&String> = expected.difference(&found).collect();
+    assert!(missing.is_empty(), "not decided false: {missing:?}");
+    if std::env::var_os("EXISTENCE_PROBE_ONLY").is_some() {
+        let extra: Vec<&String> = found.difference(&expected).collect();
+        assert!(extra.is_empty(), "decided false beyond the list: {extra:?}");
+    }
+}
+
+#[test]
+#[ignore = "a measurement over the whole catalogue, run by hand"]
+fn measure_the_undecided_existence_equations() {
+    let root = kore_root::kore_root();
+    let mut texts: Vec<(String, String, String)> = Vec::new();
+    if let Ok(extra) = std::env::var("EXISTENCE_EXTRA") {
+        let (path, module) = extra
+            .rsplit_once(':')
+            .expect("EXISTENCE_EXTRA is PATH:MODULE");
+        texts.push((
+            path.to_owned(),
+            fs::read_to_string(path).unwrap(),
+            module.to_owned(),
+        ));
+    }
+    let mut documents: Vec<PathBuf> = Vec::new();
+    for family in ["native/controls", "cases", "texts"] {
+        let Ok(entries) = fs::read_dir(root.join(family)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let document = entry.path().join("kore-k.toml");
+            if document.exists() {
+                documents.push(document);
+            }
+        }
+    }
+    documents.sort();
+    for document in &documents {
+        let (definition, _, module) = case_inputs(document);
+        let case = document
+            .parent()
+            .unwrap()
+            .strip_prefix(&root)
+            .unwrap()
+            .display()
+            .to_string();
+        texts.push((case, definition, module));
+    }
+    let mut rows = Vec::new();
+    // One line per sentence (text, verdict, form, sentence), where `EXISTENCE_IDS` is set: the
+    // equations by their ids, so that two runs compare line by line.
+    let mut ids = Vec::new();
+    // One line per obligation an undecided existence equation leaves (text, sentence, then
+    // `cause_lines`), where `EXISTENCE_CAUSES` is set: the histogram's input.
+    let mut obligations = Vec::new();
+    let mut obligation_texts = Vec::new();
+    let mut loaded_count = 0;
+    for (name, definition, module) in &texts {
+        let Ok(parsed) = parse_definition(definition) else {
+            continue;
+        };
+        let Ok(loaded) = BackendDefinition::internalize(&parsed, module) else {
+            continue;
+        };
+        loaded_count += 1;
+        let sentences = read_sentences(&parsed, module, &loaded);
+        // The decision is a function of the text: a second reading on the same load, after the
+        // first left whatever it leaves on the thread and the load, finds the same sentences.
+        assert_eq!(
+            read_sentences(&parsed, module, &loaded),
+            sentences,
+            "{name}: a second reading differs"
+        );
+        for found in &sentences.decided_false {
+            ids.push(format!(
+                "{name}\tfalse\t{}\t{}",
+                found.form.name(),
+                found.sentence
+            ));
+        }
+        for found in &sentences.undecided {
+            ids.push(format!(
+                "{name}\tundecided\t{}\t{}",
+                found.form.name(),
+                found.sentence
+            ));
+        }
+        let undecided: Vec<&str> = sentences
+            .undecided
+            .iter()
+            .filter(|found| found.form == UndecidedForm::ExistenceNoValue)
+            .map(|found| found.sentence.as_str())
+            .collect();
+        if !undecided.is_empty() {
+            let decided: Vec<String> = sentences
+                .decided_false
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            // What each undecided existence equation leaves undischarged, counted by cause.
+            let causes = undecided_existence_causes(&parsed, module, &loaded);
+            let mut by_cause = std::collections::BTreeMap::<&str, usize>::new();
+            for (sentence, cause) in &causes {
+                *by_cause.entry(cause.name()).or_default() += 1;
+                for line in cause_lines(cause) {
+                    obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
+                for line in obligation_lines(cause) {
+                    obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
+                }
+            }
+            let by_cause: Vec<String> = by_cause
+                .iter()
+                .map(|(cause, count)| format!("{cause} {count}"))
+                .collect();
+            rows.push(format!(
+                "| {name} | {} | {} | {} |",
+                decided.join("; "),
+                undecided.join("; "),
+                by_cause.join(", ")
+            ));
+        }
+    }
+    let count = rows.len();
+    rows.insert(
+        0,
+        "| text | decided false too | undecided existence equations | not shown, by cause |"
+            .to_owned(),
+    );
+    rows.insert(1, "|---|---|---|---|".to_owned());
+    rows.push(String::new());
+    rows.push(format!(
+        "{} texts, {loaded_count} loaded, {count} with an undecided existence equation.",
+        texts.len()
+    ));
+    let path = std::env::var("EXISTENCE_TABLE").expect("EXISTENCE_TABLE names the output file");
+    fs::write(path, rows.join("\n") + "\n").unwrap();
+    if let Ok(path) = std::env::var("EXISTENCE_IDS") {
+        ids.push(String::new());
+        fs::write(path, ids.join("\n")).unwrap();
+    }
+    if let Ok(path) = std::env::var("EXISTENCE_OBLIGATIONS") {
+        obligation_texts.push(String::new());
+        fs::write(path, obligation_texts.join("\n")).unwrap();
+    }
+    if let Ok(path) = std::env::var("EXISTENCE_CAUSES") {
+        obligations.push(String::new());
+        fs::write(path, obligations.join("\n")).unwrap();
+    }
+}
+
+/// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
+/// [`cause_lines`] writes it followed by the obligation itself, printed as a KORE pattern by
+/// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
+/// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
+fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+    let ValueNotShown::Owed(owed) = cause else {
+        return Vec::new();
+    };
+    let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
+    cause_lines(cause)
+        .into_iter()
+        .zip(owed.iter())
+        .map(|(line, owed)| {
+            let pattern =
+                k_rust::k_rust_backend::externalize::predicate_pattern(&owed.obligation, &sort);
+            format!("{line}\t{}", Printer::compact().print_pattern(&pattern))
+        })
+        .collect()
+}
+
+/// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
+/// hook, what the `requires` states): one per obligation left where obligations are left, else
+/// one naming the cause.
+fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
+    match cause {
+        ValueNotShown::Owed(owed) => owed
+            .iter()
+            .map(|owed| {
+                let (symbol, hook) = match &owed.owed_by {
+                    Some((symbol, hook)) => (symbol.as_str(), hook.as_deref().unwrap_or("-")),
+                    None => ("-", "-"),
+                };
+                format!("owed\t{symbol}\t{hook}\t{}", owed.requires.name())
+            })
+            .collect(),
+        ValueNotShown::UnhookedCeilEquation(id) => {
+            vec![format!("{}\t-\t-\t{id}", cause.name())]
+        }
+        ValueNotShown::AnsweredOpenPoint(readings) | ValueNotShown::RestedOnReading(readings) => {
+            let readings: Vec<String> = readings
+                .iter()
+                .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+                .collect();
+            let readings = if readings.is_empty() {
+                "no-default-reading".to_owned()
+            } else {
+                readings.join(",")
+            };
+            vec![format!("{}\t-\t-\t{readings}", cause.name())]
+        }
+        other => vec![format!("{}\t-\t-\t-", other.name())],
+    }
 }
 
 fn summary(answer: &DirectAnswer) -> String {

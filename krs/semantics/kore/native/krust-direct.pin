@@ -10,8 +10,10 @@
 # build:native:nix`, scripts/build-native-nix.sh, glibc and libstdc++ from a pinned nixpkgs), as
 # e1 builds every binding it sends (e1, 2026-11-29: the earlier "debug" was a wrong description,
 # not another build). This file is in the identity as well, so editing the description also asks
-# the leg's answers again.
+# the leg's answers again. `source_commit` names the k-rust commit the binding was built from, so
+# a reader can tell which krust the leg's answers come from; it describes, the bytes still key.
 crate = "k-rust-napi"
+source_commit = "d39d2ec308d09f7e21f2633d6071a26538ea4a49"
 profile = "release"
 build_route = "nix"
 features = ["z3-inference"]

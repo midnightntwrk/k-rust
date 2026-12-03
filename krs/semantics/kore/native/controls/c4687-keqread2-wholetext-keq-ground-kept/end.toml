@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c4687-keqread2-wholetext-keq-ground-kept (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane KEQREAD2); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. kore.k does not reach this end yet: native/FLOW.toml's
+# expectation waiver states what it reaches (KK-WHOLETEXT-HOOK-KEPT).
+module = "C4687-KEQREAD2-WHOLETEXT-KEQ-GROUND-KEPT"
+argument = '''
+The text: c59-h3-keq-undecided's sorts and symbols, sorts K and KItem named SortK{} and SortKItem{}; B
+declared with hook{}("BOOL.Bool"); constants go and dotk, c at (B), kseq at (KItem, K) : K, constants a
+and e at KItem; eqk declared with hook{}("KEQUAL.eq") at (K, K) : B; the one-value axioms of go, dotk,
+a, e and every c- and kseq-term; \not(\and(go, c(X0))); kseq's one-way axiom; no apart or equality
+axiom of a and e; one ground sentence of the text's own, \implies(\top, eqk(kseq(a, dotk), kseq(e,
+dotk)) = \and(true, \top)); and the rewrite axiom go => c(true). No name is read but the argument
+sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The value. eqk passes t405 [ruling.kore] (2)'s test as c59's does, so the hook gives eqk its value
+(kk:t405-hook-attribute A): true where the two arguments denote one element, false where they denote
+different ones (kk:t32-keq-ite). The sentence defines no value of eqk: it is true or false of the
+hook's (kk:t193-hook-eq-user (3)), and where false the text has no model (kk:t340-hook-eq-values).
+The sentence. kseq(a, dotk) and kseq(e, dotk) each denote one element (the one-value axioms), and by
+kseq's one-way axiom they are one element exactly where a and e are. a and e are written differently,
+which states nothing (t32 reason (2)), and no sentence names them apart or equal, so the sentence is
+true in the models where a and e are one element and false in the others: it removes the latter and
+keeps the former. The former exist: interpret a and e by one element of KItem; every other axiom
+holds there as in c59's models where a and e meet (no axiom of the text sets a and e apart). So the
+text has models, each with a and e one element.
+The step. go steps to c(true), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element, so it is final
+(kk:t06-final-configuration). The run applies no eqk.
+The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears but kk:t400-ctor-functional,
+as at c4686-keqread-t193-kne-ground-true: under t400's at-least-one c's written one-value axiom keeps
+its at-least part alone, so c(true) may denote {v1, v2}, go's step reaching v1 only in one model and
+both in another, so the strict end is open on t400. Under one-value, the registry's decided default,
+the end is {c(true)}, the [default_end] below.
+What kore.k reaches. The sentence is ground, so KEQREAD reads it (keqKeep: keqHookSym, keqGround), but
+keqArgs leaves its verdict to the missing fact of whether a and e meet (as at c59's application), so
+it is kept, undecided. It is a hooked symbol's own sentence whose one effect is a no model where false,
+read but undecided: the run's value end is the whole-text ticket KK-WHOLETEXT-HOOK-KEPT (rule
+a8-wholetext-ticket; k-rust-a8's ruling of 2026-12-05, KEQREAD2, a read-but-undecided hook sentence
+is HOOK-KEPT, never HOOK-UNREAD). Before KEQREAD2 it was KK-WHOLETEXT-HOOK-UNREAD. Either is a ticket,
+so this control kills no mutant by value: it measures the name (MUTATIONS.toml's retired
+keqread2-kept-named-unread).
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

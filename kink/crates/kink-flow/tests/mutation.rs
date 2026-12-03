@@ -2321,6 +2321,129 @@ fn a_resolved_mutation_gives_each_edits_range_and_replacement() {
     assert!(delete.edited_range.is_empty());
 }
 
+/// A `find` copied with its line's indentation: the layout before `rule` is no part of the
+/// rule, so when `replace` begins with the same layout the edit is the edit without it, by
+/// `find` alone, by label or by line, and the mutant differs from the baseline only inside the
+/// rule. A `replace` that changes that layout, text other than layout outside the rule, an
+/// occurrence over two rules, and layout past the rule's end stay `edit-outside-rule`.
+#[test]
+fn a_find_with_its_rules_indentation_edits_only_the_rule() {
+    use InvalidReason::*;
+    let spec = Spec::fixture("calc");
+    let view = fs::read_to_string(flow("calc").join("calc.k")).unwrap();
+    let rule = "rule [add]: I1:Int + I2:Int => I1 +Int I2";
+    let edited_rule = "rule [add]: I1:Int + I2:Int => I1 -Int I2";
+    let start = view.find(rule).unwrap();
+    let span = start..start + rule.len();
+    let plain = spec
+        .resolve_edits(&format!(
+            "[[mutation.edit]]\nfind = \"{rule}\"\nreplace = \"{edited_rule}\"\n"
+        ))
+        .unwrap();
+    let anchors = ["", "rule = \"add\"\n", "line = 21\n"];
+    for anchor in anchors {
+        let resolved = spec
+            .resolve_edits(&format!(
+                "[[mutation.edit]]\n{anchor}find = \"  {rule}\"\nreplace = \"  {edited_rule}\"\n"
+            ))
+            .unwrap_or_else(|invalid| panic!("{anchor:?}: {invalid}"));
+        let [edit] = resolved.edits.as_slice() else {
+            panic!("one edit: {:?}", resolved.edits)
+        };
+        assert_eq!(edit.range, span, "{anchor:?}");
+        assert_eq!(edit.replacement.as_deref(), Some(edited_rule), "{anchor:?}");
+        let edited = &resolved.edited_views["calc.k"];
+        assert_eq!(edited[..span.start], view[..span.start], "{anchor:?}");
+        assert_eq!(
+            &edited[edit.edited_range.clone()],
+            edited_rule,
+            "{anchor:?}"
+        );
+        assert_eq!(
+            edited[edit.edited_range.end..],
+            view[span.end..],
+            "{anchor:?}"
+        );
+        // The same edit as the one written without the indentation.
+        assert_eq!(resolved.edits, plain.edits, "{anchor:?}");
+        assert_eq!(resolved.rules, plain.rules, "{anchor:?}");
+    }
+    // A replace that changes the layout before `rule` edits text outside the rule.
+    for anchor in anchors {
+        for replace in [
+            format!("    {edited_rule}"),
+            format!("\\t {edited_rule}"),
+            format!(" {edited_rule}"),
+            edited_rule.to_owned(),
+            format!("  \\n  {edited_rule}"),
+        ] {
+            let invalid = expect_invalid(
+                spec.resolve_edits(&format!(
+                    "[[mutation.edit]]\n{anchor}find = \"  {rule}\"\nreplace = \"{replace}\"\n"
+                )),
+                Some(0),
+                EditOutsideRule,
+            );
+            assert!(invalid.detail.contains("layout"), "{invalid}");
+        }
+    }
+    // Text other than layout before `rule`, an occurrence over two rules, and layout past the
+    // rule's end are outside the rule as before.
+    for (anchor, find, replace) in [
+        ("", "I2\\n  rule [mul]: I1:Int", "I2\\n  rule [mul]: I2:Int"),
+        (
+            "rule = \"mul\"\n",
+            "I2\\n  rule [mul]: I1:Int",
+            "I2\\n  rule [mul]: I2:Int",
+        ),
+        (
+            "",
+            "+Int I2\\n  rule [mul]: I1:Int",
+            "-Int I2\\n  rule [mul]: I1:Int",
+        ),
+        (
+            "rule = \"add\"\n",
+            "+Int I2\\n  rule [mul]: I1:Int",
+            "-Int I2\\n  rule [mul]: I1:Int",
+        ),
+        ("", "+Int I2\\n", "-Int I2\\n"),
+        ("rule = \"add\"\n", "+Int I2\\n", "-Int I2\\n"),
+    ] {
+        let invalid = expect_invalid(
+            spec.resolve_edits(&format!(
+                "[[mutation.edit]]\n{anchor}find = \"{find}\"\nreplace = \"{replace}\"\n"
+            )),
+            Some(0),
+            EditOutsideRule,
+        );
+        assert!(!invalid.detail.contains("layout"), "{invalid}");
+    }
+    // The same with a find that begins with layout: layout after the rule, a second rule, and
+    // layout before the end of the previous rule are not the layout before `rule`.
+    for anchor in ["", "rule = \"add\"\n", "rule = \"mul\"\n"] {
+        for (find, replace) in [
+            (format!("  {rule}\\n"), format!("  {edited_rule}\\n")),
+            (
+                format!("  {rule}\\n  rule [mul]: I1:Int"),
+                format!("  {edited_rule}\\n  rule [mul]: I1:Int"),
+            ),
+            (
+                " I2\\n  rule [mul]: I1:Int".to_owned(),
+                " I2\\n  rule [mul]: I2:Int".to_owned(),
+            ),
+        ] {
+            let invalid = expect_invalid(
+                spec.resolve_edits(&format!(
+                    "[[mutation.edit]]\n{anchor}find = \"{find}\"\nreplace = \"{replace}\"\n"
+                )),
+                Some(0),
+                EditOutsideRule,
+            );
+            assert!(!invalid.detail.contains("layout"), "{invalid}");
+        }
+    }
+}
+
 #[test]
 fn an_edit_that_writes_the_text_it_finds_changes_nothing() {
     let spec = Spec::fixture("calc");

@@ -12709,16 +12709,18 @@ pub(crate) fn equation_instances<'r>(
 
 /// Where an instance's constructor counts (`matching::instance_one_value_owing`) are asked.
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum CountsAsked {
+pub(crate) enum CountsAsked {
     /// Where the instance is classified, before anything is decided of it.
     Matched,
     /// Where its outcome rests on them, once its `requires` is decided
-    /// ([`apply_equation_instance`]): the function scan's.
+    /// ([`apply_equation_instance`]): the function scan's. Also where the instance rests on
+    /// none of them: a selector's domain row at an input on its K-sequence spine
+    /// (`definedness::spine_counts`).
     Used,
 }
 
 /// [`equation_instances`], asking the instances' constructor counts as `counts` says.
-fn equation_instances_counting<'r>(
+pub(crate) fn equation_instances_counting<'r>(
     definition: &BackendDefinition,
     rule: &'r RewriteRule,
     term: &Term,

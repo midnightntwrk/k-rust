@@ -1735,9 +1735,11 @@ labels = ["KORE-NATIVE.t711-injection-inclusion"]
 # kept in the closed relation as every written pair, so the triangle at C < Y < SortKItem{} relates a
 # cell's injection into KItem to the collection inj{C, Y}(c)'s, and the run goes on. Alternative apart:
 # t260-apart-taken (c2051-kdt260apart-cell-meets-collection, nomodel(kk:t399-inj-coherence-convention)
-# taken against {ok()}).
+# taken against {ok()}). KDC2051: the reading's value inj{C, Y}(c) = the collection of the one instance c
+# (rule t260-one-cell-collection-value, t260OneCell) lets the whole-text no-junk restriction keep the
+# cell's own pair below its collection (njCellPair, rule kdc2051-cell-below-kept; c2051 at the count).
 [[default]]
 entry = "kk:t260-cell-collection-subsort"
 parameter = "cell-below-its-collection"
 reading = "kk:t260-cell-collection-subsort#one-cell-collection"
-labels = ["KORE-NATIVE.t260-cell-below-its-collection"]
+labels = ["KORE-NATIVE.t260-cell-below-its-collection", "KORE-NATIVE.t260-one-cell-collection-value"]
