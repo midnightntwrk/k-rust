@@ -1484,6 +1484,19 @@ cites = "kk:t34-collection-values"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
 
+# KEQREAD2 (k-rust-a8's ruling of 2026-12-05, Q2): c4687's end is its text's meaning, c(true) (the
+# sentence eqk([a], [e]) = true keeps the models where a and e are one element); kore.k reads the
+# ground sentence (KEQREAD) but keqArgs leaves its verdict to the unstated meet of a and e, so it is
+# kept, read but undecided, and the value end is the whole-text ticket KK-WHOLETEXT-HOOK-KEPT (before
+# KEQREAD2, KK-WHOLETEXT-HOOK-UNREAD).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4687-keqread2-wholetext-keq-ground-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-HOOK-KEPT\\\"\",\"String\"))" } }] }
+cites = "kk:t32-keq-ite"
+ticket = "KK-WHOLETEXT-HOOK-KEPT"
+reason = "KK-WHOLETEXT-HOOK-KEPT: eqk's ground sentence is read by keqKeep (keqHookSym, keqGround) and kept, since keqArgs leaves whether a and e are one element to the missing fact; the end c(true) stands, reached once a model check decides that the sentence keeps the models where a and e meet"
+
 # NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
 # equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
 # over-count ticket. The end nomodel {t34, t836} is the text's meaning.

@@ -6632,10 +6632,12 @@ module KORE-NATIVE
   //     it, section 6) that the readers of section 9 keep: a hook's values are the hook's
   //     (kk:t405-hook-attribute (A)), so the sentence is true or false of them (kk:t340-hook-eq-values,
   //     kk:t193-hook-eq-user), its one effect a no model where false; read by a reader of the hook
-  //     (hbHookSym, ccConcat, hlConcat) and not shown true at every valuation: KK-WHOLETEXT-HOOK-KEPT;
-  //     at a hook no reader reads (INT's partial hooks among them, the quotient's sentence of the
-  //     ruling's example): KK-WHOLETEXT-HOOK-UNREAD. A hook stating no value where a sentence states
-  //     one also leaves no model (k-rust-a8's ruling on c3950, kk:t31-int-division), so a partial
+  //     (hbHookSym, ccConcat, hlConcat; or, sentence by sentence, KEQREAD's: a ground sentence of a
+  //     KEQUAL hook, keqReadIn by keqKeep's own gate, KEQREAD2) and not shown true at every
+  //     valuation: KK-WHOLETEXT-HOOK-KEPT; at a hook no reader reads (INT's partial hooks among
+  //     them, the quotient's sentence of the ruling's example), or a KEQUAL hook's sentence KEQREAD
+  //     does not read (a variable, an argument no ground ctorTerms term): KK-WHOLETEXT-HOOK-UNREAD.
+  //     A hook stating no value where a sentence states one also leaves no model (k-rust-a8's ruling on c3950, kk:t31-int-division), so a partial
   //     hook's sentence is of this kind too.
   //   - a sentence no reader takes (unreadSens; not a read constructor equation, which the gate alone
   //     counts as unread) that applies a hooked symbol and is no no-junk sentence: it states something
@@ -6716,6 +6718,7 @@ module KORE-NATIVE
     requires wtValueEnd(A) andBool wtTicket(Ts) =/=String ""
   syntax Set ::= wtOpenOf(Ctx)                              [function, total, symbol(wtOpenOf)]
                | wtHookIn(Map, Map, Map, List)              [function, total, symbol(wtHookIn)]   // attributes, symbols, f |-> its list, the keys
+               | wtHookKey(Map, Map, KoreSymbolId, List, Bool) [function, total, symbol(wtHookKey)]   // attributes, symbols, the key, its list, keqHookSym at it
                | wtHookAt(Bool, Bool)                       [function, total, symbol(wtHookAt)]   // a sentence kept at a hooked key, a reader of the hook
                | wtSensIn(Facts, List, List)                [function, total, symbol(wtSensIn)]   // the facts, the gate's whole List, those to visit
                | wtSen(Bool, Facts, List, KorePattern, KorePattern, List) [function, total, symbol(wtSen)]   // no-junk, .., flattened, as written, its attributes
@@ -6740,12 +6743,19 @@ module KORE-NATIVE
   rule wtOpenOf(Cx) => wtHookIn(cxAt(Cx), cxSy(Cx), wtEqs(Cx), keysAmong(symIds(cxAt(Cx)), wtEqs(Cx)))
                   |Set wtHookIn(cxAt(Cx), cxSy(Cx), wtEqls(Cx), keysAmong(symIds(cxAt(Cx)), wtEqls(Cx)))
                   |Set wtSensIn(cxFa(Cx), cxSens(Cx), cxSens(Cx))
-  // the kept lists: a sentence (no marker) at a key that carries a hook
+  // the kept lists: a sentence (no marker) at a key that carries a hook. A KEQUAL hook's reader reads
+  // sentence by sentence (keqKeep, section 9): its list is split by keqReadIn, with the gate keqKeep
+  // reads the key by (keqHookSym) and the test keqEqn reads each sentence by (keqGround), into the
+  // sentences it read and left undecided (KK-WHOLETEXT-HOOK-KEPT) and the rest (KEQREAD2, k-rust-a8's
+  // ruling of 2026-12-05: a construct is named by what it is, read but undecided or unread). At any
+  // other key the gate is false and keqReadIn gives the whole list to the reader test, as before.
   rule wtHookIn(_, _, _, .List) => .Set
-  rule wtHookIn(At, Sy, M, ListItem(F:KoreSymbolId) Ks)
-    => wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(eqsAt(M, F)),
-                hbHookSym(Sy, At, F) orBool ccConcat(Sy, At, F) orBool hlConcat(Sy, At, F)) |Set wtHookIn(At, Sy, M, Ks)
+  rule wtHookIn(At, Sy, M, ListItem(F:KoreSymbolId) Ks) => wtHookKey(At, Sy, F, eqsAt(M, F), keqHookSym(Sy, At, F)) |Set wtHookIn(At, Sy, M, Ks)
   rule wtHookIn(At, Sy, M, ListItem(_) Ks) => wtHookIn(At, Sy, M, Ks) [owise]
+  rule wtHookKey(At, Sy, F, L, G)
+    => wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(keqReadIn(G, Sy, At, L, false)),
+                hbHookSym(Sy, At, F) orBool ccConcat(Sy, At, F) orBool hlConcat(Sy, At, F))
+       |Set wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(keqReadIn(G, Sy, At, L, true)), true)
   rule [a8-wholetext-hook-kept]: wtHookAt(true, true) => SetItem(ticketWtHookKept())
   rule [a8-wholetext-hook-unread]: wtHookAt(true, false) => SetItem(ticketWtHookUnread())
   rule wtHookAt(false, _) => .Set
@@ -16224,7 +16234,9 @@ module KORE-NATIVE
   // (kk:t405-hook-attribute A): true or false of that value, its one possible effect a no model where
   // false (kk:t340-hook-eq-values), as a BOOL hook's own sentence is (hbKeep, above). Before KEQREAD no
   // reader took one: a symbol's kept sentence made its applications answer KK-WAVE0-S2-HOOK-EQ and the
-  // whole text KK-WHOLETEXT-HOOK-UNREAD.
+  // whole text KK-WHOLETEXT-HOOK-UNREAD. Since KEQREAD2 a sentence this reader reads and keeps makes the
+  // whole text KK-WHOLETEXT-HOOK-KEPT (keqReadIn, below, read by wtHookIn, section 5), and one it does
+  // not read still KK-WHOLETEXT-HOOK-UNREAD.
   // The hook's value at two arguments A and B that each denote one element is true where they denote
   // the same element and false where they denote different ones, and =/=K's is its negation
   // (kk:t32-keq-ite). Which elements two ground terms of K denote is read only from the text's facts,
@@ -16247,7 +16259,9 @@ module KORE-NATIVE
   //     dropped from F's list (kk:t193-hook-eq-user (3)); where every one is, hookApp gives F's value;
   //   - false (hbFails): F's list gains hookEqFalse beside the sentences kept (hbSet), and the text has
   //     no model, nomodel(kk:t340-hook-eq-values) before the start is read (hbFalseText);
-  //   - otherwise (a variable, a non-ground argument, a verdict keqArgs leaves open): kept, as before.
+  //   - otherwise (a variable, a non-ground argument, a verdict keqArgs leaves open): kept, as before;
+  //     the whole text then names it by whether it was read (keqReadIn: KK-WHOLETEXT-HOOK-KEPT where
+  //     ground, so a verdict keqArgs left open; KK-WHOLETEXT-HOOK-UNREAD otherwise).
   // The judgement needs the facts, which are built from the equation axioms hbKeep keeps (ctxWith's
   // fnBoundOf), so this reader runs after them, over the lists the context holds (ctxSens), with the
   // facts the run reads. Dropping a KEQUAL sentence there changes no fact: fnBoundOf reads only symbols
@@ -16276,13 +16290,26 @@ module KORE-NATIVE
   rule keqSiftBy(hbHolds, _, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K, B)
   rule keqSiftBy(hbFails, _, Fa, Ex, At, Sy, L, K, _) => keqSiftOf(Fa, Ex, At, Sy, L, K, true)
   rule keqSiftBy(_, Q:EqAx, Fa, Ex, At, Sy, L, K, B) => keqSiftOf(Fa, Ex, At, Sy, L, K ListItem(Q), B) [owise]
-  rule keqEqn(Fa, At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
-    => keqEqnBy(hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List) ==K .List andBool ctorTerms(Sy, At, Ts, false), Fa, At, Sy, Rk, F, Ts, P, Q)
+  rule keqEqn(Fa, At, Sy, Rk, eqn(I:Int, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As:List))
+    => keqEqnBy(keqGround(Sy, At, eqn(I, F, Ts, P, Q, As)), Fa, At, Sy, Rk, F, Ts, P, Q)
   rule keqEqn(_, _, _, _, _) => hbOpen [owise]
   rule keqEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
   rule [keqread-ground-value]: keqEqnBy(true, Fa, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => hbRanked(hbAtBy(hbPred(At, Sy, .Map, P), keqVal(hookOf(At, F), keqArgs(Fa, Ts)), hbTerm(At, Sy, .Map, Q)), At, Sy, .Map, Rk)
   rule keqVal(H, hargs(ListItem(hEqK(B:Bool)))) => hookValue(H, ListItem(hEqK(B)))
   rule keqVal(_, _) => hNone [owise]
+  // A sentence keqEqn reads: ground, no variable anywhere and each argument a term ctorTerms reads with
+  // none. keqReadIn(G, Sy, At, L, R) is the items of F's list L that this reader read (R true: G, F's
+  // keqHookSym, the gate keqKeepKeys reads F by, and the item keqGround) or the rest (R false), in L's
+  // order; after keqKeep what it read and kept is what it left undecided (wtHookIn, section 5, KEQREAD2).
+  // Both tests are the reader's own, so the whole-text name and the reader cannot part.
+  syntax Bool ::= keqGround(Map, Map, KItem) [function, total, symbol(keqGround)]   // symbols, attributes, an item of F's list
+  rule keqGround(Sy, At, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List) ==K .List andBool ctorTerms(Sy, At, Ts, false)
+  rule keqGround(_, _, _) => false [owise]
+  syntax List ::= keqReadIn(Bool, Map, Map, List, Bool) [function, total, symbol(keqReadIn)]   // keqHookSym at F, symbols, attributes, F's list, the read ones (true) or the rest
+  rule keqReadIn(_, _, _, .List, _) => .List
+  rule keqReadIn(G, Sy, At, ListItem(X) L, R)
+    => (#if (G andBool keqGround(Sy, At, X)) ==Bool R #then ListItem(X) #else .List #fi) keqReadIn(G, Sy, At, L, R)
 
   // ---------------------------------------------------------------- the library's own lemmas over its hooks (HOOKKEPT)
   //
