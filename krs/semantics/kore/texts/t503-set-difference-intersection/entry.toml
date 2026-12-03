@@ -1,7 +1,7 @@
 id = "t503-set-difference-intersection"
 kind = "text"
 family = "collections"
-subject = "-Set (SET.difference, the relative complement) and intersectSet (SET.intersection), both total: what K's text states of their values, here at two sets that share an item, at the empty set and at a set and itself."
+subject = "-Set (SET.difference, the relative complement), intersectSet (SET.intersection) and |Set (SET.union), all total: what K's text states of their values, here at two sets that share an item, at the empty set and at a set and itself."
 rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite"]
 
 [text]
@@ -11,22 +11,25 @@ kompile = "not-run"
 [ruling]
 status = "settled"
 form = "hook-value"
-hook = ["SET.difference", "SET.intersection"]
-statement = "S1 -Set S2 is the set of the items of S1 that are not items of S2, and intersectSet(S1, S2) the set of the items of both: (SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3)) = SetItem(1) and intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3)) = SetItem(2). S -Set .Set = S, .Set -Set S = .Set, S -Set S = .Set, intersectSet(S, .Set) = .Set and intersectSet(S, S) = S for every set S. Each has a value at every two sets."
+hook = ["SET.difference", "SET.intersection", "SET.union"]
+statement = "S1 -Set S2 is the set of the items of S1 that are not items of S2, intersectSet(S1, S2) the set of the items of both, and S1 |Set S2 the set of the items of either, each once: (SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3)) = SetItem(1), intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3)) = SetItem(2) and (SetItem(1) SetItem(2)) |Set (SetItem(2) SetItem(3)) = the set of 1, 2 and 3. S -Set .Set = S, .Set -Set S = .Set, S -Set S = .Set, intersectSet(S, .Set) = .Set, intersectSet(S, S) = S, S |Set .Set = S and S |Set S = S for every set S. Each has a value at every two sets, sets with an item in common included."
 points = [
   { at = "(SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3))", value = "SetItem(1)" },
   { at = "S -Set .Set, .Set -Set S, S -Set S, for any set S", value = "S, .Set, .Set" },
   { at = "intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3))", value = "SetItem(2)" },
   { at = "intersectSet(SetItem(1), SetItem(2))", value = ".Set" },
   { at = "intersectSet(S, .Set), intersectSet(S, S), for any set S", value = ".Set, S" },
+  { at = "(SetItem(1) SetItem(2)) |Set (SetItem(2) SetItem(3))", value = "the set of 1, 2 and 3" },
+  { at = "S |Set .Set, S |Set S, for any set S", value = "S, S" },
 ]
 reason = '''
 A bare line number is a line of domains.md.
-(1) What the module says of the symbols. The section Set intersection: "You can compute the intersection of two sets ... The intersection consists of all the elements present in both sets." (752-756); the section Set complement: "You can compute the relative complement of two sets ... This is the set of elements in the first set that are not present in the second set." (762-766). The declarations carry the hooks SET.intersection and SET.difference and are function and total (759, 769): exactly one value at every two sets (user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clauses speak of time. A set is a finite set of items (kk:t34-collection-values (2); 705), and the same item is the same element, however written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
+(1) What the module says of the symbols. The section Set intersection: "You can compute the intersection of two sets ... The intersection consists of all the elements present in both sets." (752-756); the section Set complement: "You can compute the relative complement of two sets ... This is the set of elements in the first set that are not present in the second set." (762-766). The section Set union: "You can compute the union of two sets ... The union consists of all the elements present in either set." (740-745). The declarations carry the hooks SET.intersection, SET.difference and SET.union and are function and total (759, 769, 748): exactly one value at every two sets (user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clauses speak of time. A set is a finite set of items (kk:t34-collection-values (2); 705), and the same item is the same element, however written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
 (2) -Set. The sentence names the value and the order of the operands: the set of the items of the first set not present in the second. (SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3)) = SetItem(1); an item of the second set that the first does not hold, 3, takes nothing away. S -Set .Set = S, .Set having no item (726); .Set -Set S = .Set; S -Set S = .Set.
 (3) intersectSet. "all the elements present in both sets", and being a set, each once: intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3)) = SetItem(2), intersectSet(SetItem(1), SetItem(2)) = .Set, intersectSet(S, .Set) = .Set and intersectSet(S, S) = S. The declaration's comm says again that the order of the operands does not count, as the sentence's "both" does.
-(4) The other sentences of the text that use the symbols agree with (2) and (3) and are not their ground. The rule of |Set, S1 |Set S2 => S1 (S2 -Set S1) [concrete] (749): S2 -Set S1 holds no item of S1, so the concatenation is of two sets with no item in common and holds every item of either, the union 744-745 states. The lemmas of SET-KORE-SYMBOLIC (811-891), described as "simplifications that ... can apply to simplify expressions of sort `Set`" (813-814): those of -Set (835-844) and of intersectSet (864-873) each equate two terms that (2) and (3) give one value, for instance (S SetItem(X)) -Set S => SetItem(X) and intersectSet(S1 SetItem(X), S2 SetItem(X)) => intersectSet(S1, S2) SetItem(X), each where X is no item of S, of S1 and of S2.
-(5) Coverage. Read: domains.md 686-896 (SET whole, SET-KORE-SYMBOLIC, SET-SYMBOLIC). Among the builtin files, docs/ and the tutorial only domains.md names intersectSet or -Set (located by file name only). This entry states the operations at K's text and has no [ruling.kore].'''
+(3u) |Set. "all the elements present in either set", and being a set, each once: (SetItem(1) SetItem(2)) |Set (SetItem(2) SetItem(3)) is the set of 1, 2 and 3, the item 2 of both sets held once; S |Set .Set = S, .Set having no item; S |Set S = S. Unlike the concatenation, which has no value at two sets with an item in common (kk:t35-set-concat-overlap), |Set has one there: the declaration is total, and domains.md:705-709 names |Set as the operation for adding an element that may already be present. The declaration's comm says again that the order of the operands does not count, as the sentence's "either" does. No point is left open: the sentence names the value at every two sets.
+(4) The other sentences of the text that use the symbols agree with (2), (3) and (3u) and are not their ground. The rule of |Set, S1 |Set S2 => S1 (S2 -Set S1) [concrete] (749): S2 -Set S1 holds no item of S1 ((2)), so the concatenation is of two sets with no item in common, which has a value and holds every item of either (kk:t35-set-concat-overlap [ruling]), the union (3u) states; so the two sides of 749 denote one set at every S1 and S2. The lemmas of |Set in SET-KORE-SYMBOLIC (853-858, 886-889) agree with (3u) too: S |Set .Set => S, S |Set S => S, (S SetItem(X)) |Set SetItem(X) => S SetItem(X) where X is no item of S, and X in (SetItem(X) S) |Set _ => true and its mirror. The lemmas of SET-KORE-SYMBOLIC (811-891), described as "simplifications that ... can apply to simplify expressions of sort `Set`" (813-814): those of -Set (835-844) and of intersectSet (864-873) each equate two terms that (2) and (3) give one value, for instance (S SetItem(X)) -Set S => SetItem(X) and intersectSet(S1 SetItem(X), S2 SetItem(X)) => intersectSet(S1, S2) SetItem(X), each where X is no item of S, of S1 and of S2.
+(5) Coverage. Read: domains.md 686-896 (SET whole, SET-KORE-SYMBOLIC, SET-SYMBOLIC). Among the builtin files, docs/ and the tutorial only domains.md names intersectSet or -Set (located by file name only). |Set and SET.union were added on 2026-12-03 (k-rust-a8, from KRS's HOOKKEPT: lemma 749 had rested on 744-745 with no entry stating SET.union's value); in domains.md they occur at 709, 748-749, 853-858 and 886-889. This entry states the operations at K's text and has no [ruling.kore].'''
 
 [[ruling.basis]]
 source = "domains"
@@ -47,6 +50,11 @@ quote = "### Set complement You can compute the relative complement of two sets 
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:769 (K 7.1.337)"
 quote = '''syntax Set ::= Set "-Set" Set           [function, total, hook(SET.difference), symbol(Set:difference)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:740-745 (K 7.1.337)"
+quote = "### Set union You can compute the union of two sets in O(N*log(M)) time (Where N is the size of the smaller set). Note that the base of the logarithm is a relatively high number and thus the time is effectively linear. The union consists of all the elements present in either set."
 
 [[ruling.basis]]
 source = "domains"

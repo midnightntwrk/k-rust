@@ -287,8 +287,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its command, inputs, identity and views."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "views"]
+meaning = "An implementation subject: its command, inputs, identity and views, and where its answer is a sequence of backend calls, the identity of what shapes each call."
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "views", "calls"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]
@@ -327,6 +327,25 @@ name = "x"
 command = ["x"]
 given = "inputs"
 [implementation.identity]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "implementation[].calls"
+meaning = "The identity of what shapes each backend call of a staged implementation besides the bytes it sends and its session's (the run-side code, the reference toolchain's pin): every call record's key holds its digest."
+keys = ["identity"]
+refused_at = "implementation[0].calls.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[implementation]]
+name = "x"
+command = ["x"]
+given = "inputs"
+views = [{ name = "accepts", kind = "accepts", required = true }]
+[implementation.calls]
 zz_unknown = 1
 '''
 

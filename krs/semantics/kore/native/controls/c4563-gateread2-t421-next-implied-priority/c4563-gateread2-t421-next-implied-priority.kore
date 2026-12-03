@@ -1,0 +1,19 @@
+[]
+module C4563-GATEREAD2-T421-NEXT-IMPLIED-PRIORITY
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // a, b and c each denote exactly one element, and no two of them share one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // every element of a has a successor in b
+  axiom{} \implies{SortS{}} (Lbla{}(), \next{SortS{}} (Lblb{}())) []
+  // a => b at the number 50 (no mark), and a => c at 60, which is tried only where no rule of 50 applies
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) [priority{}("60")]
+endmodule []
