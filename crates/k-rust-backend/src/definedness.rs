@@ -4579,22 +4579,33 @@ pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option
         .or_else(|| crate::observation::lists::open_region(definition, term))
 }
 
-/// Whether the ceil equations at `term`'s head are k-rust's own ceil equations of `^Int` or
-/// `^%Int` alone (`builtin::builtin_power_ceil_equation`), at least one: whether the head's
-/// definedness is a reading of an open point. Only the rules are inspected, none is applied.
+/// Whether the ceil equations at `term`'s head that a site may apply are k-rust's own ceil
+/// equations of `^Int` or `^%Int` alone (`builtin::builtin_power_ceil_equation`), at least one:
+/// whether the head's definedness is a reading of an open point. A definition's ceil claim the
+/// gate withholds ([`ceil_claim_gate`]) is no sentence of the theory (kk:t217-simp-ens), and
+/// every site reads the rows and axioms as it would without it, so it is not counted: beside it
+/// the definedness is still the point's, and what every reading gives (the power at a
+/// nonnegative exponent) still holds. Only the rules are inspected, none is applied.
 fn only_builtin_power_ceil_equations(definition: &BackendDefinition, term: &Term) -> bool {
-    let mut rules = definition
+    let mut builtin = false;
+    for rule in definition
         .ceil_theory()
         .get(&term_index(term))
         .into_iter()
         .flat_map(|groups| groups.values().flatten())
-        .peekable();
-    rules.peek().is_some()
-        && rules.all(|rule| crate::builtin::builtin_power_ceil_equation(rule).is_some())
+    {
+        if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
+            builtin = true;
+        } else if !ceil_claim_gate(definition, rule).withheld() {
+            return false;
+        }
+    }
+    builtin
 }
 
 /// The open region of `^Int` (`^%Int`) at an exponent `E` that may be negative, where the
-/// head's ceil equations are k-rust's own alone (AM-12): what every reading of
+/// head's ceil equations are k-rust's own alone (AM-12), a withheld claim of the definition's
+/// not counted ([`only_builtin_power_ceil_equations`]): what every reading of
 /// int-pow-negative (int-powmod-negative) gives is that the power is defined at `E >= 0` (and
 /// `C` not 0 for `^%Int`), and the open region is `E < 0` (with `C` not 0), where the policy
 /// picks `integer-power` at `|B| = 1`, a value, and `no-value` elsewhere

@@ -16381,15 +16381,19 @@ fn kprove_proves_nothing_from_a_power_where_no_integer_is_its_value() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A ceil equation of `^Int` the definition writes itself is an axiom of that definition, no
-/// reading of an open point: a strict proof reads it. With `#Ceil(X ^Int Y) => X ==Int 7`,
-/// `go(Y) => done(7 ^Int Y)` is defined for every `Y`, so `power` is proven under
-/// `--strict-readings`. Without that equation only k-rust's own (AM-12, `domains.md`:3082),
-/// whose condition at a negative `Y` is the policy's reading of int-pow-negative, states it, and
-/// a strict proof does not read it (`power` is not proven).
+/// A ceil claim of `^Int` the definition writes itself (`simplification`) is no sentence of its
+/// theory (kk:t217-simp-ens), and no host-domain row decides it (`^Int` has none), so the gate
+/// withholds it and every site reads the definedness as without it. Beside it, `7 ^Int Y` at
+/// `Y >= 0` is defined in every reading of int-pow-negative, which bears only at a negative
+/// exponent (kk:t202-int-pow-negative), so `go(Y) => done(7 ^Int Y)` restricted to `Y >=Int 0`
+/// is proven under `--strict-readings` with no reading taken, as it is without the claim, whether
+/// the claim is true (`#Top` at `Y >= 0`) or false (`X ==Int 7`, false at `7 ^Int -1`, which has
+/// no integer value). The claim once made the power's region unread, and the strict proof stopped
+/// at `rule-blocks-with-undefined-result`. Unrestricted, the step's undefined part is the point's
+/// region `Y < 0`, and the strict proof stops there (the cause contrast).
 #[test]
-fn kprove_reads_a_definitions_own_ceil_equation_of_a_power_under_strict_readings() {
-    let source = |equation: &str| {
+fn kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly() {
+    let source = |equation: &str, requires: &str| {
         format!(
             r#"
 module POW
@@ -16402,27 +16406,95 @@ module POW
 endmodule
 module POW-SPEC
   imports POW
-  claim [power]: <k> go(Y) => done(7 ^Int Y) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+  claim [power]: <k> go(Y) => done(7 ^Int Y) </k> <generatedCounter> _C => ?_D </generatedCounter> {requires} [all-path]
 endmodule
 "#
         )
     };
+    let nonnegative = "requires Y >=Int 0";
+    for equation in [
+        "rule #Ceil(_:Int ^Int Y:Int) => #Top requires Y >=Int 0 [simplification]",
+        "rule #Ceil(X:Int ^Int _:Int) => {X ==Int 7 #Equals true} [simplification]",
+        "",
+    ] {
+        let (verdicts, output, readings) = claim_verdicts_and_readings(
+            &source(equation, nonnegative),
+            "POW",
+            "POW-SPEC",
+            &["--strict-readings"],
+        );
+        assert_eq!(
+            claim_verdict(&verdicts, "power", &output),
+            "proven",
+            "{equation}: {output}"
+        );
+        assert!(readings.is_empty(), "{equation}: {readings:?}");
+    }
     let (verdicts, output) = claim_verdicts_with(
-        &source("rule #Ceil(X:Int ^Int _:Int) => {X ==Int 7 #Equals true} [simplification]"),
+        &source(
+            "rule #Ceil(_:Int ^Int Y:Int) => #Top requires Y >=Int 0 [simplification]",
+            "",
+        ),
         "POW",
         "POW-SPEC",
         &["--strict-readings"],
     );
+    assert_undecided(&verdicts, "power", &output);
+    assert!(
+        output.contains("open(rule-blocks-with-undefined-result)"),
+        "{output}"
+    );
+}
+
+/// A ceil claim the definition writes of its own function, at a head no hook carries, is read
+/// as the definition's lemma (the gate passes it): `#Ceil(len(_)) => #Top` is true in every
+/// reading, since `len` has an applying equation at every integer and its recursion ends after
+/// `|X|` steps, so no point of kk:t13-fn-no-equation arises. A strict proof of
+/// `go(Y) => done(len(Y))` reads it and is proven with no reading taken. Without it k-rust does
+/// not decide `\ceil(len(Y))` at a symbolic `Y` (that needs induction), so the step's undefined
+/// part is not shown empty and the strict proof stops at `rule-blocks-with-undefined-result`.
+/// (This pin once used a ceil claim of `^Int`, which the gate withholds: see
+/// `kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly`.)
+#[test]
+fn kprove_reads_a_definitions_own_ceil_equation_of_its_recursive_function_under_strict_readings() {
+    let source = |equation: &str| {
+        format!(
+            r#"
+module LEN
+  imports INT
+  imports BOOL
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(Int) | done(Int)
+  syntax Int ::= len(Int) [function]
+  rule len(X) => 0 requires X <=Int 0
+  rule len(X) => 1 +Int len(X -Int 1) requires X >Int 0
+  rule <k> go(Y) => done(len(Y)) </k>
+  {equation}
+endmodule
+module LEN-SPEC
+  imports LEN
+  claim [defined]: <k> go(Y) => done(len(Y)) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+endmodule
+"#
+        )
+    };
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source("rule #Ceil(len(_:Int)) => #Top [simplification]"),
+        "LEN",
+        "LEN-SPEC",
+        &["--strict-readings"],
+    );
     assert_eq!(
-        claim_verdict(&verdicts, "power", &output),
+        claim_verdict(&verdicts, "defined", &output),
         "proven",
         "{output}"
     );
+    assert!(readings.is_empty(), "{readings:?}");
     let (verdicts, output) =
-        claim_verdicts_with(&source(""), "POW", "POW-SPEC", &["--strict-readings"]);
-    assert_ne!(
-        claim_verdict(&verdicts, "power", &output),
-        "proven",
+        claim_verdicts_with(&source(""), "LEN", "LEN-SPEC", &["--strict-readings"]);
+    assert_undecided(&verdicts, "defined", &output);
+    assert!(
+        output.contains("open(rule-blocks-with-undefined-result)"),
         "{output}"
     );
 }
