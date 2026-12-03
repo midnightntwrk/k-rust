@@ -84,12 +84,16 @@
 //!   a condition as a sibling conjunct). Defined is not one element: a `\not` of a literal whose
 //!   term denotes several elements holds as well (the term is not exactly `true`), and the
 //!   negated literal read of it is then a claim about one of them. The complementary literals
-//!   and the atoms true wherever defined above ask the term's one element. Known gap: the integer
-//!   bounds and the linear integer arithmetic read a `\not` comparison as the negated comparison
-//!   of one valuation of its atoms without asking it, so `\not(f(c) ==Int f(c))` (the form
-//!   `a - a` cancels) or `\not(A <Int 5)` beside `\not(A >=Int 5)`, over an `A` holding a
+//!   and the atoms true wherever defined above ask the term's one element, and so do the integer
+//!   bounds, the linear integer arithmetic and the membership literals, which read a `\not`
+//!   literal as the negated literal of one valuation of its terms (its key, every atom its form
+//!   mentions, each membership item): `\not(A <Int 5)` beside `\not(A >=Int 5)` holds of an `A` of two
+//!   elements, 4 and 5, and `\not(f(c) ==Int f(c))` of an `f(c)` of two (the form `a - a`
+//!   cancels). A literal not under `\not` holds of every element of its terms, so it is read as
+//!   it is. The element is asked last ([`refuted_asking_last`]); where a term holds a
 //!   constructor resting on kk:t400-ctor-functional's `one-value` or a hookless literal
-//!   (kk:t440-hookless-token-dv's sentence (b)), is refuted taking neither reading;
+//!   (kk:t440-hookless-token-dv's sentence (b)), a scope withholding the readings reads the
+//!   `\not` literal as nothing;
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
 //!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
 //!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
@@ -617,9 +621,35 @@ fn contradictory_without_cases(
             super::switches::active().misread_literal_classes,
         )
         .is_none()
-        || integer_bounds_empty(definition, conjuncts)
-        || Differences::of(definition, conjuncts).is_none()
-        || memberships_contradictory(definition, memberships, &facts, conjuncts)
+        || refuted_asking_last(&|admit| integer_bounds_empty(definition, conjuncts, admit))
+        || refuted_asking_last(&|admit| Differences::of(definition, conjuncts, admit).is_none())
+        || refuted_asking_last(&|admit| {
+            memberships_contradictory(definition, memberships, &facts, conjuncts, admit)
+        })
+}
+
+/// Which `\not` literals a reader reads: one is read as the negated literal of one valuation of
+/// the terms it names only where `admit` holds of each of them.
+type Admit<'a> = &'a dyn Fn(&Term) -> bool;
+
+/// Whether `refuted` refutes the conjuncts reading a `\not` literal only where each term it reads
+/// as one valuation denotes at most one element (module documentation, "literals under `\not`").
+/// The element is asked last ([`Term::at_most_one_element_read`]), as for the complementary
+/// literals: only where the refutation reading every `\not` literal is made, and only where the
+/// one reading no term that rests on a reading does not suffice, so a refutation not made, or
+/// made without them, rests on no reading. Fewer literals read never refute more, so the first
+/// two passes only decide earlier what the last would.
+fn refuted_asking_last(refuted: &dyn Fn(Admit<'_>) -> bool) -> bool {
+    refuted(&|_| true)
+        && (refuted(&one_element_asking_nothing) || refuted(&Term::at_most_one_element_read))
+}
+
+/// Whether `term` denotes at most one element with no reading taken: it holds neither a hookless
+/// literal nor a constructor whose one value rests on kk:t400-ctor-functional's `one-value`, the
+/// two places [`Term::at_most_one_element_read`] asks a reading; elsewhere that answers yes
+/// asking nothing.
+fn one_element_asking_nothing(term: &Term) -> bool {
+    !term.holds_hookless_literal() && term.constructor_resting_on_one_value().is_none()
 }
 
 /// Whether the conditions of a pair as written, each instantiated by the pair's unifier and with
@@ -953,6 +983,7 @@ fn memberships_contradictory(
     memberships: &Memberships,
     facts: &Definedness,
     conjuncts: &[Predicate],
+    admit: Admit<'_>,
 ) -> bool {
     if memberships.is_empty() {
         return false;
@@ -982,6 +1013,16 @@ fn memberships_contradictory(
     for (term, under_not, literals) in read {
         if under_not && !unguarded && !membership_defined(memberships, facts, &defined_items, &term)
         {
+            continue;
+        }
+        // A literal under `\not` states only that its term is not exactly the value it is
+        // compared with: over an item of several elements, some in the sort and some outside,
+        // the membership is `true` and `false` both, so two such literals need not hold of one
+        // element. It is read as the items' memberships where each item is one element. The
+        // item is what the read takes as one valuation: the predicate's equations give
+        // `p(kseq(inj(V), dotk))` one value at each element `V`, whatever the elements the
+        // `kseq` wrapper denotes.
+        if under_not && !literals.iter().all(|(item, _, _)| admit(item)) {
             continue;
         }
         for (item, sort, member) in literals {
@@ -1657,14 +1698,24 @@ fn integer_constraint(
 /// Whether the conjuncts that compare one integer key with integer literals leave that key no
 /// integer value (module documentation, "integer bounds"). A key's constraints are used only
 /// when some conjunct shows it defined or it is `ceil_free`: otherwise a `\not` constraint also
-/// holds where the key is undefined, which no interval describes.
-fn integer_bounds_empty(definition: &BackendDefinition, conjuncts: &[Predicate]) -> bool {
+/// holds where the key is undefined, which no interval describes. A `\not` constraint is read
+/// only where `admit` holds of its key ([`refuted_asking_last`]): over a key of several elements,
+/// `\not(A <Int 5)` states only that some element is not below 5, and beside `\not(A >=Int 5)`
+/// both hold of a key holding 4 and 5. A constraint not under `\not` holds of every element.
+fn integer_bounds_empty(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+    admit: Admit<'_>,
+) -> bool {
     let mut constraints = FxHashMap::<Term, (bool, Vec<(Relation, BigInt)>)>::default();
     for conjunct in conjuncts {
         let Some((key, relation, value, shows_defined)) = integer_constraint(definition, conjunct)
         else {
             continue;
         };
+        if matches!(conjunct, Predicate::Not(_)) && !admit(&key) {
+            continue;
+        }
         let entry = constraints.entry(key).or_default();
         entry.0 |= shows_defined;
         entry.1.push((relation, value));
@@ -1874,11 +1925,23 @@ impl Differences {
 
     /// The closure of the conjuncts' difference constraints, with the range facts of their atoms;
     /// `None` when they leave no integer valuation: a constant form false, a negative cycle, or a
-    /// disequality the closure forces to fail.
-    fn of(definition: &BackendDefinition, conjuncts: &[Predicate]) -> Option<Self> {
+    /// disequality the closure forces to fail. A `\not` constraint is read only where `admit`
+    /// holds of every atom its form mentions, cancelled ones included ([`refuted_asking_last`]):
+    /// over an atom of several elements `\not(f(c) ==Int f(c))` holds (`f(c) ==Int f(c)` is
+    /// `true` and `false` both), though `f(c) - f(c)` cancels to 0.
+    fn of(
+        definition: &BackendDefinition,
+        conjuncts: &[Predicate],
+        admit: Admit<'_>,
+    ) -> Option<Self> {
         let constraints = conjuncts
             .iter()
-            .filter_map(|conjunct| linear_constraint(definition, conjunct))
+            .filter_map(|conjunct| {
+                let constraint = linear_constraint(definition, conjunct)?;
+                let read = !matches!(conjunct, Predicate::Not(_))
+                    || constraint.0.mentioned.iter().all(|atom| admit(atom));
+                read.then_some(constraint)
+            })
             .collect::<Vec<_>>();
         // An atom is defined on every instance where the conjunction holds when a conjunct that
         // shows its atoms defined mentions it, or it is `ceil_free`.
@@ -2138,20 +2201,33 @@ impl Differences {
 }
 
 /// [`equalities`] of the conjuncts and of the equalities between variables their difference
-/// constraints force (`X <=Int Y` beside `Y <=Int X`).
+/// constraints force (`X <=Int Y` beside `Y <=Int X`). The `\not` constraints are read as in
+/// [`refuted_asking_last`], the element asked last: only where reading them all forces more
+/// equalities than reading those over terms that rest on no reading.
 pub(super) fn equalities_with_bounds(
     definition: &BackendDefinition,
     conjuncts: &[Predicate],
 ) -> Substitution {
-    let mut all = conjuncts.to_vec();
-    if let Some(differences) = Differences::of(definition, conjuncts) {
-        all.extend(
-            differences
-                .forced_equal()
-                .into_iter()
-                .map(|(left, right)| Predicate::Equals(left, right)),
-        );
+    let forced = |admit: Admit<'_>| {
+        Differences::of(definition, conjuncts, admit)
+            .map(|differences| differences.forced_equal())
+            .unwrap_or_default()
+    };
+    let mut pairs = forced(&|_| true);
+    if !pairs.is_empty() {
+        let plain = forced(&one_element_asking_nothing);
+        pairs = if plain == pairs {
+            plain
+        } else {
+            forced(&Term::at_most_one_element_read)
+        };
     }
+    let mut all = conjuncts.to_vec();
+    all.extend(
+        pairs
+            .into_iter()
+            .map(|(left, right)| Predicate::Equals(left, right)),
+    );
     equalities(&all)
 }
 
