@@ -3130,11 +3130,17 @@ impl<'a> Matcher<'a> {
             // a tentative decomposition a refutation refutes nothing
             // ([`Matcher::tentative_arguments`]), so no answer rests on the separation and the
             // reading is not consulted.
+            //
+            // Two injections into one sort from sources with no common lower sort are apart by
+            // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
+            // element is in both, whatever their operands, so the refutation rests on no reading
+            // of the family's and asks none ([`Self::injections_apart_by_sorts`]).
             if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
                 return if !self.tentative_arguments
-                    && crate::open_point::separates_overload_family(meet_closed)
+                    && (self.injections_apart_by_sorts(&pattern, &subject)
+                        || crate::open_point::separates_overload_family(meet_closed))
                 {
                     Err(reason)
                 } else {
@@ -3594,6 +3600,42 @@ impl<'a> Matcher<'a> {
         for (pattern, subject) in pattern_subterms.iter().zip(subject_subterms) {
             self.enqueue(pattern.clone(), subject.clone());
         }
+    }
+
+    /// Whether `pattern` and `subject` are injections into one sort from different sources with
+    /// no common lower sort in the text's subsort order, neither below the other: then no
+    /// element is in both (kk:t401-inj-ctor-distinct (2), settled, as its [ruling.kore] (6)
+    /// reads it), whatever their operands denote. The test [`Self::match_differing_injections`]
+    /// refutes such a pair by.
+    fn injections_apart_by_sorts(&self, pattern: &Term, subject: &Term) -> bool {
+        let (
+            TermKind::Injection {
+                source: pattern_source,
+                target: pattern_target,
+                ..
+            },
+            TermKind::Injection {
+                source: subject_source,
+                target: subject_target,
+                ..
+            },
+        ) = (pattern.kind(), subject.kind())
+        else {
+            return false;
+        };
+        pattern_source != subject_source
+            && matches!(
+                sort_relation(pattern_target, subject_target),
+                SortRelation::Equal
+            )
+            && matches!(
+                self.sorts.order(pattern_source, subject_source),
+                SortOrder::Incomparable
+            )
+            && !self
+                .sorts
+                .meets_cell_collection(pattern_source, subject_source)
+            && self.sorts.known_overlap(pattern_source, subject_source) == Some(false)
     }
 
     fn match_differing_injections(
