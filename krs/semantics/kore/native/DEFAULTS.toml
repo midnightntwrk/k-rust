@@ -1340,9 +1340,10 @@ overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-c
 # KDOVERLOAD (kore.k section 3b, ovlFnAxiom and rule [t330-overload-equal]; section 6, rule
 # [t330-overload-equal-read]; section 7, ctorEqs): a constructor overloading a function takes the
 # overload axiom's right side at the arguments it covers, the axiom read as an equality of the
-# constructor alone. Alternative: distinct, t330-distinct-taken (c1616-kdt493ctl-t330-plusexp-overload,
-# c1810-kdoverload-t330-capgas-overload). Controls of no reading: c1811 (capN(z), {inf} under both),
-# c1812 (capGas(inf), uncovered, {capGas(inf)} under both).
+# constructor alone. Alternative: distinct, t330-distinct-taken (c1810-kdoverload-t330-capgas-overload).
+# Controls of no reading: c1811 (capN(z), {inf} under both), c1812 (capGas(inf), uncovered,
+# {capGas(inf)} under both), c1616-kdt493ctl-t330-plusexp-overload (plusExp(inj(1), inj(2)), no model
+# under both since C1616END: its overload axiom and plusExp's injectivity are both written).
 [[default]]
 entry = "kk:t330-ovl-fun-ctor"
 parameter = "constructor-overloading-function"
