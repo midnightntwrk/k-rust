@@ -1852,6 +1852,14 @@ pub(crate) struct AnywhereRelated {
     pub(crate) substitution: Substitution,
     pub(crate) pattern: Term,
     pub(crate) forms: Vec<Vec<crate::term::head::ArgumentRoots>>,
+    /// The forms the readings leave ([`crate::term::head::anywhere_related_forms`] with
+    /// readings), with the readings their narrowing used, where it used any: a rule whose
+    /// `requires` excludes only these does not apply where those readings are taken beside
+    /// `congruence-apart`.
+    pub(crate) narrowed: Option<(
+        Vec<Vec<crate::term::head::ArgumentRoots>>,
+        crate::term::ValueReadings,
+    )>,
 }
 
 /// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
@@ -2414,11 +2422,23 @@ impl<'a> Matcher<'a> {
             subject,
             definition.anywhere_steps(),
             self.sorts,
+            None,
         )?;
+        let taken = std::cell::Cell::new(crate::term::ValueReadings::default());
+        let narrowed = crate::term::head::anywhere_related_forms(
+            pattern,
+            subject,
+            definition.anywhere_steps(),
+            self.sorts,
+            Some(&taken),
+        )
+        .filter(|_| !taken.get().is_empty())
+        .map(|narrowed| (narrowed, taken.get()));
         Some(AnywhereRelated {
             substitution: self.substitution.clone(),
             pattern: pattern.clone(),
             forms,
+            narrowed,
         })
     }
 

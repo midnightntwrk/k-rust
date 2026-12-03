@@ -98,7 +98,15 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         "},",
         "},",
     ];
-    let lines = rendered.lines().collect::<Vec<_>>();
+    // `ValueReadings::overload_equal`, added later (kk:t407-overload-uncovered's
+    // `overload-equal`, a8 Q29 of 2026-12-04): its unset line is left out before the block above
+    // is looked for. It is never set on a class, only by a comparison of forms, and these pins'
+    // definitions have no overload relation, so it is false wherever it is rendered; a set line
+    // still moves the pin.
+    let lines = rendered
+        .lines()
+        .filter(|line| line.trim() != "overload_equal: false,")
+        .collect::<Vec<_>>();
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
     while index < lines.len() {
@@ -153,6 +161,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family`, added later: these pins'
                         // definitions have no overload relation, so it is None at every symbol.
                         | "overload_family: None,"
+                        // `SymbolAttributes::overload_family_id`, added later: None wherever
+                        // `overload_family` is.
+                        | "overload_family_id: None,"
                         // `SymbolAttributes::apart_from_injections`, added later
                         // (kk:t401-inj-ctor-distinct's convention): its empty line is left out;
                         // a symbol of these pins in the convention's scope would show its source
@@ -10983,10 +10994,29 @@ fn retained_remainder_evaluation_is_anchored_after_the_remainder_transition() {
     }
 }
 
-/// Decides an implication only under knowledge that negates a condition, which only a
+/// Decides an implication only under knowledge that negates a condition on `cond`, which only a
 /// remainder supplies, and calls every constraint set satisfiable: a rule's condition stays
 /// undecided when it is attempted, and a remainder's simplification uses what its negation says.
+/// It looks for the negated `cond` condition itself, not for any negation: a definedness the
+/// knowledge assumes may be a negation too (`Y =/=Int 0` for a division, kk:t31-int-division).
 struct RemainderKnowledgeSolver;
+
+fn negates_a_cond_condition(predicate: &Predicate) -> bool {
+    let applies_cond = |term: &Term| {
+        matches!(
+            term.kind(),
+            TermKind::Application { symbol, .. } if symbol.name.as_ref() == "cond"
+        )
+    };
+    let Predicate::Not(inner) = predicate else {
+        return false;
+    };
+    match inner.as_ref() {
+        Predicate::Equals(left, right) => applies_cond(left) || applies_cond(right),
+        Predicate::Term(term) => applies_cond(term),
+        _ => false,
+    }
+}
 
 impl SmtSolver for RemainderKnowledgeSolver {
     fn is_sat(
@@ -11003,16 +11033,11 @@ impl SmtSolver for RemainderKnowledgeSolver {
         _substitution: &Substitution,
         _checked: &[Predicate],
     ) -> Stoppable<Result<Validity, SmtError>> {
-        Ok(Ok(
-            if known
-                .iter()
-                .any(|predicate| matches!(predicate, Predicate::Not(_)))
-            {
-                Validity::Valid
-            } else {
-                Validity::Contingent
-            },
-        ))
+        Ok(Ok(if known.iter().any(negates_a_cond_condition) {
+            Validity::Valid
+        } else {
+            Validity::Contingent
+        }))
     }
 }
 

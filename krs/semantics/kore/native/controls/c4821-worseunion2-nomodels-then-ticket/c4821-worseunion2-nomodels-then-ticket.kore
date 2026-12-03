@@ -1,0 +1,28 @@
+[]
+module C4821-WORSEUNION2-NOMODELS-THEN-TICKET
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblk{}(SortS{}, SortS{}, SortS{}, SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblz{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblh{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblp{}(SortS{}) : SortS{} [function{}()]
+  // a and e each denote exactly one element, and they are apart
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  // f has exactly one value at every argument, and f(a) denotes nothing
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
+  // two owise equations of g, g(a) = a and g(a) = e, both applying at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) [owise{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) [owise{}()]
+  // z(a) denotes nothing, and no sentence gives z a value
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblz{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
+  // p has exactly one value at every argument, and no equation
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblp{}(K0:SortS{}))) []
+  // h's one equation: its argument pattern applies the function symbol p
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblh{}(Lblp{}(X0:SortS{})), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+endmodule []

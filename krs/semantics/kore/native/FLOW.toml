@@ -857,7 +857,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since
 # T465 (2026-12-01) kore.k gives h(go) t465's one value and the control ends at its [default_end],
 # nomodel(["kk:t836-written-facts-no-denotation"]) (kk:t12-eq-priority-owise before NOMODELSET;
-# krust krun of the merged kore.k and answer.ts --expect, T465RESTACK).
+# krust krun of the merged kore.k and answer.ts --expect, T465RESTACK). Since WORSEUNION2 (k-rust-a8's
+# ruling of 2026-12-04) a settled no model dominates every ticket beside it (rule
+# worseev-text-nomodel-rank, rank 6) and worseev-other-id-not-text decides no rank, so such a ticket
+# would not stand beside the no model either.
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
@@ -1274,15 +1277,10 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # nearest datum, and kore.k takes it at binary64 (rules t725-nonzero-nearest-even,
 # t532-irrational-angle-nearest-even): c4266-c4270 equal their default ends (krust at main f9e2574b24
 # krun of kore.k at kdfloatsup 76d7e3f097, desktop, answer.ts --expect), and their waivers are gone.
-# c4265's stays: krust still evaluates no FLOAT.log (crates/k-rust-backend/src/builtin/evaluated.rs,
-# NOT_EVALUATED), so kore.k still answers the point ticket there (same run).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4265-floatround-log-two/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t824-float-log-tan-asin-acos-operands"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "ln 2 is irrational and t824's decided nearest-even gives the datum nearest it: the default end is c(0.69314718055994528622676398299518041312694549560546875p53x11); kore.k computes no logarithm (krust evaluates no FLOAT.log) and answers the point ticket"
+# c4265's waiver is gone since FLOATSUP7 (2026-12-04): krust evaluates FLOAT.log, tan, asin and acos at
+# the nearest datum since FLOATEVAL (820506ca93), and kore.k takes it at binary64 (rule
+# t824-irrational-nearest-even), so c4265 (and c4753-c4755) reach their default ends on a krust at or
+# after 820506ca93; an older krust evaluates none of the four.
 
 # e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
 # unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when

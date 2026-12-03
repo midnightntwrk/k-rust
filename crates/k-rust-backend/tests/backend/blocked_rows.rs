@@ -1527,6 +1527,106 @@ fn simple_index_list_text(ids_over_bots: bool) -> BackendDefinition {
 
 /// The sentences of [`simple_index_list_text`].
 fn simple_index_list(ids_over_bots: bool) -> String {
+    simple_index_list_with(ids_over_bots, ONE_ITEM_LOOKUP_INDEX, true)
+}
+
+/// The overload axiom of sort `sort` naming `greater` over `lesser`, writing `left = right`.
+fn overload_axiom(sort: &str, left: &str, right: &str, greater: &str, lesser: &str) -> String {
+    format!(
+        "  axiom{{}} \\equals{{{sort}{{}}, {sort}{{}}}}({left}, {right})\n      [symbol-overload{{}}({greater}{{}}(), {lesser}{{}}())]\n"
+    )
+}
+
+/// The index list SIMPLE's array equation writes, `[N:Int]`: one item.
+const ONE_ITEM_LOOKUP_INDEX: &str = r#"inj{SortVals{}, SortIdx{}}(vals{}(inj{SortNum{}, SortVal{}}(N:SortNum{}), inj{SortBots{}, SortVals{}}(dotBots{}())))"#;
+
+/// [`ONE_ITEM_LOOKUP_INDEX`] with a second item: the contrast whose length the split
+/// equation's `[N1, N2, Vs]` meets.
+const TWO_ITEM_LOOKUP_INDEX: &str = r#"inj{SortVals{}, SortIdx{}}(vals{}(inj{SortNum{}, SortVal{}}(N:SortNum{}), vals{}(inj{SortNum{}, SortVal{}}(M:SortNum{}), inj{SortBots{}, SortVals{}}(dotBots{}()))))"#;
+
+/// The sentences of [`simple_index_list_text`], the array equation's index list
+/// `lookup_index`; with `overloads_written`, every overload axiom writes its equation as kompile
+/// does, without it the axiom of `exps` over `vals` writes the step only at the empty tail, so
+/// that elsewhere only its attribute names the pair (kk:t407-overload-uncovered [ruling.kore]
+/// (2): the attribute names the family's members whatever its axiom's pattern).
+fn simple_index_list_with(
+    ids_over_bots: bool,
+    lookup_index: &str,
+    overloads_written: bool,
+) -> String {
+    let overloads = [
+        (
+            "SortIdx",
+            r"exps{}(inj{SortBot{}, SortExp{}}(K0:SortBot{}), inj{SortBots{}, SortIdx{}}(K1:SortBots{}))",
+            r"inj{SortBots{}, SortIdx{}}(bots{}(K0:SortBot{}, K1:SortBots{}))",
+            "exps",
+            "bots",
+        ),
+        (
+            "SortIdx",
+            r"dotExps{}()",
+            r"inj{SortBots{}, SortIdx{}}(dotBots{}())",
+            "dotExps",
+            "dotBots",
+        ),
+        (
+            "SortIdx",
+            r"exps{}(inj{SortId{}, SortExp{}}(K0:SortId{}), inj{SortIds{}, SortIdx{}}(K1:SortIds{}))",
+            r"inj{SortIds{}, SortIdx{}}(ids{}(K0:SortId{}, K1:SortIds{}))",
+            "exps",
+            "ids",
+        ),
+        if overloads_written {
+            (
+                "SortIdx",
+                r"exps{}(inj{SortVal{}, SortExp{}}(K0:SortVal{}), inj{SortVals{}, SortIdx{}}(K1:SortVals{}))",
+                r"inj{SortVals{}, SortIdx{}}(vals{}(K0:SortVal{}, K1:SortVals{}))",
+                "exps",
+                "vals",
+            )
+        } else {
+            // The step written at one instance only, the empty tail: elsewhere only the
+            // attribute names the pair.
+            (
+                "SortIdx",
+                r"exps{}(inj{SortVal{}, SortExp{}}(K0:SortVal{}), inj{SortVals{}, SortIdx{}}(dotVals{}()))",
+                r"inj{SortVals{}, SortIdx{}}(vals{}(K0:SortVal{}, dotVals{}()))",
+                "exps",
+                "vals",
+            )
+        },
+        (
+            "SortVals",
+            r"vals{}(inj{SortBot{}, SortVal{}}(K0:SortBot{}), inj{SortBots{}, SortVals{}}(K1:SortBots{}))",
+            r"inj{SortBots{}, SortVals{}}(bots{}(K0:SortBot{}, K1:SortBots{}))",
+            "vals",
+            "bots",
+        ),
+        (
+            "SortIdx",
+            r"dotExps{}()",
+            r"inj{SortIds{}, SortIdx{}}(dotIds{}())",
+            "dotExps",
+            "dotIds",
+        ),
+        (
+            "SortIdx",
+            r"dotExps{}()",
+            r"inj{SortVals{}, SortIdx{}}(dotVals{}())",
+            "dotExps",
+            "dotVals",
+        ),
+        (
+            "SortVals",
+            r"dotVals{}()",
+            r"inj{SortBots{}, SortVals{}}(dotBots{}())",
+            "dotVals",
+            "dotBots",
+        ),
+    ]
+    .into_iter()
+    .map(|(sort, left, right, greater, lesser)| overload_axiom(sort, left, right, greater, lesser))
+    .collect::<String>();
     let (dot_ids, shared) = if ids_over_bots {
         (
             "anywhere{}(), functional{}(), injective{}()",
@@ -1574,33 +1674,9 @@ fn simple_index_list(ids_over_bots: bool) -> String {
       [subsort{{SortBot{{}}, SortExp{{}}}}()]
   axiom{{R}} \exists{{R}}(V:SortIdx{{}}, \equals{{SortIdx{{}}, R}}(V:SortIdx{{}}, inj{{SortBots{{}}, SortIdx{{}}}}(F:SortBots{{}})))
       [subsort{{SortBots{{}}, SortIdx{{}}}}()]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
-      exps{{}}(inj{{SortBot{{}}, SortExp{{}}}}(K0:SortBot{{}}), inj{{SortBots{{}}, SortIdx{{}}}}(K1:SortBots{{}})),
-      inj{{SortBots{{}}, SortIdx{{}}}}(bots{{}}(K0:SortBot{{}}, K1:SortBots{{}})))
-      [symbol-overload{{}}(exps{{}}(), bots{{}}())]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortBots{{}}, SortIdx{{}}}}(dotBots{{}}()))
-      [symbol-overload{{}}(dotExps{{}}(), dotBots{{}}())]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
-      exps{{}}(inj{{SortId{{}}, SortExp{{}}}}(K0:SortId{{}}), inj{{SortIds{{}}, SortIdx{{}}}}(K1:SortIds{{}})),
-      inj{{SortIds{{}}, SortIdx{{}}}}(ids{{}}(K0:SortId{{}}, K1:SortIds{{}})))
-      [symbol-overload{{}}(exps{{}}(), ids{{}}())]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
-      exps{{}}(inj{{SortVal{{}}, SortExp{{}}}}(K0:SortVal{{}}), inj{{SortVals{{}}, SortIdx{{}}}}(K1:SortVals{{}})),
-      inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(K0:SortVal{{}}, K1:SortVals{{}})))
-      [symbol-overload{{}}(exps{{}}(), vals{{}}())]
-  axiom{{}} \equals{{SortVals{{}}, SortVals{{}}}}(
-      vals{{}}(inj{{SortBot{{}}, SortVal{{}}}}(K0:SortBot{{}}), inj{{SortBots{{}}, SortVals{{}}}}(K1:SortBots{{}})),
-      inj{{SortBots{{}}, SortVals{{}}}}(bots{{}}(K0:SortBot{{}}, K1:SortBots{{}})))
-      [symbol-overload{{}}(vals{{}}(), bots{{}}())]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortIds{{}}, SortIdx{{}}}}(dotIds{{}}()))
-      [symbol-overload{{}}(dotExps{{}}(), dotIds{{}}())]
-  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortVals{{}}, SortIdx{{}}}}(dotVals{{}}()))
-      [symbol-overload{{}}(dotExps{{}}(), dotVals{{}}())]
-  axiom{{}} \equals{{SortVals{{}}, SortVals{{}}}}(dotVals{{}}(), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}()))
-      [symbol-overload{{}}(dotVals{{}}(), dotBots{{}}())]
-{shared}
+{overloads}{shared}
   axiom{{R}} \implies{{R}}(
-      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(L:SortNum{{}}))), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N:SortNum{{}}), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}())))), \top{{R}}()))),
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(L:SortNum{{}}))), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, {lookup_index}), \top{{R}}()))),
       \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortIdx{{}}), \and{{SortExp{{}}}}(look{{}}(plus{{}}(L:SortNum{{}}, N:SortNum{{}})), \top{{SortExp{{}}}}()))
   ) [label{{}}("array-lookup"), anywhere{{}}()]
   axiom{{R}} \implies{{R}}(
@@ -7195,6 +7271,129 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
             outside,
             Some(k_rust_backend::rule::Predicate::True),
             "{subject}"
+        );
+    }
+}
+
+/// [`simple_index_list_with`] (SIMPLE's index lists, `SortBots` below `SortIds`) and the array
+/// equation's index `lookup_index`, with SIMPLE's receiver heating in miniature as in
+/// [`simple_heating_text`]: `lv(get(E, H)) => heated(E) requires isval(E) = false` beside
+/// `lv(look(N)) => loc(N)`; `extra` is appended. The overload axioms write their equations
+/// where `overloads_written` says ([`simple_index_list_with`]).
+fn simple_split_heating_text(
+    lookup_index: &str,
+    extra: &str,
+    overloads_written: bool,
+) -> BackendDefinition {
+    load(&format!(
+        r#"{}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol heated{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol isval{{}}(SortExp{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
+      \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isval-val")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(look{{}}(N:SortNum{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(loc{{}}(N:SortNum{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})),
+          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("false"), isval{{}}(E:SortExp{{}}))),
+      \and{{SortExp{{}}}}(heated{{}}(E:SortExp{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
+{extra}
+"#,
+        simple_index_list_with(true, lookup_index, overloads_written)
+    ))
+}
+
+/// k-rust-a8's ruling Q29 (2026-12-04) on MATRIXLEAF, SIMPLE's `matrix.simple` in miniature:
+/// the run from `lv(look(5))` (SIMPLE's `lvalue(lookup(L))`) on [`simple_split_heating_text`].
+///
+/// `look(5)`'s root forms are `(look, ..)` and, through the array equation,
+/// `(get, {inj from Val of arr}, {inj from Vals of vals(.., nil)})`. The split equation's left
+/// side writes the index `vals(N1, vals(N2, Vs))`: compared argument by argument through the
+/// overload family's bounded steps, `nil` meets `vals` at depth two, two families apart. So the
+/// split does not step the form, the closure gains no form whose receiver is in `get`'s class,
+/// and the heating rule's `isval(E) = false` is false at every related instance (`E` an
+/// injection from `SortVal`): a default run steps by the lookup rule alone to `loc(5)`, stuck,
+/// recording `congruence-apart`; a strict run stops at its start, taking no reading.
+///
+/// Whether the two families' apartness is a reading depends on who states the overload steps
+/// (k-rust-a8's ruling Q35 of 2026-12-04). Where the text writes every overload equation, as
+/// kompile does, each step is a written sentence and the cross-family case comes down to the
+/// distinct `exps` and `dotExps`, apart in every reading: no `overload-equal` is recorded, and a
+/// strict run stops on `kore-anywhere-apart` alone. Where only the attributes name the pairs
+/// (here `exps` over `vals`, whose axiom writes the step at the empty tail alone), the steps are
+/// K's text's
+/// (kk:t197-overload-ctor), the apartness rests on kk:t407-overload-uncovered's
+/// `overload-equal`, which the default run records, and a strict run stops on that point.
+///
+/// The causes, each a contrast that differs in it alone:
+/// - a two-item array index (`[N, M]`), which the split's `[N1, N2, Vs]` meets: the split steps
+///   the form to one whose receiver is `get(..)`, where `isval` is not refuted, and a default run
+///   stops at its start on the unstated apartness of `get` and `look`;
+/// - an anywhere equation with a variable side (`p(X, Y) = X`, the ruling's correction (b)):
+///   every root class is unbounded and no form is compared, so the run stops at its start too.
+#[test]
+fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
+    const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
+    for (overloads_written, point) in [
+        (true, OpenPoint::KORE_ANYWHERE_APART),
+        (false, OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS),
+    ] {
+        let decided = simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, "", overloads_written);
+        let start = internal_term(&decided, INITIAL);
+        let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
+        let default = run(&decided, INITIAL, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == end
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+                    && leaf.readings().contains(&OVERLOAD_EQUAL) != overloads_written
+            ),
+            "overloads written: {overloads_written}\n{default:#?}"
+        );
+        let strict = run(&decided, INITIAL, ReadingMode::Strict);
+        assert!(
+            matches!(
+                strict.as_slice(),
+                [leaf] if leaf.pattern.term == start
+                    && matches!(
+                        &leaf.halt_reason,
+                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                            if rule_id == "heat" && *points == point
+                    )
+                    && leaf.readings().is_empty()
+            ),
+            "overloads written: {overloads_written}\n{strict:#?}"
+        );
+    }
+
+    let variable_side = r#"
+  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, Y:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(p{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(X:SortExp{}, \top{SortExp{}}()))
+  ) [label{}("collapse"), anywhere{}()]
+"#;
+    for contrast in [
+        simple_split_heating_text(TWO_ITEM_LOOKUP_INDEX, "", true),
+        simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, variable_side, true),
+    ] {
+        let leaves = run(&contrast, INITIAL, ReadingMode::Default);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&contrast, INITIAL)
+                    && matches!(leaf.halt_reason, HaltReason::Indeterminate(_))
+                    && !leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+            ),
+            "{leaves:#?}"
         );
     }
 }
