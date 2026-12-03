@@ -1,0 +1,13 @@
+[]
+module C4691-NEXTKILL-T836-NEXT-INTO-EMPTY-NO-RULE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  // c is a function symbol: at most one value
+  symbol Lblc{}() : SortS{} [function{}()]
+  // a denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  // c() denotes the empty set
+  axiom{R} \equals{SortS{}, R} (Lblc{}(), \bottom{SortS{}}()) []
+  // every element of a has a successor in c; no rewrite axiom is written
+  axiom{} \implies{SortS{}} (Lbla{}(), \next{SortS{}} (Lblc{}())) []
+endmodule []
