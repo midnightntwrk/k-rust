@@ -11581,6 +11581,13 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         &[&["1.0", "1.0"]],
     ),
+    // kk:t531-float-log-tan-asin-acos, kk:t824-float-log-tan-asin-acos-operands: at these
+    // binary64 operands the real value is irrational (t824 (2), (4)), so the value is the datum
+    // nearest it, a rounding row's point, which the fold leaves as written ([`FOLD_LEAVES`]).
+    ("FLOAT.log", &["Float"], "Float", &[&["2.0"]]),
+    ("FLOAT.tan", &["Float"], "Float", &[&["1.0"]]),
+    ("FLOAT.asin", &["Float"], "Float", &[&["0.5"]]),
+    ("FLOAT.acos", &["Float"], "Float", &[&["0.5"]]),
 ];
 
 /// The definition of [`FOLDED_HOOK_CASES`]: for each declaration `n`, a function `hk<n>` hooked
@@ -11969,6 +11976,33 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         &["1.0", "1.0"],
         Some("float-atan2-irrational-rounding=nearest-even"),
         r#"\dv{SortFloat{}}("7.8539816339744828e-01p53x11")"#,
+    ),
+    // The binary64 data nearest ln 2, tan 1, pi/6 (asin 0.5) and pi/3 (acos 0.5), each checked
+    // within half an ulp of the real by exact rational arithmetic against the constants'
+    // standard decimal expansions to 36 digits.
+    (
+        "FLOAT.log",
+        &["2.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("6.9314718055994529e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.tan",
+        &["1.0"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.5574077246549023e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.asin",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("5.2359877559829893e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.acos",
+        &["0.5"],
+        Some("float-transcendental-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("1.0471975511965979e+00p53x11")"#,
     ),
 ];
 
