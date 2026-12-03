@@ -12471,34 +12471,44 @@ module KORE-NATIVE
   syntax EvRes ::= worseEv(EvRes, EvRes) [function, total, symbol(worseEv)]
   rule worseEv(E1, E2) => E1 requires evRank(E1) >Int evRank(E2)
   rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
-  // The two ticket rules require evRank(E1) ==Int evRank(E2) too, as the open and unwritable rules
-  // below do (CRITPAIR5, EVGUARD's form): both operands are evStop(unsupported(_)), ranked 5 by
-  // isUnsupported alone, so the guard is true wherever they match and changes no result.
+  // The rules below that meet two operands of one rank state that rank by the two rank rules'
+  // guards negated, `notBool (evRank(E1) >Int evRank(E2)) andBool notBool (evRank(E1) <Int
+  // evRank(E2))`, at their own operands. Over Int that is evRank(E1) ==Int evRank(E2), their
+  // former guard (CRITPAIR5, EVGUARD), so no result moves; written so, each overlap with a rank
+  // rule meets the rank rule's literal and its negation, refuted as written, without an Int
+  // comparison of the two (CRITPAIR8).
+  // The two ticket rules: both operands are evStop(unsupported(_)), ranked 5 by isUnsupported
+  // alone, so the guard is true wherever they match and changes no result.
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1))
-    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+    requires notBool (evRank(evStop(unsupported(T1))) >Int evRank(evStop(unsupported(T2))))
+     andBool notBool (evRank(evStop(unsupported(T1))) <Int evRank(evStop(unsupported(T2))))
      andBool ticketBefore(T1, T2)
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2))
-    requires evRank(evStop(unsupported(T1))) ==Int evRank(evStop(unsupported(T2)))
+    requires notBool (evRank(evStop(unsupported(T1))) >Int evRank(evStop(unsupported(T2))))
+     andBool notBool (evRank(evStop(unsupported(T1))) <Int evRank(evStop(unsupported(T2))))
      andBool notBool ticketBefore(T1, T2)
-  // The open rule and the two unwritable rules below each require evRank(E1) ==Int evRank(E2), the
-  // rank rules' complement written in the rule itself, as the no-model rules below do (EVGUARD).
+  // The open rule and the two unwritable rules below each require one rank in that form, the
+  // rank rules' complement written in the rule itself, as the no-model union rule below does.
   // The guard is true wherever these rules match: their left sides fix both operands to one
   // constructor, and evRank(evStop(A)) reads only A's constructor (isUnsupported is false at
   // openAt(_) and unwritable(_, _) by its owise rule; whyRank is 1 at why(openAt(_)) and 0 at
   // why(unwritable(_, _)) by its owise rule), so both operands rank 2 (two opens) or 1 (two
   // unwritables). It changes no result; it states the disjointness from the rank rules in the text.
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
-    requires evRank(evStop(openAt(S1))) ==Int evRank(evStop(openAt(S2)))
+    requires notBool (evRank(evStop(openAt(S1))) >Int evRank(evStop(openAt(S2))))
+     andBool notBool (evRank(evStop(openAt(S1))) <Int evRank(evStop(openAt(S2))))
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
   // the result is one whatever the order of the operands. The second operand is the lesser exactly
   // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
   // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
   // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
-    requires evRank(evStop(unwritable(S1, E1))) ==Int evRank(evStop(unwritable(S2, E2)))
+    requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
+     andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
      andBool notBool unwritableBefore(S2, E2, S1, E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires evRank(evStop(unwritable(S1, E1))) ==Int evRank(evStop(unwritable(S2, E2)))
+    requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
+     andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
      andBool unwritableBefore(S2, E2, S1, E1)
   // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
   syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
@@ -12509,10 +12519,12 @@ module KORE-NATIVE
   // (evNoModel, rank 4), the settled one, named over unnamed, where it ranks 4 too; of two ranks
   // the rank rules above decide, the one on the text alone. The guards compare the ranks
   // themselves, so each is the rank rules' complement: evRank(E1) ==Int evRank(E2) where they
-  // require >Int or <Int. (==Bool binds looser than andBool: a test of one rank written
+  // require >Int or <Int, the union rule's written as both negated (CRITPAIR8, above). (==Bool
+  // binds looser than andBool: a test of one rank written
   // `noModelByText(T1) ==Bool noModelByText(T2) andBool ..` reads as `.. ==Bool (.. andBool ..)`.)
   rule [nomodel-same-rank-union]: worseEv(evNoModelAt(T1:Set), evNoModelAt(T2:Set)) => evNoModelAt(T1 |Set T2)
-    requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2))
+    requires notBool (evRank(evNoModelAt(T1)) >Int evRank(evNoModelAt(T2)))
+     andBool notBool (evRank(evNoModelAt(T1)) <Int evRank(evNoModelAt(T2)))
   rule [nomodel-named-over-unnamed-l]: worseEv(evNoModelAt(T:Set), evNoModel) => evNoModelAt(T)
     requires evRank(evNoModelAt(T)) ==Int evRank(evNoModel)
   rule [nomodel-named-over-unnamed-r]: worseEv(evNoModel, evNoModelAt(T:Set)) => evNoModelAt(T)
