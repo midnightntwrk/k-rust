@@ -1199,9 +1199,9 @@ const GET_VALUE_PRODUCTION: &str = r#"
 "#;
 
 /// `get` as [`GET_VALUE_PRODUCTION`] with the `function{}()` the Rust/Haskell target writes
-/// beside `value-production{}()` for KORE verifiers, which a8's decision A of 2026-12-03 reads as
-/// no function (docs/compatibility.md, "value-production"): its value is still
-/// kk:t491-anywhere-production-value's `is-value` alone.
+/// beside `value-production{}()` for KORE verifiers (docs/compatibility.md, "value-production").
+/// kk:t401-inj-ctor-distinct's scope test reads the written `function{}()` as written
+/// ([ruling.kore] (4)), so `get` is out of it.
 const GET_VALUE_PRODUCTION_WITH_FUNCTION: &str = r#"
   symbol get{}(SortExp{}, SortIdx{}) : SortExp{} [anywhere{}(), function{}(), value-production{}()]
 "#;
@@ -1475,9 +1475,10 @@ const IDEM_MEMBER: &str = r#"
 /// for `get`'s term rests on kk:t491-anywhere-production-value's `is-value` (k-rust-a8's ruling
 /// of 2026-12-03): the default records it beside `congruence-apart`, strict stops at the row's
 /// point, and strict granted `congruence-apart` by name stops at `anywhere-production-value`;
-/// with the axiom written, that named run refutes on `congruence-apart` alone. Written with the
-/// `function{}()` decision A reads as no function ([`GET_VALUE_PRODUCTION_WITH_FUNCTION`]), the
-/// default records the same. With `get` written `functional{}()` alone ([`GET_FUNCTIONAL_ALONE`],
+/// with the axiom written, that named run refutes on `congruence-apart` alone. Written with
+/// `function{}()` beside the marker ([`GET_VALUE_PRODUCTION_WITH_FUNCTION`]), `get` fails t401's
+/// test as written ([ruling.kore] (4)), and the apartness is unstated in every mode, nothing read
+/// or opened. With `get` written `functional{}()` alone ([`GET_FUNCTIONAL_ALONE`],
 /// k-rust-a8's ruling Q2 of 2026-12-03), reason (2) rests on kk:t397-functional-attribute-alone's
 /// `functional-axiom` instead: the default records it beside `congruence-apart`, strict stops
 /// first at `functional-attribute-meaning` (classifying `get`'s head asks it) and the match at
@@ -1612,18 +1613,36 @@ fn an_injection_is_apart_from_an_anywhere_class_by_congruence_apart_and_t401() {
         assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
     }
 
-    // `get` written `function{}()` beside `value-production{}()` (decision A: no function, for
-    // kk:t818's scope as for the role): its value is kk:t491's `is-value` as above, so the
-    // default refutes recording it beside `congruence-apart`.
-    {
-        let with_function = load(&simple_array_access(GET_VALUE_PRODUCTION_WITH_FUNCTION));
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let refuted = matching(&with_function);
-        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
-        assert_eq!(
-            scope.readings(),
-            [production_value, crate::support::CONGRUENCE_APART]
+    // `get` written `function{}()` beside `value-production{}()`: kk:t401's scope test is read
+    // from the written text alone ([ruling.kore] (4), k-rust-a8's ruling of 2026-12-03), and it
+    // leaves out every symbol written `function{}()`, so `get` passes it at no sort and the class
+    // gives the injection no source. Nothing decides the pair: its apartness is unstated (`get`
+    // against `look`) in every mode, no reading taken and no point opened. The cause is the
+    // written `function{}()` alone: `GET_VALUE_PRODUCTION`, which differs only in it, refutes
+    // above. Moved: decision A read the pair as no function here too, and the default refuted
+    // recording `is-value` beside `congruence-apart`.
+    let with_function = load(&simple_array_access(GET_VALUE_PRODUCTION_WITH_FUNCTION));
+    for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+        let scope = mode.map(ReadingScope::enter);
+        let result = matching(&with_function);
+        assert!(
+            matches!(
+                &result,
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                    head,
+                    ground: UnvaluedHead::UnstatedAnywhereApartness,
+                    constructor,
+                })) if &**head == "get" && &**constructor == "look"
+            ),
+            "with function {mode:?}: {result:?}"
         );
+        if let Some(scope) = scope {
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), None),
+                "with function {mode:?}"
+            );
+        }
     }
 
     // `get` written `functional{}()` alone, no axiom (k-rust-a8's ruling Q2 of 2026-12-03):

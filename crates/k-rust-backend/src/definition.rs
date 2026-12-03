@@ -1887,10 +1887,11 @@ fn anywhere_class_sources(
                 && value_productions.contains(name),
             functional_axiom,
         };
-        // A function's terms may be those of any root, so t401 excludes it; the member is a
-        // function where kk:t818's scope reads one (`SymbolAttributes::written_function`).
-        let valued = !attributes.written_function
-            && (!attributes.owes_definedness() || !readings.is_empty());
+        // A function's terms may be those of any root, so t401 excludes it: a member that
+        // writes `function{}()` has no entry in `scope`, read from the written text alone,
+        // `value-production{}()` beside it or not ([ruling.kore] (4); k-rust-a8's ruling of
+        // 2026-12-03).
+        let valued = !attributes.owes_definedness() || !readings.is_empty();
         let own = if valued {
             scope.get(name).cloned().unwrap_or_default()
         } else {
@@ -4879,11 +4880,11 @@ impl BackendDefinition {
                 &sort_graph,
                 // `anywhere{}()` set aside: under `congruence-apart` the anywhere equations are
                 // the only further source of equality, and the class accounts for them. A
-                // written `function{}()` is read by the member's `written_function` instead
-                // (`anywhere_class_sources`), as kk:t818's scope reads it.
+                // written `function{}()` stays excluded as written: t401's test is read from
+                // the written text alone ([ruling.kore] (4); k-rust-a8's ruling of 2026-12-03).
                 &T401_EXCLUDED
                     .into_iter()
-                    .filter(|key| !matches!(key, KoreAttribute::Anywhere | KoreAttribute::Function))
+                    .filter(|key| !matches!(key, KoreAttribute::Anywhere))
                     .collect::<Vec<_>>(),
             ),
             &value_productions,
