@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c4571-multisort-json-cycle-value (README.md,
+# "Controls"; MULTISORT3, k-rust-a8's rulings of 2026-12-04 00:xx on MULTISORT): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file. Three no-junk
+# sentences that refer to one another (JSON, JSONs, JSONKey) beside a run go => d.
+module = "C4571-MULTISORT-JSON-CYCLE-VALUE"
+argument = '''
+The text. String and Int declared with their sort hooks; JSON, JSONs and JSONKey declared by their KORE
+names with no attribute; JSON-SYNTAX's constructors by their KORE names, each constructor{}(),
+functional{}() and injective{}(): null, Entry(JSONKey, JSON), Object(JSONs) and List(JSONs) at JSON,
+cons(JSON, JSONs) and nil at JSONs; String below JSONKey and Int below JSON, each by its written subsort
+axiom (an injection's one-value sentence); for every constructor its one-value axiom, its injectivity
+axiom, and the no-confusion axioms of each pair at one sort, all written; three no-junk sentences: JSON's
+lists null, Entry, Object, List and inj{Int, JSON}, JSONKey's lists inj{String, JSONKey}, JSONs' lists
+cons and nil. A run sort S with constructors go and d, their one-value axioms, an axiom writing them
+apart, and the rule go => d. No hooked symbol is declared at the JSON sorts, and no symbol of result JSON,
+JSONs or JSONKey but the listed generators. The start is go.
+The text has a model. Take the term algebra: S = {go, d}, JSONKey the injected strings, and JSON and
+JSONs the finite terms built from null, Entry, Object, List, the injected integers, cons and nil.
+Constructors are injective and apart there, each term one element, and each no-junk sentence holds
+because every element of each sort is the value of one of its listed generators at elements of the
+argument sorts (a disjunction denotes the union of its disjuncts). Every axiom of the text is one of
+these, so each holds.
+The run. go is one element, and the one rule applies to it: its left side is go, its right side d
+denotes one element (its written one-value axiom), so go steps to d (kk:t02-step-successors). d is
+written apart from go, the only left side, so no rule applies to d, and the run ends there. No reading
+of an attribute is used: every one-value, injectivity and no-confusion fact here is a written axiom. The
+end is one final, d.
+What this control tells. Each no-junk sentence is read by the whole-text check, and the single-sort
+set-aside cannot pass any of them: JSON's sentence meets JSONs' (Object and List take JSONs; cons takes
+JSON), so restricting one of them changes the other's generators' domain (wtNjAlone's ALONE fails). The
+multi-sort check (wtMulti) restricts R = {JSON, JSONs, JSONKey} at once: R's generator closure (rule
+multisort-r-generator), every sort of R inhabited (null, nil, inj{String, JSONKey}; rule
+multisort-inhabited), the listed injections admitted, and no other sentence at R. So kore.k ends at d. A
+reader that leaves a generator's argument sorts out of R, or that excepts a no-junk sentence outside R,
+answers the single-sort ticket here, and a reader with no multi-sort check answers
+KK-WHOLETEXT-NOJUNK-ALONE.
+'''
+
+[[end]]
+finals = ['Lbld{}()']

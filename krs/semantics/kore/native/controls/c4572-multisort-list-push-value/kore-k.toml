@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4572-multisort-list-push-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. N declared with INT.Int's sort hook; L with LIST.List's sort hook, its concat cat, element el
+#   (at KItem) and unit nil, each hooked LIST.concat, LIST.element and LIST.unit, functional{}() and
+#   total{}(); push hooked LIST.push at (KItem, L) : L, functional{}() and total{}(), as K's text declares it,
+#   so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. Constructors go and q(L) at S and k(N)
+#   at KItem, constructor{}(), functional{}() and injective{}(), with their one-value, injectivity and
+#   no-confusion axioms written; a one-value axiom for each LIST symbol; two no-junk sentences, KItem's
+#   listing k and S's listing go and q. One rule, go => q(push(k(1), el(k(2)))). The start is go.
+#   The values. el(k(2)) is the sequence k(2) (kk:t34-collection-values). pushList(K, L) adds K to the front
+#   of L and is total (kk:t564-list-push; domains.md:951, 954), so push(k(1), el(k(2))) is the sequence
+#   k(1), k(2), one element (t405 (A)), written in SCHEMA 2.3's sequence normal form cat(el(k(1)), el(k(2))).
+#   The text has a model: KItem the k-terms over the integers, L the finite sequences of them (t34 (3)), S
+#   {go} and the q-terms over L; each hook gives its stated value there, and both no-junk sentences hold
+#   (every element of KItem is a k-term and every element of S go or a q-term).
+#   The run. go steps to q of that sequence, one element (kk:t02-step-successors): q at a value is one
+#   element by its written one-value axiom. q(..) is written apart from go, the only left side, so no rule
+#   applies to it and the run ends there. No reading of an attribute is used. The end is one final,
+#   q(cat(el(k(1)), el(k(2)))).
+#   What this control tells. KItem's no-junk sentence restricts KItem's carrier, and L's carrier follows it
+#   (t34 (3)), so the single-sort set-aside asks every symbol into L to be L's own unit, element or concat
+#   (njCollClosed, accepted over-strict by k-rust-a8's LISTHOLE ruling): push refuses it there, at
+#   KK-WHOLETEXT-NOJUNK-COUNT. The multi-sort check restricts R = {KItem, L, S} at once (S joins because q
+#   takes L) and admits push by its H1 row (rule multisort-h1-push): its stated value, k pushed onto a list
+#   of items, is a list of items of the restricted KItem, and it has no silent point, so no condition on its
+#   applications. So kore.k ends at the value. A reader without the push row, or one that leaves S out of R,
+#   answers the ticket here.
+
+[inputs]
+DEF = { "$file" = "c4572-multisort-list-push-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4572-MULTISORT-LIST-PUSH-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
