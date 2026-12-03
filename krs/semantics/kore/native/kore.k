@@ -4589,8 +4589,10 @@ module KORE-NATIVE
   rule finPlainDecl(Fu, At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _)) => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu
   rule finPlainDecl(_, _, _) => false [owise]
   // Coupling (k-rust-a8, 2026-12-03 18:40, PINSTANCE; 20:05, CTORNJ). finPlainSort admits only a
-  // sort with no sort argument, and every over-count consultation reads it first (njOnlyGens,
-  // wtCountOk, finPlainDecl). That is what lets njNoOther, wtNoOther and njInjAt compare a
+  // sort with no sort argument, and every over-count consultation sits behind it: njNoOther in
+  // njOnlyGens, wtNoOther in wtCountOk, and njInjInto (njInjAt) only in njReadsAt, wtNjAlone and
+  // wtReadsNoOw, each reached beside njOnlyGens or after wtCountOk (finPlainDecl, t710's no-base
+  // reader, reads it too, for no count). That is what lets njNoOther, wtNoOther and njInjAt compare a
   // symbol's declared result with S (cycResIs, finVarResult) rather than at the instance: an
   // instance of a declared result written with arguments, P{W}, is never argument-free, so no
   // such symbol is at S. If finPlainSort is ever widened to sorts with arguments, njNoOther,
