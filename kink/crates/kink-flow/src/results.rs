@@ -3083,8 +3083,7 @@ pub(crate) fn update_results_with<'r>(
                     // record (`StoredRuns::Dropped`), so it goes now, as the job ends. A row that
                     // would write this record itself does not take such an answer
                     // ([`BaselineAnswer::without_coverage`]).
-                    let without_coverage =
-                        stored_runs == StoredRuns::Dropped && written.is_some();
+                    let without_coverage = stored_runs == StoredRuns::Dropped && written.is_some();
                     let mut result = result;
                     if without_coverage {
                         result.coverage = None;
@@ -3507,7 +3506,10 @@ impl<'r> BaselineAnswer<'r> {
         #[cfg(test)]
         TAKEN_ANSWERS.with(|taken| {
             let (all, with_coverage) = taken.get();
-            taken.set((all + 1, with_coverage + usize::from(self.result.coverage.is_some())));
+            taken.set((
+                all + 1,
+                with_coverage + usize::from(self.result.coverage.is_some()),
+            ));
         });
         Some(self.result)
     }

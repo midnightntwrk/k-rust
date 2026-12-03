@@ -739,7 +739,11 @@ mod jobs {
                 Some(0),
                 "--jobs {jobs}"
             );
-            assert_eq!(HELD_BY_ROWS.with(std::cell::Cell::get), Some(0), "--jobs {jobs}");
+            assert_eq!(
+                HELD_BY_ROWS.with(std::cell::Cell::get),
+                Some(0),
+                "--jobs {jobs}"
+            );
             // Every answer a row took (none serially) had dropped its coverage.
             let (taken, with_coverage) = TAKEN_ANSWERS.with(std::cell::Cell::get);
             assert_eq!(taken > 0, jobs > 1, "--jobs {jobs}");
