@@ -39,12 +39,12 @@
 #   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
 #   {t397, t400}). The count is asked at the end, where the c-term is final (C1); r2f's values are the
 #   hook's and need none.
-#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float
-#   (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and such a gap is a kore.k ticket
-#   at that hook, never a reason to compute the hook in K: at a positive denominator and a format the
-#   host computes kore.k answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT (fR2f), the waiver of this
-#   control in native/FLOW.toml. That is open work; this end is the text's, which kore.k reaches when
-#   krust evaluates FLOAT.rat2float. Since a8's ruling of 2026-11-30 t537 (4) settles the tie (to the
+#   What kore.k answers. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
+#   (main 232fd3663b), and since FLOATSUP5 kore.k applies it at a nonzero rational below the threshold
+#   and a format the host computes (fR2f, rule t827-rat2float-nonzero-denominator), so the control
+#   reaches its end (FLOATSUP5's head kdfloatsup5 4bda4c573e, desktop kcompile and krun with krust at
+#   main f9e2574b24, answer.ts --expect: equal), and it has no waiver. A host gap would be a kore.k
+#   ticket at that hook, never a reason to compute the hook in K. Since a8's ruling of 2026-11-30 t537 (4) settles the tie (to the
 #   float of even significand), the range below the least normal float and the rational 0 (the positive
 #   zero), each IEEE 754's rounding to nearest, and leaves one point open, above-range, which KCore's
 #   registry decides overflow-to-infinity (row rat2float-above-range; c1310-c1313 hold these points).
