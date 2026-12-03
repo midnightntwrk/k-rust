@@ -1559,14 +1559,6 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: since OVLINJ its listed injections are gene
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1065-sort-io-result-sorts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: since OVLINJ its listed injections are generators and the count holds, but another unread sentence at the no-junk sentence's sort is not consistent by form on its own (wtNjAlone, wtNjSelf), so the value end is held at the ticket (measured at kdovlinj 766f0fce02); closed forward"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t330-ovl-fun-ctor"
